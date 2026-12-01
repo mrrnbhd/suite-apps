@@ -158,9 +158,13 @@ Recorded 2026-11-25.
   that word for host state.
 - The host owns the chrome and renders pack-declared contributions (commands, menus, toolbar,
   status, widgets). A pack draws only its content; it never renders into host DOM.
-- Host-only chrome is the `@suite/ui/chrome` subpath (`HostTabBar`, `NewTabPicker`). A pack imports
-  the pack-safe `@suite/ui` entry; Desk and Go import the subpath. The package exports make the
-  boundary visible in review, and `src/chrome/boundary.test.ts` fails if a pack crosses it.
+- Host-only chrome is the `@suite/ui/chrome` subpath. `HostTabBar`, `NewTabPicker`, `FirstRun`,
+  `PackCard`, `PackRail` and `MenuBar` are the window's own parts; `PackLibrary`, `PackSettings`,
+  `ScreensSurface`, `CommandSurface`, `NoticeBar` and `HostMenuBar` are the superapp surfaces. Each
+  surface is presentational — props in, callbacks out, no store, route, document or host service —
+  so Desk and Go mount the same component over their own model and the workbench draws it once. A
+  pack imports the pack-safe `@suite/ui` entry; Desk and Go import the subpath. The package exports
+  make the boundary visible in review, and `src/chrome/boundary.test.ts` fails if a pack crosses it.
 - **A host that skips preflight owes the controls its own reset.** The shared components are Tailwind
   class names, so a host must give Tailwind their source, and Desk's legacy page cannot take the
   unlayered preflight that Go and the packs import. The first version skipped preflight and replaced

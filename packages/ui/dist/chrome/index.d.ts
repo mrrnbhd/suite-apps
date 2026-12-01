@@ -5,11 +5,22 @@
  * import the pack-safe entry (`@suite/ui`); Desk and Go import this subpath. Keeping the
  * boundary in the package map means a pack cannot reach host chrome by accident, and the
  * import is visible in review.
+ *
+ * The superapp surfaces — library, settings, Screens, Command Surface, notices and the host
+ * bar — live here once. Each is presentational: props in, callbacks out, no store, route,
+ * document or host service, so both hosts mount the same surface from their own model.
  */
+export { CommandSurface, CommandSurfaceView, type CommandSurfaceProps, type CommandSurfaceSource, type CommandSurfaceState, type CommandSurfaceViewProps, } from "./CommandSurface.js";
 export { FirstRun, type FirstRunInstall, type FirstRunPack, type FirstRunProps, type FirstRunRow, type FirstRunStep, type FirstRunTheme, } from "./FirstRun.js";
+export { HostMenuBar, type HostMenuBarActions, type HostMenuBarPickerData, type HostMenuBarPickerDocument, type HostMenuBarPickerPack, type HostMenuBarPickerScreen, type HostMenuBarProps, type HostMenuBarSync, } from "./HostMenuBar.js";
 export { HostTabBar, type HostTab, type HostTabBarProps, type HostTabKind, } from "./HostTabBar.js";
+export { NoticeBar, type NoticeBarProps } from "./NoticeBar.js";
+export { formatBytes, PackLibrary, type PackLibraryProps, refusalActionLabel } from "./PackLibrary.js";
 export { packMenuZones, type PackMenuControl, type PackMenuFoldRow, type PackMenuZones, } from "./PackMenuSlots.js";
 export { NewTabPicker, type NewTabPack, type NewTabPickerProps, type NewTabScreen, } from "./NewTabPicker.js";
 export { PackCard, type PackCardProps, type PackStatus, } from "./PackCard.js";
 export { PackRail, type PackRailAction, type PackRailDetail, type PackRailPack, type PackRailProps, type PackRailScreenshot, } from "./PackRail.js";
+export { PackSettings, type PackSettingsProps, type PackSettingsSection, packSettingsSections, } from "./PackSettings.js";
+export { ScreensPanel, ScreensSurface, WidgetTile, type ScreensActions, type ScreensSurfaceProps, type ScreensSurfaceView, type WidgetContext, } from "./ScreensSurface.js";
+export type { CataloguePackRow, ChromeSurface, ChromeTab, ChromeTheme, CommandAppRow, CommandInvokeResult, CommandListingView, CommandMode, CommandRow, CommandScopeView, CommandSearchHit, CommandSearchView, PackDenial, PackPublisher, PackRow, ScreenChoice, ScreenDetail, ScreenEntry, ScreenPack, ScreenRow, ScreenRowItem, ScreenSummary, ScreenWidget, ScreenWidgetField, ScreenWidgetSetting, ThemeChoice, ThemeChoiceRow, } from "./types.js";
 //# sourceMappingURL=index.d.ts.map

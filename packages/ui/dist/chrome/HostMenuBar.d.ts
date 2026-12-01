@@ -1,0 +1,91 @@
+import type { MenuSlotAction } from "@suite/contracts";
+import { type ReactNode } from "react";
+import { type SyncSituation } from "../menu/SyncPill.js";
+import { type HostTab, type HostTabBarProps } from "./HostTabBar.js";
+/** The relay as the shared pill names it, plus whether its panel is open. */
+export interface HostMenuBarSync {
+    readonly situation: SyncSituation;
+    readonly label: string;
+    readonly tooltip: string;
+    readonly open: boolean;
+}
+/** One document a pack lists in the picker. `openedAt` is epoch milliseconds or null. */
+export interface HostMenuBarPickerDocument {
+    readonly id: string;
+    readonly name: string;
+    readonly openedAt: number | null;
+}
+/** A pack in the picker. `documents` is null when the pack declares none. */
+export interface HostMenuBarPickerPack {
+    readonly id: string;
+    readonly name: string;
+    readonly description: string | null;
+    readonly noun: {
+        readonly singular: string;
+        readonly plural: string;
+    } | null;
+    readonly documents: readonly HostMenuBarPickerDocument[] | null;
+    readonly unavailable: boolean;
+}
+/** A Screen in the picker. */
+export interface HostMenuBarPickerScreen {
+    readonly id: string;
+    readonly name: string;
+}
+/** What the picker asks the host for when it opens. */
+export interface HostMenuBarPickerData {
+    readonly packs: readonly HostMenuBarPickerPack[];
+    readonly screens: readonly HostMenuBarPickerScreen[];
+    readonly openDocuments: readonly {
+        readonly packId: string;
+        readonly documentId: string;
+    }[];
+}
+/** Everything the host bar asks its host to do. */
+export interface HostMenuBarActions {
+    readonly activate: (id: string) => void;
+    readonly close: (id: string) => void;
+    /** The host's context menu for one tab: Set as Home, Reload, Close. */
+    readonly tabMenu: (id: string) => void;
+    readonly newTab: () => void;
+    readonly home: () => void;
+    /** Open the host Settings surface, optionally on one section. */
+    readonly settings: (section?: string) => void;
+    readonly openCommands: () => void;
+    readonly toggleSync: () => void;
+    /** Send a press on the pack's zones back to the pack that published them. */
+    readonly packMenuAction: (action: MenuSlotAction) => void;
+    readonly picker: {
+        readonly load: () => Promise<HostMenuBarPickerData>;
+        readonly openPack: (id: string) => void;
+        readonly openDocument: (packId: string, documentId: string) => void;
+        readonly newDocument: (packId: string) => void;
+        readonly openScreen: (id: string) => void;
+        readonly newScreen: () => void;
+    };
+}
+export interface HostMenuBarProps {
+    readonly tabs: readonly HostTab[];
+    readonly activeTabId: string | null;
+    readonly sync: HostMenuBarSync;
+    /** The Command Surface is a host-owned dialog; the trigger reports its state. */
+    readonly commandOpen: boolean;
+    /** The active pack's published material, or undefined for none. */
+    readonly pack?: HostTabBarProps["pack"];
+    readonly packKey?: string;
+    /** Increments when main asks for the picker; the bar opens it once. */
+    readonly openPicker?: number;
+    /** The suite mark; the shared default is the Suite diamond and wordmark. */
+    readonly mark?: ReactNode;
+    readonly homeLabel?: string;
+    readonly actions: HostMenuBarActions;
+}
+/**
+ * The host's one bar: the window controls, the tab strip, the pack's row and the new-tab picker.
+ *
+ * It owns only the picker's open state and the picker data it loaded; the host keeps the tab
+ * list, the active id, the relay, the pack's material and every action. A press is a callback
+ * into the host, so Desk and Go mount the same bar over their own model.
+ */
+export declare function HostMenuBar({ tabs, activeTabId, sync, commandOpen, pack, packKey, openPicker, mark, homeLabel, actions, }: HostMenuBarProps): import("react").JSX.Element;
+//# sourceMappingURL=HostMenuBar.d.ts.map
