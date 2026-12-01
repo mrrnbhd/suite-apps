@@ -46,9 +46,9 @@ owns the rationale, and [Status](status.md) owns what exists.
 
 Recorded 2026-11-25.
 
-- **`main` on push runs the prelude only** — the `libraries` build, the `scripts` checks and the
-  Budget pack round-trip, about 0.4 minutes — to confirm the merged SHA resolves and the declared
-  project set is intact. The merge queue's whole-row run is the proof for the exact SHA, the 02:00
+- **`main` on push runs the prelude only** — the `libraries` build, the `host-policy` suite, the
+  `scripts` checks and the Budget pack round-trip, about 0.4 minutes — to confirm the merged SHA
+  resolves and the declared project set is intact. The merge queue's whole-row run is the proof for the exact SHA, the 02:00
   nightly is the scheduled full-tree proof, and `workflow_dispatch` keeps the full `--fresh` tree as
   a manual proof.
 - **The basis is measured.** In a fixed 24-hour window of about 2,100 job records (#422), 88 of 94
@@ -97,6 +97,9 @@ Recorded 2026-11-25.
 - Planner and Budget share `@suite/document-runtime`: one renderer replica owns the `observe` call
   site, and one main-process store owns the debounced temp-file rename. Each app keeps its document
   factory, schema, file format, directory and backup policy.
+- Suite Desk and Suite Go share `@suite/host-policy`: the consent tiers, record, install-time
+  recording, re-ask and legacy migration run once behind injected storage, clock, log and copy
+  ports. Each host keeps its file or key, its warning prefix and the sentences a person reads.
 - The top bar is a host–app contract: the host keeps `mark` and `controls`, and the active app takes
   over the middle. [Menu bar](menu-bar.md) names the seven zones.
 

@@ -26,7 +26,9 @@ The rules that shape Go.
   records and membership changes are refused before Ed25519.
 - Consent is one record keyed by `(publisher, pack, version, capability)`. A denial is remembered and
   only the person clears it from Settings → Apps. A `network` pack carries a non-empty exact-origin
-  allowlist; an empty one is a refusal, not unlimited access.
+  allowlist; an empty one is a refusal, not unlimited access. The rules are in
+  `@suite/host-policy`, the same module Desk runs; this host keeps the shell's key, its warning
+  prefix and its copy.
 - Document bytes cross the frame as `Uint8Array` with a bound, not base64. File payloads keep their own
   encoding; the document path must not grow a string form for the container to inspect.
 - One app hosts the three domains, with the domain boundaries as hard as they are on the desktop.

@@ -33,11 +33,13 @@ import {
   CAPABILITY_DENIALS,
   CAPABILITY_REASONS,
   CAPABILITY_TITLES,
+  CONSENT_FILE,
   ConsentDeniedError,
   type ConsentPackVersion,
-  ConsentRecord,
+  type ConsentRecord,
   type ConsentRequest,
   consentTierFor,
+  openConsentRecord,
 } from "./consent.js";
 import { DEFAULT_CONTAINER_ID } from "./container.js";
 import { LAUNCHER_CONTEXT, suiteLinkFromArgv } from "./deepLink.js";
@@ -342,9 +344,7 @@ async function bootstrap(): Promise<void> {
   );
   // One consent record for every capability, beside the publisher trust store
   // (S4.3). A malformed file starts empty, so each capability is asked again.
-  consentRecord = await ConsentRecord.open(
-    join(trustRootFor(dataRoot, process.env), "consent.json"),
-  );
+  consentRecord = await openConsentRecord(join(trustRootFor(dataRoot, process.env), CONSENT_FILE));
   // A malformed advisory file is reported and treated as empty; it is host
   // state, not a trust root, so it does not fail the launch.
   revocations = await openRevocations(trustRootFor(dataRoot, process.env))
@@ -1446,7 +1446,10 @@ function registerIpc(): void {
     const allowed = await ensurePackConsent(sender.pack, "recents");
     publishPackData();
     if (!allowed) {
-      throw new ConsentDeniedError(CAPABILITY_DENIALS.recents ?? "Recent documents are off.");
+      throw new ConsentDeniedError(
+        "recents",
+        CAPABILITY_DENIALS.recents ?? "Recent documents are off.",
+      );
     }
     return recentsService().list(recentsScopeFor(sender));
   });

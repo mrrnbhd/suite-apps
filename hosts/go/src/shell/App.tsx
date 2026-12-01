@@ -8,14 +8,14 @@ import type {
   SuiteGoModule,
   ThemeDensity,
 } from "@suite/go";
-import { FIRST_PARTY_PUBLISHER_ID } from "@suite/go";
+import { FIRST_PARTY_PUBLISHER_ID, isPackCapability } from "@suite/go";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { type CatalogueEntry, createCatalogue } from "../host/catalogue.js";
 import {
   CAPABILITY_REASONS,
-  ConsentRecord,
+  type ConsentRecord,
   type ConsentView,
-  keyValueConsentStorage,
+  openConsentRecord,
 } from "../host/consent.js";
 import { createDocumentStore } from "../host/documents.js";
 import { createFileService, mimeFor } from "../host/files.js";
@@ -136,7 +136,6 @@ const packs = createPackStore();
 const catalogue = createCatalogue({ packs, store: createKeyValueStore("catalogue") });
 const notifications = createNotifications();
 const tabStore = createTabStore(shellStorage);
-const consentStorage = keyValueConsentStorage(shellStorage);
 const identityStorage = createFilesystemIdentityStorage();
 
 /**
@@ -262,7 +261,7 @@ export function App() {
       .catch((error: unknown) => {
         console.error("Suite Go: the device key could not be read", error);
       });
-    void ConsentRecord.open(consentStorage).then(setConsent);
+    void openConsentRecord(shellStorage).then(setConsent);
   }, []);
 
   const refreshCatalogue = useCallback(async () => {
@@ -594,6 +593,10 @@ export function App() {
   const reaskConsent = useCallback(
     async (app: SettingsApp, permission: ConsentView) => {
       if (consent === null) return;
+      // The record's vocabulary is the policy's; this host only asks for the
+      // capabilities it serves.
+      if (!isPackCapability(permission.capability)) return;
+      const capability = permission.capability;
       const identity = consentIdentity(app.id);
       await consent.forget({
         publisherId: identity.publisherId,
@@ -615,7 +618,7 @@ export function App() {
           new Promise<boolean>((resolve) => {
             setPendingConsent({
               packName: app.name,
-              capability: permission.capability,
+              capability,
               reason: permission.reason,
               resolve,
             });

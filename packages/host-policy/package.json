@@ -1,0 +1,56 @@
+{
+  "name": "@suite/host-policy",
+  "version": "0.1.0",
+  "description": "The pure host policy Suite Desk and Suite Go share: consent tiers, the consent record and its legacy migration behind injected storage, clock, log and copy ports. No fs, node:*, Electron, Capacitor, DOM, React or network.",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "development": "./src/index.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./consent": {
+      "types": "./dist/consent.d.ts",
+      "development": "./src/consent.ts",
+      "import": "./dist/consent.js",
+      "default": "./dist/consent.js"
+    },
+    "./testing": {
+      "development": "./src/testing.ts",
+      "default": "./src/testing.ts"
+    }
+  },
+  "files": [
+    "dist",
+    "src"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "lint": "node ../../scripts/lint.mjs",
+    "format": "biome format --write .",
+    "check": "node ../../scripts/lint.mjs && tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@suite/pack": "workspace:*"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.4",
+    "typescript": "~5.9.3",
+    "vitest": "5.1.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mrrnbhd/suite-apps.git",
+    "directory": "packages/host-policy"
+  },
+  "author": {
+    "name": "Suite contributors",
+    "email": "maintainers@suite.run"
+  },
+  "license": "MIT"
+}

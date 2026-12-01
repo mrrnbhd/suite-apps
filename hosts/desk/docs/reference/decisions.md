@@ -193,7 +193,9 @@ The rules that shape the Suite host.
   keyed by `(publisher, pack, version, capability)` (S4.2, S4.3). It records the tier, the reason the
   person saw, the answer and when; a denial is an entry, not an absent row. The file is the host's
   and the person's, not a pack proxy: `ConsentRecord.answersFor` returns only one publisher and
-  pack, and there is no host method that hands a pack another pack's answers.
+  pack, and there is no host method that hands a pack another pack's answers. The rules are in
+  `@suite/host-policy`, which Suite Go runs too; this host keeps the file, the warning prefix, the
+  dialog and the copy.
 - Every capability asks through the same `askConsent` surface in the main process. The dialog names
   the pack, the capability, the tier and the reason; the record decides whether a person is asked
   at all. A remembered denial never opens the dialog again, which is what makes a pack unable to
