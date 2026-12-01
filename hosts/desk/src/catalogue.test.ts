@@ -214,21 +214,22 @@ describe("catalogue scanning", () => {
   });
 
   // spec: S4.8
-  it("lists a pack Go cannot run and refuses its install with the reason", async () => {
+  it("lists a desktop-only pack Go cannot run and refuses its install with the reason", async () => {
     const root = await temporaryRoot();
     const packsRoot = await temporaryRoot();
-    // `identity.pack` is served by the desktop and not by Go. `files` used to
-    // stand here until Suite Go grew a scoped file store.
+    // A desktop-only declaration is the stable case: the capability table may
+    // grow, but a pack that says it is for `desktop` is never offered on a
+    // phone. `files` used to stand here until Suite Go grew a scoped file store.
     const fixturePack = await fixture({
-      capabilities: ["documents", "identity.pack"],
-      platforms: ["desktop", "mobile"],
+      capabilities: ["documents"],
+      platforms: ["desktop"],
     });
     await writeArchive(root, "demo-1.0.0.suitepack", fixturePack.archive);
 
     const entries = await loadCatalogue(root, trust(fixturePack.publicKey), null, GO_HOST);
     expect(entries[0]?.platform).toEqual({
       state: "unavailable",
-      reason: "not available on Go — needs `identity.pack`",
+      reason: "not available on Go — built for `desktop`",
     });
 
     const entry = entries[0];
@@ -237,7 +238,7 @@ describe("catalogue scanning", () => {
       installCataloguePack(entry, packsRoot, trust(fixturePack.publicKey)),
     ).rejects.toMatchObject({
       reason: "platform",
-      message: "not available on Go — needs `identity.pack`",
+      message: "not available on Go — built for `desktop`",
     });
     expect(await readdir(packsRoot)).toEqual([]);
   });

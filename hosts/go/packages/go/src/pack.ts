@@ -22,6 +22,10 @@
 import { hashes, verify as nobleVerify } from "@noble/ed25519";
 import { sha512 } from "@noble/hashes/sha2.js";
 import { type SuiteWidget, suiteWidgetsSchema } from "@suite/contracts/widgets";
+import {
+  canonicalManifestBytes as canonicalPackManifestBytes,
+  type PackManifestCore as SharedPackManifestCore,
+} from "@suite/pack";
 import { isSuiteGoModuleId } from "./module.js";
 
 /**
@@ -99,6 +103,8 @@ export const PACK_CAPABILITIES = [
   "recents",
   "notifications",
   "network",
+  "relay",
+  "commands",
   "identity.pack",
 ] as const;
 
@@ -346,6 +352,28 @@ export function parsePackManifest(value: unknown): PackParse {
     }
   }
 
+  // Optional capabilities are the same vocabulary. They are preserved on the
+  // manifest (the spread above) because the shared signature covers them; this
+  // only refuses a name no host will ever serve.
+  if (raw.optionalCapabilities !== undefined) {
+    if (!Array.isArray(raw.optionalCapabilities)) {
+      fail("optionalCapabilities", "an array of capability names");
+    } else {
+      const seen = new Set<string>();
+      raw.optionalCapabilities.forEach((candidate, index) => {
+        if (!isPackCapability(candidate)) {
+          fail(`optionalCapabilities.${index}`, `one of ${PACK_CAPABILITIES.join(", ")}`);
+          return;
+        }
+        if (seen.has(candidate)) {
+          fail(`optionalCapabilities.${index}`, `duplicate ${candidate}`);
+          return;
+        }
+        seen.add(candidate);
+      });
+    }
+  }
+
   let publisher: PackPublisher | undefined;
   if (raw.publisher !== undefined) {
     if (typeof raw.publisher !== "object" || raw.publisher === null) {
@@ -457,6 +485,12 @@ export function parsePackManifest(value: unknown): PackParse {
   return {
     ok: true,
     value: {
+      // The validator rebuilds the fields it understands and keeps the rest of
+      // the manifest as written. A signature covers the whole document — the
+      // description, optional capabilities, documents and contributions a
+      // desktop build signed — so dropping them here would make the same
+      // artifact verify on one host and fail on the other.
+      ...raw,
       format: PACK_FORMAT,
       id,
       name,
@@ -484,48 +518,15 @@ export function parsePackManifest(value: unknown): PackParse {
 /**
  * The exact bytes a signature covers.
  *
- * Built field by field in a fixed order rather than by `JSON.stringify(manifest)`, because
- * JSON key order follows insertion and two encoders can differ. A signature over "whatever
- * JSON.stringify produced" verifies only on the machine that produced it.
+ * The canonical field order, sort and nested-object rules live in `@suite/pack`,
+ * the package the build scripts sign with. A second implementation here was how
+ * a Go-only build could verify an artifact the desktop signed and the shared
+ * one could not: the two agreed on the fields they both knew and silently
+ * disagreed about `description`, `optionalCapabilities`, `documents` and
+ * `contributions`. One implementation is the fix.
  */
 export function canonicalManifestBytes(manifest: PackManifestCore): Uint8Array {
-  const canonical = {
-    format: manifest.format,
-    id: manifest.id,
-    name: manifest.name,
-    version: manifest.version,
-    // Omitted when absent, so a manifest signed before publisher and network
-    // were carried keeps its canonical bytes and its signature.
-    ...(manifest.publisher === undefined ? {} : { publisher: manifest.publisher }),
-    // New optional fields are omitted when absent, so a manifest signed before
-    // S3.11 keeps the bytes and the signature it already had. `minimumHostVersion`
-    // stays as it was written by this host's earlier canonical form.
-    ...(manifest.ring === undefined ? {} : { ring: manifest.ring }),
-    entry: manifest.entry,
-    contractVersion: manifest.contractVersion,
-    ...(manifest.minHost === undefined ? {} : { minHost: manifest.minHost }),
-    minimumHostVersion: manifest.minimumHostVersion ?? null,
-    independent: manifest.independent,
-    isolation: manifest.isolation,
-    capabilities: manifest.capabilities,
-    ...(manifest.network === undefined ? {} : { network: manifest.network }),
-    // Omitted when absent, like every optional field: a manifest written before
-    // host kinds were declared keeps the same canonical bytes and signature.
-    ...(manifest.platforms !== undefined && manifest.platforms.length > 0
-      ? { platforms: manifest.platforms }
-      : {}),
-    files: manifest.files.map((file) => ({
-      path: file.path,
-      sha256: file.sha256,
-      bytes: file.bytes,
-    })),
-    // Added last and omitted when empty, so the bytes of a manifest written before
-    // widgets are byte-identical and its signature still verifies.
-    ...(manifest.widgets !== undefined && manifest.widgets.length > 0
-      ? { widgets: manifest.widgets }
-      : {}),
-  };
-  return new TextEncoder().encode(JSON.stringify(canonical));
+  return canonicalPackManifestBytes(manifest as unknown as SharedPackManifestCore);
 }
 
 function base64ToBytes(value: string): Uint8Array {

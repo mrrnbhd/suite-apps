@@ -24,6 +24,7 @@ import {
   type PackArchiveLimits,
   readPackArchive,
 } from "@suite/pack-host/archive";
+import { PACK_BOOTSTRAP_ENTRY, packEntryDocument } from "./packEntry.js";
 
 /**
  * Installed domain packs.
@@ -84,23 +85,18 @@ export const HOST_VERSION = 1;
 /**
  * The pack capabilities this host actually serves.
  *
- * Go's frame bridge answers `documents`, `storage`, `recents`, `notifications` and `files`;
- * `network` is the pack's own declared egress, which the host permits and holds to a sealed CSP.
- * `files` is the pack's own scoped store plus the platform picker and share sheet. The store is
- * built from the frame's manifest, never from a request, so two packs cannot reach one root.
+ * The list itself lives in `@suite/pack/platforms`, beside Desk's, so the
+ * catalogue compares one shared fact rather than a copy that drifts. Go serves
+ * `documents`, `storage`, `recents`, `notifications`, `files` and the per-pack
+ * `identity.pack`; `network` is the pack's own declared egress, which the host
+ * permits and holds to a sealed CSP. It does **not** serve `relay`, `commands`
+ * or projections: a phone has no relay worker to supervise and no host command
+ * surface, and a pack that requires those is refused rather than half-loaded.
  *
- * S4.8 says a host refuses a pack naming a capability it does not implement, rather than
- * installing it and letting the first call fail. The desktop's list is its own
- * (`HOST_CAPABILITIES` in `hosts/desk/src/packs.ts`) because the two hosts serve different
- * surfaces; they agree on the manifests and on the refusal, not on this set.
+ * S4.8 says a host refuses a pack naming a capability it does not implement,
+ * rather than installing it and letting the first call fail.
  */
-export const GO_HOST_CAPABILITIES: readonly PackCapability[] = [
-  ...GO_HOST.capabilities,
-  // The shared declaration has not caught up yet, but this build serves the
-  // per-pack identity. Keeping the addition here means a pack declaring it is
-  // installable without editing `@suite/pack` from the Go lane.
-  "identity.pack",
-];
+export const GO_HOST_CAPABILITIES: readonly PackCapability[] = [...GO_HOST.capabilities];
 
 export interface InstalledPack {
   readonly manifest: PackManifest;
@@ -150,6 +146,17 @@ export interface PackInstallOptions {
   readonly replace?: boolean;
   /** The verified index entry this archive must match. */
   readonly expected?: ExpectedPack;
+}
+
+/**
+ * A path the host writes itself, never a manifest payload.
+ *
+ * The wrapper is generated from the verified entry on every mount, so it is not
+ * part of the signature and must not make a legitimate install look padded. The
+ * name is host-reserved; a manifest that lists it is refused below.
+ */
+function isHostGeneratedEntry(path: string): boolean {
+  return path === PACK_BOOTSTRAP_ENTRY || path.endsWith(`/${PACK_BOOTSTRAP_ENTRY}`);
 }
 
 /**
@@ -356,6 +363,15 @@ export interface PackStore {
   uninstall(id: string): Promise<void>;
   /** The directory a pack is installed in, for a launch URL. Kept for `uninstall` and tests. */
   directoryOf(id: string): Promise<string>;
+  /**
+   * The URL of the host wrapper that installs `window.suite` before the pack's
+   * own script, written beside the verified entry.
+   *
+   * The bootstrap URL is an argument because it belongs to the shell build, not
+   * to the installed archive. The wrapper is host-generated from the entry the
+   * signature covers, so it is never part of the signed file list.
+   */
+  prepareEntry(pack: InstalledPack, bootstrapUrl: string, contextToken: string): Promise<string>;
 }
 
 /**
@@ -498,8 +514,16 @@ export function createPackStore(
     if (listed.has("manifest.json")) {
       return refuse("invalid", `${id} ${version} lists manifest.json as a payload file.`);
     }
+    if ([...listed].some(isHostGeneratedEntry)) {
+      return refuse(
+        "invalid",
+        `${id} ${version} lists ${PACK_BOOTSTRAP_ENTRY} as a payload file; that name is the host's.`,
+      );
+    }
 
-    const extra = listing.files.filter((path) => path !== "manifest.json" && !listed.has(path));
+    const extra = listing.files.filter(
+      (path) => path !== "manifest.json" && !listed.has(path) && !isHostGeneratedEntry(path),
+    );
     if (extra.length > 0) {
       return refuse("files", `${id} ${version} includes unlisted files: ${extra.join(", ")}.`);
     }
@@ -613,6 +637,32 @@ export function createPackStore(
 
     async directoryOf(id) {
       return absoluteDir(id);
+    },
+
+    async prepareEntry(pack, bootstrapUrl, contextToken) {
+      // A mount that outlives its pack must not recreate the directory
+      // `uninstall` just removed.
+      const current = installed.get(pack.manifest.id);
+      if (current === undefined || current.manifest.version !== pack.manifest.version) {
+        throw new Error(`${pack.manifest.name} is no longer installed.`);
+      }
+      // The wrapper is a sibling of the entry, never a fixed top-level name: a
+      // pack may put its page in a subdirectory, and a relative sibling is what
+      // keeps the pack's own `./assets/...` URLs resolving.
+      const entry = pack.manifest.entry.replace(/^\/+/u, "");
+      const slash = entry.lastIndexOf("/");
+      const directory = slash < 0 ? "" : entry.slice(0, slash);
+      const wrapper =
+        directory.length === 0 ? PACK_BOOTSTRAP_ENTRY : `${directory}/${PACK_BOOTSTRAP_ENTRY}`;
+      const relative = `${ROOT}/${pack.manifest.id}/${pack.manifest.version}`;
+      const baseDir = await absoluteDir(`${pack.manifest.id}/${pack.manifest.version}`);
+
+      const source = await readTextFile(`${relative}/${entry}`);
+      await writeTextFile(
+        `${relative}/${wrapper}`,
+        packEntryDocument(source, bootstrapUrl, contextToken),
+      );
+      return packFileUrl(baseDir, wrapper);
     },
 
     async install(bytes, installOptions = {}) {

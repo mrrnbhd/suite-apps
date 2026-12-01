@@ -1,4 +1,6 @@
 import type { CommandProviderRequest, CommandProviderResponse } from "@suite/contracts/commands";
+import type { PackCapability } from "@suite/pack/capabilities";
+import type { MenuBarHostBridge } from "./menuBar.js";
 
 /**
  * The services a pack sees.
@@ -335,26 +337,56 @@ export type PackLaunchContext =
   | { readonly kind: "deep-link"; readonly url: string }
   | { readonly kind: "file"; readonly file: FileHandle };
 
+/** What a pack host tells a pack about itself. No path, key or document. */
+export interface PackHostFacts {
+  readonly id: string;
+  readonly name: string;
+  readonly containerId: string;
+  /** The host's platform word, used by `hostPlatform` in the shared bridge. */
+  readonly platform: string;
+  /** What this host serves, before the manifest's own declaration narrows it. */
+  readonly capabilities: readonly PackCapability[];
+}
+
 /**
  * The object exposed as `window.suite`.
  *
- * A pack may use only what its manifest declares; the host returns an empty or
- * absent service when the capability is missing.
+ * A pack may use only what its manifest declares. `capabilities` and `supports`
+ * answer that question directly; the services a host cannot serve are either
+ * absent (optional members) or refuse in a sentence a pack can show. A service
+ * is never a silent no-op.
  */
 export interface PackHost {
   readonly packId: string;
   readonly containerId: string;
+  /** What this pack may use on this host: the host's list narrowed by the manifest. */
+  readonly capabilities: readonly PackCapability[];
+  /** Ask before calling a surface a manifest may not declare. */
+  supports(capability: PackCapability): boolean;
   /** The context this tab was opened with. Async because it crosses the bridge. */
   launch(): Promise<PackLaunchContext>;
+  /** This host's identity and the capabilities this pack can use. */
+  info(): Promise<PackHostFacts>;
   readonly files: FilesService;
   readonly documents: DocumentsService;
   readonly recents: RecentsService;
   readonly storage: KeyValueStore;
   readonly identity: IdentityService;
-  readonly relay: RelayService;
-  readonly commands: CommandsService;
+  /** Absent on a host that does not serve the `relay` capability. */
+  readonly relay?: RelayService;
+  /** Absent on a host that does not serve the `commands` capability. */
+  readonly commands?: CommandsService;
   readonly notifications: NotificationsService;
-  readonly projections: ProjectionsService;
+  /** Absent on a host that does not serve projected reminders. */
+  readonly projections?: ProjectionsService;
   readonly theme: ThemeTokens;
   readonly lifecycle: Lifecycle;
+  /** Rename this tab. Absent when the host has no chrome to rename. */
+  setTitle?(title: string): void;
+  /** Open a link outside the pack. Requires the `network` capability. */
+  openExternal?(url: string): Promise<void>;
+  /** Present only when the host draws one bar for every pack. */
+  readonly menuBar?: MenuBarHostBridge;
+  /** A link the host routes to this tab while it is already open. */
+  onDeepLink?(listener: (url: string) => void): Disposable;
 }

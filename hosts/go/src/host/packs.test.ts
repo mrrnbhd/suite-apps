@@ -412,6 +412,24 @@ describe("verification at load", () => {
     expect((await packs.issues())[0]?.reason).toBe("files");
   });
 
+  it("writes the host bootstrap wrapper without reading it as an unlisted file", async () => {
+    resetDisk();
+    const { manifest, files } = await signedManifest(sealed);
+    const packs = store();
+    expect(await packs.install(packArchive(manifest, files))).toMatchObject({ ok: true });
+    const [pack] = await packs.discover();
+    if (pack === undefined) throw new Error("the pack did not install");
+
+    const url = await packs.prepareEntry(pack, "https://localhost/pack-bootstrap.js", "ctx");
+    expect(url).toContain("__suite-host.html");
+    const wrapper = new TextDecoder().decode(disk.get("packs/probe/1.0.0/__suite-host.html"));
+    expect(wrapper).toContain("data-suite-bootstrap");
+    expect(wrapper).toContain("pack-bootstrap.js");
+
+    // The host's own file is not a payload, so the next verification still passes.
+    expect(await packs.discover()).toHaveLength(1);
+  });
+
   it("refuses a listed file removed from an installed pack", async () => {
     resetDisk();
     const { manifest, files } = await signedManifest(sealed);

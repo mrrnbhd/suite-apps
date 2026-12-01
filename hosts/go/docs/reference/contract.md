@@ -47,6 +47,20 @@ happens on the declaration, and only the winner is mounted.
 Silently preferring the first registered module is how a share to the wrong domain becomes a bug
 nobody can reproduce.
 
+## One host, two faces
+
+An in-document module receives `ModuleHost` directly. An installed pack runs in its own iframe, so it
+receives `window.suite` instead: the same document, file, storage, recents, notification and identity
+services, built by `@suite/pack-runtime` from a `PackTransport` and installed before the pack's own
+script. Go's transport is `suite.frame.v1` over `postMessage`; Desk's is the contextBridge preload.
+
+A pack asks `window.suite.supports(capability)` when it needs to know whether this host serves
+something, and reads `capabilities` for the full list. The list is the host's declaration intersected
+with the pack's manifest, so the answer is what _this pack_ may use, not what the host could give
+some other pack. A capability that is absent is refused with a sentence; a surface below the
+capability line (a menu bar, a reveal action, a document watch, a save destination) is absent so a
+pack can check for it rather than draw a control that does nothing.
+
 ## What the host provides, and what it refuses to
 
 `ModuleHost` gives a mounted module these services:

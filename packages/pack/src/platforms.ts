@@ -62,6 +62,9 @@ export const DESK_HOST = {
     "notifications",
     "recents",
     "commands",
+    // The relay is desktop-only: Desk supervises the worker and forwards opaque
+    // frames; a phone has no relay to supervise and says so by leaving it out.
+    "relay",
   ],
 } as const satisfies HostDeclaration;
 
@@ -74,7 +77,15 @@ export const GO_HOST = {
   id: "go",
   name: "Go",
   kind: "mobile",
-  capabilities: ["documents", "files", "storage", "recents", "notifications", "network"],
+  capabilities: [
+    "documents",
+    "files",
+    "storage",
+    "recents",
+    "notifications",
+    "network",
+    "identity.pack",
+  ],
 } as const satisfies HostDeclaration;
 
 /** Every host build in this tree, for a checker that needs to judge a declaration. */

@@ -71,16 +71,11 @@ export function hostRingsFor(value: string | undefined): readonly PackRing[] {
  * The capabilities this host actually serves.
  *
  * The declaration lives in `@suite/pack/platforms` beside the Go host's, so the
- * catalogue compares one shared fact rather than a copy. The desk host extends
- * that base with `relay`: the supervisor starts the relay worker and the pack
- * broker forwards opaque frames, so a pack that declares it is no longer refused
- * at discovery. The shared declaration catches up when the catalogue rows need
- * to name the relay too; until then this is the host's own addition.
+ * catalogue compares one shared fact rather than a copy. `relay` is part of the
+ * desk declaration there: the supervisor starts the relay worker and the pack
+ * broker forwards opaque frames, while Go has no relay to supervise.
  */
-export const HOST_DECLARATION: HostDeclaration = {
-  ...DESK_HOST,
-  capabilities: [...DESK_HOST.capabilities, "relay"],
-};
+export const HOST_DECLARATION: HostDeclaration = DESK_HOST;
 
 export const HOST_CAPABILITIES = HOST_DECLARATION.capabilities;
 

@@ -102,10 +102,20 @@ function packAsModule(
       view: ({ host }: ModuleViewProps) => (
         <IsolatedModule
           host={host}
-          entryUrl={pack.entryUrl}
+          prepareEntry={(bootstrapUrl, context) => packs.prepareEntry(pack, bootstrapUrl, context)}
           title={name}
           manifest={pack.manifest}
           onFrameReady={acceptFlush}
+          onListRecents={async () =>
+            (await recents.list())
+              .filter((entry) => entry.moduleId === id)
+              .map((entry) => ({
+                packId: id,
+                documentId: entry.documentId,
+                name: entry.title,
+                openedAt: entry.openedAt,
+              }))
+          }
           {...(onConsent ? { consent: onConsent } : {})}
           {...(onQuickCapture ? { onQuickCapture } : {})}
           {...(onExport ? { onExport: () => onExport(id) } : {})}

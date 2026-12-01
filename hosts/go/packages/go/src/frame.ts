@@ -9,7 +9,7 @@
  * `host.documents.save(...)` in either mode and does not know which one it is in; that is what
  * keeps a pack portable between them and what stops the contract from growing a second dialect.
  */
-import type { ColorScheme, DocumentSummary, FileFilter, ThemeDensity } from "./host.js";
+import type { ColorScheme, DocumentSummary, FileEntry, FileFilter, ThemeDensity } from "./host.js";
 
 export const FRAME_PROTOCOL = "suite.frame.v1";
 
@@ -51,10 +51,21 @@ export type FrameRequest =
    * a relay frame, a role record or a membership change is refused.
    */
   | { readonly method: "identity.sign"; readonly purpose: string }
+  /**
+   * The context this frame was opened with.
+   *
+   * A pack cannot parse a launch out of its own URL: the shell stores the
+   * context per tab and answers here. `launcher` is the honest answer when the
+   * shell made no choice.
+   */
+  | { readonly method: "launch" }
   | { readonly method: "storage.get"; readonly key: string }
   | { readonly method: "storage.set"; readonly key: string; readonly value: string }
   | { readonly method: "storage.delete"; readonly key: string }
+  | { readonly method: "storage.keys" }
+  | { readonly method: "recents.list" }
   | { readonly method: "recents.remember"; readonly documentId: string; readonly title: string }
+  | { readonly method: "recents.forget"; readonly documentId: string }
   | { readonly method: "notifications.permission" }
   | { readonly method: "notifications.request" }
   | {
@@ -98,10 +109,42 @@ export type FrameRequest =
    * sheet answer. No path crosses either way.
    */
   | { readonly method: "files.pickOpen"; readonly filters: readonly FileFilter[] }
+  /**
+   * Ask for a destination.
+   *
+   * A phone has no desktop save dialog. The host answers with a write token that
+   * lands in the app's own documents directory, so a pack's save path is real
+   * even where no picker exists. A host with no destination at all answers
+   * `null`, which the pack reports as a cancelled export rather than a silent
+   * write somewhere nobody can find.
+   */
+  | { readonly method: "files.pickSave"; readonly suggestedName: string }
+  /** `payload` carries the bytes as base64; `token` came from `files.pickSave`. */
+  | { readonly method: "files.writeSave"; readonly token: string }
+  /** Copy a picked file into the pack's own root. `token` came from `files.pickOpen`. */
+  | { readonly method: "files.importFile"; readonly token: string; readonly name?: string }
+  /**
+   * Ask the person for a folder and copy it under the pack's own root.
+   *
+   * The source path never crosses. The host owns the picker and the copy rules;
+   * a host without one refuses in a sentence.
+   */
+  | { readonly method: "files.importFolder"; readonly destination?: string }
+  /** Release a pick or save token. The bytes and the name go with it. */
+  | { readonly method: "files.closeHandle"; readonly token: string }
   /** `payload` carries the bytes as base64. */
   | { readonly method: "files.exportFile"; readonly name: string; readonly mimeType: string }
   /** `payload` carries the bytes as base64. */
-  | { readonly method: "files.share"; readonly name: string; readonly mimeType: string };
+  | { readonly method: "files.share"; readonly name: string; readonly mimeType: string }
+  /**
+   * Rename the tab's title.
+   *
+   * The shell owns the header; a pack may name itself, but not take over
+   * navigation. A host with no chrome to rename refuses rather than ignoring it.
+   */
+  | { readonly method: "pack.setTitle"; readonly title: string }
+  /** Open an http(s) link outside the pack. Gated on the `network` capability. */
+  | { readonly method: "pack.openExternal"; readonly url: string };
 
 export interface FrameEnvelope {
   readonly protocol: typeof FRAME_PROTOCOL;
@@ -171,6 +214,29 @@ export interface FrameTheme {
 /** What `documents.list` and `documents.open` answer with. `bytes` is the document itself. */
 export interface FrameDocument extends DocumentSummary {
   readonly bytes?: Uint8Array;
+}
+
+/**
+ * A file the person chose, plus the token that names it on this frame.
+ *
+ * `bytes` is carried so a pack can read a small file without a second round
+ * trip; the token is what `files.importFile` spends. The token is per frame and
+ * per pick, so a copy of it in another tab names nothing.
+ */
+export interface FramePickedFile {
+  readonly token: string;
+  readonly name: string;
+  readonly mimeType: string;
+  /** Base64, the file-format decision already used by `files.read` and `files.write`. */
+  readonly bytes: string;
+}
+
+/** What `files.importFolder` leaves in the pack's own root. */
+export interface FrameImportedFolder {
+  /** Relative, slash-separated directory inside the pack root. */
+  readonly path: string;
+  /** Every copied file, with paths relative to the pack root. */
+  readonly entries: readonly FileEntry[];
 }
 
 /** Whether an envelope's byte payload is the shape and size the bridge accepts. */

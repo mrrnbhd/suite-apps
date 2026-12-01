@@ -5,6 +5,8 @@ import type {
   FileOutcome,
   PersonFileService,
   PickedFile,
+  PickedFolder,
+  PickedFolderFile,
   WriteFileInput,
 } from "@suite/go";
 
@@ -132,6 +134,61 @@ export function createFileService(): PersonFileService {
         mimeType: chosen.type || mimeFor(chosen.name),
         bytes: new Uint8Array(await chosen.arrayBuffer()),
       };
+    },
+
+    /**
+     * A folder, through the same hidden input.
+     *
+     * `webkitdirectory` turns Chromium's file chooser into Android's folder
+     * picker. The person chose it, so the host may read its files; the paths
+     * handed back are relative to the chosen folder and never a device path.
+     */
+    async pickFolder(): Promise<PickedFolder | null> {
+      const input = document.createElement("input");
+      input.type = "file";
+      input.multiple = true;
+      (input as HTMLInputElement & { webkitdirectory: boolean }).webkitdirectory = true;
+      input.style.display = "none";
+      document.body.append(input);
+
+      const chosen = await new Promise<readonly File[] | null>((resolve) => {
+        let settled = false;
+        const finish = (files: readonly File[] | null) => {
+          if (settled) return;
+          settled = true;
+          resolve(files);
+        };
+        input.addEventListener("change", () => finish(Array.from(input.files ?? [])), {
+          once: true,
+        });
+        input.addEventListener("cancel", () => finish(null), { once: true });
+        window.addEventListener(
+          "focus",
+          () => {
+            setTimeout(() => finish(Array.from(input.files ?? [])), 500);
+          },
+          { once: true },
+        );
+        input.click();
+      });
+
+      input.remove();
+      if (chosen === null) return null;
+
+      const files: PickedFolderFile[] = [];
+      for (const file of chosen) {
+        // `webkitRelativePath` is `folder/sub/file`; the source folder is the
+        // person's, not the pack's, so the first segment names the import.
+        const relative =
+          (file as File & { webkitRelativePath?: string }).webkitRelativePath ?? file.name;
+        files.push({
+          path: relative.split("/").slice(1).join("/") || relative,
+          bytes: new Uint8Array(await file.arrayBuffer()),
+        });
+      }
+      const first = chosen[0] as (File & { webkitRelativePath?: string }) | undefined;
+      const name = first?.webkitRelativePath?.split("/")[0] ?? "folder";
+      return { name, files };
     },
 
     exportFile: writeToDocuments,

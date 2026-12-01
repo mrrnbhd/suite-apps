@@ -61,7 +61,7 @@ function transferable(bytes: Uint8Array): Uint8Array {
   return new Uint8Array(bytes);
 }
 
-function toBase64(bytes: Uint8Array): string {
+export function toBase64(bytes: Uint8Array): string {
   let binary = "";
   // Chunked because a file is not a document title: spreading 256 MiB of bytes
   // into one `String.fromCharCode` call overflows the argument limit.
@@ -72,15 +72,14 @@ function toBase64(bytes: Uint8Array): string {
   return btoa(binary);
 }
 
-function fromBase64(value: string): Uint8Array {
+export function fromBase64(value: string): Uint8Array {
   const binary = atob(value);
   const bytes = new Uint8Array(binary.length);
   for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
   return bytes;
 }
 
-export interface FrameHostOptions {
-  readonly moduleId: string;
+export interface FrameChannelOptions {
   /** The shell's window. Defaults to `window.parent`, which is why this only works in a frame. */
   readonly parent?: Window;
   /**
@@ -99,20 +98,21 @@ export interface FrameHostOptions {
 
 const DEFAULT_REQUEST_TIMEOUT_MS = 10_000;
 
-export type FrameHost = ModuleHost & {
-  currentTheme(): Promise<ThemeTokens>;
-  /**
-   * Run `listener` when the shell reaches a durability boundary.
-   *
-   * The pack owns its document, so the shell cannot write it. It can only ask, on the boundaries a
-   * phone gives us — foreground loss, leaving the module, closing the app — and wait for the answer
-   * before tearing the frame down. Returning `undefined` from `flush` is a valid "nothing pending".
-   */
+/**
+ * The request and control half of the frame bridge, without any service shape.
+ *
+ * `createFrameHost` builds Go's `ModuleHost` on it; the pack-runtime transport
+ * builds `window.suite` on the same object. One queue, one timeout and one
+ * flush boundary, so the two surfaces cannot disagree about ordering.
+ */
+export interface FrameChannel {
+  send(request: FrameRequest, payload?: string, bytes?: Uint8Array): Promise<unknown>;
+  /** The shell's durability boundary. The answer is sent after every listener settles. */
   onFlush(listener: () => void | Promise<void>): () => void;
   dispose(): void;
-};
+}
 
-export function createFrameHost(options: FrameHostOptions): FrameHost {
+export function createFrameChannel(options: FrameChannelOptions = {}): FrameChannel {
   const parent = options.parent ?? globalThis.parent;
   const timeoutMs = options.requestTimeoutMs ?? DEFAULT_REQUEST_TIMEOUT_MS;
   const pending = new Map<
@@ -157,12 +157,8 @@ export function createFrameHost(options: FrameHostOptions): FrameHost {
   };
   globalThis.addEventListener("message", listener);
 
-  const send = (
-    request: FrameRequest,
-    payload?: string,
-    bytes?: Uint8Array,
-  ): Promise<ReplyValue> => {
-    const run = async (): Promise<ReplyValue> => {
+  const send = (request: FrameRequest, payload?: string, bytes?: Uint8Array): Promise<unknown> => {
+    const run = async (): Promise<unknown> => {
       const id = nextId++;
       const answer = new Promise<FrameReply>((resolve, reject) => {
         // `unref` is not available in a WebView; the timer is cleared on settle instead, which is
@@ -201,12 +197,56 @@ export function createFrameHost(options: FrameHostOptions): FrameHost {
       else parent.postMessage(envelope, "*", [bytes.buffer]);
       const reply = await answer;
       if (!reply.ok) throw new Error(reply.message);
-      return (reply.value ?? {}) as ReplyValue;
+      return reply.value ?? {};
     };
     // Serialised: one request in flight, in order.
     queue = queue.then(run, run);
-    return queue as Promise<ReplyValue>;
+    return queue;
   };
+
+  return {
+    send,
+    onFlush(listener) {
+      flushListeners.add(listener);
+      return () => {
+        flushListeners.delete(listener);
+      };
+    },
+    dispose() {
+      globalThis.removeEventListener("message", listener);
+      flushListeners.clear();
+      // Reject rather than clear: a caller awaiting a request has to learn it will never be
+      // answered, or it waits forever on a promise nobody holds any more.
+      for (const [, waiting] of pending) {
+        waiting.reject(new Error("the shell released this module before answering"));
+      }
+      pending.clear();
+    },
+  };
+}
+
+export interface FrameHostOptions extends FrameChannelOptions {
+  readonly moduleId: string;
+}
+
+export type FrameHost = ModuleHost & {
+  currentTheme(): Promise<ThemeTokens>;
+  /**
+   * Run `listener` when the shell reaches a durability boundary.
+   *
+   * The pack owns its document, so the shell cannot write it. It can only ask, on the boundaries a
+   * phone gives us — foreground loss, leaving the module, closing the app — and wait for the answer
+   * before tearing the frame down. Returning `undefined` from `flush` is a valid "nothing pending".
+   */
+  onFlush(listener: () => void | Promise<void>): () => void;
+  dispose(): void;
+};
+
+export function createFrameHost(options: FrameHostOptions): FrameHost {
+  const channel = createFrameChannel(options);
+
+  const send = (request: FrameRequest, payload?: string, bytes?: Uint8Array): Promise<ReplyValue> =>
+    channel.send(request, payload, bytes) as Promise<ReplyValue>;
 
   const documents = {
     async list(moduleId?: string) {
@@ -349,18 +389,23 @@ export function createFrameHost(options: FrameHostOptions): FrameHost {
         await send({ method: "storage.delete", key });
       },
       async keys() {
-        return [];
+        const value = await send({ method: "storage.keys" });
+        return Array.isArray(value) ? (value as readonly string[]) : [];
       },
     },
     navigation: {
-      setTitle: () => undefined,
+      setTitle: (title) => {
+        void send({ method: "pack.setTitle", title });
+      },
       close: () => undefined,
     },
     recents: {
       remember: (documentId, title) => {
         void send({ method: "recents.remember", documentId, title });
       },
-      forget: () => undefined,
+      forget: (documentId) => {
+        void send({ method: "recents.forget", documentId });
+      },
     },
     files,
     notifications: {
@@ -412,21 +457,7 @@ export function createFrameHost(options: FrameHostOptions): FrameHost {
       const value = (await send({ method: "theme" })) as unknown as FrameTheme;
       return { scheme: value.scheme, density: value.density, cssVariables: value.variables };
     },
-    onFlush(listener) {
-      flushListeners.add(listener);
-      return () => {
-        flushListeners.delete(listener);
-      };
-    },
-    dispose() {
-      globalThis.removeEventListener("message", listener);
-      flushListeners.clear();
-      // Reject rather than clear: a caller awaiting a request has to learn it will never be
-      // answered, or it waits forever on a promise nobody holds any more.
-      for (const [, waiting] of pending) {
-        waiting.reject(new Error("the shell released this module before answering"));
-      }
-      pending.clear();
-    },
+    onFlush: (listener) => channel.onFlush(listener),
+    dispose: () => channel.dispose(),
   };
 }

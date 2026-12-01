@@ -38,11 +38,29 @@ The caps are the reader's defaults — 64 MiB compressed, 64 MiB per file, 128 M
 entries — plus `MAX_ARCHIVE_BYTES`, which the store passes explicitly. Only files the manifest
 lists are written, so an extra entry in the archive never reaches the disk.
 
+**One canonical form, not two.** `canonicalManifestBytes` is imported from `@suite/pack`, the same
+function `scripts/pack.mjs` signs with. Go used to rebuild the canonical bytes from the fields it
+parsed, which agreed with the desktop only for packs a Go build had signed: `description`,
+`optionalCapabilities`, `documents` and `contributions` were dropped on the way in. The shared
+function is why a `.suitepack` built once verifies with the same signature on either host.
+
 **Loading re-checks the disk, not just the manifest.** `discover` parses the installed manifest,
 verifies its signature, compares the directory's file set with the manifest, and re-hashes every
 listed file. A pack whose bytes changed after install is refused and reported through
 `issues()` with the same `files` reason install uses, rather than being offered as a module that
-will run something other than what was signed.
+will run something other than what was signed. The one exception is the host's own bootstrap
+wrapper (`__suite-host.html`): it is generated from the verified entry on every mount, is never a
+manifest payload, and a manifest that tries to list that name is refused.
+
+## `window.suite` arrives before the pack's first line
+
+The pack contract is host-agnostic: a pack reads `window.suite` and never learns whether it is on
+Desk or Go. On Go the shell writes the wrapper beside the verified entry and loads it through the
+same `/_capacitor_file_/` URL, so relative assets still resolve. The wrapper puts `pack-bootstrap.js`
+ahead of the pack's first script; that bootstrap reads its pack id, capability list and theme from
+the tag, opens a `suite.frame.v1` channel, and installs `window.suite` from
+`@suite/pack-runtime`'s `createPackHost`. The verified entry itself is untouched, so its digest and
+its Content-Security-Policy still hold.
 
 ## The catalogue reads the same index as the desktop
 
