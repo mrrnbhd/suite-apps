@@ -142,6 +142,46 @@ function rowActions(id: string): string[] {
   return labels;
 }
 
+describe("LibraryDrawer across the shared viewport", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("is a side panel at tablet width and the floating drawer elsewhere", () => {
+    // The shared `useViewport()` reads `matchMedia`; answer both queries from one width so the
+    // test names the band rather than repeating a breakpoint.
+    const stub = (width: number) => {
+      vi.stubGlobal("matchMedia", (query: string) => {
+        const minimum = query.match(/min-width:\s*(\d+)px/u);
+        return {
+          matches: minimum === null ? false : width >= Number(minimum[1]),
+          media: query,
+          onchange: null,
+          addEventListener: () => undefined,
+          removeEventListener: () => undefined,
+          addListener: () => undefined,
+          removeListener: () => undefined,
+          dispatchEvent: () => false,
+        };
+      });
+    };
+    const { workspace, items } = fixture();
+
+    stub(834);
+    const tablet = renderDrawer(workspace, items);
+    expect(screen.getByTestId("library-drawer")).toHaveAttribute("data-surface", "side");
+    expect(screen.getByTestId("library-drawer")).toHaveAttribute("data-viewport", "tablet");
+    tablet.rerender({ open: false });
+
+    // A phone still takes the sheet `mobile.css` owns; the shape value is the same "overlay" the
+    // desktop uses, and the stylesheet is what makes it a sheet.
+    stub(390);
+    renderDrawer(workspace, items);
+    expect(screen.getByTestId("library-drawer")).toHaveAttribute("data-surface", "overlay");
+    expect(screen.getByTestId("library-drawer")).toHaveAttribute("data-viewport", "phone");
+  });
+});
+
 describe("LibraryDrawer search", () => {
   it("should filter the list while a query is present", () => {
     const { workspace, items } = fixture();

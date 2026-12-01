@@ -50,6 +50,7 @@ import { LoadingPlaceholder } from "../shell/LoadingPlaceholder";
 import type { SyncInfo } from "../store/useCanvasStore";
 import { type LibraryTab, useUiStore } from "../store/useUiStore";
 import { menuBarBridge, type MenuBarBridge } from "@suite/ui";
+import { useViewportAttribute } from "../shell/surfaceLayout";
 import { viewsEnabled } from "../views/availability";
 import { ViewsLayer } from "../views/ViewsLayer";
 import { AppearanceHost } from "./AppearanceHost";
@@ -272,6 +273,8 @@ export function WorkspaceShellView({
   toggleLibraryGroupBySection,
   openInspector,
 }: WorkspaceShellViewProps) {
+  // The shared viewport name, published once for every panel and stylesheet.
+  useViewportAttribute();
   const pins = useBoardPins();
   const workspacePins = useWorkspacePins();
   /**

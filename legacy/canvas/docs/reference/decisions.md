@@ -59,7 +59,7 @@ the host's `window.suite` services.
 | --- | --- | --- |
 | Host document envelope (magic, header, schema stamp, payload checksum) | Host | S6.1. The host carries the `.canvas` export envelope as opaque bytes and never parses a board or a card. |
 | Atomic write, backup, crash recovery, quarantine | Host | S6.2. The pack keeps no second `.bak`; two backup schemes can disagree about which copy is current. |
-| Document identity and scope | Host | The pack asks for an id; an absolute path never crosses the bridge. The `.canvas` envelope inside is the pack's payload. |
+| Document identity and scope | Host | The pack asks for a name; the id is the host's answer (Desk stores the name, Go mints a UUID) and the pack adopts it. An absolute path never crosses the bridge. The `.canvas` envelope inside is the pack's payload. |
 | Schema, `WorkspaceDocument`, validation, projections, edits | Pack | The host must never learn a Canvas field. Every write still goes through `@suite/graph`. |
 | Debounced snapshot write at a durability boundary | Pack | The pack writes the whole `.canvas` envelope through `documents.save`; the host makes that write atomic. |
 | Export and import | Pack, through the host picker | The pack encodes and decodes its own `.canvas` file; the host owns the picker, the destination and the consent, and only a handle crosses the bridge. |
@@ -70,6 +70,29 @@ the host's `window.suite` services.
 The frozen Electron main process survives only for the released Flatpak, as Budget's and Planner's
 do: it still owns the documents folder, the file lock, the menus and the sync client. The pack
 imports none of `src/main` and does not duplicate the store.
+
+## The responsive frame at tablet width
+
+The shell used to answer two widths: the phone sheet in `styles/mobile.css` and the desktop
+overlay. A tablet, wider than 640 and narrower than 1200, fell through to the desktop panels. The
+library floated over the middle of the board, the inspector took a third of the stage, and two
+private thresholds (`720px` and `900px`) had grown beside them.
+
+- **One vocabulary, owned by `@suite/ui`.** `useViewport()` returns `phone`, `tablet` or `desktop`;
+  Canvas reads it in `shell/surfaceLayout.ts` and publishes the name on `<html>` as
+  `data-viewport`. `styles/tablet.css` keys off that attribute, so a React decision and a
+  stylesheet cannot disagree. The private `720px` and `900px` queries are gone; the phone sheet
+  keeps its own 640px block because the phone layout is not being redesigned.
+- **The library and inspector are edge panels at tablet.** Both sit against a window edge at
+  `min(360px, 42vw)`, full height, and neither is a modal dialog: a row is dragged from the library
+  onto the board, and a link is drawn from the inspector across it, so the shared modal `Drawer`
+  would make the board inert at the moment the gesture needs it. That is the same reason the desktop
+  drawers are not modal. The board keeps the column between the edges.
+- **The 44px floor is a width fact, not a pointer fact.** `pointer: coarse` still raises phone
+  controls, and tablet controls meet SC 2.5.5 whether the tablet has a mouse, a stylus or a finger.
+- **Legibility is the host's axis.** Panel type and control heights read `--text-*` and
+  `--control-*`; Canvas does not publish a tablet scale of its own, so a host that publishes
+  `legibility: "tablet"` moves Canvas with the rest of the suite.
 
 ## Non-goals
 

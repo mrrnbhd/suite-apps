@@ -2998,10 +2998,10 @@ html[data-inspector-linking] .card-inspector {
   color: var(--danger);
 }
 
-@media (max-width: 720px) {
-  .workspace-name {
-    max-width: 110px;
-  }
+/* The shared viewport name, not a private width: a phone is where the workspace
+   name has to give way to the board switcher and the tab strip. */
+html[data-viewport="phone"] .workspace-name {
+  max-width: 110px;
 }
 
 /*
@@ -3126,26 +3126,22 @@ html[data-inspector-linking] .card-inspector {
   opacity: 0.85;
 }
 
-/* Narrow windows have no free space to give, so the bar keeps its trigger and
-   drops the label rather than squeezing the tabs into an ellipsis. */
-@media (max-width: 900px) {
+/* Phone and tablet have no free space to give, so the bar keeps its trigger and
+   drops the label rather than squeezing the tabs into an ellipsis. The shared
+   viewport names replace the old private 900px threshold. */
+html[data-viewport="phone"] .command-bar,
+html[data-viewport="tablet"] .command-bar {
   /* Still fills the free space; the label and the shortcut hint are what give
      way first, so the trigger never squeezes the tabs. */
-  .command-bar {
-    padding: 0 6px;
-    justify-content: flex-start;
-  }
-
-  .command-bar__label,
-  .command-bar__key {
-    display: none;
-  }
+  padding: 0 6px;
+  justify-content: flex-start;
 }
 
-@media (max-width: 720px) {
-  .command-bar__key {
-    display: none;
-  }
+html[data-viewport="phone"] .command-bar__label,
+html[data-viewport="phone"] .command-bar__key,
+html[data-viewport="tablet"] .command-bar__label,
+html[data-viewport="tablet"] .command-bar__key {
+  display: none;
 }
 
 /* The armed end of a thread reads as "the next click goes here". */

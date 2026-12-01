@@ -2,18 +2,19 @@
 audience: developer
 module: hosts/go/src/modules
 title: Go Modules
-summary: "The reference domains: a real Loro note and an honest Canvas placeholder."
+summary: "The reference domain: a real Loro note, and the boundary a pack crosses instead."
 ---
 
 A domain module lives here with its own document logic; the container only sees
 the declaration it exports. `scratch` is the reference module and is disposable:
 a real Loro snapshot, a debounced save and enough lifecycle to prove the
-contract. `canvas` is a registered placeholder that states what is missing
-rather than pretending to be a viewer.
+contract.
 
-Both modules show the same boundary from different sides. Scratch owns a
-document the container cannot read; Canvas proves the launcher can host a module
-with no surface. Neither name appears in `packages/go` or in the shell.
+Canvas is not a module here. It is an installed pack, like Planner and Budget:
+one signed artifact over two transports, with Suite Go supplying `window.suite`
+from the frame before the pack's first script. The placeholder that used to sit
+beside `scratch` was never registered and has been removed; a surface that
+cannot work is a pack's gap to close, not a module's.
 
 ## hosts/go/src/modules/scratch/controller.ts#createScratchController
 
@@ -27,10 +28,3 @@ container cannot read a snapshot to invent one.
 `dispose` flushes before it marks itself disposed, so the last edit survives
 leaving, then clears the timer, the subscription and the listeners. `flush` is
 the same write without the teardown, for the foreground boundary.
-
-## hosts/go/src/modules/canvas/index.tsx#canvasModule
-
-Canvas is registered so the shell can host a module with no working surface and
-so the gap is visible instead of implied. It declares `documents` and no capture
-kinds, and its view says what the tablet layout still needs. A read-only Canvas
-would look finished; this placeholder does not.

@@ -104,6 +104,10 @@ describe("Canvas as a pack", () => {
       await screen.findByText("Board from the pack", {}, { timeout: 10_000 }),
     ).toBeInTheDocument();
 
+    // The shell publishes the shared viewport name once; jsdom has no `matchMedia`, and the hook's
+    // fallback is the desktop arrangement these tests already describe.
+    expect(document.documentElement.dataset.viewport).toBe("desktop");
+
     const { useCanvasStore } = await import("../../src/store/useCanvasStore");
     act(() => {
       useCanvasStore.getState().workspace.setTitleText(card.id, "Edited in the pack");
