@@ -14,6 +14,7 @@ import { compareVersions } from "./catalogueReducer.js";
 import {
   EMPTY_RELAY,
   mountFirstRun,
+  mountLauncherEmpty,
   mountLibrary,
   mountSettings,
   mountSyncPanel,
@@ -45,8 +46,7 @@ const elements = {
   widgetChoice: document.querySelector("#widget-choice"),
   widgetSearch: document.querySelector("#widget-search"),
   addWidget: document.querySelector("#add-widget"),
-  empty: document.querySelector("#empty"),
-  openHome: document.querySelector("#open-home"),
+  emptyRoot: document.querySelector("#empty-root"),
   syncRoot: document.querySelector("#sync-root"),
   commandSurface: document.querySelector("#command-surface"),
   commandClose: document.querySelector("#command-close"),
@@ -99,6 +99,7 @@ let widgetQuery = "";
 let syncOpen = false;
 let tabBar = null;
 let syncPanel = null;
+let emptyState = null;
 let firstRunWizard = null;
 /** Reports the real bar height to the main process, which keeps pack views below it. */
 let chromeHeightObserver = null;
@@ -709,7 +710,6 @@ function updateFirstRun() {
   if (elements.content !== null) elements.content.hidden = firstRun;
   if (elements.hostBar !== null) elements.hostBar.hidden = firstRun;
   if (elements.screen !== null) elements.screen.hidden = firstRun;
-  if (elements.empty !== null) elements.empty.hidden = firstRun || state.surface !== "launcher";
   if (elements.commandSurface !== null) {
     elements.commandSurface.hidden = firstRun || !commandOpen;
   }
@@ -1352,6 +1352,17 @@ function renderScreensPanel() {
  * stop and draws the answer. The address, pin and code are the values a person
  * copies; a crash is a sentence here rather than a silent exit.
  */
+/** The empty state under the tab strip: hidden by a tab and by the first run. */
+function updateLauncherEmpty() {
+  if (elements.emptyRoot === null) return;
+  const visible = state.surface === "launcher" && state.firstRun !== true;
+  if (emptyState === null) {
+    emptyState = mountLauncherEmpty(elements.emptyRoot, { visible, onHome: openHomeTab });
+    return;
+  }
+  emptyState.update({ visible, onHome: openHomeTab });
+}
+
 function updateSyncPanel() {
   if (elements.syncRoot === null) return;
   if (syncPanel === null) syncPanel = mountSyncPanel(elements.syncRoot, chromeActions());
@@ -1376,7 +1387,6 @@ function renderScreen() {
   const visible = state.surface === "screen" && screenTab !== null;
 
   elements.screen.hidden = !visible;
-  elements.empty.hidden = state.surface !== "launcher";
 
   if (!visible) {
     editing = false;
@@ -1425,6 +1435,7 @@ function paint() {
   applyTheme();
   updateHostBar();
   updateSyncPanel();
+  updateLauncherEmpty();
   renderScreen();
   renderCommandSurface();
   updateSettings();
@@ -1436,8 +1447,6 @@ function paint() {
 }
 
 function bindChrome() {
-  elements.openHome.addEventListener("click", openHomeTab);
-
   elements.commandClose.addEventListener("click", closeCommandSurface);
   elements.commandSurface.addEventListener("click", (event) => {
     if (event.target === elements.commandSurface) closeCommandSurface();
