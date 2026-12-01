@@ -107,6 +107,28 @@ const preview: Preview = {
     a11y: { test: "error" },
     backgrounds: { disable: true },
     layout: "fullscreen",
+    // The three sizes the responsive contract names. The viewport machinery is Storybook core
+    // (`storybook/viewport`, folded in during v9); the Vitest plugin reads these options and the
+    // story's `globals.viewport` and resizes the real browser page before the story renders.
+    viewport: {
+      options: {
+        phone: {
+          name: "Phone · 390×844",
+          styles: { width: "390px", height: "844px" },
+          type: "mobile",
+        },
+        tablet: {
+          name: "Tablet · 834×1112",
+          styles: { width: "834px", height: "1112px" },
+          type: "tablet",
+        },
+        desktop: {
+          name: "Desktop · 1440×900",
+          styles: { width: "1440px", height: "900px" },
+          type: "desktop",
+        },
+      },
+    },
     controls: {
       matchers: {
         color: /(background|color)$/i,

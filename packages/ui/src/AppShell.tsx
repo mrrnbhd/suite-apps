@@ -142,7 +142,7 @@ export function AppShell({
   const trigger = drawer ? (
     <Button
       variant="ghost"
-      size="sm"
+      size="md"
       aria-label={`Open ${navigationLabel.toLowerCase()}`}
       onClick={() => changeOpen(true)}
     >
@@ -239,7 +239,7 @@ export function AppShell({
               </span>
               <IconButton
                 label={`Close ${navigationLabel.toLowerCase()}`}
-                size="sm"
+                size="md"
                 onClick={() => changeOpen(false)}
               >
                 <span aria-hidden="true">×</span>

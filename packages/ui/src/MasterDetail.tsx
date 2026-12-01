@@ -62,7 +62,7 @@ export function MasterDetail({
         {open ? (
           <>
             <div className={cx("shrink-0 border-b px-3 py-2", EDGE.hairline)}>
-              <Button variant="ghost" size="sm" icon="←" onClick={onBack}>
+              <Button variant="ghost" size="md" icon="←" onClick={onBack}>
                 {backLabel}
               </Button>
             </div>

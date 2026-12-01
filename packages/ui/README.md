@@ -77,7 +77,7 @@ duration is a `var(--token)`, never a hex, `bg-black`, `rounded-2xl`, `shadow-lg
 
 | Export | What it is |
 | --- | --- |
-| `AppShell` | The pack's frame: a titled header with optional leading and trailing slots (or a caller's `header` bar), an optional navigation region, and the content slot. Navigation stacks above content below 768px (`md`). |
+| `AppShell` | The pack's frame: a titled header with optional leading and trailing slots (or a caller's `header` bar), an optional navigation region, and the content slot. `navigationMode` is `auto · rail · drawer · stacked`: rail at `>= 1200`, drawer at `768–1199`, stacked below `768`, and `auto` picks that from `useViewport()`. |
 | `ListView` | A single-select listbox: click or arrow/Home/End to select, Enter to open, optional sections, `EmptyState` when empty. |
 | `DetailView` | A detail pane: title, subtitle, header actions, scrolling body, optional sticky footer. |
 | `MasterDetail` | List plus record at tablet/desktop; list→record with a real Back control at phone. Takes nodes; owns no selection. |

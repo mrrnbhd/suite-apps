@@ -86,9 +86,35 @@
       ]
     },
     {
+      "id": "components-appshell--desktop-viewport",
+      "title": "Components/AppShell",
+      "name": "Desktop Viewport",
+      "importPath": "src/AppShell.stories.tsx",
+      "module": "packages/ui/src/AppShell.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:primitive",
+        "status:ready",
+        "play-fn"
+      ]
+    },
+    {
       "id": "components-appshell--drawer-navigation",
       "title": "Components/AppShell",
       "name": "Drawer Navigation",
+      "importPath": "src/AppShell.stories.tsx",
+      "module": "packages/ui/src/AppShell.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:primitive",
+        "status:ready",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "components-appshell--phone-viewport",
+      "title": "Components/AppShell",
+      "name": "Phone Viewport",
       "importPath": "src/AppShell.stories.tsx",
       "module": "packages/ui/src/AppShell.stories.tsx",
       "tags": [
@@ -108,6 +134,19 @@
         "pack:suite",
         "layer:primitive",
         "status:ready"
+      ]
+    },
+    {
+      "id": "components-appshell--tablet-viewport",
+      "title": "Components/AppShell",
+      "name": "Tablet Viewport",
+      "importPath": "src/AppShell.stories.tsx",
+      "module": "packages/ui/src/AppShell.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:primitive",
+        "status:ready",
+        "play-fn"
       ]
     },
     {
@@ -813,6 +852,19 @@
       ]
     },
     {
+      "id": "components-masterdetail--desktop-viewport",
+      "title": "Components/MasterDetail",
+      "name": "Desktop Viewport",
+      "importPath": "src/MasterDetail.stories.tsx",
+      "module": "packages/ui/src/MasterDetail.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:primitive",
+        "status:experimental",
+        "play-fn"
+      ]
+    },
+    {
       "id": "components-masterdetail--phone-detail",
       "title": "Components/MasterDetail",
       "name": "Phone Detail",
@@ -838,6 +890,19 @@
       ]
     },
     {
+      "id": "components-masterdetail--phone-viewport",
+      "title": "Components/MasterDetail",
+      "name": "Phone Viewport",
+      "importPath": "src/MasterDetail.stories.tsx",
+      "module": "packages/ui/src/MasterDetail.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:primitive",
+        "status:experimental",
+        "play-fn"
+      ]
+    },
+    {
       "id": "components-masterdetail--split",
       "title": "Components/MasterDetail",
       "name": "Split",
@@ -859,6 +924,19 @@
         "pack:suite",
         "layer:primitive",
         "status:experimental"
+      ]
+    },
+    {
+      "id": "components-masterdetail--tablet-viewport",
+      "title": "Components/MasterDetail",
+      "name": "Tablet Viewport",
+      "importPath": "src/MasterDetail.stories.tsx",
+      "module": "packages/ui/src/MasterDetail.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:primitive",
+        "status:experimental",
+        "play-fn"
       ]
     },
     {

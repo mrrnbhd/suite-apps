@@ -116,3 +116,36 @@ export const PhoneList: Story = {
 export const Auto: Story = {
   render: () => <MasterDetailPanel layout="auto" startOpen />,
 };
+
+/** `auto` at the phone preset: the list gives way to the record and a Back control. */
+export const PhoneViewport: Story = {
+  render: () => <MasterDetailPanel layout="auto" startOpen />,
+  globals: { viewport: { value: "phone" } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole("button", { name: "Back" })).toBeInTheDocument();
+    await expect(canvas.queryByRole("listbox", { name: "Accounts" })).toBeNull();
+  },
+};
+
+/** `auto` at the tablet preset keeps the list beside the record. */
+export const TabletViewport: Story = {
+  render: () => <MasterDetailPanel layout="auto" startOpen />,
+  globals: { viewport: { value: "tablet" } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole("listbox", { name: "Accounts" })).toBeInTheDocument();
+    await expect(canvas.queryByRole("button", { name: "Back" })).toBeNull();
+  },
+};
+
+/** `auto` at the desktop preset keeps the list beside the record. */
+export const DesktopViewport: Story = {
+  render: () => <MasterDetailPanel layout="auto" startOpen />,
+  globals: { viewport: { value: "desktop" } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole("listbox", { name: "Accounts" })).toBeInTheDocument();
+    await expect(canvas.queryByRole("button", { name: "Back" })).toBeNull();
+  },
+};
