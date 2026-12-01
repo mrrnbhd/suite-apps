@@ -45,9 +45,10 @@ const dry = argv.includes("--dry");
 const json = argv.includes("--json");
 const e2e = !argv.includes("--no-e2e") && !dry;
 // The prelude is the part of the gate that proves the tree is a Suite at all:
-// the shared libraries build, their consumers' script tests, and Budget's pack
-// bridge. `--prelude` runs exactly those and no app row, so a trunk push can
-// confirm the commit without re-proving what the merge queue already proved.
+// the shared libraries build, the shared suites no app row owns, their
+// consumers' script tests, and Budget's pack bridge. `--prelude` runs exactly
+// those and no app row, so a trunk push can confirm the commit without
+// re-proving what the merge queue already proved.
 const preludeOnly = argv.includes("--prelude");
 const onlyIndex = argv.indexOf("--only");
 const only = onlyIndex < 0 ? null : argv[onlyIndex + 1];
@@ -213,6 +214,38 @@ if (!build.ok) {
   results.push({ repo: "libraries", package: "app packages", ok: false, detail: build.detail });
 }
 
+// The shared libraries are built above, but no app row owns their suites: a
+// library test runs only where a row happens to name it. The prelude runs
+// `@suite/host-policy` beside the build, so a trunk push proves the consent
+// policy Desk and Go share against its own store, not just through a host that
+// imports the suite.
+const libraryTests =
+  dry || !build.ok
+    ? { ok: build.ok, detail: build.ok ? "dry run" : "not run: libraries failed" }
+    : (() => {
+        if (!json) process.stdout.write("\n▶ library tests\n");
+        const result = run("pnpm", ["--filter", "@suite/host-policy", "test"], workdir);
+        return {
+          ok: result.status === 0,
+          detail: result.status === 0 ? "host-policy" : `exit ${result.status}`,
+        };
+      })();
+
+if (!json) {
+  process.stdout.write(
+    `${libraryTests.ok ? "ok  " : "FAIL"}  library tests  ${libraryTests.detail}\n`,
+  );
+}
+
+if (!libraryTests.ok) {
+  results.push({
+    repo: "library tests",
+    package: "@suite/host-policy",
+    ok: false,
+    detail: libraryTests.detail,
+  });
+}
+
 // The pack build scripts are not inside a workspace package, so no app's
 // `check:full` runs their tests. They import the libraries built above, so they
 // run here: after the build, before any app can call the tree green. The Budget
@@ -220,9 +253,17 @@ if (!build.ok) {
 // a clean checkout with no owner signing key still proves the signed path. The
 // pack shape check runs in the same row, so a pack that drifts fails CI here.
 // The test set is discovered, not listed: the directory is the owner.
+const librariesOk = build.ok && libraryTests.ok;
 const scripts =
-  dry || !build.ok
-    ? { ok: build.ok, detail: build.ok ? "dry run" : "not run: libraries failed" }
+  dry || !librariesOk
+    ? {
+        ok: librariesOk,
+        detail: dry
+          ? "dry run"
+          : !build.ok
+            ? "not run: libraries failed"
+            : "not run: library tests failed",
+      }
     : (() => {
         if (!json) process.stdout.write("\n▶ scripts\n");
         const tests = run("node", ["--test", ...discoverScriptTests(workdir)], workdir);
@@ -315,6 +356,7 @@ const status = {
   commit: gitSha(),
   at: new Date().toISOString(),
   build,
+  libraryTests,
   scripts,
   // Whether the suite actually ran, not whether it was requested. A skipped
   // desktop run must not read as proof of the e2e step.

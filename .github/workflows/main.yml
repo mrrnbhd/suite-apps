@@ -1,6 +1,6 @@
 # The trunk proof: a push to `main` runs the prelude — the shared libraries
-# build and the script tests — to confirm the SHA resolves and the declared
-# project set is intact. The merge queue already proved every row for the exact
+# build, their suite and the script tests — to confirm the SHA resolves and the
+# declared project set is intact. The merge queue already proved every row for the exact
 # SHA, and the 02:00 nightly is the scheduled full-tree proof (#407).
 #
 # `workflow_dispatch` keeps the whole gate with `--fresh`, the same command a

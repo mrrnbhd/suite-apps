@@ -85,3 +85,7 @@ The package's gate:
 mise exec -- pnpm --filter @suite/host-policy check
 mise exec -- pnpm --filter @suite/host-policy test
 ```
+
+The root prelude runs that test command after the libraries build, so
+`node scripts/gate.mjs --prelude` proves this suite on a trunk push even when no
+host row runs, and every `--only` row run repeats it.

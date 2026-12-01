@@ -46,9 +46,9 @@ owns the rationale, and [Status](status.md) owns what exists.
 
 Recorded 2026-11-25.
 
-- **`main` on push runs the prelude only** — the `libraries` build, the `scripts` checks and the
-  Budget pack round-trip, about 0.4 minutes — to confirm the merged SHA resolves and the declared
-  project set is intact. The merge queue's whole-row run is the proof for the exact SHA, the 02:00
+- **`main` on push runs the prelude only** — the `libraries` build, the `host-policy` suite, the
+  `scripts` checks and the Budget pack round-trip, about 0.4 minutes — to confirm the merged SHA
+  resolves and the declared project set is intact. The merge queue's whole-row run is the proof for the exact SHA, the 02:00
   nightly is the scheduled full-tree proof, and `workflow_dispatch` keeps the full `--fresh` tree as
   a manual proof.
 - **The basis is measured.** In a fixed 24-hour window of about 2,100 job records (#422), 88 of 94
