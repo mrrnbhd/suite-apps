@@ -8,12 +8,12 @@ import { App } from "@/App";
 import { baseData, responses } from "./test/fixtures";
 
 /**
- * The explorer at phone width.
+ * The explorer's navigator across widths.
  *
- * Below `md` the shared `AppShell` would stack its navigation above the document, which
- * spends the top half of a phone on a rail. The explorer keeps the shell for the frame and
- * puts the navigator in a drawer instead; this is the proof that the drawer is reachable
- * from the header and closes again without leaving the document.
+ * A phone keeps Help's own drawer, because a stacked rail would spend the top half of the
+ * screen on navigation. Tablet and desktop hand `navigation` to the shared `AppShell`, which
+ * now owns the presentation: a focus-trapped drawer at 768–1199 and the permanent rail at
+ * 1200+. These tests prove each arrangement and that Help never draws a second navigator.
  */
 function jsonResponse(body: unknown): Response {
   return {
@@ -23,17 +23,20 @@ function jsonResponse(body: unknown): Response {
   } as Response;
 }
 
-function stubViewport(wide: boolean): void {
-  vi.stubGlobal("matchMedia", (query: string) => ({
-    matches: query.includes("min-width: 768px") ? wide : false,
-    media: query,
-    onchange: null,
-    addEventListener: () => undefined,
-    removeEventListener: () => undefined,
-    addListener: () => undefined,
-    removeListener: () => undefined,
-    dispatchEvent: () => false,
-  }));
+function stubViewport(width: number): void {
+  vi.stubGlobal("matchMedia", (query: string) => {
+    const minimum = Number(query.match(/min-width:\s*(\d+)px/u)?.[1] ?? 0);
+    return {
+      matches: width >= minimum,
+      media: query,
+      onchange: null,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+      addListener: () => undefined,
+      removeListener: () => undefined,
+      dispatchEvent: () => false,
+    };
+  });
 }
 
 function renderExplorer(): void {
@@ -65,9 +68,9 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("Help at phone width", () => {
+describe("Help's navigator across widths", () => {
   it("draws the shared app frame and opens the navigator as a drawer", async () => {
-    stubViewport(false);
+    stubViewport(390);
     renderExplorer();
 
     expect(await screen.findByText(baseData.tours[0]?.intro ?? "")).toBeTruthy();
@@ -85,13 +88,35 @@ describe("Help at phone width", () => {
     expect(screen.queryByRole("complementary", { name: "Code navigator" })).toBeNull();
   });
 
-  it("keeps the desktop navigator in the shell above the drawer breakpoint", async () => {
-    stubViewport(true);
+  it("uses the shell's drawer at tablet width, with no second Help toggle", async () => {
+    stubViewport(834);
+    renderExplorer();
+
+    expect(await screen.findByText(baseData.tours[0]?.intro ?? "")).toBeTruthy();
+    // The shell's auto mode is a drawer here, so the navigation is not a permanent landmark.
+    expect(screen.queryByRole("navigation", { name: "Code navigator" })).toBeNull();
+    // Help hands its navigation to the shell; it must not also draw its own phone toggle.
+    expect(screen.queryByRole("button", { name: "Toggle navigator" })).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Open code navigator" }));
+
+    expect(screen.getByRole("navigation", { name: "Code navigator" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Toggle navigator" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Close code navigator" })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Modules" }));
+
+    expect(await screen.findByRole("listbox", { name: "Modules" })).toBeTruthy();
+  });
+
+  it("keeps the permanent rail at desktop width", async () => {
+    stubViewport(1440);
     renderExplorer();
 
     expect(await screen.findByText(baseData.tours[0]?.intro ?? "")).toBeTruthy();
     expect(screen.getByRole("navigation", { name: "Code navigator" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Toggle navigator" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Open code navigator" })).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "Modules" }));
 
