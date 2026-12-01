@@ -312,6 +312,9 @@ importers:
       '@capacitor/share':
         specifier: ^8.0.3
         version: 8.0.3(@capacitor/core@8.6.2)
+      '@suite/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
       '@suite/go':
         specifier: workspace:*
         version: link:packages/go
@@ -327,6 +330,9 @@ importers:
       '@suite/pack-runtime':
         specifier: workspace:*
         version: link:../../packages/pack-runtime
+      '@suite/screens':
+        specifier: workspace:*
+        version: link:../../packages/screens
       '@suite/theme':
         specifier: workspace:*
         version: link:../../packages/theme

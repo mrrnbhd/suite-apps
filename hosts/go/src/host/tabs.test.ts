@@ -4,67 +4,108 @@ import {
   closeTab,
   createTabStore,
   EMPTY_TABS,
+  ensureScreenTab,
   focusTab,
-  openTab,
-  removeTabs,
+  openPackTab,
+  openScreenTab,
+  packTab,
+  packTabId,
+  removePackTabs,
+  renameTab,
   retainTabs,
+  screenTab,
+  screenTabId,
   showHome,
+  surfaceOf,
 } from "./tabs.js";
 
 /**
- * Open-app tabs (Orca pattern).
+ * Open-surface tabs.
  *
- * The rules that matter are pure: one tab per app, an existing app is focused
- * rather than opened twice, closing the active tab falls back instead of leaving
- * a hole, and a removed pack takes its tabs with it.
+ * The rules that matter are pure: one tab per pack, an existing surface is focused
+ * rather than opened twice, closing the active tab falls back instead of leaving a
+ * hole, Home is an ordinary Screen tab, and a removed pack takes its tab with it.
  */
 
 describe("opening and focusing", () => {
-  it("opens one tab per app and focuses an app that is already open", () => {
-    let state = openTab(EMPTY_TABS, "planner");
-    state = openTab(state, "budget");
-    state = openTab(state, "planner");
+  it("opens one tab per pack and focuses a pack that is already open", () => {
+    let state = openPackTab(EMPTY_TABS, "planner", "Planner");
+    state = openPackTab(state, "budget", "Budget");
+    state = openPackTab(state, "planner", "Planner");
 
-    expect(state).toEqual({ tabs: ["planner", "budget"], active: "planner" });
+    expect(state.tabs.map((tab) => tab.id)).toEqual([packTabId("planner"), packTabId("budget")]);
+    expect(state.active).toBe(packTabId("planner"));
   });
 
-  it("does not open a second tab when a capture targets an open app", () => {
-    const state = openTab(openTab(EMPTY_TABS, "planner"), "budget");
-    expect(openTab(state, "planner").tabs).toEqual(["planner", "budget"]);
+  it("keeps a Screen and a pack with the same word apart", () => {
+    const state = openScreenTab(openPackTab(EMPTY_TABS, "home", "Home"), "home", "Home");
+    expect(state.tabs).toEqual([packTab("home", "Home"), screenTab("home", "Home")]);
   });
 
-  it("ignores focusing an app that has no tab", () => {
-    expect(focusTab(EMPTY_TABS, "planner")).toEqual(EMPTY_TABS);
+  it("ignores focusing a tab that is not open", () => {
+    expect(focusTab(EMPTY_TABS, "pack:planner")).toEqual(EMPTY_TABS);
+  });
+
+  it("names the surface the chrome paints", () => {
+    expect(surfaceOf(EMPTY_TABS)).toBe("launcher");
+    expect(surfaceOf(openPackTab(EMPTY_TABS, "a", "A"))).toBe("pack");
+    expect(surfaceOf(openScreenTab(EMPTY_TABS, "a", "A"))).toBe("screen");
   });
 });
 
 describe("closing and leaving", () => {
   it("closes the active tab and falls back to its left neighbour, then right", () => {
-    const state = openTab(openTab(openTab(EMPTY_TABS, "a"), "b"), "c");
+    let state = openPackTab(openPackTab(openPackTab(EMPTY_TABS, "a", "A"), "b", "B"), "c", "C");
 
-    expect(closeTab(state, "c")).toEqual({ tabs: ["a", "b"], active: "b" });
+    state = closeTab(state, packTabId("c"));
+    expect(state.active).toBe(packTabId("b"));
     // The first tab has no left neighbour, so the next surviving one wins.
-    const first = { tabs: ["a", "b", "c"], active: "a" };
-    expect(closeTab(first, "a")).toEqual({ tabs: ["b", "c"], active: "b" });
+    expect(closeTab({ tabs: state.tabs, active: packTabId("a") }, packTabId("a")).active).toBe(
+      packTabId("b"),
+    );
   });
 
   it("closes a resting tab without moving the active one", () => {
-    const state = openTab(openTab(EMPTY_TABS, "a"), "b");
-    expect(closeTab(state, "a")).toEqual({ tabs: ["b"], active: "b" });
+    const state = openPackTab(openPackTab(EMPTY_TABS, "a", "A"), "b", "B");
+    expect(closeTab(state, packTabId("a")).active).toBe(packTabId("b"));
   });
 
-  it("leaves a tab for Home without closing it", () => {
-    expect(showHome(openTab(EMPTY_TABS, "a"))).toEqual({ tabs: ["a"], active: null });
+  it("opens Home as a tab and keeps the others open", () => {
+    const state = showHome(openPackTab(EMPTY_TABS, "a", "A"), { id: "home", name: "Home" });
+    expect(state.active).toBe(screenTabId("home"));
+    expect(state.tabs.map((tab) => tab.id)).toEqual([screenTabId("home"), packTabId("a")]);
   });
 
   it("removes every tab a pack owned and moves off a removed active tab", () => {
-    const state = openTab(openTab(EMPTY_TABS, "a"), "b");
-    expect(removeTabs(state, ["b"])).toEqual({ tabs: ["a"], active: "a" });
+    const state = openPackTab(openPackTab(EMPTY_TABS, "a", "A"), "b", "B");
+    expect(removePackTabs(state, "b").tabs.map((tab) => tab.id)).toEqual([packTabId("a")]);
+    expect(removePackTabs(state, "b").active).toBe(packTabId("a"));
   });
 
-  it("drops a restored tab whose app is no longer available", () => {
-    expect(retainTabs({ tabs: ["a", "gone"], active: "gone" }, ["a"])).toEqual({
-      tabs: ["a"],
+  it("keeps Home first even when the strip already has tabs", () => {
+    const state = ensureScreenTab(
+      openPackTab(EMPTY_TABS, "a", "A"),
+      { id: "home", name: "Home" },
+      true,
+    );
+    expect(state.tabs[0]?.id).toBe(screenTabId("home"));
+  });
+
+  it("renames a tab after its surface named itself, and ignores a blank name", () => {
+    const state = openPackTab(EMPTY_TABS, "a", "A");
+    expect(renameTab(state, packTabId("a"), "Notes").tabs[0]?.title).toBe("Notes");
+    expect(renameTab(state, packTabId("a"), "  ")).toBe(state);
+  });
+});
+
+describe("restoring", () => {
+  it("drops a tab whose surface is gone and takes the current declared title", () => {
+    const state = {
+      tabs: [packTab("a", "Old"), packTab("gone", "Gone"), screenTab("home", "Old Home")],
+      active: packTabId("gone"),
+    };
+    expect(retainTabs(state, [{ id: "a", name: "A" }], [{ id: "home", name: "Home" }])).toEqual({
+      tabs: [packTab("a", "A"), screenTab("home", "Home")],
       active: null,
     });
   });
@@ -90,12 +131,16 @@ describe("persistence", () => {
     return store;
   }
 
-  it("round-trips the strip and active tab, and tolerates a malformed value", async () => {
+  it("round-trips pack and Screen tabs, and tolerates a malformed value", async () => {
     const store = memory();
     const tabs = createTabStore(store);
+    const state = {
+      tabs: [screenTab("home", "Home"), packTab("planner", "Planner")],
+      active: packTabId("planner"),
+    };
 
-    await tabs.write({ tabs: ["planner", "budget"], active: "budget" });
-    expect(await tabs.read()).toEqual({ tabs: ["planner", "budget"], active: "budget" });
+    await tabs.write(state);
+    expect(await tabs.read()).toEqual(state);
 
     store.value = "{not json";
     expect(await tabs.read()).toEqual(EMPTY_TABS);
