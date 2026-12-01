@@ -9,7 +9,7 @@
   "main": "./dist/main.js",
   "scripts": {
     "clean": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\"",
-    "build": "pnpm clean && tsc -p tsconfig.build.json && pnpm build:island && node scripts/stage.mjs",
+    "build": "pnpm clean && tsc -p tsconfig.build.json && pnpm build:chrome && node scripts/stage.mjs",
     "package:dir": "pnpm build:all && electron-builder --dir",
     "start": "electron .",
     "dev": "SUITE_DESK_DEV_PACKS=1 pnpm build:all && SUITE_DESK_DEV_PACKS=1 pnpm start",
@@ -24,7 +24,7 @@
     "test": "vitest run",
     "e2e:proof": "playwright test --grep @proof",
     "verify": "pnpm check",
-    "build:island": "vite build --config vite.island.config.ts"
+    "build:chrome": "vite build --config vite.chrome.config.ts"
   },
   "dependencies": {
     "@suite/contracts": "workspace:*",
