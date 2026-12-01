@@ -36,6 +36,13 @@ describe("the Home composition", () => {
     expect(screenSource).toContain("renderHostWidget");
   });
 
+  it("keeps the whole catalogue's presence separate from the uninstalled rows", () => {
+    // The rows are filtered to ids that are not installed, so an empty list does not mean
+    // an empty catalogue. The empty sentence follows the source the host read.
+    expect(appSource).toContain("catalogue: toCatalogueRows(state)");
+    expect(appSource).toContain("cataloguePresent: state.catalogue.length > 0");
+  });
+
   it("reduces catalogue entries by id to the highest version and skips installed ids", () => {
     const entries = [
       { id: "canvas", version: "0.9.0" },

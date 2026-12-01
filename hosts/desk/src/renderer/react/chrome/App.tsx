@@ -21,7 +21,7 @@ import type { ShellState } from "../../../shared.js";
 import { compareVersions } from "../../catalogueReducer.js";
 import { syncPresentation, toHostPack, toHostTabs } from "../state.js";
 import type { ChromeActions, ChromeApi } from "./bridge.js";
-import { toCatalogueRows, toPackRows } from "./hostProps.js";
+import { refusalActionLabel, toCatalogueRows, toPackRows } from "./hostProps.js";
 import { LauncherEmpty } from "./LauncherEmpty.js";
 import { EMPTY_RELAY, SyncPanel } from "./SyncPanel.js";
 
@@ -217,7 +217,9 @@ export function ChromeApp({ api }: ChromeAppProps) {
     () => ({
       packs: toPackRows(state),
       catalogue: toCatalogueRows(state),
+      cataloguePresent: state.catalogue.length > 0,
       catalogueSource: state.catalogueSource,
+      refusalLabel: refusalActionLabel,
       query,
       onQuery: setQuery,
       onOpenPack: (id) => run(api.openPack(id)),
@@ -418,6 +420,7 @@ export function ChromeApp({ api }: ChromeAppProps) {
           {...(pack === undefined ? {} : { pack })}
           packKey={state.activeTabId ?? "none"}
           openPicker={openPicker}
+          syncPanelId="sync-panel"
           actions={hostBarActions}
         />
       </div>

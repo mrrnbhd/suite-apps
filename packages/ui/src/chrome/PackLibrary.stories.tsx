@@ -54,6 +54,7 @@ export const Empty: Story = {
     ...libraryAppearance,
     packs: [],
     catalogue: [],
+    cataloguePresent: false,
     catalogueSource: "No catalogue source is configured.",
   },
   globals: { viewport: { value: "desktop" } },

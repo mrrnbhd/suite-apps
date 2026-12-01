@@ -9,7 +9,7 @@
 export type { ChromeAppProps } from "./App.js";
 export { ChromeApp, firstRunPacks, firstRunTheme } from "./App.js";
 export type { ChromeActions, ChromeApi, ChromeTheme, ThemeChoice } from "./bridge.js";
-export { consentLabel, toCatalogueRows, toPackRows } from "./hostProps.js";
+export { consentLabel, refusalActionLabel, toCatalogueRows, toPackRows } from "./hostProps.js";
 export type { LauncherEmptyProps } from "./LauncherEmpty.js";
 export { LauncherEmpty } from "./LauncherEmpty.js";
 export type { SyncPanelProps, SyncPanelView } from "./SyncPanel.js";

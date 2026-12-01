@@ -112,6 +112,7 @@ export const catalogue: readonly CataloguePackRow[] = [
 export const libraryAppearance = {
   packs,
   catalogue,
+  cataloguePresent: true,
   catalogueSource: "The operator-signed catalogue index is in use.",
   query: "",
   onQuery: () => {},

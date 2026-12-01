@@ -15,7 +15,7 @@ export { FirstRun, type FirstRunInstall, type FirstRunPack, type FirstRunProps, 
 export { HostMenuBar, type HostMenuBarActions, type HostMenuBarPickerData, type HostMenuBarPickerDocument, type HostMenuBarPickerPack, type HostMenuBarPickerScreen, type HostMenuBarProps, type HostMenuBarSync, } from "./HostMenuBar.js";
 export { HostTabBar, type HostTab, type HostTabBarProps, type HostTabKind, } from "./HostTabBar.js";
 export { NoticeBar, type NoticeBarProps } from "./NoticeBar.js";
-export { formatBytes, PackLibrary, type PackLibraryProps, refusalActionLabel } from "./PackLibrary.js";
+export { formatBytes, PackLibrary, type PackLibraryProps } from "./PackLibrary.js";
 export { packMenuZones, type PackMenuControl, type PackMenuFoldRow, type PackMenuZones, } from "./PackMenuSlots.js";
 export { NewTabPicker, type NewTabPack, type NewTabPickerProps, type NewTabScreen, } from "./NewTabPicker.js";
 export { PackCard, type PackCardProps, type PackStatus, } from "./PackCard.js";

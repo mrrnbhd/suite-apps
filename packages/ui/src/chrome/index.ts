@@ -44,7 +44,7 @@ export {
   type HostTabKind,
 } from "./HostTabBar.js";
 export { NoticeBar, type NoticeBarProps } from "./NoticeBar.js";
-export { formatBytes, PackLibrary, type PackLibraryProps, refusalActionLabel } from "./PackLibrary.js";
+export { formatBytes, PackLibrary, type PackLibraryProps } from "./PackLibrary.js";
 export {
   packMenuZones,
   type PackMenuControl,

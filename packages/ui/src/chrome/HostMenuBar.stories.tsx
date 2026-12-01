@@ -20,6 +20,7 @@ const meta = {
     sync: localSync,
     commandOpen: false,
     packKey: "tab-home",
+    syncPanelId: "sync-panel",
     actions: hostMenuBarActions,
   },
 } satisfies Meta<typeof HostMenuBar>;

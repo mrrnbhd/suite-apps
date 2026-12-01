@@ -20,6 +20,34 @@ export function consentLabel(capability: string): string {
   return CONSENT_LABELS[capability] ?? capability;
 }
 
+/**
+ * The sentence a refused catalogue entry's disabled action carries.
+ *
+ * This is host copy, not shared chrome: a refusal can name a newer Desk build, the trust
+ * store or a platform this host does not serve. The shared library takes the function, so
+ * Go's own refusal vocabulary replaces these words without forking the component.
+ */
+export function refusalActionLabel(entry: Pick<CataloguePackRow, "refusal">): string {
+  const refusal = entry.refusal ?? "";
+
+  // The refusal sentence wins over platform state: an entry can be both untrusted and
+  // incompatible, and "publisher not trusted" is the reason that blocks it first.
+  if (/not available on this host/i.test(refusal)) {
+    return "Not available on this host";
+  }
+  if (/needs (?:host|pack contract)/i.test(refusal) || /newer Suite Desk/i.test(refusal)) {
+    return "Needs a newer Suite Desk";
+  }
+  if (
+    /publisher/i.test(refusal) ||
+    /trust store/i.test(refusal) ||
+    /not signed by/i.test(refusal)
+  ) {
+    return "Publisher not trusted";
+  }
+  return "Cannot install";
+}
+
 /** One installed pack, with the update, older versions and denials the library draws. */
 export function toPackRows(state: ShellState): readonly PackRow[] {
   return state.packs.map((pack) => {

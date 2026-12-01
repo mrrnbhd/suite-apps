@@ -15,7 +15,7 @@ export { FirstRun, } from "./FirstRun.js";
 export { HostMenuBar, } from "./HostMenuBar.js";
 export { HostTabBar, } from "./HostTabBar.js";
 export { NoticeBar } from "./NoticeBar.js";
-export { formatBytes, PackLibrary, refusalActionLabel } from "./PackLibrary.js";
+export { formatBytes, PackLibrary } from "./PackLibrary.js";
 export { packMenuZones, } from "./PackMenuSlots.js";
 export { NewTabPicker, } from "./NewTabPicker.js";
 export { PackCard, } from "./PackCard.js";

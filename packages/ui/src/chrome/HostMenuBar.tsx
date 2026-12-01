@@ -83,6 +83,13 @@ export interface HostMenuBarProps {
   readonly packKey?: string;
   /** Increments when main asks for the picker; the bar opens it once. */
   readonly openPicker?: number;
+  /**
+   * The id of the host's sync panel, when it has one.
+   *
+   * `SyncPill` points at it with `aria-controls`. A host without a sync surface (Go) omits
+   * the prop rather than pointing at a Desk DOM id that is not on the page.
+   */
+  readonly syncPanelId?: string;
   /** The suite mark; the shared default is the Suite diamond and wordmark. */
   readonly mark?: ReactNode;
   readonly homeLabel?: string;
@@ -144,6 +151,7 @@ export function HostMenuBar({
   pack,
   packKey,
   openPicker,
+  syncPanelId,
   mark = DEFAULT_MARK,
   homeLabel = "Suite Home",
   actions,
@@ -221,7 +229,7 @@ export function HostMenuBar({
             label={sync.label}
             tooltip={sync.tooltip}
             aria-expanded={sync.open}
-            aria-controls="sync-panel"
+            {...(syncPanelId === undefined ? {} : { "aria-controls": syncPanelId })}
             onClick={actions.toggleSync}
           />
         }

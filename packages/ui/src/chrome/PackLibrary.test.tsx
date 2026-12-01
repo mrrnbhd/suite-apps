@@ -1,12 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import {
-  formatBytes,
-  PackLibrary,
-  type PackLibraryProps,
-  refusalActionLabel,
-} from "./PackLibrary.js";
+import { formatBytes, PackLibrary, type PackLibraryProps } from "./PackLibrary.js";
 import type { CataloguePackRow, PackRow } from "./types.js";
 
 const catalogueEntry = (overrides: Partial<CataloguePackRow> = {}): CataloguePackRow => ({
@@ -43,6 +38,7 @@ function props(overrides: Partial<PackLibraryProps> = {}): PackLibraryProps {
   return {
     packs: [],
     catalogue: [],
+    cataloguePresent: true,
     catalogueSource: "The local catalogue directory is in use.",
     query: "",
     onQuery: vi.fn(),
@@ -128,6 +124,7 @@ describe("the pack library", () => {
           refusal: "The publisher is not trusted on this host.",
         }),
       ],
+      refusalLabel: () => "Publisher not trusted",
     });
     expect(html).toContain("pill pill-refused");
     expect(html).toContain("refused");
@@ -165,7 +162,7 @@ describe("the pack library", () => {
   });
 
   it("keeps the empty states and the unique pack count", () => {
-    const empty = markup();
+    const empty = markup({ cataloguePresent: false });
     expect(empty).toContain(
       "No packs are available from the catalogue. Use Add pack… to install a signed .suitepack file.",
     );
@@ -181,6 +178,20 @@ describe("the pack library", () => {
     expect(noInstalled).toContain(
       "No packs are installed. Add a signed pack or install one from the catalogue below.",
     );
+  });
+
+  it("does not call an all-installed catalogue empty", () => {
+    // The host filters installed ids out of the catalogue rows, so the filtered list is
+    // empty on a device that installed every pack. The whole catalogue is not empty, and
+    // the sentence belongs only to the actually empty source.
+    const html = markup({
+      packs: [installed()],
+      catalogue: [],
+      cataloguePresent: true,
+    });
+    expect(html).not.toContain("No packs are available from the catalogue.");
+    expect(html).toContain('title="Open Canvas"');
+    expect(html).toContain("1 pack");
   });
 
   it("answers a query with the matching cards or the no-match sentence", () => {
@@ -215,17 +226,18 @@ describe("the pack library", () => {
     expect(html).toContain("Remove v0.0.9");
   });
 
-  it("names the reason a refused action cannot install", () => {
-    expect(refusalActionLabel({ refusal: "This pack is not available on this host." })).toBe(
-      "Not available on this host",
-    );
-    expect(refusalActionLabel({ refusal: "This pack needs a newer Suite Desk." })).toBe(
-      "Needs a newer Suite Desk",
-    );
-    expect(refusalActionLabel({ refusal: "The publisher is unknown." })).toBe(
-      "Publisher not trusted",
-    );
-    expect(refusalActionLabel({ refusal: "Something else." })).toBe("Cannot install");
+  it("uses the host's refusal label and a neutral fallback", () => {
+    const refused = markup({
+      catalogue: [catalogueEntry({ trusted: false, refusal: "Unknown publisher." })],
+      refusalLabel: () => "Publisher not trusted",
+    });
+    expect(refused).toContain("Publisher not trusted");
+
+    const neutral = markup({
+      catalogue: [catalogueEntry({ trusted: false, refusal: "Unknown publisher." })],
+    });
+    expect(neutral).toContain("Cannot install");
+    expect(neutral).not.toContain("Needs a newer Suite Desk");
   });
 
   it("formats an archive size the way the card did", () => {

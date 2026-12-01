@@ -5,28 +5,6 @@ function countLabel(total: number, noun: string): string {
   return total === 0 ? "" : `${total} ${noun}${total === 1 ? "" : "s"}`;
 }
 
-/** The sentence a refused catalogue entry's disabled action carries. */
-export function refusalActionLabel(entry: Pick<CataloguePackRow, "refusal">): string {
-  const refusal = entry.refusal ?? "";
-
-  // The refusal sentence wins over platform state: an entry can be both untrusted and
-  // incompatible, and "publisher not trusted" is the reason that blocks it first.
-  if (/not available on this host/i.test(refusal)) {
-    return "Not available on this host";
-  }
-  if (/needs (?:host|pack contract)/i.test(refusal) || /newer Suite Desk/i.test(refusal)) {
-    return "Needs a newer Suite Desk";
-  }
-  if (
-    /publisher/i.test(refusal) ||
-    /trust store/i.test(refusal) ||
-    /not signed by/i.test(refusal)
-  ) {
-    return "Publisher not trusted";
-  }
-  return "Cannot install";
-}
-
 export function formatBytes(bytes: number): string {
   if (!Number.isFinite(bytes) || bytes <= 0) return "";
   if (bytes < 1024) return `${bytes} B`;
@@ -57,8 +35,23 @@ export interface PackLibraryProps {
   readonly packs: readonly PackRow[];
   /** Catalogue rows for ids that are not installed, one row per app id. */
   readonly catalogue: readonly CataloguePackRow[];
+  /**
+   * The host's whole catalogue is non-empty.
+   *
+   * `catalogue` is already filtered to uninstalled ids, so it can be empty on a device
+   * that installed everything. The empty-catalogue sentence follows the source, not the
+   * filtered rows.
+   */
+  readonly cataloguePresent: boolean;
   /** Which source the catalogue is showing, in a sentence the host can print. */
   readonly catalogueSource: string;
+  /**
+   * The sentence a refused entry's disabled action carries.
+   *
+   * Host copy: a refusal can name a newer host build, a trust store or a platform the host
+   * does not serve, and only the host knows which. The surface's fallback is neutral.
+   */
+  readonly refusalLabel?: (entry: CataloguePackRow) => string;
   readonly query: string;
   readonly onQuery: (query: string) => void;
   readonly onOpenPack: (id: string) => void;
@@ -233,10 +226,12 @@ function CatalogueTile({
   entry,
   onInstallPack,
   onError,
+  refusalLabel,
 }: {
   readonly entry: CataloguePackRow;
   readonly onInstallPack: PackLibraryProps["onInstallPack"];
   readonly onError: PackLibraryProps["onError"];
+  readonly refusalLabel: PackLibraryProps["refusalLabel"];
 }) {
   const [busy, perform] = useBusy(onError);
   const name = entry.name.length > 0 ? entry.name : entry.id;
@@ -291,7 +286,7 @@ function CatalogueTile({
 
       <div className="tile-actions">
         {!entry.trusted ? (
-          <ActionButton label={refusalActionLabel(entry)} disabled onClick={() => {}} />
+          <ActionButton label={refusalLabel?.(entry) ?? "Cannot install"} disabled onClick={() => {}} />
         ) : entry.platform.state === "unavailable" ? (
           <ActionButton label="Not available on this host" disabled onClick={() => {}} />
         ) : (
@@ -333,7 +328,9 @@ function TrustAction({
 export function PackLibrary({
   packs,
   catalogue,
+  cataloguePresent,
   catalogueSource,
+  refusalLabel,
   query,
   onQuery,
   onOpenPack,
@@ -424,7 +421,7 @@ export function PackLibrary({
                   onError={onError}
                 />
               ))}
-              {!isQuery && catalogue.length === 0 ? (
+              {!isQuery && !cataloguePresent ? (
                 <p className="empty">
                   No packs are available from the catalogue. Use Add pack… to install a signed
                   .suitepack file.
@@ -436,6 +433,7 @@ export function PackLibrary({
                   entry={entry}
                   onInstallPack={onInstallPack}
                   onError={onError}
+                  refusalLabel={refusalLabel}
                 />
               ))}
             </>
