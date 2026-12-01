@@ -3,11 +3,15 @@ import {
   applyScale,
   applyTheme,
   DEFAULT_DENSITY,
+  DEFAULT_LEGIBILITY,
   defaultTheme,
   DENSITIES,
   DENSITY_LABELS,
   type Density,
   isThemeMode,
+  LEGIBILITIES,
+  LEGIBILITY_LABELS,
+  type Legibility,
   PRESETS,
   presetById,
   type ThemeMode,
@@ -31,15 +35,19 @@ const withTokens: Decorator = (Story, context) => {
   const density: Density = DENSITIES.includes(rawDensity as Density)
     ? (rawDensity as Density)
     : DEFAULT_DENSITY;
+  const rawLegibility = context.globals.legibility;
+  const legibility: Legibility = LEGIBILITIES.includes(rawLegibility as Legibility)
+    ? (rawLegibility as Legibility)
+    : DEFAULT_LEGIBILITY;
 
   useLayoutEffect(() => {
     const root = document.documentElement;
     applyTheme(presetById(preset) ?? defaultTheme(), mode, root);
-    applyScale(density, root);
+    applyScale(density, root, legibility);
     root.classList.toggle("dark", mode === "dark");
     // Native scrollbars and form controls follow the document's scheme, the way the host sets it.
     root.style.colorScheme = mode;
-  }, [preset, mode, density]);
+  }, [preset, mode, density, legibility]);
 
   return (
     <div className="min-h-screen bg-[var(--canvas)] p-8 text-[var(--ink)]">
@@ -50,7 +58,12 @@ const withTokens: Decorator = (Story, context) => {
 
 const preview: Preview = {
   decorators: [withTokens],
-  initialGlobals: { theme: "suite", mode: "light", density: DEFAULT_DENSITY },
+  initialGlobals: {
+    theme: "suite",
+    mode: "light",
+    density: DEFAULT_DENSITY,
+    legibility: DEFAULT_LEGIBILITY,
+  },
   globalTypes: {
     theme: {
       description: "Theme preset",
@@ -79,6 +92,14 @@ const preview: Preview = {
         dynamicTitle: true,
       },
     },
+    legibility: {
+      description: "Type and control legibility (tablet)",
+      toolbar: {
+        icon: "zoom",
+        items: LEGIBILITIES.map((value) => ({ value, title: LEGIBILITY_LABELS[value] })),
+        dynamicTitle: true,
+      },
+    },
   },
   parameters: {
     // Every story is a test. An axe violation fails it instead of waiting for someone to open
@@ -86,6 +107,28 @@ const preview: Preview = {
     a11y: { test: "error" },
     backgrounds: { disable: true },
     layout: "fullscreen",
+    // The three sizes the responsive contract names. The viewport machinery is Storybook core
+    // (`storybook/viewport`, folded in during v9); the Vitest plugin reads these options and the
+    // story's `globals.viewport` and resizes the real browser page before the story renders.
+    viewport: {
+      options: {
+        phone: {
+          name: "Phone · 390×844",
+          styles: { width: "390px", height: "844px" },
+          type: "mobile",
+        },
+        tablet: {
+          name: "Tablet · 834×1112",
+          styles: { width: "834px", height: "1112px" },
+          type: "tablet",
+        },
+        desktop: {
+          name: "Desktop · 1440×900",
+          styles: { width: "1440px", height: "900px" },
+          type: "desktop",
+        },
+      },
+    },
     controls: {
       matchers: {
         color: /(background|color)$/i,

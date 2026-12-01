@@ -50,6 +50,18 @@
       ]
     },
     {
+      "id": "components-appshell--auto-navigation",
+      "title": "Components/AppShell",
+      "name": "Auto Navigation",
+      "importPath": "src/AppShell.stories.tsx",
+      "module": "packages/ui/src/AppShell.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:primitive",
+        "status:ready"
+      ]
+    },
+    {
       "id": "components-appshell--complete",
       "title": "Components/AppShell",
       "name": "Complete",
@@ -71,6 +83,70 @@
         "pack:suite",
         "layer:primitive",
         "status:ready"
+      ]
+    },
+    {
+      "id": "components-appshell--desktop-viewport",
+      "title": "Components/AppShell",
+      "name": "Desktop Viewport",
+      "importPath": "src/AppShell.stories.tsx",
+      "module": "packages/ui/src/AppShell.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:primitive",
+        "status:ready",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "components-appshell--drawer-navigation",
+      "title": "Components/AppShell",
+      "name": "Drawer Navigation",
+      "importPath": "src/AppShell.stories.tsx",
+      "module": "packages/ui/src/AppShell.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:primitive",
+        "status:ready",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "components-appshell--phone-viewport",
+      "title": "Components/AppShell",
+      "name": "Phone Viewport",
+      "importPath": "src/AppShell.stories.tsx",
+      "module": "packages/ui/src/AppShell.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:primitive",
+        "status:ready",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "components-appshell--stacked-navigation",
+      "title": "Components/AppShell",
+      "name": "Stacked Navigation",
+      "importPath": "src/AppShell.stories.tsx",
+      "module": "packages/ui/src/AppShell.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:primitive",
+        "status:ready"
+      ]
+    },
+    {
+      "id": "components-appshell--tablet-viewport",
+      "title": "Components/AppShell",
+      "name": "Tablet Viewport",
+      "importPath": "src/AppShell.stories.tsx",
+      "module": "packages/ui/src/AppShell.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:primitive",
+        "status:ready",
+        "play-fn"
       ]
     },
     {
@@ -251,6 +327,93 @@
         "pack:suite",
         "layer:primitive",
         "status:ready"
+      ]
+    },
+    {
+      "id": "components-drawer--choose-destination",
+      "title": "Components/Drawer",
+      "name": "Choose Destination",
+      "importPath": "src/Drawer.stories.tsx",
+      "module": "packages/ui/src/Drawer.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:primitive",
+        "status:experimental",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "components-drawer--closed",
+      "title": "Components/Drawer",
+      "name": "Closed",
+      "importPath": "src/Drawer.stories.tsx",
+      "module": "packages/ui/src/Drawer.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:primitive",
+        "status:experimental"
+      ]
+    },
+    {
+      "id": "components-drawer--left",
+      "title": "Components/Drawer",
+      "name": "Left",
+      "importPath": "src/Drawer.stories.tsx",
+      "module": "packages/ui/src/Drawer.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:primitive",
+        "status:experimental"
+      ]
+    },
+    {
+      "id": "components-drawer--open-and-escape",
+      "title": "Components/Drawer",
+      "name": "Open And Escape",
+      "importPath": "src/Drawer.stories.tsx",
+      "module": "packages/ui/src/Drawer.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:primitive",
+        "status:experimental",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "components-drawer--right",
+      "title": "Components/Drawer",
+      "name": "Right",
+      "importPath": "src/Drawer.stories.tsx",
+      "module": "packages/ui/src/Drawer.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:primitive",
+        "status:experimental"
+      ]
+    },
+    {
+      "id": "components-drawer--right-edge",
+      "title": "Components/Drawer",
+      "name": "Right Edge",
+      "importPath": "src/Drawer.stories.tsx",
+      "module": "packages/ui/src/Drawer.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:primitive",
+        "status:experimental",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "components-drawer--with-footer",
+      "title": "Components/Drawer",
+      "name": "With Footer",
+      "importPath": "src/Drawer.stories.tsx",
+      "module": "packages/ui/src/Drawer.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:primitive",
+        "status:experimental"
       ]
     },
     {
@@ -674,6 +837,106 @@
         "pack:suite",
         "layer:primitive",
         "status:ready"
+      ]
+    },
+    {
+      "id": "components-masterdetail--auto",
+      "title": "Components/MasterDetail",
+      "name": "Auto",
+      "importPath": "src/MasterDetail.stories.tsx",
+      "module": "packages/ui/src/MasterDetail.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:primitive",
+        "status:experimental"
+      ]
+    },
+    {
+      "id": "components-masterdetail--desktop-viewport",
+      "title": "Components/MasterDetail",
+      "name": "Desktop Viewport",
+      "importPath": "src/MasterDetail.stories.tsx",
+      "module": "packages/ui/src/MasterDetail.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:primitive",
+        "status:experimental",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "components-masterdetail--phone-detail",
+      "title": "Components/MasterDetail",
+      "name": "Phone Detail",
+      "importPath": "src/MasterDetail.stories.tsx",
+      "module": "packages/ui/src/MasterDetail.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:primitive",
+        "status:experimental",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "components-masterdetail--phone-list",
+      "title": "Components/MasterDetail",
+      "name": "Phone List",
+      "importPath": "src/MasterDetail.stories.tsx",
+      "module": "packages/ui/src/MasterDetail.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:primitive",
+        "status:experimental"
+      ]
+    },
+    {
+      "id": "components-masterdetail--phone-viewport",
+      "title": "Components/MasterDetail",
+      "name": "Phone Viewport",
+      "importPath": "src/MasterDetail.stories.tsx",
+      "module": "packages/ui/src/MasterDetail.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:primitive",
+        "status:experimental",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "components-masterdetail--split",
+      "title": "Components/MasterDetail",
+      "name": "Split",
+      "importPath": "src/MasterDetail.stories.tsx",
+      "module": "packages/ui/src/MasterDetail.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:primitive",
+        "status:experimental"
+      ]
+    },
+    {
+      "id": "components-masterdetail--split-placeholder",
+      "title": "Components/MasterDetail",
+      "name": "Split Placeholder",
+      "importPath": "src/MasterDetail.stories.tsx",
+      "module": "packages/ui/src/MasterDetail.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:primitive",
+        "status:experimental"
+      ]
+    },
+    {
+      "id": "components-masterdetail--tablet-viewport",
+      "title": "Components/MasterDetail",
+      "name": "Tablet Viewport",
+      "importPath": "src/MasterDetail.stories.tsx",
+      "module": "packages/ui/src/MasterDetail.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:primitive",
+        "status:experimental",
+        "play-fn"
       ]
     },
     {
@@ -1261,6 +1524,55 @@
         "pack:suite",
         "layer:primitive",
         "status:ready"
+      ]
+    },
+    {
+      "id": "components-sheet--bare",
+      "title": "Components/Sheet",
+      "name": "Bare",
+      "importPath": "src/Sheet.stories.tsx",
+      "module": "packages/ui/src/Sheet.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:primitive",
+        "status:experimental"
+      ]
+    },
+    {
+      "id": "components-sheet--bottom",
+      "title": "Components/Sheet",
+      "name": "Bottom",
+      "importPath": "src/Sheet.stories.tsx",
+      "module": "packages/ui/src/Sheet.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:primitive",
+        "status:experimental"
+      ]
+    },
+    {
+      "id": "components-sheet--closed",
+      "title": "Components/Sheet",
+      "name": "Closed",
+      "importPath": "src/Sheet.stories.tsx",
+      "module": "packages/ui/src/Sheet.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:primitive",
+        "status:experimental"
+      ]
+    },
+    {
+      "id": "components-sheet--open-and-escape",
+      "title": "Components/Sheet",
+      "name": "Open And Escape",
+      "importPath": "src/Sheet.stories.tsx",
+      "module": "packages/ui/src/Sheet.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:primitive",
+        "status:experimental",
+        "play-fn"
       ]
     },
     {

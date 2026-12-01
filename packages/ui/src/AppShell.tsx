@@ -1,6 +1,10 @@
-import type { ComponentProps, ReactNode } from "react";
+import { type ComponentProps, type ReactNode, useEffect, useState } from "react";
+import { Button } from "./Button.js";
 import { cx } from "./cx.js";
+import { Drawer } from "./Drawer.js";
+import { IconButton } from "./IconButton.js";
 import { EDGE, INK, SURFACE } from "./tokens.js";
+import { useViewport } from "./viewport.js";
 
 /**
  * The frame a pack draws its content in.
@@ -14,14 +18,27 @@ import { EDGE, INK, SURFACE } from "./tokens.js";
  * The host still owns the window chrome and the cross-app `MenuBar`. A pack that already draws a
  * `MenuBar` passes it as `header`; the default header is the title bar a pack without one uses.
  *
- * Below the `md` breakpoint (768px) the navigation stops being a side column and becomes a
- * full-width region above the content. That is a layout change only: no state, no disclosure
- * control, and no hidden navigation on a narrow window. A pack whose phone layout is a drawer or a
- * bottom bar passes no `navigation` below `md` instead of paying for a stacked rail it never shows.
+ * ## The three-way navigation
+ *
+ * A side rail needs the width a tablet has not got, and a stacked phone layout wastes a tablet's.
+ * So the shell asks for a *mode*, not a breakpoint:
+ *
+ * - `rail` — the desktop column, always.
+ * - `drawer` — a real focus-trapped side drawer, opened from the bar.
+ * - `stacked` — the navigation above the content, full width.
+ * - `auto` (the default) — rail at desktop, drawer at tablet, stacked at phone.
+ *
+ * The hook that supplies the viewport is `useViewport`; the breakpoint names live beside it. A
+ * pack that wants to keep the old always-stacked or always-railed frame passes that mode
+ * explicitly. In drawer mode the shell owns the trigger and the open state, and `navigationOpen`
+ * plus `onNavigationOpenChange` expose them for a caller that wants to close the drawer when a
+ * destination is chosen.
  *
  * The desktop column is `--shell-nav-width` (default `14rem`). A caller that lets a person
  * resize its navigator sets that variable on the shell instead of forking the frame.
  */
+export type AppShellNavigationMode = "auto" | "rail" | "drawer" | "stacked";
+
 export interface AppShellOwnProps {
   /** The navigation region. Rendered inside a labelled `<nav>`. */
   readonly navigation?: ReactNode;
@@ -29,6 +46,18 @@ export interface AppShellOwnProps {
   readonly navigationLabel?: string;
   /** Extra classes for the navigation landmark: the rail's own surface, not a second frame. */
   readonly navigationClassName?: string;
+  /** How the navigation is presented. Defaults to `auto`, the three-way contract above. */
+  readonly navigationMode?: AppShellNavigationMode;
+  /** Controlled drawer state. Omit to let the shell open and close it. */
+  readonly navigationOpen?: boolean;
+  /** Called when the drawer opens or closes, including on Escape or an outside press. */
+  readonly onNavigationOpenChange?: (open: boolean) => void;
+  /**
+   * Where the drawer trigger goes when the caller supplies its own `header`. `strip` (the
+   * default) draws a thin bar under the caller's bar; `none` leaves the trigger to a caller that
+   * controls `navigationOpen` from its own bar.
+   */
+  readonly navigationTriggerPlacement?: "strip" | "none";
   /** The content region. */
   readonly children: ReactNode;
 }
@@ -62,6 +91,12 @@ export type AppShellProps = Omit<ComponentProps<"div">, "title" | "children"> &
   AppShellOwnProps &
   (AppShellTitleHeader | AppShellCustomHeader);
 
+const RAIL_NAVIGATION =
+  "shrink-0 overflow-y-auto border-r px-[var(--control-padding-x,0.75rem)] py-2 w-[var(--shell-nav-width,14rem)]";
+const STACKED_NAVIGATION =
+  "shrink-0 overflow-y-auto border-b px-[var(--control-padding-x,0.75rem)] py-2";
+const DRAWER_NAVIGATION = "px-[var(--control-padding-x,0.75rem)] py-2";
+
 export function AppShell({
   title,
   header,
@@ -70,14 +105,61 @@ export function AppShell({
   navigation,
   navigationLabel = "Navigation",
   navigationClassName,
+  navigationMode = "auto",
+  navigationOpen,
+  onNavigationOpenChange,
+  navigationTriggerPlacement = "strip",
   className,
   children,
   ...props
 }: AppShellProps) {
+  const viewport = useViewport();
+  const mode: Exclude<AppShellNavigationMode, "auto"> =
+    navigationMode === "auto"
+      ? viewport === "desktop"
+        ? "rail"
+        : viewport === "tablet"
+          ? "drawer"
+          : "stacked"
+      : navigationMode;
+
+  const hasNavigation = navigation !== undefined;
+  const drawer = hasNavigation && mode === "drawer";
+  const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
+  const open = navigationOpen ?? uncontrolledOpen;
+
+  function changeOpen(next: boolean) {
+    if (navigationOpen === undefined) setUncontrolledOpen(next);
+    onNavigationOpenChange?.(next);
+  }
+
+  // A window that grows past the drawer breakpoint must not leave the drawer floating over the
+  // rail it has just replaced.
+  useEffect(() => {
+    if (!drawer && uncontrolledOpen) setUncontrolledOpen(false);
+  }, [drawer, uncontrolledOpen]);
+
+  const trigger = drawer ? (
+    <Button
+      variant="ghost"
+      size="md"
+      aria-label={`Open ${navigationLabel.toLowerCase()}`}
+      onClick={() => changeOpen(true)}
+    >
+      <span aria-hidden="true" className="flex w-4 flex-col gap-[3px]">
+        <span className="h-px w-full bg-[var(--ink-muted)]" />
+        <span className="h-px w-full bg-[var(--ink-muted)]" />
+        <span className="h-px w-full bg-[var(--ink-muted)]" />
+      </span>
+      <span>{navigationLabel}</span>
+    </Button>
+  ) : null;
+
   return (
     <div
-      data-has-navigation={navigation === undefined ? undefined : "true"}
+      data-has-navigation={hasNavigation ? "true" : undefined}
       data-has-header={header === undefined ? undefined : "custom"}
+      data-navigation-mode={hasNavigation ? mode : undefined}
       className={cx("flex h-full min-h-0 flex-col", SURFACE.canvas, INK.base, className)}
       {...props}
     >
@@ -89,8 +171,11 @@ export function AppShell({
             EDGE.hairline,
           )}
         >
-          {leading === undefined ? null : (
-            <div className="flex shrink-0 items-center">{leading}</div>
+          {trigger === null && leading === undefined ? null : (
+            <div className="flex shrink-0 items-center gap-2">
+              {trigger}
+              {leading}
+            </div>
           )}
           <h1 className="min-w-0 flex-1 truncate text-[length:var(--text-title,15px)] font-semibold">
             {title}
@@ -103,21 +188,73 @@ export function AppShell({
         header
       )}
 
-      <div className="flex min-h-0 flex-1 flex-col md:flex-row">
-        {navigation === undefined ? null : (
+      {/* A caller-owned bar cannot be reached from inside the shell, so the drawer's trigger gets
+          its own thin strip rather than a control hidden in markup the caller owns. */}
+      {header !== undefined && trigger !== null && navigationTriggerPlacement !== "none" ? (
+        <div
+          className={cx(
+            "flex shrink-0 items-center border-b px-3 py-2",
+            SURFACE.base,
+            EDGE.hairline,
+          )}
+        >
+          {trigger}
+        </div>
+      ) : null}
+
+      <div
+        className={cx(
+          "flex min-h-0 flex-1",
+          mode === "stacked" ? "flex-col" : "flex-row",
+        )}
+      >
+        {hasNavigation && mode === "rail" ? (
           <nav
             aria-label={navigationLabel}
-            className={cx(
-              "shrink-0 overflow-y-auto border-b px-[var(--control-padding-x,0.75rem)] py-2 md:w-[var(--shell-nav-width,14rem)] md:border-b-0 md:border-r",
-              EDGE.hairline,
-              navigationClassName,
-            )}
+            className={cx(RAIL_NAVIGATION, EDGE.hairline, navigationClassName)}
           >
             {navigation}
           </nav>
-        )}
+        ) : null}
+        {hasNavigation && mode === "stacked" ? (
+          <nav
+            aria-label={navigationLabel}
+            className={cx(STACKED_NAVIGATION, EDGE.hairline, navigationClassName)}
+          >
+            {navigation}
+          </nav>
+        ) : null}
         <main className="min-h-0 flex-1 overflow-y-auto">{children}</main>
       </div>
+
+      {drawer ? (
+        <Drawer
+          open={open}
+          onClose={() => changeOpen(false)}
+          label={navigationLabel}
+          header={
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[length:var(--text-label,12px)] font-semibold">
+                {navigationLabel}
+              </span>
+              <IconButton
+                label={`Close ${navigationLabel.toLowerCase()}`}
+                size="md"
+                onClick={() => changeOpen(false)}
+              >
+                <span aria-hidden="true">×</span>
+              </IconButton>
+            </div>
+          }
+        >
+          <nav
+            aria-label={navigationLabel}
+            className={cx(DRAWER_NAVIGATION, navigationClassName)}
+          >
+            {navigation}
+          </nav>
+        </Drawer>
+      ) : null}
     </div>
   );
 }

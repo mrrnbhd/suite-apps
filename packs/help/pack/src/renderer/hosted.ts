@@ -1,5 +1,5 @@
-import { type MenuBarBridge, menuBarBridge } from "@suite/ui";
-import { useEffect, useState } from "react";
+import { type MenuBarBridge, menuBarBridge, useViewport } from "@suite/ui";
+import { useState } from "react";
 
 /**
  * The host's bar, when one is driving this pack.
@@ -13,26 +13,17 @@ export function useHostedMenuBar(): MenuBarBridge | null {
 }
 
 /**
- * Whether the window is wide enough for the navigator column.
+ * Whether Help should hand its navigation to the shared `AppShell`.
  *
- * The shared `AppShell` stacks its navigation above the content below `md`; Help needs a
- * drawer instead, because a stacked rail would take half a phone screen and push the
- * document off it. jsdom has no `matchMedia`, and a missing query is the desktop
- * arrangement, which is the shape the existing tests describe.
+ * A phone would spend its width on a stacked rail, so Help keeps its own drawer there and
+ * passes no navigation. Tablet and desktop pass `navigation`; `AppShell` now owns the
+ * presentation — a drawer at 768–1199 and the permanent rail at 1200+ — so Help draws no
+ * second navigator or toggle in that band.
+ *
+ * The decision is the shared `useViewport()` rather than a local media query. jsdom has no
+ * `matchMedia`, and the hook's desktop fallback is the arrangement the existing tests
+ * describe.
  */
-export function useWideViewport(query = "(min-width: 768px)"): boolean {
-  const [wide, setWide] = useState(() =>
-    typeof window.matchMedia === "function" ? window.matchMedia(query).matches : true,
-  );
-
-  useEffect(() => {
-    if (typeof window.matchMedia !== "function") return;
-    const media = window.matchMedia(query);
-    const update = () => setWide(media.matches);
-    update();
-    media.addEventListener("change", update);
-    return () => media.removeEventListener("change", update);
-  }, [query]);
-
-  return wide;
+export function useWideViewport(): boolean {
+  return useViewport() !== "phone";
 }

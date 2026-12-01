@@ -14,8 +14,9 @@
  * - `theme` — the schema. Both modes are required, because a theme that forgets dark is a
  *   bug that only appears after sunset.
  * - `presets` — the themes that ship. Suite first, so the default changes nothing.
- * - `scale` — type, density, radius, elevation and motion as custom properties, so a host can
- *   publish one record and a pack's utilities follow it.
+ * - `scale` — type, density, legibility, radius, elevation and motion as custom properties, so
+ *   a host can publish one record and a pack's utilities follow it. Legibility is the additive
+ *   tablet axis; density stays room-only.
  * - `apply` — the one function an app calls.
  */
 export {
@@ -63,6 +64,7 @@ export {
 export {
   applyScale,
   DEFAULT_DENSITY,
+  DEFAULT_LEGIBILITY,
   DENSITIES,
   DENSITY_LABELS,
   DENSITY_SCALE,
@@ -73,6 +75,12 @@ export {
   DURATION_SCALE,
   type Duration,
   EASE_STANDARD,
+  LEGIBILITIES,
+  LEGIBILITY_LABELS,
+  LEGIBILITY_SCALE,
+  type Legibility,
+  type LegibilityMetrics,
+  legibilityVariables,
   motionVariables,
   RADIUS_ROLES,
   RADIUS_SCALE,

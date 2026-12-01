@@ -52,13 +52,18 @@ React 19 is a peer dependency. `@radix-ui/react-dialog` is the package's only ru
 | Layer | Published as | Source |
 | --- | --- | --- |
 | Colour roles | `--canvas`, `--ink`, `--accent`, … | `cssVariables(preset, mode)` |
-| Type, density, radius, shadow, motion | `--text-*`, `--control-*`, `--radius-*`, `--shadow-*`, `--duration-*` | `scaleVariables(density)` |
+| Type, density, legibility, radius, shadow, motion | `--text-*`, `--control-*`, `--radius-*`, `--shadow-*`, `--duration-*` | `scaleVariables(density, legibility)` |
 
 `@suite/theme` publishes both records, and the host publishes them together. `themeCss()` in
 `hosts/desk` writes the colour roles and `scaleVariables(DEFAULT_DENSITY)` into one `:root` sheet,
 inserted before the first paint (the host lane that closed this gap is #445). A pack reads
 `var(--token)` from that document and imports neither `@suite/theme` nor a stylesheet; a theme
 change moves both layers together.
+
+Density is room and type is size, so a tablet that needs both larger asks the second axis instead:
+`scaleVariables(density, "tablet")` raises the type steps and lifts controls to the 44px/40px touch
+floor. The axis is additive and defaults to `default`, which publishes nothing, so a phone that
+never opts in renders the record that shipped.
 
 The components keep fallbacks for a document with no host sheet — a story, a unit test, or a pack
 opened outside Suite. They are the values that already shipped, so the fallbacks change no pixel
@@ -72,9 +77,13 @@ duration is a `var(--token)`, never a hex, `bg-black`, `rounded-2xl`, `shadow-lg
 
 | Export | What it is |
 | --- | --- |
-| `AppShell` | The pack's frame: a titled header with optional leading and trailing slots (or a caller's `header` bar), an optional navigation region, and the content slot. Navigation stacks above content below 768px (`md`). |
+| `AppShell` | The pack's frame: a titled header with optional leading and trailing slots (or a caller's `header` bar), an optional navigation region, and the content slot. `navigationMode` is `auto · rail · drawer · stacked`: rail at `>= 1200`, drawer at `768–1199`, stacked below `768`, and `auto` picks that from `useViewport()`. |
 | `ListView` | A single-select listbox: click or arrow/Home/End to select, Enter to open, optional sections, `EmptyState` when empty. |
 | `DetailView` | A detail pane: title, subtitle, header actions, scrolling body, optional sticky footer. |
+| `MasterDetail` | List plus record at tablet/desktop; list→record with a real Back control at phone. Takes nodes; owns no selection. |
+| `Drawer` | A focus-trapped side panel (Radix Dialog), for navigation or an inspector. |
+| `Sheet` | The same dialog contract on the bottom edge, for a phone task. |
+| `useViewport`, `BREAKPOINTS` | `phone` (`< 768`), `tablet` (`768–1199`), `desktop` (`>= 1200`), as a hook and pure values. |
 | `Button` | `primary · secondary · ghost · danger`, `sm · md`. One background class per variant, never two. |
 | `IconButton` | A glyph with a **required** accessible name. |
 | `Field` | Label, hint and error wired to the control, so `aria-describedby` and `aria-invalid` cannot be left out. Renders the shared input, or labels a child `<select>`/picker. |
@@ -129,6 +138,19 @@ their rail on the panel surface rather than the canvas.
 The desktop navigation column is `--shell-nav-width` (default `14rem`). A pack that lets a person
 resize its rail sets that variable on the shell instead of forking the frame; Help's explorer does
 exactly that.
+
+`navigationMode` is the three-way contract: `auto` is a rail at desktop, a focus-trapped drawer at
+tablet and a stacked region at phone; `rail`, `drawer` and `stacked` pin one arrangement. A pack
+with its own bar (a `MenuBar` passed as `header`) still gets a drawer trigger — the shell adds a
+thin strip below the caller's bar rather than reaching into markup it does not own; a caller that
+already draws a hamburger passes `navigationTriggerPlacement="none"` and drives `navigationOpen`
+with `onNavigationOpenChange`. Those same props let a caller close the drawer when a destination is
+chosen.
+
+`MasterDetail` composes `ListView` and `DetailView` the same way: `auto` follows `useViewport`, so
+the list sits beside the record at tablet and desktop and is replaced by it at phone, where a real
+Back control calls the caller's `onBack`. `--master-detail-width` (default `20rem`) is the list
+column, and the primitive still owns no selected id.
 
 `DetailView` takes the content region instead of `ListView` once a row is open. Its body is the
 scroll container; the footer stays visible while the body moves. The listbox owns only the keyboard

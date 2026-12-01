@@ -17,17 +17,24 @@
  *
  * 3. Publish the token layers on the view that hosts the component. One `:root` sheet carries
  *    both: the colour roles from `cssVariables(preset, mode)` and the type, density, radius,
- *    shadow and motion layers from `scaleVariables(density)`. `themeCss()` in `hosts/desk`
- *    writes both before first paint, so a pack reads `var(--token)` and imports nothing.
- *    `@suite/ui` falls back to the values that shipped when a document has no host sheet.
+ *    shadow and motion layers from `scaleVariables(density, legibility)`. `legibility` is
+ *    optional and defaults to `"default"`, which publishes nothing; `"tablet"` is the additive
+ *    axis that raises type and control sizes. `themeCss()` in `hosts/desk` writes both before
+ *    first paint, so a pack reads `var(--token)` and imports nothing. `@suite/ui` falls back to
+ *    the values that shipped when a document has no host sheet.
  *
  * 4. React 19 is a peer, not a dependency.
  */
 export { AppMark, type AppMarkProps, type AppMarkSize } from "./AppMark.js";
-export { AppShell, type AppShellProps } from "./AppShell.js";
+export {
+  AppShell,
+  type AppShellNavigationMode,
+  type AppShellProps,
+} from "./AppShell.js";
 export { Button, type ButtonProps, type ButtonSize, type ButtonVariant } from "./Button.js";
 export { type ClassValue, cx } from "./cx.js";
 export { DetailView, type DetailViewProps } from "./DetailView.js";
+export { Drawer, type DrawerProps } from "./Drawer.js";
 export { EmptyState, type EmptyStateProps } from "./EmptyState.js";
 export { Field, type FieldProps } from "./Field.js";
 export { IconButton, type IconButtonProps, type IconButtonSize } from "./IconButton.js";
@@ -39,6 +46,11 @@ export {
   type ListViewProps,
   type ListViewSection,
 } from "./ListView.js";
+export {
+  MasterDetail,
+  type MasterDetailLayout,
+  type MasterDetailProps,
+} from "./MasterDetail.js";
 export { Modal, type ModalProps } from "./Modal.js";
 export { MenuBar, type MenuBarProps } from "./menu/MenuBar.js";
 export {
@@ -56,6 +68,16 @@ export {
   useMenuSlots,
 } from "./menu/useMenuSlots.js";
 export { PrivacyLine, type PrivacyLineProps } from "./PrivacyLine.js";
+export { Sheet, type SheetProps } from "./Sheet.js";
 export { TextInput, type TextInputProps } from "./TextInput.js";
 export { Toast, type ToastNotice, type ToastProps } from "./Toast.js";
 export { FOCUS_RING, MOTION } from "./tokens.js";
+export {
+  BREAKPOINTS,
+  readViewport,
+  useViewport,
+  VIEWPORT_QUERIES,
+  VIEWPORT_SIZES,
+  type ViewportSize,
+  viewportFor,
+} from "./viewport.js";
