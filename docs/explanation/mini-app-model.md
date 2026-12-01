@@ -69,6 +69,23 @@ standard; the white paper documents the capability tiers in its security and pri
 - **No silent data wake.** A push may signal, and opt-in background refresh may pull frames; a
   sleeping device is never woken to accept document data or a write.
 
+## Where identity lives
+
+Three host models answer "who is this person" differently:
+
+| Model | How the app learns who the person is |
+| --- | --- |
+| [Local First Auth](https://antlerbrowser.com/local-first-auth-specification) | The host app injects `window.localFirstAuth` into the WebView and returns a signed JWT carrying a per-origin DID, a name and socials. |
+| [webxdc](https://webxdc.org/docs/get_started.html) | The host messenger is the identity and the transport. A mini-app has no network and never sees a login. |
+| Suite | Identity is `identity.pack` over the host bridge. The host holds the key and signs the pack's own data; the pack never holds a login, a device key or a root key. |
+
+Suite takes the derivation from the first and the boundary from the second. A user-held root key would
+derive a per-scope key deterministically, so the same person stays the same identity after a device
+move while every other scope sees an unrelated key. What Suite refuses is the delivery: no injected
+privileged global, no JWT to a backend, and no second manifest beside the signed one.
+[Decisions](../reference/decisions.md#local-first-auth-take-the-derivation-not-the-protocol) owns the
+reasons.
+
 ## The desktop host spike
 
 `hosts/desk` tests the same model on the desktop with one Electron host: a tab per pack, a custom
@@ -87,4 +104,7 @@ the shipping path; the frozen desktop apps remain separate Flatpaks.
 The comparison above reads the [W3C MiniApp Standardization White
 Paper](https://www.w3.org/TR/mini-app-white-paper/) (§2.1.1 for the logic and view layers, §2.1.6 for
 single-instance multi-entry, §6.1–6.4 for security and privacy), and WeChat's own framework,
-operating-mechanism and update pages for packaging, lifecycle and updates.
+operating-mechanism and update pages for packaging, lifecycle and updates. The identity section reads
+two compared sources: Antler Browser's [Local First Auth
+Specification](https://antlerbrowser.com/local-first-auth-specification) and the [webxdc
+documentation](https://webxdc.org/docs/get_started.html).

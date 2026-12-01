@@ -333,6 +333,57 @@ in a window and by a release-archive install
 - **A shell is retired, not erased from history.** `legacy/canvas` keeps Canvas's pre-import history;
   the retirement removes a build lane and a stale tree, not the record of what shipped.
 
+## Identity and authentication
+
+### Local-first auth: take the derivation, not the protocol
+
+Recorded 2026-11-27.
+
+Antler Browser's [Local First Auth
+Specification](https://antlerbrowser.com/local-first-auth-specification) and the
+[webxdc](https://webxdc.org/docs/get_started.html) documentation are read as comparisons, not bases.
+The spec keeps its two normative papers; neither of these adds a clause.
+
+- **The derivation is already ours.** Antler derives a per-origin Ed25519 key from a user-held root key
+  with HKDF-SHA256 and a domain-separated label, with the origin in the `info` field. That is the shape
+  `identity.pack` already uses (`suite/pack-identity/v1`, `hosts/desk/src/packIdentityKey.ts`,
+  `hosts/go/packages/go/src/identity.ts`) with `(publisher id, pack id)` where Antler puts the origin.
+  It is the construction the absent portable key (S2.8) should take: one root seed, one derived key per
+  scope, and a deterministic result that survives export and import.
+- **Publish vectors before trusting the derivation.** S3.4 requires a golden vector for a pack manifest
+  and its signature, and identity has no equivalent. A portable-key change ships its own vector,
+  generated from our code, not copied from a paper.
+- **The scoping rules travel with the key.** A root key never signs a scope's payload; a scoped export
+  is refused when imported as a root identity; an exported identity must re-derive its public half or
+  be rejected. Without these, one leaked export becomes every identity a person holds.
+- **`did:key` is the portable identifier, not the internal one.** When a key has to leave the device, a
+  W3C `did:key` gives it a standard form. Desktop keys, pack keys and device ids stay base64 plus the
+  SHA-256 fingerprint they already use.
+
+Three mechanisms are refused, each because it breaks a rule this spec already has:
+
+- **An injected `window.localFirstAuth` object** is a privileged surface in the renderer. It would
+  bypass the host bridge and the consent tiers (S4.2) and contradicts the sandbox (S13.3). Identity is
+  a host-mediated capability, `identity.pack`, and it stays one.
+- **A signed JWT and a verifier backend** would need an identity service, which S1.6 rules out, and a
+  two-minute bearer token is a worse fit for document sync than MLS-sealed frames and signed role
+  records.
+- **A second `local-first-auth-manifest.json`** would put capability policy in two documents that can
+  disagree. Capabilities stay in the signed `manifest.json` (S3.7, S4.1).
+
+webxdc corroborates the direction rather than adding a mechanism: it outsources identity,
+authentication, discovery and transport to the host messenger, and its mini-apps have no network at
+all. Its `.xdc` container is a zip, the same shape as a pack. It is stricter than Suite on network
+access, so it is a precedent for host-owned identity, not a transport model to adopt.
+
+Antler's specification is licensed CC BY-SA 4.0 and this repository is MIT, so it is cited, not
+incorporated: the construction is described here in our own words and its test vectors are not copied.
+
+A pack signing in to a third-party site is future work, not this change. If it is built, it is a
+separate capability with host-owned consent, a per-origin key derived from a portable root, and
+audience and expiry checks; it is never a renderer global and it relies on no service the project
+operates. S2.8 stays `absent`; this records the shape, not the work.
+
 ## Retiring Start (#314)
 
 Start was removed once the host installed a pack from the catalogue (#223, #331) and Home was the

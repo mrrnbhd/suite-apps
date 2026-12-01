@@ -35,6 +35,10 @@ The limits are deliberate and recorded, not marketing gaps:
   refresh may pull frames; correctness never depends on it. See
   [the superapp spec](../spec/superapp.md#7-sync-sharing-and-cloud-peers) and
   `hosts/go/docs/reference/decisions.md`.
+- **Identity is per install.** The host's device key derives a per-pack key, but there is no user-held
+  portable key yet (S2.8), so Desk and Go are two identities.
+  [Decisions](../reference/decisions.md#local-first-auth-take-the-derivation-not-the-protocol) records
+  the derivation shape we will build on; it is not an account and no server holds it.
 - **The sync relay is not the shipped security model.** It stores sealed frames it cannot read and,
   off loopback, serves TLS with a self-signed certificate the app pins; it still binds to loopback by
   default and sees the metadata the threat model accepts.
