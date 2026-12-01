@@ -137,6 +137,7 @@ Only code used by more than one app belongs in a shared package:
 | `@suite/pack` | Desktop host, packs, Go | Pack manifest, capabilities, contributions and Ed25519 verification |
 | `@suite/pack-runtime` | Packs | Pack-side service types; no Electron or Node |
 | `@suite/pack-host` | Desktop host | Scoped pack file store, locks, backups and the archive reader |
+| `@suite/host-policy` | Host | Consent tiers, the consent record and its legacy migration, behind injected ports |
 
 Everything else is app-private, even when it is a separate package: `@suite/graph` is Canvas's,
 `@suite/planner-core` is Planner's, `@suite/budget-core` is Budget's, `@suite/budget-pack` is

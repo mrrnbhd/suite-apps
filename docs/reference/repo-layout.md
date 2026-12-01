@@ -29,7 +29,7 @@ packs/
 services/
   relay/        @suite/sync-server; packages/protocol, packages/host; app, deploy, docs
 packages/       contracts, files, document-runtime, screens, desktop, theme, ui,
-                pack, pack-runtime, pack-host, sync-desktop, planner-core
+                pack, pack-runtime, pack-host, host-policy, sync-desktop, planner-core
 docs/           Cross-cutting documentation
 packaging/      Flatpak manifests
 scripts/        gate.mjs, flatpak.mjs, ci/, docs-check.mjs
@@ -80,6 +80,7 @@ also owns the overrides, patches and build permissions the apps need.
 | `@suite/pack` | `packages/pack` | Pack manifest, capabilities, contributions and signature |
 | `@suite/pack-runtime` | `packages/pack-runtime` | Pack-side service types |
 | `@suite/pack-host` | `packages/pack-host` | Scoped pack file store, locks and backups |
+| `@suite/host-policy` | `packages/host-policy` | Shared consent policy for Desk and Go |
 
 The Command Surface vocabulary is in `packages/contracts/src/commands.ts`: the provider declaration
 (`{kind, entry, scopes?}`), the command entry, and the request/response shapes. `@suite/pack` parses
@@ -92,7 +93,8 @@ and `packs/planner/pack/src/provider.ts` is the first provider. Go's half is sti
 An app's private packages stay with it: `packs/canvas/packages/graph` is Canvas's, even though it is a
 workspace package. Only `@suite/contracts`, `@suite/files`, `@suite/document-runtime`,
 `@suite/screens`, `@suite/desktop`, `@suite/theme`, `@suite/ui`, `@suite/pack`,
-`@suite/pack-runtime`, `@suite/pack-host` and `@suite/sync-desktop` are shared; they live at the root.
+`@suite/pack-runtime`, `@suite/pack-host`, `@suite/host-policy` and `@suite/sync-desktop` are
+shared; they live at the root.
 
 ## Two names that look alike
 

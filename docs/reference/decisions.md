@@ -97,6 +97,9 @@ Recorded 2026-11-25.
 - Planner and Budget share `@suite/document-runtime`: one renderer replica owns the `observe` call
   site, and one main-process store owns the debounced temp-file rename. Each app keeps its document
   factory, schema, file format, directory and backup policy.
+- Suite Desk and Suite Go share `@suite/host-policy`: the consent tiers, record, install-time
+  recording, re-ask and legacy migration run once behind injected storage, clock, log and copy
+  ports. Each host keeps its file or key, its warning prefix and the sentences a person reads.
 - The top bar is a host–app contract: the host keeps `mark` and `controls`, and the active app takes
   over the middle. [Menu bar](menu-bar.md) names the seven zones.
 
