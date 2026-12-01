@@ -860,13 +860,13 @@ export function App() {
   );
 
   const denialsFor = useCallback(
-    (publisherId: string, packId: string) => {
+    (publisherId: string, packId: string, version: string) => {
       // The record mutates in place after an answer; the counter is the re-render signal.
       void consentVersion;
       if (consent === null) return [];
       return consent
         .answersFor({ publisherId, packId })
-        .filter((entry) => entry.answer === "denied")
+        .filter((entry) => entry.version === version && entry.answer === "denied")
         .map((entry) => ({ capability: entry.capability, label: consentLabel(entry.capability) }));
     },
     [consent, consentVersion],

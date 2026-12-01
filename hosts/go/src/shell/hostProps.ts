@@ -106,7 +106,7 @@ export function toPackRows(
   packs: readonly InstalledPack[],
   catalogue: readonly CatalogueEntry[],
   publishers: PublisherViews,
-  denials: (publisherId: string, packId: string) => readonly PackDenial[],
+  denials: (publisherId: string, packId: string, version: string) => readonly PackDenial[],
 ): readonly PackRow[] {
   return packs.map((pack) => {
     const id = pack.manifest.id;
@@ -128,7 +128,7 @@ export function toPackRows(
       publisher: publishers.of(id),
       update,
       olderVersions: [],
-      denials: denials(publisherId, id),
+      denials: denials(publisherId, id, pack.manifest.version),
     };
   });
 }
