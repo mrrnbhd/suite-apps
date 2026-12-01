@@ -73,9 +73,10 @@ The rules that shape the Suite host.
   the forbidden-signature rule can be enforced rather than advised: a pack has no secret to sign
   with, and the one signing call refuses `relay-frame`, `role-record` and `membership-change`
   before it calls Ed25519. A pack key is scoped to the pack's own data (S4.7).
-- The derivation is host-local today. Go's container does not derive `identity.pack` yet, so a pack
-  does not yet see one identity across both hosts; that parity is the remaining gap, and S4.7 stays
-  `Partial` until it lands.
+- The derivation is host-local. Both hosts derive the key by the same rule over `(publisher id, pack
+  id)` and `suite/pack-identity/v1`, but each keeps its own device key and there is no portable or
+  recoverable identity yet (S2.8), so a pack sees a different public key per device. That portability
+  is the remaining gap; the derivation itself is no longer host-specific.
 
 ## Documents and files
 
