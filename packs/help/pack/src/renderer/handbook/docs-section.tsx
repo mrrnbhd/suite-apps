@@ -1,11 +1,21 @@
 import type { Node } from "fumadocs-core/page-tree";
 import { ChevronRight, ExternalLink, GitBranch, Search, X } from "lucide-react";
-import { type ComponentPropsWithoutRef, type ReactNode, useEffect, useMemo, useState } from "react";
+import {
+  type ComponentPropsWithoutRef,
+  type CSSProperties,
+  type ReactNode,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router";
 import {
+  AppShell,
+  Drawer,
   type MenuBarBridge,
   useMenuAction,
   useMenuSlots,
+  useViewport,
 } from "@suite/ui";
 import {
   type Audience,
@@ -20,7 +30,7 @@ import {
 import { filterHandbookSearch, type HandbookSearchEntry } from "@/lib/handbook-search";
 import { sources } from "@/lib/source";
 import { SectionSwitch } from "@/sections";
-import { useHostedMenuBar, useWideViewport } from "../hosted";
+import { useHostedMenuBar } from "../hosted";
 
 const GITHUB_URL = "https://github.com/mrrnbhd/suite-apps";
 
@@ -40,7 +50,8 @@ export function DocsSection({ audience }: { audience: Audience }) {
   const location = useLocation();
   const navigate = useNavigate();
   const hosted = useHostedMenuBar();
-  const wide = useWideViewport();
+  const viewport = useViewport();
+  const phone = viewport === "phone";
   const base = SECTION_BASES[audience];
   const source = sources[audience];
   const slugs = location.pathname
@@ -81,9 +92,8 @@ export function DocsSection({ audience }: { audience: Audience }) {
           format: "suite.menu-slots",
           title: pageTitle,
           navigation: [
-            ...(wide
-              ? []
-              : [
+            ...(phone
+              ? [
                   {
                     kind: "toggle" as const,
                     id: "help.contents",
@@ -95,7 +105,8 @@ export function DocsSection({ audience }: { audience: Audience }) {
                       body: "Shows this section's pages beside the document.",
                     },
                   },
-                ]),
+                ]
+              : []),
             {
               kind: "menu" as const,
               id: "help.sections",
@@ -151,153 +162,189 @@ export function DocsSection({ audience }: { audience: Audience }) {
     return <Navigate to={`${SECTION_BASES[otherAudience(audience)]}${slug}`} replace />;
   }
 
+  const contents = (
+    <>
+      <p className="px-2 pb-2 text-[10px] font-semibold uppercase tracking-widest text-fd-muted-foreground">
+        {SECTION_TITLES[audience]}
+      </p>
+      <label className="flex items-center gap-2 rounded-lg border border-fd-border px-2 py-1.5">
+        <Search className="size-3.5 shrink-0 text-fd-muted-foreground" />
+        <input
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          placeholder="Search the handbook…"
+          className="min-w-0 flex-1 bg-transparent text-xs outline-none placeholder:text-fd-muted-foreground"
+          spellCheck={false}
+          aria-label="Search the handbook"
+        />
+        {query ? (
+          <button
+            type="button"
+            onClick={() => setQuery("")}
+            aria-label="Clear search"
+            className="text-fd-muted-foreground hover:text-fd-foreground"
+          >
+            <X className="size-3.5" />
+          </button>
+        ) : null}
+      </label>
+
+      {query ? (
+        <SearchResults
+          entries={results}
+          onNavigate={() => {
+            setQuery("");
+            setNavigatorOpen(false);
+          }}
+        />
+      ) : (
+        <nav className="mt-3 text-[13px]">
+          <TreeChildren
+            nodes={tree}
+            pathname={location.pathname}
+            onNavigate={() => setNavigatorOpen(false)}
+          />
+        </nav>
+      )}
+    </>
+  );
+
   return (
-    <div className="min-h-dvh bg-fd-background text-fd-foreground">
+    <>
       <a
         href="#handbook-main"
         className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-[60] focus:rounded focus:bg-fd-background focus:px-3 focus:py-2 focus:text-sm focus:shadow"
       >
         Skip to content
       </a>
-      {hosted === null ? (
-      <header
-        data-handbook-region="handbook-header"
-        className="fixed inset-x-0 top-0 z-50 flex h-14 items-center gap-2 border-b border-fd-border bg-fd-background/95 px-2 backdrop-blur sm:gap-3 sm:px-3"
+      <AppShell
+        {...(hosted === null
+          ? {
+              title: "Suite Help",
+              ...(phone
+                ? {
+                    leading: (
+                      <button
+                        type="button"
+                        onClick={() => setNavigatorOpen((open) => !open)}
+                        className="rounded-lg p-1.5 text-fd-muted-foreground hover:bg-fd-accent hover:text-fd-foreground"
+                        aria-label="Toggle handbook navigator"
+                        aria-expanded={navigatorOpen}
+                      >
+                        {navigatorOpen ? <X className="size-4" /> : <MenuIcon />}
+                      </button>
+                    ),
+                  }
+                : {}),
+              actions: (
+                <nav
+                  aria-label="Help sections"
+                  className="flex items-center gap-1 text-xs text-fd-muted-foreground"
+                >
+                  <Link
+                    to="/explore"
+                    className="rounded-lg px-2 py-1.5 hover:bg-fd-accent hover:text-fd-foreground"
+                  >
+                    Explorer
+                  </Link>
+                  <Link
+                    to="/explore?view=tours"
+                    className="hidden rounded-lg px-2 py-1.5 hover:bg-fd-accent hover:text-fd-foreground sm:inline-flex"
+                  >
+                    Tours
+                  </Link>
+                  <SectionSwitch audience={audience} />
+                  <a
+                    href="https://github.com/mrrnbhd/suite-apps"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="hidden rounded-lg p-1.5 hover:bg-fd-accent sm:inline-flex"
+                    aria-label="GitHub"
+                  >
+                    <GitBranch className="size-4" />
+                  </a>
+                </nav>
+              ),
+            }
+          : { header: null })}
+        navigationLabel="Handbook contents"
+        navigation={phone ? undefined : contents}
+        navigationOpen={navigatorOpen}
+        onNavigationOpenChange={setNavigatorOpen}
+        navigationClassName="bg-fd-background"
+        style={{ "--shell-nav-width": "18rem" } as CSSProperties}
+        className="h-dvh"
       >
-        <button
-          type="button"
-          onClick={() => setNavigatorOpen((open) => !open)}
-          className="rounded-lg p-1.5 text-fd-muted-foreground hover:bg-fd-accent hover:text-fd-foreground md:hidden"
-          aria-label="Toggle handbook navigator"
-          aria-controls="handbook-sidebar"
-          aria-expanded={navigatorOpen}
-        >
-          {navigatorOpen ? <X className="size-4" /> : <MenuIcon />}
-        </button>
-        <Link to="/explore" className="font-semibold tracking-tight">
-          Suite Help
-        </Link>
-        <nav className="ml-auto flex items-center gap-1 text-xs text-fd-muted-foreground">
-          <Link
-            to="/explore"
-            className="rounded-lg px-2 py-1.5 hover:bg-fd-accent hover:text-fd-foreground"
-          >
-            Explorer
-          </Link>
-          <Link
-            to="/explore?view=tours"
-            className="hidden rounded-lg px-2 py-1.5 hover:bg-fd-accent hover:text-fd-foreground sm:inline-flex"
-          >
-            Tours
-          </Link>
-          <SectionSwitch audience={audience} />
-          <a
-            href="https://github.com/mrrnbhd/suite-apps"
-            target="_blank"
-            rel="noreferrer"
-            className="hidden rounded-lg p-1.5 hover:bg-fd-accent sm:inline-flex"
-            aria-label="GitHub"
-          >
-            <GitBranch className="size-4" />
-          </a>
-        </nav>
-      </header>
-      ) : null}
+        {hosted === null ? null : <h1 className="sr-only">{pageTitle}</h1>}
+        <div className="flex min-h-0">
+          <div id="handbook-main" className="min-w-0 flex-1 overflow-x-hidden">
+            {docs.error !== null ? (
+              <DocsError message={docs.error} />
+            ) : docs.pages === null ? (
+              <p className="p-10 text-sm text-fd-muted-foreground">Loading the handbook…</p>
+            ) : belongsHere && page !== undefined ? (
+              <DocsArticle page={page} audience={audience} />
+            ) : isSectionRoot ? (
+              <SectionLanding audience={audience} nodes={tree} />
+            ) : (
+              <MissingPage audience={audience} />
+            )}
+          </div>
 
-      <div className={hosted === null ? "flex min-h-[calc(100dvh-3.5rem)] pt-14" : "flex min-h-dvh"}>
-        {navigatorOpen ? (
-          <button
-            type="button"
-            aria-label="Close handbook navigator"
-            onClick={() => setNavigatorOpen(false)}
-            className="fixed inset-0 z-30 bg-black/40 md:hidden"
-          />
-        ) : null}
-        <aside
-          id="handbook-sidebar"
-          aria-label="Handbook contents"
-          className={
-            navigatorOpen
-              ? `fixed ${hosted === null ? "inset-y-14" : "inset-y-0"} left-0 z-40 w-[min(20rem,85vw)] overflow-y-auto border-r border-fd-border bg-fd-background p-3 shadow-xl md:static md:z-auto md:block md:w-72 md:shrink-0 md:shadow-none`
-              : `sticky ${hosted === null ? "top-14 h-[calc(100dvh-3.5rem)]" : "top-0 h-dvh"} hidden w-72 shrink-0 overflow-y-auto border-r border-fd-border p-3 md:block`
-          }
-        >
-          <p className="px-2 pb-2 text-[10px] font-semibold uppercase tracking-widest text-fd-muted-foreground">
-            {SECTION_TITLES[audience]}
-          </p>
-          <label className="flex items-center gap-2 rounded-lg border border-fd-border px-2 py-1.5">
-            <Search className="size-3.5 shrink-0 text-fd-muted-foreground" />
-            <input
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search the handbook…"
-              className="min-w-0 flex-1 bg-transparent text-xs outline-none placeholder:text-fd-muted-foreground"
-              spellCheck={false}
-              aria-label="Search the handbook"
-            />
-            {query ? (
+          {viewport === "desktop" ? (
+            <aside className="sticky top-0 max-h-dvh w-56 shrink-0 overflow-y-auto border-l border-fd-border p-4">
+              <p className="text-[10px] font-semibold uppercase tracking-widest text-fd-muted-foreground">
+                On this page
+              </p>
+              {page && allowed?.has(page.url) && page.data.toc.length > 0 ? (
+                <ul className="mt-2 space-y-1.5 text-xs">
+                  {page.data.toc
+                    .filter((item) => item.depth <= 3)
+                    .map((item) => (
+                      <li
+                        key={`${item.url}-${item.title}`}
+                        style={{ paddingLeft: (item.depth - 2) * 10 }}
+                      >
+                        <a
+                          href={item.url}
+                          className="block text-fd-muted-foreground hover:text-fd-foreground"
+                        >
+                          {item.title}
+                        </a>
+                      </li>
+                    ))}
+                </ul>
+              ) : (
+                <p className="mt-2 text-xs text-fd-muted-foreground">No sections on this page.</p>
+              )}
+            </aside>
+          ) : null}
+        </div>
+      </AppShell>
+
+      {phone ? (
+        <Drawer
+          open={navigatorOpen}
+          onClose={() => setNavigatorOpen(false)}
+          label="Handbook contents"
+          header={
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-sm font-semibold">Contents</span>
               <button
                 type="button"
-                onClick={() => setQuery("")}
-                aria-label="Clear search"
-                className="text-fd-muted-foreground hover:text-fd-foreground"
+                aria-label="Close handbook navigator"
+                onClick={() => setNavigatorOpen(false)}
+                className="rounded-lg p-1.5 text-fd-muted-foreground hover:bg-fd-accent hover:text-fd-foreground"
               >
-                <X className="size-3.5" />
+                <X className="size-4" />
               </button>
-            ) : null}
-          </label>
-
-          {query ? (
-            <SearchResults entries={results} onNavigate={() => setQuery("")} />
-          ) : (
-            <nav className="mt-3 text-[13px]">
-              <TreeChildren nodes={tree} pathname={location.pathname} />
-            </nav>
-          )}
-        </aside>
-
-        <main id="handbook-main" className="min-w-0 flex-1 overflow-x-hidden">
-          {docs.error !== null ? (
-            <DocsError message={docs.error} />
-          ) : docs.pages === null ? (
-            <p className="p-10 text-sm text-fd-muted-foreground">Loading the handbook…</p>
-          ) : belongsHere && page !== undefined ? (
-            <DocsArticle page={page} audience={audience} />
-          ) : isSectionRoot ? (
-            <SectionLanding audience={audience} nodes={tree} />
-          ) : (
-            <MissingPage audience={audience} />
-          )}
-        </main>
-
-        <aside className="sticky top-14 hidden h-[calc(100dvh-3.5rem)] w-56 shrink-0 overflow-y-auto border-l border-fd-border p-4 xl:block">
-          <p className="text-[10px] font-semibold uppercase tracking-widest text-fd-muted-foreground">
-            On this page
-          </p>
-          {page && allowed?.has(page.url) && page.data.toc.length > 0 ? (
-            <ul className="mt-2 space-y-1.5 text-xs">
-              {page.data.toc
-                .filter((item) => item.depth <= 3)
-                .map((item) => (
-                  <li
-                    key={`${item.url}-${item.title}`}
-                    style={{ paddingLeft: (item.depth - 2) * 10 }}
-                  >
-                    <a
-                      href={item.url}
-                      className="block text-fd-muted-foreground hover:text-fd-foreground"
-                    >
-                      {item.title}
-                    </a>
-                  </li>
-                ))}
-            </ul>
-          ) : (
-            <p className="mt-2 text-xs text-fd-muted-foreground">No sections on this page.</p>
-          )}
-        </aside>
-      </div>
-    </div>
+            </div>
+          }
+        >
+          <div className="p-3">{contents}</div>
+        </Drawer>
+      ) : null}
+    </>
   );
 }
 
@@ -393,10 +440,13 @@ function SearchResults({
 function TreeChildren({
   nodes,
   pathname,
+  onNavigate,
   depth = 0,
 }: {
   nodes: readonly Node[];
   pathname: string;
+  /** Called after a page is chosen, so a drawer gets out of the way. */
+  onNavigate: (() => void) | undefined;
   depth?: number;
 }) {
   return (
@@ -419,19 +469,24 @@ function TreeChildren({
           return (
             <li key={key}>
               {node.index ? (
-                <PageLink item={node.index} pathname={pathname} />
+                <PageLink item={node.index} pathname={pathname} onNavigate={onNavigate} />
               ) : (
                 <span className="block px-2 py-1 text-xs font-semibold">{node.name}</span>
               )}
               {node.children.length > 0 ? (
-                <TreeChildren nodes={node.children} pathname={pathname} depth={depth + 1} />
+                <TreeChildren
+                  nodes={node.children}
+                  pathname={pathname}
+                  onNavigate={onNavigate}
+                  depth={depth + 1}
+                />
               ) : null}
             </li>
           );
         }
         return (
           <li key={key}>
-            <PageLink item={node} pathname={pathname} />
+            <PageLink item={node} pathname={pathname} onNavigate={onNavigate} />
           </li>
         );
       })}
@@ -439,11 +494,20 @@ function TreeChildren({
   );
 }
 
-function PageLink({ item, pathname }: { item: Extract<Node, { type: "page" }>; pathname: string }) {
+function PageLink({
+  item,
+  pathname,
+  onNavigate,
+}: {
+  item: Extract<Node, { type: "page" }>;
+  pathname: string;
+  onNavigate: (() => void) | undefined;
+}) {
   const active = pathname === item.url || pathname === `${item.url}/`;
   return (
     <Link
       to={item.url}
+      onClick={onNavigate}
       className={`flex items-center gap-1 rounded px-2 py-1 text-xs ${
         active
           ? "bg-fd-accent font-medium text-fd-accent-foreground"

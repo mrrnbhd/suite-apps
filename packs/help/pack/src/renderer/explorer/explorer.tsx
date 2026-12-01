@@ -1,4 +1,4 @@
-import { AppShell, type MenuBarBridge, useMenuAction, useMenuSlots } from "@suite/ui";
+import { AppShell, type MenuBarBridge, useMenuAction, useMenuSlots, useViewport } from "@suite/ui";
 import { GitBranch, Menu, X } from "lucide-react";
 import type {
   CSSProperties,
@@ -12,7 +12,7 @@ import { Note } from "@/explorer/note";
 import { ExplorerSidebar } from "@/explorer/sidebar";
 import { loadBaseData } from "@/lib/explorer-data";
 import { docsPageUrl, readExplorerUrl } from "@/lib/explorer-routes";
-import { useHostedMenuBar, useWideViewport } from "../hosted";
+import { useHostedMenuBar } from "../hosted";
 import type {
   BaseData,
   FolderNode,
@@ -85,7 +85,9 @@ export function Explorer() {
   const [overlayDismissed, setOverlayDismissed] = useState(false);
   const requestedModules = useRef(new Set<string>());
   const [hydrated, setHydrated] = useState(false);
-  const wide = useWideViewport();
+  const viewport = useViewport();
+  const phone = viewport === "phone";
+  const desktop = viewport === "desktop";
   const hosted = useHostedMenuBar();
   const location = useLocation();
   const navigate = useNavigate();
@@ -241,9 +243,8 @@ export function Explorer() {
           format: "suite.menu-slots",
           title: pageTitle,
           navigation: [
-            ...(wide
-              ? []
-              : [
+            ...(phone
+              ? [
                   {
                     kind: "toggle" as const,
                     id: "help.navigator",
@@ -255,7 +256,8 @@ export function Explorer() {
                       body: "Shows the file and module tree beside the page.",
                     },
                   },
-                ]),
+                ]
+              : []),
             {
               kind: "menu" as const,
               id: "help.sections",
@@ -647,7 +649,7 @@ export function Explorer() {
         onSelectTourStep={goToTourStep}
         onSearchSelect={selectSearch}
       />
-      {wide ? (
+      {desktop ? (
         <hr
           aria-orientation="vertical"
           aria-label="Resize navigator"
@@ -658,7 +660,7 @@ export function Explorer() {
           onPointerDown={beginResize}
           onKeyDown={resizeKey}
           onDoubleClick={() => setSidebarWidth(SIDEBAR_DEFAULT)}
-          className="absolute right-0 top-0 z-10 m-0 hidden h-full w-1.5 cursor-col-resize border-0 bg-transparent transition-colors hover:bg-fd-primary/40 focus:bg-fd-primary/40 focus:outline-none md:block"
+          className="absolute right-0 top-0 z-10 m-0 h-full w-1.5 cursor-col-resize border-0 bg-transparent transition-colors hover:bg-fd-primary/40 focus:bg-fd-primary/40 focus:outline-none"
         />
       ) : null}
     </>
@@ -676,18 +678,22 @@ export function Explorer() {
         {...(hosted === null
           ? {
               title: "Suite Help",
-              leading: wide ? undefined : (
-                <button
-                  type="button"
-                  onClick={() => setSidebarOpen((open) => !open)}
-                  className="rounded-lg p-1.5 text-fd-muted-foreground hover:bg-fd-accent hover:text-fd-foreground"
-                  aria-label="Toggle navigator"
-                  aria-controls="explorer-sidebar"
-                  aria-expanded={sidebarOpen}
-                >
-                  {sidebarOpen ? <X className="size-4" /> : <Menu className="size-4" />}
-                </button>
-              ),
+              ...(phone
+                ? {
+                    leading: (
+                      <button
+                        type="button"
+                        onClick={() => setSidebarOpen((open) => !open)}
+                        className="rounded-lg p-1.5 text-fd-muted-foreground hover:bg-fd-accent hover:text-fd-foreground"
+                        aria-label="Toggle navigator"
+                        aria-controls="explorer-sidebar"
+                        aria-expanded={sidebarOpen}
+                      >
+                        {sidebarOpen ? <X className="size-4" /> : <Menu className="size-4" />}
+                      </button>
+                    ),
+                  }
+                : {}),
               actions: (
                 <nav
                   aria-label="Help sections"
@@ -720,8 +726,12 @@ export function Explorer() {
             }
           : { header: null })}
         navigationLabel="Code navigator"
-        navigation={wide ? <div className="relative h-full">{navigator(sidebarWidth < SIDEBAR_COMPACT)}</div> : undefined}
-        style={wide ? ({ "--shell-nav-width": `${sidebarWidth}px` } as CSSProperties) : undefined}
+        navigation={
+          phone ? undefined : (
+            <div className="relative h-full">{navigator(sidebarWidth < SIDEBAR_COMPACT)}</div>
+          )
+        }
+        style={phone ? undefined : ({ "--shell-nav-width": `${sidebarWidth}px` } as CSSProperties)}
         className="h-dvh"
       >
         {hosted === null ? null : <h1 className="sr-only">Suite Help — {pageTitle}</h1>}
@@ -785,8 +795,8 @@ export function Explorer() {
         </div>
       </AppShell>
 
-      {!wide && sidebarOpen ? (
-        <div className="fixed inset-0 z-50 md:hidden">
+      {phone && sidebarOpen ? (
+        <div className="fixed inset-0 z-50">
           <button
             type="button"
             aria-label="Dismiss navigator"
