@@ -212,6 +212,18 @@ function parse(raw: string | null): TabState {
     const value: unknown = JSON.parse(raw);
     if (typeof value !== "object" || value === null || Array.isArray(value)) return EMPTY_TABS;
     const record = value as Record<string, unknown>;
+
+    // Version 1 stored bare module ids and no titles. A pack tab is the same
+    // surface with an id, so the upgrade is a mapping rather than a reset; the
+    // declared name replaces the placeholder on the next `retainTabs`.
+    if (record.version === 1 && Array.isArray(record.tabs)) {
+      const tabs = record.tabs
+        .filter((id): id is string => typeof id === "string" && id.length > 0)
+        .map((id) => packTab(id, id));
+      const active = typeof record.active === "string" ? packTabId(record.active) : null;
+      return normalise({ tabs, active });
+    }
+
     if (record.version !== TAB_VERSION || !Array.isArray(record.tabs)) return EMPTY_TABS;
     const tabs = record.tabs.filter(isTab);
     const active = typeof record.active === "string" ? record.active : null;

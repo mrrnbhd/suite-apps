@@ -145,4 +145,12 @@ describe("persistence", () => {
     store.value = "{not json";
     expect(await tabs.read()).toEqual(EMPTY_TABS);
   });
+
+  it("maps a version 1 strip of module ids to pack tabs instead of losing it", async () => {
+    const store = memory();
+    store.value = JSON.stringify({ version: 1, tabs: ["planner", "budget"], active: "budget" });
+    const state = await createTabStore(store).read();
+    expect(state.tabs.map((tab) => tab.id)).toEqual([packTabId("planner"), packTabId("budget")]);
+    expect(state.active).toBe(packTabId("budget"));
+  });
 });
