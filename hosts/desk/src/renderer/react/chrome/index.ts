@@ -6,5 +6,12 @@
  */
 
 export type { ChromeActions, ChromeApi, ThemeChoice } from "./bridge.js";
+export type { LibraryHandle, LibraryProps } from "./Library.js";
+export {
+  formatBytes,
+  Library,
+  mountLibrary,
+  refusalActionLabel,
+} from "./Library.js";
 export type { SyncPanelHandle, SyncPanelProps, SyncPanelView } from "./SyncPanel.js";
 export { EMPTY_RELAY, mountSyncPanel, relayLabels, SyncPanel } from "./SyncPanel.js";

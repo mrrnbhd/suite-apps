@@ -10,12 +10,14 @@
  * file, keeps no document state, and calls host actions that answer with the new state.
  */
 
+import { compareVersions } from "./catalogueReducer.js";
 import {
-  compareVersions,
-  highestCatalogueEntries,
-  highestTrustedUpdate,
-} from "./catalogueReducer.js";
-import { colorFor, EMPTY_RELAY, mountFirstRun, mountSyncPanel, mountTabBar } from "./tab-bar.js";
+  EMPTY_RELAY,
+  mountFirstRun,
+  mountLibrary,
+  mountSyncPanel,
+  mountTabBar,
+} from "./tab-bar.js";
 
 const api = globalThis.suiteShell;
 
@@ -114,12 +116,10 @@ let reportedChromeHeight = 0;
 let settingsOpen = false;
 let settingsSection = "appearance";
 let shouldFocusSearch = true;
-let appsView = {
-  grid: null,
-  packCount: null,
-  catalogueSource: null,
-  search: null,
-};
+/** The mounted pack-library roots. A Screen rebuild replaces the widget they sit in. */
+const libraries = new Set();
+let screenLibrary = null;
+let settingsLibrary = null;
 
 /**
  * Command Surface state (#225).
@@ -568,8 +568,32 @@ function reportChromeHeight() {
  * The shell keeps the host state and the one notice; a surface calls an action and the
  * answer comes back through the same helpers the vanilla page used.
  */
+let chrome = null;
+
 function chromeActions() {
-  return { api, run, runAction, runRelay: runRelayAction, notify: showNotice };
+  if (chrome === null)
+    chrome = { api, run, runAction, runRelay: runRelayAction, notify: showNotice };
+  return chrome;
+}
+
+/** The pack library's props: the host snapshot and the search word the page owns. */
+function libraryProps() {
+  return {
+    state,
+    query,
+    onQuery: (next) => {
+      query = next;
+      for (const library of libraries) library.update(libraryProps());
+    },
+    actions: chromeActions(),
+  };
+}
+
+/** Mount the library into a container that already exists, and keep the handle. */
+function mountLibraryAt(container) {
+  const library = mountLibrary(container, libraryProps());
+  libraries.add(library);
+  return library;
 }
 
 /** Mount the React strip once, then hand it the host's snapshot on every paint. */
@@ -812,8 +836,12 @@ function renderSettingsHome() {
 }
 
 function renderSettingsPacks() {
-  elements.settingsApps.replaceChildren();
-  renderAppsWidget(elements.settingsApps);
+  if (elements.settingsApps === null) return;
+  if (settingsLibrary === null) {
+    settingsLibrary = mountLibraryAt(elements.settingsApps);
+    return;
+  }
+  settingsLibrary.update(libraryProps());
 }
 
 /**
@@ -860,13 +888,6 @@ function closeSettings() {
   paint();
 }
 
-function matchesQuery(name, id, description) {
-  const needle = query.trim().toLowerCase();
-  if (needle.length === 0) return true;
-  return `${name} ${id} ${description ?? ""}`.toLowerCase().includes(needle);
-}
-
-/** The widget browser has its own query; it never reads the catalogue's search. */
 function matchesWidgetQuery(choice) {
   const needle = widgetQuery.trim().toLowerCase();
   if (needle.length === 0) return true;
@@ -880,410 +901,6 @@ function actionButton(label, onClick, className) {
     onClick(button);
   });
   return button;
-}
-
-function trustAction(action, label) {
-  const button = element("button", "install", label);
-  button.type = "button";
-  button.addEventListener("click", () => {
-    button.disabled = true;
-    Promise.resolve(action())
-      .catch((error) => {
-        showNotice(error instanceof Error ? error.message : "The host refused that action.");
-      })
-      .finally(() => {
-        button.disabled = false;
-      });
-  });
-  return button;
-}
-
-function countLabel(total, noun) {
-  return total === 0 ? "" : `${total} ${noun}${total === 1 ? "" : "s"}`;
-}
-
-const CONSENT_LABELS = {
-  recents: "recent files",
-  notifications: "reminders",
-};
-
-function consentLabel(capability) {
-  return CONSENT_LABELS[capability] ?? capability;
-}
-
-function cardDisclosure(publisher) {
-  if (!publisher) return null;
-  const details = element("details", "card-details");
-  const summary = element("summary", "", "More details");
-  details.append(
-    summary,
-    element("p", "card-publisher", `Publisher ${publisher.id} · key ${publisher.fingerprint}`),
-  );
-  return details;
-}
-
-function refusalActionLabel(entry) {
-  const refusal = entry.refusal ?? "";
-
-  // The refusal sentence wins over platform state: an entry can be both untrusted and
-  // incompatible, and "publisher not trusted" is the reason that blocks it first.
-  if (/not available on this host/i.test(refusal)) {
-    return "Not available on this host";
-  }
-  if (/needs (?:host|pack contract)/i.test(refusal) || /newer Suite Desk/i.test(refusal)) {
-    return "Needs a newer Suite Desk";
-  }
-  if (
-    /publisher/i.test(refusal) ||
-    /trust store/i.test(refusal) ||
-    /not signed by/i.test(refusal)
-  ) {
-    return "Publisher not trusted";
-  }
-  return "Cannot install";
-}
-
-function installedCard(pack) {
-  const tile = element("div", "tile");
-  const card = element("button", "card");
-  card.type = "button";
-  card.title = `Open ${pack.name}`;
-  const denials = Array.isArray(pack.consent)
-    ? pack.consent.filter((entry) => entry.answer === "denied")
-    : [];
-
-  // A development directory wins the id; installing a signed copy cannot change what
-  // loads, so an update action there would promise something it cannot do.
-  const updateEntry =
-    pack.source === "development" ? undefined : highestTrustedUpdate(state.catalogue, pack);
-
-  const top = element("div", "card-top");
-  const dot = element("span", "card-dot");
-  dot.style.background = colorFor(pack.id);
-  dot.setAttribute("aria-hidden", "true");
-  top.append(dot, element("span", "card-name", pack.name));
-  if (pack.source === "development") {
-    const dev = element("span", "pill pill-dev", "dev");
-    dev.title = "Loaded from an unsigned development directory";
-    top.append(dev);
-  } else if (updateEntry !== undefined) {
-    top.append(element("span", "pill pill-update", "update"));
-  } else {
-    top.append(element("span", "pill pill-installed", "installed"));
-  }
-  top.append(element("span", "card-version", `v${pack.version}`));
-
-  const description = element(
-    "p",
-    "card-description",
-    pack.description ?? "A sandboxed Suite pack.",
-  );
-
-  const meta = element("div", "card-meta");
-  for (const capability of pack.capabilities) {
-    meta.append(element("span", "pill", capability));
-  }
-  if (pack.capabilities.length === 0) meta.append(element("span", "pill", "no capabilities"));
-
-  card.append(top, description, meta);
-  for (const consent of denials) {
-    card.append(
-      element(
-        "p",
-        "card-warning",
-        `You denied ${consentLabel(consent.capability)}. The host keeps that answer until you ask again.`,
-      ),
-    );
-  }
-  card.addEventListener("click", () => run(api.openPack(pack.id)));
-  tile.append(card);
-
-  const disclosure = cardDisclosure(pack.publisher);
-  if (disclosure !== null) tile.append(disclosure);
-
-  const actions = element("div", "tile-actions");
-  if (updateEntry !== undefined) {
-    const updateButton = actionButton(
-      `Update to v${updateEntry.version}`,
-      () => {
-        updateButton.disabled = true;
-        Promise.resolve(api.installCataloguePack(updateEntry.id, updateEntry.version))
-          .catch((error) => {
-            showNotice(error instanceof Error ? error.message : "The host refused that action.");
-          })
-          .finally(() => {
-            updateButton.disabled = false;
-          });
-      },
-      "action-primary",
-    );
-    actions.append(updateButton);
-  }
-  for (const consent of denials) {
-    actions.append(
-      actionButton(`Ask again about ${consentLabel(consent.capability)}`, () =>
-        run(api.reaskConsent(pack.id, consent.capability)),
-      ),
-    );
-  }
-  const older = state.installedVersions.filter(
-    (version) => version.id === pack.id && !version.current,
-  );
-  for (const version of older) {
-    actions.append(
-      actionButton(`Remove v${version.version}`, () =>
-        run(api.uninstallPack(pack.id, version.version)),
-      ),
-    );
-  }
-  if (pack.source === "installed") {
-    actions.append(
-      actionButton(
-        "Uninstall",
-        () => run(api.uninstallPack(pack.id, pack.version)),
-        "action-danger",
-      ),
-    );
-  }
-  if (actions.childElementCount > 0) tile.append(actions);
-  return tile;
-}
-
-function formatBytes(bytes) {
-  if (!Number.isFinite(bytes) || bytes <= 0) return "";
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
-
-function catalogueCard(entry) {
-  const tile = element("div", "tile");
-  const card = element("div", "card card-static");
-  const name = entry.name.length > 0 ? entry.name : entry.id;
-
-  const labelled = !entry.trusted
-    ? { className: "pill pill-refused", text: "refused" }
-    : entry.platform.state === "unavailable"
-      ? { className: "pill pill-refused", text: "unavailable" }
-      : { className: "pill pill-available", text: "available" };
-
-  const top = element("div", "card-top");
-  const dot = element("span", "card-dot");
-  dot.style.background = colorFor(entry.id);
-  dot.setAttribute("aria-hidden", "true");
-  top.append(dot, element("span", "card-name", name));
-  top.append(element("span", labelled.className, labelled.text));
-  if (entry.version.length > 0) {
-    top.append(element("span", "card-version", `v${entry.version}`));
-  }
-  const size = formatBytes(entry.sizeBytes);
-  if (size.length > 0) {
-    top.append(element("span", "card-version", size));
-  }
-
-  const description = element(
-    "p",
-    "card-description",
-    entry.description ??
-      (entry.trusted ? "A signed pack in the catalogue." : "This archive cannot be installed."),
-  );
-  card.append(top, description);
-
-  if (Array.isArray(entry.capabilities) && entry.capabilities.length > 0) {
-    const meta = element("div", "card-meta");
-    for (const capability of entry.capabilities) {
-      meta.append(element("span", "pill", capability));
-    }
-    card.append(meta);
-  }
-
-  if (!entry.trusted) {
-    card.append(
-      element("p", "card-warning", entry.refusal ?? "This archive could not be verified."),
-    );
-  } else if (entry.platform.state === "unavailable") {
-    card.append(
-      element(
-        "p",
-        "card-warning",
-        entry.platform.reason ?? "This pack is not available on this host.",
-      ),
-    );
-  } else if (entry.platform.state === "unknown" && entry.platform.reason) {
-    card.append(element("p", "card-warning", entry.platform.reason));
-  }
-
-  tile.append(card);
-
-  const disclosure = cardDisclosure(entry.publisher);
-  if (disclosure !== null) tile.append(disclosure);
-
-  const actions = element("div", "tile-actions");
-  if (!entry.trusted) {
-    const label = refusalActionLabel(entry);
-    const refused = actionButton(label, () => {});
-    refused.disabled = true;
-    actions.append(refused);
-  } else if (entry.platform.state === "unavailable") {
-    const unavailable = actionButton("Not available on this host", () => {});
-    unavailable.disabled = true;
-    actions.append(unavailable);
-  } else {
-    const button = actionButton(
-      `Install v${entry.version}`,
-      () => {
-        button.disabled = true;
-        Promise.resolve(api.installCataloguePack(entry.id, entry.version))
-          .catch((error) => {
-            showNotice(error instanceof Error ? error.message : "The host refused that action.");
-          })
-          .finally(() => {
-            button.disabled = false;
-          });
-      },
-      "action-primary",
-    );
-    actions.append(button);
-  }
-  tile.append(actions);
-  return tile;
-}
-
-function refreshApps() {
-  if (appsView.grid === null) return;
-  if (appsView.catalogueSource !== null) {
-    appsView.catalogueSource.textContent = state.catalogueSource;
-  }
-
-  const installedMatches = state.packs.filter((pack) =>
-    matchesQuery(pack.name, pack.id, pack.description),
-  );
-  const installedIds = new Set(state.packs.map((p) => p.id));
-  const catalogueMatches = highestCatalogueEntries(state.catalogue, installedIds).filter((entry) =>
-    matchesQuery(entry.name, entry.id, entry.description),
-  );
-
-  const allIds = new Set([...state.packs.map((p) => p.id), ...state.catalogue.map((e) => e.id)]);
-  const total = allIds.size;
-  if (appsView.packCount !== null) {
-    appsView.packCount.textContent = countLabel(total, "pack");
-  }
-
-  const isQuery = query.trim().length > 0;
-  if (isQuery && installedMatches.length === 0 && catalogueMatches.length === 0) {
-    appsView.grid.replaceChildren(element("p", "empty", `No pack matches “${query.trim()}”.`));
-    return;
-  }
-
-  if (!isQuery && total === 0) {
-    appsView.grid.replaceChildren(
-      element(
-        "p",
-        "empty",
-        "No packs are available from the catalogue. Use Add pack… to install a signed .suitepack file.",
-      ),
-    );
-    return;
-  }
-
-  const fragment = document.createDocumentFragment();
-
-  if (!isQuery && state.packs.length === 0) {
-    fragment.append(
-      element(
-        "p",
-        "empty",
-        "No packs are installed. Add a signed pack or install one from the catalogue below.",
-      ),
-    );
-  }
-
-  for (const pack of installedMatches) fragment.append(installedCard(pack));
-
-  if (!isQuery && state.catalogue.length === 0) {
-    fragment.append(
-      element(
-        "p",
-        "empty",
-        "No packs are available from the catalogue. Use Add pack… to install a signed .suitepack file.",
-      ),
-    );
-  }
-
-  for (const entry of catalogueMatches) fragment.append(catalogueCard(entry));
-  appsView.grid.replaceChildren(fragment);
-}
-
-/**
- * The `desk.apps` host widget: the merged library grid and catalogue.
- *
- * It is the launcher's content, drawn inside the Screen rather than beside it, so Home
- * replaces the bare launcher instead of duplicating it.
- */
-function renderAppsWidget(body) {
-  body.classList.add("apps-widget");
-
-  const search = element("label", "search");
-  const hidden = element("span", "visually-hidden", "Search packs");
-  const input = element("input", "");
-  input.type = "search";
-  input.placeholder = "Search packs…";
-  input.autocomplete = "off";
-  input.spellcheck = false;
-  input.value = query;
-  input.addEventListener("input", () => {
-    query = input.value;
-    refreshApps();
-  });
-  input.addEventListener("keydown", (event) => {
-    if (event.key !== "Escape") return;
-    input.value = "";
-    query = "";
-    refreshApps();
-  });
-  search.append(hidden, input);
-  body.append(search);
-
-  const section = element("section");
-  const sectionHead = element("div", "section-head");
-  const packCount = element("span", "count");
-  sectionHead.append(element("h2", "", "Packs"), packCount);
-  const muted = element(
-    "p",
-    "muted",
-    "Packs arrive from the signed catalogue or as a .suitepack file. Installing adds one to this device, updating keeps the old version until you remove it, and reinstalling replaces the install while keeping its documents. A new app opens right away; restart Suite to run a new version of an app that is already open.",
-  );
-  const catalogueSource = element("p", "muted catalogue-source");
-  const grid = element("div", "grid");
-  const install = element("button", "install", "Add pack…");
-  install.type = "button";
-  install.addEventListener("click", () => {
-    install.disabled = true;
-    Promise.resolve(api.installPack())
-      .catch((error) => {
-        showNotice(error instanceof Error ? error.message : "The host refused that action.");
-      })
-      .finally(() => {
-        install.disabled = false;
-      });
-  });
-
-  // A rotation statement and a revocation advisory are signed files the person
-  // chooses, the same way a pack is. Neither one closes a running pack.
-  const rotate = trustAction(api.rotatePublisher, "Rotate a key…");
-  const revoke = trustAction(api.importRevocation, "Add revocation…");
-  const actions = element("div", "trust-actions");
-  actions.append(install, rotate, revoke);
-  section.append(sectionHead, muted, catalogueSource, grid, actions);
-
-  body.append(section);
-  appsView = {
-    grid,
-    packCount,
-    catalogueSource,
-    search: input,
-  };
-  refreshApps();
 }
 
 function appWidgetBody(widget) {
@@ -1530,7 +1147,7 @@ function widgetTile(widget, index, total, embedded = false, narrow = false) {
 
   const body = element("div", "widget-body");
   if (widget.source === "host" && widget.registryId === "desk.apps") {
-    renderAppsWidget(body);
+    screenLibrary = mountLibraryAt(body);
   } else if (widget.source === "host") {
     if (widget.note !== null) body.append(element("p", "widget-note", widget.note));
   } else if (widget.source === "app") {
@@ -1618,6 +1235,7 @@ function rowTile(row, narrow = false) {
 function renderWidgets(view) {
   const fragment = document.createDocumentFragment();
   elements.widgets.dataset.narrow = view.narrow ? "true" : "false";
+  screenLibrary = null;
   view.widgets.forEach((entry, index) => {
     fragment.append(
       entry.kind === "row"
@@ -1675,6 +1293,13 @@ function renderWidgets(view) {
       ? (focused.closest(".widget")?.dataset.registryId ?? null)
       : null;
 
+  // The tiles are new, so the library inside the old desk.apps body is released here.
+  for (const library of [...libraries]) {
+    if (elements.widgets.contains(library.container)) {
+      library.unmount();
+      libraries.delete(library);
+    }
+  }
   elements.widgets.replaceChildren(fragment);
 
   if (focusedRegistryId !== null && editing) {
@@ -1844,9 +1469,9 @@ function updateSyncPanel() {
 
 function updateFocus() {
   if (!shouldFocusSearch) return;
-  if (state.surface !== "screen" || appsView.search === null) return;
+  if (state.surface !== "screen" || screenLibrary === null) return;
   shouldFocusSearch = false;
-  appsView.search.focus();
+  screenLibrary.container.querySelector('input[type="search"]')?.focus();
 }
 
 function renderScreen() {
@@ -1862,12 +1487,7 @@ function renderScreen() {
   if (!visible) {
     editing = false;
     managingScreens = false;
-    appsView = {
-      grid: null,
-      packCount: null,
-      catalogueSource: null,
-      search: null,
-    };
+    screenLibrary = null;
     return;
   }
 

@@ -7,7 +7,6 @@ import { highestCatalogueEntries, highestTrustedUpdate } from "./renderer/catalo
 const here = dirname(fileURLToPath(import.meta.url));
 const shell = readFileSync(join(here, "renderer", "shell.js"), "utf8");
 const shellCss = readFileSync(join(here, "renderer", "shell.css"), "utf8");
-const reducer = readFileSync(join(here, "renderer", "catalogueReducer.js"), "utf8");
 const islandCss = readFileSync(join(here, "renderer", "react", "tab-bar.css"), "utf8");
 
 /**
@@ -18,113 +17,14 @@ const islandCss = readFileSync(join(here, "renderer", "react", "tab-bar.css"), "
  * stay a read-only view rather than a second copy of the document.
  */
 describe("the Home composition", () => {
-  it("draws the merged library grid, catalogue and Add pack inside desk.apps", () => {
-    const start = shell.indexOf("function renderAppsWidget");
-    const end = shell.indexOf("function appWidgetBody");
-    expect(start).toBeGreaterThan(-1);
-    expect(end).toBeGreaterThan(start);
-
-    const apps = shell.slice(start, end);
-    expect(apps).toContain("refreshApps");
-    expect(apps).toContain('"Packs"');
-    expect(apps).not.toContain('"Installed"');
-    expect(apps).not.toContain('"Available"');
-    expect(apps).toContain('"Add pack…"');
-    expect(apps).toContain("api.installPack");
-
-    // The grid it fills has the installed-pack cards and the catalogue entries.
-    expect(shell).toContain("fragment.append(installedCard(pack))");
-    expect(shell).toContain("fragment.append(catalogueCard(entry))");
-  });
-
-  it("moves publisher and key behind a disclosure outside the card body", () => {
-    const installedStart = shell.indexOf("function installedCard");
-    const catalogueStart = shell.indexOf("function catalogueCard");
-    const refreshStart = shell.indexOf("function refreshApps");
-
-    const installed = shell.slice(installedStart, catalogueStart);
-    const catalogue = shell.slice(catalogueStart, refreshStart);
-
-    // The disclosure exists with a details element and a summary
-    expect(shell).toContain('element("details"');
-    expect(shell).toContain('element("summary"');
-
-    // No card body contains Publisher or key text directly
-    expect(installed).not.toMatch(/card\.append\([^)]*Publisher/);
-    expect(installed).not.toMatch(/card\.append\([^)]*key/);
-    expect(catalogue).not.toMatch(/card\.append\([^)]*Publisher/);
-    expect(catalogue).not.toMatch(/card\.append\([^)]*key/);
-
-    // Both functions append the disclosure to the tile outside the card body
-    expect(installed).toContain("tile.append(disclosure)");
-    expect(catalogue).toContain("tile.append(disclosure)");
-  });
-
-  it("labels refused actions with actual reasons in words and keeps catalogueCard uninstalled-only", () => {
-    expect(shell).toContain('"Publisher not trusted"');
-    expect(shell).toContain('"Needs a newer Suite Desk"');
-    expect(shell).toContain('"Not available on this host"');
-    expect(shell).not.toContain("card-code");
-
-    const catalogueStart = shell.indexOf("function catalogueCard");
-    const refreshStart = shell.indexOf("function refreshApps");
-    const catalogue = shell.slice(catalogueStart, refreshStart);
-    expect(catalogue).toMatch(/Install v\$\{entry\.version\}/u);
-    expect(catalogue).not.toContain("Reinstall v");
-    expect(catalogue).not.toContain("Update to v");
-    expect(catalogue).not.toContain("Installed v");
-  });
-
-  it("keeps the update action off development packs and lets the refusal win", () => {
-    const installedStart = shell.indexOf("function installedCard");
-    const catalogueStart = shell.indexOf("function catalogueCard");
-    const installed = shell.slice(installedStart, catalogueStart);
-    // A dev directory wins the id, so installing a signed copy cannot change what loads.
-    expect(installed).toContain('pack.source === "development" ? undefined');
-
-    const refusalStart = shell.indexOf("function refusalActionLabel");
-    const refusal = shell.slice(refusalStart, installedStart);
-    // An entry can be both untrusted and incompatible; the refusal sentence names the
-    // reason that blocks it first, so the label must not check platform state.
-    expect(refusal).not.toContain("platform?.state");
-  });
-
-  it("deduplicates catalogue entries for installed pack ids and counts unique ids", () => {
-    const refreshStart = shell.indexOf("function refreshApps");
-    const refreshEnd = shell.indexOf("function renderAppsWidget");
-    expect(refreshStart).toBeGreaterThan(-1);
-    expect(refreshEnd).toBeGreaterThan(refreshStart);
-
-    const refresh = shell.slice(refreshStart, refreshEnd);
-
-    // Installed packs win and catalogue entries reduce via compareVersions
-    expect(refresh).toContain("installedIds");
-    expect(refresh).toContain("highestCatalogueEntries(state.catalogue, installedIds)");
-    expect(reducer).toContain("compareVersions(entry.version, kept.version) > 0");
-
-    // packCount counts unique ids rather than array sums
-    expect(refresh).not.toContain("state.packs.length + state.catalogue.length");
-    expect(refresh).toContain("allIds.size");
-
-    // The merged grid keeps only the views it reads.
-    expect(shell).not.toContain("appsView.packs");
-    expect(shell).not.toContain("catalogueCount");
-  });
-
-  it("offers an update action on the installed card when catalogue has a newer version", () => {
-    const installedStart = shell.indexOf("function installedCard");
-    const formatBytesStart = shell.indexOf("function formatBytes");
-    expect(installedStart).toBeGreaterThan(-1);
-
-    const installed = shell.slice(installedStart, formatBytesStart);
-
-    // Looks up highest trusted newer version via highestTrustedUpdate
-    expect(installed).toContain("highestTrustedUpdate(state.catalogue, pack)");
-    expect(installed).toContain("updateEntry");
-    expect(installed).toContain("Update to v");
-    expect(installed).toContain("api.installCataloguePack");
-    expect(installed).toContain("pill pill-update");
-    expect(reducer).toContain("compareVersions(best.version, pack.version) > 0");
+  it("hands the desk.apps widget body to the mounted pack library", () => {
+    // The library is a React surface now; the tile still routes desk.apps to it rather
+    // than drawing a second pack grid of its own.
+    expect(shell).toContain('widget.registryId === "desk.apps"');
+    expect(shell).toContain("mountLibraryAt(body)");
+    expect(shell).not.toContain("function renderAppsWidget");
+    expect(shell).not.toContain("function installedCard");
+    expect(shell).not.toContain("function catalogueCard");
   });
 
   it("reduces catalogue entries by id to the highest version and skips installed ids", () => {
@@ -173,10 +73,6 @@ describe("the Home composition", () => {
     });
   });
 
-  it("routes desk.apps to the host widget body", () => {
-    expect(shell).toContain('widget.registryId === "desk.apps"');
-  });
-
   it("draws the Screens manager and calls the host actions it names", () => {
     expect(shell).toContain("function renderScreensPanel");
     for (const action of [
@@ -196,7 +92,7 @@ describe("the Home composition", () => {
 
   it("draws Settings over the same catalogue and calls the host's theme and Home actions", () => {
     expect(shell).toContain("function renderSettings");
-    expect(shell).toContain("renderAppsWidget(elements.settingsApps)");
+    expect(shell).toContain("mountLibraryAt(elements.settingsApps)");
     expect(shell).toContain("api.setTheme");
     expect(shell).toContain("api.setHomeScreen");
     expect(shell).toContain('settingsSection = "appearance"');
