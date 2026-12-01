@@ -4,12 +4,16 @@ import type { Paintable } from "./apply.js";
 import {
   applyScale,
   DEFAULT_DENSITY,
+  DEFAULT_LEGIBILITY,
   DENSITIES,
   DENSITY_SCALE,
   densityVariables,
   DURATIONS,
   DURATION_SCALE,
   EASE_STANDARD,
+  LEGIBILITIES,
+  LEGIBILITY_SCALE,
+  legibilityVariables,
   motionVariables,
   RADIUS_ROLES,
   RADIUS_SCALE,
@@ -95,6 +99,87 @@ describe("density", () => {
       expect(names).toContain(`--leading-${role}`);
     }
     expect(names).toHaveLength(TYPE_ROLES.length * 2);
+  });
+});
+
+describe("legibility", () => {
+  it("has a default that publishes nothing, so the phone layout is unchanged", () => {
+    expect(DEFAULT_LEGIBILITY).toBe("default");
+    expect([...LEGIBILITIES]).toEqual(["default", "tablet"]);
+    // An empty layer is what keeps the tablet axis genuinely additive: opting out cannot move a
+    // single property, so a phone that never mounts a tablet layout renders as it did.
+    expect(legibilityVariables("default")).toEqual({});
+    expect(scaleVariables("cozy", "default")).toEqual(scaleVariables("cozy"));
+  });
+
+  it("raises every type size and never lowers one", () => {
+    for (const role of TYPE_ROLES) {
+      expect(px(LEGIBILITY_SCALE.tablet.type[role].size)).toBeGreaterThan(
+        px(TYPE_SCALE[role].size),
+      );
+      expect(px(LEGIBILITY_SCALE.tablet.type[role].lineHeight)).toBeGreaterThan(
+        px(TYPE_SCALE[role].lineHeight),
+      );
+    }
+  });
+
+  it("keeps a line height that clears its size", () => {
+    for (const role of TYPE_ROLES) {
+      const step = LEGIBILITY_SCALE.tablet.type[role];
+      expect(px(step.lineHeight)).toBeGreaterThan(px(step.size));
+    }
+  });
+
+  it("publishes the tablet type as the overrides it is", () => {
+    const values = legibilityVariables("tablet", "cozy");
+    expect(values["--text-body"]).toBe("15px");
+    expect(values["--leading-body"]).toBe("22px");
+  });
+
+  it("raises control room above the density and reaches the touch floor", () => {
+    for (const density of DENSITIES) {
+      const values = legibilityVariables("tablet", density);
+      expect(px(values["--control-height"] ?? "0")).toBeGreaterThanOrEqual(44);
+      expect(px(values["--control-height-sm"] ?? "0")).toBeGreaterThanOrEqual(40);
+      expect(px(values["--control-height"] ?? "0")).toBeGreaterThanOrEqual(
+        px(DENSITY_SCALE[density].controlHeight),
+      );
+      expect(px(values["--control-padding-x"] ?? "0")).toBeGreaterThanOrEqual(
+        px(DENSITY_SCALE[density].controlPaddingX),
+      );
+      expect(px(values["--row-padding-y"] ?? "0")).toBeGreaterThanOrEqual(
+        px(DENSITY_SCALE[density].rowPaddingY),
+      );
+    }
+  });
+
+  it("still lets density choose the starting point on a tablet", () => {
+    const compact = px(legibilityVariables("tablet", "compact")["--control-height"] ?? "0");
+    const comfortable = px(
+      legibilityVariables("tablet", "comfortable")["--control-height"] ?? "0",
+    );
+    expect(comfortable).toBeGreaterThan(compact);
+  });
+
+  it("does not make density raise type", () => {
+    // The separation the axis exists for: density stays room-only, legibility is what owns type.
+    for (const density of DENSITIES) {
+      const names = Object.keys(densityVariables(density));
+      expect(names.some((name) => name.includes("text") || name.includes("leading"))).toBe(false);
+    }
+  });
+
+  it("leaves DENSITY_SCALE untouched, so an existing host publishes the same desk", () => {
+    expect(DENSITY_SCALE.cozy.controlHeight).toBe("36px");
+    expect(DENSITY_SCALE.comfortable.controlHeight).toBe("44px");
+  });
+
+  it("carries the tablet axis through scaleVariables", () => {
+    const values = scaleVariables("cozy", "tablet");
+    expect(values["--text-body"]).toBe("15px");
+    expect(values["--control-height"]).toBe("44px");
+    // Layers the axis does not speak for keep their shipped values.
+    expect(values["--radius-md"]).toBe(RADIUS_SCALE.md);
   });
 });
 
@@ -213,5 +298,23 @@ describe("applyScale", () => {
 
     expect(written).toEqual(scaleVariables("cozy"));
     expect(target.dataset.density).toBe("cozy");
+    expect(target.dataset.legibility).toBe("default");
+  });
+
+  it("writes the tablet axis and records it when asked", () => {
+    const written: Record<string, string> = {};
+    const target: Paintable & { dataset: Record<string, string | undefined> } = {
+      style: {
+        setProperty(name: string, value: string): void {
+          written[name] = value;
+        },
+      },
+      dataset: {},
+    };
+
+    applyScale("cozy", target, "tablet");
+
+    expect(written).toEqual(scaleVariables("cozy", "tablet"));
+    expect(target.dataset.legibility).toBe("tablet");
   });
 });

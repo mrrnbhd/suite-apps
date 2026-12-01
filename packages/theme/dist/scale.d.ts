@@ -76,6 +76,47 @@ export interface DensityMetrics {
  */
 export declare const DENSITY_SCALE: Readonly<Record<Density, DensityMetrics>>;
 export declare const DEFAULT_DENSITY: Density;
+/**
+ * The legibility names.
+ *
+ * Density owns room and type owns size, so a tablet that needs both larger never had a way to ask
+ * for it: raising density alone would leave 13px body text, and raising the type scale alone would
+ * leave 32px controls. This is the third, additive axis. It is `default` everywhere, so a phone
+ * that never opts in renders the same pixels it did before the axis existed.
+ */
+export declare const LEGIBILITIES: readonly ["default", "tablet"];
+export type Legibility = (typeof LEGIBILITIES)[number];
+/** The one place the legibility choices are written for people rather than code. */
+export declare const LEGIBILITY_LABELS: Record<Legibility, string>;
+export interface LegibilityMetrics {
+    /** The type steps this axis publishes, overriding the default `TYPE_SCALE`. */
+    readonly type: Readonly<Record<TypeRole, TypeStep>>;
+    /** Pixels added to each density metric. Density still decides the starting point. */
+    readonly control: {
+        readonly controlHeight: number;
+        readonly controlHeightSmall: number;
+        readonly controlPaddingX: number;
+        readonly controlPaddingXSmall: number;
+        readonly controlGap: number;
+        readonly controlGapSmall: number;
+        readonly rowPaddingY: number;
+    };
+    /** A floor, not a replacement: a tablet control never lands below the touch target. */
+    readonly controlFloor: {
+        readonly controlHeight: number;
+        readonly controlHeightSmall: number;
+    };
+}
+/**
+ * The tablet steps, added on top of whichever density a host published.
+ *
+ * The type sizes are one meaningful step above the defaults rather than a multiplier, because a
+ * multiplier compounds with the system font scale and nobody has measured that layout. The
+ * control floors are SC 2.5.5's 44px and its 40px companion; the additions keep a comfortable
+ * density from being shrunk back to a desktop size.
+ */
+export declare const LEGIBILITY_SCALE: Readonly<Record<Legibility, LegibilityMetrics>>;
+export declare const DEFAULT_LEGIBILITY: Legibility;
 /** The custom property a type step publishes, and its line height. */
 export declare function typeVariableFor(role: TypeRole): {
     size: string;
@@ -85,6 +126,14 @@ export declare function typeVariableFor(role: TypeRole): {
 export declare function typeVariables(): Readonly<Record<string, string>>;
 /** Every density metric as a custom property. */
 export declare function densityVariables(density: Density): Readonly<Record<string, string>>;
+/**
+ * The legibility overrides, on top of one density.
+ *
+ * `default` returns an empty record rather than a copy of the values it would overwrite: an empty
+ * layer is what keeps `scaleVariables(density)` byte-identical to the record that shipped, and
+ * therefore keeps every phone that has not opted in on the same pixels.
+ */
+export declare function legibilityVariables(legibility: Legibility, density?: Density): Readonly<Record<string, string>>;
 /**
  * The corner steps the apps draw with.
  *
@@ -126,14 +175,18 @@ export declare function shadowVariables(): Readonly<Record<string, string>>;
 /** Every duration, plus the one curve, as custom properties. */
 export declare function motionVariables(): Readonly<Record<string, string>>;
 /**
- * The whole second axis as one record: type, density, radius, elevation and motion.
+ * The whole second axis as one record: type, density, legibility, radius, elevation and motion.
  *
  * A host publishes this once and every utility in a pack follows — the same shape as
  * `cssVariables` for colour, and for the same reason: one answer, injected, rather than each
  * view deciding. The layers stay separate functions so a caller that wants radius without
  * density can still ask for it.
+ *
+ * `legibility` is additive and defaults to off. The legibility layer comes after type and
+ * density because it overrides both; leaving it off publishes exactly the record this function
+ * published before the axis existed.
  */
-export declare function scaleVariables(density: Density): Readonly<Record<string, string>>;
+export declare function scaleVariables(density: Density, legibility?: Legibility): Readonly<Record<string, string>>;
 /**
  * Publish the scale on an element.
  *
@@ -142,5 +195,5 @@ export declare function scaleVariables(density: Density): Readonly<Record<string
  * primitive reads these with a fallback equal to what shipped, so a document that never calls
  * this renders exactly as it did.
  */
-export declare function applyScale(density: Density, target: Paintable): void;
+export declare function applyScale(density: Density, target: Paintable, legibility?: Legibility): void;
 //# sourceMappingURL=scale.d.ts.map
