@@ -5,7 +5,9 @@
     "noEmit": true,
     "types": ["vite/client"],
     "paths": {
-      "@suite/go": ["./packages/go/src/index.ts"]
+      "@suite/go": ["./packages/go/src/index.ts"],
+      "@suite/host-policy": ["../../packages/host-policy/src/index.ts"],
+      "@suite/host-policy/*": ["../../packages/host-policy/src/*"]
     }
   },
   "include": [

@@ -6,9 +6,12 @@
  * duplicated nowhere: both sides of IPC use these shapes.
  */
 import type { MenuSlots, SuiteWidgetFieldType, SuiteWidgetSize } from "@suite/contracts";
+import type { ConsentTier } from "@suite/host-policy";
 import { PACK_CAPABILITIES, type PackCapability } from "@suite/pack/capabilities";
 import type { FileHandleInfo } from "@suite/pack-runtime";
 import type { Density } from "@suite/theme";
+
+export type { ConsentTier };
 
 export const CHROME_SCHEME = "suite-desk";
 export const CHROME_HOST = "app";
@@ -237,9 +240,8 @@ export interface PackPublisherView {
 
 /**
  * The four strengths a capability can be asked at (S4.2). One vocabulary for
- * the record, the dialog and the pack card.
+ * the record, the dialog and the pack card; the policy package owns the union.
  */
-export type ConsentTier = "install" | "first-use" | "every-use" | "token";
 
 /** One recorded answer, as the pack's card shows it. */
 export interface PackConsentView {
