@@ -49,6 +49,14 @@ without a test or a named gap.
 | History | Platform keeps it | Branches and review | Full branch model over Loro forks, staged conformance |
 | Servers | Required | Optional peers | Relay/backup; never document truth; distribution is separate |
 
+A third paper, Antler Browser's *Local First Auth Specification*, is a comparison rather than a base.
+It does not disagree with either paper here: it derives a per-origin key from a user-held root key with
+HKDF-SHA256 and a domain-separated label, which is the shape this spec already uses for `identity.pack`
+and the shape the portable key (S2.8) should take. It supplies no clause because its delivery — an
+injected `window.localFirstAuth` object and a signed JWT for a website backend — is refused by S1.6
+and S4.2. [Decisions](../reference/decisions.md#local-first-auth-take-the-derivation-not-the-protocol)
+owns the verdict.
+
 ## What the spec decides
 
 - A pack is signed by a publisher key, hashed file by file, closed to unknown fields, and refused when
@@ -98,6 +106,10 @@ without a test or a named gap.
 4. [ledger.md](ledger.md) maps every product clause to `implemented`, `partial`, `absent` or `future`.
 5. `mise exec -- pnpm spec:check` checks the clause IDs, schema, fixtures and ledger coverage.
 
-The papers are W3C, *MiniApp Standardization White Paper* v2 (2026), and Kleppmann et al.,
-*Local-First Software: You Own Your Data, in spite of the Cloud* (Onward! 2019). Loro supplies the
-document primitives; its version-control layer is app-level, not a branch API.
+The normative bases are W3C, *MiniApp Standardization White Paper* v2 (2026), and Kleppmann et al.,
+*Local-First Software: You Own Your Data, in spite of the Cloud* (Onward! 2019). Two further papers
+are read as comparisons and add no clause: Antler Browser's [Local First Auth
+Specification](https://antlerbrowser.com/local-first-auth-specification), which is CC BY-SA 4.0 and is
+cited rather than incorporated, and the [webxdc](https://webxdc.org/docs/get_started.html)
+documentation, which corroborates host-owned identity. Loro supplies the document primitives; its
+version-control layer is app-level, not a branch API.
