@@ -5,8 +5,12 @@ import { join } from "node:path";
 import { _electron as electron, expect, test } from "@playwright/test";
 
 /**
- * The phone widths the shell has to survive. Budget keeps its rail at every width, so the bar
- * beside it has only the leftover space; these three widths are the ones the mobile pack names.
+ * The phone widths the shell has to survive.
+ *
+ * Below 768px Budget asks the shared shell for no navigation: the 236px rail is a desktop
+ * column, so a phone spends its width on the register and the bottom bar carries Plan,
+ * Accounts, Reports and Tools. Tablet widths get the shell's drawer instead; the pack's own
+ * tests cover that arrangement, so this spec stays the phone's proof.
  */
 const PHONE_WIDTHS = [360, 390, 430] as const;
 
@@ -38,24 +42,25 @@ async function horizontalOverflow(page: import("@playwright/test").Page) {
 }
 
 for (const width of PHONE_WIDTHS) {
-  test(`keeps the rail and the bar inside ${width}px`, async () => {
+  test(`keeps the bar and the register inside ${width}px`, async () => {
     const { app, page } = await openBudget();
     await page.setViewportSize({ width, height: 780 });
     await expect.poll(() => page.evaluate(() => window.innerWidth)).toBe(width);
 
-    // The rail is the navigation at every width here, so it stays and takes its 236 px.
-    const rail = page.getByRole("complementary", { name: "Navigation" });
-    await expect(rail).toBeVisible();
-    expect(await rail.evaluate((node) => node.getBoundingClientRect().width)).toBe(236);
-
-    // The bar survives in what is left: Add transaction keeps a control, the wide zones hide.
+    // The rail is a desktop column, so it is not drawn here; the bottom bar is the phone's
+    // navigation and the bar keeps Add transaction's control.
+    await expect(page.getByRole("navigation", { name: "Primary" })).toBeVisible();
+    await expect(page.getByRole("navigation", { name: "Sections" })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Add transaction" })).toBeVisible();
 
     const overflow = await horizontalOverflow(page);
     expect(overflow.scrollWidth).toBeLessThanOrEqual(overflow.clientWidth);
 
-    // The rail still navigates at this width.
-    await rail.getByRole("button", { name: "Accounts" }).click();
+    // The bar still navigates at this width.
+    await page
+      .getByRole("navigation", { name: "Primary" })
+      .getByRole("button", { name: "Accounts" })
+      .click();
     await expect(page.getByRole("heading", { name: "Accounts" })).toBeVisible();
 
     const afterNavigation = await horizontalOverflow(page);

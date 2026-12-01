@@ -5,7 +5,7 @@ import { ChevronDown, Download, Plus } from "lucide-react";
 import { useState } from "react";
 import { IconButton } from "../components/IconButton";
 import { useReplica, useWorkspaceSnapshot } from "../store/snapshotStore";
-import { useUiStore } from "../store/uiStore";
+import { useUiStore, type View } from "../store/uiStore";
 import { BudgetMark } from "./BudgetMark";
 import { PRIMARY_VIEWS, TOOL_VIEWS } from "./views";
 
@@ -21,10 +21,13 @@ export function Sidebar({
   onCloseBudget,
   onExportBudget,
   onExportRecords,
+  onNavigate,
 }: {
   onCloseBudget: () => void;
   onExportBudget: () => void;
   onExportRecords: (format: "json" | "csv" | "qif") => void;
+  /** Called after a destination is chosen, so the shell's tablet drawer gets out of the way. */
+  onNavigate?: () => void;
 }) {
   const snapshot = useWorkspaceSnapshot();
   const replica = useReplica();
@@ -44,6 +47,16 @@ export function Sidebar({
 
   const money = (account: Account): string =>
     formatMoney(replica.document.accountBalance(account.id), currency, undefined, scale);
+
+  function goView(id: string): void {
+    setView(id as View);
+    onNavigate?.();
+  }
+
+  function goAccount(id: string): void {
+    selectAccount(id);
+    onNavigate?.();
+  }
 
   const accountItems = (accounts: readonly Account[]) =>
     accounts.map((account) => ({
@@ -91,7 +104,7 @@ export function Sidebar({
           };
         })}
         selectedId={view}
-        onSelect={(id) => setView(id as (typeof PRIMARY_VIEWS)[number]["id"])}
+        onSelect={goView}
       />
 
       <div className="mt-4 flex min-h-0 flex-1 flex-col">
@@ -109,7 +122,7 @@ export function Sidebar({
               label="On budget accounts"
               items={accountItems(onBudget)}
               selectedId={selectedAccountId}
-              onSelect={selectAccount}
+              onSelect={goAccount}
             />
           ) : null}
           {offBudget.length > 0 ? (
@@ -121,7 +134,7 @@ export function Sidebar({
                 label="Off budget accounts"
                 items={accountItems(offBudget)}
                 selectedId={selectedAccountId}
-                onSelect={selectAccount}
+                onSelect={goAccount}
               />
             </div>
           ) : null}
@@ -141,7 +154,7 @@ export function Sidebar({
                   label="Closed accounts"
                   items={accountItems(closed)}
                   selectedId={selectedAccountId}
-                  onSelect={selectAccount}
+                  onSelect={goAccount}
                 />
               ) : null}
             </div>
@@ -167,7 +180,7 @@ export function Sidebar({
               };
             })}
             selectedId={view}
-            onSelect={(id) => setView(id as (typeof TOOL_VIEWS)[number]["id"])}
+            onSelect={goView}
           />
         </div>
       </div>

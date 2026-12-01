@@ -6,6 +6,13 @@ underneath enough to matter.
 Versions here are Budget's own, tagged `budget-v<version>`. The rules are in
 [Version ownership](../../docs/how-to/package-and-release.md#version-ownership).
 
+## [0.4.5] - 2026-12-01
+
+### Changed
+
+- **Budget fits a tablet.** At 768–1199 the rail is the shared shell's drawer instead of a column beside the register, and choosing a view or an account closes it. The register's eight columns tighten at those widths so the table fits the window, and the page no longer scrolls sideways on a small tablet. Desk's widths and the phone's bottom bar are unchanged.
+- **One viewport vocabulary.** Budget asks `@suite/ui` for the layout instead of keeping its own media query, so the pack and the hosts agree on where phone, tablet and desktop begin.
+
 ## [0.4.4] - 2026-11-27
 
 ### Changed

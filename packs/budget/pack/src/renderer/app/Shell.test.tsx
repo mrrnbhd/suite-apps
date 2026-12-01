@@ -1,5 +1,5 @@
 import { type BudgetBridge, BudgetDocument } from "@suite/budget-core";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { DocumentReplica, WorkspaceContext } from "../store/snapshotStore";
@@ -29,17 +29,20 @@ function setup() {
   return new DocumentReplica(doc);
 }
 
-function stubWide(wide: boolean): void {
-  vi.stubGlobal("matchMedia", (query: string) => ({
-    matches: wide,
-    media: query,
-    onchange: null,
-    addEventListener: () => undefined,
-    removeEventListener: () => undefined,
-    addListener: () => undefined,
-    removeListener: () => undefined,
-    dispatchEvent: () => false,
-  }));
+function stubViewport(width: number): void {
+  vi.stubGlobal("matchMedia", (query: string) => {
+    const minimum = Number(query.match(/min-width:\s*(\d+)px/u)?.[1] ?? 0);
+    return {
+      matches: width >= minimum,
+      media: query,
+      onchange: null,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+      addListener: () => undefined,
+      removeListener: () => undefined,
+      dispatchEvent: () => false,
+    };
+  });
 }
 
 describe("Budget's phone navigation", () => {
@@ -78,6 +81,7 @@ describe("Budget's phone navigation", () => {
   }
 
   it("names the four primary destinations and marks the current one", () => {
+    stubViewport(390);
     renderShell();
 
     const nav = screen.getByTestId("mobile-nav");
@@ -117,14 +121,32 @@ describe("Budget's phone navigation", () => {
   });
 
   it("omits the desktop rail below the breakpoint", () => {
-    stubWide(false);
+    stubViewport(390);
     renderShell();
 
     expect(screen.queryByRole("navigation", { name: "Sections" })).toBeNull();
     expect(screen.getByTestId("mobile-nav")).toBeInTheDocument();
   });
 
+  it("gives a tablet the shared drawer instead of the rail, and closes it on a choice", async () => {
+    stubViewport(834);
+    renderShell();
+
+    expect(screen.queryByRole("navigation", { name: "Sections" })).toBeNull();
+    expect(screen.queryByTestId("mobile-nav")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Open sections" }));
+
+    const drawer = screen.getByRole("dialog", { name: "Sections" });
+    fireEvent.click(within(drawer).getByRole("option", { name: "Reports" }));
+
+    expect(useUiStore.getState().view).toBe("reports");
+    expect(screen.getByRole("heading", { level: 1, name: "Reports" })).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Sections" })).toBeNull());
+  });
+
   it("changes the view from the phone bar", () => {
+    stubViewport(390);
     renderShell();
 
     fireEvent.click(within(screen.getByTestId("mobile-nav")).getByRole("button", { name: "Reports" }));
@@ -134,6 +156,7 @@ describe("Budget's phone navigation", () => {
   });
 
   it("keeps schedules, payees and rules one tap away in the tools sheet", () => {
+    stubViewport(390);
     renderShell();
 
     fireEvent.click(within(screen.getByTestId("mobile-nav")).getByRole("button", { name: "Tools" }));
