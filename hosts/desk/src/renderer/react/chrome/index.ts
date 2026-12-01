@@ -1,38 +1,16 @@
 /**
- * The chrome page's surfaces.
+ * The chrome page's host-only pieces.
  *
- * `ChromeApp` owns the host snapshot and draws every surface; each module below is one
- * surface. Components keep only what a person typed or toggled; the host keeps the tabs,
- * the Screens, the catalogue, the theme and the notice.
+ * The superapp surfaces themselves live once in `@suite/ui/chrome`; this page owns the
+ * snapshot, the bridge, the first-run gate and the two things that are genuinely
+ * Desk-platform chrome: the supervised relay panel and the empty launcher.
  */
 
 export type { ChromeAppProps } from "./App.js";
-export { ChromeApp } from "./App.js";
-export type { ChromeActions, ChromeApi, ThemeChoice } from "./bridge.js";
-export type {
-  CommandMode,
-  CommandSurfaceProps,
-  CommandSurfaceState,
-  CommandSurfaceViewProps,
-} from "./CommandSurface.js";
-export { CommandSurface, CommandSurfaceView } from "./CommandSurface.js";
+export { ChromeApp, firstRunPacks, firstRunTheme } from "./App.js";
+export type { ChromeActions, ChromeApi, ChromeTheme, ThemeChoice } from "./bridge.js";
+export { consentLabel, refusalActionLabel, toCatalogueRows, toPackRows } from "./hostProps.js";
 export type { LauncherEmptyProps } from "./LauncherEmpty.js";
 export { LauncherEmpty } from "./LauncherEmpty.js";
-export type { LibraryProps } from "./Library.js";
-export { formatBytes, Library, refusalActionLabel } from "./Library.js";
-export type {
-  ScreenSurfaceProps,
-  ScreenSurfaceView,
-  WidgetContext,
-} from "./ScreenSurface.js";
-export { ScreenSurface, ScreensPanel, WidgetTile } from "./ScreenSurface.js";
-export type {
-  SettingsSection,
-  SettingsSurfaceProps,
-  SettingsView,
-} from "./SettingsSurface.js";
-export { SettingsSurface, settingsSections } from "./SettingsSurface.js";
 export type { SyncPanelProps, SyncPanelView } from "./SyncPanel.js";
 export { EMPTY_RELAY, relayLabels, SyncPanel } from "./SyncPanel.js";
-export type { PickerBridge, TabBarActions, TabBarProps } from "./TabBar.js";
-export { TabBar } from "./TabBar.js";

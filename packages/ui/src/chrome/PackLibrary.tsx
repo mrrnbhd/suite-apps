@@ -1,42 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import type { CatalogueEntry, PackConsentView, PackSummary, ShellState } from "../../../shared.js";
-import { highestCatalogueEntries, highestTrustedUpdate } from "../../catalogueReducer.js";
-import { colorFor } from "../state.js";
-import type { ChromeActions } from "./bridge.js";
-
-const CONSENT_LABELS: Readonly<Record<string, string>> = {
-  recents: "recent files",
-  notifications: "reminders",
-};
-
-function consentLabel(capability: string): string {
-  return CONSENT_LABELS[capability] ?? capability;
-}
+import type { CataloguePackRow, PackRow } from "./types.js";
 
 function countLabel(total: number, noun: string): string {
   return total === 0 ? "" : `${total} ${noun}${total === 1 ? "" : "s"}`;
-}
-
-/** The sentence a refused catalogue entry's disabled action carries. */
-export function refusalActionLabel(entry: Pick<CatalogueEntry, "refusal">): string {
-  const refusal = entry.refusal ?? "";
-
-  // The refusal sentence wins over platform state: an entry can be both untrusted and
-  // incompatible, and "publisher not trusted" is the reason that blocks it first.
-  if (/not available on this host/i.test(refusal)) {
-    return "Not available on this host";
-  }
-  if (/needs (?:host|pack contract)/i.test(refusal) || /newer Suite Desk/i.test(refusal)) {
-    return "Needs a newer Suite Desk";
-  }
-  if (
-    /publisher/i.test(refusal) ||
-    /trust store/i.test(refusal) ||
-    /not signed by/i.test(refusal)
-  ) {
-    return "Publisher not trusted";
-  }
-  return "Cannot install";
 }
 
 export function formatBytes(bytes: number): string {
@@ -57,7 +23,62 @@ function matchesQuery(
   return `${name} ${id} ${description ?? ""}`.toLowerCase().includes(needle);
 }
 
-function CardDisclosure({ publisher }: { publisher: PackSummary["publisher"] }) {
+/**
+ * The pack library, as a presentational surface.
+ *
+ * It draws the installed rows and the catalogue rows the host hands in and nothing else: the
+ * host resolves the highest catalogue version, decides which update a pack may take and owns
+ * every install, verification, consent answer and revocation. The component keeps only the
+ * search word a person typed and whether a button is busy.
+ */
+export interface PackLibraryProps {
+  readonly packs: readonly PackRow[];
+  /** Catalogue rows for ids that are not installed, one row per app id. */
+  readonly catalogue: readonly CataloguePackRow[];
+  /**
+   * The host's whole catalogue is non-empty.
+   *
+   * `catalogue` is already filtered to uninstalled ids, so it can be empty on a device
+   * that installed everything. The empty-catalogue sentence follows the source, not the
+   * filtered rows.
+   */
+  readonly cataloguePresent: boolean;
+  /** Which source the catalogue is showing, in a sentence the host can print. */
+  readonly catalogueSource: string;
+  /**
+   * The sentence a refused entry's disabled action carries.
+   *
+   * Host copy: a refusal can name a newer host build, a trust store or a platform the host
+   * does not serve, and only the host knows which. The surface's fallback is neutral.
+   */
+  readonly refusalLabel?: (entry: CataloguePackRow) => string;
+  readonly query: string;
+  readonly onQuery: (query: string) => void;
+  readonly onOpenPack: (id: string) => void;
+  readonly onInstallPack: (id: string, version: string) => Promise<unknown> | unknown;
+  readonly onReaskConsent: (packId: string, capability: string) => void;
+  readonly onUninstallPack: (id: string, version: string) => void;
+  readonly onAddPack: () => Promise<unknown> | unknown;
+  readonly onRotateKey: () => Promise<unknown> | unknown;
+  readonly onAddRevocation: () => Promise<unknown> | unknown;
+  /** A refusal becomes the host's notice; the surface never invents its own. */
+  readonly onError?: (error: unknown) => void;
+  /** Increments when the person asks for the pack search; only a Screen passes it. */
+  readonly focusSignal?: number;
+}
+
+function useBusy(onError: ((error: unknown) => void) | undefined) {
+  const [busy, setBusy] = useState(false);
+  const perform = (action: () => Promise<unknown> | unknown): void => {
+    setBusy(true);
+    void Promise.resolve(action())
+      .catch((error: unknown) => onError?.(error))
+      .finally(() => setBusy(false));
+  };
+  return [busy, perform] as const;
+}
+
+function CardDisclosure({ publisher }: { readonly publisher: PackRow["publisher"] }) {
   if (!publisher) return null;
   return (
     <details className="card-details">
@@ -101,32 +122,26 @@ function ActionButton({
 
 function InstalledTile({
   pack,
-  state,
-  actions,
+  onOpenPack,
+  onInstallPack,
+  onReaskConsent,
+  onUninstallPack,
+  onError,
 }: {
-  readonly pack: PackSummary;
-  readonly state: ShellState;
-  readonly actions: ChromeActions;
+  readonly pack: PackRow;
+  readonly onOpenPack: PackLibraryProps["onOpenPack"];
+  readonly onInstallPack: PackLibraryProps["onInstallPack"];
+  readonly onReaskConsent: PackLibraryProps["onReaskConsent"];
+  readonly onUninstallPack: PackLibraryProps["onUninstallPack"];
+  readonly onError: PackLibraryProps["onError"];
 }) {
-  const [busy, setBusy] = useState(false);
-  const denials: readonly PackConsentView[] = Array.isArray(pack.consent)
-    ? pack.consent.filter((entry) => entry.answer === "denied")
-    : [];
-
-  // A development directory wins the id; installing a signed copy cannot change what
-  // loads, so an update action there would promise something it cannot do.
-  const updateEntry =
-    pack.source === "development" ? undefined : highestTrustedUpdate(state.catalogue, pack);
-
-  const older = state.installedVersions.filter(
-    (version) => version.id === pack.id && !version.current,
-  );
+  const [busy, perform] = useBusy(onError);
+  const update = pack.update;
+  const older = pack.olderVersions;
+  const denials = pack.denials;
 
   const hasActions =
-    updateEntry !== undefined ||
-    denials.length > 0 ||
-    older.length > 0 ||
-    pack.source === "installed";
+    update !== null || denials.length > 0 || older.length > 0 || pack.source === "installed";
 
   return (
     <div className="tile">
@@ -134,16 +149,16 @@ function InstalledTile({
         type="button"
         className="card"
         title={`Open ${pack.name}`}
-        onClick={() => actions.run(actions.api.openPack(pack.id))}
+        onClick={() => onOpenPack(pack.id)}
       >
         <div className="card-top">
-          <span className="card-dot" aria-hidden="true" style={{ background: colorFor(pack.id) }} />
+          <span className="card-dot" aria-hidden="true" style={{ background: pack.color }} />
           <span className="card-name">{pack.name}</span>
           {pack.source === "development" ? (
             <span className="pill pill-dev" title="Loaded from an unsigned development directory">
               dev
             </span>
-          ) : updateEntry !== undefined ? (
+          ) : update !== null ? (
             <span className="pill pill-update">update</span>
           ) : (
             <span className="pill pill-installed">installed</span>
@@ -159,10 +174,9 @@ function InstalledTile({
           ))}
           {pack.capabilities.length === 0 ? <span className="pill">no capabilities</span> : null}
         </div>
-        {denials.map((consent) => (
-          <p key={consent.capability} className="card-warning">
-            You denied {consentLabel(consent.capability)}. The host keeps that answer until you ask
-            again.
+        {denials.map((denial) => (
+          <p key={denial.capability} className="card-warning">
+            You denied {denial.label}. The host keeps that answer until you ask again.
           </p>
         ))}
       </button>
@@ -171,40 +185,35 @@ function InstalledTile({
 
       {hasActions ? (
         <div className="tile-actions">
-          {updateEntry !== undefined ? (
+          {update !== null ? (
             <ActionButton
-              label={`Update to v${updateEntry.version}`}
+              label={`Update to v${update.version}`}
               className="action-primary"
               disabled={busy}
-              onClick={() => {
-                setBusy(true);
-                actions.run(
-                  actions.api
-                    .installCataloguePack(updateEntry.id, updateEntry.version)
-                    .finally(() => setBusy(false)),
-                );
-              }}
+              onClick={() =>
+                perform(() => onInstallPack(update.id, update.version))
+              }
             />
           ) : null}
-          {denials.map((consent) => (
+          {denials.map((denial) => (
             <ActionButton
-              key={consent.capability}
-              label={`Ask again about ${consentLabel(consent.capability)}`}
-              onClick={() => actions.run(actions.api.reaskConsent(pack.id, consent.capability))}
+              key={denial.capability}
+              label={`Ask again about ${denial.label}`}
+              onClick={() => onReaskConsent(pack.id, denial.capability)}
             />
           ))}
           {older.map((version) => (
             <ActionButton
-              key={version.version}
-              label={`Remove v${version.version}`}
-              onClick={() => actions.run(actions.api.uninstallPack(pack.id, version.version))}
+              key={version}
+              label={`Remove v${version}`}
+              onClick={() => onUninstallPack(pack.id, version)}
             />
           ))}
           {pack.source === "installed" ? (
             <ActionButton
               label="Uninstall"
               className="action-danger"
-              onClick={() => actions.run(actions.api.uninstallPack(pack.id, pack.version))}
+              onClick={() => onUninstallPack(pack.id, pack.version)}
             />
           ) : null}
         </div>
@@ -215,12 +224,16 @@ function InstalledTile({
 
 function CatalogueTile({
   entry,
-  actions,
+  onInstallPack,
+  onError,
+  refusalLabel,
 }: {
-  readonly entry: CatalogueEntry;
-  readonly actions: ChromeActions;
+  readonly entry: CataloguePackRow;
+  readonly onInstallPack: PackLibraryProps["onInstallPack"];
+  readonly onError: PackLibraryProps["onError"];
+  readonly refusalLabel: PackLibraryProps["refusalLabel"];
 }) {
-  const [busy, setBusy] = useState(false);
+  const [busy, perform] = useBusy(onError);
   const name = entry.name.length > 0 ? entry.name : entry.id;
   const labelled = !entry.trusted
     ? { className: "pill pill-refused", text: "refused" }
@@ -233,11 +246,7 @@ function CatalogueTile({
     <div className="tile">
       <div className="card card-static">
         <div className="card-top">
-          <span
-            className="card-dot"
-            aria-hidden="true"
-            style={{ background: colorFor(entry.id) }}
-          />
+          <span className="card-dot" aria-hidden="true" style={{ background: entry.color }} />
           <span className="card-name">{name}</span>
           <span className={labelled.className}>{labelled.text}</span>
           {entry.version.length > 0 ? (
@@ -252,7 +261,7 @@ function CatalogueTile({
               : "This archive cannot be installed.")}
         </p>
 
-        {Array.isArray(entry.capabilities) && entry.capabilities.length > 0 ? (
+        {entry.capabilities.length > 0 ? (
           <div className="card-meta">
             {entry.capabilities.map((capability) => (
               <span key={capability} className="pill">
@@ -277,7 +286,7 @@ function CatalogueTile({
 
       <div className="tile-actions">
         {!entry.trusted ? (
-          <ActionButton label={refusalActionLabel(entry)} disabled onClick={() => {}} />
+          <ActionButton label={refusalLabel?.(entry) ?? "Cannot install"} disabled onClick={() => {}} />
         ) : entry.platform.state === "unavailable" ? (
           <ActionButton label="Not available on this host" disabled onClick={() => {}} />
         ) : (
@@ -285,14 +294,7 @@ function CatalogueTile({
             label={`Install v${entry.version}`}
             className="action-primary"
             disabled={busy}
-            onClick={() => {
-              setBusy(true);
-              actions.run(
-                actions.api
-                  .installCataloguePack(entry.id, entry.version)
-                  .finally(() => setBusy(false)),
-              );
-            }}
+            onClick={() => perform(() => onInstallPack(entry.id, entry.version))}
           />
         )}
       </div>
@@ -304,46 +306,43 @@ function CatalogueTile({
 function TrustAction({
   label,
   run,
-  actions,
+  onError,
 }: {
   readonly label: string;
-  readonly run: () => Promise<unknown>;
-  readonly actions: ChromeActions;
+  readonly run: () => Promise<unknown> | unknown;
+  readonly onError: PackLibraryProps["onError"];
 }) {
-  const [busy, setBusy] = useState(false);
+  const [busy, perform] = useBusy(onError);
   return (
     <button
       type="button"
       className="install"
       disabled={busy}
-      onClick={() => {
-        setBusy(true);
-        actions.run(run().finally(() => setBusy(false)));
-      }}
+      onClick={() => perform(run)}
     >
       {label}
     </button>
   );
 }
 
-export interface LibraryProps {
-  readonly state: ShellState;
-  readonly query: string;
-  readonly onQuery: (query: string) => void;
-  readonly actions: ChromeActions;
-  /** Increments when the person asks for the pack search; only the Screen passes it. */
-  readonly focusSignal?: number;
-}
-
-/**
- * The `desk.apps` host widget: the merged library grid and catalogue.
- *
- * It is the launcher's content, drawn inside the Screen rather than beside it, so Home
- * replaces the bare launcher instead of duplicating it. The same component fills
- * Settings → Packs. It reads the host's snapshot and calls host actions; nothing is
- * installed, verified or cached here.
- */
-export function Library({ state, query, onQuery, actions, focusSignal }: LibraryProps) {
+export function PackLibrary({
+  packs,
+  catalogue,
+  cataloguePresent,
+  catalogueSource,
+  refusalLabel,
+  query,
+  onQuery,
+  onOpenPack,
+  onInstallPack,
+  onReaskConsent,
+  onUninstallPack,
+  onAddPack,
+  onRotateKey,
+  onAddRevocation,
+  onError,
+  focusSignal,
+}: PackLibraryProps) {
   const search = useRef<HTMLInputElement | null>(null);
 
   // The Screen hands the search focus back on openHome; Settings has no signal and
@@ -353,18 +352,14 @@ export function Library({ state, query, onQuery, actions, focusSignal }: Library
     search.current?.focus();
   }, [focusSignal]);
 
-  const installedMatches = state.packs.filter((pack) =>
+  const installedMatches = packs.filter((pack) =>
     matchesQuery(pack.name, pack.id, pack.description, query),
   );
-  const installedIds = new Set(state.packs.map((pack) => pack.id));
-  const catalogueMatches = highestCatalogueEntries(state.catalogue, installedIds).filter((entry) =>
+  const catalogueMatches = catalogue.filter((entry) =>
     matchesQuery(entry.name, entry.id, entry.description, query),
   );
 
-  const allIds = new Set([
-    ...state.packs.map((pack) => pack.id),
-    ...state.catalogue.map((entry) => entry.id),
-  ]);
+  const allIds = new Set([...packs.map((pack) => pack.id), ...catalogue.map((entry) => entry.id)]);
   const total = allIds.size;
   const isQuery = query.trim().length > 0;
   const noMatches = isQuery && installedMatches.length === 0 && catalogueMatches.length === 0;
@@ -399,7 +394,7 @@ export function Library({ state, query, onQuery, actions, focusSignal }: Library
           the install while keeping its documents. A new app opens right away; restart Suite to run
           a new version of an app that is already open.
         </p>
-        <p className="muted catalogue-source">{state.catalogueSource}</p>
+        <p className="muted catalogue-source">{catalogueSource}</p>
         <div className="grid">
           {noMatches ? (
             <p className="empty">{`No pack matches “${query.trim()}”.`}</p>
@@ -410,7 +405,7 @@ export function Library({ state, query, onQuery, actions, focusSignal }: Library
             </p>
           ) : (
             <>
-              {!isQuery && state.packs.length === 0 ? (
+              {!isQuery && packs.length === 0 ? (
                 <p className="empty">
                   No packs are installed. Add a signed pack or install one from the catalogue below.
                 </p>
@@ -419,34 +414,35 @@ export function Library({ state, query, onQuery, actions, focusSignal }: Library
                 <InstalledTile
                   key={`installed:${pack.id}`}
                   pack={pack}
-                  state={state}
-                  actions={actions}
+                  onOpenPack={onOpenPack}
+                  onInstallPack={onInstallPack}
+                  onReaskConsent={onReaskConsent}
+                  onUninstallPack={onUninstallPack}
+                  onError={onError}
                 />
               ))}
-              {!isQuery && state.catalogue.length === 0 ? (
+              {!isQuery && !cataloguePresent ? (
                 <p className="empty">
                   No packs are available from the catalogue. Use Add pack… to install a signed
                   .suitepack file.
                 </p>
               ) : null}
               {catalogueMatches.map((entry) => (
-                <CatalogueTile key={`catalogue:${entry.id}`} entry={entry} actions={actions} />
+                <CatalogueTile
+                  key={`catalogue:${entry.id}`}
+                  entry={entry}
+                  onInstallPack={onInstallPack}
+                  onError={onError}
+                  refusalLabel={refusalLabel}
+                />
               ))}
             </>
           )}
         </div>
         <div className="trust-actions">
-          <TrustAction label="Add pack…" run={() => actions.api.installPack()} actions={actions} />
-          <TrustAction
-            label="Rotate a key…"
-            run={() => actions.api.rotatePublisher()}
-            actions={actions}
-          />
-          <TrustAction
-            label="Add revocation…"
-            run={() => actions.api.importRevocation()}
-            actions={actions}
-          />
+          <TrustAction label="Add pack…" run={onAddPack} onError={onError} />
+          <TrustAction label="Rotate a key…" run={onRotateKey} onError={onError} />
+          <TrustAction label="Add revocation…" run={onAddRevocation} onError={onError} />
         </div>
       </section>
     </>

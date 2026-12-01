@@ -1,20 +1,18 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import type { ScreenSummaryView, ShellState, ThemeView } from "../../../shared.js";
-import type { ChromeActions } from "./bridge.js";
-import { SettingsSurface, settingsSections } from "./SettingsSurface.js";
+import type { PackLibraryProps } from "./PackLibrary.js";
+import { PackSettings, type PackSettingsProps, packSettingsSections } from "./PackSettings.js";
+import type { ChromeTheme, ScreenSummary } from "./types.js";
 
-const theme: ThemeView = {
+const theme: ChromeTheme = {
   preset: "suite",
   mode: "dark",
   source: "system",
   density: "cozy",
-  values: {},
-  scale: {},
 };
 
-const screen = (overrides: Partial<ScreenSummaryView> = {}): ScreenSummaryView => ({
+const screen = (overrides: Partial<ScreenSummary> = {}): ScreenSummary => ({
   id: "desk-home",
   name: "Home",
   home: true,
@@ -23,77 +21,48 @@ const screen = (overrides: Partial<ScreenSummaryView> = {}): ScreenSummaryView =
   ...overrides,
 });
 
-function shellState(overrides: Partial<ShellState> = {}): ShellState {
+const library: PackLibraryProps = {
+  packs: [],
+  catalogue: [],
+  catalogueSource: "The local catalogue directory is in use.",
+  query: "",
+  onQuery: vi.fn(),
+  onOpenPack: vi.fn(),
+  onInstallPack: vi.fn(),
+  onReaskConsent: vi.fn(),
+  onUninstallPack: vi.fn(),
+  onAddPack: vi.fn(),
+  onRotateKey: vi.fn(),
+  onAddRevocation: vi.fn(),
+};
+
+function settingsProps(overrides: Partial<PackSettingsProps> = {}): PackSettingsProps {
   return {
-    tabs: [],
-    activeTabId: null,
-    surface: "launcher",
-    firstRun: false,
-    screens: [],
-    screenList: [screen()],
-    homeScreenId: "desk-home",
-    screenManagerNote: null,
-    packs: [],
-    catalogue: [],
-    catalogueSource: "The local catalogue directory is in use.",
-    installedVersions: [],
+    open: true,
+    section: "appearance",
     theme,
     themeChoices: [
       { id: "suite", name: "Suite" },
       { id: "slate", name: "Slate" },
     ],
-    notice: null,
-    reminderStatus: null,
-    relay: {
-      state: "off",
-      on: false,
-      address: null,
-      fingerprint: null,
-      code: null,
-      consoleUrl: null,
-      restartCount: 0,
-      lastError: null,
-    },
-    packMenu: null,
+    screens: [screen()],
+    library,
+    onSection: vi.fn(),
+    onClose: vi.fn(),
+    onSetTheme: vi.fn(),
+    onOpenScreen: vi.fn(),
+    onSetHomeScreen: vi.fn(),
     ...overrides,
-  } as ShellState;
-}
-
-function actions(): ChromeActions {
-  return {
-    api: {} as ChromeActions["api"],
-    run: vi.fn(),
-    runAction: vi.fn(),
-    runRelay: vi.fn(),
-    notify: vi.fn(),
   };
 }
 
-function markup(overrides: {
-  state?: ShellState;
-  open?: boolean;
-  section?: (typeof settingsSections)[number];
-  query?: string;
-}): string {
-  return renderToStaticMarkup(
-    createElement(SettingsSurface, {
-      view: {
-        state: overrides.state ?? shellState(),
-        open: overrides.open ?? true,
-        section: overrides.section ?? "appearance",
-        query: overrides.query ?? "",
-      },
-      actions: actions(),
-      onSection: vi.fn(),
-      onClose: vi.fn(),
-      onQuery: vi.fn(),
-    }),
-  );
+function markup(overrides: Partial<PackSettingsProps> = {}): string {
+  return renderToStaticMarkup(createElement(PackSettings, settingsProps(overrides)));
 }
 
 describe("the Settings surface", () => {
   it("keeps the dialog's ids, roles and labels", () => {
-    const html = markup({});
+    const html = markup();
     for (const fragment of [
       'id="settings-surface"',
       'class="command-surface settings-surface"',
@@ -114,11 +83,11 @@ describe("the Settings surface", () => {
     ]) {
       expect(html).toContain(fragment);
     }
-    expect(settingsSections).toEqual(["appearance", "home", "packs"]);
+    expect(packSettingsSections).toEqual(["appearance", "home", "packs"]);
   });
 
   it("draws the three appearance choice groups from the resolved theme", () => {
-    const html = markup({});
+    const html = markup();
     expect(html).toContain("Palette");
     expect(html).toContain("Brightness");
     expect(html).toContain("Density");
@@ -155,26 +124,24 @@ describe("the Settings surface", () => {
   it("lists every Screen with its badges and actions", () => {
     const html = markup({
       section: "home",
-      state: shellState({
-        screenList: [
-          screen(),
-          screen({ id: "focus", name: "Focus", home: false, open: true }),
-          screen({ id: "lost", name: "Lost", home: false, readable: false }),
-        ],
-      }),
+      screens: [
+        screen(),
+        screen({ id: "focus", name: "Focus", home: false, open: true }),
+        screen({ id: "lost", name: "Lost", home: false, readable: false }),
+      ],
     });
     expect(html).toContain("Home is a role, not a fixed tab.");
     expect(html).toContain("This is Home");
     expect(html).toContain("Set as Home");
     expect(html).toContain("Unavailable");
     expect(html).toContain("Open");
-    expect(html).toContain('aria-label="Make Focus the Home Screen"');
+    expect(html).toContain('aria-label="Set as Home: Focus"');
     expect(html).toContain('aria-label="Open Lost"');
-    expect(html).toMatch(/disabled=""[^>]*aria-label="Make Lost the Home Screen"/u);
+    expect(html).toMatch(/disabled=""[^>]*aria-label="Set as Home: Lost"/u);
   });
 
   it("says so when the device has no Screens", () => {
-    const html = markup({ section: "home", state: shellState({ screenList: [] }) });
+    const html = markup({ section: "home", screens: [] });
     expect(html).toContain("No Screens on this device.");
   });
 

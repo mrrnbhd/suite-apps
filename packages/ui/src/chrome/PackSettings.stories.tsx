@@ -1,0 +1,93 @@
+import type { Meta, StoryObj } from "@storybook/react-vite";
+import { useState } from "react";
+import { expect, userEvent, within } from "storybook/test";
+import { PackSettings, type PackSettingsProps } from "./PackSettings.js";
+import {
+  libraryAppearance,
+  screenSummaries,
+  themeChoices,
+} from "../../.storybook/workbench/chromeFixtures.js";
+
+/** The host state the settings page edits, held here so a press visibly applies. */
+function StatefulSettings(args: PackSettingsProps) {
+  const [section, setSection] = useState(args.section);
+  const [theme, setTheme] = useState(args.theme);
+  const [query, setQuery] = useState(args.library.query);
+  return (
+    <PackSettings
+      {...args}
+      section={section}
+      theme={theme}
+      library={{ ...args.library, query, onQuery: setQuery }}
+      onSection={setSection}
+      onSetTheme={(choice) =>
+        setTheme({
+          ...theme,
+          preset: choice.preset,
+          source: choice.mode,
+          density: choice.density,
+        })
+      }
+    />
+  );
+}
+
+const meta = {
+  title: "Workbench/PackSettings",
+  component: PackSettings,
+  tags: ["pack:suite", "layer:host", "status:experimental"],
+  args: {
+    open: true,
+    section: "appearance",
+    theme: { preset: "suite", mode: "light", source: "system", density: "cozy" },
+    themeChoices,
+    screens: screenSummaries,
+    library: libraryAppearance,
+    onSection: () => {},
+    onClose: () => {},
+    onSetTheme: () => {},
+    onOpenScreen: () => {},
+    onSetHomeScreen: () => {},
+  },
+  render: (args) => <StatefulSettings {...args} />,
+} satisfies Meta<typeof PackSettings>;
+
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+/** Appearance at the desktop width: palette, brightness and density in three groups. */
+export const Desktop: Story = {
+  globals: { viewport: { value: "desktop" } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole("button", { name: "Solarized" }));
+    await expect(canvas.getByRole("button", { name: "Solarized" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+  },
+};
+
+/** The Home role at the tablet width: every Screen, its badges and the two actions. */
+export const HomeTab: Story = {
+  args: { section: "home" },
+  globals: { viewport: { value: "tablet" } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(
+      canvas.getByText(/Home is a role, not a fixed tab\./u),
+    ).toBeInTheDocument();
+    await expect(canvas.getByRole("button", { name: "Set as Home: Week 49" })).toBeEnabled();
+  },
+};
+
+/** Packs on a phone: the same library a Screen can hold, with the shared search word. */
+export const Packs: Story = {
+  args: { section: "packs" },
+  globals: { viewport: { value: "phone" } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole("searchbox", { name: "Search packs" })).toBeInTheDocument();
+    await expect(canvas.getByRole("button", { name: "Add pack…" })).toBeInTheDocument();
+  },
+};

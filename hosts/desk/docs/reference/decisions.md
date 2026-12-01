@@ -359,6 +359,11 @@ The rules that shape the Suite host.
   host bar and picker, the first-run wizard, the sync panel, the Command Surface, Settings, the
   Screen composition and the launcher empty state. The vanilla `shell.js` was ported surface by
   surface (#522) and is deleted; there is no second renderer.
+- The superapp surfaces live once in `@suite/ui/chrome` (#523): `HostMenuBar`, `PackLibrary`,
+  `PackSettings`, `ScreensSurface`, `CommandSurface` and `NoticeBar`. Desk's `ChromeApp` maps its
+  pushed snapshot into their view types and passes callbacks; the components hold only what a person
+  typed or toggled. A Desk-local copy of a surface would be a second drawing of the same thing, so
+  Go can adopt the components in #528 without a fork.
 - `vite.chrome.config.ts` builds the page into `dist/renderer/chrome.js` and `chrome.css` and imports
   `@suite/ui` at build time. The page still runs from `suite-chrome://` under `script-src 'self'`, so
   nothing is fetched and no new origin exists.

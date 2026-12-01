@@ -1,10 +1,14 @@
 import { useEffect, useRef } from "react";
-import type { ScreenSummaryView, ShellState } from "../../../shared.js";
-import type { ChromeActions, ThemeChoice } from "./bridge.js";
-import { Library } from "./Library.js";
+import { PackLibrary, type PackLibraryProps } from "./PackLibrary.js";
+import type {
+  ChromeTheme,
+  ScreenSummary,
+  ThemeChoice,
+  ThemeChoiceRow,
+} from "./types.js";
 
-export const settingsSections = ["appearance", "home", "packs"] as const;
-export type SettingsSection = (typeof settingsSections)[number];
+export const packSettingsSections = ["appearance", "home", "packs"] as const;
+export type PackSettingsSection = (typeof packSettingsSections)[number];
 
 const MODES = [
   ["light", "Light"],
@@ -18,21 +22,21 @@ const DENSITIES = [
   ["comfortable", "Comfortable"],
 ] as const;
 
-/** What the shell paints: the host snapshot and which Settings surface is showing. */
-export interface SettingsView {
-  readonly state: ShellState;
+export interface PackSettingsProps {
   readonly open: boolean;
-  readonly section: SettingsSection;
-  /** The pack library's shared search word, so Packs keeps what was typed. */
-  readonly query: string;
-}
-
-export interface SettingsSurfaceProps {
-  readonly view: SettingsView;
-  readonly actions: ChromeActions;
-  readonly onSection: (section: SettingsSection) => void;
+  readonly section: PackSettingsSection;
+  readonly theme: ChromeTheme;
+  /** The palettes the host offers, resolved so labels cannot drift. */
+  readonly themeChoices: readonly ThemeChoiceRow[];
+  /** Every Screen on this device, for the Home role. */
+  readonly screens: readonly ScreenSummary[];
+  /** The same library a Screen can hold; the host owns its data and actions. */
+  readonly library: PackLibraryProps;
+  readonly onSection: (section: PackSettingsSection) => void;
   readonly onClose: () => void;
-  readonly onQuery: (query: string) => void;
+  readonly onSetTheme: (choice: ThemeChoice) => void;
+  readonly onOpenScreen: (screenId: string) => void;
+  readonly onSetHomeScreen: (screenId: string) => void;
 }
 
 function ChoiceButton({
@@ -88,10 +92,12 @@ function ActionButton({
 
 function SettingsHomeRow({
   screen,
-  actions,
+  onOpenScreen,
+  onSetHomeScreen,
 }: {
-  readonly screen: ScreenSummaryView;
-  readonly actions: ChromeActions;
+  readonly screen: ScreenSummary;
+  readonly onOpenScreen: PackSettingsProps["onOpenScreen"];
+  readonly onSetHomeScreen: PackSettingsProps["onSetHomeScreen"];
 }) {
   return (
     <li className="settings-screen">
@@ -105,13 +111,13 @@ function SettingsHomeRow({
         <ActionButton
           label="Open"
           ariaLabel={`Open ${screen.name}`}
-          onClick={() => actions.run(actions.api.openScreen(screen.id))}
+          onClick={() => onOpenScreen(screen.id)}
         />
         <ActionButton
           label={screen.home ? "This is Home" : "Set as Home"}
-          ariaLabel={`Make ${screen.name} the Home Screen`}
+          ariaLabel={`${screen.home ? "This is Home" : "Set as Home"}: ${screen.name}`}
           disabled={screen.home || screen.readable === false}
-          onClick={() => actions.run(actions.api.setHomeScreen(screen.id))}
+          onClick={() => onSetHomeScreen(screen.id)}
         />
       </div>
     </li>
@@ -122,23 +128,25 @@ function SettingsHomeRow({
  * The host Settings surface.
  *
  * Appearance is host state, Home is a role over the Screen set, and Packs is the same
- * catalogue widget a Screen can hold. The page reads the snapshot and calls host actions;
+ * catalogue widget a Screen can hold. It draws the snapshot it is given and calls a callback;
  * it never keeps a preference or a document here.
  */
-export function SettingsSurface({
-  view,
-  actions,
+export function PackSettings({
+  open,
+  section,
+  theme,
+  themeChoices,
+  screens,
+  library,
   onSection,
   onClose,
-  onQuery,
-}: SettingsSurfaceProps) {
-  const { state, open, section } = view;
-  const theme = state.theme ?? {};
-  const presets = state.themeChoices ?? [];
+  onSetTheme,
+  onOpenScreen,
+  onSetHomeScreen,
+}: PackSettingsProps) {
   const mode = theme.source ?? theme.mode ?? "system";
   const density = theme.density ?? "cozy";
-  const screens = state.screenList ?? [];
-  const nav = useRef(new Map<SettingsSection, HTMLButtonElement>());
+  const nav = useRef(new Map<PackSettingsSection, HTMLButtonElement>());
 
   // Opening Settings puts the keyboard on the active section, as the vanilla page did.
   useEffect(() => {
@@ -148,14 +156,12 @@ export function SettingsSurface({
 
   /** Apply one choice: merge it with the resolved theme the host already draws. */
   const chooseTheme = (patch: Partial<ThemeChoice>): void => {
-    actions.run(
-      actions.api.setTheme({
-        preset: theme.preset ?? "suite",
-        mode: theme.source ?? "system",
-        density: theme.density ?? "cozy",
-        ...patch,
-      }),
-    );
+    onSetTheme({
+      preset: theme.preset ?? "suite",
+      mode: theme.source ?? "system",
+      density: theme.density ?? "cozy",
+      ...patch,
+    });
   };
 
   return (
@@ -187,7 +193,7 @@ export function SettingsSurface({
         </header>
 
         <nav id="settings-nav" className="settings-nav" aria-label="Settings sections">
-          {settingsSections.map((id) => (
+          {packSettingsSections.map((id) => (
             <button
               key={id}
               type="button"
@@ -212,7 +218,7 @@ export function SettingsSurface({
         >
           <h2>Palette</h2>
           <div id="settings-presets" className="settings-choices">
-            {presets.map((preset) => (
+            {themeChoices.map((preset) => (
               <ChoiceButton
                 key={preset.id}
                 label={preset.name}
@@ -263,7 +269,12 @@ export function SettingsSurface({
               <p className="empty">No Screens on this device.</p>
             ) : (
               screens.map((screen) => (
-                <SettingsHomeRow key={screen.id} screen={screen} actions={actions} />
+                <SettingsHomeRow
+                  key={screen.id}
+                  screen={screen}
+                  onOpenScreen={onOpenScreen}
+                  onSetHomeScreen={onSetHomeScreen}
+                />
               ))
             )}
           </ul>
@@ -276,7 +287,7 @@ export function SettingsSurface({
           hidden={section !== "packs"}
         >
           <div id="settings-apps" className="apps-widget">
-            <Library state={state} query={view.query} onQuery={onQuery} actions={actions} />
+            <PackLibrary {...library} />
           </div>
         </section>
       </div>

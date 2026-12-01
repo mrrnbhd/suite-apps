@@ -1,11 +1,17 @@
 import { useEffect, useRef, useState } from "react";
-import type { CommandListing, ScopeView, SearchView } from "../../../commandBroker.js";
-import type { ShellState } from "../../../shared.js";
-import type { ChromeActions } from "./bridge.js";
+import type { CommandOutcome } from "@suite/contracts";
+import type {
+  CommandAppRow,
+  CommandInvokeResult,
+  CommandListingView,
+  CommandMode,
+  CommandRow,
+  CommandScopeView,
+  CommandSearchHit,
+  CommandSearchView,
+} from "./types.js";
 
-export type CommandMode = "capture" | "command" | "search";
-
-const EMPTY_LISTING: CommandListing = { commands: [], apps: [], recent: [], notice: null };
+const EMPTY_LISTING: CommandListingView = { commands: [], apps: [], recent: [], notice: null };
 
 /** Everything the surface draws. Only what a person typed or which row is chosen is here. */
 export interface CommandSurfaceState {
@@ -13,14 +19,38 @@ export interface CommandSurfaceState {
   readonly appId: string;
   readonly scopeId: string;
   readonly query: string;
-  readonly listing: CommandListing;
-  readonly itemsView: ScopeView | null;
-  readonly searchView: SearchView | null;
+  readonly listing: CommandListingView;
+  readonly itemsView: CommandScopeView | null;
+  readonly searchView: CommandSearchView | null;
   readonly chosen: number;
   readonly message: string | null;
 }
 
-function commandApp(state: CommandSurfaceState) {
+/**
+ * What the Command Surface asks its host for.
+ *
+ * The host owns discovery, consent, ranking, recency and every provider call. The surface
+ * draws the answer and calls back; it never reaches a pack and never indexes content.
+ */
+export interface CommandSurfaceSource {
+  list(
+    query: string,
+    mode: CommandMode,
+    packId: string | null,
+    scope: string,
+  ): Promise<CommandListingView | undefined>;
+  search(query: string, scope: string): Promise<CommandSearchView | undefined>;
+  items(packId: string, scopeId: string, limit: number): Promise<CommandScopeView | undefined>;
+  /** Invoke one command. The host decides the arguments, including an app's own quick capture. */
+  invoke(command: CommandRow, query: string): Promise<CommandInvokeResult>;
+  capture(packId: string, scopeId: string, text: string): Promise<CommandOutcome | undefined>;
+  openItem(packId: string, scopeId: string, itemId: string): Promise<CommandOutcome | undefined>;
+  /** Open one search hit through the link its pack supplied. */
+  openHit(hit: CommandSearchHit): Promise<unknown>;
+  clearRecents(): Promise<CommandListingView | undefined>;
+}
+
+function commandApp(state: CommandSurfaceState): CommandAppRow | null {
   return (
     state.listing.apps.find((app) => (app.id ?? "") === state.appId) ??
     state.listing.apps[0] ??
@@ -38,20 +68,17 @@ function commandScopeChoices(state: CommandSurfaceState): readonly string[] {
   return app.scopes;
 }
 
-function commandMatchesApp(
-  state: CommandSurfaceState,
-  command: CommandListing["commands"][number],
-): boolean {
+function commandMatchesApp(state: CommandSurfaceState, command: CommandRow): boolean {
   if (state.appId === "*") return true;
   if (state.appId === "") return command.source === "host";
   return command.packId === state.appId;
 }
 
-function visibleCommands(state: CommandSurfaceState) {
+function visibleCommands(state: CommandSurfaceState): readonly CommandRow[] {
   return state.listing.commands.filter((command) => commandMatchesApp(state, command));
 }
 
-function visibleHits(state: CommandSurfaceState) {
+function visibleHits(state: CommandSurfaceState): readonly CommandSearchHit[] {
   return state.searchView?.hits ?? [];
 }
 
@@ -135,8 +162,7 @@ function ResultRow({
  *
  * One input with Capture, Command and Search modes over the host's own listing, the
  * pack-declared commands and scopes, and the open packs' search providers. Nothing here
- * indexes content or reaches a pack: the host owns discovery, consent, ranking and every
- * provider call.
+ * indexes content or reaches a pack.
  */
 export function CommandSurfaceView({
   open,
@@ -160,6 +186,12 @@ export function CommandSurfaceView({
   const chosen = chosenIndex(state);
   const note = state.message ?? state.listing.notice;
   const scopePanel = state.mode === "capture" && state.appId !== "*" && state.appId !== "";
+  // A listbox must contain options. Capture mode and a no-match query have none, so the
+  // container keeps its id and classes but does not claim a listbox role it cannot satisfy.
+  const listable =
+    state.mode === "search"
+      ? hits.length > 0
+      : state.mode === "command" && commands.length > 0;
 
   const ageLabel = (() => {
     const view = state.itemsView;
@@ -281,7 +313,11 @@ export function CommandSurfaceView({
           {note ?? ""}
         </p>
 
-        <div id="command-results" className="command-results" role="listbox" aria-label="Commands">
+        <div
+          id="command-results"
+          className="command-results"
+          {...(listable ? { role: "listbox" as const, "aria-label": "Commands" } : {})}
+        >
           {state.mode === "search" ? (
             hits.length === 0 ? (
               <p className="empty">
@@ -377,14 +413,15 @@ export function CommandSurfaceView({
 }
 
 export interface CommandSurfaceProps {
-  readonly state: ShellState;
   readonly open: boolean;
-  readonly actions: ChromeActions;
+  /** The active pack tab, so opening starts on that app; null starts on All apps. */
+  readonly activePackId: string | null;
+  readonly source: CommandSurfaceSource;
   readonly onClose: () => void;
 }
 
-/** The stateful half: it owns what was typed, fetches the host's listing and invokes. */
-export function CommandSurface({ state, open, actions, onClose }: CommandSurfaceProps) {
+/** The stateful half: it owns what was typed, asks the host and invokes. */
+export function CommandSurface({ open, activePackId, source, onClose }: CommandSurfaceProps) {
   const [view, setView] = useState<CommandSurfaceState>({
     mode: "command",
     appId: "*",
@@ -434,18 +471,17 @@ export function CommandSurface({ state, open, actions, onClose }: CommandSurface
     }
     if (opened.current) return;
     opened.current = true;
-    const active = state.tabs.find((tab) => tab.id === state.activeTabId);
     setView((current) => ({
       ...current,
       mode: "command",
       message: null,
       chosen: 0,
       query: "",
-      appId: active !== undefined && active.kind === "pack" ? active.packId : "*",
+      appId: activePackId ?? "*",
       scopeId: "global",
     }));
     input.current?.focus();
-  }, [open, state.activeTabId, state.tabs]);
+  }, [open, activePackId]);
 
   // One listing per open, mode, app, scope, query or explicit reload. The body reads the
   // latest view from a ref so a result does not restart the fetch; the listed values are
@@ -458,7 +494,7 @@ export function CommandSurface({ state, open, actions, onClose }: CommandSurface
     const snapshot = latest.current;
     void (async () => {
       try {
-        const listing = await actions.api.commandList(
+        const listing = await source.list(
           snapshot.query,
           snapshot.mode,
           snapshot.appId === "*" ? null : snapshot.appId,
@@ -477,11 +513,11 @@ export function CommandSurface({ state, open, actions, onClose }: CommandSurface
 
         const searchView =
           snapshot.mode === "search"
-            ? ((await actions.api.commandSearch(snapshot.query, scopeId)) ?? null)
+            ? ((await source.search(snapshot.query, scopeId)) ?? null)
             : null;
         const itemsView =
           snapshot.mode === "capture" && appId !== "*" && appId !== ""
-            ? ((await actions.api.commandItems(appId, scopeId, 20)) ?? null)
+            ? ((await source.items(appId, scopeId, 20)) ?? null)
             : null;
         if (request.current !== id) return;
         setView((current) => ({
@@ -501,7 +537,7 @@ export function CommandSurface({ state, open, actions, onClose }: CommandSurface
         }));
       }
     })();
-  }, [open, view.mode, view.appId, view.scopeId, view.query, reload, actions]);
+  }, [open, view.mode, view.appId, view.scopeId, view.query, reload, source]);
 
   const refresh = (): void => {
     setReload((count) => count + 1);
@@ -512,7 +548,7 @@ export function CommandSurface({ state, open, actions, onClose }: CommandSurface
       const hit = visibleHits(view)[index ?? chosenIndex(view)];
       if (hit === undefined) return;
       await runCommandAction(async () => {
-        await actions.api.commandOpenLink(hit.open);
+        await source.openHit(hit);
         patch({ message: `Opened ${hit.title}.` });
       });
       return;
@@ -529,9 +565,7 @@ export function CommandSurface({ state, open, actions, onClose }: CommandSurface
         return;
       }
       await runCommandAction(async () => {
-        const outcome = await actions.api.commandCapture(view.appId, view.scopeId, {
-          title: text,
-        });
+        const outcome = await source.capture(view.appId, view.scopeId, text);
         patch({ message: outcome?.message ?? "The host did not answer." });
         if (outcome?.ok) patch({ query: "" });
         refresh();
@@ -542,18 +576,17 @@ export function CommandSurface({ state, open, actions, onClose }: CommandSurface
     const command = visibleCommands(view)[index ?? chosenIndex(view)];
     if (command === undefined) return;
     const text = view.query.trim();
-    const args = command.id === "planner.quick-task" && text.length > 0 ? { title: text } : {};
     await runCommandAction(async () => {
-      const outcome = await actions.api.commandInvoke(command.id, command.scope || "global", args);
-      patch({ message: outcome?.message ?? "The host did not answer." });
-      if (outcome?.ok && command.id === "planner.quick-task") patch({ query: "" });
+      const result = await source.invoke(command, text);
+      patch({ message: result.outcome?.message ?? "The host did not answer." });
+      if (result.outcome?.ok && result.clearQuery) patch({ query: "" });
       refresh();
     });
   };
 
   const openItem = async (itemId: string): Promise<void> => {
     await runCommandAction(async () => {
-      const outcome = await actions.api.commandOpen(view.appId, view.scopeId, itemId);
+      const outcome = await source.openItem(view.appId, view.scopeId, itemId);
       patch({ message: outcome?.message ?? "The host did not answer." });
       refresh();
     });
@@ -592,7 +625,7 @@ export function CommandSurface({ state, open, actions, onClose }: CommandSurface
       }}
       onClearRecents={() => {
         void runCommandAction(async () => {
-          const listing = await actions.api.commandClearRecents();
+          const listing = await source.clearRecents();
           if (listing) patch({ listing, chosen: 0 });
         });
       }}

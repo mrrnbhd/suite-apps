@@ -1,21 +1,37 @@
-import { FirstRun, type FirstRunPack, type FirstRunTheme } from "@suite/ui/chrome";
+import {
+  CommandSurface,
+  type CommandSurfaceSource,
+  FirstRun,
+  type FirstRunPack,
+  type FirstRunTheme,
+  HostMenuBar,
+  type HostMenuBarActions,
+  PackLibrary,
+  type PackLibraryProps,
+  PackSettings,
+  type PackSettingsSection,
+  packMenuZones,
+  packSettingsSections,
+  type ScreensActions,
+  ScreensSurface,
+  type ScreenWidget,
+} from "@suite/ui/chrome";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ShellState } from "../../../shared.js";
 import { compareVersions } from "../../catalogueReducer.js";
+import { syncPresentation, toHostPack, toHostTabs } from "../state.js";
 import type { ChromeActions, ChromeApi } from "./bridge.js";
-import { CommandSurface } from "./CommandSurface.js";
+import { refusalActionLabel, toCatalogueRows, toPackRows } from "./hostProps.js";
 import { LauncherEmpty } from "./LauncherEmpty.js";
-import { ScreenSurface } from "./ScreenSurface.js";
-import { type SettingsSection, SettingsSurface, settingsSections } from "./SettingsSurface.js";
 import { EMPTY_RELAY, SyncPanel } from "./SyncPanel.js";
-import { TabBar, type TabBarActions } from "./TabBar.js";
 
 /**
  * The chrome page as one React tree.
  *
  * It is a read-only view of the state the main process pushes: it never reads a file,
  * keeps no document state, and every action answers with the new state. The host owns
- * the tabs, the Screens, the catalogue, the theme and the notice.
+ * the tabs, the Screens, the catalogue, the theme and the notice. The surfaces themselves
+ * live in `@suite/ui/chrome`; this page maps the host's snapshot into their props.
  */
 
 /** The page before the first push. A fresh data root is behind the first-run wizard. */
@@ -114,7 +130,7 @@ export function ChromeApp({ api }: ChromeAppProps) {
   const [syncOpen, setSyncOpen] = useState(false);
   const [commandOpen, setCommandOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [settingsSection, setSettingsSection] = useState<SettingsSection>("appearance");
+  const [settingsSection, setSettingsSection] = useState<PackSettingsSection>("appearance");
   const [query, setQuery] = useState("");
   const [searchFocus, setSearchFocus] = useState(0);
   const [compose, setCompose] = useState(0);
@@ -189,12 +205,36 @@ export function ChromeApp({ api }: ChromeAppProps) {
 
   const openSettings = useCallback((section?: string) => {
     setSettingsOpen(true);
-    if (typeof section === "string" && settingsSections.includes(section as SettingsSection)) {
-      setSettingsSection(section as SettingsSection);
+    if (
+      typeof section === "string" &&
+      packSettingsSections.includes(section as PackSettingsSection)
+    ) {
+      setSettingsSection(section as PackSettingsSection);
     }
   }, []);
 
-  const tabActions = useMemo<TabBarActions>(
+  const library = useMemo<PackLibraryProps>(
+    () => ({
+      packs: toPackRows(state),
+      catalogue: toCatalogueRows(state),
+      cataloguePresent: state.catalogue.length > 0,
+      catalogueSource: state.catalogueSource,
+      refusalLabel: refusalActionLabel,
+      query,
+      onQuery: setQuery,
+      onOpenPack: (id) => run(api.openPack(id)),
+      onInstallPack: (id, version) => api.installCataloguePack(id, version),
+      onReaskConsent: (packId, capability) => run(api.reaskConsent(packId, capability)),
+      onUninstallPack: (id, version) => run(api.uninstallPack(id, version)),
+      onAddPack: () => api.installPack(),
+      onRotateKey: () => api.rotatePublisher(),
+      onAddRevocation: () => api.importRevocation(),
+      onError: (error) => notify(message(error, "The host refused that action.")),
+    }),
+    [api, notify, query, run, state],
+  );
+
+  const hostBarActions = useMemo<HostMenuBarActions>(
     () => ({
       activate: (id) => run(api.activateTab(id)),
       close: (id) => run(api.closeTab(id)),
@@ -203,14 +243,6 @@ export function ChromeApp({ api }: ChromeAppProps) {
       },
       newTab: () => run(api.newTab()),
       home: openHomeTab,
-      picker: {
-        load: () => api.picker(),
-        openPack: (id) => run(api.openPack(id)),
-        openDocument: (packId, documentId) => run(api.openDocument(packId, documentId)),
-        newDocument: (packId) => run(api.newDocument(packId)),
-        openScreen: (id) => run(api.openScreen(id)),
-        newScreen: composeScreen,
-      },
       settings: openSettings,
       openCommands: () => setCommandOpen((open) => !open),
       toggleSync: () => setSyncOpen((open) => !open),
@@ -219,8 +251,69 @@ export function ChromeApp({ api }: ChromeAppProps) {
       packMenuAction: (action) => {
         void api.packMenuAction(action);
       },
+      picker: {
+        load: () => api.picker(),
+        openPack: (id) => run(api.openPack(id)),
+        openDocument: (packId, documentId) => run(api.openDocument(packId, documentId)),
+        newDocument: (packId) => run(api.newDocument(packId)),
+        openScreen: (id) => run(api.openScreen(id)),
+        newScreen: composeScreen,
+      },
     }),
     [api, run, openHomeTab, composeScreen, openSettings],
+  );
+
+  const screenActions = useMemo<ScreensActions>(
+    () => ({
+      openScreen: (id) => run(api.openScreen(id)),
+      setHomeScreen: (id) => runAction(api.setHomeScreen(id)),
+      duplicateScreen: (id) => runAction(api.duplicateScreen(id)),
+      deleteScreen: (id, replacementId) => runAction(api.deleteScreen(id, replacementId)),
+      exportScreen: (id) => runAction(api.exportScreen(id)),
+      importScreen: () => runAction(api.importScreen()),
+      renameScreen: (id, name) => runAction(api.renameScreen(id, name)),
+      createScreen: (name) => runAction(api.createScreen(name)),
+      addWidget: (registryId) => runAction(api.addWidget(registryId)),
+      removeWidget: (registryId) => runAction(api.removeWidget(registryId)),
+      moveWidget: (registryId, direction) => runAction(api.moveWidget(registryId, direction)),
+      resizeWidget: (registryId, size) => runAction(api.resizeWidget(registryId, size)),
+      placeWidget: (registryId, x, y) => runAction(api.placeWidget(registryId, x, y)),
+      newTab: () => run(api.newTab()),
+      installPack: () => run(api.installPack()),
+      openPack: (id) => run(api.openPack(id)),
+      newDocument: (packId) => run(api.newDocument(packId)),
+    }),
+    [api, run, runAction],
+  );
+
+  const commandSource = useMemo<CommandSurfaceSource>(
+    () => ({
+      list: (commandQuery, mode, packId, scope) =>
+        api.commandList(commandQuery, mode, packId, scope),
+      search: (commandQuery, scope) => api.commandSearch(commandQuery, scope),
+      items: (packId, scopeId, limit) => api.commandItems(packId, scopeId, limit),
+      invoke: async (command, text) => {
+        const args = command.id === "planner.quick-task" && text.length > 0 ? { title: text } : {};
+        const outcome = await api.commandInvoke(command.id, command.scope || "global", args);
+        return {
+          outcome,
+          clearQuery: outcome?.ok === true && command.id === "planner.quick-task",
+        };
+      },
+      capture: (packId, scopeId, text) => api.commandCapture(packId, scopeId, { title: text }),
+      openItem: (packId, scopeId, itemId) => api.commandOpen(packId, scopeId, itemId),
+      openHit: (hit) => api.commandOpenLink(hit.open),
+      clearRecents: () => api.commandClearRecents(),
+    }),
+    [api],
+  );
+
+  const renderHostWidget = useCallback(
+    (widget: ScreenWidget) =>
+      widget.source === "host" && widget.registryId === "desk.apps" ? (
+        <PackLibrary {...library} focusSignal={searchFocus} />
+      ) : null,
+    [library, searchFocus],
   );
 
   // The host's pushes, the picker request and the View menu's Settings item.
@@ -311,22 +404,24 @@ export function ChromeApp({ api }: ChromeAppProps) {
     return () => observer.disconnect();
   }, [api, hostBar]);
 
+  const activePackId = active !== undefined && active.kind === "pack" ? active.packId : null;
+  const sync = syncPresentation(state.relay);
+  const pack = toHostPack(packMenuZones(state.packMenu, hostBarActions.packMenuAction));
   const noticeState: ShellState = localNotice === null ? state : { ...state, notice: localNotice };
 
   return (
     <>
       <div id="host-bar" hidden={state.firstRun} ref={setHostBar}>
-        <TabBar
-          snapshot={{
-            tabs: state.tabs,
-            activeTabId: state.activeTabId,
-            syncOpen,
-            commandOpen,
-            relay: { ...EMPTY_RELAY, ...(state.relay ?? {}) },
-            packMenu: state.packMenu ?? null,
-          }}
-          actions={tabActions}
+        <HostMenuBar
+          tabs={toHostTabs(state.tabs)}
+          activeTabId={state.activeTabId}
+          sync={{ ...sync, open: syncOpen }}
+          commandOpen={commandOpen}
+          {...(pack === undefined ? {} : { pack })}
+          packKey={state.activeTabId ?? "none"}
           openPicker={openPicker}
+          syncPanelId="sync-panel"
+          actions={hostBarActions}
         />
       </div>
 
@@ -361,30 +456,44 @@ export function ChromeApp({ api }: ChromeAppProps) {
       />
 
       <CommandSurface
-        state={state}
         open={commandOpen && !state.firstRun}
-        actions={actions}
+        activePackId={activePackId}
+        source={commandSource}
         onClose={() => setCommandOpen(false)}
       />
 
-      <SettingsSurface
-        view={{
-          state,
-          open: settingsOpen && !state.firstRun,
-          section: settingsSection,
-          query,
-        }}
-        actions={actions}
+      <PackSettings
+        open={settingsOpen && !state.firstRun}
+        section={settingsSection}
+        theme={state.theme}
+        themeChoices={state.themeChoices}
+        screens={state.screenList}
+        library={library}
         onSection={setSettingsSection}
         onClose={() => setSettingsOpen(false)}
-        onQuery={setQuery}
+        onSetTheme={(choice) => run(api.setTheme(choice))}
+        onOpenScreen={(id) => run(api.openScreen(id))}
+        onSetHomeScreen={(id) => run(api.setHomeScreen(id))}
       />
 
       <main className="content" hidden={state.firstRun}>
-        <ScreenSurface
-          view={{ state: noticeState, query, searchFocus, compose }}
-          actions={actions}
-          onQuery={setQuery}
+        <ScreensSurface
+          view={{
+            tabs: state.tabs,
+            activeTabId: state.activeTabId,
+            surface: state.surface,
+            firstRun: state.firstRun,
+            screens: state.screens,
+            screenList: state.screenList,
+            homeScreenId: state.homeScreenId,
+            screenManagerNote: state.screenManagerNote,
+            notice: noticeState.notice,
+            reminderStatus: noticeState.reminderStatus,
+            packs: state.packs.map((packView) => ({ id: packView.id, name: packView.name })),
+            compose,
+          }}
+          actions={screenActions}
+          renderHostWidget={renderHostWidget}
         />
         <LauncherEmpty
           visible={state.surface === "launcher" && !state.firstRun}

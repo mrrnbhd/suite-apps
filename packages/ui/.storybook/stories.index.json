@@ -2286,6 +2286,45 @@
       ]
     },
     {
+      "id": "workbench-commandsurface--desktop",
+      "title": "Workbench/CommandSurface",
+      "name": "Desktop",
+      "importPath": "src/chrome/CommandSurface.stories.tsx",
+      "module": "packages/ui/src/chrome/CommandSurface.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:host",
+        "status:experimental",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "workbench-commandsurface--phone",
+      "title": "Workbench/CommandSurface",
+      "name": "Phone",
+      "importPath": "src/chrome/CommandSurface.stories.tsx",
+      "module": "packages/ui/src/chrome/CommandSurface.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:host",
+        "status:experimental",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "workbench-commandsurface--tablet",
+      "title": "Workbench/CommandSurface",
+      "name": "Tablet",
+      "importPath": "src/chrome/CommandSurface.stories.tsx",
+      "module": "packages/ui/src/chrome/CommandSurface.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:host",
+        "status:experimental",
+        "play-fn"
+      ]
+    },
+    {
       "id": "workbench-first-run--appearance-step",
       "title": "Workbench/First run",
       "name": "Appearance Step",
@@ -2420,6 +2459,183 @@
       ]
     },
     {
+      "id": "workbench-hostmenubar--desktop",
+      "title": "Workbench/HostMenuBar",
+      "name": "Desktop",
+      "importPath": "src/chrome/HostMenuBar.stories.tsx",
+      "module": "packages/ui/src/chrome/HostMenuBar.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:host",
+        "status:experimental",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "workbench-hostmenubar--phone",
+      "title": "Workbench/HostMenuBar",
+      "name": "Phone",
+      "importPath": "src/chrome/HostMenuBar.stories.tsx",
+      "module": "packages/ui/src/chrome/HostMenuBar.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:host",
+        "status:experimental",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "workbench-hostmenubar--tablet",
+      "title": "Workbench/HostMenuBar",
+      "name": "Tablet",
+      "importPath": "src/chrome/HostMenuBar.stories.tsx",
+      "module": "packages/ui/src/chrome/HostMenuBar.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:host",
+        "status:experimental",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "workbench-noticebar--desktop",
+      "title": "Workbench/NoticeBar",
+      "name": "Desktop",
+      "importPath": "src/chrome/NoticeBar.stories.tsx",
+      "module": "packages/ui/src/chrome/NoticeBar.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:host",
+        "status:experimental",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "workbench-noticebar--phone",
+      "title": "Workbench/NoticeBar",
+      "name": "Phone",
+      "importPath": "src/chrome/NoticeBar.stories.tsx",
+      "module": "packages/ui/src/chrome/NoticeBar.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:host",
+        "status:experimental",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "workbench-noticebar--tablet",
+      "title": "Workbench/NoticeBar",
+      "name": "Tablet",
+      "importPath": "src/chrome/NoticeBar.stories.tsx",
+      "module": "packages/ui/src/chrome/NoticeBar.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:host",
+        "status:experimental"
+      ]
+    },
+    {
+      "id": "workbench-packlibrary--desktop",
+      "title": "Workbench/PackLibrary",
+      "name": "Desktop",
+      "importPath": "src/chrome/PackLibrary.stories.tsx",
+      "module": "packages/ui/src/chrome/PackLibrary.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:host",
+        "status:experimental",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "workbench-packlibrary--empty",
+      "title": "Workbench/PackLibrary",
+      "name": "Empty",
+      "importPath": "src/chrome/PackLibrary.stories.tsx",
+      "module": "packages/ui/src/chrome/PackLibrary.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:host",
+        "status:experimental"
+      ]
+    },
+    {
+      "id": "workbench-packlibrary--no-match",
+      "title": "Workbench/PackLibrary",
+      "name": "No Match",
+      "importPath": "src/chrome/PackLibrary.stories.tsx",
+      "module": "packages/ui/src/chrome/PackLibrary.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:host",
+        "status:experimental"
+      ]
+    },
+    {
+      "id": "workbench-packlibrary--phone",
+      "title": "Workbench/PackLibrary",
+      "name": "Phone",
+      "importPath": "src/chrome/PackLibrary.stories.tsx",
+      "module": "packages/ui/src/chrome/PackLibrary.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:host",
+        "status:experimental"
+      ]
+    },
+    {
+      "id": "workbench-packlibrary--tablet",
+      "title": "Workbench/PackLibrary",
+      "name": "Tablet",
+      "importPath": "src/chrome/PackLibrary.stories.tsx",
+      "module": "packages/ui/src/chrome/PackLibrary.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:host",
+        "status:experimental"
+      ]
+    },
+    {
+      "id": "workbench-packsettings--desktop",
+      "title": "Workbench/PackSettings",
+      "name": "Desktop",
+      "importPath": "src/chrome/PackSettings.stories.tsx",
+      "module": "packages/ui/src/chrome/PackSettings.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:host",
+        "status:experimental",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "workbench-packsettings--home-tab",
+      "title": "Workbench/PackSettings",
+      "name": "Home Tab",
+      "importPath": "src/chrome/PackSettings.stories.tsx",
+      "module": "packages/ui/src/chrome/PackSettings.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:host",
+        "status:experimental",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "workbench-packsettings--packs",
+      "title": "Workbench/PackSettings",
+      "name": "Packs",
+      "importPath": "src/chrome/PackSettings.stories.tsx",
+      "module": "packages/ui/src/chrome/PackSettings.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:host",
+        "status:experimental",
+        "play-fn"
+      ]
+    },
+    {
       "id": "workbench-patterns-new-tab--default",
       "title": "Workbench/Patterns/New tab",
       "name": "Default",
@@ -2493,6 +2709,57 @@
       "tags": [
         "pack:suite",
         "layer:pattern",
+        "status:experimental",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "workbench-screenssurface--desktop",
+      "title": "Workbench/ScreensSurface",
+      "name": "Desktop",
+      "importPath": "src/chrome/ScreensSurface.stories.tsx",
+      "module": "packages/ui/src/chrome/ScreensSurface.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:host",
+        "status:experimental",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "workbench-screenssurface--empty-screen",
+      "title": "Workbench/ScreensSurface",
+      "name": "Empty Screen",
+      "importPath": "src/chrome/ScreensSurface.stories.tsx",
+      "module": "packages/ui/src/chrome/ScreensSurface.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:host",
+        "status:experimental"
+      ]
+    },
+    {
+      "id": "workbench-screenssurface--phone",
+      "title": "Workbench/ScreensSurface",
+      "name": "Phone",
+      "importPath": "src/chrome/ScreensSurface.stories.tsx",
+      "module": "packages/ui/src/chrome/ScreensSurface.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:host",
+        "status:experimental",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "workbench-screenssurface--tablet",
+      "title": "Workbench/ScreensSurface",
+      "name": "Tablet",
+      "importPath": "src/chrome/ScreensSurface.stories.tsx",
+      "module": "packages/ui/src/chrome/ScreensSurface.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:host",
         "status:experimental",
         "play-fn"
       ]

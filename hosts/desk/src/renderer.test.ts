@@ -6,12 +6,13 @@ import { highestCatalogueEntries, highestTrustedUpdate } from "./renderer/catalo
 
 const here = dirname(fileURLToPath(import.meta.url));
 const chromeDir = join(here, "renderer", "react", "chrome");
+const sharedChromeDir = join(here, "..", "..", "..", "packages", "ui", "src", "chrome");
 const read = (path: string): string => readFileSync(path, "utf8");
 const appSource = read(join(chromeDir, "App.tsx"));
-const screenSource = read(join(chromeDir, "ScreenSurface.tsx"));
-const commandSource = read(join(chromeDir, "CommandSurface.tsx"));
-const settingsSource = read(join(chromeDir, "SettingsSurface.tsx"));
-const librarySource = read(join(chromeDir, "Library.tsx"));
+const screenSource = read(join(sharedChromeDir, "ScreensSurface.tsx"));
+const commandSource = read(join(sharedChromeDir, "CommandSurface.tsx"));
+const settingsSource = read(join(sharedChromeDir, "PackSettings.tsx"));
+const librarySource = read(join(sharedChromeDir, "PackLibrary.tsx"));
 const pageSource = read(join(here, "renderer", "react", "chrome.tsx"));
 const pageHtml = read(join(here, "renderer", "index.html"));
 const shellCss = read(join(here, "renderer", "shell.css"));
@@ -21,16 +22,25 @@ const islandCss = read(join(here, "renderer", "react", "chrome.css"));
  * The page is one React tree, and these checks are about its wiring.
  *
  * They read the sources because the page cannot run in a Node test: every surface's
- * markup is proved by its own render test, and these assert that the composition is
- * wired to the host's actions and stays a read-only view of the pushed state.
+ * markup is proved by its own render test in `@suite/ui`, and these assert that Desk
+ * composes the shared surfaces and wires them to the host's actions. Desk owns the
+ * snapshot and the bridge; the surfaces live once in the package.
  */
 describe("the Home composition", () => {
   it("hands the desk.apps widget body to the pack library", () => {
-    // The library is one component now; the tile still routes desk.apps to it rather than
+    // The library is one component now; the host routes desk.apps to it rather than
     // drawing a second pack grid of its own.
-    expect(screenSource).toContain('widget.registryId === "desk.apps"');
-    expect(screenSource).toContain("<Library");
+    expect(appSource).toContain('widget.registryId === "desk.apps"');
+    expect(appSource).toContain("<PackLibrary");
     expect(appSource).not.toContain("function renderAppsWidget");
+    expect(screenSource).toContain("renderHostWidget");
+  });
+
+  it("keeps the whole catalogue's presence separate from the uninstalled rows", () => {
+    // The rows are filtered to ids that are not installed, so an empty list does not mean
+    // an empty catalogue. The empty sentence follows the source the host read.
+    expect(appSource).toContain("catalogue: toCatalogueRows(state)");
+    expect(appSource).toContain("cataloguePresent: state.catalogue.length > 0");
   });
 
   it("reduces catalogue entries by id to the highest version and skips installed ids", () => {
@@ -80,7 +90,7 @@ describe("the Home composition", () => {
   });
 
   it("draws the Screens manager and calls the host actions it names", () => {
-    expect(appSource).toContain("<ScreenSurface");
+    expect(appSource).toContain("<ScreensSurface");
     expect(screenSource).toContain("function ScreensPanel");
     for (const action of [
       "createScreen",
@@ -92,16 +102,16 @@ describe("the Home composition", () => {
       "exportScreen",
       "importScreen",
     ]) {
-      expect(screenSource).toContain(`api.${action}`);
+      expect(appSource).toContain(`api.${action}`);
     }
     expect(screenSource).not.toContain("screens.json");
   });
 
   it("draws Settings over the same catalogue and calls the host's theme and Home actions", () => {
-    expect(appSource).toContain("<SettingsSurface");
-    expect(settingsSource).toContain("api.setTheme");
-    expect(settingsSource).toContain("api.setHomeScreen");
-    expect(settingsSource).toContain("<Library");
+    expect(appSource).toContain("<PackSettings");
+    expect(appSource).toContain("api.setTheme");
+    expect(appSource).toContain("api.setHomeScreen");
+    expect(settingsSource).toContain("<PackLibrary");
     expect(screenSource).not.toContain("localStorage");
   });
 
@@ -120,7 +130,7 @@ describe("the Home composition", () => {
     expect(screenSource).toContain("gridColumn");
     expect(screenSource).toContain("const beginDrag");
     expect(screenSource).toContain("const beginResize");
-    expect(screenSource).toContain("api.placeWidget");
+    expect(appSource).toContain("api.placeWidget");
     expect(screenSource).toContain("drop-marker");
     expect(screenSource).toContain("widget-size-select");
     expect(screenSource).toContain("const requestRemove");
@@ -143,7 +153,7 @@ describe("the Home composition", () => {
       "commandOpenLink",
       "commandClearRecents",
     ]) {
-      expect(commandSource).toContain(`api.${action}`);
+      expect(appSource).toContain(`api.${action}`);
     }
   });
 

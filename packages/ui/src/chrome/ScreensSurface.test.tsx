@@ -1,17 +1,17 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import type {
-  ScreenRowView,
-  ScreenSummaryView,
-  ScreenView,
-  ScreenWidgetView,
-  ShellState,
-} from "../../../shared.js";
-import type { ChromeActions } from "./bridge.js";
-import { ScreenSurface, ScreensPanel, type WidgetContext, WidgetTile } from "./ScreenSurface.js";
+import {
+  ScreensPanel,
+  ScreensSurface,
+  type ScreensActions,
+  type ScreensSurfaceView,
+  type WidgetContext,
+  WidgetTile,
+} from "./ScreensSurface.js";
+import type { ChromeTab, ScreenDetail, ScreenRow, ScreenSummary, ScreenWidget } from "./types.js";
 
-const widget = (overrides: Partial<ScreenWidgetView> = {}): ScreenWidgetView => ({
+const widget = (overrides: Partial<ScreenWidget> = {}): ScreenWidget => ({
   kind: "widget",
   registryId: "desk.apps",
   size: "2x1",
@@ -32,7 +32,7 @@ const widget = (overrides: Partial<ScreenWidgetView> = {}): ScreenWidgetView => 
 });
 
 /** A row child carries no grid coordinates of its own. */
-const rowChild = (overrides: Partial<ScreenWidgetView> = {}): ScreenWidgetView => ({
+const rowChild = (overrides: Partial<ScreenWidget> = {}): ScreenWidget => ({
   kind: "widget",
   registryId: "child",
   size: "1x1",
@@ -48,7 +48,7 @@ const rowChild = (overrides: Partial<ScreenWidgetView> = {}): ScreenWidgetView =
   ...overrides,
 });
 
-const row = (): ScreenRowView => ({
+const row = (): ScreenRow => ({
   kind: "row",
   size: "full",
   x: 0,
@@ -79,7 +79,7 @@ const row = (): ScreenRowView => ({
   ],
 });
 
-const screenView = (overrides: Partial<ScreenView> = {}): ScreenView => ({
+const screenView = (overrides: Partial<ScreenDetail> = {}): ScreenDetail => ({
   id: "desk-home",
   name: "Home",
   available: true,
@@ -89,7 +89,7 @@ const screenView = (overrides: Partial<ScreenView> = {}): ScreenView => ({
   ...overrides,
 });
 
-const summary = (overrides: Partial<ScreenSummaryView> = {}): ScreenSummaryView => ({
+const summary = (overrides: Partial<ScreenSummary> = {}): ScreenSummary => ({
   id: "desk-home",
   name: "Home",
   home: true,
@@ -98,9 +98,16 @@ const summary = (overrides: Partial<ScreenSummaryView> = {}): ScreenSummaryView 
   ...overrides,
 });
 
-function shellState(overrides: Partial<ShellState> = {}): ShellState {
+const homeTab: ChromeTab = {
+  kind: "screen",
+  id: "tab-home",
+  screenId: "desk-home",
+  title: "Home",
+};
+
+function view(overrides: Partial<ScreensSurfaceView> = {}): ScreensSurfaceView {
   return {
-    tabs: [{ kind: "screen", id: "tab-home", screenId: "desk-home", title: "Home" }],
+    tabs: [homeTab],
     activeTabId: "tab-home",
     surface: "screen",
     firstRun: false,
@@ -108,66 +115,53 @@ function shellState(overrides: Partial<ShellState> = {}): ShellState {
     screenList: [summary()],
     homeScreenId: "desk-home",
     screenManagerNote: null,
-    packs: [],
-    catalogue: [],
-    catalogueSource: "The local catalogue directory is in use.",
-    installedVersions: [],
-    theme: {
-      preset: "suite",
-      mode: "dark",
-      source: "system",
-      density: "cozy",
-      values: {},
-      scale: {},
-    },
-    themeChoices: [],
     notice: null,
     reminderStatus: null,
-    relay: {
-      state: "off",
-      on: false,
-      address: null,
-      fingerprint: null,
-      code: null,
-      consoleUrl: null,
-      restartCount: 0,
-      lastError: null,
-    },
-    packMenu: null,
+    packs: [],
+    compose: 0,
     ...overrides,
-  } as ShellState;
-}
-
-function actions(): ChromeActions {
-  return {
-    api: {} as ChromeActions["api"],
-    run: vi.fn(),
-    runAction: vi.fn(),
-    runRelay: vi.fn(),
-    notify: vi.fn(),
   };
 }
 
-function render(state: ShellState): string {
+function actions(): ScreensActions {
+  return {
+    openScreen: vi.fn(),
+    setHomeScreen: vi.fn(),
+    duplicateScreen: vi.fn(),
+    deleteScreen: vi.fn(),
+    exportScreen: vi.fn(),
+    importScreen: vi.fn(),
+    renameScreen: vi.fn(),
+    createScreen: vi.fn(),
+    addWidget: vi.fn(),
+    removeWidget: vi.fn(),
+    moveWidget: vi.fn(),
+    resizeWidget: vi.fn(),
+    placeWidget: vi.fn(),
+    newTab: vi.fn(),
+    installPack: vi.fn(),
+    openPack: vi.fn(),
+    newDocument: vi.fn(),
+  };
+}
+
+function render(overrides: Partial<ScreensSurfaceView> = {}, renderHostWidget = () => null): string {
   return renderToStaticMarkup(
-    createElement(ScreenSurface, {
-      view: { state, query: "", searchFocus: 0, compose: 0 },
+    createElement(ScreensSurface, {
+      view: view(overrides),
       actions: actions(),
-      onQuery: vi.fn(),
+      renderHostWidget,
     }),
   );
 }
 
 function context(overrides: Partial<WidgetContext> = {}): WidgetContext {
   return {
-    state: shellState(),
-    query: "",
-    onQuery: vi.fn(),
-    actions: actions(),
     editing: false,
     narrow: false,
-    searchFocus: 0,
     pendingRemove: null,
+    renderHostWidget: () => null,
+    actions: actions(),
     requestRemove: vi.fn(),
     beginDrag: vi.fn(),
     beginResize: vi.fn(),
@@ -177,7 +171,7 @@ function context(overrides: Partial<WidgetContext> = {}): WidgetContext {
 
 describe("the Screen composition", () => {
   it("keeps the header, the Screen name and its two toggles", () => {
-    const html = render(shellState());
+    const html = render();
     for (const fragment of [
       'id="screen"',
       'class="screen"',
@@ -198,15 +192,15 @@ describe("the Screen composition", () => {
   });
 
   it("is hidden unless a Screen tab is the active surface", () => {
-    expect(render(shellState({ surface: "launcher", activeTabId: null }))).toMatch(
+    expect(render({ surface: "launcher", activeTabId: null })).toMatch(
       /id="screen"[^>]*hidden/u,
     );
-    expect(render(shellState({ firstRun: true }))).toMatch(/id="screen"[^>]*hidden/u);
-    expect(render(shellState())).not.toMatch(/id="screen"[^>]*hidden/u);
+    expect(render({ firstRun: true })).toMatch(/id="screen"[^>]*hidden/u);
+    expect(render()).not.toMatch(/id="screen"[^>]*hidden/u);
   });
 
   it("offers the empty Home its two starts and nothing when no pack exists", () => {
-    const html = render(shellState());
+    const html = render();
     expect(html).toContain('class="home-empty"');
     expect(html).toContain('aria-label="Empty Home"');
     expect(html).toContain("A clean start.");
@@ -218,17 +212,7 @@ describe("the Screen composition", () => {
   });
 
   it("opens the first installed app, preferring Canvas, from an empty Home", () => {
-    const pack = {
-      id: "canvas",
-      name: "Canvas",
-      version: "1.0.0",
-      description: null,
-      entry: "index.html",
-      capabilities: [],
-      source: "installed" as const,
-      publisher: null,
-    };
-    const html = render(shellState({ packs: [pack] }));
+    const html = render({ packs: [{ id: "canvas", name: "Canvas" }] });
     expect(html).toContain("Open Canvas");
     expect(html).toContain("Create a document");
     expect(html).toContain(
@@ -237,31 +221,30 @@ describe("the Screen composition", () => {
   });
 
   it("says a non-Home Screen has no widgets until Edit", () => {
-    const html = render(
-      shellState({
-        screens: [screenView({ id: "focus", name: "Focus" })],
-        screenList: [summary(), summary({ id: "focus", name: "Focus", home: false })],
-        tabs: [{ kind: "screen", id: "tab-focus", screenId: "focus", title: "Focus" }],
-        activeTabId: "tab-focus",
-      }),
-    );
+    const html = render({
+      screens: [screenView({ id: "focus", name: "Focus" })],
+      screenList: [summary(), summary({ id: "focus", name: "Focus", home: false })],
+      tabs: [{ kind: "screen", id: "tab-focus", screenId: "focus", title: "Focus" }],
+      activeTabId: "tab-focus",
+    });
     expect(html).toContain("This Screen has no widgets. Choose Edit to add one.");
   });
 
   it("keeps the notice and the reminder status, hidden when quiet", () => {
-    const quiet = render(shellState());
+    const quiet = render();
     expect(quiet).toMatch(/id="notice"[^>]*hidden/u);
     expect(quiet).toMatch(/id="reminder-status"[^>]*hidden/u);
 
-    const loud = render(
-      shellState({ notice: "The pack was refused.", reminderStatus: "Reminders are denied." }),
-    );
+    const loud = render({
+      notice: "The pack was refused.",
+      reminderStatus: "Reminders are denied.",
+    });
     expect(loud).toContain("The pack was refused.");
     expect(loud).toContain("Reminders are denied.");
   });
 
   it("draws a tile with its size, source and grid placement", () => {
-    const html = render(shellState({ screens: [screenView({ widgets: [widget()] })] }));
+    const html = render({ screens: [screenView({ widgets: [widget()] })] });
     for (const fragment of [
       'class="widget widget-2x1 widget-host"',
       'data-registry-id="desk.apps"',
@@ -279,43 +262,40 @@ describe("the Screen composition", () => {
   });
 
   it("lets the grid flow on a narrow window instead of placing tiles", () => {
-    const html = render(
-      shellState({ screens: [screenView({ narrow: true, widgets: [widget()] })] }),
-    );
+    const html = render({ screens: [screenView({ narrow: true, widgets: [widget()] })] });
     expect(html).toContain('data-narrow="true"');
     expect(html).not.toContain("grid-column:");
   });
 
-  it("draws the pack library inside the desk.apps body", () => {
-    const html = render(shellState({ screens: [screenView({ widgets: [widget()] })] }));
+  it("gives a host-owned widget body to the host's renderer", () => {
+    const html = render({ screens: [screenView({ widgets: [widget()] })] }, (candidate) =>
+      candidate.registryId === "desk.apps" ? <span>Pack library body</span> : null,
+    );
     expect(html).toContain('class="widget-body apps-widget"');
-    expect(html).toContain("Search packs…");
-    expect(html).toContain("Add pack…");
+    expect(html).toContain("Pack library body");
   });
 
   it("draws an app widget's declared fields, settings, unknown settings and issues", () => {
-    const html = render(
-      shellState({
-        screens: [
-          screenView({
-            widgets: [
-              widget({
-                registryId: "planner.today",
-                source: "app",
-                title: "Today",
-                appId: "planner",
-                appName: "Planner",
-                note: "Captures arrive in a later slice.",
-                fields: [{ id: "title", label: "Title", type: "text", required: true }],
-                settings: [{ id: "scope", label: "Scope", value: "" }],
-                unknownSettings: ["legacy"],
-                issues: ["Title is required"],
-              }),
-            ],
-          }),
-        ],
-      }),
-    );
+    const html = render({
+      screens: [
+        screenView({
+          widgets: [
+            widget({
+              registryId: "planner.today",
+              source: "app",
+              title: "Today",
+              appId: "planner",
+              appName: "Planner",
+              note: "Captures arrive in a later slice.",
+              fields: [{ id: "title", label: "Title", type: "text", required: true }],
+              settings: [{ id: "scope", label: "Scope", value: "" }],
+              unknownSettings: ["legacy"],
+              issues: ["Title is required"],
+            }),
+          ],
+        }),
+      ],
+    });
     expect(html).toContain("From Planner");
     expect(html).toContain("Title");
     expect(html).toContain("required");
@@ -326,30 +306,28 @@ describe("the Screen composition", () => {
   });
 
   it("draws an unknown widget as a named placeholder and keeps its settings", () => {
-    const html = render(
-      shellState({
-        screens: [
-          screenView({
-            widgets: [
-              widget({
-                registryId: "gone.widget",
-                source: "unknown",
-                title: "Gone",
-                note: "This build cannot resolve gone.widget.",
-                unknownSettings: ["a", "b"],
-              }),
-            ],
-          }),
-        ],
-      }),
-    );
+    const html = render({
+      screens: [
+        screenView({
+          widgets: [
+            widget({
+              registryId: "gone.widget",
+              source: "unknown",
+              title: "Gone",
+              note: "This build cannot resolve gone.widget.",
+              unknownSettings: ["a", "b"],
+            }),
+          ],
+        }),
+      ],
+    });
     expect(html).toContain("unknown");
     expect(html).toContain("This build cannot resolve gone.widget.");
     expect(html).toContain("Saved settings kept with it: a, b.");
   });
 
   it("draws a row in document order with each child's share", () => {
-    const html = render(shellState({ screens: [screenView({ widgets: [row()] })] }));
+    const html = render({ screens: [screenView({ widgets: [row()] })] });
     for (const fragment of [
       'class="widget-row widget-full"',
       'data-layout="row"',
@@ -368,13 +346,11 @@ describe("the Screen composition", () => {
   });
 
   it("keeps a tab for a Screen this build does not have", () => {
-    const html = render(
-      shellState({
-        screens: [],
-        tabs: [{ kind: "screen", id: "tab-lost", screenId: "lost", title: "Lost" }],
-        activeTabId: "tab-lost",
-      }),
-    );
+    const html = render({
+      screens: [],
+      tabs: [{ kind: "screen", id: "tab-lost", screenId: "lost", title: "Lost" }],
+      activeTabId: "tab-lost",
+    });
     expect(html).toContain("Unavailable screen");
     expect(html).toContain(
       "Lost is not a screen this build has. The tab is kept so you can close it.",
@@ -385,11 +361,18 @@ describe("the Screen composition", () => {
 });
 
 describe("the Screens manager", () => {
-  function panel(state: ShellState, managing: boolean): string {
+  function panel(
+    overrides: {
+      screens?: readonly ScreenSummary[];
+      screenManagerNote?: string | null;
+      managing?: boolean;
+    } = {},
+  ): string {
     return renderToStaticMarkup(
       createElement(ScreensPanel, {
-        state,
-        managing,
+        screens: overrides.screens ?? [summary()],
+        screenManagerNote: overrides.screenManagerNote ?? null,
+        managing: overrides.managing ?? true,
         newName: "",
         setName: vi.fn(),
         newNameInput: { current: null },
@@ -400,7 +383,7 @@ describe("the Screens manager", () => {
   }
 
   it("keeps its panel, create row and import action", () => {
-    const html = panel(shellState(), true);
+    const html = panel();
     for (const fragment of [
       'id="screens-panel"',
       'class="screens-panel"',
@@ -418,16 +401,13 @@ describe("the Screens manager", () => {
     ]) {
       expect(html).toContain(fragment);
     }
-    expect(panel(shellState(), false)).toMatch(/id="screens-panel"[^>]*hidden/u);
+    expect(panel({ managing: false })).toMatch(/id="screens-panel"[^>]*hidden/u);
   });
 
   it("lists every Screen with its badges and named actions", () => {
-    const html = panel(
-      shellState({
-        screenList: [summary(), summary({ id: "focus", name: "Focus", home: false, open: false })],
-      }),
-      true,
-    );
+    const html = panel({
+      screens: [summary(), summary({ id: "focus", name: "Focus", home: false, open: false })],
+    });
     expect(html).toContain('data-screen-id="desk-home"');
     expect(html).toContain('class="screen-badge"');
     expect(html).toContain("Home");
@@ -436,7 +416,7 @@ describe("the Screens manager", () => {
       expect(html).toContain(label);
     }
     expect(html).toContain('aria-label="Open Focus"');
-    expect(html).toContain('aria-label="Make Focus the Home Screen"');
+    expect(html).toContain('aria-label="Set Home: Focus"');
     expect(html).toContain('aria-label="Duplicate Focus"');
     expect(html).toContain('aria-label="Export Focus as a .screen file"');
     expect(html).toContain('aria-label="Delete Focus"');
@@ -445,12 +425,9 @@ describe("the Screens manager", () => {
   });
 
   it("asks which Screen replaces a deleted Home", () => {
-    const html = panel(
-      shellState({
-        screenList: [summary(), summary({ id: "focus", name: "Focus", home: false, open: false })],
-      }),
-      true,
-    );
+    const html = panel({
+      screens: [summary(), summary({ id: "focus", name: "Focus", home: false, open: false })],
+    });
     expect(html).toContain("Choose which Screen becomes Home before this one is deleted.");
     expect(html).toContain('aria-label="New Home in place of Home"');
     expect(html).toContain("Delete Home and use the chosen Screen");
@@ -458,7 +435,7 @@ describe("the Screens manager", () => {
   });
 
   it("keeps the last Screen and says why it cannot be deleted", () => {
-    const html = panel(shellState(), true);
+    const html = panel();
     expect(html).toContain(
       "This is the last Screen. The host keeps it so there is always a surface to add another on.",
     );
@@ -469,7 +446,7 @@ describe("the Screens manager", () => {
   });
 
   it("shows the host's manager note", () => {
-    const html = panel(shellState({ screenManagerNote: "The last Screen is kept." }), true);
+    const html = panel({ screenManagerNote: "The last Screen is kept." });
     expect(html).toContain("The last Screen is kept.");
     expect(html).toMatch(/id="screens-note"[^>]*role="status"/u);
   });
@@ -478,7 +455,7 @@ describe("the Screens manager", () => {
 describe("the widget edit surface", () => {
   function tile(
     overrides: Partial<WidgetContext> = {},
-    widgetOverrides: Partial<ScreenWidgetView> = {},
+    widgetOverrides: Partial<ScreenWidget> = {},
   ): string {
     return renderToStaticMarkup(
       createElement(WidgetTile, {

@@ -1,10 +1,13 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import type { CommandListing } from "../../../commandBroker.js";
-import { type CommandSurfaceState, CommandSurfaceView } from "./CommandSurface.js";
+import {
+  CommandSurfaceView,
+  type CommandSurfaceState,
+} from "./CommandSurface.js";
+import type { CommandListingView, CommandScopeView } from "./types.js";
 
-const listing = (overrides: Partial<CommandListing> = {}): CommandListing => ({
+const listing = (overrides: Partial<CommandListingView> = {}): CommandListingView => ({
   commands: [
     {
       id: "desk.settings",
@@ -14,7 +17,6 @@ const listing = (overrides: Partial<CommandListing> = {}): CommandListing => ({
       source: "host",
       packId: null,
       packName: "Suite Desk",
-      keywords: [],
     },
     {
       id: "planner.quick-task",
@@ -24,7 +26,6 @@ const listing = (overrides: Partial<CommandListing> = {}): CommandListing => ({
       source: "pack",
       packId: "planner",
       packName: "Planner",
-      keywords: [],
     },
   ],
   apps: [
@@ -68,6 +69,17 @@ function markup(state: CommandSurfaceState, open = true): string {
     }),
   );
 }
+
+const scopeView = (overrides: Partial<CommandScopeView> = {}): CommandScopeView => ({
+  ok: true,
+  scopes: [],
+  items: [],
+  ageMs: null,
+  stale: false,
+  placeholder: false,
+  message: null,
+  ...overrides,
+});
 
 describe("the Command Surface", () => {
   it("keeps the dialog, its three modes and the one input", () => {
@@ -151,18 +163,13 @@ describe("the Command Surface", () => {
         mode: "capture",
         appId: "planner",
         scopeId: "today",
-        itemsView: {
-          ok: true,
-          scopes: [],
+        itemsView: scopeView({
           items: [
             { id: "task-1", title: "Write the port", detail: "Today", done: false },
             { id: "task-2", title: "Ship it", done: true },
           ],
-          ageMs: null,
-          stale: false,
-          placeholder: false,
           message: "Two rows.",
-        },
+        }),
       }),
     );
     expect(chosen).not.toMatch(/id="command-scope-panel"[^>]*hidden/u);
@@ -181,15 +188,11 @@ describe("the Command Surface", () => {
         mode: "capture",
         appId: "planner",
         scopeId: "today",
-        itemsView: {
-          ok: true,
-          scopes: [],
-          items: [],
+        itemsView: scopeView({
           ageMs: 4200,
           stale: true,
-          placeholder: false,
           message: "Open app to refresh",
-        },
+        }),
       }),
     );
     expect(html).toContain("4s old");

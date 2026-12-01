@@ -1,20 +1,23 @@
 import {
   type CSSProperties,
   type PointerEvent as ReactPointerEvent,
+  type ReactNode,
   useEffect,
   useRef,
   useState,
 } from "react";
+import { NoticeBar } from "./NoticeBar.js";
 import type {
-  ScreenEntryView,
-  ScreenRowView,
-  ScreenSummaryView,
-  ScreenView,
-  ScreenWidgetView,
-  ShellState,
-} from "../../../shared.js";
-import type { ChromeActions } from "./bridge.js";
-import { Library } from "./Library.js";
+  ChromeSurface,
+  ChromeTab,
+  ScreenChoice,
+  ScreenDetail,
+  ScreenEntry,
+  ScreenPack,
+  ScreenRow,
+  ScreenSummary,
+  ScreenWidget,
+} from "./types.js";
 
 const SIZES = ["1x1", "1x2", "2x1", "2x2", "full"] as const;
 
@@ -32,7 +35,7 @@ function nextSize(size: string): string {
 }
 
 /** Every registry id one placement draws, including the children of a row. */
-function entryRegistryIds(entry: ScreenEntryView): readonly string[] {
+function entryRegistryIds(entry: ScreenEntry): readonly string[] {
   if (entry.kind !== "row") return [entry.registryId];
   return entry.items.map((item) => item.widget.registryId);
 }
@@ -64,6 +67,33 @@ function tileStyle(
   };
 }
 
+/**
+ * What a Screen surface may ask its host to do.
+ *
+ * Every entry is a callback into the host, which owns the Screen set, the placements, the
+ * registry and every document. The surface itself keeps only the edit toggles and the word
+ * a person typed.
+ */
+export interface ScreensActions {
+  openScreen(id: string): void;
+  setHomeScreen(id: string): void;
+  duplicateScreen(id: string): void;
+  deleteScreen(id: string, replacementId: string | null): void;
+  exportScreen(id: string): void;
+  importScreen(): void;
+  renameScreen(id: string, name: string): void;
+  createScreen(name: string): void;
+  addWidget(registryId: string): void;
+  removeWidget(registryId: string): void;
+  moveWidget(registryId: string, direction: "earlier" | "later"): void;
+  resizeWidget(registryId: string, size: string): void;
+  placeWidget(registryId: string, x: number, y: number): void;
+  newTab(): void;
+  installPack(): void;
+  openPack(id: string): void;
+  newDocument(packId: string): void;
+}
+
 function ActionButton({
   label,
   onClick,
@@ -93,7 +123,7 @@ function ActionButton({
   );
 }
 
-function AppWidgetBody({ widget }: { readonly widget: ScreenWidgetView }) {
+function AppWidgetBody({ widget }: { readonly widget: ScreenWidget }) {
   return (
     <>
       <p className="widget-meta">{`From ${widget.appName}`}</p>
@@ -135,24 +165,22 @@ function AppWidgetBody({ widget }: { readonly widget: ScreenWidgetView }) {
 }
 
 export interface WidgetContext {
-  readonly state: ShellState;
-  readonly query: string;
-  readonly onQuery: (query: string) => void;
-  readonly actions: ChromeActions;
   readonly editing: boolean;
   readonly narrow: boolean;
-  readonly searchFocus: number;
   readonly pendingRemove: string | null;
+  /** Draw one host-owned widget body; the host decides which registry ids it can render. */
+  readonly renderHostWidget: (widget: ScreenWidget) => ReactNode;
+  readonly actions: ScreensActions;
   requestRemove(registryId: string): void;
   beginDrag(
     event: ReactPointerEvent<HTMLElement>,
     tile: HTMLElement,
-    widget: ScreenWidgetView,
+    widget: ScreenWidget,
   ): void;
   beginResize(
     event: ReactPointerEvent<HTMLElement>,
     tile: HTMLElement,
-    widget: ScreenWidgetView,
+    widget: ScreenWidget,
   ): void;
 }
 
@@ -160,23 +188,14 @@ function WidgetBody({
   widget,
   context,
 }: {
-  readonly widget: ScreenWidgetView;
+  readonly widget: ScreenWidget;
   readonly context: WidgetContext;
 }) {
-  if (widget.source === "host" && widget.registryId === "desk.apps") {
-    return (
-      <div className="widget-body apps-widget">
-        <Library
-          state={context.state}
-          query={context.query}
-          onQuery={context.onQuery}
-          actions={context.actions}
-          focusSignal={context.searchFocus}
-        />
-      </div>
-    );
-  }
   if (widget.source === "host") {
+    const hostWidget = context.renderHostWidget(widget);
+    if (hostWidget !== null && hostWidget !== undefined) {
+      return <div className="widget-body apps-widget">{hostWidget}</div>;
+    }
     return (
       <div className="widget-body">
         {widget.note !== null ? <p className="widget-note">{widget.note}</p> : null}
@@ -210,7 +229,7 @@ export function WidgetTile({
   embedded = false,
   rowWeight,
 }: {
-  readonly widget: ScreenWidgetView;
+  readonly widget: ScreenWidget;
   readonly index: number;
   readonly total: number;
   readonly context: WidgetContext;
@@ -258,20 +277,18 @@ export function WidgetTile({
         if (embedded) return;
         if (event.key === "ArrowUp") {
           event.preventDefault();
-          context.actions.runAction(context.actions.api.moveWidget(widget.registryId, "earlier"));
+          context.actions.moveWidget(widget.registryId, "earlier");
         } else if (event.key === "ArrowDown") {
           event.preventDefault();
-          context.actions.runAction(context.actions.api.moveWidget(widget.registryId, "later"));
+          context.actions.moveWidget(widget.registryId, "later");
         } else if (event.key === "ArrowLeft") {
           event.preventDefault();
           const current = SIZES.indexOf(widget.size as (typeof SIZES)[number]);
           const previous = SIZES[(current - 1 + SIZES.length) % SIZES.length] ?? "1x1";
-          context.actions.runAction(context.actions.api.resizeWidget(widget.registryId, previous));
+          context.actions.resizeWidget(widget.registryId, previous);
         } else if (event.key === "ArrowRight") {
           event.preventDefault();
-          context.actions.runAction(
-            context.actions.api.resizeWidget(widget.registryId, nextSize(widget.size)),
-          );
+          context.actions.resizeWidget(widget.registryId, nextSize(widget.size));
         }
       }}
     >
@@ -308,29 +325,19 @@ export function WidgetTile({
                 <ActionButton
                   label="Move earlier"
                   disabled={index === 0}
-                  onClick={() =>
-                    context.actions.runAction(
-                      context.actions.api.moveWidget(widget.registryId, "earlier"),
-                    )
-                  }
+                  onClick={() => context.actions.moveWidget(widget.registryId, "earlier")}
                 />
                 <ActionButton
                   label="Move later"
                   disabled={index === total - 1}
-                  onClick={() =>
-                    context.actions.runAction(
-                      context.actions.api.moveWidget(widget.registryId, "later"),
-                    )
-                  }
+                  onClick={() => context.actions.moveWidget(widget.registryId, "later")}
                 />
                 <select
                   className="widget-size-select"
                   aria-label={`Size for ${widget.title}`}
                   value={widget.size}
                   onChange={(event) =>
-                    context.actions.runAction(
-                      context.actions.api.resizeWidget(widget.registryId, event.target.value),
-                    )
+                    context.actions.resizeWidget(widget.registryId, event.target.value)
                   }
                 >
                   {SIZES.map((optionSize) => (
@@ -370,13 +377,7 @@ export function WidgetTile({
  * The children are ordinary widget tiles in document order, so keyboard and screen
  * reader order are the visual order and no child traps focus.
  */
-function RowTile({
-  row,
-  context,
-}: {
-  readonly row: ScreenRowView;
-  readonly context: WidgetContext;
-}) {
+function RowTile({ row, context }: { readonly row: ScreenRow; readonly context: WidgetContext }) {
   return (
     // biome-ignore lint/a11y/useSemanticElements: the row is a Screen section, as the vanilla page drew it; a fieldset would restyle it.
     <section
@@ -405,13 +406,12 @@ function RowTile({
 }
 
 function HomeEmpty({
-  state,
+  packs,
   actions,
 }: {
-  readonly state: ShellState;
-  readonly actions: ChromeActions;
+  readonly packs: readonly ScreenPack[];
+  readonly actions: ScreensActions;
 }) {
-  const packs = state.packs ?? [];
   const first = packs.find((pack) => pack.id === "canvas") ?? packs[0] ?? null;
   return (
     <section className="home-empty" aria-label="Empty Home">
@@ -428,22 +428,22 @@ function HomeEmpty({
             <ActionButton
               label="Install from a file…"
               className="action-primary"
-              onClick={() => actions.run(actions.api.installPack())}
+              onClick={() => actions.installPack()}
             />
-            <ActionButton label="Choose an app" onClick={() => actions.run(actions.api.newTab())} />
+            <ActionButton label="Choose an app" onClick={() => actions.newTab()} />
           </>
         ) : (
           <>
             <ActionButton
               label={`Open ${first.name}`}
               className="action-primary"
-              onClick={() => actions.run(actions.api.openPack(first.id))}
+              onClick={() => actions.openPack(first.id)}
             />
             <ActionButton
               label="Create a document"
-              onClick={() => actions.run(actions.api.newDocument(first.id))}
+              onClick={() => actions.newDocument(first.id)}
             />
-            <ActionButton label="Choose an app" onClick={() => actions.run(actions.api.newTab())} />
+            <ActionButton label="Choose an app" onClick={() => actions.newTab()} />
           </>
         )}
       </div>
@@ -457,10 +457,10 @@ function ScreenRow({
   last,
   actions,
 }: {
-  readonly screen: ScreenSummaryView;
-  readonly screens: readonly ScreenSummaryView[];
+  readonly screen: ScreenSummary;
+  readonly screens: readonly ScreenSummary[];
   readonly last: boolean;
-  readonly actions: ChromeActions;
+  readonly actions: ScreensActions;
 }) {
   const [name, setName] = useState(screen.name);
   const replacement = useRef<HTMLSelectElement | null>(null);
@@ -485,23 +485,23 @@ function ScreenRow({
           label="Open"
           ariaLabel={`Open ${screen.name}`}
           disabled={screen.open}
-          onClick={() => actions.run(actions.api.openScreen(screen.id))}
+          onClick={() => actions.openScreen(screen.id)}
         />
         <ActionButton
           label="Set Home"
-          ariaLabel={`Make ${screen.name} the Home Screen`}
+          ariaLabel={`Set Home: ${screen.name}`}
           disabled={screen.home}
-          onClick={() => actions.runAction(actions.api.setHomeScreen(screen.id))}
+          onClick={() => actions.setHomeScreen(screen.id)}
         />
         <ActionButton
           label="Duplicate"
           ariaLabel={`Duplicate ${screen.name}`}
-          onClick={() => actions.runAction(actions.api.duplicateScreen(screen.id))}
+          onClick={() => actions.duplicateScreen(screen.id)}
         />
         <ActionButton
           label="Export"
           ariaLabel={`Export ${screen.name} as a .screen file`}
-          onClick={() => actions.runAction(actions.api.exportScreen(screen.id))}
+          onClick={() => actions.exportScreen(screen.id)}
         />
         <ActionButton
           label="Delete"
@@ -512,7 +512,7 @@ function ScreenRow({
               ? `Delete ${screen.name} (the last Screen cannot be deleted)`
               : `Delete ${screen.name}`
           }
-          onClick={() => actions.runAction(actions.api.deleteScreen(screen.id, null))}
+          onClick={() => actions.deleteScreen(screen.id, null)}
         />
       </div>
 
@@ -527,7 +527,7 @@ function ScreenRow({
         <ActionButton
           label="Rename"
           ariaLabel={`Rename ${screen.name}`}
-          onClick={() => actions.runAction(actions.api.renameScreen(screen.id, name))}
+          onClick={() => actions.renameScreen(screen.id, name)}
         />
       </div>
 
@@ -552,11 +552,7 @@ function ScreenRow({
           <ActionButton
             label="Delete Home and use the chosen Screen"
             className="action-danger"
-            onClick={() =>
-              actions.runAction(
-                actions.api.deleteScreen(screen.id, replacement.current?.value ?? null),
-              )
-            }
+            onClick={() => actions.deleteScreen(screen.id, replacement.current?.value ?? null)}
           />
         </div>
       ) : null}
@@ -565,7 +561,8 @@ function ScreenRow({
 }
 
 export function ScreensPanel({
-  state,
+  screens,
+  screenManagerNote,
   managing,
   newName,
   setName,
@@ -573,15 +570,15 @@ export function ScreensPanel({
   actions,
   create,
 }: {
-  readonly state: ShellState;
+  readonly screens: readonly ScreenSummary[];
+  readonly screenManagerNote: string | null;
   readonly managing: boolean;
   readonly newName: string;
   readonly setName: (name: string) => void;
   readonly newNameInput: { readonly current: HTMLInputElement | null };
-  readonly actions: ChromeActions;
+  readonly actions: ScreensActions;
   readonly create: () => void;
 }) {
-  const screens = state.screenList;
   const last = screens.length <= 1;
 
   return (
@@ -591,9 +588,9 @@ export function ScreensPanel({
         className="screens-note"
         role="status"
         aria-live="polite"
-        hidden={state.screenManagerNote === null}
+        hidden={screenManagerNote === null}
       >
-        {state.screenManagerNote ?? ""}
+        {screenManagerNote ?? ""}
       </p>
       <ul id="screens-list" className="screens-list">
         {screens.map((screen) => (
@@ -630,7 +627,7 @@ export function ScreensPanel({
           id="import-screen"
           className="action"
           type="button"
-          onClick={() => actions.runAction(actions.api.importScreen())}
+          onClick={() => actions.importScreen()}
         >
           Import .screen…
         </button>
@@ -639,40 +636,48 @@ export function ScreensPanel({
   );
 }
 
-/** What the shell paints: the host snapshot and the one shared pack search word. */
-export interface ScreenSurfaceView {
-  readonly state: ShellState;
-  readonly query: string;
-  /** Increments when the person asks for the pack search, so it takes focus once. */
-  readonly searchFocus: number;
+/** What the host paints: the tab set, the Screens and the one shared notice. */
+export interface ScreensSurfaceView {
+  readonly tabs: readonly ChromeTab[];
+  readonly activeTabId: string | null;
+  readonly surface: ChromeSurface;
+  /** The first-run wizard replaces the whole chrome; a Screen waits behind it. */
+  readonly firstRun: boolean;
+  readonly screens: readonly ScreenDetail[];
+  /** Every Screen on this device, for the manager. */
+  readonly screenList: readonly ScreenSummary[];
+  readonly homeScreenId: string;
+  /** A manager refusal or note, such as deleting the last Screen. */
+  readonly screenManagerNote: string | null;
+  readonly notice: string | null;
+  readonly reminderStatus: string | null;
+  readonly packs: readonly ScreenPack[];
   /** Increments when the picker's New screen asks for the Screens manager. */
   readonly compose: number;
 }
 
-export interface ScreenSurfaceProps {
-  readonly view: ScreenSurfaceView;
-  readonly actions: ChromeActions;
-  readonly onQuery: (query: string) => void;
+export interface ScreensSurfaceProps {
+  readonly view: ScreensSurfaceView;
+  readonly actions: ScreensActions;
+  /** Draw the widget bodies the host owns; return null/undefined for one it does not. */
+  readonly renderHostWidget: (widget: ScreenWidget) => ReactNode;
 }
 
 /**
  * The Screen composition: the header, the Screens manager, the edit surface and the
  * widget grid.
  *
- * It draws the host's snapshot and calls host actions. Home is a role, not a file name;
- * the host owns the Screen set, the placements and every registry id. Nothing here reads
- * a document or keeps one.
+ * It draws the host's snapshot and calls a callback. Home is a role, not a file name; the
+ * host owns the Screen set, the placements and every registry id. Nothing here reads a
+ * document or keeps one.
  */
-export function ScreenSurface({ view, actions, onQuery }: ScreenSurfaceProps) {
-  const { state } = view;
-  const active = state.tabs.find((tab) => tab.id === state.activeTabId);
+export function ScreensSurface({ view, actions, renderHostWidget }: ScreensSurfaceProps) {
+  const { tabs, activeTabId, surface, firstRun } = view;
+  const active = tabs.find((tab) => tab.id === activeTabId);
   const screenTab = active !== undefined && active.kind === "screen" ? active : null;
-  const screen: ScreenView | undefined =
-    screenTab === null
-      ? undefined
-      : state.screens.find((candidate) => candidate.id === screenTab.screenId);
-  // The first-run wizard replaces the whole chrome; a Screen waits behind it.
-  const visible = state.surface === "screen" && screenTab !== null && state.firstRun !== true;
+  const screen: ScreenDetail | undefined =
+    screenTab === null ? undefined : view.screens.find((candidate) => candidate.id === screenTab.screenId);
+  const visible = surface === "screen" && screenTab !== null && firstRun !== true;
   const available = screen?.available === true;
   const canEdit = visible && available;
 
@@ -721,7 +726,7 @@ export function ScreenSurface({ view, actions, onQuery }: ScreenSurfaceProps) {
     if (removeTimer.current !== null) window.clearTimeout(removeTimer.current);
     if (pendingRemove === registryId) {
       setPendingRemove(null);
-      actions.runAction(actions.api.removeWidget(registryId));
+      actions.removeWidget(registryId);
       return;
     }
     setPendingRemove(registryId);
@@ -731,12 +736,12 @@ export function ScreenSurface({ view, actions, onQuery }: ScreenSurfaceProps) {
   const beginDrag = (
     event: ReactPointerEvent<HTMLElement>,
     tile: HTMLElement,
-    widget: ScreenWidgetView,
+    widget: ScreenWidget,
   ): void => {
     if (!editing || event.button !== 0) return;
-    const surface = grid.current;
-    if (surface === null || screen?.narrow === true) return;
-    const rect = surface.getBoundingClientRect();
+    const surfaceElement = grid.current;
+    if (surfaceElement === null || screen?.narrow === true) return;
+    const rect = surfaceElement.getBoundingClientRect();
     if (rect.width === 0) return;
     const cellW = rect.width / 4;
     const cellH = tile.offsetHeight + 14;
@@ -745,7 +750,7 @@ export function ScreenSurface({ view, actions, onQuery }: ScreenSurfaceProps) {
     const marker = document.createElement("div");
     marker.className = "drop-marker";
     marker.setAttribute("aria-hidden", "true");
-    surface.append(marker);
+    surfaceElement.append(marker);
     tile.classList.add("dragging");
     let target = { x: widget.x ?? 0, y: widget.y ?? 0 };
     let done = false;
@@ -766,7 +771,7 @@ export function ScreenSurface({ view, actions, onQuery }: ScreenSurfaceProps) {
       marker.remove();
       tile.classList.remove("dragging");
       if (target.x !== (widget.x ?? 0) || target.y !== (widget.y ?? 0)) {
-        actions.runAction(actions.api.placeWidget(widget.registryId, target.x, target.y));
+        actions.placeWidget(widget.registryId, target.x, target.y);
       }
     };
 
@@ -780,12 +785,12 @@ export function ScreenSurface({ view, actions, onQuery }: ScreenSurfaceProps) {
   const beginResize = (
     event: ReactPointerEvent<HTMLElement>,
     tile: HTMLElement,
-    widget: ScreenWidgetView,
+    widget: ScreenWidget,
   ): void => {
     if (!editing || event.button !== 0) return;
-    const surface = grid.current;
-    if (surface === null || screen?.narrow === true) return;
-    const rect = surface.getBoundingClientRect();
+    const surfaceElement = grid.current;
+    if (surfaceElement === null || screen?.narrow === true) return;
+    const rect = surfaceElement.getBoundingClientRect();
     if (rect.width === 0) return;
     const cellW = rect.width / 4;
     const cellH = tile.offsetHeight + 14;
@@ -794,7 +799,7 @@ export function ScreenSurface({ view, actions, onQuery }: ScreenSurfaceProps) {
     const marker = document.createElement("div");
     marker.className = "drop-marker";
     marker.setAttribute("aria-hidden", "true");
-    surface.append(marker);
+    surfaceElement.append(marker);
     tile.classList.add("dragging");
     let target = widget.size;
     let done = false;
@@ -818,7 +823,7 @@ export function ScreenSurface({ view, actions, onQuery }: ScreenSurfaceProps) {
       marker.remove();
       tile.classList.remove("dragging");
       if (target !== widget.size) {
-        actions.runAction(actions.api.resizeWidget(widget.registryId, target));
+        actions.resizeWidget(widget.registryId, target);
       }
     };
 
@@ -830,14 +835,11 @@ export function ScreenSurface({ view, actions, onQuery }: ScreenSurfaceProps) {
   };
 
   const context: WidgetContext = {
-    state,
-    query: view.query,
-    onQuery,
-    actions,
     editing,
     narrow: screen?.narrow === true,
-    searchFocus: view.searchFocus,
     pendingRemove,
+    renderHostWidget,
+    actions,
     requestRemove,
     beginDrag,
     beginResize,
@@ -845,13 +847,14 @@ export function ScreenSurface({ view, actions, onQuery }: ScreenSurfaceProps) {
 
   const placed = new Set((screen?.widgets ?? []).flatMap(entryRegistryIds));
   const choices = (screen?.choices ?? []).filter(
-    (candidate) => !placed.has(candidate.registryId) && matchesWidgetQuery(candidate, widgetQuery),
+    (candidate: ScreenChoice) =>
+      !placed.has(candidate.registryId) && matchesWidgetQuery(candidate, widgetQuery),
   );
 
   const createScreen = (): void => {
     const name = newScreenName.trim();
     if (name.length === 0) return;
-    actions.runAction(actions.api.createScreen(name));
+    actions.createScreen(name);
     setNewScreenName("");
   };
 
@@ -890,18 +893,11 @@ export function ScreenSurface({ view, actions, onQuery }: ScreenSurfaceProps) {
         </button>
       </header>
 
-      <p
-        id="notice"
-        className="notice"
-        role="status"
-        aria-live="polite"
-        hidden={state.notice === null}
-      >
-        {state.notice ?? ""}
-      </p>
+      <NoticeBar id="notice" message={view.notice} />
 
       <ScreensPanel
-        state={state}
+        screens={view.screenList}
+        screenManagerNote={view.screenManagerNote}
         managing={managingScreens && canEdit}
         newName={newScreenName}
         setName={setNewScreenName}
@@ -910,15 +906,7 @@ export function ScreenSurface({ view, actions, onQuery }: ScreenSurfaceProps) {
         create={createScreen}
       />
 
-      <p
-        id="reminder-status"
-        className="notice"
-        role="status"
-        aria-live="polite"
-        hidden={state.reminderStatus === null}
-      >
-        {state.reminderStatus ?? ""}
-      </p>
+      <NoticeBar id="reminder-status" message={view.reminderStatus} />
 
       <div id="edit-bar" className="edit-bar" hidden={!editing || !canEdit}>
         <div className="edit-add">
@@ -961,7 +949,7 @@ export function ScreenSurface({ view, actions, onQuery }: ScreenSurfaceProps) {
             onClick={() => {
               const registryId = choice.current?.value ?? "";
               if (registryId.length === 0) return;
-              actions.runAction(actions.api.addWidget(registryId));
+              actions.addWidget(registryId);
             }}
           >
             Add
@@ -981,8 +969,8 @@ export function ScreenSurface({ view, actions, onQuery }: ScreenSurfaceProps) {
         {screen === undefined || !screen.available ? (
           <p className="empty">{`${screenTab?.title ?? "This tab"} is not a screen this build has. The tab is kept so you can close it.`}</p>
         ) : screen.widgets.length === 0 ? (
-          screen.id === state.homeScreenId ? (
-            <HomeEmpty state={state} actions={actions} />
+          screen.id === view.homeScreenId ? (
+            <HomeEmpty packs={view.packs} actions={actions} />
           ) : (
             <p className="empty">This Screen has no widgets. Choose Edit to add one.</p>
           )
