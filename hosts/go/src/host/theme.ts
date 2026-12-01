@@ -4,8 +4,10 @@ import {
   applyTheme,
   colorSchemeFor,
   cssVariables,
+  DEFAULT_LEGIBILITY,
   DEFAULT_THEME_ID,
   defaultTheme,
+  type Legibility,
   PRESETS,
   presetById,
   type SuiteTheme,
@@ -26,6 +28,27 @@ import {
 export const DENSITIES: readonly ThemeDensity[] = ["compact", "cozy", "comfortable"];
 
 export const DEFAULT_DENSITY: ThemeDensity = "comfortable";
+
+/**
+ * The CSS-pixel window a tablet occupies.
+ *
+ * The legibility axis is a size answer, so it is tied to the window that needs it: a
+ * phone at 400px and a desktop at 1440px keep the values that shipped, and the field
+ * between them raises type and control sizes. The boundary is the shared preset's, so
+ * the Storybook tablet viewport and this host agree.
+ */
+export const TABLET_MIN_WIDTH = 834;
+export const TABLET_MAX_WIDTH = 1199;
+
+/** The legibility layer one window asks for. */
+export function legibilityForWidth(width: number): Legibility {
+  return width >= TABLET_MIN_WIDTH && width <= TABLET_MAX_WIDTH ? "tablet" : DEFAULT_LEGIBILITY;
+}
+
+/** The legibility layer this window asks for right now. */
+export function currentLegibility(): Legibility {
+  return typeof window === "undefined" ? DEFAULT_LEGIBILITY : legibilityForWidth(window.innerWidth);
+}
 
 const DENSITY_KEY = "suite-go:shell:density";
 
@@ -147,7 +170,7 @@ export function paintTheme(choice: GoThemeChoice = readThemeChoice()): ThemeToke
   const { preset, mode } = resolvePreset(choice);
   applyTheme(preset, mode, document.documentElement);
   document.documentElement.classList.toggle("dark", mode === "dark");
-  applyDensity(readDensity());
+  applyDensity(readDensity(), currentLegibility());
   announceTheme();
   return tokensFor(choice, preferredMode() === "dark", readDensity());
 }
@@ -175,13 +198,36 @@ export function readDensity(): ThemeDensity {
   return DENSITIES.includes(stored as ThemeDensity) ? (stored as ThemeDensity) : DEFAULT_DENSITY;
 }
 
-export function applyDensity(density: ThemeDensity): void {
+export function applyDensity(
+  density: ThemeDensity,
+  legibility: Legibility = currentLegibility(),
+): void {
   if (typeof document !== "undefined") {
     document.documentElement.dataset.density = density;
-    applyScale(density, document.documentElement);
+    // One call publishes the density layer, then the additive legibility layer, and
+    // sets `data-legibility` on the root so a stylesheet or a pack can read the choice.
+    applyScale(density, document.documentElement, legibility);
   }
   storage()?.setItem(DENSITY_KEY, density);
   announceTheme();
+}
+
+/**
+ * Repaint the scale when the window crosses into or out of the tablet range.
+ *
+ * The listener is a media query rather than a resize handler on purpose: it fires once
+ * per crossing, not on every pixel of a drag, and the answer is a name, not a width.
+ */
+export function watchLegibility(onChange: (legibility: Legibility) => void): () => void {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+    return () => undefined;
+  }
+  const query = window.matchMedia(
+    `(min-width: ${TABLET_MIN_WIDTH}px) and (max-width: ${TABLET_MAX_WIDTH}px)`,
+  );
+  const listener = () => onChange(legibilityForWidth(window.innerWidth));
+  query.addEventListener("change", listener);
+  return () => query.removeEventListener("change", listener);
 }
 
 /** Tell an open pack iframe to copy the painted tokens again. */

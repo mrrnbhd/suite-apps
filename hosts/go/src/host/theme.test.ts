@@ -3,9 +3,12 @@ import {
   DEFAULT_GO_THEME_CHOICE,
   isGoThemeChoice,
   isThemeSource,
+  legibilityForWidth,
   presetFor,
   readThemeChoice,
   resolveMode,
+  TABLET_MAX_WIDTH,
+  TABLET_MIN_WIDTH,
   tokensFor,
 } from "./theme.js";
 
@@ -51,6 +54,18 @@ describe("the host profile's theme choice", () => {
     expect(presetFor("logseq")).toBe("warm");
     expect(presetFor("neon")).toBe("suite");
     expect(presetFor(null)).toBe("suite");
+  });
+});
+
+describe("legibility", () => {
+  it("is tablet only between the two boundaries, and default everywhere else", () => {
+    expect(legibilityForWidth(TABLET_MIN_WIDTH - 1)).toBe("default");
+    expect(legibilityForWidth(TABLET_MIN_WIDTH)).toBe("tablet");
+    expect(legibilityForWidth(1112)).toBe("tablet");
+    expect(legibilityForWidth(TABLET_MAX_WIDTH)).toBe("tablet");
+    expect(legibilityForWidth(TABLET_MAX_WIDTH + 1)).toBe("default");
+    expect(legibilityForWidth(320)).toBe("default");
+    expect(legibilityForWidth(1440)).toBe("default");
   });
 });
 
