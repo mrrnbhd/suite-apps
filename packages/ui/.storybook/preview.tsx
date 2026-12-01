@@ -18,6 +18,7 @@ import {
 } from "@suite/theme";
 import { useLayoutEffect } from "react";
 import chromeCss from "../src/chrome/chrome.css?raw";
+import { HOST_LABELS, HOSTS, isFramedHost, withHostFrame } from "./hostFrame.js";
 import "./storybook.css";
 
 /**
@@ -40,6 +41,9 @@ const withTokens: Decorator = (Story, context) => {
   const legibility: Legibility = LEGIBILITIES.includes(rawLegibility as Legibility)
     ? (rawLegibility as Legibility)
     : DEFAULT_LEGIBILITY;
+  // A host frame is a window, not a cell in a document: it owns the whole viewport, so the
+  // token layer must not add the workbench's page padding around it.
+  const framed = isFramedHost(context.globals.host);
 
   useLayoutEffect(() => {
     const root = document.documentElement;
@@ -51,7 +55,13 @@ const withTokens: Decorator = (Story, context) => {
   }, [preset, mode, density, legibility]);
 
   return (
-    <div className="min-h-screen bg-[var(--canvas)] p-8 text-[var(--ink)]">
+    <div
+      className={
+        framed
+          ? "h-dvh overflow-hidden bg-[var(--canvas)] text-[var(--ink)]"
+          : "min-h-screen bg-[var(--canvas)] p-8 text-[var(--ink)]"
+      }
+    >
       <Story />
     </div>
   );
@@ -80,14 +90,26 @@ const withHostChrome: Decorator = (Story, context) => {
 };
 
 const preview: Preview = {
-  decorators: [withTokens, withHostChrome],
+  // Order matters: the last project decorator is the outermost. The token layer wraps the host
+  // frame so the frame paints from the same :root the story does, and the chrome sheet wraps
+  // only the story, so a `Chrome/*` surface is painted by the package rather than a host.
+  decorators: [withHostFrame, withHostChrome, withTokens],
   initialGlobals: {
     theme: "suite",
     mode: "light",
     density: DEFAULT_DENSITY,
     legibility: DEFAULT_LEGIBILITY,
+    host: "bare",
   },
   globalTypes: {
+    host: {
+      description: "Host frame: the window chrome a story runs inside",
+      toolbar: {
+        icon: "browser",
+        items: HOSTS.map((value) => ({ value, title: HOST_LABELS[value] })),
+        dynamicTitle: true,
+      },
+    },
     theme: {
       description: "Theme preset",
       toolbar: {
