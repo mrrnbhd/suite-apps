@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from "react";
-import { createRoot } from "react-dom/client";
 import type { CatalogueEntry, PackConsentView, PackSummary, ShellState } from "../../../shared.js";
 import { highestCatalogueEntries, highestTrustedUpdate } from "../../catalogueReducer.js";
 import { colorFor } from "../state.js";
@@ -452,31 +451,4 @@ export function Library({ state, query, onQuery, actions, focusSignal }: Library
       </section>
     </>
   );
-}
-
-export interface LibraryHandle {
-  readonly container: HTMLElement;
-  update(props: LibraryProps): void;
-  unmount(): void;
-}
-
-/**
- * Mount the library once.
- *
- * A Screen rebuilds its widget tiles on every paint, so the caller can unmount the roots
- * whose container left the document; Settings keeps one root for its whole life.
- */
-export function mountLibrary(container: HTMLElement, props: LibraryProps): LibraryHandle {
-  container.classList.add("apps-widget");
-  const root = createRoot(container);
-  root.render(<Library {...props} />);
-  return {
-    container,
-    update(next) {
-      root.render(<Library {...next} />);
-    },
-    unmount() {
-      root.unmount();
-    },
-  };
 }

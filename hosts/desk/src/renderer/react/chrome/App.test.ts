@@ -1,0 +1,147 @@
+import { describe, expect, it } from "vitest";
+import type { CatalogueEntry, InstalledVersionView, ShellState } from "../../../shared.js";
+import { firstRunPacks, firstRunTheme } from "./App.js";
+
+const entry = (overrides: Partial<CatalogueEntry> = {}): CatalogueEntry => ({
+  id: "canvas",
+  name: "Canvas",
+  version: "1.0.0",
+  description: "Draw things.",
+  entry: "index.html",
+  trusted: true,
+  refusal: null,
+  publisher: { id: "suite", fingerprint: "aa:bb" },
+  capabilities: ["documents"],
+  platform: { state: "available", reason: null },
+  sizeBytes: 1024,
+  updateAvailable: false,
+  ...overrides,
+});
+
+function state(overrides: Partial<ShellState> = {}): ShellState {
+  return {
+    tabs: [],
+    activeTabId: null,
+    surface: "launcher",
+    firstRun: true,
+    screens: [],
+    screenList: [],
+    homeScreenId: "",
+    screenManagerNote: null,
+    packs: [],
+    catalogue: [],
+    catalogueSource: "",
+    installedVersions: [],
+    theme: {
+      preset: "suite",
+      mode: "dark",
+      source: "system",
+      density: "cozy",
+      values: {},
+      scale: {},
+    },
+    themeChoices: [],
+    notice: null,
+    reminderStatus: null,
+    relay: {
+      state: "off",
+      on: false,
+      address: null,
+      fingerprint: null,
+      code: null,
+      consoleUrl: null,
+      restartCount: 0,
+      lastError: null,
+    },
+    packMenu: null,
+    ...overrides,
+  } as ShellState;
+}
+
+const current = (id: string, version: string): InstalledVersionView => ({
+  id,
+  version,
+  current: true,
+});
+
+describe("the first-run wizard's catalogue", () => {
+  it("offers the highest version once per app id", () => {
+    const packs = firstRunPacks(
+      state({
+        catalogue: [
+          entry({ id: "planner", name: "Planner", version: "0.9.0", description: null }),
+          entry({ id: "planner", name: "Planner", version: "0.10.0", description: null }),
+          entry(),
+        ],
+      }),
+    );
+    expect(packs.map((pack) => [pack.id, pack.version])).toEqual([
+      ["planner", "0.10.0"],
+      ["canvas", "1.0.0"],
+    ]);
+  });
+
+  it("skips an untrusted entry and one with no publisher", () => {
+    const packs = firstRunPacks(
+      state({
+        catalogue: [
+          entry({ id: "canvas", trusted: false }),
+          entry({ id: "budget", version: "0.1.0", publisher: null }),
+        ],
+      }),
+    );
+    expect(packs).toEqual([]);
+  });
+
+  it("names the publisher and key, and defaults the capability list", () => {
+    const [pack] = firstRunPacks(state({ catalogue: [entry()] }));
+    expect(pack?.publisher).toBe("suite · key aa:bb");
+    expect(pack?.capabilities).toEqual(["documents"]);
+    expect(pack?.description).toBe("Draw things.");
+  });
+
+  it("calls an installed app installed, and a newer one an update", () => {
+    const packs = firstRunPacks(
+      state({
+        catalogue: [entry(), entry({ id: "planner", version: "2.0.0", description: null })],
+        installedVersions: [current("canvas", "1.0.0"), current("planner", "1.0.0")],
+      }),
+    );
+    const statuses = new Map(packs.map((pack) => [pack.id, pack.status]));
+    expect(statuses.get("canvas")).toBe("installed");
+    expect(statuses.get("planner")).toBe("update");
+    expect(packs[0]?.status).toBeDefined();
+  });
+
+  it("does not count an older installed version as current", () => {
+    const [pack] = firstRunPacks(
+      state({
+        catalogue: [entry()],
+        installedVersions: [{ id: "canvas", version: "1.0.0", current: false }],
+      }),
+    );
+    expect(pack?.status).toBe("available");
+  });
+});
+
+describe("the first-run wizard's theme", () => {
+  it("keeps follow-the-system as the choice", () => {
+    expect(firstRunTheme(state())).toEqual({ preset: "suite", mode: "system", density: "cozy" });
+  });
+
+  it("uses the fixed choice when the host is not following the system", () => {
+    const theme = firstRunTheme(
+      state({
+        theme: {
+          preset: "slate",
+          mode: "light",
+          source: "light",
+          density: "compact",
+          values: {},
+          scale: {},
+        },
+      }),
+    );
+    expect(theme).toEqual({ preset: "slate", mode: "light", density: "compact" });
+  });
+});

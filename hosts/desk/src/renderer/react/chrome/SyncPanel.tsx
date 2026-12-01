@@ -1,4 +1,3 @@
-import { createRoot } from "react-dom/client";
 import type { RelayLifecycle, RelayView } from "../../../shared.js";
 import type { ChromeActions } from "./bridge.js";
 
@@ -107,22 +106,4 @@ export function SyncPanel({ view, actions }: SyncPanelProps) {
       </div>
     </section>
   );
-}
-
-export interface SyncPanelHandle {
-  update(view: SyncPanelView): void;
-  unmount(): void;
-}
-
-/** Mount the panel once; the shell hands it the relay view on every paint. */
-export function mountSyncPanel(container: HTMLElement, actions: ChromeActions): SyncPanelHandle {
-  const root = createRoot(container);
-  return {
-    update(view) {
-      root.render(<SyncPanel view={view} actions={actions} />);
-    },
-    unmount() {
-      root.unmount();
-    },
-  };
 }

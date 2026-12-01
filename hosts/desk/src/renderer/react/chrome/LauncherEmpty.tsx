@@ -1,5 +1,3 @@
-import { createRoot } from "react-dom/client";
-
 export interface LauncherEmptyProps {
   readonly visible: boolean;
   /** The Suite mark's own way back to Home: focus the pack search once it paints. */
@@ -26,31 +24,4 @@ export function LauncherEmpty({ visible, onHome }: LauncherEmptyProps) {
       </button>
     </section>
   );
-}
-
-export interface LauncherEmptyHandle {
-  update(props: LauncherEmptyProps): void;
-  unmount(): void;
-}
-
-/** Mount the empty state once; the shell hands it the surface on every paint. */
-export function mountLauncherEmpty(
-  container: HTMLElement,
-  initial: LauncherEmptyProps,
-): LauncherEmptyHandle {
-  const root = createRoot(container);
-  let props = initial;
-  const render = (): void => {
-    root.render(<LauncherEmpty {...props} />);
-  };
-  render();
-  return {
-    update(next) {
-      props = next;
-      render();
-    },
-    unmount() {
-      root.unmount();
-    },
-  };
 }

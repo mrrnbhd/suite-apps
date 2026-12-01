@@ -5,9 +5,9 @@ import { createElement, type ReactNode } from "react";
 import type { RelayView, ShellTab } from "../../shared.js";
 
 /**
- * The island's view of the host state.
+ * The page's view of the host state.
  *
- * `shell.js` keeps the state and passes a snapshot on every paint; this module only
+ * `ChromeApp` keeps the state and passes a snapshot on every paint; this module only
  * maps it into the shared components' vocabulary. It is pure so the mapping can be
  * tested without a browser.
  */

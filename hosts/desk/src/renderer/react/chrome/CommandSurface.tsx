@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from "react";
-import { createRoot } from "react-dom/client";
 import type { CommandListing, ScopeView, SearchView } from "../../../commandBroker.js";
 import type { ShellState } from "../../../shared.js";
 import type { ChromeActions } from "./bridge.js";
@@ -60,6 +59,11 @@ function selectedCount(state: CommandSurfaceState): number {
   if (state.mode === "search") return visibleHits(state).length;
   if (state.mode === "command") return visibleCommands(state).length;
   return 0;
+}
+
+/** The row a press acts on: a shorter list clamps the highlight, as the vanilla page did. */
+function chosenIndex(state: CommandSurfaceState): number {
+  return Math.min(state.chosen, Math.max(0, selectedCount(state) - 1));
 }
 
 const PLACEHOLDERS: Readonly<Record<CommandMode, string>> = {
@@ -153,6 +157,7 @@ export function CommandSurfaceView({
   const scopes = commandScopeChoices(state);
   const commands = visibleCommands(state);
   const hits = visibleHits(state);
+  const chosen = chosenIndex(state);
   const note = state.message ?? state.listing.notice;
   const scopePanel = state.mode === "capture" && state.appId !== "*" && state.appId !== "";
 
@@ -289,7 +294,7 @@ export function CommandSurfaceView({
                   title={hit.title}
                   subtitle={hit.subtitle ?? ""}
                   source={hit.packName}
-                  selected={index === state.chosen}
+                  selected={index === chosen}
                   index={index}
                   onActivate={onActivate}
                 />
@@ -310,7 +315,7 @@ export function CommandSurfaceView({
                 title={command.title}
                 subtitle={command.subtitle ?? ""}
                 source={command.packName}
-                selected={index === state.chosen}
+                selected={index === chosen}
                 index={index}
                 onActivate={onActivate}
               />
@@ -504,7 +509,7 @@ export function CommandSurface({ state, open, actions, onClose }: CommandSurface
 
   const invokeSelected = async (index?: number): Promise<void> => {
     if (view.mode === "search") {
-      const hit = visibleHits(view)[index ?? view.chosen];
+      const hit = visibleHits(view)[index ?? chosenIndex(view)];
       if (hit === undefined) return;
       await runCommandAction(async () => {
         await actions.api.commandOpenLink(hit.open);
@@ -534,7 +539,7 @@ export function CommandSurface({ state, open, actions, onClose }: CommandSurface
       return;
     }
 
-    const command = visibleCommands(view)[index ?? view.chosen];
+    const command = visibleCommands(view)[index ?? chosenIndex(view)];
     if (command === undefined) return;
     const text = view.query.trim();
     const args = command.id === "planner.quick-task" && text.length > 0 ? { title: text } : {};
@@ -573,7 +578,7 @@ export function CommandSurface({ state, open, actions, onClose }: CommandSurface
       onArrow={(step) => {
         const count = selectedCount(view);
         if (count === 0) return;
-        patch({ chosen: (view.chosen + step + count) % count });
+        patch({ chosen: (chosenIndex(view) + step + count) % count });
       }}
       onActivate={(index) => {
         setView((current) => ({ ...current, chosen: index }));
@@ -593,31 +598,4 @@ export function CommandSurface({ state, open, actions, onClose }: CommandSurface
       }}
     />
   );
-}
-
-export interface CommandSurfaceHandle {
-  update(props: { readonly state: ShellState; readonly open: boolean }): void;
-  unmount(): void;
-}
-
-/** Mount the Command Surface once; the shell hands it the snapshot on every paint. */
-export function mountCommandSurface(
-  container: HTMLElement,
-  initial: CommandSurfaceProps,
-): CommandSurfaceHandle {
-  const root = createRoot(container);
-  let props = initial;
-  const render = (): void => {
-    root.render(<CommandSurface {...props} />);
-  };
-  render();
-  return {
-    update(next) {
-      props = { ...props, ...next };
-      render();
-    },
-    unmount() {
-      root.unmount();
-    },
-  };
 }

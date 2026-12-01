@@ -1,30 +1,19 @@
 import type { MenuSlotAction } from "@suite/contracts";
 import { AppMark, SyncPill } from "@suite/ui";
-import {
-  FirstRun,
-  type FirstRunInstall,
-  type FirstRunPack,
-  type FirstRunTheme,
-  HostTabBar,
-  NewTabPicker,
-  packMenuZones,
-} from "@suite/ui/chrome";
-import { useCallback, useEffect, useState } from "react";
-import { createRoot } from "react-dom/client";
-import type { PickerData } from "../../shared.js";
-import { type HostBarSnapshot, syncPresentation, toHostPack, toHostTabs } from "./state.js";
-import "./tab-bar.css";
+import { HostTabBar, NewTabPicker, packMenuZones } from "@suite/ui/chrome";
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { PickerData } from "../../../shared.js";
+import { type HostBarSnapshot, syncPresentation, toHostPack, toHostTabs } from "../state.js";
+import "../chrome.css";
 
-export * from "./chrome/index.js";
-export { colorFor } from "./state.js";
+export { colorFor } from "../state.js";
 
 /**
- * The tab strip as a React island inside the legacy chrome.
+ * The host tab strip.
  *
- * `shell.js` still draws the Screens, the catalogue and the command surface. This
- * module owns only the bar: it mounts once, receives a snapshot on every host paint
- * and calls back into the shell. The host state never moves into React, so removing
- * the island later is a smaller change than porting everything at once.
+ * It owns only the picker's open state and the picker data it loaded. The host's tabs,
+ * relay and pack material arrive as a snapshot; every press is a callback into the page,
+ * which keeps the state and calls the bridge.
  */
 export interface PickerBridge {
   readonly load: () => Promise<PickerData>;
@@ -52,30 +41,24 @@ export interface TabBarActions {
   readonly packMenuAction: (action: MenuSlotAction) => void;
 }
 
-export interface TabBarHandle {
-  update(snapshot: HostBarSnapshot): void;
-  showPicker(): void;
-  unmount(): void;
-}
-
 const SEARCH_PLACEHOLDER = "Search or run a command";
 const SEARCH_SHORTCUT =
   typeof navigator !== "undefined" && /Mac|iPhone|iPad|iPod/u.test(navigator.platform)
     ? "Cmd K"
     : "Ctrl K";
 
-function TabBar({
-  snapshot,
-  actions,
-  bindPicker,
-}: {
+export interface TabBarProps {
   readonly snapshot: HostBarSnapshot;
   readonly actions: TabBarActions;
-  readonly bindPicker: (open: () => void) => void;
-}) {
+  /** Increments when main asks for the picker; the bar opens it once. */
+  readonly openPicker?: number;
+}
+
+export function TabBar({ snapshot, actions, openPicker }: TabBarProps) {
   const sync = syncPresentation(snapshot.relay);
   const [pickOpen, setPickOpen] = useState(false);
   const [picker, setPicker] = useState<PickerData | null>(null);
+  const lastOpen = useRef(0);
 
   // The active pack's zones. A pack that published nothing, or a Screen tab, leaves the
   // bar with only the host's own material: `toHostPack` returns undefined and the bar is
@@ -83,7 +66,7 @@ function TabBar({
   // document name still gets a row.
   const pack = toHostPack(packMenuZones(snapshot.packMenu, actions.packMenuAction));
 
-  const openPicker = useCallback(async () => {
+  const openPickerView = useCallback(async () => {
     setPickOpen(true);
     try {
       setPicker(await actions.picker.load());
@@ -94,21 +77,21 @@ function TabBar({
   }, [actions]);
 
   useEffect(() => {
-    bindPicker(() => {
-      void openPicker();
-    });
-  }, [bindPicker, openPicker]);
+    if (openPicker === undefined || openPicker === 0 || openPicker === lastOpen.current) return;
+    lastOpen.current = openPicker;
+    void openPickerView();
+  }, [openPicker, openPickerView]);
 
-  const packs = (picker?.packs ?? []).map((pack) => ({
-    id: pack.id,
-    name: pack.name,
-    unavailable: pack.unavailable,
-    ...(pack.description === null ? {} : { description: pack.description }),
-    ...(pack.noun === null ? {} : { noun: pack.noun }),
-    ...(pack.documents === null
+  const packs = (picker?.packs ?? []).map((packView) => ({
+    id: packView.id,
+    name: packView.name,
+    unavailable: packView.unavailable,
+    ...(packView.description === null ? {} : { description: packView.description }),
+    ...(packView.noun === null ? {} : { noun: packView.noun }),
+    ...(packView.documents === null
       ? {}
       : {
-          documents: pack.documents.map((document) => ({
+          documents: packView.documents.map((document) => ({
             id: document.id,
             name: document.name,
             ...(document.openedAt === null ? {} : { openedAt: document.openedAt }),
@@ -203,57 +186,4 @@ function TabBar({
       />
     </>
   );
-}
-
-export function mountTabBar(container: HTMLElement, actions: TabBarActions): TabBarHandle {
-  const root = createRoot(container);
-  let open: (() => void) | null = null;
-  const bindPicker = (next: () => void): void => {
-    open = next;
-  };
-  return {
-    update(snapshot) {
-      root.render(<TabBar snapshot={snapshot} actions={actions} bindPicker={bindPicker} />);
-    },
-    showPicker() {
-      open?.();
-    },
-    unmount() {
-      root.unmount();
-    },
-  };
-}
-
-export interface FirstRunActions {
-  readonly packs: readonly FirstRunPack[];
-  readonly theme: FirstRunTheme;
-  readonly onThemeChange: (theme: FirstRunTheme) => void;
-  readonly onInstall: (id: string) => Promise<FirstRunInstall>;
-  readonly onComplete: () => void;
-}
-
-export interface FirstRunHandle {
-  update(packs: readonly FirstRunPack[], theme: FirstRunTheme): void;
-  unmount(): void;
-}
-
-/** Mount the first-run wizard once; the shell hands it the catalogue and the theme on paint. */
-export function mountFirstRun(container: HTMLElement, actions: FirstRunActions): FirstRunHandle {
-  const root = createRoot(container);
-  return {
-    update(packs, theme) {
-      root.render(
-        <FirstRun
-          packs={packs}
-          theme={theme}
-          onThemeChange={actions.onThemeChange}
-          onInstall={actions.onInstall}
-          onComplete={actions.onComplete}
-        />,
-      );
-    },
-    unmount() {
-      root.unmount();
-    },
-  };
 }

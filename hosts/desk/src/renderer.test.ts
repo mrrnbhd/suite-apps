@@ -5,34 +5,32 @@ import { describe, expect, it } from "vitest";
 import { highestCatalogueEntries, highestTrustedUpdate } from "./renderer/catalogueReducer.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const shell = readFileSync(join(here, "renderer", "shell.js"), "utf8");
-const shellCss = readFileSync(join(here, "renderer", "shell.css"), "utf8");
-const islandCss = readFileSync(join(here, "renderer", "react", "tab-bar.css"), "utf8");
-const commandSource = readFileSync(
-  join(here, "renderer", "react", "chrome", "CommandSurface.tsx"),
-  "utf8",
-);
-const screenSource = readFileSync(
-  join(here, "renderer", "react", "chrome", "ScreenSurface.tsx"),
-  "utf8",
-);
+const chromeDir = join(here, "renderer", "react", "chrome");
+const read = (path: string): string => readFileSync(path, "utf8");
+const appSource = read(join(chromeDir, "App.tsx"));
+const screenSource = read(join(chromeDir, "ScreenSurface.tsx"));
+const commandSource = read(join(chromeDir, "CommandSurface.tsx"));
+const settingsSource = read(join(chromeDir, "SettingsSurface.tsx"));
+const librarySource = read(join(chromeDir, "Library.tsx"));
+const pageSource = read(join(here, "renderer", "react", "chrome.tsx"));
+const pageHtml = read(join(here, "renderer", "index.html"));
+const shellCss = read(join(here, "renderer", "shell.css"));
+const islandCss = read(join(here, "renderer", "react", "chrome.css"));
 
 /**
- * The chrome page cannot run in a Node test, so these checks read it.
+ * The page is one React tree, and these checks are about its wiring.
  *
- * They are about wiring, not behaviour: the composition's host widget must still be
- * the installed-pack grid with its catalogue and Add pack actions, and the page must
- * stay a read-only view rather than a second copy of the document.
+ * They read the sources because the page cannot run in a Node test: every surface's
+ * markup is proved by its own render test, and these assert that the composition is
+ * wired to the host's actions and stays a read-only view of the pushed state.
  */
 describe("the Home composition", () => {
   it("hands the desk.apps widget body to the pack library", () => {
-    // The library is a React surface now; the tile still routes desk.apps to it rather
-    // than drawing a second pack grid of its own.
+    // The library is one component now; the tile still routes desk.apps to it rather than
+    // drawing a second pack grid of its own.
     expect(screenSource).toContain('widget.registryId === "desk.apps"');
     expect(screenSource).toContain("<Library");
-    expect(shell).not.toContain("function renderAppsWidget");
-    expect(shell).not.toContain("function installedCard");
-    expect(shell).not.toContain("function catalogueCard");
+    expect(appSource).not.toContain("function renderAppsWidget");
   });
 
   it("reduces catalogue entries by id to the highest version and skips installed ids", () => {
@@ -82,7 +80,7 @@ describe("the Home composition", () => {
   });
 
   it("draws the Screens manager and calls the host actions it names", () => {
-    expect(shell).toContain("mountScreen(elements.screenRoot");
+    expect(appSource).toContain("<ScreenSurface");
     expect(screenSource).toContain("function ScreensPanel");
     for (const action of [
       "createScreen",
@@ -99,11 +97,12 @@ describe("the Home composition", () => {
     expect(screenSource).not.toContain("screens.json");
   });
 
-  it("hands the Settings dialog to the mounted React surface", () => {
-    expect(shell).toContain("mountSettings(elements.settingsRoot");
-    expect(shell).toContain("updateSettings()");
-    expect(shell).not.toContain("function renderSettings");
-    expect(shell).not.toContain("localStorage");
+  it("draws Settings over the same catalogue and calls the host's theme and Home actions", () => {
+    expect(appSource).toContain("<SettingsSurface");
+    expect(settingsSource).toContain("api.setTheme");
+    expect(settingsSource).toContain("api.setHomeScreen");
+    expect(settingsSource).toContain("<Library");
+    expect(screenSource).not.toContain("localStorage");
   });
 
   it("draws a row in document order and gives its children a removal control", () => {
@@ -130,7 +129,7 @@ describe("the Home composition", () => {
   });
 
   it("draws the Command Surface and calls the host actions it names", () => {
-    expect(shell).toContain("mountCommandSurface(elements.commandRoot");
+    expect(appSource).toContain("<CommandSurface");
     expect(commandSource).toContain("function CommandSurfaceView");
     expect(commandSource).toContain("const invokeSelected");
     expect(commandSource).not.toContain("command-recents.json");
@@ -149,7 +148,7 @@ describe("the Home composition", () => {
   });
 
   it("keeps document state out of the renderer", () => {
-    for (const source of [shell, screenSource]) {
+    for (const source of [appSource, screenSource, commandSource, settingsSource, librarySource]) {
       expect(source).not.toContain("localStorage");
       expect(source).not.toContain("sessionStorage");
       expect(source).not.toContain("indexedDB");
@@ -157,13 +156,24 @@ describe("the Home composition", () => {
   });
 });
 
-describe("the tab strip island", () => {
+describe("the page's shell", () => {
+  it("mounts the one React root from the page's own script", () => {
+    expect(pageHtml).toContain('<div id="root"></div>');
+    expect(pageHtml).toContain('src="chrome.js"');
+    expect(pageHtml).toContain('href="chrome.css"');
+    expect(pageHtml).toContain('href="shell.css"');
+    expect(pageHtml).not.toContain("shell.js");
+    expect(shellCss).toContain("#root {");
+    expect(pageSource).toContain("createRoot(container)");
+    expect(pageSource).toContain("suiteShell");
+  });
+
   it("resets the browser's control defaults below the utilities", () => {
-    // The island deliberately skips Tailwind's preflight, which is unlayered here and would
-    // also reset the legacy chrome. Without this reset a tab button draws with the UA bevel
-    // (`border: 2px outset`) and the brand lockup is underlined, which is how the bar looked
-    // outside Storybook. Notes the layer order too: `base` must sit under `utilities` so a
-    // component's own `border`/`bg-*`/`px-*` still win.
+    // The page's Tailwind sheet deliberately skips preflight, which is unlayered here and
+    // would reset the page's own styles. Without this reset a tab button draws with the UA
+    // bevel (`border: 2px outset`) and the brand lockup is underlined, which is how the bar
+    // looked outside Storybook. Notes the layer order too: `base` must sit under
+    // `utilities` so a component's own `border`/`bg-*`/`px-*` still win.
     expect(islandCss).toContain("@layer theme, base, components, legacy, utilities;");
     expect(islandCss).not.toContain('@import "tailwindcss/preflight.css"');
 
@@ -176,12 +186,19 @@ describe("the tab strip island", () => {
 
 describe("the chrome's keyboard", () => {
   it("opens a new Home tab on Mod+T, which used to throw", () => {
-    // `openHome` is the `#open-home` element, not a function, so the shortcut raised
-    // `ReferenceError: openHome is not defined` and did nothing. It has to call the
-    // handler the launcher button uses.
-    const handler = shell.slice(shell.indexOf('event.key.toLowerCase() === "t"'));
+    // `openHome` was the `#open-home` element, not a function, so the shortcut raised
+    // `ReferenceError: openHome is not defined`. It has to call the handler the launcher
+    // button uses.
+    const handler = appSource.slice(appSource.indexOf('event.key.toLowerCase() === "t"'));
     expect(handler.slice(0, 220)).toContain("openHomeTab()");
     expect(handler.slice(0, 220)).not.toMatch(/openHome\(\)/);
+  });
+
+  it("keeps Mod+K on the Command Surface and Escape on the top surface", () => {
+    expect(appSource).toContain('event.key.toLowerCase() === "k"');
+    expect(appSource).toContain("setCommandOpen((open) => !open)");
+    expect(appSource).toContain('event.key === "Escape" && settingsOpen');
+    expect(appSource).toContain('event.key === "Escape" && commandOpen');
   });
 
   it("keeps a tile across a rebuild so a run of keys stays on it", () => {
@@ -190,7 +207,6 @@ describe("the chrome's keyboard", () => {
     // node and a run of ↑ ↑ → Delete works without reaching for the mouse.
     expect(screenSource).toContain("key={entry.registryId}");
     expect(screenSource).toContain("event.target !== event.currentTarget");
-    expect(shell).not.toContain("focusedRegistryId");
   });
 });
 
@@ -198,20 +214,12 @@ describe("the chrome's height", () => {
   it("reports the measured bar height instead of assuming 44px", () => {
     // The bar is one row on a Screen and two when a pack published material, and both
     // rows follow density, so the main process has to be told what the bar really is.
-    const report = shell.slice(
-      shell.indexOf("function reportChromeHeight"),
-      shell.indexOf("function updateHostBar"),
-    );
-    expect(report).toContain("getBoundingClientRect().height");
-    expect(report).toContain("api.chromeHeight(height)");
-    expect(shell).toContain("new ResizeObserver(reportChromeHeight)");
+    expect(appSource).toContain("getBoundingClientRect().height");
+    expect(appSource).toContain("api.chromeHeight(height)");
+    expect(appSource).toContain("new ResizeObserver(report)");
   });
 
   it("does not send the same height twice", () => {
-    const report = shell.slice(
-      shell.indexOf("function reportChromeHeight"),
-      shell.indexOf("function updateHostBar"),
-    );
-    expect(report).toContain("height === reportedChromeHeight");
+    expect(appSource).toContain("height === reportedHeight.current");
   });
 });

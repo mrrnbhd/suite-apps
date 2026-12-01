@@ -5,7 +5,6 @@ import {
   useRef,
   useState,
 } from "react";
-import { createRoot } from "react-dom/client";
 import type {
   ScreenEntryView,
   ScreenRowView,
@@ -465,6 +464,11 @@ function ScreenRow({
 }) {
   const [name, setName] = useState(screen.name);
   const replacement = useRef<HTMLSelectElement | null>(null);
+
+  // A host push rewrote the field before; keep that so a refused rename does not look applied.
+  useEffect(() => {
+    setName(screen.name);
+  }, [screen.name]);
 
   return (
     <li className="screen-row" data-screen-id={screen.id}>
@@ -1004,35 +1008,4 @@ export function ScreenSurface({ view, actions, onQuery }: ScreenSurfaceProps) {
       </div>
     </section>
   );
-}
-
-export interface ScreenSurfaceHandle {
-  update(view: ScreenSurfaceView): void;
-  unmount(): void;
-}
-
-/** Mount the Screen composition once; the shell hands it a snapshot on every paint. */
-export function mountScreen(
-  container: HTMLElement,
-  initial: {
-    readonly view: ScreenSurfaceView;
-    readonly actions: ChromeActions;
-    readonly onQuery: (query: string) => void;
-  },
-): ScreenSurfaceHandle {
-  const root = createRoot(container);
-  let props = initial;
-  const render = (): void => {
-    root.render(<ScreenSurface {...props} />);
-  };
-  render();
-  return {
-    update(view) {
-      props = { ...props, view };
-      render();
-    },
-    unmount() {
-      root.unmount();
-    },
-  };
 }

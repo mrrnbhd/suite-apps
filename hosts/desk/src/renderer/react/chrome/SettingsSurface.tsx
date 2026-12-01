@@ -1,5 +1,4 @@
 import { useEffect, useRef } from "react";
-import { createRoot } from "react-dom/client";
 import type { ScreenSummaryView, ShellState } from "../../../shared.js";
 import type { ChromeActions, ThemeChoice } from "./bridge.js";
 import { Library } from "./Library.js";
@@ -283,37 +282,4 @@ export function SettingsSurface({
       </div>
     </section>
   );
-}
-
-export interface SettingsHandle {
-  update(view: SettingsView): void;
-  unmount(): void;
-}
-
-/** Mount Settings once; the shell hands it the snapshot on every paint. */
-export function mountSettings(
-  container: HTMLElement,
-  initial: {
-    readonly view: SettingsView;
-    readonly actions: ChromeActions;
-    readonly onSection: (section: SettingsSection) => void;
-    readonly onClose: () => void;
-    readonly onQuery: (query: string) => void;
-  },
-): SettingsHandle {
-  const root = createRoot(container);
-  let props = initial;
-  const render = (): void => {
-    root.render(<SettingsSurface {...props} />);
-  };
-  render();
-  return {
-    update(view) {
-      props = { ...props, view };
-      render();
-    },
-    unmount() {
-      root.unmount();
-    },
-  };
 }

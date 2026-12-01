@@ -4,12 +4,12 @@ import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
 /**
- * The React island inside the vanilla chrome.
+ * The chrome page's React bundle.
  *
- * The host chrome is still `shell.js`; this build produces one ES module and its
- * stylesheet for the strip that has moved to React. `emptyOutDir` is false because
- * `scripts/stage.mjs` writes the legacy page into the same directory, and `base`
- * is relative because the host serves the page from `suite-chrome://`.
+ * Every surface is React now, so this build produces the page's one ES module and the
+ * island's stylesheet. `emptyOutDir` is false because `scripts/stage.mjs` writes the
+ * page's HTML and own stylesheet into the same directory, and `base` is relative because
+ * the host serves the page from `suite-chrome://`.
  */
 export default defineConfig({
   base: "./",
@@ -22,13 +22,13 @@ export default defineConfig({
     emptyOutDir: false,
     target: "es2022",
     lib: {
-      entry: fileURLToPath(new URL("src/renderer/react/tab-bar.tsx", import.meta.url)),
+      entry: fileURLToPath(new URL("src/renderer/react/chrome.tsx", import.meta.url)),
       formats: ["es"],
-      fileName: () => "tab-bar.js",
+      fileName: () => "chrome.js",
     },
     rollupOptions: {
       output: {
-        assetFileNames: "tab-bar.[ext]",
+        assetFileNames: "chrome.[ext]",
       },
     },
   },

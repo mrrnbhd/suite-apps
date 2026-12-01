@@ -33,8 +33,8 @@
   display: none;
 }
 
-/* A React surface draws its own top-level element, so its mount point adds no box. */
-[data-chrome-mount] {
+/* The React root draws the page's top-level elements, so it adds no box of its own. */
+#root {
   display: contents;
 }
 
@@ -44,9 +44,9 @@ body {
 }
 
 /*
- * The tab strip is a React island now. Its first row follows the shared menu bar's
- * height, which follows density; the optional pack row sits under it and the renderer
- * reports the total to the main process so pack views stay below both.
+ * The host bar's first row follows the shared menu bar's height, which follows density;
+ * the optional pack row sits under it and the renderer reports the total to the main
+ * process so pack views stay below both.
  */
 #host-bar {
   flex: 0 0 auto;
@@ -78,10 +78,10 @@ body {
 }
 
 /*
- * The legacy element defaults live in their own layer. `tab-bar.css` declares that layer
- * before `utilities`, so the island's Tailwind classes win: unlayered `color: inherit`
- * would beat `text-[var(--ink-muted)]`, and the legacy outline would draw on top of the
- * shared focus ring.
+ * The page's element defaults live in their own layer. `chrome.css` declares that layer
+ * before `utilities`, so the shared components' Tailwind classes win: unlayered
+ * `color: inherit` would beat `text-[var(--ink-muted)]`, and the page's outline would draw
+ * on top of the shared focus ring.
  */
 @layer legacy {
   button,
@@ -99,8 +99,8 @@ body {
     outline-offset: 2px;
   }
 
-  /* Element defaults for the vanilla Screen. The first-run island sets its own type with
-     utilities, which must win over these. */
+  /* Element defaults for the page. The first-run wizard and the shared components set
+     their own type with utilities, which must win over these. */
   h1 {
     margin: 0;
     max-width: 760px;

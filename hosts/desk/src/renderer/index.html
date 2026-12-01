@@ -8,25 +8,11 @@
       content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'none'; base-uri 'none'; form-action 'none'"
     />
     <title>Suite</title>
-    <link rel="stylesheet" href="tab-bar.css" />
+    <link rel="stylesheet" href="chrome.css" />
     <link rel="stylesheet" href="shell.css" />
   </head>
   <body data-surface="launcher">
-    <div id="host-bar"></div>
-    <div id="first-run" hidden></div>
-
-    <div id="sync-root" data-chrome-mount></div>
-
-    <div id="command-root" data-chrome-mount></div>
-
-    <div id="settings-root" data-chrome-mount></div>
-
-    <main class="content">
-      <div id="screen-root" data-chrome-mount></div>
-
-      <div id="empty-root" data-chrome-mount></div>
-    </main>
-
-    <script type="module" src="shell.js"></script>
+    <div id="root"></div>
+    <script type="module" src="chrome.js"></script>
   </body>
 </html>
