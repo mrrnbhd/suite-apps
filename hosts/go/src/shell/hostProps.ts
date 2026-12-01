@@ -1,0 +1,371 @@
+import type { SuiteWidget, SuiteWidgetSize } from "@suite/contracts";
+import { FIRST_PARTY_PUBLISHER_ID } from "@suite/go";
+import {
+  createWidgetRegistry,
+  isScreenRow,
+  type Screen,
+  type ScreenEntryLayout,
+  type SuiteScreenRowItem,
+  type SuiteScreenWidget,
+  screenLayout,
+  sizeCells,
+  type WidgetRegistry,
+} from "@suite/screens";
+import type {
+  CataloguePackRow,
+  ChromeTab,
+  HostTab,
+  PackDenial,
+  PackPublisher,
+  PackRow,
+  ScreenChoice,
+  ScreenDetail,
+  ScreenEntry,
+  ScreenPack,
+  ScreenRow,
+  ScreenWidget,
+  ScreenWidgetField,
+} from "@suite/ui/chrome";
+import { createElement } from "react";
+import type { CatalogueEntry } from "../host/catalogue.js";
+import type { InstalledPack } from "../host/packs.js";
+import { GO_APPS_WIDGET, GO_HOST_APP_ID, GO_HOST_APP_NAME } from "../host/screens.js";
+
+/**
+ * Map Go's host snapshot into the shared chrome's view types.
+ *
+ * The surfaces take rows, not a store: the host resolves which catalogue version is
+ * the highest, which update a pack may take, which capability words a denial uses and
+ * how a Screen lays out. Keeping that here means the shared package learns nothing
+ * about Go's state shape, and the container still names no domain.
+ */
+
+/** A stable identity colour, chosen from the theme's hue roles rather than a literal. */
+const HUE_ROLES = [
+  "var(--hue-blue)",
+  "var(--hue-green)",
+  "var(--hue-amber)",
+  "var(--hue-rose)",
+  "var(--hue-violet)",
+  "var(--hue-slate)",
+] as const;
+
+export function colorFor(id: string): string {
+  let hash = 0;
+  for (const character of id) hash = (hash * 31 + character.charCodeAt(0)) % 1024;
+  return HUE_ROLES[hash % HUE_ROLES.length] ?? HUE_ROLES[0];
+}
+
+const CONSENT_LABELS: Readonly<Record<string, string>> = {
+  recents: "recent files",
+  notifications: "reminders",
+  documents: "documents",
+  files: "pack files",
+  network: "network",
+  "identity.pack": "identity",
+};
+
+export function consentLabel(capability: string): string {
+  return CONSENT_LABELS[capability] ?? capability;
+}
+
+/** A one-character tab mark, so two packs are distinguishable in a crowded strip. */
+function tabIcon(tab: ChromeTab) {
+  return createElement("span", {
+    "aria-hidden": true,
+    className:
+      tab.kind === "pack"
+        ? "h-1.5 w-1.5 shrink-0 rounded-[var(--radius-sm)]"
+        : "h-1.5 w-1.5 shrink-0 rounded-full",
+    style: { background: colorFor(tab.kind === "pack" ? tab.packId : tab.screenId) },
+  });
+}
+
+/** The shared strip's view of the host's tab list. */
+export function toHostTabs(tabs: readonly ChromeTab[]): readonly HostTab[] {
+  return tabs.map((tab) => ({
+    id: tab.id,
+    title: tab.title,
+    kind: tab.kind,
+    icon: tabIcon(tab),
+  }));
+}
+
+/** The smallest pack shape Home's empty state reads. */
+export function toScreenPacks(packs: readonly InstalledPack[]): readonly ScreenPack[] {
+  return packs.map((pack) => ({ id: pack.manifest.id, name: pack.manifest.name }));
+}
+
+export interface PublisherViews {
+  /** The publisher a pack or catalogue row shows, or null when the host has no key. */
+  readonly of: (packId: string) => PackPublisher | null;
+}
+
+/** One installed pack, with the update, older versions and denials the library draws. */
+export function toPackRows(
+  packs: readonly InstalledPack[],
+  catalogue: readonly CatalogueEntry[],
+  publishers: PublisherViews,
+  denials: (publisherId: string, packId: string) => readonly PackDenial[],
+): readonly PackRow[] {
+  return packs.map((pack) => {
+    const id = pack.manifest.id;
+    const entry = catalogue.find((candidate) => candidate.id === id);
+    const update =
+      entry !== undefined && entry.action === "update"
+        ? { id: entry.id, version: entry.version }
+        : null;
+    const publisherId = pack.manifest.publisher?.id ?? FIRST_PARTY_PUBLISHER_ID;
+
+    return {
+      id,
+      name: pack.manifest.name,
+      version: pack.manifest.version,
+      description: entry?.description ?? null,
+      capabilities: pack.manifest.capabilities,
+      color: colorFor(id),
+      source: "installed",
+      publisher: publishers.of(id),
+      update,
+      olderVersions: [],
+      denials: denials(publisherId, id),
+    };
+  });
+}
+
+/**
+ * Catalogue rows for ids that are not installed.
+ *
+ * The index is verified as a whole, so a visible row is trusted. It names the
+ * publisher id but carries no key, so the fingerprint is unavailable here and the row
+ * shows no publisher disclosure rather than an invented one.
+ */
+export function toCatalogueRows(
+  catalogue: readonly CatalogueEntry[],
+  installed: readonly InstalledPack[],
+): readonly CataloguePackRow[] {
+  const installedIds = new Set(installed.map((pack) => pack.manifest.id));
+  return catalogue
+    .filter((entry) => !installedIds.has(entry.id))
+    .map((entry) => ({
+      id: entry.id,
+      name: entry.name,
+      version: entry.version,
+      description: entry.description,
+      color: colorFor(entry.id),
+      trusted: true,
+      refusal: entry.platform.state === "unavailable" ? entry.platform.reason : null,
+      publisher: null,
+      capabilities: entry.capabilities,
+      platform: { state: entry.platform.state, reason: entry.platform.reason },
+      sizeBytes: entry.sizeBytes,
+    }));
+}
+
+/** The sentence a refused catalogue row's disabled action carries. */
+export function refusalActionLabel(entry: Pick<CataloguePackRow, "refusal">): string {
+  const refusal = entry.refusal ?? "";
+  if (/not available|platform/i.test(refusal)) return "Not available on this phone";
+  if (/newer Suite/i.test(refusal)) return "Needs a newer Suite Go";
+  return "Cannot install";
+}
+
+/** The registry of app widgets declared by the installed packs. */
+export function shellWidgetRegistry(packs: readonly InstalledPack[]): WidgetRegistry {
+  return createWidgetRegistry(
+    packs.map((pack) => ({ appId: pack.manifest.id, widgets: pack.manifest.widgets ?? [] })),
+  );
+}
+
+/** What edit mode adds for a registry id: the host table wins, then the descriptor. */
+export function preferredWidgetSize(registryId: string, registry: WidgetRegistry): SuiteWidgetSize {
+  if (registryId === GO_APPS_WIDGET) return "full";
+  return registry.resolve(registryId)?.widget.size ?? "2x1";
+}
+
+function fieldViews(widget: SuiteWidget): readonly ScreenWidgetField[] {
+  return widget.action.fields.map((field) => ({
+    id: field.id,
+    label: field.label,
+    type: field.type,
+    required: field.required,
+  }));
+}
+
+/**
+ * Build the Screen the chrome draws.
+ *
+ * A host id resolves from the host table, an installed pack id from the registry, and
+ * anything else is a named placeholder with a sentence. The unknown placement is still
+ * in the document; it is not a renderer-side omission.
+ */
+export function screenDetail(
+  screen: Screen,
+  packs: readonly InstalledPack[],
+  registry: WidgetRegistry = shellWidgetRegistry(packs),
+  viewportWidth = 1024,
+): ScreenDetail {
+  const layout = screenLayout(screen, { width: viewportWidth });
+  const byIndex = new Map(layout.entries.map((entry) => [entry.index, entry]));
+  return {
+    id: screen.id,
+    name: screen.name,
+    available: true,
+    narrow: layout.narrow,
+    widgets: screen.widgets.map((entry, index) =>
+      screenEntryView(entry, byIndex.get(index), packs, registry),
+    ),
+    choices: screenChoices(registry, packs),
+  };
+}
+
+function screenEntryView(
+  entry: Screen["widgets"][number],
+  layout: ScreenEntryLayout | undefined,
+  packs: readonly InstalledPack[],
+  registry: WidgetRegistry,
+): ScreenEntry {
+  if (!isScreenRow(entry)) return screenWidgetView(entry, packs, registry, layout);
+
+  const view: ScreenRow = {
+    kind: "row",
+    size: entry.size,
+    x: layout?.x ?? entry.x,
+    y: layout?.y ?? entry.y,
+    w: layout?.w ?? sizeCells(entry.size).w,
+    h: layout?.h ?? sizeCells(entry.size).h,
+    layout: entry.layout,
+    mode: layout?.kind === "row" ? layout.mode : "wrap",
+    items: entry.items.map((item) => ({
+      weight: item.weight,
+      widget: rowItemWidgetView(item, entry.size, packs, registry),
+    })),
+  };
+  return view;
+}
+
+function rowItemWidgetView(
+  item: SuiteScreenRowItem,
+  rowSize: SuiteWidgetSize,
+  packs: readonly InstalledPack[],
+  registry: WidgetRegistry,
+): ScreenWidget {
+  return screenWidgetView(
+    {
+      registryId: item.registryId,
+      size: rowSize,
+      ...(item.settings === undefined ? {} : { settings: item.settings }),
+    },
+    packs,
+    registry,
+  );
+}
+
+function screenWidgetView(
+  placement: Pick<SuiteScreenWidget, "registryId" | "size"> & {
+    readonly settings?: Record<string, string> | undefined;
+  },
+  packs: readonly InstalledPack[],
+  registry: WidgetRegistry,
+  layout?: ScreenEntryLayout,
+): ScreenWidget {
+  const cells = layout === undefined ? {} : { x: layout.x, y: layout.y, w: layout.w, h: layout.h };
+
+  if (placement.registryId === GO_APPS_WIDGET) {
+    return {
+      ...cells,
+      kind: "widget",
+      registryId: placement.registryId,
+      size: placement.size,
+      source: "host",
+      title: "Apps",
+      appId: GO_HOST_APP_ID,
+      appName: GO_HOST_APP_NAME,
+      note: "The installed apps, the signed catalogue and Add pack.",
+      fields: [],
+      settings: [],
+      unknownSettings: [],
+      issues: [],
+    };
+  }
+
+  const resolved = registry.resolve(placement.registryId);
+  if (resolved === undefined) {
+    return {
+      ...cells,
+      kind: "widget",
+      registryId: placement.registryId,
+      size: placement.size,
+      source: "unknown",
+      title: placement.registryId,
+      appId: null,
+      appName: null,
+      note: `${placement.registryId} is not installed here. The placement and its settings stay in this Screen.`,
+      fields: [],
+      settings: [],
+      unknownSettings: Object.keys(placement.settings ?? {}),
+      issues: [],
+    };
+  }
+
+  const pack = packs.find((candidate) => candidate.manifest.id === resolved.appId);
+  const appName = pack?.manifest.name ?? resolved.appId;
+  const resolution = registry.settings(placement.registryId, placement.settings ?? {});
+
+  return {
+    ...cells,
+    kind: "widget",
+    registryId: placement.registryId,
+    size: placement.size,
+    source: "app",
+    title: resolved.widget.title,
+    appId: resolved.appId,
+    appName,
+    note: `Sending a capture to ${appName} is not available in this build yet.`,
+    fields: fieldViews(resolved.widget),
+    settings: resolved.settings.map((setting) => ({
+      id: setting.id,
+      label: setting.label,
+      value: resolution.settings[setting.id] ?? "",
+    })),
+    unknownSettings: resolution.unknownSettings,
+    issues: resolution.issues.map((issue) =>
+      issue.path.length === 0 ? issue.message : `${issue.path}: ${issue.message}`,
+    ),
+  };
+}
+
+/** Everything edit mode may add: the host widget first, then each installed app's own. */
+export function screenChoices(
+  registry: WidgetRegistry,
+  packs: readonly InstalledPack[],
+): readonly ScreenChoice[] {
+  const seen = new Set<string>();
+  const choices: ScreenChoice[] = [
+    {
+      registryId: GO_APPS_WIDGET,
+      title: "Apps",
+      source: "host",
+      appId: GO_HOST_APP_ID,
+      appName: GO_HOST_APP_NAME,
+      size: "full",
+    },
+  ];
+  seen.add(GO_APPS_WIDGET);
+
+  for (const resolved of registry.widgets) {
+    if (seen.has(resolved.registryId)) continue;
+    seen.add(resolved.registryId);
+    choices.push({
+      registryId: resolved.registryId,
+      title: resolved.widget.title,
+      source: "app",
+      appId: resolved.appId,
+      appName:
+        packs.find((pack) => pack.manifest.id === resolved.appId)?.manifest.name ?? resolved.appId,
+      size: resolved.widget.size,
+    });
+  }
+
+  return choices;
+}

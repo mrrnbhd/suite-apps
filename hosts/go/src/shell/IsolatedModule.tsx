@@ -5,15 +5,14 @@ import {
   requestFrameFlush,
 } from "@suite/go";
 import type { RecentDocument } from "@suite/pack-runtime";
-import { scaleVariables } from "@suite/theme";
+import { applyScale, scaleVariables } from "@suite/theme";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { openExternalUrl } from "../host/external.js";
 import { createPackFiles, packFilesScopeOf, releasePackFileLocks } from "../host/packFiles.js";
 import { GO_HOST_CAPABILITIES } from "../host/packs.js";
-import { resolveTheme } from "../host/theme.js";
+import { currentLegibility, resolveTheme } from "../host/theme.js";
 import { packBootstrapUrl } from "./bootstrapUrl.js";
 import { serveFrame } from "./frameBridge.js";
-import { ModuleHeader } from "./ModuleHeader.js";
 import { encodePackContext } from "./packContext.js";
 
 /**
@@ -36,8 +35,7 @@ export function IsolatedModule({
   manifest,
   consent,
   onListRecents,
-  onQuickCapture,
-  onExport,
+  onTitleChange,
   onFrameReady,
 }: {
   readonly host: ModuleHost;
@@ -54,8 +52,8 @@ export function IsolatedModule({
   readonly consent?: (capability: PackCapability) => Promise<boolean>;
   /** This pack's rows of the shell's recent list, metadata only. */
   readonly onListRecents?: () => Promise<readonly RecentDocument[]>;
-  readonly onQuickCapture?: () => void;
-  readonly onExport?: () => void;
+  /** The pack named the document it is showing; the host's tab follows it. */
+  readonly onTitleChange?: (title: string) => void;
   /**
    * Hands the container a way to ask the frame to write its pending document.
    *
@@ -133,6 +131,10 @@ export function IsolatedModule({
     const sourceStyle = getComputedStyle(document.documentElement);
     const root = doc.documentElement;
     const tokens = resolveTheme();
+    // Publish the same scale and `data-legibility` the shell root carries, so a pack's
+    // own body text rises with the host's at tablet width instead of staying at the
+    // desktop sizes the shared tokens shipped with.
+    applyScale(tokens.density, root, currentLegibility());
     const names = [
       ...Object.keys(tokens.cssVariables),
       ...Object.keys(scaleVariables(tokens.density)),
@@ -172,7 +174,10 @@ export function IsolatedModule({
       ...(consent === undefined ? {} : { consent }),
       launch: () => ({ kind: "launcher" }),
       ...(onListRecents === undefined ? {} : { recents: onListRecents }),
-      setTitle: (next) => setLiveTitle(next),
+      setTitle: (next) => {
+        setLiveTitle(next);
+        onTitleChange?.(next);
+      },
       openExternal: openExternalUrl,
       target: () => frame.current?.contentWindow ?? null,
     });
@@ -190,17 +195,10 @@ export function IsolatedModule({
       // The frame is gone; anything it still held is stale.
       void releasePackFileLocks(packFilesScopeOf(manifest));
     };
-  }, [host, manifest, files, onFrameReady, consent, onListRecents]);
+  }, [host, manifest, files, onFrameReady, consent, onListRecents, onTitleChange]);
 
   return (
     <div className="module">
-      <ModuleHeader
-        title={liveTitle}
-        moduleName={manifest.name}
-        onClose={() => host.navigation.close()}
-        {...(onQuickCapture ? { onQuickCapture } : {})}
-        {...(onExport ? { onExport } : {})}
-      />
       <div className="module-body">
         {entryFailure !== null ? (
           <div className="scratch">
