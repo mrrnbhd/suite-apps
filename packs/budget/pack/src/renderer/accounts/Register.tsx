@@ -1,14 +1,31 @@
 import { type Account, formatMoney, partsOfDateKey, type Transaction } from "@suite/budget-core";
-import { Button } from "@suite/ui";
+import { Button, useViewport } from "@suite/ui";
 import { CheckCircle2, ChevronRight, Lock, Plus, Search } from "lucide-react";
 import { useState } from "react";
 import { EmptyState } from "../components/EmptyState";
 import { useReplica, useWorkspaceSnapshot } from "../store/snapshotStore";
 import { useUiStore } from "../store/uiStore";
 
+/**
+ * The register's two column sets.
+ *
+ * The desktop table keeps the widths Desk shipped with. A tablet has no rail beside it but
+ * less width than a desktop window, so the same eight columns are tightened instead of
+ * removed: their minimums total 688px, which fits a 768px tablet with the panel's gutter.
+ */
+const DESKTOP_COLUMNS =
+  "md:grid-cols-[96px_minmax(150px,1.4fr)_minmax(120px,1fr)_minmax(100px,1fr)_110px_110px_110px_64px]";
+const TABLET_COLUMNS =
+  "md:grid-cols-[76px_minmax(120px,1.4fr)_minmax(96px,1fr)_minmax(64px,0.8fr)_92px_92px_92px_56px]";
+
 export function Register({ account }: { account: Account }) {
   const snapshot = useWorkspaceSnapshot();
   const replica = useReplica();
+  // A tablet has the register without the desktop's 236px rail, so the eight columns are
+  // tightened rather than dropped: the payee keeps the longest lead, the amounts stay tabular
+  // and right-aligned, and the memo gives up room first. Desk keeps the width it shipped with.
+  const viewport = useViewport();
+  const columns = viewport === "tablet" ? TABLET_COLUMNS : DESKTOP_COLUMNS;
   const openTransaction = (id: string) => {
     useUiStore.getState().selectTransaction(id);
     useUiStore.getState().setNewTransactionOpen(true);
@@ -87,7 +104,9 @@ export function Register({ account }: { account: Account }) {
         </p>
       </div>
 
-      <div className="hidden grid-cols-[96px_minmax(150px,1.4fr)_minmax(120px,1fr)_minmax(100px,1fr)_110px_110px_110px_64px] border-y border-line bg-panel/60 px-6 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-faint md:grid">
+      <div
+        className={`hidden border-y border-line bg-panel/60 px-6 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-faint md:grid ${columns}`}
+      >
         <span>Date</span>
         <span>Payee</span>
         <span>Category</span>
@@ -136,6 +155,7 @@ export function Register({ account }: { account: Account }) {
                 }
                 balance={balanceAfter.get(transaction.id) ?? 0}
                 money={money}
+                columns={columns}
                 expanded={children.length > 0 ? isExpanded : undefined}
                 onToggleExpand={
                   children.length > 0
@@ -166,6 +186,7 @@ export function Register({ account }: { account: Account }) {
                       category={categoryName(child.categoryId)}
                       balance={balanceAfter.get(child.id) ?? 0}
                       money={money}
+                      columns={columns}
                       child
                       onClick={() => openTransaction(child.id)}
                       onToggleCleared={() => {
@@ -213,6 +234,7 @@ function Row({
   category,
   balance,
   money,
+  columns,
   child = false,
   expanded,
   onToggleExpand,
@@ -223,6 +245,8 @@ function Row({
   category: string;
   balance: number;
   money: (value: number) => string;
+  /** The register's chosen column set, so a header and its rows cannot disagree. */
+  columns: string;
   child?: boolean;
   expanded?: boolean | undefined;
   onToggleExpand?: (() => void) | undefined;
@@ -244,7 +268,7 @@ function Row({
           onClick();
         }
       }}
-      className={`grid cursor-default grid-cols-2 items-start gap-x-3 gap-y-0.5 border-b border-line/50 px-4 py-2 text-[12px] hover:bg-raised/50 md:grid-cols-[96px_minmax(150px,1.4fr)_minmax(120px,1fr)_minmax(100px,1fr)_110px_110px_110px_64px] md:items-center md:gap-0 md:px-6 md:py-1 ${
+      className={`grid cursor-default grid-cols-2 items-start gap-x-3 gap-y-0.5 border-b border-line/50 px-4 py-2 text-[12px] hover:bg-raised/50 md:items-center md:gap-0 md:px-6 md:py-1 ${columns} ${
         child ? "bg-panel/30" : ""
       }`}
     >

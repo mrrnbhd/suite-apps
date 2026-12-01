@@ -21,6 +21,13 @@ steps live in [the pack authoring reference](../../../docs/reference/pack-author
 Nothing generated belongs here: `node scripts/pack-shape.mjs` fails the gate if a `dist/` or
 `node_modules/` appears under `pack/`.
 
+## Suite Go
+
+The installed pack opens on Go with the two capabilities it declares — `documents` and `files` —
+and nothing else. It is the same signed archive Desk installs. `src/GoHost.test.tsx` mounts the
+pack over a Go-shaped `window.suite` and opens a budget through the launcher. Budget asks for no
+relay, network, notification or command service, so Go withholds nothing this pack uses.
+
 ## Chrome and the shared shells
 
 The frame is `@suite/ui`'s, not Budget's:
@@ -32,13 +39,23 @@ The frame is `@suite/ui`'s, not Budget's:
 | Rail lists | `ListView` for the three everyday views, the on/off-budget accounts, the closed-account disclosure and the tools. One listbox pattern for views, account selection and tools. |
 | Phone bar and Tools sheet | Still Budget's own `MobileNav`: four primary tabs and one sheet for schedules, payees, rules, import and export. |
 
-Below `md` the shell is asked for **no** navigation: `useWideViewport` omits the rail and the bottom
-bar carries the phone's destinations, so a phone spends its height on the register and the plan.
-The rail's budget name, account balances, `Export` menu and `PrivacyLine`, the closed-account
-disclosure, `ViewMenu`, `MobileNav`, and every view remain app-specific. `DetailView` is not used:
-the selected account's header owns a responsive action row that the shared pane would put in its
-title bar, so that pane stays Budget's own shape rather than bending the shared one.
+Below `md` the shell is asked for **no** navigation: `useViewport()` from `@suite/ui` is the one
+width decision, so a phone omits the rail and the bottom bar carries the phone's destinations. At
+tablet the shell asks for the navigation and draws it as its focus-trapped drawer, with the same
+views, accounts and tools; choosing one closes it. The rail's budget name, account balances,
+`Export` menu and `PrivacyLine`, the closed-account disclosure, `ViewMenu`, `MobileNav`, and every
+view remain app-specific. `DetailView` is not used: the selected account's header owns a responsive
+action row that the shared pane would put in its title bar, so that pane stays Budget's own shape
+rather than bending the shared one.
 
+
+## Tablet width (768–1199px)
+
+The rail becomes the shared shell's drawer; the page is the register or the plan, with no column
+taken from it. The register keeps its eight columns but at tablet widths they are a tightened set
+whose minimums total 688px, so the table fits a 768px window with the panel's gutter and the page
+never scrolls sideways. The plan's four columns already fit. At desktop widths the register returns
+to the widths Desk shipped with, so Desk renders exactly as before.
 
 ## Phone width (360–430px)
 

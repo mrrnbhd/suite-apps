@@ -6,6 +6,13 @@ underneath enough to matter.
 Versions here are Planner's own, tagged `planner-v<version>`. The rules are in
 [Version ownership](../../docs/how-to/package-and-release.md#version-ownership).
 
+## [0.5.5] - 2026-12-01
+
+### Changed
+
+- **Planner fits a tablet.** At 768–1199 the rail is the shared shell's drawer, so the day plan uses the whole window, and the task detail opens at the wider panel size those widths afford. The drawer closes when a view is chosen instead of sitting over the plan. Desk's desktop layout and the phone's own drawer are unchanged.
+- **One viewport vocabulary.** Planner asks `@suite/ui` for the layout instead of keeping its own media query, so the pack and the hosts agree on where phone, tablet and desktop begin.
+
 ## [0.5.4] - 2026-11-27
 
 ### Changed

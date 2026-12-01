@@ -1,4 +1,4 @@
-import { AppShell, Button, IconButton, MenuBar, type MenuBarBridge, menuBarBridge, PrivacyLine } from "@suite/ui";
+import { AppShell, Button, IconButton, MenuBar, type MenuBarBridge, menuBarBridge, PrivacyLine, useViewport } from "@suite/ui";
 import {
   BarChart3,
   CalendarClock,
@@ -36,7 +36,6 @@ import { useUiStore, type View } from "../store/uiStore";
 import { BudgetMark } from "./BudgetMark";
 import { useBudgetMenuBar } from "./menuBar";
 import { Sidebar } from "./Sidebar";
-import { useWideViewport } from "./useWideViewport";
 import { ViewMenu } from "./ViewMenu";
 
 export function Shell({
@@ -56,8 +55,10 @@ export function Shell({
   const setNewTransactionOpen = useUiStore((state) => state.setNewTransactionOpen);
   const selectTransaction = useUiStore((state) => state.selectTransaction);
   const setView = useUiStore((state) => state.setView);
-  const wide = useWideViewport();
+  const [navOpen, setNavOpen] = useState(false);
   const [hosted] = useState<MenuBarBridge | null>(() => menuBarBridge(globalThis));
+  const viewport = useViewport();
+  const phone = viewport === "phone";
 
   function addTransaction(): void {
     const account =
@@ -169,15 +170,18 @@ export function Shell({
               }
             : {})}
           navigation={
-            wide ? (
+            phone ? undefined : (
               <Sidebar
                 onCloseBudget={onCloseBudget}
                 onExportBudget={onExportBudget}
                 onExportRecords={onExportRecords}
+                onNavigate={() => setNavOpen(false)}
               />
-            ) : undefined
+            )
           }
           navigationLabel="Sections"
+          navigationOpen={navOpen}
+          onNavigationOpenChange={setNavOpen}
           navigationClassName="bg-panel"
           style={{ "--shell-nav-width": "236px" } as CSSProperties}
           className="min-h-0 flex-1"
@@ -190,14 +194,16 @@ export function Shell({
           {view === "payees" ? <PayeesView /> : null}
         </AppShell>
 
-        <MobileNav
-          view={view}
-          onSelect={setView}
-          onImport={() => setImportOpen(true)}
-          onExportBudget={onExportBudget}
-          onExportRecords={onExportRecords}
-          onCloseBudget={onCloseBudget}
-        />
+        {phone ? (
+          <MobileNav
+            view={view}
+            onSelect={setView}
+            onImport={() => setImportOpen(true)}
+            onExportBudget={onExportBudget}
+            onExportRecords={onExportRecords}
+            onCloseBudget={onCloseBudget}
+          />
+        ) : null}
       </div>
 
       <AccountDialog />
@@ -214,9 +220,10 @@ export function Shell({
 /**
  * The phone's primary navigation.
  *
- * The desktop rail is hidden below `md`; this bar covers the four places a person
- * moves between on a phone and puts the lower-frequency tools, import and export
- * behind one sheet, so the register keeps the width it needs.
+ * A phone spends its width on the register, so the shared shell is asked for no navigation
+ * there and this bar carries the four places a person moves between, with the lower-frequency
+ * tools, import and export behind one sheet. Tablet and desktop get the shell's drawer or rail
+ * instead, so the bar is rendered only at phone width.
  */
 function MobileNav({
   view,
@@ -245,7 +252,7 @@ function MobileNav({
       <nav
         aria-label="Primary"
         data-testid="mobile-nav"
-        className="grid shrink-0 grid-cols-4 border-t border-line bg-panel pb-[env(safe-area-inset-bottom)] md:hidden"
+        className="grid shrink-0 grid-cols-4 border-t border-line bg-panel pb-[env(safe-area-inset-bottom)]"
       >
         <MobileTab
           active={view === "plan"}

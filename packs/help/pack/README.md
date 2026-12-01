@@ -31,7 +31,14 @@ Nothing generated belongs here: `node scripts/pack-shape.mjs` fails the gate if 
 ## Phone and the shared shells
 
 The reader is one document at every width. Nothing is hidden behind a breakpoint except the
-navigator, and the reading column keeps its source order.
+navigator, and the reading column keeps its source order. The width decision is `useViewport()`
+from `@suite/ui`; neither surface keeps a media query of its own.
+
+| Width | Navigator |
+| --- | --- |
+| Phone (360–430px) | Help's own drawer: from the header (standalone) or the host's Contents toggle (hosted), with the same search, views, tree, modules and tours. Selecting anything closes it. |
+| Tablet (768–1199px) | The shared shell's focus-trapped drawer. The explorer sets `--shell-nav-width`, so the column it becomes is the same resizable navigator; the handbook passes its page tree and search. Choosing a page or a module closes the drawer. |
+| Desktop (1200px+) | The permanent rail. The handbook's reading column keeps the on-this-page list beside it. |
 
 | At phone width (360–430px) | What happens |
 | --- | --- |
@@ -48,16 +55,22 @@ desktop column reads `--shell-nav-width` (default `14rem`), so the explorer's ex
 rail keeps working without forking the frame. The desktop shell compiles the same renderer; its
 `electron.vite.config.ts` is untouched.
 
+Both surfaces now draw on that frame. The handbook used to keep a fixed 56px header band, its own
+`w-72` sticky aside, a hand-rolled overlay and a `toc` column with its own `md:`/`xl:` rules; it
+passes the page tree and search to `AppShell` as navigation instead, keeps the on-this-page list
+beside the article at desktop width, and uses the shared `Drawer` for the phone's contents. Its rail
+is pinned to the 18rem the aside had, so Desk's reading width is unchanged.
+
 When Suite Desk drives Help, both the reader and the explorer detect the host's menu bridge and
 publish their material instead of drawing a header: the current page name, a **Help sections**
-menu (explorer, tours, the other section, GitHub) and, below `md`, a **Contents** toggle. The
-reader drops its fixed 56px band and its `pt-14` offset, and the explorer passes `header={null}` to
-`AppShell`; the visible page `<h1>` stays in the document in both cases. Standalone, nothing
-changes: no bridge means the pack draws its own header exactly as before.
+menu (explorer, tours, the other section, GitHub) and, at phone width, a **Contents** toggle. The
+reader passes `header={null}` to `AppShell` and the explorer does the same; the visible page `<h1>`
+stays in the document in both cases. Standalone, no bridge means the pack draws its own bar through
+`AppShell`'s title header.
 
 The pack still declares **no capability**. It reads the generated index and compiled pages inside
 its own archive and opens no file, document or socket. The mobile layout adds no fetch and no
-host call.
+host call, so Suite Go installs and opens it with nothing to grant or refuse.
 
 ## What still needs a person's device or window pass (#358)
 

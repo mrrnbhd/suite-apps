@@ -1,5 +1,12 @@
 import { todayKey } from "@suite/planner-core";
-import { AppShell, IconButton, MenuBar, type MenuBarBridge, menuBarBridge } from "@suite/ui";
+import {
+  AppShell,
+  IconButton,
+  MenuBar,
+  type MenuBarBridge,
+  menuBarBridge,
+  useViewport,
+} from "@suite/ui";
 import { Menu } from "lucide-react";
 import { type CSSProperties, useEffect, useState } from "react";
 
@@ -10,7 +17,6 @@ import { SyncControl } from "../sync/SyncControl";
 import { usePlannerMenuBar } from "./menuBar";
 import { PlannerMark } from "./PlannerMark";
 import { Sidebar, SidebarDrawer } from "./Sidebar";
-import { useWideViewport } from "./useWideViewport";
 import { ViewMenu } from "./ViewMenu";
 import { resolveView, views } from "./views";
 import { WorkspaceActions } from "./WorkspaceActions";
@@ -18,10 +24,14 @@ import { WorkspaceActions } from "./WorkspaceActions";
 /**
  * The shell.
  *
- * `AppShell` owns the frame: the bar, the desktop rail column and the content region. Planner
- * supplies the bar, the rail's content and the view. The rail is the full navigation; the bar's
- * view menu is the compact one. Below `md` the rail is a drawer, opened from the bar, so the
- * shared shell is asked for no navigation at all and a phone keeps its width for the plan.
+ * `AppShell` owns the frame: the bar, the navigation and the content region. Planner supplies
+ * the bar, the rail's content and the view. The shared shell's `auto` contract owns the
+ * arrangement, so this file asks for the *navigation*, not a width: the rail at desktop
+ * (1200+), the focus-trapped drawer at tablet (768–1199), and no navigation at phone, where
+ * Planner's own drawer and the bar's view menu carry the same destinations.
+ *
+ * The drawer is controlled here so choosing a view closes it: the tablet drawer is the whole
+ * navigation, and leaving it over the day plan after a destination would hide the plan.
  *
  * Under a host there is no bar here: the host draws the one physical bar from the slots this
  * pack publishes. A standalone window still gets Planner's own `MenuBar`.
@@ -33,9 +43,11 @@ export function Shell() {
   const [navOpen, setNavOpen] = useState(false);
   const [workspaceName, setWorkspaceName] = useState("Suite Planner");
   const [hosted] = useState<MenuBarBridge | null>(() => menuBarBridge(globalThis));
-  const wide = useWideViewport();
+  const viewport = useViewport();
+  const phone = viewport === "phone";
+  const desktop = viewport === "desktop";
   const View = resolveView(views, view).component;
-  usePlannerMenuBar(hosted, { showNav: !wide, onOpenNav: () => setNavOpen(true) });
+  usePlannerMenuBar(hosted, { showNav: phone, onOpenNav: () => setNavOpen(true) });
 
   useEffect(() => {
     void getBridge()
@@ -51,6 +63,10 @@ export function Shell() {
   function goToday(): void {
     setView("today");
     setSelectedDate(todayKey());
+  }
+
+  function closeNavigation(): void {
+    setNavOpen(false);
   }
 
   return (
@@ -75,13 +91,11 @@ export function Shell() {
                   }
                   navigation={
                     <div className="flex min-w-0 items-center gap-1">
-                      <IconButton
-                        label="Open navigation"
-                        className="md:hidden"
-                        onClick={() => setNavOpen(true)}
-                      >
-                        <Menu size={16} />
-                      </IconButton>
+                      {desktop ? null : (
+                        <IconButton label="Open navigation" onClick={() => setNavOpen(true)}>
+                          <Menu size={16} />
+                        </IconButton>
+                      )}
                       <ViewMenu />
                     </div>
                   }
@@ -94,10 +108,15 @@ export function Shell() {
                   sync={<SyncControl />}
                 />
               ),
+              // The standalone bar above already carries the drawer's trigger at tablet, so the
+              // shell must not draw a second thin bar under it.
+              navigationTriggerPlacement: "none" as const,
             }
           : {})}
-        navigation={wide ? <Sidebar /> : undefined}
+        navigation={phone ? undefined : <Sidebar onNavigate={closeNavigation} />}
         navigationLabel="Primary"
+        navigationOpen={navOpen}
+        onNavigationOpenChange={setNavOpen}
         navigationClassName="bg-panel"
         style={{ "--shell-nav-width": "228px" } as CSSProperties}
         className="min-w-0 flex-1"
@@ -107,7 +126,7 @@ export function Shell() {
         </div>
       </AppShell>
       <DayCalendar />
-      <SidebarDrawer open={navOpen} onClose={() => setNavOpen(false)} />
+      {phone ? <SidebarDrawer open={navOpen} onClose={closeNavigation} /> : null}
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { ReactRouterProvider } from "fumadocs-core/framework/react-router";
 import { StrictMode } from "react";
 import { HashRouter } from "react-router";
@@ -107,6 +107,25 @@ describe("Help's navigator across widths", () => {
     fireEvent.click(screen.getByRole("button", { name: "Modules" }));
 
     expect(await screen.findByRole("listbox", { name: "Modules" })).toBeTruthy();
+  });
+
+  it("closes the shell's tablet drawer when a page is chosen", async () => {
+    stubViewport(834);
+    renderExplorer();
+
+    expect(await screen.findByText(baseData.tours[0]?.intro ?? "")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Open code navigator" }));
+
+    const drawer = screen.getByRole("dialog", { name: "Code navigator" });
+    fireEvent.click(within(drawer).getByRole("button", { name: "Modules" }));
+    fireEvent.click(await within(drawer).findByRole("option", { name: /legacy\/help/u }));
+
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "Code navigator" })).toBeNull(),
+    );
+    // The chosen page's detail is the content left on screen, not the navigation.
+    expect(screen.getByText("The documentation reader.")).toBeTruthy();
+    expect(screen.queryByRole("navigation", { name: "Code navigator" })).toBeNull();
   });
 
   it("keeps the permanent rail at desktop width", async () => {

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { ReactRouterProvider } from "fumadocs-core/framework/react-router";
 import { StrictMode } from "react";
 import { HashRouter } from "react-router";
@@ -50,6 +50,22 @@ function stubFetch(): void {
   );
 }
 
+function stubViewport(width: number): void {
+  vi.stubGlobal("matchMedia", (query: string) => {
+    const minimum = Number(query.match(/min-width:\s*(\d+)px/u)?.[1] ?? 0);
+    return {
+      matches: width >= minimum,
+      media: query,
+      onchange: null,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+      addListener: () => undefined,
+      removeListener: () => undefined,
+      dispatchEvent: () => false,
+    };
+  });
+}
+
 function renderAt(hash: string) {
   window.history.replaceState(null, "", hash);
   stubFetch();
@@ -86,7 +102,7 @@ describe("Help's bundled handbook", () => {
 
     expect(await screen.findByRole("heading", { name: "Pack authoring", level: 1 })).toBeTruthy();
     // The reader's own navigator is present, so this is the reader and not the explorer's pane.
-    expect(screen.getByRole("complementary", { name: "Handbook contents" })).toBeTruthy();
+    expect(screen.getByRole("navigation", { name: "Handbook contents" })).toBeTruthy();
 
     fireEvent.click(screen.getByRole("link", { name: /View the user handbook/u }));
     await waitFor(() => expect(window.location.hash).toBe("#/handbook"));
@@ -105,5 +121,43 @@ describe("Help's bundled handbook", () => {
 
     await waitFor(() => expect(window.location.hash).toBe("#/developer/reference/pack-authoring"));
     expect(await screen.findByRole("heading", { name: "Pack authoring", level: 1 })).toBeTruthy();
+  });
+});
+
+describe("the handbook's navigator across widths", () => {
+  it("gives a tablet the shared drawer and closes it when a page is chosen", async () => {
+    stubViewport(834);
+    renderAt("#/developer/reference/pack-authoring");
+
+    expect(await screen.findByRole("heading", { name: "Pack authoring", level: 1 })).toBeTruthy();
+    expect(screen.queryByRole("navigation", { name: "Handbook contents" })).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Open handbook contents" }));
+
+    const drawer = await screen.findByRole("dialog", { name: "Handbook contents" });
+    expect(within(drawer).getByRole("textbox", { name: "Search the handbook" })).toBeTruthy();
+
+    fireEvent.click(within(drawer).getByRole("link", { name: "Pack authoring" }));
+
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "Handbook contents" })).toBeNull(),
+    );
+  });
+
+  it("keeps Help's own drawer at phone width", async () => {
+    stubViewport(390);
+    renderAt("#/developer/reference/pack-authoring");
+
+    expect(await screen.findByRole("heading", { name: "Pack authoring", level: 1 })).toBeTruthy();
+    expect(screen.queryByRole("navigation", { name: "Handbook contents" })).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Toggle handbook navigator" }));
+
+    const drawer = await screen.findByRole("dialog", { name: "Handbook contents" });
+    fireEvent.click(within(drawer).getByRole("button", { name: "Close handbook navigator" }));
+
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "Handbook contents" })).toBeNull(),
+    );
   });
 });

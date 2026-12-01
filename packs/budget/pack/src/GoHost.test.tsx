@@ -1,0 +1,47 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, describe, expect, it } from "vitest";
+
+import { App } from "./renderer/App";
+import { memoryDocuments, memoryFiles } from "./test/fakeHost";
+
+/**
+ * Budget on the phone host.
+ *
+ * Suite Go installs the same signed archive Desk installs and serves `window.suite` with the two
+ * capabilities Budget declares — `documents` and `files` — and nothing else. This mounts the pack
+ * over that shape and proves the budget opens through the launcher: no relay, no network client
+ * and no second host service is needed.
+ */
+describe("Budget on the phone host", () => {
+  afterEach(() => {
+    const global = globalThis as {
+      __suiteBudgetPack?: { dispose(): void };
+      suite?: unknown;
+      suiteBudget?: unknown;
+    };
+    global.__suiteBudgetPack?.dispose();
+    delete global.__suiteBudgetPack;
+    delete global.suiteBudget;
+    delete global.suite;
+  });
+
+  it("opens a budget with the document and file store this host serves", async () => {
+    const documents = memoryDocuments();
+    const files = memoryFiles();
+    (globalThis as { suite?: unknown }).suite = {
+      documents,
+      files,
+      info: async () => ({ platform: "android" }),
+      launch: async () => ({ kind: "create" }),
+    };
+    await import("./prelude");
+
+    render(<App />);
+
+    fireEvent.click(await screen.findByRole("button", { name: /create budget/i }));
+
+    await waitFor(() => expect(screen.getAllByText("My Budget").length).toBeGreaterThan(0));
+    expect(screen.queryByText("Something went wrong")).toBeNull();
+    expect(documents.files.size).toBe(1);
+  });
+});

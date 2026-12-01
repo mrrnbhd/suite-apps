@@ -32,6 +32,22 @@ function setup() {
   return { doc, account, transaction, replica: new DocumentReplica(doc) };
 }
 
+function stubViewport(width: number): void {
+  vi.stubGlobal("matchMedia", (query: string) => {
+    const minimum = Number(query.match(/min-width:\s*(\d+)px/u)?.[1] ?? 0);
+    return {
+      matches: width >= minimum,
+      media: query,
+      onchange: null,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+      addListener: () => undefined,
+      removeListener: () => undefined,
+      dispatchEvent: () => false,
+    };
+  });
+}
+
 describe("register row", () => {
   const commit = vi.fn(async () => undefined);
   let replica: DocumentReplica | null = null;
@@ -46,6 +62,7 @@ describe("register row", () => {
     replica?.dispose();
     replica = null;
     delete window.suiteBudget;
+    vi.unstubAllGlobals();
   });
 
   it("should not open the editor when a key lands on the cleared control", () => {
@@ -162,6 +179,28 @@ describe("register row", () => {
     expect(screen.getAllByText("Out")[0]).toHaveClass("md:hidden");
     expect(screen.getAllByText("Bal")[0]).toHaveClass("md:hidden");
     expect(screen.getByText("Outflow").parentElement).toHaveClass("hidden", "md:grid");
+  });
+
+  it("should tighten the eight columns at tablet width without dropping one", () => {
+    stubViewport(834);
+    const fixture = setup();
+    replica = fixture.replica;
+
+    render(
+      <WorkspaceContext.Provider value={fixture.replica}>
+        <Register account={fixture.account} />
+      </WorkspaceContext.Provider>,
+    );
+
+    const header = screen.getByText("Outflow").parentElement;
+    if (header === null) throw new Error("the register header is not there");
+    // The tablet set is narrower than the desktop one but still names all eight columns.
+    expect(header).toHaveClass("md:grid-cols-[76px_minmax(120px,1.4fr)_minmax(96px,1fr)_minmax(64px,0.8fr)_92px_92px_92px_56px]");
+    expect(header).not.toHaveClass(
+      "md:grid-cols-[96px_minmax(150px,1.4fr)_minmax(120px,1fr)_minmax(100px,1fr)_110px_110px_110px_64px]",
+    );
+    const row = screen.getByText("Market").closest<HTMLElement>('[role="button"]');
+    expect(row).toHaveClass("md:grid-cols-[76px_minmax(120px,1.4fr)_minmax(96px,1fr)_minmax(64px,0.8fr)_92px_92px_92px_56px]");
   });
 
   it("should keep focus on the expand control after a row action", () => {

@@ -35,10 +35,10 @@ steps live in [the pack authoring reference](../../../docs/reference/pack-author
 - `vite.config.ts` builds into `packs/planner/.dev/pack`, outside this source tree.
 - `pnpm planner:pack` builds and signs the archive.
 
-Mobile follows the pack's Tailwind conventions: views trim their gutter below `sm`, the shell's rail
-becomes a drawer, and the `.touch` utility in `theme/styles.css` gives the pack's own small controls
-the 44px floor on a coarse pointer or a phone-width viewport. No action is hover-only; the row
-overflow menus and inbox buttons are always present.
+Mobile follows the pack's Tailwind conventions: views trim their gutter below `sm`, and the
+`.touch` utility in `theme/styles.css` gives the pack's own small controls the 44px floor on a
+coarse pointer or a phone-width viewport. No action is hover-only; the row overflow menus and inbox
+buttons are always present.
 
 ## Chrome and the shared shells
 
@@ -51,11 +51,32 @@ The frame is `@suite/ui`'s, not Planner's:
 | View list (rail and drawer) | `ListView`, labelled "Views". Arrows, Home/End and Enter are the shared listbox pattern; selecting a view updates the store. |
 | Calendar side panel | `DetailView` with a title, the selected day as its subtitle, and the scrolling timeline as its body. |
 
-Below `md` the shell is asked for **no** navigation: `useWideViewport` omits the column and the
-drawer in `Sidebar.tsx` carries the same `ListView`, so a phone spends its width on the plan. The
-rail's brand, `WorkspaceActions` and `PrivacyLine`, the drawer itself, `ViewMenu` (a Radix menu
+Below `md` the shell is asked for **no** navigation: `useViewport()` from `@suite/ui` is the one
+width decision, so a phone omits the column and the drawer in `Sidebar.tsx` carries the same
+`ListView`. From tablet up Planner hands the shell its navigation, and the shell's `auto` contract
+draws it as the focus-trapped drawer at 768–1199 and as the permanent rail at 1200+. The drawer is
+controlled by `Shell.tsx`, so choosing a view closes it and the day plan is not left underneath it.
+The rail's brand, `WorkspaceActions` and `PrivacyLine`, the drawer itself, `ViewMenu` (a Radix menu
 over Planner's own view registry, not a listbox), the `DayCalendar` timeline, and every view stay
 app-specific. They compose the shared shell rather than redrawing it.
+
+
+## Tablet width (768–1199px)
+
+The rail is the shell's drawer, so the day view, the week view and the inbox use the whole window
+instead of the space left beside a column. The task detail is a dialog over that view rather than a
+second list-detail implementation: the same `TaskDetail` body is used at every width, and at tablet
+it opens at the shared `xl` panel size (896px) instead of the `lg` shape Desk uses. The calendar
+timeline stays a desktop column, exactly as it is today.
+
+## Suite Go
+
+The installed pack opens on Go with the capabilities it requires — `documents`, `files`,
+`notifications` and `recents` — and the optional `relay` and `commands` it does not require. Go
+serves the four required ones and withholds the two optional ones, so the pack runs as a local-only
+planner: the sync pill reads **Local only**, `syncEnable` refuses with the sentence that this host
+does not offer the relay capability, and no command provider is bound. `src/GoHost.test.tsx` mounts
+the pack over exactly that host shape and proves both halves.
 
 
 Nothing generated belongs here: `node scripts/pack-shape.mjs` fails the gate if a `dist/` or

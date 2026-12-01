@@ -1,6 +1,6 @@
 import type { ChecklistItem, Project, Tag, Task, WorkspaceDocument } from "@suite/planner-core";
 import { createId } from "@suite/planner-core";
-import { Button, Field, IconButton, Modal } from "@suite/ui";
+import { Button, Field, IconButton, Modal, useViewport } from "@suite/ui";
 import { Plus, Trash2, X } from "lucide-react";
 import { useEffect, useState } from "react";
 
@@ -89,6 +89,9 @@ function TaskDetailDialog({
   const [remindAt, setRemindAt] = useState(toDateTimeInput(task.remindAt));
   const [checklistDraft, setChecklistDraft] = useState("");
   const [errors, setErrors] = useState<Partial<Record<FieldName, string | undefined>>>({});
+  // The detail is a dialog, not a second list-detail surface, so a tablet gives it the wider
+  // one of the shared panel sizes instead of a pane. Desk keeps the width it shipped with.
+  const viewport = useViewport();
 
   useEffect(() => setTitle(task.title), [task.title]);
   useEffect(
@@ -185,7 +188,7 @@ function TaskDetailDialog({
   }
 
   return (
-    <Modal open onClose={onClose} label="Task details" size="lg">
+    <Modal open onClose={onClose} label="Task details" size={viewport === "tablet" ? "xl" : "lg"}>
       <div className="flex items-start justify-between gap-3">
         <h2 className="text-[15px] font-semibold tracking-tight">Task details</h2>
         <IconButton label="Close task details" className="touch" onClick={onClose}>
