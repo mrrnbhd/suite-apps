@@ -114,6 +114,12 @@
     min-height: var(--control-height-sm, 32px);
   }
 
+  .host-bar input,
+  .host-bar select {
+    height: auto;
+    min-height: var(--control-height, 44px);
+  }
+
   .content {
     position: relative;
     display: flex;
