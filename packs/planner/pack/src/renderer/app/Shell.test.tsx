@@ -42,17 +42,20 @@ function rail(): HTMLElement {
   return screen.getByRole("navigation", { name: "Primary" });
 }
 
-function stubWide(wide: boolean): void {
-  vi.stubGlobal("matchMedia", (query: string) => ({
-    matches: wide,
-    media: query,
-    onchange: null,
-    addEventListener: () => undefined,
-    removeEventListener: () => undefined,
-    addListener: () => undefined,
-    removeListener: () => undefined,
-    dispatchEvent: () => false,
-  }));
+function stubViewport(width: number): void {
+  vi.stubGlobal("matchMedia", (query: string) => {
+    const minimum = Number(query.match(/min-width:\s*(\d+)px/u)?.[1] ?? 0);
+    return {
+      matches: width >= minimum,
+      media: query,
+      onchange: null,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+      addListener: () => undefined,
+      removeListener: () => undefined,
+      dispatchEvent: () => false,
+    };
+  });
 }
 
 describe("Shell navigation", () => {
@@ -84,12 +87,28 @@ describe("Shell navigation", () => {
   });
 
   it("should omit the desktop rail below the breakpoint and keep the drawer", () => {
-    stubWide(false);
+    stubViewport(390);
     render(<Shell />);
 
     expect(screen.queryByRole("navigation", { name: "Primary" })).toBeNull();
     expect(screen.getByRole("button", { name: "Open navigation" })).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Day plan" })).toBeInTheDocument();
+  });
+
+  it("should give a tablet the shared drawer instead of the rail, and close it on a choice", async () => {
+    stubViewport(834);
+    render(<Shell />);
+
+    expect(screen.queryByRole("navigation", { name: "Primary" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Open navigation" }));
+
+    const drawer = await screen.findByRole("dialog", { name: "Primary" });
+    expect(within(drawer).getByRole("listbox", { name: "Views" })).toBeInTheDocument();
+
+    fireEvent.click(within(drawer).getByRole("option", { name: "Probe" }));
+
+    expect(await screen.findByRole("region", { name: "Probe view" })).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Primary" })).toBeNull());
   });
 
   it("should mark the rail entry for the active view", () => {
@@ -129,6 +148,7 @@ describe("Shell navigation", () => {
   });
 
   it("should open and close the mobile drawer from its named button", async () => {
+    stubViewport(390);
     render(<Shell />);
 
     fireEvent.click(screen.getByRole("button", { name: "Open navigation" }));
@@ -158,6 +178,7 @@ describe("Shell navigation", () => {
   });
 
   it("should trap focus in the drawer and give it back to the opener", async () => {
+    stubViewport(390);
     const user = userEvent.setup();
     render(<Shell />);
 
@@ -183,6 +204,7 @@ describe("Shell navigation", () => {
   });
 
   it("should close the drawer after a destination and return focus to the opener", async () => {
+    stubViewport(390);
     const user = userEvent.setup();
     render(<Shell />);
 
@@ -199,6 +221,7 @@ describe("Shell navigation", () => {
   });
 
   it("should keep sync in the phone bar and the drawer's views reachable", async () => {
+    stubViewport(390);
     render(<Shell />);
 
     const sync = await screen.findByTestId("sync-status");

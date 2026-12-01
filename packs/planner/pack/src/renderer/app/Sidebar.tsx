@@ -11,15 +11,16 @@ import { WorkspaceActions } from "./WorkspaceActions";
 /**
  * The rail's content.
  *
- * `AppShell` owns the desktop column and its landmark; this file owns what Planner puts in it:
- * the brand, the view list and the workspace footer. Below `md` the same content is a drawer,
- * opened from the shell's phone header, so a phone spends its width on the plan.
+ * `AppShell` owns the column, the landmark and the drawer it becomes at tablet; this file owns
+ * what Planner puts in it: the brand, the view list and the workspace footer. `onNavigate` lets
+ * the shell's drawer get out of the way once a destination is chosen, so the day plan is not
+ * left hidden behind the navigation that replaced the rail.
  */
-export function Sidebar() {
-  return <Rail />;
+export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
+  return <Rail {...(onNavigate === undefined ? {} : { onNavigate })} />;
 }
 
-/** The same navigation as a drawer, opened from the shell's phone header. */
+/** The same navigation as a phone drawer, opened from the bar's own trigger. */
 export function SidebarDrawer({ open, onClose }: { open: boolean; onClose: () => void }) {
   return (
     <Modal
