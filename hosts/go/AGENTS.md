@@ -33,11 +33,10 @@ Both are load-bearing. A change that needs a domain name to work belongs in that
 | ---------------- | ---------------------------------------------------------------------- |
 | `packages/go`    | The module contract: declarations, routing, host interfaces, teardown  |
 | `src/host`       | Container services: documents, storage, recents, pins, theme, routing  |
-| `src/shell`      | The container itself: home, module frame, capture resolution           |
+| `src/shell`      | The container, the module frame, and the pack bootstrap over the frame |
 | `src/modules`    | Domain modules. `scratch` is a reference module and is disposable      |
-| `planner`        | The Planner pack's bridge prelude, built into the pack (not the shell) |
 | `android`        | The generated native project, plus the share intent                    |
-| `scripts`        | `preflight`, the install/watch loop, `webeval`, and `planner-pack`     |
+| `scripts`        | `preflight`, the install/watch loop, `webeval`, and pack signing       |
 | `docs/reference` | Contract, Android notes                                                |
 | `docs/how-to`    | Adding a domain                                                        |
 
@@ -56,12 +55,12 @@ pnpm android:ax           # the accessibility tree Chromium hands to Android
 pnpm android:ax --assert  # fail on an unnamed interactive node
 pnpm pack:keygen          # a signing keypair, printed once, never stored
 pnpm pack:build -- --dir <dir> --id <id> --name <name> --version <v> --key <base64>
-pnpm planner:build        # prove Planner's renderer still builds as a web bundle
-pnpm planner:pack         # renderer + bridge prelude + signed .dev/planner.pack
+pnpm --dir ../.. planner:pack   # the one signed Planner artifact, from the repository root
 ```
 
-`planner:build` writes only into `planner-dist` and `.vite-planner`, so it never dirties
-the Planner checkout. `planner:pack` adds the prelude `hosts/go/planner` and signs the result;
+There is no Go-only Planner build. `packs/planner` builds the renderer and its bridge once, and
+Suite Desk and Suite Go install the same signed archive; the Go shell supplies `window.suite` from
+the frame transport before the pack's first script.
 [docs/reference/planner.md](docs/reference/planner.md) states what the pack owns and which
 boundaries it writes at.
 

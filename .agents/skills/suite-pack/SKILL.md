@@ -16,21 +16,23 @@ carries bytes and never parses a document. Read `docs/spec/superapp.md`,
 | --- | --- | --- |
 | `packages/pack` | manifest, capabilities, canonical bytes, Ed25519 verify, pinned keys, trust | import Electron or Node |
 | `packages/pack-host` | archive reader/writer, scoped files, locks, backups | import Electron |
-| `packages/pack-runtime` | pack-side service types only | carry host policy |
+| `packages/pack-runtime` | pack-side services, `window.suite` contract, `createPackHost` | carry host policy |
 | `hosts/desk` | desktop host: views, sessions, consent, documents, catalogue | parse a pack document |
-| `hosts/go` | mobile container: iframe realm, IndexedDB documents, flush handshake | parse a document or learn a domain name |
+| `hosts/go` | mobile container: iframe realm, frame transport, flush handshake | parse a document or learn a domain name |
 
-## The live split (#202)
+## One artifact, two transports
 
-There is one `format: "suite.pack"` but two incompatible implementations:
+There is one `format: "suite.pack"` and one canonical byte form. Both hosts verify the manifest with
+`@suite/pack`, so a pack built once installs on either:
 
-- `hosts/desk` uses `@suite/pack` — multi-publisher trust, rotation, documents, contributions,
-  `HOST_CONTRACT_VERSION = 1`.
-- `hosts/go` uses `hosts/go/packages/go/src/pack.ts` — one compiled pin, `independent` + `isolation`,
-  a different canonical byte order, `HOST_CONTRACT_VERSION = 2`.
+- `hosts/desk` supplies `window.suite` from its contextBridge preload.
+- `hosts/go` writes a host wrapper beside the verified entry and installs `window.suite` from
+  `@suite/pack-runtime` over `suite.frame.v1` before the pack's first script.
 
-A pack built for one host is refused by the other. Do not "fix" one manifest to serve both without
-reading the decision record; the golden vector covers the desktop shape only.
+Go defaults `independent` when the shared manifest omits it, as it already defaults `isolation`;
+`hosts/go/packages/go/src/pack.ts` keeps only the Go-specific fields and checks. The hosts differ in
+the capabilities they serve (`relay` is desktop-only) and in their chrome, never in the manifest. The
+golden vector covers the shared canonical shape.
 
 ## Change checklist
 

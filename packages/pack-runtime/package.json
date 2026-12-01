@@ -18,6 +18,18 @@
       "import": "./dist/bridge.js",
       "default": "./dist/bridge.js"
     },
+    "./host": {
+      "types": "./dist/host.d.ts",
+      "development": "./src/host.ts",
+      "import": "./dist/host.js",
+      "default": "./dist/host.js"
+    },
+    "./transport": {
+      "types": "./dist/transport.d.ts",
+      "development": "./src/transport.ts",
+      "import": "./dist/transport.js",
+      "default": "./dist/transport.js"
+    },
     "./menu-bar": {
       "types": "./dist/menuBar.d.ts",
       "development": "./src/menuBar.ts",
@@ -35,7 +47,8 @@
     "dist"
   ],
   "dependencies": {
-    "@suite/contracts": "workspace:*"
+    "@suite/contracts": "workspace:*",
+    "@suite/pack": "workspace:*"
   },
   "scripts": {
     "build": "tsc -p tsconfig.build.json",

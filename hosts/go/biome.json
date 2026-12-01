@@ -15,8 +15,6 @@
       "!hosts/go/android",
       "!hosts/go/.web",
       "!**/build",
-      "!planner-dist",
-      "!.vite-planner",
       "!coverage"
     ]
   },

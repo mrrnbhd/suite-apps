@@ -53,6 +53,14 @@ describe("platform fit", () => {
     expect(fit.reason).toBe("not available on Go — needs `commands`");
   });
 
+  // spec: S4.8 — the relay is the one capability that stays desktop-only.
+  it("keeps relay off the phone and identity on both hosts", () => {
+    expect(DESK_HOST.capabilities).toContain("relay");
+    expect(GO_HOST.capabilities).not.toContain("relay");
+    expect(DESK_HOST.capabilities).toContain("identity.pack");
+    expect(GO_HOST.capabilities).toContain("identity.pack");
+  });
+
   // spec: S3.5
   it("finds a host by kind without closing the vocabulary", () => {
     expect(hostsOfKind("mobile")).toEqual([GO_HOST]);

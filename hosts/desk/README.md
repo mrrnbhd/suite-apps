@@ -63,14 +63,15 @@ catalogue index is `https://flatpak.suite.run/index.json`; `SUITE_DESK_INDEX` po
 index or, with `none`, leaves only the local directory.
 
 The shared pack work lives outside this app: `packages/pack` owns the manifest and signature,
-`packages/pack-runtime` owns the pack-side service types, and `packages/pack-host` owns the scoped
-file store and the archive reader. The host uses the shared pack id, path and capability vocabulary. Menus, toolbar and status
+`packages/pack-runtime` owns the pack-facing `window.suite` contract and the shared host, and
+`packages/pack-host` owns the scoped file store and the archive reader. The host uses the shared pack id, path and capability vocabulary. Menus, toolbar and status
 contributions and multi-window work are the next slices; commands, search and scopes are served now.
 
-The pinned pack key is shared with Suite Go, but the manifest is not: Go requires `independent` and
-`isolation`, has its own capability list and different canonical bytes. A desktop `.suitepack` is
-refused by Go and a Go `.pack` is refused here until the formats are unified (#202).
-[Status](../../docs/reference/status.md) records the split.
+The pack manifest, canonical bytes and pinned key are shared with Suite Go: one `.suitepack`
+installs on either host. Go defaults `independent` when the shared manifest omits it, as it already
+defaults `isolation`. The hosts differ by transport (this contextBridge preload; Go's
+`suite.frame.v1` frame) and by the capabilities they serve (`relay` is desktop-only), not by the
+format. [Status](../../docs/reference/status.md) records what each host serves.
 
 ## Install as a Flatpak
 
@@ -168,7 +169,8 @@ The **Add pack…** button is the original file picker. The host reads at most 6
 archive with the same rules, refuses extra files and paths that leave the pack root, and only then
 writes `<dataRoot>/packs/<id>/<version>/`, with the active publisher recorded beside the versions.
 Installs are additive and an existing version is never overwritten except by an explicit reinstall. A
-Go `.pack` is a different manifest format and is refused; it is not an import path.
+`.suitepack` signed for Suite Go is the same format and installs here; a pack that declares a
+capability this host does not serve is refused at install with that reason.
 
 The install identity is `(publisher id, pack id)`. A different publisher under an existing pack id is
 refused unless the host passes the explicit migration, and even then it starts with no documents,
@@ -478,8 +480,9 @@ The `identity.pack` capability gives a pack its own key: `identity.pack()` resol
 `(publisher id, pack id)` and its device key. The device key and the derived secret never cross the
 bridge. `identity.sign(bytes)` asks the host to sign the pack's own data; the signing call refuses a
 relay frame, a relay role record and a membership change (S2.6, S4.7). A pack without the capability
-gets a rejected call. Suite Go does not derive this key yet, so one identity across both hosts is
-still owed.
+gets a rejected call. Suite Go derives the key by the same rule from the same `(publisher id, pack
+id)` tuple, but each host keeps its own device key and there is no portable or recoverable identity
+yet (S2.8), so a pack sees a different public key per device.
 
 The document API requires the `documents` capability; without it, every document call returns
 nothing. `documents` is scoped by the sender's container and pack id, so the same pack in two

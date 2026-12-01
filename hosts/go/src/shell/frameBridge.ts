@@ -1,5 +1,6 @@
 import type {
   DocumentSummary,
+  FileEntry,
   FileService,
   FrameAnswer,
   FrameRequest,
@@ -7,6 +8,7 @@ import type {
   ModuleHost,
   PackCapability,
   PackManifest,
+  PickedFile,
 } from "@suite/go";
 import {
   FRAME_PROTOCOL,
@@ -16,7 +18,9 @@ import {
   type PackRecordPurpose,
 } from "@suite/go";
 import { FileStoreError } from "@suite/pack-host/files/core";
+import type { PackLaunchContext, RecentDocument } from "@suite/pack-runtime";
 import { CAPABILITY_DENIALS } from "../host/consent.js";
+import { mimeFor } from "../host/files.js";
 
 /**
  * The shell's half of the frame bridge.
@@ -58,6 +62,9 @@ function fromBase64(value: string): Uint8Array {
 const REQUIRED_CAPABILITY: Readonly<Record<FrameRequest["method"], PackCapability | null>> = {
   ready: null,
   theme: null,
+  launch: null,
+  "pack.setTitle": null,
+  "pack.openExternal": "network",
   "documents.list": "documents",
   "documents.create": "documents",
   "documents.open": "documents",
@@ -68,7 +75,10 @@ const REQUIRED_CAPABILITY: Readonly<Record<FrameRequest["method"], PackCapabilit
   "storage.get": "storage",
   "storage.set": "storage",
   "storage.delete": "storage",
+  "storage.keys": "storage",
+  "recents.list": "recents",
   "recents.remember": "recents",
+  "recents.forget": "recents",
   "notifications.permission": "notifications",
   "notifications.request": "notifications",
   "notifications.schedule": "notifications",
@@ -85,9 +95,29 @@ const REQUIRED_CAPABILITY: Readonly<Record<FrameRequest["method"], PackCapabilit
   "files.lock": "files",
   "files.unlock": "files",
   "files.pickOpen": "files",
+  "files.pickSave": "files",
+  "files.writeSave": "files",
+  "files.importFile": "files",
+  "files.importFolder": "files",
+  "files.closeHandle": "files",
   "files.exportFile": "files",
   "files.share": "files",
 };
+
+/**
+ * A capability the manifest declares, required or optional.
+ *
+ * `optionalCapabilities` means "use it when the host has it". The pack-facing
+ * host already treats both lists as the pack's declaration, so the enforcement
+ * point must agree: a request for a declared optional capability is answered,
+ * and only a capability named in neither list is refused.
+ */
+function declaresCapability(manifest: PackManifest, capability: PackCapability): boolean {
+  return (
+    manifest.capabilities.includes(capability) ||
+    manifest.optionalCapabilities?.includes(capability) === true
+  );
+}
 
 export interface FrameBridgeOptions {
   readonly host: ModuleHost;
@@ -109,6 +139,19 @@ export interface FrameBridgeOptions {
    * supplies one.
    */
   readonly consent?: (capability: PackCapability) => Promise<boolean>;
+  /** The context this frame was opened with. `launcher` when the shell made no choice. */
+  readonly launch?: () => PackLaunchContext;
+  /**
+   * This pack's rows of the shell's recent list.
+   *
+   * Metadata only: another pack's row carries no document id (S11.1), so the
+   * shell filters before answering and the bridge never sees one.
+   */
+  readonly recents?: () => Promise<readonly RecentDocument[]>;
+  /** Rename this frame's tab. Absent when the shell has no header to rename. */
+  readonly setTitle?: (title: string) => void;
+  /** Open an http(s) link outside the pack. Gated by the `network` capability above. */
+  readonly openExternal?: (url: string) => Promise<void>;
   /** Where replies go. The iframe's `contentWindow`. */
   readonly target: () => Window | null;
 }
@@ -124,6 +167,16 @@ export interface FrameServer {
 export function createFrameServer(options: FrameBridgeOptions): FrameServer {
   /** Token to lock. A pack never sees the lock object, only the outcome. */
   const locks = new Map<string, Awaited<ReturnType<FileService["lock"]>>>();
+  /**
+   * Picked files, by the token this frame issued.
+   *
+   * The bytes are here because the person chose the file; the pack may read the
+   * copy it was given and may spend the token once to import it into its own
+   * root. A token from another frame names nothing in this map.
+   */
+  const pickedFiles = new Map<string, PickedFile>();
+  /** A destination token, and the name the person will see. */
+  const saveTargets = new Map<string, { readonly name: string; readonly mimeType: string }>();
   const files = options.files;
 
   const answer = async (
@@ -151,7 +204,7 @@ export function createFrameServer(options: FrameBridgeOptions): FrameServer {
       if (manifest === null) {
         return { ok: false, message: "this frame has no installed pack identity" };
       }
-      if (!manifest.capabilities.includes(required)) {
+      if (!declaresCapability(manifest, required)) {
         return {
           ok: false,
           message: `${manifest.name} ${manifest.version} asked for "${required}" but does not declare it.`,
@@ -176,6 +229,25 @@ export function createFrameServer(options: FrameBridgeOptions): FrameServer {
 
         case "theme":
           return { ok: true, value: options.theme() };
+
+        case "launch":
+          return { ok: true, value: options.launch?.() ?? { kind: "launcher" } };
+
+        case "pack.setTitle": {
+          if (options.setTitle === undefined) {
+            return { ok: false, message: "this host has no tab title to rename" };
+          }
+          options.setTitle(request.title);
+          return { ok: true, value: null };
+        }
+
+        case "pack.openExternal": {
+          if (options.openExternal === undefined) {
+            return { ok: false, message: "this host cannot open a link outside the pack" };
+          }
+          await options.openExternal(request.url);
+          return { ok: true, value: null };
+        }
 
         case "documents.list": {
           // The request may narrow to one module. A pack cannot invent another domain's id into
@@ -247,8 +319,22 @@ export function createFrameServer(options: FrameBridgeOptions): FrameServer {
           await host.storage.delete(request.key);
           return { ok: true, value: null };
 
+        case "storage.keys":
+          return { ok: true, value: await host.storage.keys() };
+
+        case "recents.list": {
+          if (options.recents === undefined) {
+            return { ok: false, message: "this host keeps no recent list" };
+          }
+          return { ok: true, value: await options.recents() };
+        }
+
         case "recents.remember":
           host.recents.remember(request.documentId, request.title);
+          return { ok: true, value: null };
+
+        case "recents.forget":
+          host.recents.forget(request.documentId);
           return { ok: true, value: null };
 
         case "notifications.permission":
@@ -343,15 +429,71 @@ export function createFrameServer(options: FrameBridgeOptions): FrameServer {
         case "files.pickOpen": {
           const picked = await files.pickOpen(request.filters);
           if (picked === null) return { ok: true, value: {} };
+          const token = crypto.randomUUID();
+          pickedFiles.set(token, picked);
           return {
             ok: true,
             value: {
+              token,
               name: picked.name,
               mimeType: picked.mimeType,
               bytes: toBase64(picked.bytes),
             },
           };
         }
+
+        case "files.pickSave": {
+          const token = crypto.randomUUID();
+          const name = request.suggestedName;
+          saveTargets.set(token, { name, mimeType: mimeFor(name) });
+          return { ok: true, value: { token, name, mimeType: mimeFor(name) } };
+        }
+
+        case "files.writeSave": {
+          const target = saveTargets.get(request.token);
+          if (target === undefined) {
+            return { ok: false, message: "that save destination is no longer open" };
+          }
+          if (payload === undefined) {
+            return { ok: false, message: "files.writeSave needs a payload" };
+          }
+          return {
+            ok: true,
+            value: await files.exportFile({
+              name: target.name,
+              mimeType: target.mimeType,
+              bytes: fromBase64(payload),
+            }),
+          };
+        }
+
+        case "files.importFile": {
+          const picked = pickedFiles.get(request.token);
+          if (picked === undefined) {
+            return { ok: false, message: "that picked file is no longer open" };
+          }
+          const entry = await files.write(request.name ?? picked.name, picked.bytes);
+          return { ok: true, value: { entry } };
+        }
+
+        case "files.importFolder": {
+          if (files.pickFolder === undefined) {
+            return { ok: false, message: "this host cannot import a folder" };
+          }
+          const picked = await files.pickFolder();
+          if (picked === null) return { ok: true, value: {} };
+          const destination = request.destination ?? picked.name;
+          const entries: FileEntry[] = [];
+          for (const file of picked.files) {
+            entries.push(await files.write(`${destination}/${file.path}`, file.bytes));
+          }
+          return { ok: true, value: { path: destination, entries } };
+        }
+
+        case "files.closeHandle":
+          pickedFiles.delete(request.token);
+          saveTargets.delete(request.token);
+          return { ok: true, value: null };
 
         case "files.exportFile": {
           if (payload === undefined) {
@@ -403,6 +545,8 @@ export function createFrameServer(options: FrameBridgeOptions): FrameServer {
     dispose() {
       for (const [, lock] of locks) void lock.release().catch(() => undefined);
       locks.clear();
+      pickedFiles.clear();
+      saveTargets.clear();
     },
   };
 }

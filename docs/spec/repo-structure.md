@@ -33,8 +33,8 @@ own docs stay beside its code: `hosts/<host>/docs/`, `legacy/<app>/docs/` or `se
 
 **R2.1** One pack format for desktop and mobile. `@suite/pack` owns the manifest, canonical bytes,
 signature, capabilities and host fit. `@suite/pack-host` owns the archive reader/writer and scoped
-store. Go consumes the same parser and verifier; `hosts/go/packages/go/src/pack.ts` retires rather
-than keeping a second manifest. This closes #202.
+store. Go verifies the same canonical bytes and capability vocabulary; `hosts/go/packages/go/src/pack.ts`
+keeps only the Go-specific manifest fields and checks. This closes #202.
 
 **R2.2** A pack is a workspace package. `packs/<app>` is `@suite/<app>-pack`; its `package.json`
 declares `"suite": { "pack": true }`, owns the pack's build toolchain, and its `pack/` directory

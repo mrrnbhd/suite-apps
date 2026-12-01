@@ -119,6 +119,18 @@ export interface PickedFile {
   readonly bytes: Uint8Array;
 }
 
+/** One file inside a folder the person chose. `path` is relative to that folder. */
+export interface PickedFolderFile {
+  readonly path: string;
+  readonly bytes: Uint8Array;
+}
+
+/** A folder the person chose, already read into memory. The source path is not here. */
+export interface PickedFolder {
+  readonly name: string;
+  readonly files: readonly PickedFolderFile[];
+}
+
 export type FileOutcome =
   | { readonly ok: true; readonly name: string }
   | { readonly ok: false; readonly reason: "cancelled" | "failed"; readonly message?: string };
@@ -245,6 +257,14 @@ export interface PackFileStoreService {
 export interface PersonFileService {
   /** Opens the platform's picker. `null` means the person cancelled. */
   pickOpen(filters: readonly FileFilter[]): Promise<PickedFile | null>;
+  /**
+   * Opens a folder picker and reads its files into memory.
+   *
+   * Optional: a host with no directory chooser leaves it absent, and the frame
+   * bridge refuses a folder import in a sentence rather than returning an empty
+   * copy that reads as success.
+   */
+  pickFolder?(): Promise<PickedFolder | null>;
   /** Writes into the app's own documents directory and reports the URI. */
   exportFile(input: WriteFileInput): Promise<{ readonly ok: true; readonly uri: string }>;
   /** Offers the file to the platform share sheet. */

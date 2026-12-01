@@ -157,6 +157,9 @@ function fakePacks(installedPacks: readonly InstalledPack[] = []): {
     async directoryOf(id) {
       return `/data/packs/${id}`;
     },
+    async prepareEntry(pack) {
+      return `https://localhost/_capacitor_file_/data/packs/${pack.manifest.id}/${pack.manifest.version}/__suite-host.html`;
+    },
   };
   return { packs, installs, removals };
 }

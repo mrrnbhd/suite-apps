@@ -4,12 +4,17 @@ import {
   type PackManifest,
   requestFrameFlush,
 } from "@suite/go";
+import type { RecentDocument } from "@suite/pack-runtime";
 import { scaleVariables } from "@suite/theme";
-import { useCallback, useEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { openExternalUrl } from "../host/external.js";
 import { createPackFiles, packFilesScopeOf, releasePackFileLocks } from "../host/packFiles.js";
+import { GO_HOST_CAPABILITIES } from "../host/packs.js";
 import { resolveTheme } from "../host/theme.js";
+import { packBootstrapUrl } from "./bootstrapUrl.js";
 import { serveFrame } from "./frameBridge.js";
 import { ModuleHeader } from "./ModuleHeader.js";
+import { encodePackContext } from "./packContext.js";
 
 /**
  * A pack that renders in its own document.
@@ -26,20 +31,29 @@ import { ModuleHeader } from "./ModuleHeader.js";
  */
 export function IsolatedModule({
   host,
-  entryUrl,
+  prepareEntry,
   title,
   manifest,
   consent,
+  onListRecents,
   onQuickCapture,
   onExport,
   onFrameReady,
 }: {
   readonly host: ModuleHost;
-  readonly entryUrl: string;
+  /**
+   * Writes the host wrapper beside the verified entry and returns its URL.
+   *
+   * The pack's own HTML stays exactly as signed; the wrapper only puts the
+   * bootstrap ahead of the pack's first script.
+   */
+  readonly prepareEntry: (bootstrapUrl: string, context: string) => Promise<string>;
   readonly title: string;
   readonly manifest: PackManifest;
   /** Ask at the capability's tier before a request moves data (S4.2). */
   readonly consent?: (capability: PackCapability) => Promise<boolean>;
+  /** This pack's rows of the shell's recent list, metadata only. */
+  readonly onListRecents?: () => Promise<readonly RecentDocument[]>;
   readonly onQuickCapture?: () => void;
   readonly onExport?: () => void;
   /**
@@ -59,6 +73,52 @@ export function IsolatedModule({
    * and the shell would wait out the timeout on a module the person closed immediately.
    */
   const loaded = useRef(false);
+  /** The wrapper URL the shell wrote beside the verified entry. */
+  const [source, setSource] = useState<string | null>(null);
+  /** A wrapper that could not be written is shown, not swallowed. */
+  const [entryFailure, setEntryFailure] = useState<string | null>(null);
+  /** A pack may name itself; the shell still owns the back affordance. */
+  const [liveTitle, setLiveTitle] = useState(title);
+
+  useEffect(() => {
+    setLiveTitle(title);
+  }, [title]);
+
+  /**
+   * Build the wrapper for this pack and this host.
+   *
+   * The context carries only what the bootstrap needs before the pack's first
+   * line: which pack, which capabilities this host serves and the manifest
+   * declared, and the painted tokens. No document, path or token is in it.
+   */
+  useEffect(() => {
+    let cancelled = false;
+    setEntryFailure(null);
+    // A pack may name an optional capability it can use when the host has it;
+    // both lists are declarations, and the intersection is still what it sees.
+    const optional = manifest.optionalCapabilities ?? [];
+    const context = encodePackContext({
+      packId: manifest.id,
+      packName: manifest.name,
+      containerId: "suite-go",
+      platform: "android",
+      capabilities: GO_HOST_CAPABILITIES,
+      declaredCapabilities: [...manifest.capabilities, ...optional],
+      theme: resolveTheme(),
+    });
+    void prepareEntry(packBootstrapUrl(), context)
+      .then((url) => {
+        if (cancelled) return;
+        setSource(url);
+      })
+      .catch((error: unknown) => {
+        if (cancelled) return;
+        setEntryFailure(error instanceof Error ? error.message : String(error));
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [manifest, prepareEntry]);
 
   /**
    * Copy the host's painted tokens into the pack document.
@@ -70,7 +130,7 @@ export function IsolatedModule({
   const paintFrame = useCallback(() => {
     const doc = frame.current?.contentDocument;
     if (!doc) return;
-    const source = getComputedStyle(document.documentElement);
+    const sourceStyle = getComputedStyle(document.documentElement);
     const root = doc.documentElement;
     const tokens = resolveTheme();
     const names = [
@@ -78,7 +138,7 @@ export function IsolatedModule({
       ...Object.keys(scaleVariables(tokens.density)),
     ];
     for (const name of names) {
-      const value = source.getPropertyValue(name);
+      const value = sourceStyle.getPropertyValue(name);
       if (value.length > 0) root.style.setProperty(name, value);
     }
     root.dataset.themeMode = tokens.scheme === "dark" ? "dark" : "light";
@@ -110,6 +170,10 @@ export function IsolatedModule({
         return { scheme: tokens.scheme, density: tokens.density, variables: tokens.cssVariables };
       },
       ...(consent === undefined ? {} : { consent }),
+      launch: () => ({ kind: "launcher" }),
+      ...(onListRecents === undefined ? {} : { recents: onListRecents }),
+      setTitle: (next) => setLiveTitle(next),
+      openExternal: openExternalUrl,
       target: () => frame.current?.contentWindow ?? null,
     });
 
@@ -126,34 +190,41 @@ export function IsolatedModule({
       // The frame is gone; anything it still held is stale.
       void releasePackFileLocks(packFilesScopeOf(manifest));
     };
-  }, [host, manifest, files, onFrameReady, consent]);
+  }, [host, manifest, files, onFrameReady, consent, onListRecents]);
 
   return (
     <div className="module">
       <ModuleHeader
-        title={title}
+        title={liveTitle}
         moduleName={manifest.name}
         onClose={() => host.navigation.close()}
         {...(onQuickCapture ? { onQuickCapture } : {})}
         {...(onExport ? { onExport } : {})}
       />
       <div className="module-body">
-        {/*
-          No sandbox attribute: a sandboxed frame without `allow-same-origin` cannot fetch the
-          pack's own wasm through the file proxy, and one with it is not a boundary anyway. The
-          contract, not the browser, is what limits a pack.
-        */}
-        <iframe
-          ref={frame}
-          src={entryUrl}
-          title={title}
-          className="h-full w-full border-0"
-          data-suite-frame={host.moduleId}
-          onLoad={() => {
-            loaded.current = true;
-            paintFrame();
-          }}
-        />
+        {entryFailure !== null ? (
+          <div className="scratch">
+            <p className="empty-headline">{manifest.name} could not start.</p>
+            <p className="empty-detail">{entryFailure}</p>
+          </div>
+        ) : source === null ? null : (
+          /*
+            No sandbox attribute: a sandboxed frame without `allow-same-origin` cannot fetch the
+            pack's own wasm through the file proxy, and one with it is not a boundary anyway. The
+            contract, not the browser, is what limits a pack.
+          */
+          <iframe
+            ref={frame}
+            src={source}
+            title={liveTitle}
+            className="h-full w-full border-0"
+            data-suite-frame={host.moduleId}
+            onLoad={() => {
+              loaded.current = true;
+              paintFrame();
+            }}
+          />
+        )}
       </div>
     </div>
   );

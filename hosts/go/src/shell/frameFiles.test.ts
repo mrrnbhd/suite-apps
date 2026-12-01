@@ -7,7 +7,7 @@ import {
   type PackManifest,
 } from "@suite/go";
 import { describe, expect, it } from "vitest";
-import declaration from "../../planner/pack.json";
+import declaration from "../../../../packs/planner/pack/manifest.json";
 import type { PackFileBackend } from "../host/packFiles.js";
 import { createPackFilesWith } from "../host/packFiles.js";
 import { HOST_CONTRACT_VERSION } from "../host/packs.js";
@@ -420,11 +420,11 @@ describe("a pack using its own files across the frame bridge", () => {
     }
   });
 
-  it("builds the Planner pack with files on a contract that serves it", async () => {
-    // The build script reads this same file, so the declaration the pack ships
-    // and this proof cannot drift.
+  it("serves the one Planner pack's declared files capability", async () => {
+    // The same signed artifact runs on both hosts, so this reads the pack's
+    // own manifest rather than a Go-only copy that could drift.
     expect(declaration.capabilities).toContain("files");
-    expect(declaration.contractVersion).toBeGreaterThanOrEqual(3);
+    expect(declaration.contractVersion).toBeGreaterThanOrEqual(1);
     expect(declaration.contractVersion).toBeLessThanOrEqual(HOST_CONTRACT_VERSION);
 
     const store = createPackFilesWith({ packId: "planner" }, { backend: new MemoryBackend() });

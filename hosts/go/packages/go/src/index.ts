@@ -20,6 +20,8 @@ export type {
   FrameControl,
   FrameDocument,
   FrameEnvelope,
+  FrameImportedFolder,
+  FramePickedFile,
   FrameReply,
   FrameRequest,
   FrameTheme,
@@ -32,7 +34,16 @@ export {
   isWithinFrameBytes,
   MAX_FRAME_BYTES,
 } from "./frame.js";
-export { createFrameHost, type FrameHost, type FrameHostOptions } from "./frameClient.js";
+export {
+  createFrameChannel,
+  createFrameHost,
+  type FrameChannel,
+  type FrameChannelOptions,
+  type FrameHost,
+  type FrameHostOptions,
+  fromBase64,
+  toBase64,
+} from "./frameClient.js";
 export { type FlushOptions, requestFrameFlush } from "./frameControl.js";
 export type {
   ColorScheme,
@@ -57,6 +68,8 @@ export type {
   PackFileStoreService,
   PersonFileService,
   PickedFile,
+  PickedFolder,
+  PickedFolderFile,
   RemoveOptions,
   SaveDocumentInput,
   ScheduledNotification,

@@ -1,12 +1,13 @@
 # `@suite/pack`
 
-The Suite pack contract for the desktop host: the manifest, signature and capability contract that
-`hosts/desk` installs and verifies.
+The Suite pack contract: the manifest, signature and capability vocabulary that Suite Desk and
+Suite Go install and verify.
 
-The pinned key and the capability vocabulary are shared with Suite Go, but the manifest format is
-not. Go's manifest requires `independent` and `isolation`, has its own capability list and different
-canonical bytes, so a Go `.pack` is refused by this parser and a desktop `.suitepack` by Go.
-Unifying the two is #202; [Status](../../docs/reference/status.md) records the current split.
+There is one signed manifest and one canonical byte form. `@suite/pack` owns the manifest, canonical
+bytes, pinned key and capability vocabulary; both hosts verify with it, so one `.suitepack` installs
+on either. Go defaults `independent` when the shared manifest omits it, as it already defaults
+`isolation`. The hosts differ by transport (Desk's contextBridge preload, Go's `suite.frame.v1`
+iframe bootstrap) and by the capabilities they serve, not by the format.
 
 A pack is a signed bundle. The manifest declares what the pack is, which entry the host loads, what it may ask for, what it contributes to the host chrome, and the SHA-256 of every file. The Ed25519 signature covers the manifest; the hashes cover the files. A host verifies both before it runs anything.
 

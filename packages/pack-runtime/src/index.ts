@@ -32,6 +32,8 @@ export {
   withSaveFile,
   writeTextToHandle,
 } from "./bridge.js";
+export type { PackHostOptions } from "./host.js";
+export { createPackHost, installPackHost } from "./host.js";
 export type {
   CommandRegistration,
   CommandsService,
@@ -55,6 +57,7 @@ export type {
   NotificationPermission,
   NotificationsService,
   PackHost,
+  PackHostFacts,
   PackIdentity,
   PackLaunchContext,
   ProjectedReminder,
@@ -79,3 +82,16 @@ export {
   memoryRecents,
   textOf,
 } from "./testing/fakeHost.js";
+export type {
+  PackTransport,
+  PackTransportEvent,
+  PackTransportEvents,
+  PackTransportFeature,
+  PackTransportFileHandle,
+  PackTransportFolderImport,
+  PackTransportImport,
+  PackTransportLock,
+  PackTransportPickedFile,
+  PackTransportReplies,
+  PackTransportRequest,
+} from "./transport.js";

@@ -1,4 +1,9 @@
 import type { SuiteWidget } from "@suite/contracts/widgets";
+import {
+  generatePackKeyPair,
+  signPackManifest,
+  verifyPackSignature as verifySharedPackSignature,
+} from "@suite/pack";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   bytesToBase64,
@@ -97,6 +102,17 @@ describe("parsePackManifest", () => {
   it("accepts a well-formed manifest", async () => {
     const parsed = parsePackManifest(await makeManifest());
     expect(parsed.ok).toBe(true);
+  });
+
+  it("defaults independent when the shared build omits it", async () => {
+    const { independent: _drop, ...rest } = await makeManifest();
+    const manifest = {
+      ...rest,
+      signature: await sign(rest as unknown as Omit<PackManifest, "signature">),
+    };
+    const parsed = parsePackManifest(manifest);
+    expect(parsed.ok).toBe(true);
+    if (parsed.ok) expect(parsed.value.independent).toBe(false);
   });
 
   it("refuses an entry the manifest does not list", async () => {
@@ -229,9 +245,15 @@ describe("isolation", () => {
     expect(parsed.ok).toBe(false);
   });
 
-  it("is covered by the signature, so a mode cannot be swapped after signing", async () => {
+  // `isolation` and `independent` are Go's contract fields, not part of the
+  // shared manifest schema the build signs. One artifact means Go verifies the
+  // shared canonical bytes, so those two are validated by the parser rather than
+  // carried by the signature. A future migration that signs them must change the
+  // shared schema first, or the artifact stops installing on the other host.
+
+  it("is covered by the signature when the field is part of the shared schema", async () => {
     const manifest = await makeManifest();
-    const swapped: PackManifest = { ...manifest, isolation: "shared" };
+    const swapped: PackManifest = { ...manifest, entry: "other.html" };
     expect(await verifyPackSignature(swapped, publicKeyBase64)).toBe(false);
   });
 });
@@ -323,6 +345,50 @@ describe("verifyPackSignature", () => {
   it("answers false rather than throwing on a junk key", async () => {
     const manifest = await makeManifest();
     expect(await verifyPackSignature(manifest, "not base64")).toBe(false);
+  });
+
+  it("verifies the one artifact the shared build signs", async () => {
+    // The build scripts sign with `@suite/pack`; Go must verify the same bytes,
+    // including the fields only the desktop host used to parse. This is what
+    // makes one `.suitepack` installable on both.
+    const pair = await generatePackKeyPair();
+    const core = {
+      format: "suite.pack",
+      id: "planner",
+      name: "Suite Planner",
+      description: "A local-first day plan in one file.",
+      version: "0.5.4",
+      entry: "index.html",
+      contractVersion: 1,
+      capabilities: ["documents", "files", "notifications", "recents"],
+      optionalCapabilities: ["commands", "relay"],
+      platforms: ["desktop", "mobile"],
+      documents: [
+        {
+          id: "workspace",
+          format: "suite.planner",
+          version: 2,
+          name: { singular: "Planner", plural: "Planners" },
+          mode: "multi",
+          projection: "reminders",
+        },
+      ],
+      contributions: { commands: [], providers: [] },
+      files: [{ path: "index.html", sha256: "a".repeat(64), bytes: 1 }],
+    } as const satisfies Parameters<typeof signPackManifest>[0];
+    const manifest = {
+      ...core,
+      signature: signPackManifest(core, pair.secretKeyBase64),
+    };
+
+    // The build's manifest has no `independent` field; the parser must default
+    // it rather than refuse the artifact before verification is ever reached.
+    const parsed = parsePackManifest(manifest);
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) throw new Error(parsed.issues.map((issue) => issue.message).join("; "));
+
+    expect(await verifySharedPackSignature(manifest, pair.publicKeyBase64)).toBe(true);
+    expect(await verifyPackSignature(parsed.value, pair.publicKeyBase64)).toBe(true);
   });
 });
 
