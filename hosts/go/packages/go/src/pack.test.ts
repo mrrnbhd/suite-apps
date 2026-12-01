@@ -104,6 +104,17 @@ describe("parsePackManifest", () => {
     expect(parsed.ok).toBe(true);
   });
 
+  it("defaults independent when the shared build omits it", async () => {
+    const { independent: _drop, ...rest } = await makeManifest();
+    const manifest = {
+      ...rest,
+      signature: await sign(rest as unknown as Omit<PackManifest, "signature">),
+    };
+    const parsed = parsePackManifest(manifest);
+    expect(parsed.ok).toBe(true);
+    if (parsed.ok) expect(parsed.value.independent).toBe(false);
+  });
+
   it("refuses an entry the manifest does not list", async () => {
     const parsed = parsePackManifest(await makeManifest({ entry: "missing.js" }));
     expect(parsed.ok).toBe(false);
@@ -370,10 +381,14 @@ describe("verifyPackSignature", () => {
       signature: signPackManifest(core, pair.secretKeyBase64),
     };
 
+    // The build's manifest has no `independent` field; the parser must default
+    // it rather than refuse the artifact before verification is ever reached.
+    const parsed = parsePackManifest(manifest);
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) throw new Error(parsed.issues.map((issue) => issue.message).join("; "));
+
     expect(await verifySharedPackSignature(manifest, pair.publicKeyBase64)).toBe(true);
-    expect(
-      await verifyPackSignature(manifest as unknown as PackManifest, pair.publicKeyBase64),
-    ).toBe(true);
+    expect(await verifyPackSignature(parsed.value, pair.publicKeyBase64)).toBe(true);
   });
 });
 

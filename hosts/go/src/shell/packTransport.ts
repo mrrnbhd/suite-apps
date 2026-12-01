@@ -1,4 +1,10 @@
-import { createFrameChannel, fromBase64, type PackCapability, toBase64 } from "@suite/go";
+import {
+  createFrameChannel,
+  fromBase64,
+  MAX_FRAME_BYTES,
+  type PackCapability,
+  toBase64,
+} from "@suite/go";
 import type {
   DocumentRecord,
   DocumentSummary,
@@ -95,6 +101,23 @@ interface PickedHandle {
 }
 
 type AnyListener = (payload: unknown) => void;
+
+/**
+ * Copy before a transfer.
+ *
+ * `createFrameChannel` posts `bytes.buffer` as a transfer list, which detaches
+ * the caller's buffer. A view over a larger buffer would also send more than
+ * the caller asked for. The channel host copies for the same reason; this is
+ * the transport's half of that rule.
+ */
+function transferable(bytes: Uint8Array): Uint8Array {
+  if (bytes.byteLength > MAX_FRAME_BYTES) {
+    throw new Error(
+      `this document is ${bytes.byteLength} bytes; the frame bridge carries at most ${MAX_FRAME_BYTES}`,
+    );
+  }
+  return new Uint8Array(bytes);
+}
 
 export interface GoPackTransportOptions {
   readonly context: PackBootstrapContext;
@@ -193,7 +216,7 @@ export function createGoPackTransport(options: GoPackTransportOptions): PackTran
             ...(request.title === undefined ? {} : { title: request.title }),
           },
           undefined,
-          request.bytes,
+          transferable(request.bytes),
         )) as GoDocumentSummary;
         return summaryOf(row);
       }
@@ -239,7 +262,7 @@ export function createGoPackTransport(options: GoPackTransportOptions): PackTran
         const value = (await channel.send(
           { method: "identity.sign", purpose: "pack-data" },
           undefined,
-          request.bytes,
+          transferable(request.bytes),
         )) as { readonly signature?: unknown };
         if (typeof value.signature !== "string") {
           throw new Error("the shell did not return a signature");

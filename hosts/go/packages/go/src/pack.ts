@@ -164,6 +164,13 @@ export interface PackManifestCore {
   readonly isolation: PackIsolation;
   /** What it may ask the host for. Empty means it may render and nothing else. */
   readonly capabilities: readonly PackCapability[];
+  /**
+   * Capabilities the pack can use when the host serves them, but does not require.
+   *
+   * A host that does not serve one still installs the pack; a host that does may
+   * answer the call. The frame bridge treats both lists as a declaration.
+   */
+  readonly optionalCapabilities?: readonly PackCapability[];
   /** The exact origins `network` may reach. Required when `network` is declared (S4.4). */
   readonly network?: PackNetwork;
   /**
@@ -277,7 +284,13 @@ export function parsePackManifest(value: unknown): PackParse {
     );
   }
 
-  if (typeof raw.independent !== "boolean") fail("independent", "true or false");
+  // Absent means false: the shared manifest schema does not carry this field,
+  // so a pack built by `scripts/pack.mjs` never writes it. An explicit value
+  // must still be a boolean.
+  if (raw.independent !== undefined && typeof raw.independent !== "boolean") {
+    fail("independent", "true or false");
+  }
+  const independent = raw.independent === true;
 
   // Defaults to `isolated`, and an explicit `shared` is refused with a reason (ADR-0003).
   const isolation: PackIsolation = raw.isolation === "shared" ? "shared" : "isolated";
@@ -352,9 +365,9 @@ export function parsePackManifest(value: unknown): PackParse {
     }
   }
 
-  // Optional capabilities are the same vocabulary. They are preserved on the
-  // manifest (the spread above) because the shared signature covers them; this
-  // only refuses a name no host will ever serve.
+  // Optional capabilities are the same vocabulary. They are part of the shared
+  // signature, so they are carried through exactly as written.
+  const optionalCapabilities: PackCapability[] = [];
   if (raw.optionalCapabilities !== undefined) {
     if (!Array.isArray(raw.optionalCapabilities)) {
       fail("optionalCapabilities", "an array of capability names");
@@ -370,6 +383,7 @@ export function parsePackManifest(value: unknown): PackParse {
           return;
         }
         seen.add(candidate);
+        optionalCapabilities.push(candidate);
       });
     }
   }
@@ -503,9 +517,10 @@ export function parsePackManifest(value: unknown): PackParse {
       ...(raw.minimumHostVersion === undefined
         ? {}
         : { minimumHostVersion: raw.minimumHostVersion as number }),
-      independent: raw.independent as boolean,
+      independent,
       isolation,
       capabilities,
+      ...(raw.optionalCapabilities === undefined ? {} : { optionalCapabilities }),
       ...(network === undefined ? {} : { network }),
       ...(platforms.length > 0 ? { platforms } : {}),
       files,

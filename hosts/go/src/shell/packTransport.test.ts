@@ -121,10 +121,12 @@ function host(): ModuleHost {
 interface Harness {
   readonly suite: PackHost;
   readonly requests: FrameRequest[];
+  readonly envelopes: FrameEnvelope[];
 }
 
 function harness(options: { readonly context?: PackBootstrapContext } = {}): Harness {
   const requests: FrameRequest[] = [];
+  const envelopes: FrameEnvelope[] = [];
   const server = createFrameServer({
     host: host(),
     manifest: () => ({
@@ -152,6 +154,7 @@ function harness(options: { readonly context?: PackBootstrapContext } = {}): Har
   const parent = {
     postMessage: (envelope: FrameEnvelope) => {
       requests.push(envelope.request);
+      envelopes.push(envelope);
       void server.answer(envelope.request, envelope.payload, envelope.bytes).then((reply) => {
         const message = { protocol: envelope.protocol, id: envelope.id, ...reply };
         queueMicrotask(() => {
@@ -166,7 +169,7 @@ function harness(options: { readonly context?: PackBootstrapContext } = {}): Har
   const suite = createPackHost(transport, {
     declaredCapabilities: packContext.declaredCapabilities,
   });
-  return { suite, requests };
+  return { suite, requests, envelopes };
 }
 
 describe("Go's window.suite transport", () => {
@@ -180,6 +183,23 @@ describe("Go's window.suite transport", () => {
     const { suite, requests } = harness();
     await suite.documents.save("doc", bytes("snapshot"));
     expect(requests.at(-1)).toEqual({ method: "documents.save", id: "doc" });
+  });
+
+  it("copies a document view before transfer, so the caller's buffer survives", async () => {
+    const { suite, envelopes } = harness();
+    const backing = new Uint8Array([0, 1, 2, 3, 4, 5, 6, 7]);
+    const view = backing.subarray(2, 6);
+
+    await suite.documents.save("doc", view);
+
+    const sent = envelopes.at(-1)?.bytes;
+    expect(sent).toEqual(view);
+    // The channel posts `bytes.buffer` as a transfer list. A view would send
+    // the larger buffer and detach it; the transport must hand over an owned copy.
+    expect(sent?.buffer).not.toBe(backing.buffer);
+    expect(sent?.byteLength).toBe(4);
+    expect(backing.byteLength).toBe(8);
+    expect([...backing]).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
   });
 
   it("serves launch, storage keys and the recent list", async () => {

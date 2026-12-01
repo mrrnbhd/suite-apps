@@ -96,9 +96,7 @@ export function IsolatedModule({
     setEntryFailure(null);
     // A pack may name an optional capability it can use when the host has it;
     // both lists are declarations, and the intersection is still what it sees.
-    const optional =
-      (manifest as { readonly optionalCapabilities?: readonly PackCapability[] })
-        .optionalCapabilities ?? [];
+    const optional = manifest.optionalCapabilities ?? [];
     const context = encodePackContext({
       packId: manifest.id,
       packName: manifest.name,

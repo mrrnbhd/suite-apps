@@ -104,6 +104,21 @@ const REQUIRED_CAPABILITY: Readonly<Record<FrameRequest["method"], PackCapabilit
   "files.share": "files",
 };
 
+/**
+ * A capability the manifest declares, required or optional.
+ *
+ * `optionalCapabilities` means "use it when the host has it". The pack-facing
+ * host already treats both lists as the pack's declaration, so the enforcement
+ * point must agree: a request for a declared optional capability is answered,
+ * and only a capability named in neither list is refused.
+ */
+function declaresCapability(manifest: PackManifest, capability: PackCapability): boolean {
+  return (
+    manifest.capabilities.includes(capability) ||
+    manifest.optionalCapabilities?.includes(capability) === true
+  );
+}
+
 export interface FrameBridgeOptions {
   readonly host: ModuleHost;
   /** The installed pack, for its declared capabilities and its name in a refusal. */
@@ -189,7 +204,7 @@ export function createFrameServer(options: FrameBridgeOptions): FrameServer {
       if (manifest === null) {
         return { ok: false, message: "this frame has no installed pack identity" };
       }
-      if (!manifest.capabilities.includes(required)) {
+      if (!declaresCapability(manifest, required)) {
         return {
           ok: false,
           message: `${manifest.name} ${manifest.version} asked for "${required}" but does not declare it.`,

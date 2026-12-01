@@ -93,6 +93,7 @@ interface Observed {
 function serverFor(
   options: {
     readonly capabilities?: PackManifest["capabilities"];
+    readonly optionalCapabilities?: PackManifest["capabilities"];
     readonly exportFile?: FileService["exportFile"];
   } = {},
 ): { readonly server: FrameServer; readonly observed: Observed } {
@@ -133,8 +134,12 @@ function serverFor(
   };
   const server = createFrameServer({
     host: host(),
-    manifest: () =>
-      manifest(options.capabilities ?? ["documents", "files", "network", "recents", "storage"]),
+    manifest: () => ({
+      ...manifest(options.capabilities ?? ["documents", "files", "network", "recents", "storage"]),
+      ...(options.optionalCapabilities === undefined
+        ? {}
+        : { optionalCapabilities: options.optionalCapabilities }),
+    }),
     files,
     theme: () => ({ scheme: "light", density: "comfortable", variables: {} }),
     target: () => null,
@@ -164,6 +169,20 @@ describe("the frame bridge's newer services", () => {
 
   it("lists the pack's own storage keys", async () => {
     const { server } = serverFor();
+    await expect(server.answer({ method: "storage.keys" })).resolves.toEqual({
+      ok: true,
+      value: ["a", "b"],
+    });
+  });
+
+  it("answers a capability the manifest declares as optional", async () => {
+    // The pack host treats both capability lists as a declaration. The frame
+    // bridge is the enforcement point, so it must agree; otherwise the pack
+    // sees `supports("storage") === true` and every request is refused.
+    const { server } = serverFor({
+      capabilities: ["documents"],
+      optionalCapabilities: ["storage"],
+    });
     await expect(server.answer({ method: "storage.keys" })).resolves.toEqual({
       ok: true,
       value: ["a", "b"],
