@@ -11,7 +11,7 @@ this file and there is no AppImage release tag.
 ### Changed
 
 - **Help's handbook draws on the shared frame.** The reader's header, contents rail, on-this-page list and phone drawer are the shared shell's instead of a second copy of them, so the page tree is a drawer at tablet width and a permanent rail at desktop width. The phone keeps its own contents drawer, and the reading column keeps the width it had.
-- **The explorer gives its navigator to the shell at tablet width.** It was already a drawer in that band; the row-resize handle is now desktop-only, so the drawer no longer offers to resize a column it is not.
+- **The explorer gives its navigator to the shell at tablet width.** It was already a drawer in that band; the drawer is now controlled by the explorer, so choosing a page closes it instead of leaving it over the content, and the row-resize handle is desktop-only so a drawer no longer offers to resize a column it is not.
 
 ## [0.1.8] - 2026-12-01
 

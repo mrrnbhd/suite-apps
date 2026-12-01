@@ -731,6 +731,12 @@ export function Explorer() {
             <div className="relative h-full">{navigator(sidebarWidth < SIDEBAR_COMPACT)}</div>
           )
         }
+        // The shell's tablet drawer is this surface's navigator, so the same state that opens
+        // the phone drawer controls it. Every selection already clears that state, which is how
+        // a chosen page closes the drawer instead of leaving it over the content; leaving it
+        // uncontrolled let the shell and Help disagree about whether it was open.
+        navigationOpen={sidebarOpen}
+        onNavigationOpenChange={setSidebarOpen}
         style={phone ? undefined : ({ "--shell-nav-width": `${sidebarWidth}px` } as CSSProperties)}
         className="h-dvh"
       >
