@@ -15,6 +15,7 @@ import {
   EMPTY_RELAY,
   mountFirstRun,
   mountLibrary,
+  mountSettings,
   mountSyncPanel,
   mountTabBar,
 } from "./tab-bar.js";
@@ -25,17 +26,7 @@ const elements = {
   hostBar: document.querySelector("#host-bar"),
   firstRun: document.querySelector("#first-run"),
   content: document.querySelector(".content"),
-  settings: document.querySelector("#settings-surface"),
-  settingsClose: document.querySelector("#settings-close"),
-  settingsNav: document.querySelectorAll("#settings-nav button"),
-  settingsAppearance: document.querySelector("#settings-appearance"),
-  settingsHome: document.querySelector("#settings-home"),
-  settingsPacks: document.querySelector("#settings-packs"),
-  settingsPresets: document.querySelector("#settings-presets"),
-  settingsModes: document.querySelector("#settings-modes"),
-  settingsDensities: document.querySelector("#settings-densities"),
-  settingsScreens: document.querySelector("#settings-screens"),
-  settingsApps: document.querySelector("#settings-apps"),
+  settingsRoot: document.querySelector("#settings-root"),
   screen: document.querySelector("#screen"),
   screenName: document.querySelector("#screen-name"),
   screenEyebrow: document.querySelector(".screen-title .eyebrow"),
@@ -119,7 +110,7 @@ let shouldFocusSearch = true;
 /** The mounted pack-library roots. A Screen rebuild replaces the widget they sit in. */
 const libraries = new Set();
 let screenLibrary = null;
-let settingsLibrary = null;
+let settings = null;
 
 /**
  * Command Surface state (#225).
@@ -578,15 +569,19 @@ function chromeActions() {
 
 /** The pack library's props: the host snapshot and the search word the page owns. */
 function libraryProps() {
-  return {
+  return { state, query, onQuery: setLibraryQuery, actions: chromeActions() };
+}
+
+/** Every mounted library follows the one search word, including the one inside Settings. */
+function setLibraryQuery(next) {
+  query = next;
+  for (const library of libraries) library.update(libraryProps());
+  settings?.update({
     state,
+    open: settingsOpen && state.firstRun !== true,
+    section: settingsSection,
     query,
-    onQuery: (next) => {
-      query = next;
-      for (const library of libraries) library.update(libraryProps());
-    },
-    actions: chromeActions(),
-  };
+  });
 }
 
 /** Mount the library into a container that already exists, and keep the handle. */
@@ -747,145 +742,44 @@ function updateFirstRun() {
 
 const SETTINGS_SECTIONS = ["appearance", "home", "packs"];
 
-/** Apply one Settings choice: merge it with the resolved theme the host already draws. */
-function chooseTheme(patch) {
-  const theme = state.theme ?? {};
-  run(
-    api.setTheme({
-      preset: theme.preset ?? "suite",
-      mode: theme.source ?? "system",
-      density: theme.density ?? "cozy",
-      ...patch,
-    }),
-  );
-}
-
-function settingsChoice(label, selected, onClick) {
-  const button = actionButton(
-    label,
-    onClick,
-    selected ? "settings-choice is-selected" : "settings-choice",
-  );
-  button.setAttribute("aria-pressed", String(selected));
-  return button;
-}
-
-function renderSettingsAppearance() {
-  const theme = state.theme ?? {};
-  const presets = state.themeChoices ?? [];
-  const mode = theme.source ?? theme.mode ?? "system";
-  const density = theme.density ?? "cozy";
-
-  elements.settingsPresets.replaceChildren(
-    ...presets.map((preset) =>
-      settingsChoice(preset.name, theme.preset === preset.id, () =>
-        chooseTheme({ preset: preset.id }),
-      ),
-    ),
-  );
-  elements.settingsModes.replaceChildren(
-    ...[
-      ["light", "Light"],
-      ["dark", "Dark"],
-      ["system", "Follow the system"],
-    ].map(([value, label]) =>
-      settingsChoice(label, mode === value, () => chooseTheme({ mode: value })),
-    ),
-  );
-  elements.settingsDensities.replaceChildren(
-    ...[
-      ["compact", "Compact"],
-      ["cozy", "Cozy"],
-      ["comfortable", "Comfortable"],
-    ].map(([value, label]) =>
-      settingsChoice(label, density === value, () => chooseTheme({ density: value })),
-    ),
-  );
-}
-
-function renderSettingsHome() {
-  const screens = state.screenList ?? [];
-  if (screens.length === 0) {
-    elements.settingsScreens.replaceChildren(element("p", "empty", "No Screens on this device."));
-    return;
-  }
-
-  const fragment = document.createDocumentFragment();
-  for (const screen of screens) {
-    const row = element("li", "settings-screen");
-    const name = element("div", "settings-screen-name");
-    name.append(element("span", "", screen.name));
-    if (screen.home) name.append(element("span", "screen-badge", "Home"));
-    if (screen.open) name.append(element("span", "screen-badge", "Open"));
-    if (screen.readable === false) name.append(element("span", "screen-badge", "Unavailable"));
-    row.append(name);
-
-    const tools = element("div", "settings-screen-tools");
-    const open = actionButton("Open", () => run(api.openScreen(screen.id)));
-    open.setAttribute("aria-label", `Open ${screen.name}`);
-    const home = actionButton(screen.home ? "This is Home" : "Set as Home", () =>
-      run(api.setHomeScreen(screen.id)),
-    );
-    home.disabled = screen.home || screen.readable === false;
-    home.setAttribute("aria-label", `Make ${screen.name} the Home Screen`);
-    tools.append(open, home);
-    row.append(tools);
-    fragment.append(row);
-  }
-  elements.settingsScreens.replaceChildren(fragment);
-}
-
-function renderSettingsPacks() {
-  if (elements.settingsApps === null) return;
-  if (settingsLibrary === null) {
-    settingsLibrary = mountLibraryAt(elements.settingsApps);
-    return;
-  }
-  settingsLibrary.update(libraryProps());
-}
-
-/**
- * The host Settings surface.
- *
- * Appearance is host state, Home is a role over the Screen set, and Packs is the same
- * catalogue widget a Screen can hold. The page reads `state` and calls host actions; it
- * never keeps a preference or a document here.
- */
-function renderSettings() {
-  const surface = elements.settings;
-  if (surface === null) return;
-  const visible = settingsOpen && state.firstRun !== true;
-  surface.hidden = !visible;
-  if (!visible) return;
-
-  for (const button of elements.settingsNav) {
-    button.setAttribute("aria-pressed", String(button.dataset.section === settingsSection));
-  }
-  elements.settingsAppearance.hidden = settingsSection !== "appearance";
-  elements.settingsHome.hidden = settingsSection !== "home";
-  elements.settingsPacks.hidden = settingsSection !== "packs";
-
-  if (settingsSection === "appearance") renderSettingsAppearance();
-  else if (settingsSection === "home") renderSettingsHome();
-  else renderSettingsPacks();
-}
-
 function openSettings(section) {
   settingsOpen = true;
   if (typeof section === "string" && SETTINGS_SECTIONS.includes(section)) {
     settingsSection = section;
   }
   paint();
-  const active = [...elements.settingsNav].find(
-    (button) => button.dataset.section === settingsSection,
-  );
-  active?.focus();
 }
 
 function closeSettings() {
   if (!settingsOpen) return;
   settingsOpen = false;
   paint();
+}
+
+/** Mount Settings once, then hand it the snapshot on every paint. */
+function updateSettings() {
+  if (elements.settingsRoot === null) return;
+  const view = {
+    state,
+    open: settingsOpen && state.firstRun !== true,
+    section: settingsSection,
+    query,
+  };
+  if (settings === null) {
+    settings = mountSettings(elements.settingsRoot, {
+      view,
+      actions: chromeActions(),
+      onSection: (next) => {
+        if (!SETTINGS_SECTIONS.includes(next) || next === settingsSection) return;
+        settingsSection = next;
+        paint();
+      },
+      onClose: closeSettings,
+      onQuery: setLibraryQuery,
+    });
+    return;
+  }
+  settings.update(view);
 }
 
 function matchesWidgetQuery(choice) {
@@ -1533,7 +1427,7 @@ function paint() {
   updateSyncPanel();
   renderScreen();
   renderCommandSurface();
-  renderSettings();
+  updateSettings();
   updateFirstRun();
 
   const active = state.tabs.find((tab) => tab.id === state.activeTabId);
@@ -1549,18 +1443,6 @@ function bindChrome() {
     if (event.target === elements.commandSurface) closeCommandSurface();
   });
 
-  elements.settingsClose?.addEventListener("click", closeSettings);
-  elements.settings?.addEventListener("click", (event) => {
-    if (event.target === elements.settings) closeSettings();
-  });
-  for (const button of elements.settingsNav) {
-    button.addEventListener("click", () => {
-      const section = button.dataset.section;
-      if (section === undefined || section === settingsSection) return;
-      settingsSection = section;
-      paint();
-    });
-  }
   for (const button of elements.commandModes) {
     button.addEventListener("click", () => {
       if (commandMode === button.dataset.mode) return;

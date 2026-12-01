@@ -90,12 +90,10 @@ describe("the Home composition", () => {
     expect(shell).not.toContain("screens.json");
   });
 
-  it("draws Settings over the same catalogue and calls the host's theme and Home actions", () => {
-    expect(shell).toContain("function renderSettings");
-    expect(shell).toContain("mountLibraryAt(elements.settingsApps)");
-    expect(shell).toContain("api.setTheme");
-    expect(shell).toContain("api.setHomeScreen");
-    expect(shell).toContain('settingsSection = "appearance"');
+  it("hands the Settings dialog to the mounted React surface", () => {
+    expect(shell).toContain("mountSettings(elements.settingsRoot");
+    expect(shell).toContain("updateSettings()");
+    expect(shell).not.toContain("function renderSettings");
     expect(shell).not.toContain("localStorage");
   });
 

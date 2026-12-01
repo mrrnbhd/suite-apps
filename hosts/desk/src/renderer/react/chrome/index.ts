@@ -13,5 +13,12 @@ export {
   mountLibrary,
   refusalActionLabel,
 } from "./Library.js";
+export type {
+  SettingsHandle,
+  SettingsSection,
+  SettingsSurfaceProps,
+  SettingsView,
+} from "./SettingsSurface.js";
+export { mountSettings, SettingsSurface, settingsSections } from "./SettingsSurface.js";
 export type { SyncPanelHandle, SyncPanelProps, SyncPanelView } from "./SyncPanel.js";
 export { EMPTY_RELAY, mountSyncPanel, relayLabels, SyncPanel } from "./SyncPanel.js";
