@@ -8,6 +8,10 @@ const here = dirname(fileURLToPath(import.meta.url));
 const shell = readFileSync(join(here, "renderer", "shell.js"), "utf8");
 const shellCss = readFileSync(join(here, "renderer", "shell.css"), "utf8");
 const islandCss = readFileSync(join(here, "renderer", "react", "tab-bar.css"), "utf8");
+const screenSource = readFileSync(
+  join(here, "renderer", "react", "chrome", "ScreenSurface.tsx"),
+  "utf8",
+);
 
 /**
  * The chrome page cannot run in a Node test, so these checks read it.
@@ -17,11 +21,11 @@ const islandCss = readFileSync(join(here, "renderer", "react", "tab-bar.css"), "
  * stay a read-only view rather than a second copy of the document.
  */
 describe("the Home composition", () => {
-  it("hands the desk.apps widget body to the mounted pack library", () => {
+  it("hands the desk.apps widget body to the pack library", () => {
     // The library is a React surface now; the tile still routes desk.apps to it rather
     // than drawing a second pack grid of its own.
-    expect(shell).toContain('widget.registryId === "desk.apps"');
-    expect(shell).toContain("mountLibraryAt(body)");
+    expect(screenSource).toContain('widget.registryId === "desk.apps"');
+    expect(screenSource).toContain("<Library");
     expect(shell).not.toContain("function renderAppsWidget");
     expect(shell).not.toContain("function installedCard");
     expect(shell).not.toContain("function catalogueCard");
@@ -74,7 +78,8 @@ describe("the Home composition", () => {
   });
 
   it("draws the Screens manager and calls the host actions it names", () => {
-    expect(shell).toContain("function renderScreensPanel");
+    expect(shell).toContain("mountScreen(elements.screenRoot");
+    expect(screenSource).toContain("function ScreensPanel");
     for (const action of [
       "createScreen",
       "renameScreen",
@@ -85,9 +90,9 @@ describe("the Home composition", () => {
       "exportScreen",
       "importScreen",
     ]) {
-      expect(shell).toContain(`api.${action}`);
+      expect(screenSource).toContain(`api.${action}`);
     }
-    expect(shell).not.toContain("screens.json");
+    expect(screenSource).not.toContain("screens.json");
   });
 
   it("hands the Settings dialog to the mounted React surface", () => {
@@ -98,27 +103,26 @@ describe("the Home composition", () => {
   });
 
   it("draws a row in document order and gives its children a removal control", () => {
-    expect(shell).toContain("function rowTile");
-    expect(shell).toContain("widget-row-track");
-    expect(shell).toContain("--row-weight");
-    expect(shell).toContain('entry.kind === "row"');
-    expect(shell).toContain("rowTile(entry, view.narrow)");
-    expect(shell).toContain("editControls(widget, index, total, embedded, tile)");
+    expect(screenSource).toContain("function RowTile");
+    expect(screenSource).toContain("widget-row-track");
+    expect(screenSource).toContain("--row-weight");
+    expect(screenSource).toContain('entry.kind === "row"');
+    expect(screenSource).toContain("embedded");
   });
 
   it("places tiles on the four-cell grid and folds drag, resize and remove into edit mode", () => {
     expect(shellCss).toContain("repeat(4, minmax(0, 1fr))");
-    expect(shell).toContain("function placeTile");
-    expect(shell).toContain("if (narrow || entry.x === undefined");
-    expect(shell).toContain("gridColumn");
-    expect(shell).toContain("function beginDrag");
-    expect(shell).toContain("function beginResize");
-    expect(shell).toContain("api.placeWidget");
-    expect(shell).toContain("drop-marker");
-    expect(shell).toContain("widget-size-select");
-    expect(shell).toContain("function requestRemove");
-    expect(shell).toContain('button.textContent = "Remove?"');
-    expect(shell).toContain("matchesWidgetQuery(choice)");
+    expect(screenSource).toContain("function tileStyle");
+    expect(screenSource).toContain("narrow || entry.x === undefined");
+    expect(screenSource).toContain("gridColumn");
+    expect(screenSource).toContain("const beginDrag");
+    expect(screenSource).toContain("const beginResize");
+    expect(screenSource).toContain("api.placeWidget");
+    expect(screenSource).toContain("drop-marker");
+    expect(screenSource).toContain("widget-size-select");
+    expect(screenSource).toContain("const requestRemove");
+    expect(screenSource).toContain("Remove?");
+    expect(screenSource).toContain("matchesWidgetQuery");
   });
 
   it("draws the Command Surface and calls the host actions it names", () => {
@@ -141,9 +145,11 @@ describe("the Home composition", () => {
   });
 
   it("keeps document state out of the renderer", () => {
-    expect(shell).not.toContain("localStorage");
-    expect(shell).not.toContain("sessionStorage");
-    expect(shell).not.toContain("indexedDB");
+    for (const source of [shell, screenSource]) {
+      expect(source).not.toContain("localStorage");
+      expect(source).not.toContain("sessionStorage");
+      expect(source).not.toContain("indexedDB");
+    }
   });
 });
 
@@ -174,16 +180,13 @@ describe("the chrome's keyboard", () => {
     expect(handler.slice(0, 220)).not.toMatch(/openHome\(\)/);
   });
 
-  it("gives focus back after a widget edit rebuilds the tree", () => {
-    // `renderWidgets` replaces every tile, so the focused element was destroyed and the
-    // next keypress went to the body. The renderer records the focused tile's registry id
-    // and restores it.
-    const render = shell.slice(
-      shell.indexOf("function renderWidgets"),
-      shell.indexOf("function renderChoices"),
-    );
-    expect(render).toContain("focusedRegistryId");
-    expect(render).toContain("restored?.focus()");
+  it("keeps a tile across a rebuild so a run of keys stays on it", () => {
+    // The vanilla renderer destroyed every tile on each paint and restored focus by
+    // registry id. React reconciles keyed tiles instead, so the focused tile is the same
+    // node and a run of ↑ ↑ → Delete works without reaching for the mouse.
+    expect(screenSource).toContain("key={entry.registryId}");
+    expect(screenSource).toContain("event.target !== event.currentTarget");
+    expect(shell).not.toContain("focusedRegistryId");
   });
 });
 

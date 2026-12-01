@@ -16,6 +16,12 @@ export {
   refusalActionLabel,
 } from "./Library.js";
 export type {
+  ScreenSurfaceHandle,
+  ScreenSurfaceProps,
+  ScreenSurfaceView,
+} from "./ScreenSurface.js";
+export { mountScreen, ScreenSurface } from "./ScreenSurface.js";
+export type {
   SettingsHandle,
   SettingsSection,
   SettingsSurfaceProps,

@@ -95,57 +95,7 @@
     <div id="settings-root" data-chrome-mount></div>
 
     <main class="content">
-      <section id="screen" class="screen" aria-label="Screen">
-        <header class="screen-head">
-          <div class="screen-title">
-            <p class="eyebrow">Screen</p>
-            <h1 id="screen-name">Home</h1>
-          </div>
-          <button id="screens-toggle" class="edit-toggle" type="button" aria-expanded="false">
-            Screens
-          </button>
-          <button id="edit-toggle" class="edit-toggle" type="button" aria-pressed="false">
-            Edit
-          </button>
-        </header>
-
-        <p id="notice" class="notice" role="status" aria-live="polite" hidden></p>
-
-        <section id="screens-panel" class="screens-panel" aria-label="Screens" hidden>
-          <p id="screens-note" class="screens-note" role="status" aria-live="polite" hidden></p>
-          <ul id="screens-list" class="screens-list"></ul>
-          <div class="screen-create">
-            <label for="screen-new-name">New Screen name</label>
-            <input id="screen-new-name" class="field" type="text" maxlength="120" />
-            <button id="create-screen" class="action action-primary" type="button">
-              Create Screen
-            </button>
-            <button id="import-screen" class="action" type="button">Import .screen…</button>
-          </div>
-        </section>
-        <p id="reminder-status" class="notice" role="status" aria-live="polite" hidden></p>
-
-        <div id="edit-bar" class="edit-bar" hidden>
-          <div class="edit-add">
-            <label for="widget-search">Add widget</label>
-            <input
-              id="widget-search"
-              class="field"
-              type="search"
-              placeholder="Search widgets…"
-              autocomplete="off"
-              spellcheck="false"
-            />
-            <select id="widget-choice" aria-label="Widgets to add"></select>
-            <button id="add-widget" class="action action-primary" type="button">Add</button>
-          </div>
-          <p class="hint">
-            Drag a tile by its handle, or use the size picker. Delete asks once before it removes.
-          </p>
-        </div>
-
-        <div id="widgets" class="widgets"></div>
-      </section>
+      <div id="screen-root" data-chrome-mount></div>
 
       <div id="empty-root" data-chrome-mount></div>
     </main>

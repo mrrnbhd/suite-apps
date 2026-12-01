@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import type { CatalogueEntry, PackConsentView, PackSummary, ShellState } from "../../../shared.js";
 import { highestCatalogueEntries, highestTrustedUpdate } from "../../catalogueReducer.js";
@@ -332,6 +332,8 @@ export interface LibraryProps {
   readonly query: string;
   readonly onQuery: (query: string) => void;
   readonly actions: ChromeActions;
+  /** Increments when the person asks for the pack search; only the Screen passes it. */
+  readonly focusSignal?: number;
 }
 
 /**
@@ -342,7 +344,16 @@ export interface LibraryProps {
  * Settings → Packs. It reads the host's snapshot and calls host actions; nothing is
  * installed, verified or cached here.
  */
-export function Library({ state, query, onQuery, actions }: LibraryProps) {
+export function Library({ state, query, onQuery, actions, focusSignal }: LibraryProps) {
+  const search = useRef<HTMLInputElement | null>(null);
+
+  // The Screen hands the search focus back on openHome; Settings has no signal and
+  // keeps the person's own focus.
+  useEffect(() => {
+    if (focusSignal === undefined) return;
+    search.current?.focus();
+  }, [focusSignal]);
+
   const installedMatches = state.packs.filter((pack) =>
     matchesQuery(pack.name, pack.id, pack.description, query),
   );
@@ -364,6 +375,7 @@ export function Library({ state, query, onQuery, actions }: LibraryProps) {
       <label className="search">
         <span className="visually-hidden">Search packs</span>
         <input
+          ref={search}
           type="search"
           placeholder="Search packs…"
           autoComplete="off"
