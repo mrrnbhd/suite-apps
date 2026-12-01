@@ -15,7 +15,7 @@ import {
   highestCatalogueEntries,
   highestTrustedUpdate,
 } from "./catalogueReducer.js";
-import { colorFor, mountFirstRun, mountTabBar } from "./tab-bar.js";
+import { colorFor, EMPTY_RELAY, mountFirstRun, mountSyncPanel, mountTabBar } from "./tab-bar.js";
 
 const api = globalThis.suiteShell;
 
@@ -54,14 +54,7 @@ const elements = {
   addWidget: document.querySelector("#add-widget"),
   empty: document.querySelector("#empty"),
   openHome: document.querySelector("#open-home"),
-  syncPanel: document.querySelector("#sync-panel"),
-  syncState: document.querySelector("#sync-state"),
-  syncAddress: document.querySelector("#sync-address"),
-  syncFingerprint: document.querySelector("#sync-fingerprint"),
-  syncCode: document.querySelector("#sync-code"),
-  syncError: document.querySelector("#sync-error"),
-  syncStart: document.querySelector("#sync-start"),
-  syncStop: document.querySelector("#sync-stop"),
+  syncRoot: document.querySelector("#sync-root"),
   commandSurface: document.querySelector("#command-surface"),
   commandClose: document.querySelector("#command-close"),
   commandApp: document.querySelector("#command-app"),
@@ -79,26 +72,6 @@ const elements = {
 };
 
 const SIZES = ["1x1", "1x2", "2x1", "2x2", "full"];
-
-const RELAY_LABELS = {
-  off: "Off",
-  starting: "Starting…",
-  on: "On",
-  stopping: "Stopping…",
-  crashed: "Restarting after a crash",
-  failed: "Stopped after repeated crashes",
-};
-
-const EMPTY_RELAY = {
-  state: "off",
-  on: false,
-  address: null,
-  fingerprint: null,
-  code: null,
-  consoleUrl: null,
-  restartCount: 0,
-  lastError: null,
-};
 
 let state = {
   tabs: [],
@@ -132,6 +105,7 @@ let managingScreens = false;
 let widgetQuery = "";
 let syncOpen = false;
 let tabBar = null;
+let syncPanel = null;
 let firstRunWizard = null;
 /** Reports the real bar height to the main process, which keeps pack views below it. */
 let chromeHeightObserver = null;
@@ -588,6 +562,16 @@ function reportChromeHeight() {
   void api.chromeHeight(height);
 }
 
+/**
+ * The one actions object every React surface receives.
+ *
+ * The shell keeps the host state and the one notice; a surface calls an action and the
+ * answer comes back through the same helpers the vanilla page used.
+ */
+function chromeActions() {
+  return { api, run, runAction, runRelay: runRelayAction, notify: showNotice };
+}
+
 /** Mount the React strip once, then hand it the host's snapshot on every paint. */
 function updateHostBar() {
   if (elements.hostBar === null) return;
@@ -707,7 +691,6 @@ function updateFirstRun() {
   if (elements.hostBar !== null) elements.hostBar.hidden = firstRun;
   if (elements.screen !== null) elements.screen.hidden = firstRun;
   if (elements.empty !== null) elements.empty.hidden = firstRun || state.surface !== "launcher";
-  if (elements.syncPanel !== null) elements.syncPanel.hidden = firstRun || !syncOpen;
   if (elements.commandSurface !== null) {
     elements.commandSurface.hidden = firstRun || !commandOpen;
   }
@@ -1850,26 +1833,13 @@ function renderScreensPanel() {
  * stop and draws the answer. The address, pin and code are the values a person
  * copies; a crash is a sentence here rather than a silent exit.
  */
-function renderSync() {
-  const relay = { ...EMPTY_RELAY, ...(state.relay ?? {}) };
-  elements.syncPanel.hidden = !syncOpen;
-  elements.syncState.textContent = RELAY_LABELS[relay.state] ?? relay.state;
-  elements.syncState.dataset.state = relay.state;
-  elements.syncAddress.textContent = relay.address ?? "Not running";
-  elements.syncFingerprint.textContent = relay.fingerprint ?? "Not running";
-  elements.syncCode.textContent = relay.code ?? "Not running";
-
-  const restarts =
-    relay.restartCount > 0
-      ? ` Restarted ${relay.restartCount} time${relay.restartCount === 1 ? "" : "s"}.`
-      : "";
-  const error = relay.lastError === null ? "" : `${relay.lastError}${restarts}`;
-  elements.syncError.hidden = error.length === 0;
-  elements.syncError.textContent = error;
-
-  const busy = relay.state === "starting" || relay.state === "stopping";
-  elements.syncStart.disabled = busy || relay.state === "on" || relay.state === "crashed";
-  elements.syncStop.disabled = relay.state === "off" || relay.state === "failed" || busy;
+function updateSyncPanel() {
+  if (elements.syncRoot === null) return;
+  if (syncPanel === null) syncPanel = mountSyncPanel(elements.syncRoot, chromeActions());
+  syncPanel.update({
+    relay: { ...EMPTY_RELAY, ...(state.relay ?? {}) },
+    visible: syncOpen && state.firstRun !== true,
+  });
 }
 
 function updateFocus() {
@@ -1940,7 +1910,7 @@ function renderScreen() {
 function paint() {
   applyTheme();
   updateHostBar();
-  renderSync();
+  updateSyncPanel();
   renderScreen();
   renderCommandSurface();
   renderSettings();
@@ -1953,9 +1923,6 @@ function paint() {
 
 function bindChrome() {
   elements.openHome.addEventListener("click", openHomeTab);
-
-  elements.syncStart.addEventListener("click", () => runRelayAction(api.relayStart()));
-  elements.syncStop.addEventListener("click", () => runRelayAction(api.relayStop()));
 
   elements.commandClose.addEventListener("click", closeCommandSurface);
   elements.commandSurface.addEventListener("click", (event) => {

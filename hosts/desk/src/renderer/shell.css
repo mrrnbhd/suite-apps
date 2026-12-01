@@ -33,6 +33,11 @@
   display: none;
 }
 
+/* A React surface draws its own top-level element, so its mount point adds no box. */
+[data-chrome-mount] {
+  display: contents;
+}
+
 html,
 body {
   height: 100%;

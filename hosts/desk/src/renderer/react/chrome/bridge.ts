@@ -1,0 +1,112 @@
+import type { CommandOutcome, CommandScope, MenuSlotAction } from "@suite/contracts";
+import type { CommandListing, ScopeView, SearchView } from "../../../commandBroker.js";
+import type {
+  FirstRunInstallResult,
+  PickerData,
+  RelayView,
+  ShellState,
+  ThemeView,
+} from "../../../shared.js";
+
+/**
+ * The chrome bridge as the React surfaces see it.
+ *
+ * The preload spells these methods out by hand and the main process answers them; this
+ * interface only names the shape on the page's side. It is a view type, not a second
+ * implementation: no component reads a file, keeps document state or learns a pack's
+ * internals.
+ */
+export interface ChromeApi {
+  state(): Promise<ShellState>;
+  chromeHeight(height: number): Promise<unknown>;
+  openPack(packId: string): Promise<unknown>;
+  activateTab(tabId: string): Promise<unknown>;
+  closeTab(tabId: string): Promise<unknown>;
+  tabMenu(tabId: string): Promise<unknown>;
+  newTab(): Promise<unknown>;
+  home(): Promise<unknown>;
+  picker(): Promise<PickerData>;
+  openDocument(packId: string, documentId: string): Promise<unknown>;
+  newDocument(packId: string): Promise<unknown>;
+  reloadTab(tabId: string): Promise<unknown>;
+  packMenuAction(action: MenuSlotAction): Promise<unknown>;
+  openExternal(url: string): Promise<unknown>;
+  installPack(): Promise<unknown>;
+  installCataloguePack(id: string, version: string): Promise<unknown>;
+  installFirstRunPack(id: string): Promise<FirstRunInstallResult>;
+  completeFirstRun(): Promise<unknown>;
+  setTheme(choice: ThemeChoice): Promise<unknown>;
+  reaskConsent(packId: string, capability: string): Promise<ShellState | undefined>;
+  importRevocation(): Promise<unknown>;
+  rotatePublisher(): Promise<unknown>;
+  uninstallPack(id: string, version: string): Promise<unknown>;
+  addWidget(registryId: string): Promise<ShellState | undefined>;
+  removeWidget(registryId: string): Promise<ShellState | undefined>;
+  moveWidget(registryId: string, direction: "earlier" | "later"): Promise<ShellState | undefined>;
+  resizeWidget(registryId: string, size: string): Promise<ShellState | undefined>;
+  placeWidget(registryId: string, x: number, y: number): Promise<ShellState | undefined>;
+  createScreen(name: string): Promise<ShellState | undefined>;
+  renameScreen(screenId: string, name: string): Promise<ShellState | undefined>;
+  duplicateScreen(screenId: string): Promise<ShellState | undefined>;
+  deleteScreen(screenId: string, replacementId: string | null): Promise<ShellState | undefined>;
+  setHomeScreen(screenId: string): Promise<ShellState | undefined>;
+  openScreen(screenId: string): Promise<unknown>;
+  exportScreen(screenId: string): Promise<ShellState | undefined>;
+  importScreen(): Promise<ShellState | undefined>;
+  relayStart(): Promise<RelayView | undefined>;
+  relayStop(): Promise<RelayView | undefined>;
+  commandList(
+    query: string,
+    mode: string,
+    packId: string | null,
+    scope: string,
+  ): Promise<CommandListing | undefined>;
+  commandInvoke(
+    commandId: string,
+    scope: string,
+    args: Readonly<Record<string, string>>,
+  ): Promise<CommandOutcome | undefined>;
+  commandScopes(packId: string): Promise<readonly CommandScope[] | undefined>;
+  commandItems(packId: string, scopeId: string, limit: number): Promise<ScopeView | undefined>;
+  commandCapture(
+    packId: string,
+    scopeId: string,
+    values: Readonly<Record<string, string>>,
+  ): Promise<CommandOutcome | undefined>;
+  commandOpen(packId: string, scopeId: string, itemId: string): Promise<CommandOutcome | undefined>;
+  commandSearch(query: string, scope: string): Promise<SearchView | undefined>;
+  commandOpenLink(link: string): Promise<unknown>;
+  commandClearRecents(): Promise<CommandListing | undefined>;
+  onState(listener: (state: ShellState) => void): void;
+  onPick(listener: () => void): void;
+  onOpenSettings(listener: (section?: string) => void): void;
+}
+
+/** The stored appearance choice, as Settings sends it back. */
+export interface ThemeChoice {
+  readonly preset: string;
+  readonly mode: "system" | "light" | "dark";
+  readonly density: string;
+}
+
+/**
+ * What the shell hands a surface.
+ *
+ * The shell still owns the host state and the one notice: a surface calls an action and
+ * the answer comes back through `run`/`runAction` exactly as it did from the vanilla
+ * page. Components keep only what a person typed or toggled.
+ */
+export interface ChromeActions {
+  readonly api: ChromeApi;
+  /** Call an action; a refusal becomes the host's notice. */
+  run(action: Promise<unknown> | unknown): void;
+  /** A widget or Screen action answers with the new state; draw it without the push. */
+  runAction(action: Promise<ShellState | undefined>): void;
+  /** A relay action answers with the relay view only. */
+  runRelay(action: Promise<RelayView | undefined>): void;
+  /** Show the one host notice with this sentence. */
+  notify(message: string): void;
+}
+
+/** The theme view the appearance choices read. */
+export type ChromeTheme = ThemeView;

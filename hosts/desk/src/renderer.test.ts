@@ -227,17 +227,6 @@ describe("the Home composition", () => {
     expect(shell).toContain("matchesWidgetQuery(choice)");
   });
 
-  it("draws the relay state the tray app used to own", () => {
-    expect(shell).toContain("function renderSync");
-    expect(shell).toContain("relay: { ...EMPTY_RELAY }");
-    expect(shell).toContain('document.querySelector("#sync-address")');
-    expect(shell).toContain('document.querySelector("#sync-fingerprint")');
-    expect(shell).toContain('document.querySelector("#sync-code")');
-    for (const action of ["relayStart", "relayStop"]) {
-      expect(shell).toContain(`api.${action}`);
-    }
-  });
-
   it("draws the Command Surface and calls the host actions it names", () => {
     expect(shell).toContain("function renderCommandSurface");
     expect(shell).toContain("function invokeSelectedCommand");

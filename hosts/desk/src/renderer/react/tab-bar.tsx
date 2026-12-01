@@ -15,6 +15,7 @@ import type { PickerData } from "../../shared.js";
 import { type HostBarSnapshot, syncPresentation, toHostPack, toHostTabs } from "./state.js";
 import "./tab-bar.css";
 
+export * from "./chrome/index.js";
 export { colorFor } from "./state.js";
 
 /**
