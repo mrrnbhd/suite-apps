@@ -6,6 +6,14 @@ underneath enough to matter.
 Versions here are Suite Help's own. It ships through Flatpak, so the deployment version follows
 this file and there is no AppImage release tag.
 
+## [0.1.8] - 2026-12-01
+
+### Changed
+
+- **Help is rebuilt from today's tree.** The pack is a snapshot of the repository, so the cross-app
+  interop and portable identity pages, and an explorer index that matches the source, change the
+  archive again. The 0.1.7 archive stays published and installable.
+
 ## [0.1.7] - 2026-11-27
 
 ### Changed
