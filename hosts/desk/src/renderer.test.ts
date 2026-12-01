@@ -8,6 +8,10 @@ const here = dirname(fileURLToPath(import.meta.url));
 const shell = readFileSync(join(here, "renderer", "shell.js"), "utf8");
 const shellCss = readFileSync(join(here, "renderer", "shell.css"), "utf8");
 const islandCss = readFileSync(join(here, "renderer", "react", "tab-bar.css"), "utf8");
+const commandSource = readFileSync(
+  join(here, "renderer", "react", "chrome", "CommandSurface.tsx"),
+  "utf8",
+);
 const screenSource = readFileSync(
   join(here, "renderer", "react", "chrome", "ScreenSurface.tsx"),
   "utf8",
@@ -126,10 +130,10 @@ describe("the Home composition", () => {
   });
 
   it("draws the Command Surface and calls the host actions it names", () => {
-    expect(shell).toContain("function renderCommandSurface");
-    expect(shell).toContain("function invokeSelectedCommand");
-    expect(shell).toContain("function refreshCommandSurface");
-    expect(shell).not.toContain("command-recents.json");
+    expect(shell).toContain("mountCommandSurface(elements.commandRoot");
+    expect(commandSource).toContain("function CommandSurfaceView");
+    expect(commandSource).toContain("const invokeSelected");
+    expect(commandSource).not.toContain("command-recents.json");
     for (const action of [
       "commandList",
       "commandInvoke",
@@ -140,7 +144,7 @@ describe("the Home composition", () => {
       "commandOpenLink",
       "commandClearRecents",
     ]) {
-      expect(shell).toContain(`api.${action}`);
+      expect(commandSource).toContain(`api.${action}`);
     }
   });
 

@@ -6,6 +6,14 @@
  */
 
 export type { ChromeActions, ChromeApi, ThemeChoice } from "./bridge.js";
+export type {
+  CommandMode,
+  CommandSurfaceHandle,
+  CommandSurfaceProps,
+  CommandSurfaceState,
+  CommandSurfaceViewProps,
+} from "./CommandSurface.js";
+export { CommandSurface, CommandSurfaceView, mountCommandSurface } from "./CommandSurface.js";
 export type { LauncherEmptyHandle, LauncherEmptyProps } from "./LauncherEmpty.js";
 export { LauncherEmpty, mountLauncherEmpty } from "./LauncherEmpty.js";
 export type { LibraryHandle, LibraryProps } from "./Library.js";
