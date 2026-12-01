@@ -3,11 +3,15 @@ import {
   applyScale,
   applyTheme,
   DEFAULT_DENSITY,
+  DEFAULT_LEGIBILITY,
   defaultTheme,
   DENSITIES,
   DENSITY_LABELS,
   type Density,
   isThemeMode,
+  LEGIBILITIES,
+  LEGIBILITY_LABELS,
+  type Legibility,
   PRESETS,
   presetById,
   type ThemeMode,
@@ -31,15 +35,19 @@ const withTokens: Decorator = (Story, context) => {
   const density: Density = DENSITIES.includes(rawDensity as Density)
     ? (rawDensity as Density)
     : DEFAULT_DENSITY;
+  const rawLegibility = context.globals.legibility;
+  const legibility: Legibility = LEGIBILITIES.includes(rawLegibility as Legibility)
+    ? (rawLegibility as Legibility)
+    : DEFAULT_LEGIBILITY;
 
   useLayoutEffect(() => {
     const root = document.documentElement;
     applyTheme(presetById(preset) ?? defaultTheme(), mode, root);
-    applyScale(density, root);
+    applyScale(density, root, legibility);
     root.classList.toggle("dark", mode === "dark");
     // Native scrollbars and form controls follow the document's scheme, the way the host sets it.
     root.style.colorScheme = mode;
-  }, [preset, mode, density]);
+  }, [preset, mode, density, legibility]);
 
   return (
     <div className="min-h-screen bg-[var(--canvas)] p-8 text-[var(--ink)]">
@@ -50,7 +58,12 @@ const withTokens: Decorator = (Story, context) => {
 
 const preview: Preview = {
   decorators: [withTokens],
-  initialGlobals: { theme: "suite", mode: "light", density: DEFAULT_DENSITY },
+  initialGlobals: {
+    theme: "suite",
+    mode: "light",
+    density: DEFAULT_DENSITY,
+    legibility: DEFAULT_LEGIBILITY,
+  },
   globalTypes: {
     theme: {
       description: "Theme preset",
@@ -76,6 +89,14 @@ const preview: Preview = {
       toolbar: {
         icon: "ruler",
         items: DENSITIES.map((value) => ({ value, title: DENSITY_LABELS[value] })),
+        dynamicTitle: true,
+      },
+    },
+    legibility: {
+      description: "Type and control legibility (tablet)",
+      toolbar: {
+        icon: "zoom",
+        items: LEGIBILITIES.map((value) => ({ value, title: LEGIBILITY_LABELS[value] })),
         dynamicTitle: true,
       },
     },

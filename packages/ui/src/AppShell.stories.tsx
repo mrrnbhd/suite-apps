@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { expect, screen, userEvent, within } from "storybook/test";
 import { AppShell } from "./AppShell.js";
 import { Button } from "./Button.js";
 import { IconButton } from "./IconButton.js";
@@ -6,6 +7,7 @@ import { IconButton } from "./IconButton.js";
 const meta = {
   title: "Components/AppShell",
   component: AppShell,
+  tags: ["pack:suite", "layer:primitive", "status:ready"],
   args: {
     title: "Household",
     className:
@@ -63,6 +65,26 @@ export const WithActions: Story = {
 };
 
 export const WithNavigation: Story = {
+  args: { navigation: NAVIGATION, navigationMode: "rail" },
+};
+
+export const StackedNavigation: Story = {
+  args: { navigation: NAVIGATION, navigationMode: "stacked" },
+};
+
+export const DrawerNavigation: Story = {
+  args: { navigation: NAVIGATION, navigationMode: "drawer" },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole("button", { name: "Open navigation" }));
+    const drawer = await screen.findByRole("dialog", { name: "Navigation" });
+    await expect(within(drawer).getByRole("button", { name: "Accounts" })).toBeInTheDocument();
+    await userEvent.keyboard("{Escape}");
+    await expect(screen.queryByRole("dialog")).toBeNull();
+  },
+};
+
+export const AutoNavigation: Story = {
   args: { navigation: NAVIGATION },
 };
 
@@ -87,5 +109,6 @@ export const Complete: Story = {
     ),
     actions: <Button variant="primary" size="sm">New account</Button>,
     navigation: NAVIGATION,
+    navigationMode: "rail",
   },
 };

@@ -24,10 +24,15 @@
  * 4. React 19 is a peer, not a dependency.
  */
 export { AppMark, type AppMarkProps, type AppMarkSize } from "./AppMark.js";
-export { AppShell, type AppShellProps } from "./AppShell.js";
+export {
+  AppShell,
+  type AppShellNavigationMode,
+  type AppShellProps,
+} from "./AppShell.js";
 export { Button, type ButtonProps, type ButtonSize, type ButtonVariant } from "./Button.js";
 export { type ClassValue, cx } from "./cx.js";
 export { DetailView, type DetailViewProps } from "./DetailView.js";
+export { Drawer, type DrawerProps } from "./Drawer.js";
 export { EmptyState, type EmptyStateProps } from "./EmptyState.js";
 export { Field, type FieldProps } from "./Field.js";
 export { IconButton, type IconButtonProps, type IconButtonSize } from "./IconButton.js";
@@ -39,6 +44,11 @@ export {
   type ListViewProps,
   type ListViewSection,
 } from "./ListView.js";
+export {
+  MasterDetail,
+  type MasterDetailLayout,
+  type MasterDetailProps,
+} from "./MasterDetail.js";
 export { Modal, type ModalProps } from "./Modal.js";
 export { MenuBar, type MenuBarProps } from "./menu/MenuBar.js";
 export {
@@ -56,6 +66,16 @@ export {
   useMenuSlots,
 } from "./menu/useMenuSlots.js";
 export { PrivacyLine, type PrivacyLineProps } from "./PrivacyLine.js";
+export { Sheet, type SheetProps } from "./Sheet.js";
 export { TextInput, type TextInputProps } from "./TextInput.js";
 export { Toast, type ToastNotice, type ToastProps } from "./Toast.js";
 export { FOCUS_RING, MOTION } from "./tokens.js";
+export {
+  BREAKPOINTS,
+  readViewport,
+  useViewport,
+  VIEWPORT_QUERIES,
+  VIEWPORT_SIZES,
+  type ViewportSize,
+  viewportFor,
+} from "./viewport.js";
