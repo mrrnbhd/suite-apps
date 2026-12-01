@@ -16,6 +16,7 @@ import { LIBRARY_SEARCH_FOCUS_EVENT } from "../hooks/useLibrarySearch";
 import { handOverHighlight } from "../reader/handOver";
 import { useAnnotations } from "../reader/useHighlights";
 import { useEscapeLayer } from "../shell/escapeLayers";
+import { useSurfaceLayout } from "../shell/surfaceLayout";
 import { useCanvasStore } from "../store/useCanvasStore";
 import { useUiStore } from "../store/useUiStore";
 import { useViewsStore } from "../store/viewsStore";
@@ -122,6 +123,9 @@ export function LibraryDrawer({
 }: LibraryDrawerProps) {
   const storeWorkspace = useCanvasStore((state) => state.workspace);
   const workspace = workspaceProp ?? storeWorkspace;
+  // Phone keeps the sheet in `styles/mobile.css`; tablet becomes a side panel, and desktop keeps
+  // the floating drawer above the dock. The shape rides the panel for CSS and for a test.
+  const { viewport, shape } = useSurfaceLayout();
   const setLibraryQuery = useUiStore((state) => state.setLibraryQuery);
   const views = useSavedViews(workspace);
   const openCardFocus = useUiStore((state) => state.openCardFocus);
@@ -562,6 +566,8 @@ export function LibraryDrawer({
       data-handbook-region="library-drawer"
       data-wide={boardScope ? "true" : undefined}
       data-full={full ? "true" : undefined}
+      data-surface={shape}
+      data-viewport={viewport}
       /**
        * A row being dragged out of the drawer takes the drawer with it.
        *

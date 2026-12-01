@@ -42,15 +42,19 @@ describe("Canvas's declared document", () => {
 
   it("asks the host only for what it uses", () => {
     // `documents` holds the workspace and its reveal/watch surface; `files` is the picker export,
-    // import, folder import and the pack's sync keys; `recents` is the host's recent list.
-    expect(manifest.capabilities).toEqual(["documents", "files", "recents"]);
+    // import, folder import and the pack's sync keys. Neither can be absent: without the document
+    // store there is nothing to open, and without files a canvas cannot be moved on or off a host.
+    expect(manifest.capabilities).toEqual(["documents", "files"]);
   });
 
-  it("declares the host relay as optional, so a host without one still installs", () => {
+  it("declares the host-backed extras as optional, so a smaller host still installs", () => {
+    // `recents` is the host's recent list; without it the pack lists its own document store.
     // `relay` is the one pinned socket the host opens for opaque sync frames. Sync is optional
     // (S7.1): a host that does not serve the relay shows the local-only state, and the pack is
-    // still installable on the phone, where the relay is not served yet.
-    expect(manifest.optionalCapabilities).toEqual(["relay"]);
+    // still installable on the phone, where the relay is not served yet. Go serves recents, so
+    // the list is present there; the declaration is what keeps a host that does not out of the
+    // install's way.
+    expect(manifest.optionalCapabilities).toEqual(["recents", "relay"]);
   });
 
   it("declares the hosts it is built for", () => {

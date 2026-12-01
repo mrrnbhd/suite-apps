@@ -2,11 +2,11 @@
   "id": "canvas",
   "name": "Suite Canvas",
   "description": "A local-first canvas of boards, cards and links.",
-  "version": "0.1.15",
+  "version": "0.2.0",
   "entry": "index.html",
   "contractVersion": 1,
-  "capabilities": ["documents", "files", "recents"],
-  "optionalCapabilities": ["relay"],
+  "capabilities": ["documents", "files"],
+  "optionalCapabilities": ["recents", "relay"],
   "platforms": ["desktop", "mobile"],
   "documents": [
     {

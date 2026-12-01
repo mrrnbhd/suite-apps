@@ -8,6 +8,24 @@ a release is tagged `canvas-v<version>`. See
 
 No changes yet.
 
+## [0.2.0] - 2026-12-01
+
+### Added
+
+- **Canvas runs on Suite Go.** The pack opens from the same signed archive Suite Desk installs,
+  with the host supplying `window.suite` from the frame transport. A first save adopts the document
+  id the host assigns instead of assuming the name it asked for is the key, which is how a new
+  canvas failed on Go's UUID document store. The manifest now requires only `documents` and `files`;
+  `recents` and `relay` are optional, so a host without a recent list or a relay still installs and
+  Canvas opens local-only. A host with no reveal, change watch or file picker refuses in a sentence
+  rather than at the first press.
+
+- **Canvas has a tablet band.** The library and inspector become full-height edge panels at
+  768–1199 instead of floating over the middle of the stage, and the touch floor holds at 44px
+  without waiting for a coarse pointer. The layout reads `@suite/ui`'s `useViewport()` rather than
+  Canvas's own `720px` and `900px` media queries, so there is one breakpoint vocabulary in the app.
+  Panel type and control sizes read the host's published scale. The phone sheet is unchanged.
+
 ## [0.1.15] - 2026-11-27
 
 ### Changed

@@ -4,6 +4,7 @@ import type { CursorEphemeralStore } from "loro-prosemirror";
 import { useEffect } from "react";
 import type { PeerPresence, PresenceUser } from "../collab/presence";
 import { useDrawing } from "../hooks/useDrawing";
+import { useSurfaceLayout } from "../shell/surfaceLayout";
 import { PeerNameTag } from "../presence/PeerNameTag";
 import { useCanvasStore } from "../store/useCanvasStore";
 import type { StyleTarget } from "../styles/surface/useStyleDraft";
@@ -200,12 +201,15 @@ export function CardInspector({
   // Locate and Place are one pair of meanings, shared with the library rows: a
   // card on this board is located, a card that is not is placed.
   const currentBoard = where.entries.find((entry) => entry.isCurrent) ?? null;
+  const { viewport, shape } = useSurfaceLayout();
   return (
     <aside
       className="card-inspector"
       data-testid="card-inspector"
       aria-label="Card info"
       data-handbook-region="card-inspector"
+      data-surface={shape}
+      data-viewport={viewport}
     >
       <header className="flex items-start gap-2 border-b border-[var(--hairline)] px-3 py-2.5">
         <div className="min-w-0 flex-1">

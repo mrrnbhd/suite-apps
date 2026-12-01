@@ -341,4 +341,80 @@ describe("Canvas's pack bridge", () => {
     expect(documents.files.has("doc-a")).toBe(true);
     expect(pack.notices().at(-1)).toContain("no recent-file list");
   });
+
+  /**
+   * A host that assigns its own document ids, as Suite Go does.
+   *
+   * Go's `documents.create` mints a UUID and returns it: the name the pack asked for is a label,
+   * not the key. Desk names the file after the request, so a bridge that assumed the two agreed
+   * passed every Desk test and failed the first save on a phone with "no document <workspace id>".
+   * This is the difference written down, and the assertion that the pack adopts the host's answer.
+   */
+  it("adopts the document id the host assigns, rather than the name it asked for", async () => {
+    const base = memoryDocuments();
+    let minted = 0;
+    const documents = {
+      ...base,
+      async create() {
+        minted += 1;
+        const id = `host-document-${minted}`;
+        base.files.set(id, new Uint8Array());
+        return { id, name: id, size: 0, updatedAt: Date.now() };
+      },
+    };
+    const pack = createCanvasPack({
+      host: { documents },
+      boundaries: false,
+      reload: () => undefined,
+    });
+    const { seed, workspace } = sample();
+
+    await expect(pack.bridge.createDocument(seed)).resolves.toEqual({ ok: true });
+    // The workspace id stays the envelope's answer; the document id is the host's.
+    expect(pack.documentId()).toBe("host-document-1");
+    expect(base.files.has("host-document-1")).toBe(true);
+    expect(base.files.has(WORKSPACE_ID)).toBe(false);
+    const saved = readWorkspaceFile(textOf(base.files.get("host-document-1") ?? new Uint8Array()));
+    expect(saved.file.workspaceId).toBe(WORKSPACE_ID);
+
+    // The next save names the same host id; it must not mint a second document.
+    const request: BridgeSaveRequest = {
+      workspaceId: WORKSPACE_ID,
+      title: "Pack workspace",
+      snapshot: new Uint8Array(workspace.exportSnapshot()),
+      manifest: counts(workspace),
+    };
+    await pack.bridge.saveDocument(request);
+    expect(await pack.bridge.flushDocument()).toEqual({ ok: true });
+    expect(minted).toBe(1);
+    // The create wrote the envelope once; the explicit flush is the second write, not a new doc.
+    expect(base.saves).toHaveLength(2);
+    expect(base.files.size).toBe(1);
+  });
+
+  it("opens local-only on a host with nothing but its document store", async () => {
+    const { workspace } = sample("Local only");
+    const documents = memoryDocuments({ "doc-a": envelopeOf(workspace) });
+    // Only the five required methods: no reveal, pending-change scan or watch, as on Go.
+    const bare = {
+      list: documents.list,
+      create: documents.create,
+      open: documents.open,
+      save: documents.save,
+      remove: documents.remove,
+    };
+    const pack = createCanvasPack({ host: { documents: bare }, boundaries: false });
+
+    const opened = await pack.bridge.loadDocument();
+    expect(opened?.info.workspaceId).toBe(WORKSPACE_ID);
+    expect(pack.documentId()).toBe("doc-a");
+    // No relay means no sync door, not a door that throws when pressed.
+    expect((pack.bridge as { onSyncIncoming?: unknown }).onSyncIncoming).toBeUndefined();
+    // The document-only host has no recents, reveal or picker; each refuses in a sentence.
+    await expect(pack.reveal()).rejects.toThrow("cannot show a document's folder");
+    await expect(pack.bridge.saveTextFile?.("x.canvas", "{}")).rejects.toThrow(
+      "no file picker",
+    );
+    expect((await pack.bridge.recentFiles())[0]?.path).toBe("doc-a");
+  });
 });

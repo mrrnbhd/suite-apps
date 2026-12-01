@@ -332,25 +332,35 @@ export function createCanvasPack(options: CanvasPackOptions): CanvasPack {
     return summaries.some((summary) => summary.id === id);
   }
 
-  async function ensureDocument(id: string): Promise<void> {
-    if (await summaryOf(id)) return;
-    await runtime.documents().create(id);
+  /**
+   * The host's id for a document this pack is about to create.
+   *
+   * The pack names a document; it does not own the id. Desk stores a document under the name it
+   * was given, so the two are the same string there. Go assigns its own UUID and returns it, and
+   * a save has to name that id or it writes to a document the host never made. Taking the answer
+   * rather than assuming the request is what keeps one bridge working on both hosts.
+   */
+  async function hostIdFor(name: string): Promise<string> {
+    if (await summaryOf(name)) return name;
+    const created = await runtime.documents().create(name);
+    return created.id;
   }
 
-  async function writeDocument(id: string, bytes: Uint8Array): Promise<void> {
+  async function writeDocument(id: string, bytes: Uint8Array): Promise<string> {
     const existed = await summaryOf(id);
-    if (!existed) await runtime.documents().create(id);
+    const target = existed ? id : (await runtime.documents().create(id)).id;
     try {
-      await runtime.documents().save(id, bytes);
+      await runtime.documents().save(target, bytes);
     } catch (error) {
       // A document created blank for this write must not be left as a trap for the next open.
       if (!existed)
         await runtime
           .documents()
-          .remove(id)
+          .remove(target)
           .catch(() => undefined);
       throw error;
     }
+    return target;
   }
 
   /**
@@ -433,12 +443,13 @@ export function createCanvasPack(options: CanvasPackOptions): CanvasPack {
   async function saveDocument(request: BridgeSaveRequest): Promise<void> {
     let target = runtime.current();
     if (target === null || target.workspaceId !== request.workspaceId) {
-      const id = request.workspaceId;
-      await ensureDocument(id);
+      const workspaceId = request.workspaceId;
+      // The host decides the document id; the workspace id stays the envelope's own answer.
+      const id = await hostIdFor(workspaceId);
       target = {
         id,
-        workspaceId: request.workspaceId,
-        info: infoFor(id, request.workspaceId, request.title ?? id),
+        workspaceId,
+        info: infoFor(id, workspaceId, request.title ?? workspaceId),
       };
       runtime.setCurrent(target);
       currentSnapshot = request.snapshot;
@@ -472,16 +483,16 @@ export function createCanvasPack(options: CanvasPackOptions): CanvasPack {
         manifest: seed.manifest,
         attachments: parsedAttachments,
       });
-      await writeDocument(id, new TextEncoder().encode(JSON.stringify(envelope)));
+      const hostId = await writeDocument(id, new TextEncoder().encode(JSON.stringify(envelope)));
       runtime.setCurrent({
-        id,
+        id: hostId,
         workspaceId: id,
-        info: infoFor(id, id, seed.title),
+        info: infoFor(hostId, id, seed.title),
       });
       currentSnapshot = seed.snapshot;
       previousAttachments = parsedAttachments;
-      rememberDocument(id);
-      rememberTitle(id, seed.title);
+      rememberDocument(hostId);
+      rememberTitle(hostId, seed.title);
       reload();
       return { ok: true };
     } catch (error) {
@@ -495,7 +506,7 @@ export function createCanvasPack(options: CanvasPackOptions): CanvasPack {
   /** Copy a picked `.canvas` into the pack's document store under a fresh workspace id. */
   async function importEnvelope(bytes: Uint8Array, pickedName: string): Promise<void> {
     const parsed = parseEnvelope(bytes);
-    const id = newDocumentId();
+    const workspaceId = newDocumentId();
 
     if (options.storeAttachment !== undefined) {
       for (const attachment of parsed.attachments) {
@@ -513,21 +524,24 @@ export function createCanvasPack(options: CanvasPackOptions): CanvasPack {
 
     const snapshot = new Uint8Array(parsed.workspace.exportSnapshot());
     const envelope = buildWorkspaceFile({
-      workspaceId: id,
+      workspaceId,
       snapshot,
       manifest: counts(parsed.workspace),
       attachments: fromParsedAttachments(parsed),
     });
-    await writeDocument(id, new TextEncoder().encode(JSON.stringify(envelope)));
+    const hostId = await writeDocument(
+      workspaceId,
+      new TextEncoder().encode(JSON.stringify(envelope)),
+    );
     runtime.setCurrent({
-      id,
-      workspaceId: id,
-      info: infoFor(id, id, displayName(parsed, pickedName)),
+      id: hostId,
+      workspaceId,
+      info: infoFor(hostId, workspaceId, displayName(parsed, pickedName)),
     });
     currentSnapshot = snapshot;
     previousAttachments = fromParsedAttachments(parsed);
-    rememberDocument(id);
-    rememberTitle(id, displayName(parsed, pickedName));
+    rememberDocument(hostId);
+    rememberTitle(hostId, displayName(parsed, pickedName));
     reload();
   }
 

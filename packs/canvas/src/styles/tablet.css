@@ -1,0 +1,129 @@
+/*
+ * The tablet band (768–1199), as `@suite/ui` names it.
+ *
+ * Canvas had only a phone sheet and a desktop overlay, so a tablet — wider than the phone
+ * stylesheet and narrower than the desktop answer — fell through to the desktop panels and paid
+ * for it: the library hovered over the middle of the board and the inspector took a third of the
+ * stage. The rules here are layout, not a second design: the same panels, the same tokens, on an
+ * edge instead of over the middle.
+ *
+ * The attribute is written by `shell/surfaceLayout.ts` from the shared `useViewport()`; there is
+ * no media query in this file, because a fourth width would be a breakpoint nobody else knows
+ * about. The phone's own narrow block in `mobile.css` still owns what it always did, and the
+ * desktop overlay in `global.css` still owns `>= 1200` and the widths between the two.
+ */
+
+html[data-viewport="tablet"] {
+  /*
+   * One panel and the board. 42vw at 834 is 350px, leaving ~484px of stage; capping at 360 keeps
+   * a 1199px tablet mostly board. Both panels cap here, so they never take the width between them
+   * even when a reader opens the library and then selects a card.
+   */
+  --canvas-side-panel: min(360px, 42vw);
+}
+
+/* The library is the left edge at tablet: full height, one column, and never a floating card. */
+html[data-viewport="tablet"] .library-drawer {
+  display: flex;
+  flex-direction: column;
+  inset: 0 auto 0 0;
+  width: var(--canvas-side-panel);
+  max-height: none;
+  transform: none;
+  border-width: 0 1px 0 0;
+  border-radius: 0;
+  background: var(--surface);
+}
+
+/* An expanded library keeps its own row measure, but not the desktop window-wide inset. */
+html[data-viewport="tablet"] .library-drawer[data-wide="true"],
+html[data-viewport="tablet"] .library-drawer[data-full="true"] {
+  inset: 0 auto 0 0;
+  width: var(--canvas-side-panel);
+  max-height: none;
+  transform: none;
+  border-radius: 0;
+}
+
+html[data-viewport="tablet"] .library-header,
+html[data-viewport="tablet"] .library-facets {
+  flex: 0 0 auto;
+}
+
+/* The list is the panel's scroll owner, so a long library never scrolls the page. */
+html[data-viewport="tablet"] .library-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: none;
+}
+
+/* The inspector is the right edge, and its header and body keep the column they already had. */
+html[data-viewport="tablet"] .card-inspector {
+  inset: 0 0 0 auto;
+  width: var(--canvas-side-panel);
+  max-height: none;
+  border-width: 0 0 0 1px;
+  border-radius: 0;
+  background: var(--surface);
+}
+
+/* The board is the stage between the edges, not a page behind them. */
+html[data-viewport="tablet"] .board-surface {
+  min-width: 0;
+}
+
+/*
+ * The touch floor at tablet, independent of the pointer.
+ *
+ * `mobile.css` raises controls under `pointer: coarse`, which is right for a phone but not a
+ * guarantee for a tablet with a trackpad or a stylus, and a 44px target is an accessibility
+ * number rather than a pointer fact (SC 2.5.5). The height comes from the host's density token so
+ * a comfortable tablet grows past the floor instead of being clipped to it.
+ */
+html[data-viewport="tablet"] .app-bar button,
+html[data-viewport="tablet"] .app-bar a,
+html[data-viewport="tablet"] .board-nav-button,
+html[data-viewport="tablet"] .portal-back,
+html[data-viewport="tablet"] .dock-button,
+html[data-viewport="tablet"] .library-tab,
+html[data-viewport="tablet"] .library-action,
+html[data-viewport="tablet"] .library-row-menu,
+html[data-viewport="tablet"] .library-close,
+html[data-viewport="tablet"] .card-focus__button,
+html[data-viewport="tablet"] [role="dialog"] button,
+html[data-viewport="tablet"] [role="menu"] [role="menuitem"],
+html[data-viewport="tablet"] [role="menu"] [role="menuitemcheckbox"],
+html[data-viewport="tablet"] [data-testid="format-toolbar"] button,
+html[data-viewport="tablet"] [data-testid="card-menu"],
+html[data-viewport="tablet"] [data-testid="card-pin"],
+html[data-viewport="tablet"] .react-flow__controls-button,
+html[data-viewport="tablet"] .card-inspector button {
+  min-height: max(44px, var(--control-height, 44px));
+  min-width: max(44px, var(--control-height, 44px));
+}
+
+/* A list row is a target before it is a drag handle. */
+html[data-viewport="tablet"] .library-row,
+html[data-viewport="tablet"] .library-continue-row {
+  min-height: max(44px, var(--control-height, 44px));
+}
+
+/*
+ * Legibility is the host's axis, not a Canvas scale.
+ *
+ * The panel reads the published type steps instead of naming a size of its own, so a host that
+ * publishes `legibility: "tablet"` raises this text with everything else in the suite. The
+ * fallback is the value that shipped, so a document with no host sheet is unchanged.
+ */
+html[data-viewport="tablet"] .library-drawer,
+html[data-viewport="tablet"] .card-inspector {
+  font-size: var(--text-body, 13px);
+  line-height: var(--leading-body, 20px);
+}
+
+html[data-viewport="tablet"] .library-row,
+html[data-viewport="tablet"] .library-tab,
+html[data-viewport="tablet"] .library-facets button {
+  font-size: var(--text-body, 13px);
+  line-height: var(--leading-body, 20px);
+}

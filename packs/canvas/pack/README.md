@@ -10,7 +10,14 @@ steps live in [the pack authoring reference](../../../docs/reference/pack-author
   the Electron shell in `legacy/canvas` builds the same source through its own entry.
 - `src/prelude.ts` installs `window.suiteDesktop` over the host's `window.suite`; `src/main.ts`
   imports it before the renderer. The renderer's desktop path already owns the document through that
-  bridge, so the pack reuses it rather than teaching the app a second storage mode.
+  bridge, so the pack reuses it rather than teaching the app a second storage mode. The same signed
+  archive runs on Suite Desk and Suite Go: Go supplies `window.suite` from the frame transport before
+  this script, and the pack reads only the services that are there. `relay`, `commands` and the
+  change watch are not assumed — sync is absent without a relay, and a host with no reveal, watch or
+  recent list refuses in a sentence while the canvas still opens local-only. The only required
+  capabilities are `documents` and `files`; `recents` and `relay` are optional. A host may assign its
+  own document id on create (Go does), so the bridge adopts the id the host returns instead of
+  assuming the name it asked for is the key.
 - `src/bridge.ts` is the adapter: the host document envelope carries a `.canvas` envelope unchanged,
   and the pack owns the schema, snapshot writes at a durability boundary, and export/import through
   the host's file picker. The debounce, boundary flush, picker handle lifecycle, notices and

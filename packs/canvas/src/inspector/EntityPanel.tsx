@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { useSurfaceLayout } from "../shell/surfaceLayout";
 import type { InspectorTabId } from "./capabilities";
 import { type InspectorTabEntry, InspectorTabs } from "./InspectorTabs";
 
@@ -66,12 +67,15 @@ export function EntityPanel({
   className = "",
   children,
 }: EntityPanelProps) {
+  const { viewport, shape } = useSurfaceLayout();
   return (
     <aside
       className={`card-inspector ${className}`.trim()}
       data-testid={testId}
       data-handbook-region="card-inspector"
       data-kind={kind}
+      data-surface={shape}
+      data-viewport={viewport}
       aria-label={ariaLabel}
     >
       <header className="flex items-start gap-2 border-b border-[var(--hairline)] px-3 py-2.5">
