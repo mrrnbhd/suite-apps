@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { SuiteMark } from "./SuiteMark.js";
 
 const meta = {
-  title: "Components/SuiteMark",
+  title: "Chrome/SuiteMark",
   component: SuiteMark,
   tags: ["pack:suite", "layer:host", "status:ready"],
 } satisfies Meta<typeof SuiteMark>;
