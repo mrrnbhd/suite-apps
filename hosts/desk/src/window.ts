@@ -37,6 +37,7 @@ import { clearPackSender, setPackSender } from "./senders.js";
 import {
   type CatalogueEntry,
   CHROME_ORIGIN,
+  CHROME_OVERLAY_ACTION,
   CHROME_OVERLAY_CLOSED,
   CHROME_PICK,
   CHROME_SETTINGS,
@@ -47,6 +48,7 @@ import {
   type OverlayAction,
   type OverlayClosedMessage,
   type OverlayDescriptor,
+  overlayActionKeepsOpen,
   PACK_EVENT,
   PACK_IPC,
   type PackLaunchContext,
@@ -758,11 +760,18 @@ export class ShellWindow {
   /**
    * A row in the overlay was chosen.
    *
-   * The overlay closes first, then the chrome receives the action on its close message.
-   * The chrome holds the descriptor and its callbacks, so the main process never has to
-   * know what a pack's own control id means.
+   * A final choice closes the surface first and then reaches the chrome on its close
+   * message. A change that belongs to the surface still being used — a section, a theme,
+   * a relay control — reaches the same chrome handler on the overlay-action channel and
+   * stays open. The chrome holds the descriptor and its callbacks, so the main process
+   * never has to know what a pack's own control id means.
    */
   overlayChose(action: OverlayAction): void {
+    if (overlayActionKeepsOpen(action)) {
+      if (this.#closed || !this.#overlayOpen || this.#chrome.webContents.isDestroyed()) return;
+      this.#chrome.webContents.send(CHROME_OVERLAY_ACTION, action);
+      return;
+    }
     this.#finishOverlay("action", action);
   }
 

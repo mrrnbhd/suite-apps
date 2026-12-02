@@ -3,7 +3,9 @@ import {
   isOverlayAction,
   isOverlayCloseReason,
   isOverlayDescriptor,
+  type OverlayAction,
   type OverlayDescriptor,
+  overlayActionKeepsOpen,
 } from "./shared.js";
 
 const anchor = { x: 12, y: 44, width: 28, height: 28 };
@@ -60,17 +62,66 @@ const newTab: OverlayDescriptor = {
   },
 };
 
+const settings: OverlayDescriptor = {
+  kind: "settings",
+  trigger: "settings",
+  payload: {
+    section: "appearance",
+    theme: { preset: "suite", mode: "dark", source: "system", density: "cozy" },
+    themeChoices: [{ id: "suite", name: "Suite" }],
+    screens: [{ id: "home", name: "Home", home: true, open: false, readable: true }],
+    library: {
+      packs: [],
+      catalogue: [],
+      cataloguePresent: false,
+      catalogueSource: "The local catalogue directory is in use.",
+    },
+  },
+};
+
+const sync: OverlayDescriptor = {
+  kind: "sync",
+  trigger: "sync",
+  payload: {
+    relay: {
+      state: "on",
+      on: true,
+      address: "127.0.0.1:41100",
+      fingerprint: "aa:bb",
+      code: "suite://relay?x=1",
+      restartCount: 0,
+      lastError: null,
+    },
+  },
+};
+
 describe("the overlay descriptor", () => {
-  it("accepts the three bar surfaces the first pass moves", () => {
+  it("accepts the three bar surfaces and the two full surfaces", () => {
     expect(isOverlayDescriptor(tabSwitch)).toBe(true);
     expect(isOverlayDescriptor(packFold)).toBe(true);
     expect(isOverlayDescriptor(newTab)).toBe(true);
+    expect(isOverlayDescriptor(settings)).toBe(true);
+    expect(isOverlayDescriptor(sync)).toBe(true);
   });
 
   it("refuses a descriptor with no finite anchor or an unknown surface", () => {
     expect(isOverlayDescriptor({ ...tabSwitch, anchor: { ...anchor, x: Number.NaN } })).toBe(false);
+    // A bar descriptor's payload is not a Settings payload, even under the new kind.
     expect(isOverlayDescriptor({ ...tabSwitch, kind: "settings" })).toBe(false);
     expect(isOverlayDescriptor(null)).toBe(false);
+  });
+
+  it("keeps a document, a path and a callback out of the full surfaces", () => {
+    expect(Object.keys(settings.payload)).toEqual([
+      "section",
+      "theme",
+      "themeChoices",
+      "screens",
+      "library",
+    ]);
+    expect(Object.keys(sync.payload)).toEqual(["relay"]);
+    expect(JSON.stringify({ settings, sync })).not.toContain("bytes");
+    expect(JSON.stringify(settings)).not.toContain("/");
   });
 
   it("keeps a document and a path out of a descriptor", () => {
@@ -111,15 +162,45 @@ describe("the overlay action", () => {
     }
   });
 
+  it("accepts the two full surfaces' choices", () => {
+    const actions: readonly OverlayAction[] = [
+      { type: "settings-section", section: "home" },
+      {
+        type: "settings-theme",
+        choice: { preset: "slate", mode: "light", density: "compact" },
+      },
+      { type: "settings-open-screen", screenId: "home" },
+      { type: "settings-set-home", screenId: "home" },
+      { type: "settings-install", packId: "canvas", version: "1.0.0" },
+      { type: "settings-reask-consent", packId: "canvas", capability: "documents" },
+      { type: "settings-uninstall", packId: "canvas", version: "0.9.0" },
+      { type: "settings-add-pack" },
+      { type: "settings-rotate-publisher" },
+      { type: "settings-import-revocation" },
+      { type: "sync-start" },
+      { type: "sync-stop" },
+    ];
+    for (const action of actions) expect(isOverlayAction(action)).toBe(true);
+  });
+
   it("refuses an unknown type or a malformed pack id", () => {
     expect(isOverlayAction({ type: "install-pack", packId: "canvas" })).toBe(false);
     expect(isOverlayAction({ type: "activate-tab" })).toBe(false);
     expect(isOverlayAction({ type: "pack-menu", action: {} })).toBe(false);
+    expect(isOverlayAction({ type: "settings-section", section: "lost" })).toBe(false);
+  });
+
+  it("keeps an in-place change open and lets a final choice close", () => {
+    expect(overlayActionKeepsOpen({ type: "settings-section", section: "home" })).toBe(true);
+    expect(overlayActionKeepsOpen({ type: "sync-start" })).toBe(true);
+    expect(overlayActionKeepsOpen({ type: "settings-open-screen", screenId: "home" })).toBe(false);
+    expect(overlayActionKeepsOpen({ type: "open-pack", packId: "canvas" })).toBe(false);
   });
 
   it("accepts only the close reasons the overlay page may send", () => {
     expect(isOverlayCloseReason("escape")).toBe(true);
     expect(isOverlayCloseReason("click-away")).toBe(true);
+    expect(isOverlayCloseReason("close")).toBe(true);
     expect(isOverlayCloseReason("action")).toBe(true);
     expect(isOverlayCloseReason("blur")).toBe(true);
     expect(isOverlayCloseReason("host")).toBe(false);

@@ -5,7 +5,7 @@ export interface SyncPillProps extends Omit<ComponentProps<"button">, "children"
     readonly label: string;
     readonly tooltip?: string | undefined;
     readonly peerCount?: number | undefined;
-    readonly onClick?: (() => void) | undefined;
+    readonly onClick?: ComponentProps<"button">["onClick"];
     readonly className?: string | undefined;
     readonly dotClassName?: string | undefined;
     /** Role annotation for share link status panel ("editor" | "viewer") */

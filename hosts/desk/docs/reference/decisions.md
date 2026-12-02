@@ -394,10 +394,13 @@ The rules that shape the Suite host.
 - The overlay page is transparent. The host paints the same preset, mode, density and legibility
   tokens onto its root with `paintThemeSurface`, exactly as it paints a pack view; only the scrim and
   the surface itself draw a colour.
-- The first pass moves the tab switch menu, the pack fold menu and the new-tab picker. `HostTabBar`
-  and `HostMenuBar` keep their inline popovers when no `onOverlay` is supplied, which is how Go keeps
-  its iframe-safe menus. Settings, the Command Surface and the sync panel keep #549's pack-hide until
-  the second pass moves them and deletes that path.
+- The first pass moves the tab switch menu, the pack fold menu and the new-tab picker. The second
+  pass moves `PackSettings` and the sync panel, which draw from display-only descriptors and send a
+  section, theme or relay change back on `overlay.action`; the chrome applies it to the still-open
+  surface on `CHROME_OVERLAY_ACTION`. The final choice closes as before. `HostTabBar` and
+  `HostMenuBar` keep their inline popovers when no `onOverlay` is supplied, which is how Go keeps its
+  iframe-safe menus. The Command Surface keeps #549's pack-hide until its own pass moves it and
+  deletes that path.
 - The overlay view is rebuilt with the window and after its renderer crashes. A new pack view is
   appended above it, so the host raises the overlay again after every pack view is added.
 - If `overlay.html` fails to load, the view stays hidden and an open surface is closed first. The

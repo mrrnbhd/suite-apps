@@ -125,6 +125,42 @@ const pickerDescriptor: OverlayDescriptor = {
   },
 };
 
+const settingsDescriptor: OverlayDescriptor = {
+  kind: "settings",
+  trigger: "settings",
+  payload: {
+    section: "appearance",
+    theme: { preset: "suite", mode: "dark", source: "system", density: "cozy" },
+    themeChoices: [
+      { id: "suite", name: "Suite" },
+      { id: "slate", name: "Slate" },
+    ],
+    screens: [{ id: "home", name: "Home", home: true, open: false, readable: true }],
+    library: {
+      packs: [],
+      catalogue: [],
+      cataloguePresent: false,
+      catalogueSource: "The local catalogue directory is in use.",
+    },
+  },
+};
+
+const syncDescriptor: OverlayDescriptor = {
+  kind: "sync",
+  trigger: "sync",
+  payload: {
+    relay: {
+      state: "off",
+      on: false,
+      address: null,
+      fingerprint: null,
+      code: null,
+      restartCount: 0,
+      lastError: null,
+    },
+  },
+};
+
 let root: Root | null = null;
 let container: HTMLDivElement | null = null;
 
@@ -274,5 +310,77 @@ describe("the overlay page", () => {
     expect(document.querySelector('[data-testid="new-tab-picker-list"]')).not.toBeNull();
     expect(document.querySelector('[data-testid="overlay-tab-switch"]')).toBeNull();
     expect(api.actions).toEqual([]);
+  });
+
+  it("draws Settings over the pack and routes its section, theme and close", async () => {
+    const api = await mount();
+    await show(api, settingsDescriptor);
+
+    expect(document.querySelector("#settings-surface")).not.toBeNull();
+    expect(document.querySelector("#settings-title")?.textContent).toBe("Settings");
+    expect(document.activeElement?.getAttribute("data-section")).toBe("appearance");
+
+    await click(document.querySelector('[data-section="home"]') as HTMLElement);
+    expect(api.actions.at(-1)).toEqual({ type: "settings-section", section: "home" });
+
+    const palette = document.querySelector<HTMLElement>("#settings-presets button");
+    expect(palette).not.toBeNull();
+    await click(palette as HTMLElement);
+    expect(api.actions.at(-1)).toEqual({
+      type: "settings-theme",
+      choice: { preset: "suite", mode: "system", density: "cozy" },
+    });
+
+    await click(document.querySelector("#settings-close") as HTMLElement);
+    expect(api.closes).toEqual(["close"]);
+  });
+
+  it("closes Settings on Escape and traps Tab inside it", async () => {
+    const api = await mount();
+    await show(api, settingsDescriptor);
+
+    const focusable = [
+      ...document.querySelectorAll<HTMLElement>(
+        "#settings-surface button:not([disabled]), #settings-surface input:not([disabled])",
+      ),
+    ].filter((item) => item.closest("[hidden]") === null);
+    const first = focusable[0];
+    const last = focusable.at(-1);
+    expect(first).toBeDefined();
+    expect(last).toBeDefined();
+
+    last?.focus();
+    await press("Tab");
+    expect(document.activeElement).toBe(first);
+
+    await press("Escape");
+    expect(api.closes).toEqual(["escape"]);
+  });
+
+  it("draws the sync panel, starts and stops it, and closes it from the panel", async () => {
+    const api = await mount();
+    await show(api, syncDescriptor);
+
+    expect(document.querySelector("#sync-panel")).not.toBeNull();
+    expect(document.querySelector('[data-testid="overlay-sync"]')).not.toBeNull();
+    expect(document.activeElement?.id).toBe("sync-start");
+
+    await click(document.querySelector("#sync-start") as HTMLElement);
+    expect(api.actions).toEqual([{ type: "sync-start" }]);
+
+    await click(document.querySelector("#sync-close") as HTMLElement);
+    expect(api.closes).toEqual(["close"]);
+  });
+
+  it("closes the sync panel on Escape and on a press outside it", async () => {
+    const api = await mount();
+    await show(api, syncDescriptor);
+
+    await press("Escape");
+    expect(api.closes).toEqual(["escape"]);
+
+    api.closes.length = 0;
+    await pointerDown(document.querySelector('[data-testid="overlay-scrim"]') as HTMLElement);
+    expect(api.closes).toEqual(["click-away"]);
   });
 });

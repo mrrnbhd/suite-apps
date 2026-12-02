@@ -282,10 +282,12 @@ its tab is active; switching tabs only hides the other views, so a half-typed do
 switch. Closing a pack tab destroys its view. A Screen tab is host chrome: no view is created for it,
 so hiding every pack view is what makes the composition visible.
 
-The overlay view is a second host renderer for bar surfaces that must reach below the tab bar. It is
-transparent, hidden when idle, and layered above every pack, so a menu no longer hides the pack
-underneath it. The first pass moves the tab switch list, the pack fold menu and the new-tab picker;
-Settings, the Command Surface and the sync panel still use the older pack-hide path.
+The overlay view is a second host renderer for surfaces that must reach below the tab bar. It is
+transparent, hidden when idle, and layered above every pack, so a menu or panel no longer hides the
+pack underneath it. The overlay draws the tab switch list, the pack fold menu, the new-tab picker,
+Settings and the sync panel; the Command Surface still uses the older pack-hide path until its pass
+moves it. Settings and sync send in-place changes (a section, a theme, a relay start or stop) back to
+the chrome on `overlay-action` and stay open; a final choice arrives on `overlay.closed`.
 
 The chrome is **one React page**. `src/renderer/react/chrome.tsx` mounts `ChromeApp`, which draws the
 host bar and new-tab picker, the first-run wizard, the sync panel, the Command Surface, Settings, the

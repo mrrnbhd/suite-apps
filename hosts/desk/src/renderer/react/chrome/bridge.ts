@@ -2,6 +2,7 @@ import type { CommandOutcome, CommandScope, MenuSlotAction } from "@suite/contra
 import type { CommandListing, ScopeView, SearchView } from "../../../commandBroker.js";
 import type {
   FirstRunInstallResult,
+  OverlayAction,
   OverlayClosedMessage,
   OverlayDescriptor,
   PickerData,
@@ -90,6 +91,8 @@ export interface ChromeApi {
   onOpenSettings(listener: (section?: string) => void): void;
   /** The host closed the overlay; name its trigger and, on a choice, its action. */
   onOverlayClosed(listener: (message: OverlayClosedMessage) => void): void;
+  /** An in-place overlay change that leaves the surface open. */
+  onOverlayAction(listener: (action: OverlayAction) => void): void;
 }
 
 /** The stored appearance choice, as Settings sends it back. */

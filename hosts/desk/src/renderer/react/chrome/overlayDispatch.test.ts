@@ -1,6 +1,36 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it } from "vitest";
-import { routeOverlayClose } from "./overlayDispatch.js";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { OverlayAction } from "../../../shared.js";
+import {
+  type OverlayActionTargets,
+  resolveOverlayTrigger,
+  routeOverlayAction,
+  routeOverlayClose,
+} from "./overlayDispatch.js";
+
+function targets(): OverlayActionTargets {
+  return {
+    activateTab: vi.fn(),
+    packMenu: vi.fn(),
+    openPack: vi.fn(),
+    openDocument: vi.fn(),
+    newDocument: vi.fn(),
+    openScreen: vi.fn(),
+    newScreen: vi.fn(),
+    openSettings: vi.fn(),
+    settingsSection: vi.fn(),
+    settingsTheme: vi.fn(),
+    settingsSetHome: vi.fn(),
+    installPack: vi.fn(),
+    reaskConsent: vi.fn(),
+    uninstallPack: vi.fn(),
+    addPack: vi.fn(),
+    rotatePublisher: vi.fn(),
+    importRevocation: vi.fn(),
+    syncStart: vi.fn(),
+    syncStop: vi.fn(),
+  };
+}
 
 /**
  * The overlay closes before its action runs.
@@ -45,5 +75,98 @@ describe("the overlay close route", () => {
     );
 
     expect(order).toEqual(["focus:tab-switch"]);
+  });
+});
+
+describe("the overlay's trigger", () => {
+  afterEach(() => {
+    document.body.replaceChildren();
+  });
+
+  it("returns the Settings gear and the sync pill to the element that opened them", () => {
+    const gear = document.createElement("button");
+    const pill = document.createElement("button");
+    document.body.append(gear, pill);
+
+    expect(resolveOverlayTrigger("settings", { settings: gear, sync: pill })).toBe(gear);
+    expect(resolveOverlayTrigger("sync", { settings: gear, sync: pill })).toBe(pill);
+  });
+
+  it("drops a detached control rather than focusing nothing", () => {
+    const detached = document.createElement("button");
+    expect(resolveOverlayTrigger("settings", { settings: detached, sync: null })).toBeNull();
+    expect(resolveOverlayTrigger("sync", { settings: null, sync: detached })).toBeNull();
+  });
+
+  it("finds a bar menu by its stable trigger name", () => {
+    const trigger = document.createElement("button");
+    trigger.dataset.overlayTrigger = "new-tab";
+    document.body.append(trigger);
+    expect(resolveOverlayTrigger("new-tab", { settings: null, sync: null })).toBe(trigger);
+  });
+});
+
+/**
+ * The two full surfaces name a row; the chrome decides what it means. Every case goes to
+ * exactly one existing handler, so the overlay owns no policy.
+ */
+describe("the overlay action route", () => {
+  const cases: ReadonlyArray<[OverlayAction, keyof OverlayActionTargets, readonly unknown[]]> = [
+    [{ type: "activate-tab", tabId: "canvas" }, "activateTab", ["canvas"]],
+    [
+      { type: "pack-menu", action: { id: "canvas.explain" } },
+      "packMenu",
+      [{ id: "canvas.explain" }],
+    ],
+    [{ type: "open-pack", packId: "canvas" }, "openPack", ["canvas"]],
+    [
+      { type: "open-document", packId: "canvas", documentId: "q3" },
+      "openDocument",
+      ["canvas", "q3"],
+    ],
+    [{ type: "new-document", packId: "canvas" }, "newDocument", ["canvas"]],
+    [{ type: "open-screen", screenId: "home" }, "openScreen", ["home"]],
+    [{ type: "new-screen" }, "newScreen", []],
+    [{ type: "open-settings", section: "home" }, "openSettings", ["home"]],
+    [{ type: "settings-section", section: "home" }, "settingsSection", ["home"]],
+    [
+      {
+        type: "settings-theme",
+        choice: { preset: "slate", mode: "light", density: "compact" },
+      },
+      "settingsTheme",
+      [{ preset: "slate", mode: "light", density: "compact" }],
+    ],
+    [{ type: "settings-open-screen", screenId: "home" }, "openScreen", ["home"]],
+    [{ type: "settings-set-home", screenId: "home" }, "settingsSetHome", ["home"]],
+    [
+      { type: "settings-install", packId: "canvas", version: "1.0.0" },
+      "installPack",
+      ["canvas", "1.0.0"],
+    ],
+    [
+      { type: "settings-reask-consent", packId: "canvas", capability: "documents" },
+      "reaskConsent",
+      ["canvas", "documents"],
+    ],
+    [
+      { type: "settings-uninstall", packId: "canvas", version: "0.9.0" },
+      "uninstallPack",
+      ["canvas", "0.9.0"],
+    ],
+    [{ type: "settings-add-pack" }, "addPack", []],
+    [{ type: "settings-rotate-publisher" }, "rotatePublisher", []],
+    [{ type: "settings-import-revocation" }, "importRevocation", []],
+    [{ type: "sync-start" }, "syncStart", []],
+    [{ type: "sync-stop" }, "syncStop", []],
+  ];
+
+  it.each(cases)("routes %o to the chrome's own handler", (action, handler, args) => {
+    const dispatch = targets();
+    routeOverlayAction(action, dispatch);
+    expect(dispatch[handler]).toHaveBeenCalledWith(...args);
+    for (const [name, called] of Object.entries(dispatch)) {
+      if (name !== handler) expect(called).not.toHaveBeenCalled();
+    }
   });
 });

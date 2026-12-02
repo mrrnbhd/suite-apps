@@ -84,4 +84,7 @@ contextBridge.exposeInMainWorld("suiteShell", {
   onOverlayClosed: (listener) => {
     ipcRenderer.on("suite:shell:overlay-closed", (_event, message) => listener(message));
   },
+  onOverlayAction: (listener) => {
+    ipcRenderer.on("suite:shell:overlay-action", (_event, action) => listener(action));
+  },
 });

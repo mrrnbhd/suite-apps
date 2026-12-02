@@ -4,22 +4,22 @@
  * Every surface here is HTML drawn inside the chrome page. A pack is a native
  * `WebContentsView` layered above that page, so any surface that reaches into the content
  * area is behind it unless the host hides the active view. The host needs one boolean, not
- * four: two overlays opening in turn must not restore the view when the first closes.
+ * three: two overlays opening in turn must not restore the view when the first closes.
+ *
+ * Settings and the sync panel are not here: the transparent overlay view above every pack
+ * draws them, so they never hide the pack. Only the Command Surface still uses this path
+ * until its pass moves it.
  */
 export interface ChromeOverlaySources {
   /** The bar's menus and its new-tab picker. */
   readonly bar: boolean;
-  /** The host Settings surface. */
-  readonly settings: boolean;
   /** The Command Surface. */
   readonly command: boolean;
-  /** The sync panel under the bar. */
-  readonly sync: boolean;
 }
 
 /** True while at least one chrome surface covers the pack area. */
 export function chromeOverlayOpen(sources: ChromeOverlaySources): boolean {
-  return sources.bar || sources.settings || sources.command || sources.sync;
+  return sources.bar || sources.command;
 }
 
 /**
