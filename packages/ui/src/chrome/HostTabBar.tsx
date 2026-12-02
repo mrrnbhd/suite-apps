@@ -553,9 +553,12 @@ export function HostTabBar({
 											)}
 										/>
 									) : (
+										// The host's mark already carries its own tile and size. One
+										// drawing (a `PackMark` or an `AppMark`) fits the row without
+										// the strip painting a second background behind it.
 										<span
 											aria-hidden="true"
-											className="flex h-4 w-4 shrink-0 items-center justify-center overflow-hidden rounded-sm [&_img]:h-full [&_img]:w-full [&_img]:object-contain"
+											className="flex shrink-0 items-center justify-center"
 										>
 											{tab.icon}
 										</span>
@@ -824,6 +827,14 @@ export function HostTabBar({
 									>
 										{tab.id === activeTabId ? "\u2713" : ""}
 									</span>
+									{tab.icon === undefined ? null : (
+										<span
+											aria-hidden="true"
+											className="flex shrink-0 items-center justify-center"
+										>
+											{tab.icon}
+										</span>
+									)}
 									<span className="min-w-0 flex-1 truncate">{tab.title}</span>
 									<span className="shrink-0 text-[length:var(--text-caption,11px)] text-[var(--ink-faint)]">
 										{tab.kind}

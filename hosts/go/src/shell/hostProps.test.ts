@@ -55,12 +55,18 @@ function catalogueEntry(id: string, name: string): CatalogueEntry {
 }
 
 describe("mapping the host into shared chrome props", () => {
-  it("names a tab by its surface and paints a token colour, never a literal", () => {
-    const tabs = toHostTabs([packTab("notes", "Notes"), screenTab("home", "Home")]);
+  it("names a tab by its surface and marks a first-party pack with its own art", () => {
+    const tabs = toHostTabs([packTab("canvas", "Canvas"), screenTab("home", "Home")]);
     expect(tabs.map((tab) => tab.kind)).toEqual(["pack", "screen"]);
-    expect(tabs[0]?.title).toBe("Notes");
+    expect(tabs[0]?.title).toBe("Canvas");
     expect(tabs[0]?.icon).toBeTruthy();
+    expect(tabs[1]?.icon).toBeUndefined();
     expect(colorFor("notes")).toMatch(/^var\(--hue-/u);
+  });
+
+  it("keeps the dot for a pack with no official artwork", () => {
+    const tabs = toHostTabs([packTab("notes", "Notes")]);
+    expect(tabs[0]?.icon).toBeUndefined();
   });
 
   it("keeps an installed pack's update and denial sentence", () => {

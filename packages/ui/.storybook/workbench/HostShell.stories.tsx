@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, within } from "storybook/test";
 import { AppMark } from "../../src/AppMark.js";
+import { PackMark } from "../../src/chrome/PackMark.js";
 import { Button } from "../../src/Button.js";
 import { IconButton } from "../../src/IconButton.js";
 import { HostTabBar, type HostTab } from "../../src/chrome/HostTabBar.js";
@@ -23,13 +24,9 @@ const suiteMark = (
   <AppMark viewBox="0 0 24 24" paths={["M12 2 22 12 12 22 2 12z"]} label="Suite" />
 );
 
-const packMark = (paths: readonly string[]) => (
-  <AppMark viewBox="0 0 24 24" paths={[...paths]} />
-);
-
-const canvasIcon = packMark(["M4 4h7v7H4zM13 13h7v7h-7z"]);
-const plannerIcon = packMark(["M5 4h14v3H5zM5 10h9v2H5zM5 15h11v2H5z"]);
-const budgetIcon = packMark(["M4 6h16v12H4zM7 10h4v4H7z"]);
+const canvasIcon = <PackMark id="canvas" size="sm" />;
+const plannerIcon = <PackMark id="planner" size="sm" />;
+const budgetIcon = <PackMark id="budget" size="sm" />;
 
 const packs: readonly NewTabPack[] = [
   {

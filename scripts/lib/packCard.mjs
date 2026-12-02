@@ -35,64 +35,103 @@ export function cardPathForArchive(archivePath) {
 }
 
 /**
- * An SVG icon as a data URI.
+ * The tile every card mark is drawn on.
  *
- * The glyph is the same path data the app's `AppMark` draws. The tile colour is
- * the suite accent, so a card does not depend on the host's theme to be legible.
+ * A card icon is a stand-alone data URI rendered on a page this build never
+ * sees, so it cannot read a CSS custom property. The values are the default
+ * Suite preset's light `accent`/`on-accent` pair: a near-black tile with a
+ * near-white glyph, which clears the text floor on both a light and a dark
+ * page. The in-app marks keep using `var(--accent)`/`var(--on-accent)`, so a
+ * host's preset still repaints those.
  */
-export function iconFromGlyph({ viewBox, paths, background = "#1f6feb", foreground = "#ffffff" }) {
-  const size = Number(viewBox.trim().split(/\s+/u)[2]);
-  const radius = Number.isFinite(size) && size > 0 ? Math.round(size * 0.3) : 7;
-  const drawing = paths
-    .map((path) => `<path d="${path}"/>`)
-    .join("");
+const TILE = {
+  size: 48,
+  radius: 12,
+  inset: 9,
+  background: "#1f1e1c",
+  foreground: "#fcfbf9",
+};
+
+/** The `d` paths a mark file draws, with its own display fills removed. */
+function artworkOf(svg, path) {
+  const viewBox = /viewBox="([^"]+)"/u.exec(svg)?.[1];
+  if (viewBox === undefined) {
+    throw new Error(`${path} has no viewBox, so its mark cannot be placed on a card tile.`);
+  }
+  // The app icons carry a full-size `fill="none"` rectangle for hit area. A
+  // tile of its own would hide the glyph, so only real drawing paths count.
+  const paths = [...svg.matchAll(/<path\b[^>]*?\bd="([^"]+)"[^>]*>/gu)]
+    .filter((match) => !/\bfill="none"/u.test(match[0]))
+    .map((match) => match[1]);
+  if (paths.length === 0) {
+    throw new Error(`${path} draws no path, so its card would be blank.`);
+  }
+  // Help draws its headset in a 24-unit group scaled into a 512-unit file. The
+  // transform is part of the artwork's own padding, so it is kept rather than
+  // flattened: the tile then adds no second inset around it.
+  const transform = /<g\b[^>]*\btransform="([^"]+)"[^>]*>/u.exec(svg)?.[1];
+  return { viewBox, paths, ...(transform === undefined ? {} : { transform }) };
+}
+
+/** One piece of artwork, centred on the card tile with the suite's radius. */
+function iconFromArtwork({ viewBox, paths, transform }) {
+  const [minX = 0, minY = 0, width = TILE.size, height = TILE.size] = viewBox
+    .trim()
+    .split(/\s+/u)
+    .map(Number);
+  const inner = TILE.size - (transform === undefined ? TILE.inset * 2 : 0);
+  const scale = Math.min(inner / width, inner / height);
+  const x = (TILE.size - width * scale) / 2 - minX * scale;
+  const y = (TILE.size - height * scale) / 2 - minY * scale;
+  const round = (value) => Number(value.toFixed(4));
+  const drawing = paths.map((path) => `<path d="${path}"/>`).join("");
   const svg =
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}">` +
-    `<rect width="100%" height="100%" rx="${radius}" fill="${background}"/>` +
-    `<g fill="${foreground}">${drawing}</g>` +
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${TILE.size} ${TILE.size}">` +
+    `<rect width="${TILE.size}" height="${TILE.size}" rx="${TILE.radius}" fill="${TILE.background}"/>` +
+    `<g transform="translate(${round(x)} ${round(y)}) scale(${round(scale)})">` +
+    `<g${transform === undefined ? "" : ` transform="${transform}"`} fill="${TILE.foreground}">` +
+    drawing +
+    `</g></g>` +
     `</svg>`;
   return `data:image/svg+xml;base64,${Buffer.from(svg, "utf8").toString("base64")}`;
 }
 
-/** An existing SVG asset as a data URI, for an app that already ships its mark. */
+/**
+ * An app's own `icon.svg`, placed on the card tile.
+ *
+ * The file stays the one source of the drawing: the helper keeps its `viewBox`
+ * and path data and drops any background the file paints itself, so Help's
+ * opaque square and the three transparent glyphs are treated the same way.
+ */
 export function iconFromSvgFile(path) {
-  return `data:image/svg+xml;base64,${Buffer.from(readFileSync(path, "utf8"), "utf8").toString(
-    "base64",
-  )}`;
+  return iconFromArtwork(artworkOf(readFileSync(path, "utf8"), path));
 }
 
 /**
- * Canvas, Planner and Budget already draw these glyphs in their `AppMark`.
- * Help has its own headset in `legacy/help/resources/icon.svg`.
+ * Every published app ships the artwork a person already sees in its window
+ * and menu icon. These are the official files, not glyphs copied into a build
+ * script.
  */
-const CANVAS_GLYPH = [
-  "M10 3H4a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1V4a1 1 0 0 0-1-1M9 9H5V5h4zm11 4h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-6a1 1 0 0 0-1-1m-1 6h-4v-4h4zM17 3c-2.206 0-4 1.794-4 4s1.794 4 4 4s4-1.794 4-4s-1.794-4-4-4m0 6c-1.103 0-2-.897-2-2s.897-2 2-2s2 .897 2 2s-.897 2-2 2M7 13c-2.206 0-4 1.794-4 4s1.794 4 4 4s4-1.794 4-4s-1.794-4-4-4m0 6c-1.103 0-2-.897-2-2s.897-2 2-2s2 .897 2 2s-.897 2-2 2",
-];
-
-const PLANNER_GLYPH = [
-  "M10 18c0-1.3-.8-2.4-2-2.8v-3.4c1.2-.4 2-1.5 2-2.8c0-1.7-1.3-3-3-3S4 7.3 4 9c0 1.3.8 2.4 2 2.8v3.4c-1.2.4-2 1.5-2 2.8s.8 2.4 2 2.8v3.4c-1.2.4-2 1.5-2 2.8c0 1.7 1.3 3 3 3s3-1.3 3-3c0-1.3-.8-2.4-2-2.8v-3.4c1.2-.4 2-1.5 2-2.8m21-8H15c-.6 0-1-.4-1-1s.4-1 1-1h16c.6 0 1 .4 1 1s-.4 1-1 1m0 9H15c-.6 0-1-.4-1-1s.4-1 1-1h16c.6 0 1 .4 1 1s-.4 1-1 1m0 9H15c-.6 0-1-.4-1-1s.4-1 1-1h16c.6 0 1 .4 1 1s-.4 1-1 1",
-];
-
-const BUDGET_GLYPH = [
-  "M13 11h7v2h-7z",
-  "M29 13h-2.02A5.78 5.78 0 0 0 25 8.852V5a1 1 0 0 0-1.6-.8L19.667 7H15c-5.51 0-9.463 3.241-9.948 8H5a1 1 0 0 1-1-1v-2H2v2a3.003 3.003 0 0 0 3 3h.07A9.17 9.17 0 0 0 9 23.557V27a1 1 0 0 0 1 1h4a1 1 0 0 0 1-1v-2h3v2a1 1 0 0 0 1 1h4a1 1 0 0 0 1-1v-3.363A5.1 5.1 0 0 0 26.819 20H29a1 1 0 0 0 1-1v-5a1 1 0 0 0-1-1m-1 5h-2.876c-.305 2.753-.823 3.485-3.124 4.315V26h-2v-3h-7v3h-2v-3.622A7.01 7.01 0 0 1 7 16c0-4.835 4.018-7 8-7h5.334L23 7v2.776c2.418 1.86 1.913 3.186 2.018 5.224H28Z",
-];
-
+const CANVAS_ICON = fileURLToPath(
+  new URL("../../legacy/canvas/desktop/build/icon.svg", import.meta.url),
+);
+const PLANNER_ICON = fileURLToPath(new URL("../../legacy/planner/resources/icon.svg", import.meta.url));
+const BUDGET_ICON = fileURLToPath(new URL("../../legacy/budget/resources/icon.svg", import.meta.url));
 const HELP_ICON = fileURLToPath(new URL("../../legacy/help/resources/icon.svg", import.meta.url));
 
 /** The shelf order and artwork each published card carries. */
 export const PACK_CARD_META = {
   canvas: {
     shelf: 1,
-    icon: iconFromGlyph({ viewBox: "0 0 24 24", paths: CANVAS_GLYPH }),
+    icon: iconFromSvgFile(CANVAS_ICON),
   },
   planner: {
     shelf: 2,
-    icon: iconFromGlyph({ viewBox: "0 0 36 36", paths: PLANNER_GLYPH }),
+    icon: iconFromSvgFile(PLANNER_ICON),
   },
   budget: {
     shelf: 3,
-    icon: iconFromGlyph({ viewBox: "0 0 32 32", paths: BUDGET_GLYPH }),
+    icon: iconFromSvgFile(BUDGET_ICON),
   },
   help: {
     shelf: 4,

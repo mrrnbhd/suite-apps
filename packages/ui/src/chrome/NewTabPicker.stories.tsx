@@ -1,22 +1,14 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, within } from "storybook/test";
-import { AppMark } from "../AppMark.js";
 import { NewTabPicker, type NewTabPack, type NewTabScreen } from "./NewTabPicker.js";
 
-const canvas = (
-  <AppMark viewBox="0 0 24 24" paths={["M4 4h7v7H4zM13 13h7v7h-7z"]} />
-);
-const planner = (
-  <AppMark viewBox="0 0 24 24" paths={["M5 4h14v3H5zM5 10h9v2H5zM5 15h11v2H5z"]} />
-);
-const budget = <AppMark viewBox="0 0 24 24" paths={["M4 6h16v12H4zM7 10h4v4H7z"]} />;
-
+// No explicit icon: the picker derives each row's mark from its app id, which is
+// the same drawing the tab strip and the Home tile use.
 const packs: NewTabPack[] = [
   {
     id: "canvas",
     name: "Canvas",
     description: "Boards, cards and the book reader",
-    icon: canvas,
     noun: { singular: "Canvas", plural: "Canvases" },
     documents: [
       { id: "q3", name: "Q3 board", openedAt: 1_795_600_000_000 },
@@ -28,7 +20,6 @@ const packs: NewTabPack[] = [
     id: "planner",
     name: "Planner",
     description: "Plans, tasks and reminders",
-    icon: planner,
     noun: { singular: "Planner", plural: "Planners" },
     documents: [{ id: "week", name: "Week 48", openedAt: 1_795_400_000_000 }],
   },
@@ -36,7 +27,6 @@ const packs: NewTabPack[] = [
     id: "budget",
     name: "Budget",
     description: "Envelopes, accounts and reports",
-    icon: budget,
     noun: { singular: "Budget", plural: "Budgets" },
     documents: [{ id: "home", name: "Household budget" }],
   },
