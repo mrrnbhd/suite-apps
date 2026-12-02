@@ -32,6 +32,12 @@ describe("the standalone palette", () => {
     }
     expect(styles).toContain("@media (prefers-color-scheme: dark)");
   });
+
+  it("keys its `dark:` utilities off the host's attribute rather than the OS", () => {
+    // Tailwind's built-in `dark:` is a `prefers-color-scheme` query, so a forced light
+    // theme on a dark desktop would still draw Fumadocs' dark utilities.
+    expect(styles).toContain('@custom-variant dark (&:where([data-theme-mode="dark"]');
+  });
 });
 
 describe("resolvedTheme", () => {
