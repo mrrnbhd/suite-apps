@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen } from "storybook/test";
+import { expect, fn, screen, userEvent, waitFor } from "storybook/test";
 import { HostMenuBar, type HostMenuBarSync } from "./HostMenuBar.js";
 import { hostMenuBarActions, hostTabs } from "../../.storybook/workbench/chromeFixtures.js";
 
@@ -34,6 +34,23 @@ export const Desktop: Story = {
   globals: { viewport: { value: "desktop" } },
   play: async () => {
     await expect(await screen.findByRole("listbox", { name: "Open a tab" })).toBeInTheDocument();
+  },
+};
+
+/**
+ * The picker is a dialog drawn over the page, so the host hears it as a popover too: the
+ * open, and the close from the route that ended it. Desk hides the active pack view for
+ * that span; a host whose packs are iframes in the page leaves the callback off.
+ */
+export const PickerSignalsTheHost: Story = {
+  args: { openPicker: 1, onPopoverChange: fn() },
+  play: async ({ args }) => {
+    await expect(await screen.findByRole("listbox", { name: "Open a tab" })).toBeInTheDocument();
+    await waitFor(() => expect(args.onPopoverChange).toHaveBeenLastCalledWith(true));
+
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(args.onPopoverChange).toHaveBeenLastCalledWith(false));
+    await expect(screen.queryByRole("dialog", { name: "New tab" })).not.toBeInTheDocument();
   },
 };
 

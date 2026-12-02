@@ -85,6 +85,14 @@ export interface HostMenuBarProps {
     /** The suite mark; the shared default is the Suite diamond and wordmark. */
     readonly mark?: ReactNode;
     readonly homeLabel?: string;
+    /**
+     * Tells the host when a chrome popover that can extend below the bar opens or closes.
+     *
+     * The picker's dialog and the bar's own menus are HTML drawn over the page, so a host
+     * that layers a native surface above that page has to hide it while one is up. The
+     * default does nothing, which is right for a host whose packs live inside the page.
+     */
+    readonly onPopoverChange?: (open: boolean) => void;
     readonly actions: HostMenuBarActions;
 }
 /**
@@ -94,5 +102,5 @@ export interface HostMenuBarProps {
  * list, the active id, the relay, the pack's material and every action. A press is a callback
  * into the host, so Desk and Go mount the same bar over their own model.
  */
-export declare function HostMenuBar({ tabs, activeTabId, sync, commandOpen, pack, packKey, openPicker, syncPanelId, mark, homeLabel, actions, }: HostMenuBarProps): import("react").JSX.Element;
+export declare function HostMenuBar({ tabs, activeTabId, sync, commandOpen, pack, packKey, openPicker, syncPanelId, mark, homeLabel, onPopoverChange, actions, }: HostMenuBarProps): import("react").JSX.Element;
 //# sourceMappingURL=HostMenuBar.d.ts.map

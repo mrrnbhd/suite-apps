@@ -1109,6 +1109,17 @@ function registerIpc(): void {
     if (typeof height !== "number") return;
     window?.setChromeHeight(height);
   });
+  /**
+   * A chrome bar popover is up or closed.
+   *
+   * The bar's menus and the new-tab picker are HTML in the chrome page; the active pack is
+   * a native view above it. The host hides that view while a popover is up and restores it
+   * on the close, leaving the tab and its page untouched.
+   */
+  onChrome(CHROME_IPC.popover, (open) => {
+    if (typeof open !== "boolean") return;
+    window?.setPopoverOpen(open);
+  });
   onChrome(CHROME_IPC.openPack, async (packId) => {
     if (typeof packId !== "string") return;
     await window?.openPack(packId);

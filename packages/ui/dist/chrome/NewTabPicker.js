@@ -56,6 +56,20 @@ export function NewTabPicker({ open, packs, screens, openDocuments, onClose, onO
     useEffect(() => {
         setActive(0);
     }, [query, level]);
+    /**
+     * Losing the window is losing the dialog.
+     *
+     * The picker draws over the page, and a host may hide the pack beneath it while it is
+     * open. Without this a window switch would leave the pack hidden behind a dialog nobody
+     * is looking at, and the next focus would find the wrong surface.
+     */
+    useEffect(() => {
+        if (!open)
+            return;
+        const onBlur = () => onClose();
+        window.addEventListener("blur", onBlur);
+        return () => window.removeEventListener("blur", onBlur);
+    }, [open, onClose]);
     function rootItems() {
         const items = [];
         const needle = query.trim().toLowerCase();

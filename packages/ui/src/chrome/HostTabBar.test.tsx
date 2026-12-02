@@ -194,6 +194,39 @@ describe("the tab switch list", () => {
     expect(screen.getByRole("button", { name: "All tabs" })).toHaveFocus();
   });
 
+  it("reports the menu as a popover for the whole time it is up", () => {
+    const onPopoverChange = vi.fn();
+    renderBar({ onPopoverChange });
+    expect(onPopoverChange).toHaveBeenLastCalledWith(false);
+
+    openSwitch();
+    expect(onPopoverChange).toHaveBeenLastCalledWith(true);
+
+    // Choosing a tab closes the menu and starts the switch in the same press, so the
+    // close has to be reported before the host hears about the new tab.
+    fireEvent.click(screen.getByRole("menuitemradio", { name: /Home/u }));
+    expect(onPopoverChange).toHaveBeenLastCalledWith(false);
+  });
+
+  it("reports every close route: Escape, click-away and a lost window", () => {
+    const onPopoverChange = vi.fn();
+    renderBar({ onPopoverChange });
+
+    openSwitch();
+    fireEvent.keyDown(screen.getByRole("menu", { name: "All tabs" }), { key: "Escape" });
+    expect(onPopoverChange).toHaveBeenLastCalledWith(false);
+
+    openSwitch();
+    fireEvent.pointerDown(document.body);
+    expect(onPopoverChange).toHaveBeenLastCalledWith(false);
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+
+    openSwitch();
+    fireEvent(window, new Event("blur"));
+    expect(onPopoverChange).toHaveBeenLastCalledWith(false);
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+  });
+
   it("is absent when there is only one tab", () => {
     renderBar({ tabs: [tabs[0]!], activeTabId: "canvas" });
     expect(screen.queryByRole("button", { name: "All tabs" })).not.toBeInTheDocument();

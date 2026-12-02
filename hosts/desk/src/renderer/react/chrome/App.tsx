@@ -203,6 +203,18 @@ export function ChromeApp({ api }: ChromeAppProps) {
     setCompose((count) => count + 1);
   }, []);
 
+  /**
+   * The bar's menus and the picker are HTML in this page; a pack view is a native layer
+   * above it. The main process owns those views, so it is told whenever a popover that can
+   * reach below the bar is up, and it steps the active view aside until the close.
+   */
+  const reportPopover = useCallback(
+    (open: boolean) => {
+      void api.popover(open);
+    },
+    [api],
+  );
+
   const openSettings = useCallback((section?: string) => {
     setSettingsOpen(true);
     if (
@@ -421,6 +433,7 @@ export function ChromeApp({ api }: ChromeAppProps) {
           packKey={state.activeTabId ?? "none"}
           openPicker={openPicker}
           syncPanelId="sync-panel"
+          onPopoverChange={reportPopover}
           actions={hostBarActions}
         />
       </div>

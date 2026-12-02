@@ -159,6 +159,25 @@ describe("a pack row that does not fit", () => {
     expect(screen.getByRole("button", { name: "More controls" })).toHaveFocus();
   });
 
+  it("reports the fold menu as a popover while it is up", () => {
+    const onPopoverChange = vi.fn();
+    render(
+      <HostTabBar
+        tabs={tabs}
+        activeTabId="planner"
+        mark={<span>Suite</span>}
+        pack={full}
+        onPopoverChange={onPopoverChange}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "More controls" }));
+    expect(onPopoverChange).toHaveBeenLastCalledWith(true);
+
+    fireEvent.keyDown(screen.getByRole("menu", { name: "More controls" }), { key: "Escape" });
+    expect(onPopoverChange).toHaveBeenLastCalledWith(false);
+  });
+
   it("opens on the checked choice when the folded rows contain one", () => {
     const choicePack = packMenuZones(
       {

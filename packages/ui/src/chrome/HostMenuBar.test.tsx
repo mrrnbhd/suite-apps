@@ -1,7 +1,9 @@
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it, vi } from "vitest";
-import { HostMenuBar, type HostMenuBarActions } from "./HostMenuBar.js";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { HostMenuBar, type HostMenuBarActions, type HostMenuBarProps } from "./HostMenuBar.js";
+import type { HostTab } from "./HostTabBar.js";
 
 function actions(): HostMenuBarActions {
   return {
@@ -46,5 +48,49 @@ describe("the host menu bar", () => {
 
   it("omits a sync panel id a host without that surface does not own", () => {
     expect(markup()).not.toContain('aria-controls="sync-panel"');
+  });
+});
+
+const tabs: readonly HostTab[] = [
+  { id: "canvas", title: "Canvas", kind: "pack" },
+  { id: "home", title: "Home", kind: "screen" },
+];
+
+function bar(overrides: Partial<HostMenuBarProps> = {}) {
+  return (
+    <HostMenuBar
+      tabs={tabs}
+      activeTabId="canvas"
+      sync={{ situation: "local", label: "Local only", tooltip: "Off", open: false }}
+      commandOpen={false}
+      actions={actions()}
+      {...overrides}
+    />
+  );
+}
+
+describe("the host menu bar's popovers", () => {
+  afterEach(() => {
+    cleanup();
+  });
+
+  it("reports the new-tab picker for as long as it is open", async () => {
+    const onPopoverChange = vi.fn();
+    render(bar({ onPopoverChange, openPicker: 1 }));
+
+    await screen.findByRole("listbox", { name: "Open a tab" });
+    await waitFor(() => expect(onPopoverChange).toHaveBeenLastCalledWith(true));
+
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    await waitFor(() => expect(onPopoverChange).toHaveBeenLastCalledWith(false));
+  });
+
+  it("reports the tab strip's own menu through the same signal", () => {
+    const onPopoverChange = vi.fn();
+    render(bar({ onPopoverChange }));
+    expect(onPopoverChange).toHaveBeenLastCalledWith(false);
+
+    fireEvent.click(screen.getByRole("button", { name: "All tabs" }));
+    expect(onPopoverChange).toHaveBeenLastCalledWith(true);
   });
 });

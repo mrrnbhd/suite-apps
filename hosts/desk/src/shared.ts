@@ -23,6 +23,14 @@ export const CHROME_IPC = {
   state: "suite:shell:state",
   /** The renderer's measured bar height, so pack views sit below the real chrome. */
   chromeHeight: "suite:shell:chrome-height",
+  /**
+   * A chrome bar popover is up, or the last one closed.
+   *
+   * The bar's menus and the new-tab picker are HTML inside this page; a pack view is a
+   * native layer above that page and would cut them off. The host hides the active pack
+   * view while this is true and restores it when it goes false.
+   */
+  popover: "suite:shell:popover",
   openPack: "suite:shell:open-pack",
   activateTab: "suite:shell:activate-tab",
   closeTab: "suite:shell:close-tab",

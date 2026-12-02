@@ -73,7 +73,16 @@ export interface HostTabBarProps {
      * contents swap, which reads as a flicker rather than a change.
      */
     readonly packKey?: string;
+    /**
+     * Tells the host when a bar popover that can extend below the bar opens or closes.
+     *
+     * The switch list and the pack's folded controls are HTML drawn over the page. A host
+     * that lays a native surface over that page (Desk's `WebContentsView`) cannot show them
+     * unless it steps its own surface aside while a menu is up. A host whose packs live in
+     * the page (Go's iframes) omits the callback; the default does nothing.
+     */
+    readonly onPopoverChange?: (open: boolean) => void;
     readonly "data-testid"?: string;
 }
-export declare function HostTabBar({ tabs, activeTabId, onActivate, onClose, onTabMenu, onNewTab, mark, onHome, homeLabel, sync, controls, search, onOpenSearch, searchPlaceholder, searchShortcut, pack, packKey, "data-testid": testId, }: HostTabBarProps): ReactNode;
+export declare function HostTabBar({ tabs, activeTabId, onActivate, onClose, onTabMenu, onNewTab, mark, onHome, homeLabel, sync, controls, search, onOpenSearch, searchPlaceholder, searchShortcut, pack, packKey, onPopoverChange, "data-testid": testId, }: HostTabBarProps): ReactNode;
 //# sourceMappingURL=HostTabBar.d.ts.map

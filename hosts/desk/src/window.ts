@@ -73,6 +73,41 @@ function packNoun(pack: PackInfo): { readonly singular: string; readonly plural:
 /** The chrome's own height: the shared menu bar's 44px. The chrome page uses the same number. */
 export const TAB_BAR_HEIGHT = 44;
 
+/** The host state the one visibility rule reads. */
+export interface PackViewVisibilityState {
+  readonly activeTabId: string | null;
+  /** A chrome bar popover that can reach below the bar is drawn over the page. */
+  readonly popoverOpen: boolean;
+  /** The first-run wizard owns the window; no pack is drawn behind it. */
+  readonly firstRun: boolean;
+}
+
+/**
+ * Whether one tab's pack view may be drawn.
+ *
+ * A pack view is a native layer above the chrome page, and the bar's menus and the new-tab
+ * picker are HTML inside that page. While a popover is up the active pack has to step aside
+ * or it cuts the menu off mid-row. A Screen tab, no tab and the first-run wizard have no
+ * pack view of their own, so only the active tab is ever visible.
+ */
+function viewVisible(tabId: string, state: PackViewVisibilityState): boolean {
+  return !state.firstRun && !state.popoverOpen && tabId === state.activeTabId;
+}
+
+/**
+ * Show the active pack view and hide the rest, or hide them all for a popover.
+ *
+ * This is the only place the host decides a pack view's visibility, so every close route
+ * comes back through the same answer: a menu that closed, a tab switch, a Screen, the
+ * wizard, or the window itself losing focus.
+ */
+export function applyViewVisibility(
+  views: ReadonlyMap<string, Pick<WebContentsView, "setVisible">>,
+  state: PackViewVisibilityState,
+): void {
+  for (const [tabId, view] of views) view.setVisible(viewVisible(tabId, state));
+}
+
 const configuredPartitions = new Set<string>();
 
 /**
@@ -151,6 +186,14 @@ export class ShellWindow {
    * pack views sit under whatever the bar really occupies instead of a fixed 44px.
    */
   #chromeHeight = TAB_BAR_HEIGHT;
+  /**
+   * A chrome bar popover is up.
+   *
+   * The bar's menus and the new-tab picker are HTML in the chrome page; a pack view is a
+   * layer above that page. While this is true the active pack view is hidden, not the tab:
+   * its web contents stay alive, so closing the menu restores the same scroll and focus.
+   */
+  #popoverOpen = false;
 
   constructor(options: {
     readonly packs: readonly PackInfo[];
@@ -217,6 +260,9 @@ export class ShellWindow {
     this.#chrome.setBackgroundColor(canvas);
     this.window.contentView.addChildView(this.#chrome);
     this.window.on("resize", () => this.#layout());
+    // Losing the window is a close route for every bar popover; the page closes its own
+    // menus on the same event, and this is the host-side guarantee that the pack returns.
+    this.window.on("blur", () => this.setPopoverOpen(false));
     this.window.on("closed", () => {
       this.#close();
       options.onClosed?.();
@@ -228,6 +274,17 @@ export class ShellWindow {
     });
     this.#chrome.webContents.on("will-navigate", (event, url) => {
       if (originKey(url) !== originKey(CHROME_ORIGIN)) event.preventDefault();
+    });
+    // A reload of the chrome page drops every popover with it, so nothing will send the
+    // close that restores the pack. Treat the page's own navigation as that close.
+    this.#chrome.webContents.on("did-start-navigation", (details) => {
+      if (!details.isMainFrame || details.isSameDocument) return;
+      this.setPopoverOpen(false);
+    });
+    this.#chrome.webContents.on("render-process-gone", () => {
+      // The page that owned the popover is gone; bring the active pack back rather than
+      // leaving an empty content area with no menu to close.
+      this.setPopoverOpen(false);
     });
     this.#chrome.webContents.on("did-fail-load", (_event, code, description, url, isMainFrame) => {
       if (!isMainFrame) return;
@@ -535,7 +592,7 @@ export class ShellWindow {
     const state = this.#spaces.state();
     const tab = tabId === null ? undefined : state.tabs.find((entry) => entry.id === tabId);
     if (tab === undefined) {
-      this.#hideViews();
+      this.#syncViewVisibility();
       this.#chrome.webContents.focus();
       this.broadcast();
       return;
@@ -545,7 +602,7 @@ export class ShellWindow {
     // pack view hidden means an upgrade cannot show a pack over setup with no tab strip to
     // leave it. Completion activates the tab that is current again.
     if (this.#firstRun) {
-      this.#hideViews();
+      this.#syncViewVisibility();
       this.#chrome.webContents.focus();
       this.broadcast();
       return;
@@ -555,7 +612,7 @@ export class ShellWindow {
     // composition in the same content area; hiding every pack view is what makes it
     // visible, because a pack view is layered over that area.
     if (tab.kind === "screen") {
-      this.#hideViews();
+      this.#syncViewVisibility();
       this.#chrome.webContents.focus();
       this.broadcast();
       return;
@@ -574,9 +631,7 @@ export class ShellWindow {
       return;
     }
 
-    for (const [id, candidate] of this.#views) {
-      candidate.setVisible(id === tab.id);
-    }
+    this.#syncViewVisibility();
     this.#layout();
     view.webContents.focus();
     this.broadcast();
@@ -827,6 +882,10 @@ export class ShellWindow {
   }
 
   reloadTab(tabId: string): void {
+    // Reload is a command for the pack, so the pack has to be the layer in front first.
+    // A bar menu is already gone by the time its row or a native item is chosen; this is
+    // the host-side guarantee for a command that needs the view it is reloading.
+    this.setPopoverOpen(false);
     this.#views.get(tabId)?.webContents.reload();
   }
 
@@ -1086,8 +1145,26 @@ export class ShellWindow {
     this.#layout();
   }
 
-  #hideViews(): void {
-    for (const view of this.#views.values()) view.setVisible(false);
+  /**
+   * A chrome bar popover that can reach below the bar is up, or has closed.
+   *
+   * The bar's menus and the new-tab picker are HTML in this page, and a pack view is a
+   * native layer above it. Hiding the view is what lets them draw past the bar; the tab and
+   * its web contents stay untouched, so the pack keeps its scroll and focus when restored.
+   */
+  setPopoverOpen(open: boolean): void {
+    if (this.#popoverOpen === open) return;
+    this.#popoverOpen = open;
+    this.#syncViewVisibility();
+  }
+
+  /** One answer for every view after a tab change, the wizard, a Screen or a popover. */
+  #syncViewVisibility(): void {
+    applyViewVisibility(this.#views, {
+      activeTabId: this.#spaces.state().activeTabId,
+      popoverOpen: this.#popoverOpen,
+      firstRun: this.#firstRun,
+    });
   }
 
   #close(): void {
