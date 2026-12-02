@@ -10,9 +10,9 @@
  *
  * Usage:
  *   node scripts/proof-of-changes.mjs
- *   node scripts/proof-of-changes.mjs --only budget
+ *   node scripts/proof-of-changes.mjs --only desk
  *   node scripts/proof-of-changes.mjs --affected --base origin/main
- *   node scripts/proof-of-changes.mjs --only canvas --no-build
+ *   node scripts/proof-of-changes.mjs --only desk --no-build
  */
 import { execFileSync, spawnSync } from "node:child_process";
 import {
@@ -37,33 +37,6 @@ const DESKTOP_TARGETS = {
     dir: "hosts/desk",
     playwrightArgs: ["exec", "playwright", "test", "--grep", "@proof"],
     buildCommands: [["pnpm", ["--filter", "@suite/desk", "run", "build:all"]]],
-  },
-  help: {
-    dir: "legacy/help",
-    playwrightArgs: ["exec", "playwright", "test", "--grep", "@proof"],
-    buildCommands: [["pnpm", ["--filter", "@suite/help", "run", "build"]]],
-  },
-  canvas: {
-    dir: "legacy/canvas/e2e",
-    playwrightArgs: [
-      "exec",
-      "playwright",
-      "test",
-      "--config=playwright.desktop.config.ts",
-      "--grep",
-      "@proof",
-    ],
-    buildCommands: [["pnpm", ["--filter", "@suite/canvas", "run", "build:all"]]],
-  },
-  planner: {
-    dir: "legacy/planner",
-    playwrightArgs: ["exec", "playwright", "test", "--grep", "@proof"],
-    buildCommands: [["pnpm", ["--filter", "@suite/planner", "run", "build"]]],
-  },
-  budget: {
-    dir: "legacy/budget",
-    playwrightArgs: ["exec", "playwright", "test", "--grep", "@proof"],
-    buildCommands: [["pnpm", ["--filter", "@suite/budget", "run", "build"]]],
   },
 };
 
@@ -212,8 +185,6 @@ function buildLibraries() {
       "./packages/*",
       "--filter",
       "./hosts/*/packages/*",
-      "--filter",
-      "./legacy/*/packages/*",
       "--filter",
       "./packs/*/packages/*",
       "--filter",

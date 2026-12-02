@@ -71,7 +71,7 @@ The pack manifest, canonical bytes and pinned key are shared with Suite Go: one 
 installs on either host. Go defaults `independent` when the shared manifest omits it, as it already
 defaults `isolation`. The hosts differ by transport (this contextBridge preload; Go's
 `suite.frame.v1` frame) and by the capabilities they serve (`relay` is desktop-only), not by the
-format. [Status](../../docs/reference/status.md) records what each host serves.
+format. [Status](../../docs/operate/status.md) records what each host serves.
 
 ## Install as a Flatpak
 

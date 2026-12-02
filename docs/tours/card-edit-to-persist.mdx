@@ -86,11 +86,11 @@ The adapter listens for local updates, not every document event. A peer's change
 still reaches the board through the projection; what it must not do is make this
 window claim the file changed and write it again.
 
-## legacy/canvas/desktop/src/main/store.ts#DocumentStore.save
+## packs/canvas/pack/src/bridge.ts#createCanvasPack
 
-The file authority assembles the envelope, takes the lock and writes atomically.
-The renderer never touches the path: it hands over a snapshot, and main decides
-where it lands and keeps the previous byte as a backup.
+The file authority is the host's, reached through the pack bridge. The renderer never touches the
+path: it hands over a snapshot, and the host decides where it lands and keeps the previous byte as a
+backup.
 
 ## packs/canvas/packages/graph/src/workspaceFile.test.ts
 

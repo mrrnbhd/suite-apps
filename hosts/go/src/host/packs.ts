@@ -67,7 +67,7 @@ export const MAX_ARCHIVE_BYTES = 64 * MIB;
  * because a pack signed by anything else is refused on the device as `untrusted`.
  *
  * Rotation is one change: `pnpm keys generate pack`, put the public half in the shared pin, rebuild
- * every pack. [Keys](../../../../docs/how-to/keys.md) states the procedure and what a fingerprint
+ * every pack. [Keys](../../../../docs/operate/keys.md) states the procedure and what a fingerprint
  * proves.
  */
 export const PACK_PUBLIC_KEY = SUITE_PACK_PUBLIC_KEY;

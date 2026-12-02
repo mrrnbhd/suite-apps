@@ -11,11 +11,14 @@ them.
 
 | App | Folder | Extension |
 | --- | --- | --- |
-| Canvas | `~/Documents/Suite/Canvas` | `.canvas` |
-| Planner | `~/Documents/Suite/Planner` | `.planner` |
-| Budget | `~/Documents/Suite/Budget` | `.budget` |
+| Suite Canvas (pack) | the host's document store; `.canvas` for export and import | `.canvas` |
+| Suite Planner (pack) | the host's document store; `.planner` for export and import | `.planner` |
+| Suite Budget (pack) | the host's document store; `.budget` for export and import | `.budget` |
 
-Each app has its own library override; see [Environment](environment.md).
+The last Canvas, Planner and Budget Flatpaks wrote `~/Documents/Suite/Canvas`,
+`~/Documents/Suite/Planner` and `~/Documents/Suite/Budget`, which are import sources now that their
+shells are retired. The Canvas Flatpak had its own library override; its pack uses the host's
+document store and the host's save and open pickers.
 
 ## Host documents
 
@@ -111,32 +114,31 @@ replacement for Canvas, Planner or Budget's migration code.
 ## `.canvas`
 
 Canvas writes a JSON envelope whose `kind` is `suite.canvas` and whose `version` is 3 (a `.suite`
-file was v1 and v2; the reader still accepts it). The envelope carries:
+file was v1 and v2; the app still accepts it). The envelope carries:
 
 - the Loro snapshot as base64;
 - a manifest with counts of boards, cards, types and tags;
 - attachments, each as base64 with MIME type, name and dimensions, so an image travels inside the
   file rather than beside it.
 
-The document is opaque to the reader; only `@suite/graph` may interpret it. Canvas also exports
+The document is opaque to the app; only `@suite/graph` may interpret it. Canvas also exports
 readable JSON and Markdown, and can write an exact backup that restores byte-for-byte.
 
 ## `.planner`
 
 Planner writes JSON with `formatVersion`, `schemaVersion`, `workspaceId`, `createdAt` and a base64
-Loro `snapshot`. The main process owns the file, the atomic temp-then-rename write, and one rolling
-backup (`workspace.backup.planner`). A file opened from elsewhere keeps its own name, and its backup
-and temporary file take that name.
+Loro `snapshot`. The pack keeps its documents in the host's document store; export writes a `.planner`
+file and import decodes it. The retired Electron shell kept the atomic temp-then-rename write and one
+rolling backup (`workspace.backup.planner`) beside a document, and those existing files are an import
+source now.
 
 ## `.budget`
 
-Budget writes JSON containing a base64 Loro snapshot plus its format and schema versions. Every save
-is atomic, keeps the previous copy, and keeps seven daily backups beside the document under
-`.backups/`. A damaged file is never overwritten: the app tries the newest backup, then opens
-recovery mode with a copy in `recovered/`.
-
-The library index (`library.json`) and `recovered/` live in the application directory, because they
-describe this machine rather than the document.
+Budget exports JSON containing a base64 Loro snapshot plus its format and schema versions. The pack
+keeps its documents in the host's document store and writes a `.budget` file only for export; import
+decodes it and refuses a newer file rather than treating it as damaged. The retired Electron shell
+kept seven daily backups beside a document under `.backups/`, with its library index (`library.json`)
+and `recovered/` in the application directory; those existing files are an import source now.
 
 ## Sync relay store
 
@@ -174,7 +176,7 @@ app:
   so opening with an older build never writes an older schema over newer data.
 
 Planner enforces this in `decodeWorkspaceFile` and again in `WorkspaceDocument.fromSnapshot`, because
-a file can arrive through the store or straight from the hub. Budget checks both numbers on import
+a file can arrive through the store, the host catalogue or a file picker. Budget checks both numbers on import
 and refuses a newer file rather than treating it as damaged. Canvas has checked its envelope and
 schema versions since the legacy `suite.workspace` kind and migrates that kind on import.
 
@@ -194,6 +196,4 @@ elsewhere. The sync relay stores sealed frames and binds to loopback by default;
 serves `wss://` with a self-signed certificate the app pins, so the header and the signed records
 beside the frames are visible to the relay but not to a passive network attacker.
 
-Details per app: [Canvas desktop](../../legacy/canvas/docs/reference/desktop.md),
-[Planner data model](../../legacy/planner/docs/reference/data-model.md), and the
-[Budget README](../../legacy/budget/README.md).
+The Canvas, Planner and Budget module notes describe each app's records and write path.

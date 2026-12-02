@@ -9,8 +9,8 @@
  *
  * The rules the renderer keeps:
  *
- *   1. A page keeps its path: `docs/reference/status.md` becomes
- *      `docs/reference/status.html`, and a `README.md` becomes the folder's
+ *   1. A page keeps its path: `docs/operate/status.md` becomes
+ *      `docs/operate/status.html`, and a `README.md` becomes the folder's
  *      `index.html`.
  *   2. Every relative link is resolved and rewritten. A link between docs pages
  *      stays on the site, a link that leaves `docs/` points at GitHub, and a
@@ -69,21 +69,32 @@ function escapeAttr(value) {
 }
 
 function decodeEntities(value) {
-  return value
-    .replaceAll("&amp;", "&")
-    .replaceAll("&lt;", "<")
-    .replaceAll("&gt;", ">")
-    .replaceAll("&quot;", '"')
-    .replaceAll("&#39;", "'");
+  return value.replace(/&(amp|lt|gt|quot|#39);/g, (_, entity) => {
+    if (entity === "amp") return "&";
+    if (entity === "lt") return "<";
+    if (entity === "gt") return ">";
+    if (entity === "quot") return '"';
+    return "'";
+  });
 }
 
 /**
  * The slug `scripts/docs-check.mjs` uses for a heading. Sharing the algorithm
  * is what keeps an in-page anchor and the checker's idea of it the same.
  */
+function stripTags(text) {
+  let out = "";
+  let inTag = false;
+  for (const character of text) {
+    if (character === "<") inTag = true;
+    else if (character === ">" && inTag) inTag = false;
+    else if (!inTag) out += character;
+  }
+  return out;
+}
+
 function githubSlug(text) {
-  return text
-    .replace(/<[^>]*>/g, "")
+  return stripTags(text)
     .replace(/!\[[^\]]*\]\([^)]*\)/g, "")
     .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
     .replace(/[`*_~]/g, "")
@@ -223,9 +234,11 @@ function pageOut(rel) {
  * and assume a checkout), and so is the root `AGENTS.md`.
  */
 const DIRECTORY_AUDIENCE = new Map([
-  ["tutorials", "user"],
-  ["how-to", "developer"],
-  ["explanation", "developer"],
+  ["start", "user"],
+  ["design", "developer"],
+  ["build-a-pack", "developer"],
+  ["host", "developer"],
+  ["operate", "developer"],
   ["reference", "developer"],
   ["spec", "developer"],
   ["modules", "developer"],
@@ -299,11 +312,31 @@ function reportUnclassified(entries) {
   throw new Error(lines.join("\n"));
 }
 
+const SECTION_ORDER = [
+  "",
+  "start",
+  "design",
+  "build-a-pack",
+  "host",
+  "operate",
+  "reference",
+  "spec",
+  "modules",
+  "tours",
+];
+
+function sectionRank(section) {
+  const rank = SECTION_ORDER.indexOf(section);
+  return rank === -1 ? SECTION_ORDER.length : rank;
+}
+
 const SECTION_LABELS = {
   "": "Overview",
-  tutorials: "Tutorials",
-  "how-to": "How-to",
-  explanation: "Explanation",
+  start: "Get started",
+  design: "Design",
+  "build-a-pack": "Build a pack",
+  host: "Host",
+  operate: "Operate",
   reference: "Reference",
   modules: "Modules",
   tours: "Tours",
@@ -417,7 +450,7 @@ function renderPage(page) {
     renderer: {
       heading({ tokens, depth }) {
         const inner = this.parser.parseInline(tokens);
-        const text = decodeEntities(inner.replace(/<[^>]*>/g, ""));
+        const text = decodeEntities(stripTags(inner));
         const base = githubSlug(text);
         if (base.length === 0) return `<h${depth}>${inner}</h${depth}>`;
         const count = seen.get(base) ?? 0;
@@ -511,7 +544,7 @@ function sidebarHtml(page, audience) {
     .sort((a, b) => {
       const sectionA = sectionOf(a.sourceRel);
       const sectionB = sectionOf(b.sourceRel);
-      if (sectionA !== sectionB) return sectionA.localeCompare(sectionB);
+      if (sectionA !== sectionB) return sectionRank(sectionA) - sectionRank(sectionB);
       const aIndex = a.sourceRel.endsWith("/README.md") || a.sourceRel.endsWith("/index.md");
       const bIndex = b.sourceRel.endsWith("/README.md") || b.sourceRel.endsWith("/index.md");
       if (aIndex !== bIndex) return aIndex ? -1 : 1;
@@ -585,7 +618,7 @@ function audienceIndexDocument(audience, pageIndex) {
     .sort((a, b) => {
       const sectionA = sectionOf(a.sourceRel);
       const sectionB = sectionOf(b.sourceRel);
-      if (sectionA !== sectionB) return sectionA.localeCompare(sectionB);
+      if (sectionA !== sectionB) return sectionRank(sectionA) - sectionRank(sectionB);
       return a.outRel.localeCompare(b.outRel);
     });
   const groups = new Map();

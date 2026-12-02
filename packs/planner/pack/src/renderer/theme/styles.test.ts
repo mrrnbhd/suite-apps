@@ -13,8 +13,8 @@ import { describe, expect, it } from "vitest";
  * the notes editor's code chip and its focus halo came from the second.
  */
 function repoRoot(): string {
-  // Planner's pack tests also run from the app (`legacy/planner`), so the working
-  // directory is not a reliable anchor. The workspace file is.
+  // The pack's tests may run from the package or from its `pack/` directory, so the
+  // working directory is not a reliable anchor. The workspace file is.
   let directory = process.cwd();
   for (;;) {
     if (existsSync(join(directory, "pnpm-workspace.yaml"))) return directory;

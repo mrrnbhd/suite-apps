@@ -3,7 +3,7 @@
 Suite Sync is a headless relay with one small piece of interface: a read-only console page on
 loopback. This statement covers that console; the suite target, the summary and the reporting channel
 are in the root [ACCESSIBILITY.md](../../ACCESSIBILITY.md). The shared criterion map is in
-[`../../docs/reference/accessibility/wcag-22-map.md`](../../docs/reference/accessibility/wcag-22-map.md).
+[`../../docs/design/accessibility/wcag-22-map.md`](../../docs/design/accessibility/wcag-22-map.md).
 
 ## What it is
 

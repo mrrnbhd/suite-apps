@@ -1,9 +1,6 @@
 packages:
   - "hosts/*"
   - "hosts/*/packages/*"
-  - "legacy/*"
-  - "legacy/*/*"
-  - "legacy/*/packages/*"
   - "packs/*"
   - "packs/*/packages/*"
   - "packs/*/packages/*"
@@ -23,19 +20,9 @@ allowBuilds:
   # builds an unsigned Windows test zip, never an NSIS installer.
   electron-winstaller: false
 
-packageExtensions:
-  # Canvas installs @vitest/browser-playwright for its Storybook tests, while
-  # jest-dom's own peer set otherwise resolves a second Vitest instance. Two
-  # copies means its `declare module 'vitest'` augments the copy the app does
-  # not use, and every jest-dom matcher loses its type. Declaring the peer here
-  # keeps one Vitest.
-  "@testing-library/jest-dom":
-    peerDependencies:
-      "@vitest/browser-playwright": "*"
-
 overrides:
   # One @types/node across the workspace keeps pnpm from creating a second
-  # Vitest peer variant, which breaks module augmentation (see packageExtensions).
+  # Vitest peer variant, which breaks module augmentation.
   "@types/node": 26.6.6
   lodash-es: ^4.18.1
   qs: ^6.17.0
@@ -50,5 +37,4 @@ overrides:
   "minimatch@>=7.0.0 <11.0.1": 11.0.9
 
 patchedDependencies:
-  loro-prosemirror@0.4.4: legacy/canvas/patches/loro-prosemirror@0.4.4.patch
-  "@stryker-mutator/vitest-runner@10.0.0": legacy/canvas/patches/@stryker-mutator__vitest-runner@10.0.0.patch
+  loro-prosemirror@0.4.4: patches/loro-prosemirror@0.4.4.patch

@@ -28,7 +28,7 @@
  * its own sequence: a promotion is a new install rather than an update on a shared id, and a
  * release build reads the newest published manifest **for its own package id** and refuses a lower
  * code before Gradle runs (delivery.md D4.2). An equal code is a rebuild of the same app version.
- * The full rule is in `hosts/go/docs/reference/android.md`.
+ * The full rule is in `docs/operate/android.md`.
  *
  * Usage:
  *   node scripts/android-release.mjs                    # stable, build and name the APK

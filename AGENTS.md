@@ -5,24 +5,24 @@ each app:
 
 | Before editing | Read | Gate |
 | --- | --- | --- |
-| `legacy/canvas` | `legacy/canvas/AGENTS.md` | `node scripts/gate.mjs --only canvas` |
-| `legacy/planner` | `legacy/planner/AGENTS.md` | `node scripts/gate.mjs --only planner` |
-| `legacy/budget` | `legacy/budget/AGENTS.md` | `node scripts/gate.mjs --only budget` |
+| `packs/canvas` | `packs/canvas/pack/README.md` | `node scripts/gate.mjs --only canvas` |
+| `packs/planner` | `packs/planner/pack/README.md` | `node scripts/gate.mjs --only planner` |
+| `packs/budget` | `packs/budget/README.md` and `packs/budget/pack/README.md` | `node scripts/gate.mjs --only budget` |
+| `packs/help` | `packs/help/pack/README.md` | `node scripts/gate.mjs --only help` |
 | `hosts/go` | `hosts/go/AGENTS.md` | `node scripts/gate.mjs --only go` |
 | `services/relay` | `services/relay/README.md` and `docs/` | `node scripts/gate.mjs --only sync` |
-| `legacy/help` | `legacy/help/AGENTS.md` and `README.md` | `node scripts/gate.mjs --only help` |
 | `hosts/desk` | `hosts/desk/AGENTS.md` and `README.md` | `node scripts/gate.mjs --only desk` |
 
 The full gate is `node scripts/gate.mjs`; `--fresh` proves the commit rather
 than the working tree. Use `mise exec --` so the Node and pnpm versions pinned
 in `package.json` resolve.
-A frozen app's row runs its shell in `legacy/` and then its pack in `packs/`,
-sequentially. The gate runs a row's e2e suite after the repository checks pass,
-under `xvfb-run` when there is no display; no row marks one today, so `--no-e2e`
-changes nothing until the first host suite.
+Every app's row is now its own pack; no row runs a shell. The gate runs a row's
+e2e suite after the repository checks pass, under `xvfb-run` when there is no
+display; no row marks one today, so `--no-e2e` changes nothing until the first
+host suite.
 Desktop Proof of Changes (`@proof` specs, `scripts/proof-of-changes.mjs`, and
 artifact paths) is documented in
-[docs/reference/desktop-proof.md](docs/reference/desktop-proof.md).
+[docs/operate/proof.md](docs/operate/proof.md).
 
 CI is the independent proof: the merge queue runs the affected rows and proves
 the exact SHA, `main` on push runs the prelude only to confirm the trunk SHA
@@ -35,8 +35,9 @@ host.
 
 - `origin` is <https://github.com/mrrnbhd/suite-apps>. It is the
   renamed `suite-canvas` repository: the stars and Canvas's 0.1.0–0.1.9 releases
-  moved with it. `legacy/canvas` holds Canvas's pre-import history.
-- `suite-apps-1` is the bootstrap snapshot from before the rename. Not canonical.
+  moved with it. Git history holds Canvas's pre-import history; the frozen
+  `legacy/` folder is gone.
+- `suite-apps-1` is the bootstrap snapshot from before the rename. Do not work from it.
 - `suite-dev` is archived on GitHub; this repository is its successor and owns the
   build and release scripts. `suite-go` is archived too.
 - `suite-planner`, `suite-budget` and `suite-sync` are still active repositories. Desktop apps now
@@ -70,8 +71,8 @@ to `main` is only an explicit owner checkpoint.
 - A repository-root script must name its own packages. Bare `pnpm -r` now means
   every workspace project and recurses through every app. `typecheck` and
   `build` are already scoped; keep them that way.
-- `@suite/desktop` is the shared Electron policy package. Canvas's shell is
-  `@suite/canvas-desktop`.
+- `@suite/desktop` is the shared Electron policy package. The host is the only
+  Electron app left.
 - Biome and Vitest versions are per-repo on purpose. Do not hoist a newer one
   without running the owning app's gate.
 
@@ -93,15 +94,30 @@ These still hold, from the old workspace skill:
   `docs/reference/decisions.md`, or [docs/reference/decisions.md](docs/reference/decisions.md)
   when it spans apps.
 
+## Design work
+
+- Before any UI work, load the `impeccable` skill and read [`DESIGN.md`](DESIGN.md).
+  [`docs/design/README.md`](docs/design/README.md) is the map.
+- Query the Storybook MCP (`docs-list`, `docs-show`) before guessing a component prop. The
+  workbench is `packages/ui/.storybook` on `http://localhost:6007`.
+- Build from `@suite/ui` and `@suite/theme` tokens. A local palette, raw px font size,
+  radius or shadow is a bug, not a style choice.
+- A component is done with a story, an axe-green render, a `play` test where it
+  interacts, and a local screenshot. Packs import `@suite/ui`; only Desk and Go import
+  `@suite/ui/chrome`.
+- Run `mise exec -- pnpm --filter @suite/ui check` and
+  `mise exec -- node scripts/docs-check.mjs` for a design change.
+
 ## Documentation
 
-- Cross-app docs live in `docs/`: module narratives in `docs/modules/`, tours in `docs/tours/`, and
-  the older pages as a notes archive. Each app keeps its `docs/` beside its code
-  under `hosts/`, `legacy/` or `services/`.
-- One fact has one home. Fix the owning page and link from the rest. Never restate a version; link
-  to `package.json` or the changelog.
-- Docs describe the tree as it is. The flattened layout is a proposal in
-  `docs/reference/decisions.md`, not something a page may instruct today.
+- Cross-app docs live in `docs/` in six sections: `start/`, `design/`, `build-a-pack/`, `host/`,
+  `operate/` and `reference/`. Module narratives are in `docs/modules/`, tours in `docs/tours/`, and
+  the normative contract in `docs/spec/`. Each app keeps its `docs/` beside its code under
+  `hosts/`, `packs/` or `services/`.
+- State a fact once. Fix the page that holds it and link from the rest. Never restate a version;
+  link to `package.json` or the changelog.
+- Docs describe the repository as it is. A layout change is a decision in
+  `docs/reference/decisions.md` before a page instructs it.
 - Run `node scripts/docs-check.mjs` with any docs change. For the explorer's authored layer, run
   `pnpm docs:index:check`; `pnpm docs:coverage` reports the remaining gaps without failing. Canvas
   also runs its own `docs:check`, `docs:symbols` and `shape`.

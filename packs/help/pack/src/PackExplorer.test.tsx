@@ -87,7 +87,7 @@ describe("Help as a pack", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Modules" }));
     // The page list is the shared listbox, so a module is an option rather than a button.
-    fireEvent.click(await screen.findByRole("option", { name: /legacy\/help/u }));
+    fireEvent.click(await screen.findByRole("option", { name: /packs\/help/u }));
 
     expect(await screen.findByText("The documentation reader.")).toBeTruthy();
     expect(screen.getByText("The explorer is the structure.")).toBeTruthy();

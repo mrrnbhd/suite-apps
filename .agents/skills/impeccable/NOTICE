@@ -1,0 +1,9 @@
+Impeccable
+https://impeccable.style
+
+The Impeccable skill bundle is licensed under the Apache License, Version 2.0.
+See LICENSE in this directory.
+
+The skill is installed into `.agents/skills/impeccable` and reached from
+OpenCode through the `.opencode/skills` symlink. It is shared by every agent
+working in this repository.

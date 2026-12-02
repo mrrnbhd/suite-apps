@@ -6,54 +6,40 @@ summary: "A file, a link and a dialog become one workspace in a sandboxed render
 order: 5
 ---
 
-This path follows the desktop open: a path arrives from the command line, a
-dialog, a recent or the hub, becomes one open file in main, crosses the preload
-bridge as a snapshot, and is projected into the renderer. Each stop is a place
-where the path, the bytes or the host answer is settled; the module notes own the
-rules. The [Canvas handbook](../../legacy/canvas/handbook/) owns the interface these
-files implement; this tour owns the code path.
+This path follows the desktop open: the host reports a document, the pack bridge
+adopts it, the snapshot crosses into the renderer, and the graph projects it.
+Each stop is a place where the path, the bytes or the host answer is settled; the
+module notes own the rules. The [Canvas handbook](../../packs/canvas/handbook/)
+owns the interface these files implement; this tour owns the code path.
 
-## legacy/canvas/desktop/src/main/index.ts#attachFile
+## packs/canvas/pack/src/bridge.ts#createCanvasPack
 
-The pre-ready queue. It accepts only a path whose extension this app opens and
-reads nothing, so a cold start can hold the file before `ready` and parse it once
-when the window exists. A `suite://` argument does not reach it as a link:
-`documentFromArgv` resolves the link against the library first, and a link that
-resolves to nothing leaves the launcher. The Desktop / Main note owns the order.
+The pack bridge is the receiving side. It installs `window.suiteDesktop` over the
+host's `window.suite` services before the renderer imports, so the app boots the
+same way on Desk and Go. The bridge keeps the pack's own document store and asks
+the host to open a file, reveal it or add it to the recent list; it never takes a
+path from the page.
 
-## legacy/canvas/desktop/src/main/index.ts#openDocument
+## packs/canvas/src/host/bridge.ts#DesktopBridge
 
-Every open ends here: the command line, a dialog choice, a recent, a link the hub
-routed. A new document takes `create` instead. A refusal is a dialog over the
-page already showing, so a failed open cannot look like a deleted file; a success
-adopts the store and reloads the renderer, which then asks for the identity. The
-Desktop / Main note owns the refusal codes and the window.
+The capability set the renderer sees. `loadDocument` hands over the open snapshot,
+`saveDocument` writes it, and `openDocument` accepts only an identity the host
+reported earlier. The methods are the same shape the Electron preload published,
+so the renderer kept one boot path when the shell retired.
 
-## legacy/canvas/desktop/src/main/store.ts#DocumentStore.open
+## packs/canvas/src/host/bridge.ts#BridgeDocumentInfo
 
-Opening is an ordered set of refusals: take the lock, parse the envelope, convert
-a legacy file, then try the backups newest first. A damaged file is never
-replaced by an empty one; when neither it nor a backup parses, the bytes stay
-exactly as they were. The store has two static factories, `open` and `create`,
-because a half-open store must not exist to save from. The Desktop / Main note
-owns the lock, the write and the mtime guard.
+The identity the host gives the page: workspace id, path, file name, and whether
+the open converted a legacy file or recovered from a backup. The path is for the
+title bar and for showing the person where their file is; it is not a destination
+the page can write to.
 
-## legacy/canvas/desktop/src/main/index.ts#registerIpc
+## packs/canvas/pack/src/bridge.ts#CanvasPack
 
-The page's whole capability set crosses this registration. `loadDocument` hands
-over the open snapshot, `saveDocument` creates the file on first save, and
-`openDocument` accepts only a path the shell reported earlier. Every handler is
-wrapped by `onIpc`, which refuses a sender that is not the page this shell
-loaded. The Desktop / Main note owns the seed and the first save.
-
-## legacy/canvas/desktop/src/preload/index.cjs
-
-The allowlist, not a pass-through. `contextBridge` publishes the named methods
-and the three host values; with `contextIsolation` on, the page can reach nothing
-else. Save takes no path at all, and open takes back only one main reported
-earlier and re-checks. A sandboxed preload cannot import the shared channel
-constants, so `preload.test.ts` compares the names spelled here. The Canvas
-Desktop / Preload note owns the boundary.
+The bridge's public half. The renderer reaches the document through this object,
+and the host owns the file behind it: the opened bytes, the save target and the
+recent list. A refusal is a value the page renders rather than an exception that
+disappears at the boundary.
 
 ## packs/canvas/src/host/bridge.ts#desktopBridge
 

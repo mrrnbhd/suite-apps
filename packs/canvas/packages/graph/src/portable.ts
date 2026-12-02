@@ -5,7 +5,7 @@ import type { Card, CardType, FieldDefinition, PropertyValue, Tag } from "./sche
 
 /**
  * Rich-text node names the graph layer reads directly. They match the editor
- * nodes in `legacy/canvas/src/editor/`, which import them from here so the two
+ * nodes in `packs/canvas/src/editor/`, which import them from here so the two
  * cannot drift.
  */
 export const ATTACHMENT_NODE_NAME = "attachment";
@@ -124,7 +124,10 @@ export function loroTreeToJson(value: unknown): PortableNode[] {
 }
 
 function escapeCell(value: string): string {
-  return value.replace(/\|/g, "\\|").replace(/\n+/g, " ");
+  return value
+    .replace(/\\/g, "\\\\")
+    .replace(/\|/g, "\\|")
+    .replace(/\n+/g, " ");
 }
 
 function formatValue(

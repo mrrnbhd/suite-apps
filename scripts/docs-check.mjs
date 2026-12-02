@@ -11,9 +11,9 @@
  *      developer note, the pre-monorepo sibling workflow, and facts this pass fixed.
  *   7. A page under `docs/` with no `audience: user | developer` frontmatter, or
  *      one that names a section that does not exist.
- *   8. A retired identity (the old desktop directory, package or Flatpak id, the
- *      frozen Canvas shell variable, or a per-app release tag) in a tracked or
- *      newly added text file that the reviewed allowlist does not name.
+ *   8. A retired identity (the old desktop directory, package or Flatpak id, or
+ *      a per-app release tag) in a tracked or newly added text file that the
+ *      reviewed allowlist does not name.
  *
  * It does not check prose style. It walks `docs/`, every app's `docs/` and the
  * root pages, reads every tracked text file for retired identities, and never
@@ -30,14 +30,18 @@ import { audienceProblem } from "./lib/audiences.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const docs = join(root, "docs");
-const SECTIONS = ["tutorials", "how-to", "reference", "explanation"];
+const SECTIONS = ["start", "design", "build-a-pack", "host", "operate", "reference"];
 const APPS = [
-  "legacy/canvas",
-  "legacy/planner",
-  "legacy/budget",
   "services/relay",
+  "hosts/desk",
   "hosts/go",
 ];
+/**
+ * Frozen apps whose `docs/` are leaving the repository. Their README stays in
+ * `ROOT_PAGES`, but their pages are not part of the cross-app link check while
+ * the move is in progress.
+ */
+const DEPARTING_DOCS = new Set();
 const ROOT_PAGES = [
   "README.md",
   "AGENTS.md",
@@ -46,8 +50,13 @@ const ROOT_PAGES = [
   "CONTRIBUTING.md",
   "ACCESSIBILITY.md",
   "CODE_OF_CONDUCT.md",
+  "PRODUCT.md",
+  "DESIGN.md",
+  "hosts/desk/README.md",
   ...APPS.map((app) => `${app}/README.md`),
 ];
+/** The pages that ship as the product map. */
+const CONTRACTS = ["PRODUCT.md", "DESIGN.md"];
 const BANNED = [
   {
     pattern: /\bdocs:site\b/,
@@ -83,7 +92,7 @@ const REPLACED_REPO =
   /https?:\/\/github\.com\/mr-rogers-neighborhood\/suite-(?:start|canvas|planner|budget|go)(?=[/\s)>"']|$)/gi;
 /** Inline code is checked only when it looks like a path from a known repository root. */
 const REPO_PATH = /^(?:[\w.@+-]+\/)+[\w.@+.-]+\.[A-Za-z0-9]{1,8}$/;
-const REPO_PATH_ROOTS = /^(docs|packages|scripts|packaging|hosts|legacy|packs|services)\//;
+const REPO_PATH_ROOTS = /^(docs|packages|scripts|packaging|hosts|packs|services)\//;
 
 /** The reviewed allowlist, so a retired name is excused by a path, not by a regex here. */
 const RETIRED_ALLOWLIST = "docs/spec/retired-identities.json";
@@ -121,7 +130,7 @@ function walkAudience(dir) {
 
 /** The app a page belongs to, for paths written relative to that app's root. */
 function appRoot(path) {
-  const match = /^(?:.*\/)?((?:hosts|legacy|services)\/[^/]+)\//.exec(rel(path));
+  const match = /^(?:.*\/)?((?:hosts|services)\/[^/]+)\//.exec(rel(path));
   return match ? join(root, match[1]) : null;
 }
 
@@ -152,9 +161,19 @@ function headings(path) {
   return found;
 }
 
+function stripTags(text) {
+  let out = "";
+  let inTag = false;
+  for (const character of text) {
+    if (character === "<") inTag = true;
+    else if (character === ">" && inTag) inTag = false;
+    else if (!inTag) out += character;
+  }
+  return out;
+}
+
 function githubSlug(text) {
-  return text
-    .replace(/<[^>]*>/g, "")
+  return stripTags(text)
     .replace(/!\[[^\]]*\]\([^)]*\)/g, "")
     .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
     .replace(/[`*_~]/g, "")
@@ -194,7 +213,9 @@ function trackedTextFiles() {
 const pages = [
   ...ROOT_PAGES.map((name) => join(root, name)).filter((path) => existsSync(path)),
   ...walk(docs),
-  ...APPS.flatMap((app) => walk(join(root, app, "docs"))),
+  ...APPS.filter((app) => !DEPARTING_DOCS.has(app)).flatMap((app) =>
+    walk(join(root, app, "docs")),
+  ),
 ];
 
 for (const page of pages) {
@@ -279,21 +300,31 @@ for (const page of walkAudience(docs)) {
 }
 
 const docsIndex = readFileSync(join(docs, "README.md"), "utf8");
+const SECTION_INDEX_NAMES = ["README.md", "index.md"];
+for (const contract of CONTRACTS) {
+  if (!existsSync(join(root, contract))) {
+    problems.push(`${contract}: missing.`);
+  }
+}
 for (const section of SECTIONS) {
-  const indexPath = join(docs, section, "index.md");
-  if (!existsSync(indexPath)) {
-    problems.push(`docs/${section}/index.md: missing section index.`);
+  const indexPath = SECTION_INDEX_NAMES.map((name) => join(docs, section, name)).find((path) =>
+    existsSync(path),
+  );
+  if (indexPath === undefined) {
+    problems.push(`docs/${section}/README.md: missing section index.`);
     continue;
   }
-  if (!docsIndex.includes(`${section}/index.md`)) {
-    problems.push(`docs/README.md: does not link ${section}/index.md.`);
+  const indexName = rel(indexPath).replace("docs/", "");
+  if (!docsIndex.includes(indexName)) {
+    problems.push(`docs/README.md: does not link ${indexName}.`);
   }
   const index = readFileSync(indexPath, "utf8");
   const entries = readdirSync(join(docs, section), { withFileTypes: true });
   for (const entry of entries) {
-    if (!entry.isFile() || !entry.name.endsWith(".md") || entry.name === "index.md") continue;
+    if (!entry.isFile() || !entry.name.endsWith(".md")) continue;
+    if (indexPath.endsWith(entry.name)) continue;
     if (!index.includes(`(${entry.name})`)) {
-      problems.push(`docs/${section}/index.md: does not list ${entry.name}.`);
+      problems.push(`docs/${section}/README.md: does not list ${entry.name}.`);
     }
   }
 }

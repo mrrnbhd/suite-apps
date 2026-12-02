@@ -17,6 +17,7 @@ import {
   type ThemeMode,
 } from "@suite/theme";
 import { useLayoutEffect } from "react";
+import deskChromeCss from "../../../hosts/desk/src/renderer/shell.css?raw";
 import "./storybook.css";
 
 /**
@@ -56,8 +57,29 @@ const withTokens: Decorator = (Story, context) => {
   );
 };
 
+/**
+ * Host chrome is styled by the host's semantic classes, not by the shared primitives.
+ *
+ * The Desk chrome sheet is the reference while both hosts still carry their own copy.
+ * `@scope` keeps every rule inside the story wrapper, so `.grid`, `.card` and the rest
+ * cannot leak into a primitive or a pack surface.
+ */
+const HOST_CHROME_CSS = `@scope (.host-chrome) {\n${deskChromeCss}\n}`;
+
+const withHostChrome: Decorator = (Story, context) => {
+  if (!context.title?.startsWith("Chrome/")) return <Story />;
+  return (
+    <>
+      <style>{HOST_CHROME_CSS}</style>
+      <div className="host-chrome">
+        <Story />
+      </div>
+    </>
+  );
+};
+
 const preview: Preview = {
-  decorators: [withTokens],
+  decorators: [withTokens, withHostChrome],
   initialGlobals: {
     theme: "suite",
     mode: "light",
@@ -102,6 +124,13 @@ const preview: Preview = {
     },
   },
   parameters: {
+    // The four roots are a layer order, not an alphabet. Components are the vocabulary;
+    // Workbench holds the catalog and patterns; Chrome is the host edge; Packs are surfaces.
+    options: {
+      storySort: {
+        order: ["Components", "Workbench", "Chrome", "Packs"],
+      },
+    },
     // Every story is a test. An axe violation fails it instead of waiting for someone to open
     // the accessibility panel, which is the only version of this check that stays true.
     a11y: { test: "error" },

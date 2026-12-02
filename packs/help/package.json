@@ -1,16 +1,20 @@
 {
   "name": "@suite/help-pack",
-  "version": "0.0.0",
+  "version": "0.1.9",
   "private": true,
   "type": "module",
   "suite": {
     "pack": true
   },
-  "description": "Help's renderer, generator and pack build. The Electron shell stays in legacy/help.",
+  "description": "Help's renderer, generator and pack build. The Electron shell is retired.",
   "scripts": {
     "index": "node scripts/index-code.mjs",
     "index:check": "node scripts/index-code.mjs --check",
     "sync": "node scripts/sync-docs.mjs",
+    "coverage": "node scripts/coverage.mjs",
+    "explain": "node scripts/explain.mjs",
+    "clean": "node scripts/clean.mjs",
+    "dev": "pnpm index && pnpm sync && vite --config pack/vite.config.ts",
     "build": "pnpm index && pnpm sync && vite build --config pack/vite.config.ts",
     "typecheck": "tsc --noEmit -p pack/tsconfig.json",
     "test": "pnpm index && pnpm sync && vitest run --config pack/vitest.config.mts",

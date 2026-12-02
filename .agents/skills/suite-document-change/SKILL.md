@@ -22,12 +22,12 @@ Anchors:
 - Budget core: `packs/budget/packages/core/src/loro/`
 - Canvas graph: `packs/canvas/packages/graph/src/loro/`
 - Shared replica/store: `packages/document-runtime/src/replica.ts`, `src/node/store.ts`
-- Shape checks: `legacy/{planner,budget,canvas}/scripts/check-shape.mjs`
+- Shape checks: `node scripts/pack-shape.mjs`
 
 ## Invariants
 
-- One writer per workspace. The main process owns the authoritative document in Planner and
-  Budget; the renderer is a replica and forwards updates.
+- One writer per workspace. The main process owns the authoritative document in Planner; the host
+  owns Budget's document through the pack runtime. The renderer is a replica and forwards updates.
 - No raw Loro import outside the document package. Canvas: no raw writes to graph roots outside
   `packs/canvas/packages/graph`.
 - Document truth never lives in Zustand, React state, or `localStorage`. Those hold UI state only.

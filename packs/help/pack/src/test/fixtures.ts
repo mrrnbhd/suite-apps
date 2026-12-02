@@ -15,8 +15,8 @@ import type {
  * generated files: the point is that the pack's own data files are enough to open Browser,
  * Modules and Tours, and a fixture keeps that proof stable as the repository grows.
  */
-export const FILE_ID = "legacy/help/src/example.ts";
-export const MODULE_ID = "legacy/help";
+export const FILE_ID = "packs/help/src/example.ts";
+export const MODULE_ID = "packs/help";
 export const SYMBOL_ID = `${FILE_ID}#start`;
 
 const moduleSummary: ModuleSummary = {
@@ -25,7 +25,7 @@ const moduleSummary: ModuleSummary = {
   kind: "app",
   virtual: false,
   parentId: null,
-  slug: "legacy-help",
+  slug: "packs-help",
   fileCount: 1,
   symbolCount: 1,
   testCount: 0,
@@ -43,13 +43,13 @@ export const baseData: BaseData = {
     children: [
       {
         type: "folder",
-        name: "legacy",
-        path: "legacy",
+        name: "packs",
+        path: "packs",
         children: [
           {
             type: "folder",
             name: "help",
-            path: "legacy/help",
+            path: "packs/help",
             moduleId: MODULE_ID,
             moduleTitle: "Help",
             children: [

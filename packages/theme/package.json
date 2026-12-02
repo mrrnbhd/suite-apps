@@ -31,7 +31,10 @@
   ],
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
+    "check": "pnpm build && pnpm test && pnpm typecheck && pnpm tokens:check",
     "test": "vitest run",
+    "tokens": "node scripts/tokens.mjs",
+    "tokens:check": "node scripts/tokens.mjs --check",
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "devDependencies": {

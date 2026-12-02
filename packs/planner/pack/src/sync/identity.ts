@@ -21,10 +21,10 @@ hashes.sha512 = sha512;
  * files root. The device id is the SHA-256 of the raw public key, the same value
  * the relay pins on first join.
  *
- * Node's `readFile`/`writeFile` are not available here, so this is the renderer's
- * version of `legacy/planner/src/main/sync/identity.ts`. `@noble` is the same
- * family the protocol already uses; it gives the synchronous `sign` the shared
- * lifecycle expects, which `crypto.subtle` cannot.
+ * Node's `readFile`/`writeFile` are not available here, so this is the pack's
+ * version of the identity file the retired Electron shell kept. `@noble` is the
+ * same family the protocol already uses; it gives the synchronous `sign` the
+ * shared lifecycle expects, which `crypto.subtle` cannot.
  */
 const IDENTITY_PATH = "sync/identity.json";
 const IDENTITY_VERSION = 1;

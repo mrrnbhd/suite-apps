@@ -15,7 +15,7 @@
   ],
   "rules": [
     {
-      "path": "legacy/*/packages/*/src/loro/**",
+      "path": "packs/*/packages/*/src/loro/**",
       "rule": "This is an app's document layer. Enforce all of the following:\n\n- One writer: only the owning facade (WorkspaceDocument/BudgetDocument/graph facade) mutates the document.\n- Schema changes are additive first; a destructive change needs a migration and a decision record.\n- Parse with Zod on read and write. Write only changed keys on a mergeable map so concurrent edits merge rather than clobber a record.\n- A fresh replica sets its own peer id before its first edit.\n- Raw Loro imports stay inside this package; no component imports loro-crdt.\n- Only the declared observe site calls observe(). Flag a second one.\n- Document truth never moves into Zustand, React state, or localStorage.",
       "merge_system_rule": true
     },
@@ -25,8 +25,13 @@
       "merge_system_rule": true
     },
     {
-      "path": "legacy/*/src/renderer/**",
+      "path": "packs/*/src/**",
       "rule": "Renderer code is sandboxed. Enforce:\n\n- No Node built-ins, no fs, no child_process, no direct IPC beyond the typed preload bridge.\n- contextIsolation and sandbox stay on; nodeIntegration stays off.\n- Document truth never lives in React state, Zustand, or localStorage; those hold UI state only.\n- No raw Loro import; read through the snapshot store.\n- Any innerHTML use needs a documented reason; eval/new Function are refused.",
+      "merge_system_rule": true
+    },
+    {
+      "path": "packs/*/pack/src/**",
+      "rule": "Pack renderer code is sandboxed. Enforce:\n\n- No Node built-ins, no fs, no child_process, no direct IPC beyond the declared host bridge.\n- Document truth never lives in React state, Zustand, or localStorage; those hold UI state only.\n- No raw Loro import; read through the snapshot store.\n- Any innerHTML use needs a documented reason; eval/new Function are refused.",
       "merge_system_rule": true
     },
     {

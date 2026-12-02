@@ -4,13 +4,19 @@ audience: developer
 
 # Docs
 
-This lane owns the cross-app pages in `docs/` and the Help reader in `packs/help`; the frozen
-Electron shell stays in `legacy/help`. An app's own `docs/` stays with that app's lane until its pull
-request merges.
+Cross-app documentation lives in `docs/`. Each app keeps its `README.md`, `AGENTS.md` and
+`CHANGELOG.md` beside its code.
 
-- A docs change lands with the code that changes the fact, in the same change.
-- One fact has one home. Fix the owning page and link from the rest; never copy a paragraph.
-- Never restate a version; link to `package.json` or the changelog. `RELEASES.md` is generated.
-- The owner's planning page, `docs/reference/ideas.md`, is the owner-approved exception, not a new reference fact.
-- Run `mise exec -- node scripts/docs-check.mjs` and `pnpm docs:index:check` before a pull request.
-- Do not run `docs:dev` here: the check is headless, and a docs server steals focus.
+The product map has six sections: `start/`, `design/`, `build-a-pack/`, `host/`, `operate/` and
+`reference/`. A page belongs to the section that answers its question. `spec/` holds the normative
+contract, `modules/` and `tours/` hold the code explorer's prose.
+
+- Change a page with the code that changes the fact.
+- State a fact once. Link to where it lives instead of copying it.
+- Do not restate a version. Link to `package.json` or the changelog.
+- `docs/operate/ideas.md` is the owner's planning page. It links to the pages that state the
+  detail.
+- Run `mise exec -- node scripts/docs-check.mjs` and `mise exec -- pnpm docs:index:check` before a
+  pull request.
+- Do not run `docs:dev` in a headless session. The check path is `docs:check`,
+  `docs:index:check` and `docs:build`.

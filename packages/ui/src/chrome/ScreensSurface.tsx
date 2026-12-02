@@ -392,7 +392,13 @@ function RowTile({ row, context }: { readonly row: ScreenRow; readonly context: 
       aria-label={`Row of ${row.items.length} widgets`}
       style={tileStyle(row, context.narrow)}
     >
-      <div className="widget-row-track">
+      <div
+        className="widget-row-track"
+        // A phone row scrolls horizontally. A keyboard needs the same way to reach it.
+        {...(row.mode === "scroll" || context.narrow
+          ? { role: "group", tabIndex: 0, "aria-label": "Scrollable row of widgets" }
+          : {})}
+      >
         {row.items.map((item) => (
           <WidgetTile
             key={item.widget.registryId}

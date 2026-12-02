@@ -1,8 +1,9 @@
 # Planner's pack source
 
-Planner's renderer built as a signed desktop pack. The layout is the convention in
+Planner's renderer built as a signed desktop pack. The Electron shell is retired, so the pack is the
+app and `packs/planner/package.json` owns the shipped version. The layout is the convention in
 [docs/spec/repo-structure.md R2.2](../../../docs/spec/repo-structure.md#2-packs), and the authoring
-steps live in [the pack authoring reference](../../../docs/reference/pack-authoring.md).
+steps live in [the pack authoring reference](../../../docs/build-a-pack/authoring.md).
 
 - `manifest.json` is the source manifest; its version tracks the app's `package.json`, and its
   `documents` entry declares the workspace at `SCHEMA_VERSION` from `@suite/planner-core` with the
@@ -11,9 +12,8 @@ steps live in [the pack authoring reference](../../../docs/reference/pack-author
   launcher list the host's rows for this pack. `optionalCapabilities` declares `relay`: Desk serves
   the opaque frame transport, and a host without it runs the same pack as a local-only planner
   (S7.1). A host that refuses either leaves the surface absent or refused without a crash.
-- `src/renderer/` is the one renderer tree: the pack builds it, and the frozen Electron shell in
-  `legacy/planner` consumes the same files instead of keeping a second copy. Its `index.html` is the
-  shell's page; the pack page is the `index.html` beside `manifest.json`.
+- `src/renderer/` is the renderer tree the pack builds. Its page is the `index.html` beside
+  `manifest.json`; the retired Electron shell kept no second copy.
 - `src/prelude.ts` installs `window.suitePlanner` over the host's `window.suite`; `src/main.ts`
   imports it before the renderer.
 - `src/bridge.ts` is the adapter: the host document envelope carries a Loro snapshot unchanged, and

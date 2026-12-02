@@ -274,7 +274,7 @@ function findFileNamed(name) {
         }
       }
     };
-    for (const base of ["scripts", "packages", "hosts", "legacy", "packs", "services", "docs"]) {
+    for (const base of ["scripts", "packages", "hosts", "packs", "services", "docs"]) {
       walk(base);
     }
   }
@@ -286,7 +286,7 @@ function resolvesCitation(citation) {
   const token = citation.replace(/[.,;:]+$/u, "");
   if (token.startsWith("@suite/")) {
     const name = token.slice("@suite/".length);
-    return ["packages", "hosts", "legacy", "services"].some((base) =>
+    return ["packages", "hosts", "packs", "services"].some((base) =>
       existsSync(join(ROOT, base, name)),
     );
   }

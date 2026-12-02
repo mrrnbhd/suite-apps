@@ -253,7 +253,7 @@ export function platformsSummary(manifest) {
  * Check every packable app under `root`.
  *
  * Returns `{ ok, packs, skipped, problems }`. `packs` is the apps checked and
- * `skipped` is a legacy `pack/` whose app has not declared itself yet, so a
+ * `skipped` is a `pack/` whose app has not declared itself yet, so a
  * run says plainly what it did not cover.
  */
 export function checkPackShape({
@@ -270,8 +270,8 @@ export function checkPackShape({
     if (!entry.isDirectory()) continue;
     const app = entry.name;
     const packDir = join(packsDir, app, "pack");
-    // The pack package declares itself. The legacy shell still owns the app
-    // version the source manifest must match; the pack package owns the build.
+    // The pack package declares itself and owns the app version the source
+    // manifest must match (R2.2).
     const packManifest = join(packsDir, app, "package.json");
     if (!isFile(packManifest)) {
       problems.push(`${relative(root, packManifest)}: pack source has no pack package.json`);
@@ -289,12 +289,9 @@ export function checkPackShape({
       continue;
     }
 
-    const appManifest = join(root, "legacy", app, "package.json");
-    if (!isFile(appManifest)) {
-      problems.push(`${relative(root, appManifest)}: pack has no legacy app package.json`);
-      continue;
-    }
-    const appVersion = readJson(appManifest).version;
+    // The pack package owns the shipped version, which must match the source
+    // manifest (R2.2).
+    const appVersion = readJson(packManifest).version;
 
     if (!isDirectory(packDir)) {
       problems.push(`${relative(root, packDir)}: declared packable but has no pack directory`);
@@ -358,7 +355,7 @@ function main(argv) {
 
 Checks every app whose package.json declares "suite": { "pack": true }.
 The convention is docs/spec/repo-structure.md R2.2; the authoring reference
-is docs/reference/pack-authoring.md.
+is docs/build-a-pack/authoring.md.
 `);
     return 0;
   }

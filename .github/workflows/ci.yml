@@ -167,21 +167,6 @@ jobs:
       - name: Install
         if: matrix.repo != 'none'
         run: pnpm install --frozen-lockfile
-      - name: Resolve the Playwright version
-        if: matrix.repo == 'canvas'
-        id: playwright
-        run: |
-          version="$(node -e 'console.log(require("./legacy/canvas/e2e/node_modules/@playwright/test/package.json").version)')"
-          echo "version=${version}" >> "$GITHUB_OUTPUT"
-      - name: Playwright browser cache
-        if: matrix.repo == 'canvas'
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
-      - name: Playwright browser (Canvas stories)
-        if: matrix.repo == 'canvas'
-        run: pnpm --filter @suite/canvas exec playwright install --with-deps chromium
       - name: Resolve the Playwright version (UI)
         if: matrix.repo == 'ui'
         id: playwright-ui
@@ -245,7 +230,6 @@ jobs:
       - name: Electron system libraries and Xvfb
         run: |
           sudo apt-get update && sudo apt-get install -y xvfb
-          pnpm --dir legacy/budget exec playwright install-deps chromium
       - name: Proof of Changes (${{ matrix.repo }})
         run: node scripts/proof-of-changes.mjs --only "${{ matrix.repo }}"
       - name: Write Proof of Changes summary
@@ -279,18 +263,6 @@ jobs:
           cache: pnpm
       - name: Install
         run: pnpm install --frozen-lockfile
-      - name: Resolve the Playwright version
-        id: playwright
-        run: |
-          version="$(node -e 'console.log(require("./legacy/canvas/e2e/node_modules/@playwright/test/package.json").version)')"
-          echo "version=${version}" >> "$GITHUB_OUTPUT"
-      - name: Playwright browser cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
-      - name: Playwright browser (Canvas stories)
-        run: pnpm --filter @suite/canvas exec playwright install --with-deps chromium
       - name: Fresh gate
         run: node scripts/gate.mjs --fresh --no-e2e
 

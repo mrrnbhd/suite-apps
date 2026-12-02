@@ -2,13 +2,15 @@
 
 # Suite
 
-Suite is a home for mini-apps. **Suite Desk** runs them on your computer; **Suite Go** runs them on
-your phone. Canvas for boards, Planner for days, Budget for money, Help for the handbook: small apps
-that share one place, and every document they open is a file you own. Share a board or a plan with
-the people you choose, and it stays your file. There is no account, no ads, no telemetry and no
-server this project operates: copy a document, back it up, open it offline.
+Suite is a local-first superapp. **Suite Desk** is the host on your computer; **Suite Go** is the host
+on your phone. Canvas for boards, Planner for days, Budget for money, Help for the handbook: signed
+packs that share one place, and every document they open is a file you own. Share a board or a plan
+with the people you choose, and it stays your file. There is no account, no ads, no telemetry and no
+server this project operates: copy a document, back it up, open it offline. Read
+[`PRODUCT.md`](PRODUCT.md) for the product definition and [`DESIGN.md`](DESIGN.md) for the design
+contract.
 
-<!-- The canonical brand asset is the Suite Desk app icon, promoted in #411. -->
+<!-- The brand asset is the Suite Desk app icon, promoted in #411. -->
 
 > **Alpha.** Suite Desk is alpha and Suite Go is v0. Linux x86_64 and Android arm64 are the only
 > published targets. Keep documents somewhere you back up.
@@ -25,7 +27,7 @@ flatpak install --user suite run.suite.desk
 
 Suite Go is not a Flatpak: download `suite-go.apk` from the stable release page and
 `adb install -r -t suite-go.apk`. The Flatpak remote is the update path (`flatpak update --user`);
-[Channels](docs/explanation/channels.md) says what each channel promises.
+[Channels](docs/operate/channels.md) says what each channel promises.
 
 The tables below are generated from the channel model. They name the install command and the page
 shape, not a version or a live pre-release tag: `package.json` owns the version (D6.4) and pruning
@@ -55,16 +57,17 @@ installed. Suite Go is not a Flatpak: download the channel page's APK and `adb i
 rolling [`suite-<date>` release](https://github.com/mrrnbhd/suite-apps/releases/latest) is the
 GitHub mirror; the signed remote is the update path.
 
-## Mini-apps
+## Apps and packs
 
-A mini-app is a small signed app for one job. Suite checks who made it and that every file is the
-one they signed before it runs, gives it its own space, and lets it do only what it asks for. A
-mini-app draws its own screen; Suite carries your files without reading them.
+A pack is a small signed app for one job. The host checks who made it and that every file is the one
+they signed before it runs, gives it its own space, and lets it do only what it asks for. A pack draws
+its own content; the host owns the window chrome and carries your files without reading them. Canvas,
+Planner, Budget and Help are the four packs today.
 
 Behind that promise are [the superapp specification](docs/spec/superapp.md) and its
 [ledger](docs/spec/ledger.md), which says what the code already does. [The mini-app
-model](docs/explanation/mini-app-model.md) explains what is borrowed from WeChat and the W3C MiniApp
-work, and where Suite differs. Developers still call the package a pack; the contract is the same.
+model](docs/host/mini-app-model.md) explains what is borrowed from WeChat and the W3C MiniApp
+work, and where Suite differs.
 
 ## Documents
 
@@ -78,7 +81,7 @@ Desk is alpha: Home, the catalogue, install, update, remove and `suite://` links
 still being built. Go is v0: Scratch proves capture and the document handoff, Canvas is a
 placeholder, and an installed mini-app appears on home.
 
-[Status](docs/reference/status.md) has every subsystem, including the parts that are not built.
+[Status](docs/operate/status.md) has every subsystem, including the parts that are not built.
 
 ## Build
 
@@ -88,28 +91,27 @@ Node and pnpm are pinned in `package.json`; `mise exec --` resolves both.
 mise exec -- pnpm install
 mise exec -- node scripts/gate.mjs               # every row, in dependency order
 mise exec -- node scripts/gate.mjs --only desk
-mise exec -- node scripts/gate.mjs --fresh       # prove the commit, not the tree
+mise exec -- node scripts/gate.mjs --fresh       # prove the commit, not the working tree
 ```
 
-A pull request runs the rows its diff can break; `main` runs the full fresh gate, and the merge queue
-adds the e2e suite. Read [Commands](docs/reference/commands.md) before running a heavy check.
+A pull request runs the rows its diff can break; `main` runs the prelude, the merge queue proves the
+exact SHA, and the nightly keeps the full gate. Read [Commands](docs/operate/commands.md) before
+running a heavy check.
 
 ## Documentation
 
-The documentation app is the reader: `mise exec -- pnpm docs:dev` opens the explorer over the file
-tree, one narrative per module, and ordered tours through the code. Reference facts are derived; module
-notes and tours carry the prose. The check path is headless (`docs:check`, `docs:index:check`,
-`docs:build`).
+`mise exec -- pnpm docs:dev` starts Suite Help's pack dev server, the offline reader. It shows the
+file tree, one narrative per module, and guided tours through the code. The check path is headless:
+`docs:check`, `docs:index:check` and `docs:build`.
 
-The pages in [docs](docs/README.md) are the source: decisions, architecture, commands and each app's
-own docs. One fact has one home; a page links the owner rather than restating it.
+Start at [docs/README.md](docs/README.md). The old per-app docs are being retired; each remaining
+frozen app's `README.md` and `AGENTS.md` remain its code entry point.
 
 ## Contributing
 
 Read `AGENTS.md` at the root and the owning app's `AGENTS.md` before editing. Shared packages are
 `workspace:*`; a change that needs a sibling app edited is a coordination, not a side effect.
-[CONTRIBUTING.md](CONTRIBUTING.md) is the entry point; [Contribute a change](docs/how-to/contribute.md)
-has the branch, commit, docs and verification rules.
+Start with [CONTRIBUTING.md](CONTRIBUTING.md) for the branch, commit and verification rules.
 
 Report a vulnerability privately through [SECURITY.md](SECURITY.md). Accessibility has its own
 [statement](ACCESSIBILITY.md) and a report path.

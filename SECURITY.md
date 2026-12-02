@@ -4,7 +4,7 @@
 
 Suite is pre-1.0: Suite Desk is alpha and Suite Go is v0. There is no long-term support window; the
 newest published build of a maintained surface, and the branch it was cut from, is what gets fixes.
-An older build is expected to be replaced, not patched; a frozen app keeps the artifact it last
+An older build is expected to be replaced, not patched; a retired app keeps the artifact it last
 published.
 
 A pack is signed data, and the host treats it as untrusted even after verification. The host checks
@@ -50,11 +50,9 @@ This page owns the reporting channel and the supported state. The threat models 
 | --- | --- |
 | Desktop host: pack isolation, files, network, install | [hosts/desk/SECURITY.md](hosts/desk/SECURITY.md) |
 | Relay: ciphertext, membership, transport, accepted risk | [services/relay/SECURITY.md](services/relay/SECURITY.md) |
-| Canvas: file access model, known and accepted | [legacy/canvas/SECURITY.md](legacy/canvas/SECURITY.md) |
 
-Go, Planner and Budget keep their app-specific facts in [hosts/go/SECURITY.md](hosts/go/SECURITY.md),
-[legacy/planner/SECURITY.md](legacy/planner/SECURITY.md) and
-[legacy/budget/SECURITY.md](legacy/budget/SECURITY.md).
+Go keeps its app-specific facts in [hosts/go/SECURITY.md](hosts/go/SECURITY.md). Canvas, Budget,
+Help and Planner ship as packs, so the [desktop host](hosts/desk/SECURITY.md) owns their boundary.
 
 ## Out of scope
 

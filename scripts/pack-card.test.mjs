@@ -46,10 +46,10 @@ function ratio(left, right) {
 }
 
 const OFFICIAL_ICONS = {
-  canvas: join(repo, "legacy", "canvas", "desktop", "build", "icon.svg"),
-  planner: join(repo, "legacy", "planner", "resources", "icon.svg"),
-  budget: join(repo, "legacy", "budget", "resources", "icon.svg"),
-  help: join(repo, "legacy", "help", "resources", "icon.svg"),
+  canvas: join(repo, "packs", "canvas", "assets", "icon.svg"),
+  planner: join(repo, "packs", "planner", "assets", "icon.svg"),
+  budget: join(repo, "packs", "budget", "assets", "icon.svg"),
+  help: join(repo, "packs", "help", "assets", "icon.svg"),
 };
 
 function workspace() {

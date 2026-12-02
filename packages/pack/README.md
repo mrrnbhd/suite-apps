@@ -164,7 +164,7 @@ the signed index: a host derives its URL from the verified entry's archive URL
 the tile without the archive. `parsePackCard`, `cardUrlForArchiveUrl`, `cardFileNameFor` and the
 `PACK_CARD_FORMAT` / `PACK_CARD_VERSION` constants are the pure contract this package exports for
 the phone and the release build. The format itself is owned by
-[Packaging channels](../../docs/reference/packaging-channels.md#packs-and-cards).
+[Packaging channels](../../docs/operate/channels.md#packs-and-cards).
 
 ## What this package owns
 

@@ -38,7 +38,7 @@ workflow_dispatch / workflow_call
 ```
 
 `mise exec -- node scripts/release-suite.mjs` without `--publish` prints the steps and changes
-nothing. Read `docs/how-to/package-and-release.md` for the individual commands.
+nothing. Read `docs/operate/release.md` for the individual commands.
 
 ## Invariants
 

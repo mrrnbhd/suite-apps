@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   branchFor,
-  channelRecord,
   desktopEntry,
   displayName,
   flatpakId,
@@ -22,7 +21,6 @@ describe("Suite Desk channel identity", () => {
       assert.equal(displayName("Suite Desk", channel), `Suite Desk (${channel})`);
     }
     assert.equal(displayName("Suite Desk", "stable"), "Suite Desk");
-    assert.equal(channelRecord({ app: "desk", channel: "nightly" }).stableId, "run.suite.desk");
   });
 
   it("names the desktop entry, icon and startup class after the pre-release id", () => {

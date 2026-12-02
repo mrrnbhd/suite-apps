@@ -21,13 +21,13 @@ const docsIndex = {
   pages: [
     { path: "docs/README.md", slug: "", audience: "developer" },
     {
-      path: "docs/reference/pack-authoring.md",
-      slug: "reference/pack-authoring",
+      path: "docs/build-a-pack/authoring.md",
+      slug: "build-a-pack/authoring",
       audience: "developer",
     },
     {
-      path: "docs/tutorials/01-install.md",
-      slug: "tutorials/01-install",
+      path: "docs/start/install.md",
+      slug: "start/install",
       audience: "user",
     },
   ],
@@ -89,16 +89,16 @@ describe("Help's bundled handbook", () => {
   it("keeps both sections over one generated tree", () => {
     expect(sources.developer.getPageTree().children.length).toBeGreaterThan(0);
 
-    const developer = sources.developer.getPage(["reference", "pack-authoring"]);
+    const developer = sources.developer.getPage(["build-a-pack", "authoring"]);
     expect(developer?.data.title).toBe("Pack authoring");
     expect(developer?.data.body).toBeTruthy();
 
-    const user = sources.user.getPage(["tutorials", "01-install"]);
-    expect(user?.data.title).toBe("1. Install the desktop apps");
+    const user = sources.user.getPage(["start", "install"]);
+    expect(user?.data.title).toBe("Install, update and remove apps");
   });
 
   it("renders a developer page with the way back to the handbook", async () => {
-    renderAt("#/developer/reference/pack-authoring");
+    renderAt("#/developer/build-a-pack/authoring");
 
     expect(await screen.findByRole("heading", { name: "Pack authoring", level: 1 })).toBeTruthy();
     // The reader's own navigator is present, so this is the reader and not the explorer's pane.
@@ -117,9 +117,9 @@ describe("Help's bundled handbook", () => {
   });
 
   it("takes an old handbook link to the section the page now belongs to", async () => {
-    renderAt("#/handbook/reference/pack-authoring");
+    renderAt("#/handbook/build-a-pack/authoring");
 
-    await waitFor(() => expect(window.location.hash).toBe("#/developer/reference/pack-authoring"));
+    await waitFor(() => expect(window.location.hash).toBe("#/developer/build-a-pack/authoring"));
     expect(await screen.findByRole("heading", { name: "Pack authoring", level: 1 })).toBeTruthy();
   });
 });
@@ -127,7 +127,7 @@ describe("Help's bundled handbook", () => {
 describe("the handbook's navigator across widths", () => {
   it("gives a tablet the shared drawer and closes it when a page is chosen", async () => {
     stubViewport(834);
-    renderAt("#/developer/reference/pack-authoring");
+    renderAt("#/developer/build-a-pack/authoring");
 
     expect(await screen.findByRole("heading", { name: "Pack authoring", level: 1 })).toBeTruthy();
     expect(screen.queryByRole("navigation", { name: "Handbook contents" })).toBeNull();
@@ -146,7 +146,7 @@ describe("the handbook's navigator across widths", () => {
 
   it("keeps Help's own drawer at phone width", async () => {
     stubViewport(390);
-    renderAt("#/developer/reference/pack-authoring");
+    renderAt("#/developer/build-a-pack/authoring");
 
     expect(await screen.findByRole("heading", { name: "Pack authoring", level: 1 })).toBeTruthy();
     expect(screen.queryByRole("navigation", { name: "Handbook contents" })).toBeNull();

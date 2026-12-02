@@ -10,8 +10,9 @@ This tour follows one transaction through an envelope budget. The record is
 validated, its amount is parsed into integer minor units, matching rules fill
 the fields a person would otherwise type, the assignment and activity are folded
 into an envelope, and every report is rebuilt from the same ledger. The core
-package owns the record shapes, money, rules and projections; main owns the open
-document and its file; the renderer owns the forms and the view state. Nothing
+package owns the record shapes, money, rules and projections; the prelude and the
+host own the open document and its file; the renderer owns the forms and the view
+state. Nothing
 on the path opens a network connection, and there is no bank sync to opt into.
 
 ## packs/budget/packages/core/src/schema.ts#transactionSchema
@@ -103,12 +104,13 @@ selected tab are React state; dashboard widgets are document records, but the
 values inside them are computed on render. The page caption states the rule:
 nothing is stored twice. The Budget renderer module covers the view.
 
-## legacy/budget/src/main/budgetStore.ts#BudgetStore
+## packs/budget/pack/src/bridge.ts#createBudgetPack
 
-Main applies the renderer's delta, then debounces the write: back up the current
-file, then replace it atomically. The flush chain survives a failure, `saveError`
-reaches the renderer, and the renderer never writes the file. The Budget main
-module covers the store.
+The bridge applies the renderer's delta and flushes through the host's document
+runtime, which debounces the write, backs up the document and replaces it
+atomically. The flush chain survives a failure, `saveError` reaches the renderer,
+and the renderer never writes the file. The [pack README](../../packs/budget/pack/README.md)
+covers the host boundary.
 
 ## packs/budget/packages/core/src/file/budgetFile.ts#decodeBudgetFile
 

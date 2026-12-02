@@ -4,6 +4,7 @@
  * `source(none)` stops automatic detection from reading the README, whose migration note
  * contains a class-shaped example that Tailwind would otherwise try to compile.
  */
+@layer theme, base, components, legacy, utilities;
 @import "tailwindcss" source(none);
 @source "../src";
 @source "./";

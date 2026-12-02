@@ -4,12 +4,12 @@
     {
       "id": "packs/planner/pack/src/renderer",
       "title": "Planner renderer",
-      "parentId": "legacy/planner"
+      "parentId": "packs/planner"
     },
     {
       "id": "packs/budget/pack/src/renderer",
       "title": "Budget renderer",
-      "parentId": "legacy/budget"
+      "parentId": "packs/budget"
     }
   ],
   "assign": {

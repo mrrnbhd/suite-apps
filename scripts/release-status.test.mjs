@@ -43,7 +43,6 @@ import {
   installCommand,
   isChannelTag,
   isDate,
-  isLegacyFrozen,
   isRevision,
   LOGO_PATH,
   LOGO_URL,
@@ -101,16 +100,7 @@ const goEntry = {
 };
 
 /** Every app in the shape collectReleases() builds; only desk and go render. */
-const entries = [
-  deskEntry,
-  {
-    app: APPS.find((app) => app.id === "canvas"),
-    version: "0.1.11",
-    date: "2026-11-20",
-    section: "### Fixed\n\n- **A package.** It packaged.",
-  },
-  goEntry,
-];
+const entries = [deskEntry, goEntry];
 
 describe("tags and dates", () => {
   it("retires per-app tags: no app carries a tag prefix", () => {
@@ -788,44 +778,17 @@ describe("channels and maturity", () => {
     ]);
   });
 
-  it("freezes the legacy apps", () => {
+  it("retires every legacy shell from the release table", () => {
     for (const id of ["canvas", "planner", "budget", "help"]) {
-      const app = APPS.find((row) => row.id === id);
-      assert.equal(isLegacyFrozen(app), true);
-      assert.equal(channelLabel(app), "frozen");
+      assert.equal(APPS.find((row) => row.id === id), undefined);
     }
-  });
-
-  it("reads each frozen row's version and changelog from the same tree", () => {
-    // Budget's pack manifest restates the app version; `pack-shape` owns that
-    // check. The release table must keep one owner, so the pair cannot split.
-    const budget = APPS.find((row) => row.id === "budget");
-    assert.equal(budget.packageJson, "legacy/budget/package.json");
-    assert.equal(budget.changelog, "legacy/budget/CHANGELOG.md");
-
-    for (const app of APPS.filter((row) => row.frozen === true)) {
-      const tree = app.packageJson.split("/").slice(0, 2).join("/");
-      assert.ok(
-        app.changelog.startsWith(`${tree}/`),
-        `${app.id}: ${app.packageJson} and ${app.changelog} are in different trees`,
-      );
-    }
-  });
-
-  it("sends Budget to the catalogue instead of a Flatpak lane", () => {
-    const budget = APPS.find((row) => row.id === "budget");
-    assert.equal(budget.kind, "pack");
-    assert.equal(budget.flatpakId, null);
-    assert.equal(installCommand(budget), null);
-    assert.match(installCell(budget), /Desk catalogue/u);
-    assert.doesNotMatch(installCell(budget), /flatpak install/u);
   });
 
   it("retires Suite Sync from the release table and still checks every row it keeps", () => {
     assert.equal(APPS.find((row) => row.id === "sync"), undefined);
     assert.ok(
-      APPS.every((row) => row.channel !== undefined || row.frozen === true),
-      "every row is a superapp or a frozen legacy app",
+      APPS.every((row) => row.channel !== undefined),
+      "every row is a superapp",
     );
   });
 
@@ -1118,7 +1081,7 @@ describe("sections and the Suite Go APK", () => {
   it("keeps the desktop rows in reading order and Go alone on mobile", () => {
     assert.deepEqual(
       APPS.filter((app) => app.section === "desktop").map((app) => app.id),
-      ["desk", "canvas", "planner", "budget", "help"],
+      ["desk"],
     );
     assert.equal(APPS[0].id, "desk");
     assert.deepEqual(

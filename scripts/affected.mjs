@@ -42,7 +42,7 @@ export function isDocPath(path) {
   const normalized = normalizePath(path);
   return (
     normalized.startsWith("docs/") ||
-    /^(?:hosts|legacy|services)\/[^/]+\/docs\//.test(normalized) ||
+    /^(?:hosts|services)\/[^/]+\/docs\//.test(normalized) ||
     DOC_SUFFIXES.some((suffix) => normalized.endsWith(suffix))
   );
 }
@@ -66,20 +66,13 @@ export function projectFor(path, projects) {
 }
 
 /**
- * The project owning a path, including pack source.
+ * The project owning a path.
  *
- * A pack is its own workspace project, but its gate row is still the legacy
- * shell that runs it. Mapping `packs/<app>` to the shell keeps one row: a pack
- * edit selects that row, and the row runs the shell and then the pack.
+ * A pack is its own workspace project and therefore its own gate row: the
+ * retired shells no longer own the pack source.
  */
 export function projectForPath(path, projects) {
-  const normalized = normalizePath(path);
-  const pack = /^packs\/([^/]+)\//.exec(normalized);
-  if (pack !== null) {
-    const owner = projects.find((project) => project.dir === `legacy/${pack[1]}`);
-    if (owner !== undefined) return owner;
-  }
-  return projectFor(normalized, projects);
+  return projectFor(normalizePath(path), projects);
 }
 
 /**

@@ -44,21 +44,6 @@ jobs:
       - name: Trunk prelude
         if: github.event_name == 'push'
         run: node scripts/gate.mjs --prelude
-      - name: Resolve the Playwright version
-        if: github.event_name == 'workflow_dispatch'
-        id: playwright
-        run: |
-          version="$(node -e 'console.log(require("./legacy/canvas/e2e/node_modules/@playwright/test/package.json").version)')"
-          echo "version=${version}" >> "$GITHUB_OUTPUT"
-      - name: Playwright browser cache
-        if: github.event_name == 'workflow_dispatch'
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
-      - name: Playwright browser (Canvas stories)
-        if: github.event_name == 'workflow_dispatch'
-        run: pnpm --filter @suite/canvas exec playwright install --with-deps chromium
       - name: Fresh gate
         if: github.event_name == 'workflow_dispatch'
         run: node scripts/gate.mjs --fresh --no-e2e

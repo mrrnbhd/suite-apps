@@ -1,7 +1,9 @@
 # packages/ui
 
-The shared component base. Read the repository `AGENTS.md`, [`README.md`](README.md), and the
+The shared component base. Read the repository `AGENTS.md`, [`README.md`](README.md), the root
+[`DESIGN.md`](../../DESIGN.md), and the
 [`storybook-workbench` skill](../../.agents/skills/storybook-workbench/SKILL.md) before changing it.
+`DESIGN.md` is the contract; this package implements it.
 
 ## Rules for this package
 
@@ -15,6 +17,10 @@ The shared component base. Read the repository `AGENTS.md`, [`README.md`](README
   Packs import `@suite/ui`; host-only code belongs behind the `@suite/ui/chrome` subpath.
 - **Status is part of the API.** Tag a story `status:experimental`, `status:ready` or
   `status:deprecated`. A deprecation names its replacement. A pattern is tagged `layer:pattern`.
+- **The title root is the layer.** `Components/<Name>` is `layer:primitive`, `Workbench/…` is
+  `layer:workbench` or `layer:pattern`, `Chrome/<Name>` is `layer:host`, and `Packs/<pack>/…` is
+  `layer:surface` with a matching `pack:<pack>` tag. The indexer fails when an explicit layer
+  disagrees with the root.
 - **No app knowledge.** A primitive takes nodes, data and callbacks. It does not read a store, a
   route, a document or a host service.
 - **Use the Storybook MCP before guessing props.** Query `docs-list` / `docs-show`, and run

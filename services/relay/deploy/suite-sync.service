@@ -1,6 +1,6 @@
 [Unit]
 Description=Suite sync relay (a blind mailbox for encrypted frames)
-Documentation=https://github.com/mr-rogers-neighborhood/suite-sync/blob/main/docs/how-to/relay.md
+Documentation=https://github.com/mrrnbhd/suite-apps/blob/main/docs/operate/relay.md
 After=network-online.target
 Wants=network-online.target
 

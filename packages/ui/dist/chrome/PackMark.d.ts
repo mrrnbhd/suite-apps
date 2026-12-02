@@ -2,11 +2,11 @@ import type { ReactNode } from "react";
 /**
  * The first-party app marks, drawn from the artwork each app already ships.
  *
- * The four files under `legacy/*` are the official artwork. Their shapes are
- * copied here rather than loaded as an image because an `<img>` is a separate
- * document: it cannot inherit `currentColor`, and a white glyph on a light page
- * is nothing. Drawing the path in the shared tile means one file's shape works
- * in every preset and both modes.
+ * The four files under each pack's `assets/icon.svg` are the official artwork.
+ * Their shapes are copied here rather than loaded as an image because an
+ * `<img>` is a separate document: it cannot inherit `currentColor`, and a white
+ * glyph on a light page is nothing. Drawing the path in the shared tile means
+ * one file's shape works in every preset and both modes.
  *
  * Help paints an opaque square of its own. The square is the tile, so the mark
  * uses Help's headset on the same themed tile as the other three instead of

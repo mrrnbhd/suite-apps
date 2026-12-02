@@ -56,7 +56,7 @@ const source: CommandSurfaceSource = {
 };
 
 const meta = {
-  title: "Workbench/CommandSurface",
+  title: "Chrome/CommandSurface",
   component: CommandSurface,
   tags: ["pack:suite", "layer:host", "status:experimental"],
   args: { open: true, activePackId: null, source, onClose: () => {} },

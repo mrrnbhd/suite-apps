@@ -50,11 +50,12 @@ origin and session partition; a Screen tab is host chrome and creates no view.
 A `suite://` link is untrusted input. This parser names an installed pack or
 refuses with one sentence; a link can never install or update anything.
 
-## legacy/canvas/desktop/src/main/index.ts
+## packs/canvas/pack/src/bridge.ts#createCanvasPack
 
-The receiving side begins at a sandboxed window: context isolation, sandbox on,
-no Node integration, and no navigation away from the app's own origin. The
-window also flushes a pending save before it closes.
+The receiving side begins with the pack bridge: it installs the same desktop
+signal the renderer already boots from, over the host's document and file
+services. A pack never receives a path, so the host keeps the file consent and
+the pack only asks to open, save or reveal.
 
 ## packs/canvas/src/App.tsx#App
 

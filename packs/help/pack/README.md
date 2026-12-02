@@ -2,23 +2,22 @@
 
 Help's renderer, handbook and generated code index built as a signed desktop pack. The layout is
 the convention in [docs/spec/repo-structure.md R2.2](../../../docs/spec/repo-structure.md#2-packs),
-and the authoring steps live in [the pack authoring reference](../../../docs/reference/pack-authoring.md).
+and the authoring steps live in [the pack authoring reference](../../../docs/build-a-pack/authoring.md).
 
-- `manifest.json` is the source manifest; its version tracks `legacy/help/package.json`. Its
+- `manifest.json` is the source manifest; its version tracks `packs/help/package.json`. Its
   `capabilities` list is empty **by decision**: Help reads only the index and pages inside its own
   archive, writes no document, opens no file and opens no socket. The host grants it nothing beyond
   loading the bundle, and the entry's own CSP seals the network as well.
-- `src/renderer/` is the shared renderer: the explorer, the handbook reader and the desktop entry.
-  The desktop shell in `legacy/help` compiles the same files, so there is one copy. It consumes
-  `@suite/ui` for the shared shells; `styles.css` scans that package's `dist/`, and both Vite
-  configs name one React copy because the package is linked by workspace path.
+- `src/renderer/` is the renderer: the explorer, the handbook reader and the app's routes. It is the
+  only copy now that the Electron shell is retired. It consumes `@suite/ui` for the shared shells;
+  `styles.css` scans that package's `dist/`, and the Vite config names one React copy because the
+  package is linked by workspace path.
 - `src/main.tsx` is the pack entry. It mounts the shared `App` under `HashRouter`, because a host
-  serves one entry file and answers only files that exist; the desktop entry beside the renderer
-  keeps `BrowserRouter` and its SPA fallback.
+  serves one entry file and answers only files that exist.
 - `src/source.ts` is the handbook loader for this root. It differs from the shared loader in one
   string: `defineDocs.dir` is resolved against the Vite root, and this build's root is `pack/`.
 - `../scripts/` generates the explorer index and mirrors `docs/` into `packs/help/.generated/docs`.
-  The desktop shell runs the same scripts through its own `index` and `sync` commands.
+  The same scripts also report coverage, scaffold a note and clean the generated output.
 - `vite.config.ts` builds the renderer, the compiled MDX pages and the copied `public/data` index
   into `packs/help/.dev/pack`, outside this source tree.
 - From the repository root, `pnpm help:pack` regenerates the index and handbook, builds and signs the
@@ -52,8 +51,7 @@ from `@suite/ui`; neither surface keeps a media query of its own.
 The explorer's data and loading logic stay in `src/renderer/explorer/`; the shells take nodes and
 own no selection, route or domain type. `AppShell` gained one small extension for this: its
 desktop column reads `--shell-nav-width` (default `14rem`), so the explorer's existing resizable
-rail keeps working without forking the frame. The desktop shell compiles the same renderer; its
-`electron.vite.config.ts` is untouched.
+rail keeps working without forking the frame.
 
 Both surfaces now draw on that frame. The handbook used to keep a fixed 56px header band, its own
 `w-72` sticky aside, a hand-rolled overlay and a `toc` column with its own `md:`/`xl:` rules; it
@@ -80,8 +78,7 @@ host call, so Suite Go installs and opens it with nothing to grant or refuse.
   header do not overlap.
 - Resize a desktop window across 768px and confirm the rail/drawer swap keeps the selected node
   and its scroll position.
-- Confirm the desktop Help window still builds and reads the same pages after the `@suite/ui`
-  adoption.
+- Confirm the installed pack opens the same pages after the `@suite/ui` adoption.
 
 ## The bundled corpus
 

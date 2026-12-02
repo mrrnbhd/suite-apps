@@ -24,14 +24,10 @@ function workspace({ pack = true, manifest = {}, packageJson = {} } = {}) {
   roots.push(root);
 
   write(
-    join(root, "legacy", "budget", "package.json"),
-    json({ name: "@suite/budget", version: "0.4.1" }),
-  );
-  write(
     join(root, "packs", "budget", "package.json"),
     json({
       name: "@suite/budget-pack",
-      version: "0.0.0",
+      version: "0.4.1",
       ...(pack ? { suite: { pack: true } } : {}),
       ...packageJson,
     }),
@@ -97,6 +93,14 @@ describe("the pack shape check", () => {
         problem.includes('version "0.1.0" does not match the app version "0.4.1"'),
       ),
     );
+  });
+
+  it("reads the version from the pack package", () => {
+    const { root } = workspace();
+
+    const result = check(root);
+    assert.deepEqual(result.problems, []);
+    assert.equal(result.ok, true);
   });
 
   it("refuses a hand-written file list or signature in the source manifest", () => {
@@ -201,7 +205,7 @@ describe("the pack shape check", () => {
     assert.equal(result.ok, true);
   });
 
-  it("reports an undeclared legacy pack instead of enforcing it", () => {
+  it("reports an undeclared pack instead of enforcing it", () => {
     const { root } = workspace({ pack: false });
 
     const result = check(root);

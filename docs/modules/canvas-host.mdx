@@ -11,9 +11,9 @@ publishes, the methods this build calls, and the three pure functions that read
 them. `StaleShell.tsx` is the page for a window whose preload is older than the
 renderer.
 
-It deliberately does not own the channels or their handlers. The names live in
-`legacy/canvas/desktop/src/shared/ipc.ts`, the handlers in the desktop main
-process, and the preload is the side that spells them out. This module also does
+It deliberately does not own the channels or their handlers. The pack bridge in
+`packs/canvas/pack/src/bridge.ts` implements the methods the host offers, and
+this module is the side that spells out what the renderer expects. This module also does
 not choose the session or the persistence adapter; it only reports the host, and
 the entry point acts on that answer. The bridge is a host signal rather than a
 build flag because a flag says what was compiled, while the page needs to know

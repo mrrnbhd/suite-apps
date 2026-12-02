@@ -77,10 +77,7 @@ describe("site release links", () => {
 
   it("fails a docs index with no release-list link", () => {
     const pages = sourcePages();
-    pages.docsIndex = pages.docsIndex.replace(
-      "| The newest release pages | [GitHub Releases](https://github.com/mrrnbhd/suite-apps/releases/latest) |\n",
-      "",
-    );
+    pages.docsIndex = pages.docsIndex.replace(/^.*RELEASES\.md.*$/mu, "");
     const problems = siteProblems({ releases, pages });
     assert.ok(
       problems.some((problem) => /docs\/README\.md: no link to the release list/u.test(problem)),

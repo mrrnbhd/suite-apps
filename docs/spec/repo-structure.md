@@ -12,13 +12,12 @@ the pipeline is [ci.md](ci.md); the delivery contract is [delivery.md](delivery.
 **R1.1** One pnpm workspace. The root lockfile is the only lockfile. Shared packages are
 `workspace:*`; no git-tag pins, no `link:` paths, no second package manager.
 
-**R1.2** One tree with four roots. `hosts/<host>` is a host and owns its shell, tests and docs.
-`packs/<app>` is a pack workspace package (`@suite/<app>-pack`) whose `pack/` holds the source.
-`legacy/<app>` is a frozen app: its Electron shell, renderer, private packages, tests and docs.
-`services/relay` is the relay. A shared package lives under root `packages/` only when two or more
-apps consume it; an app's private packages stay under `hosts/<host>/packages/`,
-`packs/<app>/packages/` or `legacy/<app>/packages/`. Cross-app documentation is `docs/` and the Flatpak manifests are
-`packaging/`.
+**R1.2** One tree with three roots. `hosts/<host>` is a host and owns its shell, tests and docs.
+`packs/<app>` is a pack workspace package (`@suite/<app>-pack`) whose `pack/` holds the source; the
+renderer and private packages live beside it. `services/relay` is the relay. A shared package lives
+under root `packages/` only when two or more apps consume it; an app's private packages stay under
+`hosts/<host>/packages/` or `packs/<app>/packages/`. Cross-app documentation is `docs/` and the
+Flatpak manifests are `packaging/`. Every frozen shell has retired.
 
 **R1.3** The desktop host is `hosts/desk` (`@suite/desk`), and it is the way in: it reads a verified
 index, installs packs and opens them. It is the only desktop install path. The legacy Start hub was
@@ -26,8 +25,9 @@ retired in [#314](https://github.com/mrrnbhd/suite-apps/issues/314); its catalog
 here, and a frozen Flatpak keeps its documented `flatpak install` line. Go is the mobile host. The
 relay is `services/relay`, with its app and server packages beside it.
 
-**R1.4** Flatpak manifests live in `packaging/flatpak/`. The spec lives in `docs/spec/`. An app's
-own docs stay beside its code: `hosts/<host>/docs/`, `legacy/<app>/docs/` or `services/relay/docs/`.
+**R1.4** Flatpak manifests live in `packaging/flatpak/`. The spec lives in `docs/spec/`. Cross-app
+docs live in `docs/` in six sections. A retired app keeps its last published artifact and changelog;
+its developer docs move into the pack or `docs/`.
 
 ## 2. Packs
 
@@ -41,7 +41,7 @@ declares `"suite": { "pack": true }`, owns the pack's build toolchain, and its `
 holds the source. `pack/` MUST contain `manifest.json` (the source manifest, whose `version` equals
 the app version), `src/` with the pack entry and its prelude, one `vite.config.ts` build config, at
 least one `*.test.*` run by the package's `test` script, and a `README.md` that links
-[the pack authoring reference](../reference/pack-authoring.md). The source-only rules apply to
+[the pack authoring reference](../build-a-pack/authoring.md). The source-only rules apply to
 `pack/`: no `node_modules/`, `dist/` or other generated directory may live under it, and the build
 writes its artifact to a generated output directory outside it. The package's installed tree is
 `packs/<app>/node_modules/`, which pnpm creates and git ignores. Extra files are permitted.
@@ -58,14 +58,12 @@ not a silent skip. [manifest.schema.json](manifest.schema.json) is the field lis
 capability vocabulary; a checker reads it rather than repeating it.
 
 **R2.5** All four apps are pack-owned, and their last Flatpak artifacts stay published. Canvas,
-Planner and Help stay frozen at the artifact they shipped; Budget ships as `packs/budget` with its
-Flatpak lane retired and its last artifact still published. The pack owns the renderer, the document
-layer and the docs generator; `legacy/<app>` keeps the frozen Electron shell, the last artifact's
-build and its own docs until the pack passes the [shipping bar](../reference/decisions.md#shipping-packs)
-and the [retirement checklist](../reference/decisions.md#retiring-a-frozen-shell) moves what remains
-into the pack. A frozen app is not deleted for agreeing with the bar: its last artifact stays
-installable, and the shell may retire only after the checklist runs. The order is Budget, Help,
-Planner, Canvas.
+Planner, Budget and Help ship as `packs/canvas`, `packs/planner`, `packs/budget` and `packs/help` with
+their shells and Flatpak lanes retired and their last artifacts still published. The pack owns the
+renderer, the document layer and the docs generator; there is no remaining shell. A retired app is not
+deleted for agreeing with the bar: its last artifact stays installable, and the shell retires only
+after the [retirement checklist](../reference/decisions.md#retiring-a-frozen-shell) moves what remains
+into the pack.
 
 ## 3. Ownership
 
@@ -85,7 +83,8 @@ must not import Electron, Node or DOM unless its package name and README say so.
 
 ## 4. Release identity
 
-**R4.1** The superapp is `desk` and `go`. A pack is per app. A legacy Flatpak is frozen. A channel
+**R4.1** The superapp is `desk` and `go`. A pack is per app. A retired app keeps its last Flatpak
+artifact and is not on a channel. A channel
 belongs to the superapp; a pack carries a version.
 
 **R4.2** The app's `package.json` owns the app version; the Android Gradle file owns the Android
@@ -132,8 +131,8 @@ silently stop running.
    Budget and Planner first; they already have a pack directory.
 3. **Port one legacy app.** Budget is the first witness: signed pack, documents, export/import,
    launch in a window, install/update/remove. Do not port the next app until the first passes.
-4. **Retire the old path.** When a legacy app is a pack, remove its Flatpak release lane, keep its
-   last artifact, and mark it frozen.
+4. **Retire the old path.** When an app is a pack, remove its Flatpak release lane, keep its last
+   artifact, and delete the shell once the pack is the app.
 5. **Retire the hub.** Start's Home and Screens manager moved into the host and the rest of the hub
    was removed (#314); there is one install path, the host catalogue, not two.
 

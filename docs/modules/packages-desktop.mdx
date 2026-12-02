@@ -6,8 +6,8 @@ summary: "The shared Electron policy: CSP, custom protocol, sender trust and sig
 ---
 
 `@suite/desktop` is the shared Electron policy package, not an app and not a UI.
-Canvas's shell is `@suite/canvas-desktop`; every desktop main process that needs
-the same rules imports this one. It owns the renderer policy (`desktopCsp`), the
+Suite Desk and Suite Go are the hosts that need these rules; every desktop main
+process that needs the same rules imports this one. It owns the renderer policy (`desktopCsp`), the
 custom protocol resolver that replaces `file://` (`resolveProtocolAsset`),
 sender validation for IPC (`isTrustedSender`) and the signed-feed reader and
 update-key verifier.

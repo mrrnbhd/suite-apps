@@ -24,14 +24,16 @@ const syncDesktopRelay = fileURLToPath(
   new URL("../../../packages/sync-desktop/src/relay.ts", import.meta.url),
 );
 const ui = fileURLToPath(new URL("../../../packages/ui/src/index.ts", import.meta.url));
+const repoRoot = fileURLToPath(new URL("../../..", import.meta.url));
 
 export default defineConfig({
   // The config lives with the pack, but the command runs from the app so no `node_modules`
-  // appears under `pack/`. Pin the root so `include` stays pack-only, and keep Vitest's cache with
-  // the build output.
+  // appears under `pack/`. Pin the root so each project's `include` is read from the pack
+  // directory, and keep Vitest's cache with the build output. The graph and import projects
+  // point at the pack-owned packages, so the pack gate is where their tests run.
   root: fileURLToPath(new URL(".", import.meta.url)),
   cacheDir: fileURLToPath(new URL("../.dev/vitest", import.meta.url)),
-  server: { fs: { allow: [fileURLToPath(new URL("../../..", import.meta.url))] } },
+  server: { fs: { allow: [repoRoot] } },
   plugins: [react()],
   resolve: {
     alias: [
@@ -49,9 +51,35 @@ export default defineConfig({
     dedupe: ["react", "react-dom"],
   },
   test: {
-    environment: "jsdom",
-    include: ["src/**/*.test.{ts,tsx}", "../src/**/*.test.{ts,tsx}"],
-    setupFiles: ["../src/test/setup.ts"],
     testTimeout: 30_000,
+    projects: [
+      {
+        // Canvas's document layer. The shell row used to run these; the pack owns them now.
+        extends: true,
+        test: {
+          name: "graph",
+          environment: "node",
+          include: ["../packages/graph/src/**/*.test.ts"],
+        },
+      },
+      {
+        // The Obsidian importer reads a vault into the same graph, so it runs beside it.
+        extends: true,
+        test: {
+          name: "import-obsidian",
+          environment: "node",
+          include: ["../packages/import-obsidian/src/**/*.test.ts"],
+        },
+      },
+      {
+        extends: true,
+        test: {
+          name: "pack",
+          environment: "jsdom",
+          include: ["src/**/*.test.{ts,tsx}", "../src/**/*.test.{ts,tsx}"],
+          setupFiles: ["../src/test/setup.ts"],
+        },
+      },
+    ],
   },
 });

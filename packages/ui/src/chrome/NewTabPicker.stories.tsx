@@ -43,7 +43,7 @@ const screens: NewTabScreen[] = [
 ];
 
 const meta = {
-  title: "Components/NewTabPicker",
+  title: "Chrome/NewTabPicker",
   component: NewTabPicker,
   tags: ["pack:suite", "layer:host", "status:experimental"],
   args: {

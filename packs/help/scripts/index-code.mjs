@@ -75,7 +75,6 @@ const SKIP_DIRS = new Set([
 ]);
 const ROOTS = [
   "hosts",
-  "legacy",
   "packs",
   "services",
   "packages",
@@ -184,7 +183,7 @@ async function collectPackages() {
     }
   }
 
-  for (const base of ["hosts", "legacy", "services", "packages", "packs"]) await visit(base, 0);
+  for (const base of ["hosts", "services", "packages", "packs"]) await visit(base, 0);
   return [...found.values()].sort((a, b) => b.dir.length - a.dir.length);
 }
 
@@ -199,16 +198,26 @@ function isConfigFile(file) {
  * a `packs/<app>/pack/` file back to the app package that owns it. The module
  * index and its notes still describe one app; only the directory changed.
  *
+ * The mapping stops once the shell is gone: a pack with no `legacy/<app>`
+ * package owns its own path, so a retired app's files do not fall into the
+ * config root. With no shell to fold into, the pack's `pack/` source is the
+ * package root the index presents.
+ *
  * A pack can also own workspace packages (`packs/<app>/packages/*`); those keep
  * their own path so the index presents them as the package they are.
  */
-function packOwnerPath(file) {
+function packOwnerPath(file, packages) {
   const match = /^packs\/([^/]+)\/pack\//.exec(file);
-  return match === null ? file : `legacy/${match[1]}/${file.slice(`packs/${match[1]}/`.length)}`;
+  if (match === null) return file;
+  const app = match[1];
+  if (packages.some((candidate) => candidate.dir === `legacy/${app}`)) {
+    return `legacy/${app}/${file.slice(`packs/${app}/`.length)}`;
+  }
+  return `packs/${app}/${file.slice(match[0].length)}`;
 }
 
 function configOwner(file, packages) {
-  file = packOwnerPath(file);
+  file = packOwnerPath(file, packages);
   const pkg = packages.find(
     (candidate) => file === candidate.dir || file.startsWith(`${candidate.dir}/`),
   );
@@ -233,7 +242,7 @@ function moduleFor(file, packages) {
     const owner = configOwner(file, packages);
     return { id: owner, virtual: true };
   }
-  file = packOwnerPath(file);
+  file = packOwnerPath(file, packages);
   const pkg = packages.find(
     (candidate) => file === candidate.dir || file.startsWith(`${candidate.dir}/`),
   );
@@ -904,11 +913,11 @@ async function main() {
     "packages/theme",
     "packages/ui",
     "hosts/desk",
-    "legacy/canvas/packages/graph",
-    "legacy/canvas/desktop",
-    "legacy/canvas",
-    "legacy/planner",
-    "legacy/budget",
+    "packs/canvas/packages/graph",
+    "packs/canvas",
+    "packs/planner",
+    "packs/budget",
+    "packs/help",
     "services/relay",
     "hosts/go",
   ];

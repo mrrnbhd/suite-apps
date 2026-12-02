@@ -4,11 +4,12 @@ audience: developer
 
 # Suite Help
 
-The documentation app: the code explorer and the handbook in one offline Electron window.
+The documentation app: the code explorer and the handbook in one offline pack.
 
 ## What it is
 
-Suite Help is one Vite + React renderer in an Electron shell. It has two surfaces:
+Suite Help is one Vite + React renderer, built as a signed pack and opened by Suite Desk or Suite Go.
+Its Electron shell is retired, so the pack is the app and the only build. It has two surfaces:
 
 - **Explorer.** Browser, Modules and Tours over a generated index of every file and declaration.
   The index is produced by the TypeScript compiler, the prose comes from `docs/modules/` and
@@ -17,7 +18,7 @@ Suite Help is one Vite + React renderer in an Electron shell. It has two surface
   Fumadocs headless source loader in React Router.
 
 The app owns no document, has no account and has no network client. The generated index, the
-handbook and the search index ship inside the bundle, so a person needs no checkout.
+handbook and the search index ship inside the archive, so a person needs no checkout.
 
 ## Theme and mark
 
@@ -26,9 +27,8 @@ the preset and brightness — Suite Desk's **View** menu on desktop, Suite Go's 
 and paints the resolved role variables onto the document. The Fumadocs `--color-fd-*` names point at
 those roles, and Shiki follows `data-theme-mode` instead of a fixed code theme.
 
-The window icon, `electron-builder` icon, Flatpak icons and Start's Help card all use the same headset
-on the ink tile. Start's card mark inverts with the tile in a light theme; the packaged icon is the
-same artwork.
+The pack icon and the Desk catalogue card both use the same headset on the ink tile. The card mark
+inverts with the tile in a light theme; the packaged icon is the same artwork.
 
 ## Commands
 
@@ -37,21 +37,22 @@ mise exec -- pnpm docs:index        # build packs/help/public/data
 mise exec -- pnpm docs:index:check  # validate notes, tours and generated data
 mise exec -- pnpm docs:coverage     # authored vs generated prose
 mise exec -- pnpm docs:explain <node-id>
-mise exec -- pnpm docs:dev          # Vite + Electron, foreground; not for a headless gate
-mise exec -- pnpm docs:build        # generate and build the static renderer
-mise exec -- pnpm docs:clean
+mise exec -- pnpm docs:dev          # generate and start the pack's Vite dev server
+mise exec -- pnpm docs:build        # generate and build the pack renderer
+mise exec -- pnpm docs:clean        # remove .dev, .generated and public/data
+mise exec -- pnpm help:pack         # build and sign the pack
 ```
 
-The shell's instructions are in [legacy/help/AGENTS.md](../../legacy/help/AGENTS.md) and
-[legacy/help/README.md](../../legacy/help/README.md). The renderer, the docs generator and the pack
-build live in [packs/help](../../packs/help).
+The renderer, the docs generator and the pack build live in [packs/help](../../packs/help); its
+[pack README](../../packs/help/pack/README.md) records the archive and the reproducibility check.
 
 ## Packaging
 
-Help is Flatpak-only, like every desktop app in the suite. `packaging/flatpak/run.suite.help.yml`
-packages the unpacked `electron-builder --dir` output, and `node scripts/flatpak.mjs --app help`
-builds and publishes it to the local OSTree repository. Flatpak installs, updates and removes the
-deployment, and Start lists it like the other apps.
+Help is pack-only. A signed `.suitepack` builds with `pnpm help:pack`, installs from the Desk
+catalogue or a file, and updates through the pack catalogue. The last `run.suite.help` Flatpak stays
+on the signed remote for anyone who already has it, but its local manifest and build lane are gone
+with the shell.
 
-The production renderer is served from `suite-help://app/` with SPA fallback to `index.html`. There
-is no loopback HTTP server and no `next start`.
+The renderer is served from `suite-pack://<container>.help/index.html` with hash routing: the host
+answers only files that exist, so a reload lands on the same view instead of asking for a page that
+was never written to disk. There is no loopback HTTP server and no `next start`.

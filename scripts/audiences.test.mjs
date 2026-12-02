@@ -51,7 +51,7 @@ describe("the section URL", () => {
     assert.equal(docsSlug("README.md"), "");
     assert.equal(docsSlug("reference/README.md"), "reference");
     assert.equal(docsSlug("reference/index.md"), "reference");
-    assert.equal(sectionPath("user", "how-to/keys.md"), "/handbook/how-to/keys");
+    assert.equal(sectionPath("user", "start/install.md"), "/handbook/start/install");
     assert.equal(sectionPath("developer", "spec/README.md", "#clauses"), "/developer/spec#clauses");
     assert.equal(sectionPath("developer", "README.md"), "/developer");
   });

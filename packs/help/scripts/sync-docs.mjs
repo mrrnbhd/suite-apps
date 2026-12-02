@@ -166,6 +166,7 @@ function mdxSafe(body) {
             : part
                 .replace(/<br\s*\/?>/gi, BR)
                 .replace(/<((?:https?|mailto):[^>\s]+)>/g, "[$1]($1)")
+                .replace(/\\/g, "\\\\")
                 .replace(/</g, "\\<")
                 .replace(/\{/g, "\\{")
                 .replace(/\}/g, "\\}")
@@ -177,9 +178,19 @@ function mdxSafe(body) {
 }
 
 /** Build the page: frontmatter, then Markdown with a single H1 removed. */
+function stripHtmlComments(value) {
+  let next = value;
+  let previous;
+  do {
+    previous = next;
+    next = previous.replace(/<!--[\s\S]*?-->/g, "");
+  } while (next !== previous);
+  return next.replaceAll("<!--", "").replaceAll("-->", "");
+}
+
 function convertPage(source, rel) {
   const { frontmatter, body: rawBody } = splitFrontmatter(source);
-  const body = rawBody.replaceAll(/<!--[\s\S]*?-->/g, "");
+  const body = stripHtmlComments(rawBody);
 
   const lines = body.split("\n");
   const firstContent = lines.findIndex((line) => line.trim() !== "");
@@ -342,10 +353,12 @@ await writeFile(
   "utf8",
 );
 
-const SECTION_ORDER = ["tutorials", "how-to", "reference", "explanation"];
+const SECTION_ORDER = ["start", "design", "build-a-pack", "host", "operate", "reference"];
 
 function sectionTitle(name) {
-  return name === "how-to" ? "How-to" : name.charAt(0).toUpperCase() + name.slice(1);
+  if (name === "build-a-pack") return "Build a pack";
+  if (name === "start") return "Get started";
+  return name.charAt(0).toUpperCase() + name.slice(1);
 }
 
 async function writeMeta() {

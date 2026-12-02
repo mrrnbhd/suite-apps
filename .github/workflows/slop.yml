@@ -29,7 +29,6 @@ on:
     # Code only: a docs-only push has no build to publish.
     paths:
       - "hosts/**"
-      - "legacy/**"
       - "packs/**"
       - "services/**"
       - "packages/**"

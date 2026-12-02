@@ -19,7 +19,7 @@ const localSync: HostMenuBarSync = {
 };
 
 const meta = {
-  title: "Workbench/HostMenuBar",
+  title: "Chrome/HostMenuBar",
   component: HostMenuBar,
   tags: ["pack:suite", "layer:host", "status:experimental"],
   args: {
