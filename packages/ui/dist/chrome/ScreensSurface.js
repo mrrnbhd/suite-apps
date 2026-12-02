@@ -135,7 +135,9 @@ export function WidgetTile({ widget, index, total, context, embedded = false, ro
 function RowTile({ row, context }) {
     return (
     // biome-ignore lint/a11y/useSemanticElements: the row is a Screen section, as the vanilla page drew it; a fieldset would restyle it.
-    _jsx("section", { className: `widget-row widget-${row.size}`, "data-layout": row.layout, "data-mode": row.mode, role: "group", "aria-label": `Row of ${row.items.length} widgets`, style: tileStyle(row, context.narrow), children: _jsx("div", { className: "widget-row-track", children: row.items.map((item) => (_jsx(WidgetTile, { widget: item.widget, index: 0, total: 0, context: context, embedded: true, rowWeight: item.weight }, item.widget.registryId))) }) }));
+    _jsx("section", { className: `widget-row widget-${row.size}`, "data-layout": row.layout, "data-mode": row.mode, role: "group", "aria-label": `Row of ${row.items.length} widgets`, style: tileStyle(row, context.narrow), children: _jsx("div", { className: "widget-row-track", ...(row.mode === "scroll" || context.narrow
+                ? { role: "group", tabIndex: 0, "aria-label": "Scrollable row of widgets" }
+                : {}), children: row.items.map((item) => (_jsx(WidgetTile, { widget: item.widget, index: 0, total: 0, context: context, embedded: true, rowWeight: item.weight }, item.widget.registryId))) }) }));
 }
 function HomeEmpty({ packs, actions, }) {
     const first = packs.find((pack) => pack.id === "canvas") ?? packs[0] ?? null;
