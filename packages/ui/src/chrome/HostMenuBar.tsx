@@ -130,8 +130,9 @@ export interface HostMenuBarProps {
   /**
    * Tells the host when a chrome popover that can extend below the bar opens or closes.
    *
-   * The picker's dialog and the bar's own menus are HTML drawn over the page, so a host
-   * that layers a native surface above that page has to hide it while one is up. The
+   * The picker's dialog and the bar's own menus are HTML drawn over the page when a host
+   * draws them inline; such a host hides its native pack while one is up. Desk uses
+   * `onOverlay` instead, so this callback is the failed-overlay fallback's signal. The
    * default does nothing, which is right for a host whose packs live inside the page.
    */
   readonly onPopoverChange?: (open: boolean) => void;
@@ -143,7 +144,7 @@ export interface HostMenuBarProps {
    */
   readonly onOverlay?: (request: HostMenuBarOverlayRequest) => void;
   /** Which overlay the host currently has open. */
-  readonly overlayOpen?: "tab-switch" | "pack-fold" | "new-tab" | null;
+  readonly overlayOpen?: "tab-switch" | "pack-fold" | "new-tab" | "command" | null;
   readonly actions: HostMenuBarActions;
 }
 
@@ -312,10 +313,11 @@ export function HostMenuBar({
             type="button"
             data-testid="command-bar"
             data-handbook-region="command-bar"
+            data-overlay-trigger="command"
             aria-label={`${SEARCH_PLACEHOLDER} ${SEARCH_SHORTCUT}`}
             aria-haspopup="dialog"
             aria-controls="command-surface"
-            aria-expanded={commandOpen}
+            aria-expanded={overlayMode ? overlayOpen === "command" : commandOpen}
             aria-keyshortcuts="Meta+K Control+K"
             title={`${SEARCH_PLACEHOLDER} (${SEARCH_SHORTCUT})`}
             onClick={actions.openCommands}

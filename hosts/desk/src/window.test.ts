@@ -255,6 +255,12 @@ const descriptor = {
   payload: { rows: [{ id: "canvas", title: "Canvas", kind: "pack", active: true }] },
 };
 
+const commandDescriptor = {
+  kind: "command" as const,
+  trigger: "command",
+  payload: { activePackId: "canvas" },
+};
+
 function view() {
   return { setVisible: vi.fn() };
 }
@@ -434,6 +440,31 @@ describe("the overlay view's lifetime", () => {
     expect(chrome().webContents.focusCount).toBeGreaterThan(0);
   });
 
+  it("opens a command surface like another full surface and closes it with its trigger", () => {
+    const { shell } = createShell();
+    const view = overlay();
+    view.webContents.emit("did-finish-load");
+
+    shell.openOverlay(commandDescriptor);
+
+    expect(view.visible).toBe(true);
+    expect(view.bounds).toEqual({ x: 0, y: 0, width: 1280, height: 820 });
+    expect(view.webContents.focusCount).toBe(1);
+    expect(view.webContents.sent).toContainEqual({
+      channel: OVERLAY_IPC.show,
+      args: [commandDescriptor],
+    });
+
+    shell.closeOverlay("escape");
+
+    expect(view.visible).toBe(false);
+    expect(chrome().webContents.sent).toContainEqual({
+      channel: CHROME_OVERLAY_CLOSED,
+      args: [overlayClosedMessage(commandDescriptor, "escape", null)],
+    });
+    expect(chrome().webContents.focusCount).toBeGreaterThan(0);
+  });
+
   it("is destroyed with the window that created it", () => {
     const { window } = createShell();
     const view = overlay();
@@ -512,6 +543,24 @@ describe("the overlay view's lifetime", () => {
     expect(chrome().webContents.sent).toContainEqual({
       channel: CHROME_OVERLAY_CLOSED,
       args: [overlayClosedMessage(descriptor, "host", null)],
+    });
+  });
+
+  it("rebuilds after a crash with the Command Surface open and closes it as host", () => {
+    const { shell } = createShell();
+    const first = overlay();
+    first.webContents.emit("did-finish-load");
+    shell.openOverlay(commandDescriptor);
+    expect(first.visible).toBe(true);
+
+    first.webContents.emit("render-process-gone");
+
+    const rebuilt = overlay();
+    expect(rebuilt).not.toBe(first);
+    expect(rebuilt.visible).toBe(false);
+    expect(chrome().webContents.sent).toContainEqual({
+      channel: CHROME_OVERLAY_CLOSED,
+      args: [overlayClosedMessage(commandDescriptor, "host", null)],
     });
   });
 

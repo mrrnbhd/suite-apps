@@ -1,5 +1,6 @@
 import { createRoot } from "react-dom/client";
 import "./chrome.css";
+import "../shell.css";
 import "./overlay/overlay.css";
 import type { OverlayApi } from "./overlay/bridge.js";
 import { OverlayApp } from "./overlay/OverlayApp.js";

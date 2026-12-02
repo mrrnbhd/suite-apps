@@ -75,6 +75,7 @@ const settings: OverlayDescriptor = {
       catalogue: [],
       cataloguePresent: false,
       catalogueSource: "The local catalogue directory is in use.",
+      refusalLabels: {},
     },
   },
 };
@@ -95,13 +96,27 @@ const sync: OverlayDescriptor = {
   },
 };
 
+const command: OverlayDescriptor = {
+  kind: "command",
+  trigger: "command",
+  payload: { activePackId: "canvas" },
+};
+
 describe("the overlay descriptor", () => {
-  it("accepts the three bar surfaces and the two full surfaces", () => {
+  it("accepts the three bar surfaces, the two full surfaces and the Command Surface", () => {
     expect(isOverlayDescriptor(tabSwitch)).toBe(true);
     expect(isOverlayDescriptor(packFold)).toBe(true);
     expect(isOverlayDescriptor(newTab)).toBe(true);
     expect(isOverlayDescriptor(settings)).toBe(true);
     expect(isOverlayDescriptor(sync)).toBe(true);
+    expect(isOverlayDescriptor(command)).toBe(true);
+    expect(isOverlayDescriptor({ ...command, payload: { activePackId: null } })).toBe(true);
+  });
+
+  it("refuses a command descriptor with a bad payload or trigger", () => {
+    expect(isOverlayDescriptor({ ...command, payload: { activePackId: 3 } })).toBe(false);
+    expect(isOverlayDescriptor({ ...command, payload: {} })).toBe(false);
+    expect(isOverlayDescriptor({ ...command, trigger: "settings" })).toBe(false);
   });
 
   it("refuses a descriptor with no finite anchor or an unknown surface", () => {

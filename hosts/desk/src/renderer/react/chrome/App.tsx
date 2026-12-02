@@ -19,14 +19,19 @@ import {
   type ScreenWidget,
 } from "@suite/ui/chrome";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { OverlayDescriptor, ShellState } from "../../../shared.js";
+import {
+  commandClearsQuery,
+  commandInvocationArgs,
+  type OverlayDescriptor,
+  type ShellState,
+} from "../../../shared.js";
 import { compareVersions } from "../../catalogueReducer.js";
 import { syncPresentation, toHostPack, toHostTabs } from "../state.js";
 import type { ChromeActions, ChromeApi } from "./bridge.js";
 import { refusalActionLabel, toCatalogueRows, toPackRows } from "./hostProps.js";
 import { LauncherEmpty } from "./LauncherEmpty.js";
 import { chromeOverlayOpen, overlayReporter } from "./overlay.js";
-import { settingsDescriptor, syncDescriptor } from "./overlayDescriptors.js";
+import { commandDescriptor, settingsDescriptor, syncDescriptor } from "./overlayDescriptors.js";
 import {
   type OverlayActionTargets,
   resolveOverlayTrigger,
@@ -150,10 +155,10 @@ export function ChromeApp({ api }: ChromeAppProps) {
   const [openPicker, setOpenPicker] = useState(0);
   /** The bar's menus and picker, reported by `HostMenuBar`. */
   const [barPopover, setBarPopover] = useState(false);
-  /** Which bar surface the host's overlay is drawing, or null. */
-  const [overlayKind, setOverlayKind] = useState<"tab-switch" | "pack-fold" | "new-tab" | null>(
-    null,
-  );
+  /** Which bar surface or full surface the host's overlay is drawing, or null. */
+  const [overlayKind, setOverlayKind] = useState<
+    "tab-switch" | "pack-fold" | "new-tab" | "command" | null
+  >(null);
   /** Which full surface the overlay is drawing. It is not a bar menu, so it is separate. */
   const [overlaySurface, setOverlaySurface] = useState<"settings" | "sync" | null>(null);
 
@@ -250,6 +255,12 @@ export function ChromeApp({ api }: ChromeAppProps) {
   useEffect(() => {
     reportOverlay(overlayOpen);
   }, [overlayOpen, reportOverlay]);
+
+  // The inline surfaces are the failed-overlay fallback. Once the overlay page reports
+  // ready, close the fallback Command Surface so it cannot keep the pack hidden.
+  useEffect(() => {
+    if (state.overlayAvailable) setCommandOpen(false);
+  }, [state.overlayAvailable]);
 
   /**
    * Losing the window closes the surfaces the bar does not own.
@@ -349,6 +360,39 @@ export function ChromeApp({ api }: ChromeAppProps) {
     },
     [api, notify, run, state],
   );
+
+  /**
+   * Open the Command Surface above the packs, or close it on the same route again.
+   *
+   * With the overlay page up, the surface is live in the overlay: the descriptor names
+   * the active pack and the surface asks main for everything else. The inline surface is
+   * only the failed-overlay fallback, so `commandOpen` stays false here and the chrome
+   * never hides the pack for the live surface. The same route toggles it closed.
+   */
+  const openCommands = useCallback(() => {
+    if (state.firstRun) return;
+    if (!state.overlayAvailable) {
+      setCommandOpen((open) => !open);
+      return;
+    }
+    if (overlayKind === "command") {
+      run(api.overlayClose());
+      return;
+    }
+    const active = state.tabs.find((tab) => tab.id === state.activeTabId);
+    const activePackId = active !== undefined && active.kind === "pack" ? active.packId : null;
+    setOverlaySurface(null);
+    setOverlayKind("command");
+    run(api.overlayOpen(commandDescriptor(activePackId)));
+  }, [
+    api,
+    overlayKind,
+    run,
+    state.activeTabId,
+    state.firstRun,
+    state.overlayAvailable,
+    state.tabs,
+  ]);
 
   /**
    * Hand one bar surface to the host's transparent overlay.
@@ -490,7 +534,7 @@ export function ChromeApp({ api }: ChromeAppProps) {
       newTab: () => run(api.newTab()),
       home: openHomeTab,
       settings: openSettings,
-      openCommands: () => setCommandOpen((open) => !open),
+      openCommands,
       toggleSync: (trigger) => openSync(trigger),
       // The bar's own control keeps the section the person last opened; Appearance is the
       // initial one, so a first press lands there. The element comes back on close.
@@ -509,7 +553,7 @@ export function ChromeApp({ api }: ChromeAppProps) {
         newScreen: composeScreen,
       },
     }),
-    [api, run, openHomeTab, composeScreen, openSettings, openSync],
+    [api, run, openHomeTab, composeScreen, openCommands, openSettings, openSync],
   );
 
   const screenActions = useMemo<ScreensActions>(
@@ -542,12 +586,12 @@ export function ChromeApp({ api }: ChromeAppProps) {
       search: (commandQuery, scope) => api.commandSearch(commandQuery, scope),
       items: (packId, scopeId, limit) => api.commandItems(packId, scopeId, limit),
       invoke: async (command, text) => {
-        const args = command.id === "planner.quick-task" && text.length > 0 ? { title: text } : {};
-        const outcome = await api.commandInvoke(command.id, command.scope || "global", args);
-        return {
-          outcome,
-          clearQuery: outcome?.ok === true && command.id === "planner.quick-task",
-        };
+        const outcome = await api.commandInvoke(
+          command.id,
+          command.scope || "global",
+          commandInvocationArgs(command.id, text),
+        );
+        return { outcome, clearQuery: commandClearsQuery(command.id, outcome) };
       },
       capture: (packId, scopeId, text) => api.commandCapture(packId, scopeId, { title: text }),
       openItem: (packId, scopeId, itemId) => api.commandOpen(packId, scopeId, itemId),
@@ -614,12 +658,12 @@ export function ChromeApp({ api }: ChromeAppProps) {
         run(api.closeTab(state.activeTabId));
       } else if (event.key.toLowerCase() === "k") {
         event.preventDefault();
-        setCommandOpen((open) => !open);
+        openCommands();
       }
     };
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
-  }, [api, commandOpen, openHomeTab, run, settingsOpen, state.activeTabId, syncOpen]);
+  }, [api, commandOpen, openCommands, openHomeTab, run, settingsOpen, state.activeTabId, syncOpen]);
 
   // The host applies one theme to every open app and every pack opened later.
   useEffect(() => {

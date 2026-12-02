@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type { ShellState } from "../../../shared.js";
-import { relayForOverlay, settingsDescriptor, syncDescriptor } from "./overlayDescriptors.js";
+import {
+  commandDescriptor,
+  relayForOverlay,
+  settingsDescriptor,
+  syncDescriptor,
+} from "./overlayDescriptors.js";
 
 /**
  * The full surfaces receive display rows only. These builders are the one place the
@@ -84,7 +89,44 @@ describe("the full-surface descriptors", () => {
       "catalogue",
       "cataloguePresent",
       "catalogueSource",
+      "refusalLabels",
     ]);
+  });
+
+  it("carries the host's refusal sentence for each catalogue row as text", () => {
+    const stateWithRefusal: ShellState = {
+      ...state,
+      catalogue: [
+        {
+          id: "planner",
+          name: "Planner",
+          version: "1.0.0",
+          description: null,
+          entry: "index.html",
+          trusted: false,
+          refusal: "The publisher key is not in the trust store.",
+          publisher: null,
+          capabilities: [],
+          platform: { state: "available", reason: null },
+          sizeBytes: 10,
+          updateAvailable: false,
+        },
+      ],
+    };
+
+    const descriptor = settingsDescriptor(stateWithRefusal, "packs");
+    expect(descriptor.payload.library.refusalLabels.planner).toBe("Publisher not trusted");
+    expect(JSON.stringify(descriptor.payload.library)).not.toContain("function");
+  });
+
+  it("names the command surface and the active pack, with no anchor", () => {
+    expect(commandDescriptor("canvas")).toEqual({
+      kind: "command",
+      trigger: "command",
+      payload: { activePackId: "canvas" },
+    });
+    expect(commandDescriptor(null).payload.activePackId).toBeNull();
+    expect(commandDescriptor("canvas")).not.toHaveProperty("anchor");
   });
 
   it("keeps only the relay fields the panel prints", () => {

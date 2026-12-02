@@ -285,9 +285,13 @@ so hiding every pack view is what makes the composition visible.
 The overlay view is a second host renderer for surfaces that must reach below the tab bar. It is
 transparent, hidden when idle, and layered above every pack, so a menu or panel no longer hides the
 pack underneath it. The overlay draws the tab switch list, the pack fold menu, the new-tab picker,
-Settings and the sync panel; the Command Surface still uses the older pack-hide path until its pass
-moves it. Settings and sync send in-place changes (a section, a theme, a relay start or stop) back to
-the chrome on `overlay-action` and stay open; a final choice arrives on `overlay.closed`.
+Settings, the sync panel and the Command Surface. Settings and sync send in-place changes (a section,
+a theme, a relay start or stop) back to the chrome on `overlay-action` and stay open; a final choice
+arrives on `overlay.closed`. The Command Surface is the live surface: the descriptor carries only the
+active pack, and search, scopes, recents, capture and invoke travel back through one validated overlay
+command channel to the same main-process helpers the chrome's command channels use. The chrome's
+pack-hide path is now the failed-overlay fallback only; with the overlay page up, nothing hides a pack
+for a host surface.
 
 The chrome is **one React page**. `src/renderer/react/chrome.tsx` mounts `ChromeApp`, which draws the
 host bar and new-tab picker, the first-run wizard, the sync panel, the Command Surface, Settings, the
@@ -413,8 +417,9 @@ per version in `@suite/screens`.
 
 ## Command Surface
 
-One host-owned input opens over any surface with `Ctrl/Cmd+K` or the **Commands** button. It has three
-modes:
+One host-owned input opens over any surface with `Ctrl/Cmd+K` or the **Commands** button. It draws in
+the transparent overlay view above the active pack, so the pack is not hidden for it, and its live
+source is one validated IPC proxy back to the main process. It has three modes:
 
 - **Command** lists the host's own commands and the commands installed packs declare in
   `contributions.commands`. Ranking is deterministic: exact title, then prefix, then keyword, then the

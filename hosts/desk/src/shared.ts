@@ -18,6 +18,7 @@ import type { Density } from "@suite/theme";
 import type {
   CataloguePackRow,
   ChromeTheme,
+  CommandMode,
   PackRow,
   PackSettingsSection,
   ScreenSummary,
@@ -120,6 +121,14 @@ export const OVERLAY_IPC = {
   /** overlay → main: the chosen row, or the reason the surface closed. */
   action: "suite:overlay:action",
   closed: "suite:overlay:closed",
+  /**
+   * overlay → main: the Command Surface's live source proxy.
+   *
+   * The surface needs the host's discovery, consent, ranking, recency and provider
+   * calls; the overlay page has none of them. One request names the operation and the
+   * display rows it already drew, and main validates it before calling a service.
+   */
+  command: "suite:overlay:command",
 } as const;
 
 /** Pushed, not invoked: main tells the chrome its overlay closed, so focus returns. */
@@ -218,6 +227,14 @@ export interface OverlayLibraryRows {
   readonly catalogue: readonly CataloguePackRow[];
   readonly cataloguePresent: boolean;
   readonly catalogueSource: string;
+  /**
+   * The host's refusal sentence for one catalogue row, keyed by app id.
+   *
+   * A refusal can name a newer Desk build, the trust store or a platform this host
+   * does not serve, and the overlay is a different renderer with no host helpers. The
+   * chrome resolves the sentence once and carries text, never a callback, across IPC.
+   */
+  readonly refusalLabels: Readonly<Record<string, string>>;
 }
 
 /** The Settings surface's payload: appearance, Home's Screens and the pack rows. */
@@ -282,6 +299,19 @@ export type OverlayDescriptor =
       readonly kind: "sync";
       readonly trigger: string;
       readonly payload: OverlaySyncPayload;
+    }
+  | {
+      /**
+       * The Command Surface, live over the IPC proxy.
+       *
+       * Display-only: the active pack the surface starts on, if one is open. The query,
+       * listing, recents and scopes never cross here; the surface asks for them through
+       * `OVERLAY_IPC.command`, and the main process validates and answers. A full-window
+       * surface needs no anchor.
+       */
+      readonly kind: "command";
+      readonly trigger: string;
+      readonly payload: { readonly activePackId: string | null };
     };
 
 /**
@@ -317,6 +347,49 @@ export type OverlayAction =
   | { readonly type: "settings-import-revocation" }
   | { readonly type: "sync-start" }
   | { readonly type: "sync-stop" };
+
+/**
+ * One Command Surface request, forwarded by the overlay to main.
+ *
+ * The overlay page never reaches a pack or a service itself. It sends back only ids it
+ * was given in rows (a pack, a scope, a command or a search link) and the text the
+ * person typed; main validates the shape before any service call.
+ */
+export type OverlayCommandRequest =
+  | {
+      readonly method: "list";
+      readonly query: string;
+      readonly mode: CommandMode;
+      readonly packId: string | null;
+      readonly scope: string;
+    }
+  | { readonly method: "search"; readonly query: string; readonly scope: string }
+  | {
+      readonly method: "items";
+      readonly packId: string;
+      readonly scopeId: string;
+      readonly limit: number;
+    }
+  | {
+      readonly method: "invoke";
+      readonly commandId: string;
+      readonly scope: string;
+      readonly text: string;
+    }
+  | {
+      readonly method: "capture";
+      readonly packId: string;
+      readonly scopeId: string;
+      readonly text: string;
+    }
+  | {
+      readonly method: "open-item";
+      readonly packId: string;
+      readonly scopeId: string;
+      readonly itemId: string;
+    }
+  | { readonly method: "open-hit"; readonly link: string }
+  | { readonly method: "clear-recents" };
 
 /** How the overlay closed, and what it chose when the close was a choice. */
 export interface OverlayClosedMessage {
@@ -407,7 +480,9 @@ function isSettingsPayload(value: Record<string, unknown>): boolean {
     Array.isArray(library.packs) &&
     Array.isArray(library.catalogue) &&
     typeof library.cataloguePresent === "boolean" &&
-    typeof library.catalogueSource === "string"
+    typeof library.catalogueSource === "string" &&
+    isRecord(library.refusalLabels) &&
+    Object.values(library.refusalLabels).every((label) => typeof label === "string")
   );
 }
 
@@ -429,17 +504,23 @@ function isRelayView(value: unknown): value is OverlayRelayView {
  * Whether a descriptor is one this host can hand the overlay.
  *
  * The chrome page is trusted host code, but the overlay is a second renderer and a
- * malformed row should not reach it. Only the shapes the three bar surfaces need pass.
+ * malformed row should not reach it. Only the shapes the bar surfaces, the two full
+ * panels and the Command Surface need pass.
  */
 export function isOverlayDescriptor(value: unknown): value is OverlayDescriptor {
   if (!isRecord(value)) return false;
   if (typeof value.trigger !== "string") return false;
   if (!isRecord(value.payload)) return false;
 
-  // The two full surfaces cover the window; the bar surfaces point at their trigger.
+  // The full surfaces cover the window; the bar surfaces point at their trigger.
   if (value.kind === "settings") return isSettingsPayload(value.payload);
   if (value.kind === "sync") {
     return isRecord(value.payload.relay) && isRelayView(value.payload.relay);
+  }
+  if (value.kind === "command") {
+    if (value.trigger !== "command") return false;
+    const activePackId = value.payload.activePackId;
+    return activePackId === null || typeof activePackId === "string";
   }
 
   if (!isAnchor(value.anchor)) return false;
@@ -539,6 +620,81 @@ export function isOverlayCloseReason(value: unknown): value is OverlayClosedMess
     value === "action" ||
     value === "blur"
   );
+}
+
+/**
+ * Whether one overlay command request has a shape main will act on.
+ *
+ * This is the first check on the proxy channel. A malformed request answers `undefined`
+ * and never reaches the command service; the service still owns consent, discovery and
+ * every provider call.
+ */
+export function isOverlayCommand(value: unknown): value is OverlayCommandRequest {
+  if (!isRecord(value)) return false;
+  switch (value.method) {
+    case "list":
+      return (
+        typeof value.query === "string" &&
+        (value.mode === "capture" || value.mode === "command" || value.mode === "search") &&
+        (value.packId === null || typeof value.packId === "string") &&
+        typeof value.scope === "string"
+      );
+    case "search":
+      return typeof value.query === "string" && typeof value.scope === "string";
+    case "items":
+      return (
+        typeof value.packId === "string" &&
+        typeof value.scopeId === "string" &&
+        typeof value.limit === "number" &&
+        Number.isFinite(value.limit)
+      );
+    case "invoke":
+      return (
+        typeof value.commandId === "string" &&
+        typeof value.scope === "string" &&
+        typeof value.text === "string"
+      );
+    case "capture":
+      return (
+        typeof value.packId === "string" &&
+        typeof value.scopeId === "string" &&
+        typeof value.text === "string"
+      );
+    case "open-item":
+      return (
+        typeof value.packId === "string" &&
+        typeof value.scopeId === "string" &&
+        typeof value.itemId === "string"
+      );
+    case "open-hit":
+      return typeof value.link === "string" && value.link.startsWith("suite://");
+    case "clear-recents":
+      return true;
+    default:
+      return false;
+  }
+}
+
+/**
+ * The arguments an invocation carries.
+ *
+ * Planner's quick task is the one command whose typed line is its title, and the rule
+ * lives here so the chrome's inline source and main's overlay proxy cannot drift. An
+ * empty line sends no argument, as the surface always did.
+ */
+export function commandInvocationArgs(
+  commandId: string,
+  text: string,
+): Readonly<Record<string, string>> {
+  return commandId === "planner.quick-task" && text.length > 0 ? { title: text } : {};
+}
+
+/** Whether a successful invocation should clear the input. The surface applies it. */
+export function commandClearsQuery(
+  commandId: string,
+  outcome: { readonly ok: boolean } | undefined,
+): boolean {
+  return outcome?.ok === true && commandId === "planner.quick-task";
 }
 
 export const PACK_IPC = {

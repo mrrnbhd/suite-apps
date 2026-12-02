@@ -165,9 +165,10 @@ export const SwitchListOpen: Story = {
 };
 
 /**
- * A bar menu is a popover over the page, not part of the chrome's own row. The host hears
- * it open and, from whichever route closes it, that it is gone — that is the signal Desk
- * uses to hide the active pack view so the list is not cut off at the bar's edge.
+ * A bar menu is a popover over the page when the host draws it inline, not part of the
+ * chrome's own row. The host hears it open and, from whichever route closes it, that it is
+ * gone. Desk now draws these menus in the overlay via `onOverlay`; `onPopoverChange`
+ * remains for the fallback bar that draws inline because the overlay page failed to load.
  */
 export const SwitchListSignalsTheHost: Story = {
   args: {

@@ -5,7 +5,7 @@ import type {
   RelayView,
   ShellState,
 } from "../../../shared.js";
-import { toCatalogueRows, toPackRows } from "./hostProps.js";
+import { refusalActionLabel, toCatalogueRows, toPackRows } from "./hostProps.js";
 
 /**
  * Build the two full-surface descriptors from the chrome's own snapshot.
@@ -18,11 +18,13 @@ import { toCatalogueRows, toPackRows } from "./hostProps.js";
 
 export type SettingsOverlayDescriptor = Extract<OverlayDescriptor, { kind: "settings" }>;
 export type SyncOverlayDescriptor = Extract<OverlayDescriptor, { kind: "sync" }>;
+export type CommandOverlayDescriptor = Extract<OverlayDescriptor, { kind: "command" }>;
 
 export function settingsDescriptor(
   state: ShellState,
   section: PackSettingsSection,
 ): SettingsOverlayDescriptor {
+  const catalogue = toCatalogueRows(state);
   return {
     kind: "settings",
     trigger: "settings",
@@ -38,9 +40,13 @@ export function settingsDescriptor(
       screens: state.screenList,
       library: {
         packs: toPackRows(state),
-        catalogue: toCatalogueRows(state),
+        catalogue,
         cataloguePresent: state.catalogue.length > 0,
         catalogueSource: state.catalogueSource,
+        // The host's own words for a refusal; the overlay rebuilds the function.
+        refusalLabels: Object.fromEntries(
+          catalogue.map((row) => [row.id, refusalActionLabel(row)]),
+        ),
       },
     },
   };
@@ -65,4 +71,15 @@ export function syncDescriptor(relay: RelayView): SyncOverlayDescriptor {
     trigger: "sync",
     payload: { relay: relayForOverlay(relay) },
   };
+}
+
+/**
+ * The Command Surface descriptor.
+ *
+ * Display-only: the pack the surface starts on, if a pack tab is active. The surface
+ * asks for its listing and search over `OVERLAY_IPC.command`; a full-window surface
+ * needs no anchor because it covers the content area itself.
+ */
+export function commandDescriptor(activePackId: string | null): CommandOverlayDescriptor {
+  return { kind: "command", trigger: "command", payload: { activePackId } };
 }

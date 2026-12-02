@@ -151,10 +151,11 @@ export interface HostTabBarProps {
 	/**
 	 * Tells the host when a bar popover that can extend below the bar opens or closes.
 	 *
-	 * The switch list and the pack's folded controls are HTML drawn over the page. A host
-	 * that lays a native surface over that page (Desk's `WebContentsView`) cannot show them
-	 * unless it steps its own surface aside while a menu is up. A host whose packs live in
-	 * the page (Go's iframes) omits the callback; the default does nothing.
+	 * The switch list and the pack's folded controls are HTML drawn over the page when a
+	 * host draws them inline. A host with a native pack view uses `onOverlay` instead
+	 * (Desk); this callback remains for the fallback bar that draws inline because the
+	 * overlay page is unavailable. A host whose packs live in the page (Go's iframes)
+	 * omits the callback; the default does nothing.
 	 */
 	readonly onPopoverChange?: (open: boolean) => void;
 	/**
@@ -166,7 +167,7 @@ export interface HostTabBarProps {
 	 */
 	readonly onOverlay?: (request: HostBarOverlayRequest) => void;
 	/** Which overlay the host currently has open, so a trigger can report `aria-expanded`. */
-	readonly overlayOpen?: "tab-switch" | "pack-fold" | "new-tab" | null;
+	readonly overlayOpen?: "tab-switch" | "pack-fold" | "new-tab" | "command" | null;
 	readonly "data-testid"?: string;
 }
 

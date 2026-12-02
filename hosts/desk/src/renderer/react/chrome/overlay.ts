@@ -6,14 +6,16 @@
  * area is behind it unless the host hides the active view. The host needs one boolean, not
  * three: two overlays opening in turn must not restore the view when the first closes.
  *
- * Settings and the sync panel are not here: the transparent overlay view above every pack
- * draws them, so they never hide the pack. Only the Command Surface still uses this path
- * until its pass moves it.
+ * This is the failed-overlay fallback only. Settings, the sync panel and the Command
+ * Surface are drawn by the transparent overlay view above every pack in normal use; the
+ * only source of `popover(true)` is a bar popover or the inline Command Surface that
+ * exists because the overlay page failed to load. The pack is still hidden for those,
+ * because they really are inside this page, but no working overlay is ever behind one.
  */
 export interface ChromeOverlaySources {
-  /** The bar's menus and its new-tab picker. */
+  /** The fallback bar menus and new-tab picker. */
   readonly bar: boolean;
-  /** The Command Surface. */
+  /** The fallback Command Surface. */
   readonly command: boolean;
 }
 

@@ -215,7 +215,7 @@ describe("the chrome's keyboard", () => {
 
   it("keeps Mod+K on the Command Surface and Escape on the top surface", () => {
     expect(appSource).toContain('event.key.toLowerCase() === "k"');
-    expect(appSource).toContain("setCommandOpen((open) => !open)");
+    expect(appSource).toContain("openCommands()");
     expect(appSource).toContain('event.key === "Escape" && settingsOpen');
     expect(appSource).toContain('event.key === "Escape" && commandOpen');
   });
@@ -260,9 +260,11 @@ describe("the overlay page", () => {
     expect(overlayApp).toContain("<NewTabPicker");
     expect(overlayApp).toContain("<PackSettings");
     expect(overlayApp).toContain("<SyncPanel");
+    expect(overlayApp).toContain("<CommandSurface");
     expect(overlayApp).toContain("overlay-scrim");
     expect(overlayApp).toContain("api.closed");
     expect(overlayApp).toContain("api.action");
+    expect(overlayApp).toContain("api.command");
   });
 
   it("keeps the bar's inline popovers until the overlay page has loaded", () => {

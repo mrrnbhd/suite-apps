@@ -22,8 +22,9 @@ export function routeOverlayClose(
  * The element that opened a surface, for the close route to focus again.
  *
  * Settings and the sync panel are opened by bar controls that hand over their own element,
- * so a reloaded bar is checked for connection before it is used. The three bar menus own
- * a stable `data-overlay-trigger` attribute and need no reference.
+ * so a reloaded bar is checked for connection before it is used. The three bar menus and
+ * the Command Surface's bar button own a stable `data-overlay-trigger` attribute and need
+ * no reference.
  */
 export function resolveOverlayTrigger(
   trigger: string,
