@@ -1905,6 +1905,24 @@ describe("the slop publication", () => {
       "suite-slop-2026.11.10-0000000",
     ]);
 
+    const sameDay = [
+      "fffffff",
+      "eeeeeee",
+      "ddddddd",
+      "ccccccc",
+      "bbbbbbb",
+      "aaaaaaa",
+      "9999999",
+      "0000000",
+    ].map((revision, index) => ({
+      tagName: `suite-slop-2026.12.02-${revision}`,
+      isDraft: false,
+      publishedAt: `2026-12-02T0${index}:00:00Z`,
+    }));
+    assert.deepEqual(pruneCandidates(sameDay, { channel: "slop", keep: 7 }), [
+      "suite-slop-2026.12.02-fffffff",
+    ]);
+
     assert.equal(isChannelTag("suite-slop-2026.11.24-abc1234", "slop"), true);
     assert.equal(isChannelTag("suite-slop-2026.11.24", "slop"), false);
     assert.equal(channelTagPattern("nightly").test("suite-nightly-2026.11.24"), true);
