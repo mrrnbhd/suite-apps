@@ -53,6 +53,7 @@ function state(overrides: Partial<ShellState> = {}): ShellState {
       restartCount: 0,
       lastError: null,
     },
+    overlayAvailable: true,
     packMenu: null,
     ...overrides,
   } as ShellState;

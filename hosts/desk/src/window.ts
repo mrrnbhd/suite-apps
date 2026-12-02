@@ -152,6 +152,10 @@ export class ShellWindow {
   #overlayDescriptor: OverlayDescriptor | null = null;
   #overlayThemeKey: string | undefined;
   #overlayRecreating = false;
+  /** The overlay page has failed to load; an open stays hidden rather than becoming a scrim. */
+  #overlayFailed = false;
+  /** The overlay page loaded, so the chrome may ask it to draw a bar surface. */
+  #overlayAvailable = false;
   #packs: readonly PackInfo[];
   #catalogue: readonly CatalogueEntry[];
   #catalogueSource: string;
@@ -391,6 +395,7 @@ export class ShellWindow {
       notice: this.#notice,
       reminderStatus: this.#reminderStatus,
       relay: this.#relay,
+      overlayAvailable: this.#overlayAvailable,
       packMenu:
         spaceState.activeTabId === null
           ? null
@@ -729,6 +734,13 @@ export class ShellWindow {
   openOverlay(descriptor: OverlayDescriptor): void {
     if (this.#closed || !isOverlayDescriptor(descriptor)) return;
     if (this.#overlay.webContents.isDestroyed()) return;
+    // A page that failed to load would be an invisible scrim over the pack. Keep the
+    // view hidden and say so; the pack stays usable instead of losing input to nothing.
+    if (this.#overlayFailed) {
+      this.#notice = "A menu could not open: the overlay page failed to load.";
+      this.broadcast();
+      return;
+    }
     this.#overlayDescriptor = descriptor;
     this.#overlayOpen = true;
     this.#layout();
@@ -779,6 +791,8 @@ export class ShellWindow {
 
   /** Build the overlay view. Hidden, transparent and raised once the window has a layer. */
   #createOverlay(): WebContentsView {
+    this.#overlayFailed = false;
+    this.#overlayAvailable = false;
     const view = new WebContentsView({
       webPreferences: {
         preload: join(app.getAppPath(), "dist", "preload", "overlay.cjs"),
@@ -799,11 +813,19 @@ export class ShellWindow {
     });
     view.webContents.on("did-finish-load", () => {
       this.#overlayReady = true;
+      this.#overlayFailed = false;
+      this.#overlayAvailable = true;
+      this.broadcast();
       this.#paintOverlayTheme();
       if (!this.#overlayOpen || this.#overlayDescriptor === null) return;
       view.webContents.send(OVERLAY_IPC.show, this.#overlayDescriptor);
       view.setVisible(true);
       view.webContents.focus();
+    });
+    view.webContents.on("did-fail-load", (_event, code, description, url, isMainFrame) => {
+      if (!isMainFrame) return;
+      console.error(`[desk] the overlay page failed to load ${url}: ${description} (${code})`);
+      this.#overlayLoadFailed();
     });
     view.webContents.on("render-process-gone", () => {
       // The page that drew the surface is gone. Close it rather than leaving an
@@ -868,6 +890,26 @@ export class ShellWindow {
         this.#overlayThemeKey = key;
       })
       .catch(() => undefined);
+  }
+
+  /**
+   * The overlay page did not load.
+   *
+   * Its fallback is to stay hidden: an open is closed (so any surface already asked for
+   * gets its trigger back) and later opens are refused with a host notice. The pack keeps
+   * input; a blank view never becomes a scrim that eats clicks and then does nothing.
+   */
+  #overlayLoadFailed(): void {
+    this.#overlayReady = false;
+    this.#overlayFailed = true;
+    this.#overlayAvailable = false;
+    this.#finishOverlay("host", null);
+    if (!this.#overlay.webContents.isDestroyed()) this.#overlay.setVisible(false);
+    this.#notice = "A menu could not open: the overlay page failed to load.";
+    if (!this.#closed && !this.#chrome.webContents.isDestroyed()) {
+      this.#chrome.webContents.focus();
+    }
+    this.broadcast();
   }
 
   /** Open the Home screen tab, or activate the one already showing it. */

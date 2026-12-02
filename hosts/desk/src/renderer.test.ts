@@ -254,6 +254,12 @@ describe("the overlay page", () => {
     expect(overlayApp).toContain("api.action");
   });
 
+  it("keeps the bar's inline popovers until the overlay page has loaded", () => {
+    // A failed or still-loading overlay page must not take a menu it cannot draw: the
+    // bar falls back to the popovers it already owns.
+    expect(appSource).toContain("state.overlayAvailable ? { onOverlay: requestOverlay } : {}");
+  });
+
   it("stages the overlay page and its own preload", () => {
     const stage = read(join(here, "..", "scripts", "stage.mjs"));
     expect(stage).toContain('"overlay.cjs"');

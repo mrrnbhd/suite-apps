@@ -1,27 +1,259 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   type ChromeOverlaySources,
   chromeOverlayOpen,
   overlayReporter,
 } from "./renderer/react/chrome/overlay.js";
-import { applyViewVisibility, overlayClosedMessage } from "./window.js";
+import { CHROME_ORIGIN, CHROME_OVERLAY_CLOSED, OVERLAY_IPC } from "./shared.js";
+import { applyViewVisibility, overlayClosedMessage, ShellWindow } from "./window.js";
 
 /**
- * `window.ts` is the Electron half of the host and cannot run in this suite. The one
- * decision worth testing here is the pack view visibility rule, which is pure: which layer
- * the window draws after a tab change, the wizard, a Screen or a chrome overlay. The mock
- * carries only the names the module imports at load.
+ * `window.ts` is the Electron half of the host. Its pure visibility rule is tested
+ * directly; the overlay lifecycle is tested through a small Electron stand-in that
+ * records the views, their bounds, visibility and the messages they receive. The window
+ * never needs a display.
  */
+const electronMock = vi.hoisted(() => {
+  class FakeWebContents {
+    static nextId = 1;
+    readonly id = FakeWebContents.nextId++;
+    readonly handlers = new Map<string, Set<(...args: unknown[]) => void>>();
+    readonly sent: Array<{ readonly channel: string; readonly args: readonly unknown[] }> = [];
+    readonly loadedUrls: string[] = [];
+    focusCount = 0;
+    destroyed = false;
+
+    on(event: string, handler: (...args: unknown[]) => void): this {
+      const set = this.handlers.get(event) ?? new Set();
+      set.add(handler);
+      this.handlers.set(event, set);
+      return this;
+    }
+
+    once(event: string, handler: (...args: unknown[]) => void): this {
+      const wrap = (...args: unknown[]): void => {
+        this.handlers.get(event)?.delete(wrap);
+        handler(...args);
+      };
+      return this.on(event, wrap);
+    }
+
+    emit(event: string, ...args: unknown[]): void {
+      for (const handler of [...(this.handlers.get(event) ?? [])]) handler(...args);
+    }
+
+    send(channel: string, ...args: unknown[]): void {
+      this.sent.push({ channel, args });
+    }
+
+    setWindowOpenHandler(): void {}
+    focus(): void {
+      this.focusCount += 1;
+    }
+    isDestroyed(): boolean {
+      return this.destroyed;
+    }
+    close(): void {
+      if (this.destroyed) return;
+      this.destroyed = true;
+      this.emit("destroyed");
+    }
+    loadURL(url: string): Promise<void> {
+      this.loadedUrls.push(url);
+      return Promise.resolve();
+    }
+    insertCSS(): Promise<string> {
+      return Promise.resolve("css-key");
+    }
+    removeInsertedCSS(): Promise<void> {
+      return Promise.resolve();
+    }
+    executeJavaScript(): Promise<unknown> {
+      return Promise.resolve(undefined);
+    }
+  }
+
+  class FakeView {
+    static readonly instances: FakeView[] = [];
+    readonly webContents = new FakeWebContents();
+    visible = true;
+    bounds: unknown = null;
+    background: string | null = null;
+
+    constructor() {
+      FakeView.instances.push(this);
+    }
+    setBackgroundColor(color: string): void {
+      this.background = color;
+    }
+    setVisible(visible: boolean): void {
+      this.visible = visible;
+    }
+    setBounds(bounds: unknown): void {
+      this.bounds = bounds;
+    }
+  }
+
+  class FakeBaseWindow {
+    static readonly instances: FakeBaseWindow[] = [];
+    readonly contentView = {
+      children: [] as FakeView[],
+      addChildView(view: FakeView): void {
+        const at = this.children.indexOf(view);
+        if (at >= 0) this.children.splice(at, 1);
+        this.children.push(view);
+      },
+      removeChildView(view: FakeView): void {
+        const at = this.children.indexOf(view);
+        if (at >= 0) this.children.splice(at, 1);
+      },
+    };
+    readonly handlers = new Map<string, Set<(...args: unknown[]) => void>>();
+    bounds = { x: 0, y: 0, width: 1280, height: 820 };
+
+    constructor() {
+      FakeBaseWindow.instances.push(this);
+    }
+    on(event: string, handler: (...args: unknown[]) => void): this {
+      const set = this.handlers.get(event) ?? new Set();
+      set.add(handler);
+      this.handlers.set(event, set);
+      return this;
+    }
+    emit(event: string, ...args: unknown[]): void {
+      for (const handler of [...(this.handlers.get(event) ?? [])]) handler(...args);
+    }
+    getContentBounds(): { x: number; y: number; width: number; height: number } {
+      return this.bounds;
+    }
+    setTitle(): void {}
+    show(): void {}
+    focus(): void {}
+    isMinimized(): boolean {
+      return false;
+    }
+    restore(): void {}
+    setBackgroundColor(): void {}
+  }
+
+  return { FakeBaseWindow, FakeView, FakeWebContents };
+});
+
 vi.mock("electron", () => ({
   app: { getAppPath: () => "/suite" },
-  BaseWindow: class {},
+  BaseWindow: electronMock.FakeBaseWindow,
   Menu: { buildFromTemplate: () => ({ popup: () => undefined }) },
   net: {},
   ipcMain: { handle: () => undefined },
-  session: { fromPartition: () => ({}) },
+  session: {
+    fromPartition: () => ({
+      protocol: { handle: () => undefined },
+      setPermissionRequestHandler: () => undefined,
+      setPermissionCheckHandler: () => undefined,
+      on: () => undefined,
+      webRequest: { onBeforeRequest: () => undefined },
+    }),
+  },
   shell: {},
-  WebContentsView: class {},
+  WebContentsView: electronMock.FakeView,
 }));
+
+const pack = {
+  id: "canvas",
+  name: "Canvas",
+  version: "1.0.0",
+  description: null,
+  entry: "index.html",
+  capabilities: [],
+  source: "installed",
+  publisher: { id: "suite", fingerprint: "00" },
+  root: "/packs/canvas",
+} as const;
+
+const theme = {
+  preset: "suite",
+  mode: "dark",
+  source: "system",
+  density: "cozy",
+  values: { "--canvas": "#1b1917", "--ink": "#ffffff" },
+  scale: {},
+};
+
+interface FakeSpaces {
+  readonly state: { tabs: Array<Record<string, unknown>>; activeTabId: string | null };
+  readonly api: {
+    state: () => { tabs: Array<Record<string, unknown>>; activeTabId: string | null };
+    activateTab: (id: string | null) => Promise<void>;
+    openTab: (tab: Record<string, unknown>) => Promise<Record<string, unknown>>;
+    closeTab: () => Promise<string | null>;
+    setTitle: () => Promise<void>;
+  };
+}
+
+function fakeSpaces(): FakeSpaces {
+  const state: FakeSpaces["state"] = { tabs: [], activeTabId: null };
+  return {
+    state,
+    api: {
+      state: () => state,
+      activateTab: async (id) => {
+        state.activeTabId = id;
+      },
+      openTab: async (tab) => {
+        const row = { id: `tab-${state.tabs.length + 1}`, ...tab };
+        state.tabs.push(row);
+        state.activeTabId = row.id as string;
+        return row;
+      },
+      closeTab: async () => null,
+      setTitle: async () => undefined,
+    },
+  };
+}
+
+const screens = {
+  homeId: "home",
+  summaries: () => [],
+  screen: () => null,
+} as unknown as ConstructorParameters<typeof ShellWindow>[0]["screens"];
+
+function createShell() {
+  const spaces = fakeSpaces();
+  const shell = new ShellWindow({
+    packs: [pack] as unknown as ConstructorParameters<typeof ShellWindow>[0]["packs"],
+    spaces: spaces.api as unknown as ConstructorParameters<typeof ShellWindow>[0]["spaces"],
+    screens,
+    theme: theme as unknown as ConstructorParameters<typeof ShellWindow>[0]["theme"],
+  });
+  return { shell, spaces, window: defined(electronMock.FakeBaseWindow.instances.at(-1), "window") };
+}
+
+/** Overlay views are the ones that loaded the overlay page, so pack views are excluded. */
+function overlayViews() {
+  return electronMock.FakeView.instances.filter((view) =>
+    view.webContents.loadedUrls.some((url) => url.endsWith("/overlay.html")),
+  );
+}
+
+function overlay() {
+  return defined(overlayViews().at(-1), "overlay view");
+}
+
+function chrome() {
+  return defined(electronMock.FakeView.instances[0], "chrome view");
+}
+
+function defined<T>(value: T | undefined, what: string): T {
+  if (value === undefined) throw new Error(`missing ${what}`);
+  return value;
+}
+
+const descriptor = {
+  kind: "tab-switch" as const,
+  trigger: "tab-switch",
+  anchor: { x: 10, y: 44, width: 24, height: 24 },
+  payload: { rows: [{ id: "canvas", title: "Canvas", kind: "pack", active: true }] },
+};
 
 function view() {
   return { setVisible: vi.fn() };
@@ -157,5 +389,179 @@ describe("the pack view under the chrome's own surfaces", () => {
 
     update({ sync: false });
     expect(canvas.setVisible).toHaveBeenLastCalledWith(true);
+  });
+});
+
+describe("the overlay view's lifetime", () => {
+  beforeEach(() => {
+    electronMock.FakeView.instances.length = 0;
+    electronMock.FakeBaseWindow.instances.length = 0;
+  });
+
+  it("is created with the window, transparent, hidden and loading its own page", () => {
+    const { shell, window } = createShell();
+    const view = overlay();
+
+    expect(electronMock.FakeView.instances).toHaveLength(2);
+    expect(view.background).toBe("#00000000");
+    expect(view.visible).toBe(false);
+    expect(view.webContents.loadedUrls).toEqual([`${CHROME_ORIGIN}/overlay.html`]);
+    expect(window.contentView.children).not.toContain(view);
+    // The chrome keeps its inline popovers until the page has actually loaded.
+    expect(shell.state().overlayAvailable).toBe(false);
+  });
+
+  it("lays over the whole content area on open and hides again on close", () => {
+    const { shell, window } = createShell();
+    const view = overlay();
+    view.webContents.emit("did-finish-load");
+    expect(shell.state().overlayAvailable).toBe(true);
+
+    shell.openOverlay(descriptor);
+
+    expect(view.visible).toBe(true);
+    expect(view.bounds).toEqual({ x: 0, y: 0, width: 1280, height: 820 });
+    expect(window.contentView.children.at(-1)).toBe(view);
+    expect(view.webContents.focusCount).toBe(1);
+    expect(view.webContents.sent).toContainEqual({
+      channel: OVERLAY_IPC.show,
+      args: [descriptor],
+    });
+
+    shell.closeOverlay("escape");
+
+    expect(view.visible).toBe(false);
+    expect(chrome().webContents.sent).toContainEqual({
+      channel: CHROME_OVERLAY_CLOSED,
+      args: [overlayClosedMessage(descriptor, "escape", null)],
+    });
+    expect(chrome().webContents.focusCount).toBeGreaterThan(0);
+  });
+
+  it("is destroyed with the window that created it", () => {
+    const { window } = createShell();
+    const view = overlay();
+    expect(view.webContents.destroyed).toBe(false);
+
+    window.emit("closed");
+
+    expect(view.webContents.destroyed).toBe(true);
+  });
+
+  it("stays hidden and un-focused when an invalid descriptor arrives", () => {
+    const { shell } = createShell();
+    const view = overlay();
+    view.webContents.emit("did-finish-load");
+
+    shell.openOverlay({
+      kind: "tab-switch",
+      trigger: "tab-switch",
+      anchor: { x: 0, y: 0, width: 0, height: 0 },
+      payload: { rows: "not rows" },
+    } as never);
+
+    expect(view.visible).toBe(false);
+    expect(view.webContents.focusCount).toBe(0);
+  });
+
+  it("raises again after every pack view is appended", async () => {
+    const { shell, spaces, window } = createShell();
+    const view = overlay();
+    const first: Record<string, unknown> = {
+      kind: "pack",
+      id: "tab-1",
+      packId: "canvas",
+      title: "Canvas",
+      entry: "index.html",
+    };
+    spaces.state.tabs.push(first);
+    await shell.activateTab("tab-1");
+
+    const firstPackView = window.contentView.children.find(
+      (child) => child !== chrome() && child !== view,
+    );
+    expect(firstPackView).toBeDefined();
+    expect(window.contentView.children.at(-1)).toBe(view);
+    expect(window.contentView.children).toContain(firstPackView);
+
+    const second: Record<string, unknown> = {
+      kind: "pack",
+      id: "tab-2",
+      packId: "canvas",
+      title: "Canvas again",
+      entry: "index.html",
+    };
+    spaces.state.tabs.push(second);
+    await shell.activateTab("tab-2");
+
+    expect(window.contentView.children.at(-1)).toBe(view);
+    expect(window.contentView.children).toHaveLength(4);
+  });
+
+  it("rebuilds after the overlay renderer crashes and closes any surface it was drawing", () => {
+    const { shell, window } = createShell();
+    const first = overlay();
+    first.webContents.emit("did-finish-load");
+    shell.openOverlay(descriptor);
+    expect(first.visible).toBe(true);
+
+    first.webContents.emit("render-process-gone");
+
+    const rebuilt = overlay();
+    expect(rebuilt).not.toBe(first);
+    expect(first.webContents.destroyed).toBe(true);
+    expect(rebuilt.visible).toBe(false);
+    expect(window.contentView.children.at(-1)).toBe(rebuilt);
+    expect(rebuilt.webContents.loadedUrls).toEqual([`${CHROME_ORIGIN}/overlay.html`]);
+    expect(chrome().webContents.sent).toContainEqual({
+      channel: CHROME_OVERLAY_CLOSED,
+      args: [overlayClosedMessage(descriptor, "host", null)],
+    });
+  });
+
+  it("keeps a page that failed to load hidden instead of leaving a stuck scrim", () => {
+    const { shell } = createShell();
+    const view = overlay();
+    view.webContents.emit("did-finish-load");
+    view.webContents.emit(
+      "did-fail-load",
+      {},
+      -6,
+      "ERR_FILE_NOT_FOUND",
+      `${CHROME_ORIGIN}/overlay.html`,
+      true,
+    );
+
+    expect(shell.state().notice).toContain("overlay page failed to load");
+    expect(shell.state().overlayAvailable).toBe(false);
+    shell.openOverlay(descriptor);
+    expect(view.visible).toBe(false);
+    expect(view.webContents.focusCount).toBe(0);
+  });
+
+  it("closes an open overlay when its page fails and leaves focus on the chrome", () => {
+    const { shell } = createShell();
+    const view = overlay();
+    view.webContents.emit("did-finish-load");
+    shell.openOverlay(descriptor);
+    expect(view.visible).toBe(true);
+
+    view.webContents.emit(
+      "did-fail-load",
+      {},
+      -6,
+      "ERR_FILE_NOT_FOUND",
+      `${CHROME_ORIGIN}/overlay.html`,
+      true,
+    );
+
+    expect(view.visible).toBe(false);
+    expect(shell.state().notice).toContain("overlay page failed to load");
+    expect(shell.state().overlayAvailable).toBe(false);
+    expect(chrome().webContents.sent).toContainEqual({
+      channel: CHROME_OVERLAY_CLOSED,
+      args: [overlayClosedMessage(descriptor, "host", null)],
+    });
+    expect(chrome().webContents.focusCount).toBeGreaterThan(0);
   });
 });

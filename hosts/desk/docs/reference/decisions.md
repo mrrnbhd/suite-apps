@@ -400,6 +400,10 @@ The rules that shape the Suite host.
   the second pass moves them and deletes that path.
 - The overlay view is rebuilt with the window and after its renderer crashes. A new pack view is
   appended above it, so the host raises the overlay again after every pack view is added.
+- If `overlay.html` fails to load, the view stays hidden and an open surface is closed first. The
+  `overlayAvailable` state field goes false, so the chrome stops supplying `onOverlay` and the bar
+  draws its own inline popovers again; a host notice says why. A blank page never becomes a scrim
+  over the pack, so the pack keeps input.
 
 ## Channels
 

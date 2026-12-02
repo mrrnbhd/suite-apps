@@ -25,6 +25,7 @@ import type { ChromeActions, ChromeApi } from "./bridge.js";
 import { refusalActionLabel, toCatalogueRows, toPackRows } from "./hostProps.js";
 import { LauncherEmpty } from "./LauncherEmpty.js";
 import { chromeOverlayOpen, overlayReporter } from "./overlay.js";
+import { routeOverlayClose } from "./overlayDispatch.js";
 import { EMPTY_RELAY, SyncPanel } from "./SyncPanel.js";
 
 /**
@@ -62,6 +63,7 @@ const DEFAULT_STATE: ShellState = {
   notice: null,
   reminderStatus: null,
   relay: EMPTY_RELAY,
+  overlayAvailable: false,
   packMenu: null,
 };
 
@@ -326,40 +328,44 @@ export function ChromeApp({ api }: ChromeAppProps) {
   useEffect(() => {
     api.onOverlayClosed((message) => {
       setOverlayKind(null);
-      const trigger = document.querySelector<HTMLElement>(
-        `[data-overlay-trigger="${message.trigger}"]`,
+      routeOverlayClose(
+        message,
+        (triggerName) => {
+          const trigger = document.querySelector<HTMLElement>(
+            `[data-overlay-trigger="${triggerName}"]`,
+          );
+          if (trigger !== null) trigger.focus();
+          else document.getElementById("host-bar")?.querySelector<HTMLElement>("button")?.focus();
+        },
+        (action) => {
+          switch (action.type) {
+            case "activate-tab":
+              run(api.activateTab(action.tabId));
+              break;
+            case "pack-menu":
+              void api.packMenuAction(action.action);
+              break;
+            case "open-pack":
+              run(api.openPack(action.packId));
+              break;
+            case "open-document":
+              run(api.openDocument(action.packId, action.documentId));
+              break;
+            case "new-document":
+              run(api.newDocument(action.packId));
+              break;
+            case "open-screen":
+              run(api.openScreen(action.screenId));
+              break;
+            case "new-screen":
+              composeScreen();
+              break;
+            case "open-settings":
+              openSettings(action.section);
+              break;
+          }
+        },
       );
-      if (trigger !== null) trigger.focus();
-      else document.getElementById("host-bar")?.querySelector<HTMLElement>("button")?.focus();
-
-      const action = message.action;
-      if (action === null) return;
-      switch (action.type) {
-        case "activate-tab":
-          run(api.activateTab(action.tabId));
-          break;
-        case "pack-menu":
-          void api.packMenuAction(action.action);
-          break;
-        case "open-pack":
-          run(api.openPack(action.packId));
-          break;
-        case "open-document":
-          run(api.openDocument(action.packId, action.documentId));
-          break;
-        case "new-document":
-          run(api.newDocument(action.packId));
-          break;
-        case "open-screen":
-          run(api.openScreen(action.screenId));
-          break;
-        case "new-screen":
-          composeScreen();
-          break;
-        case "open-settings":
-          openSettings(action.section);
-          break;
-      }
     });
   }, [api, composeScreen, openSettings, run]);
 
@@ -580,7 +586,7 @@ export function ChromeApp({ api }: ChromeAppProps) {
           openPicker={openPicker}
           syncPanelId="sync-panel"
           onPopoverChange={setBarPopover}
-          onOverlay={requestOverlay}
+          {...(state.overlayAvailable ? { onOverlay: requestOverlay } : {})}
           overlayOpen={overlayKind}
           actions={hostBarActions}
         />

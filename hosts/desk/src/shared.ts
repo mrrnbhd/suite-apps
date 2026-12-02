@@ -734,6 +734,13 @@ export interface ShellState {
   readonly reminderStatus: string | null;
   readonly relay: RelayView;
   /**
+   * Whether the transparent overlay page is loaded and can draw a bar surface.
+   *
+   * False until the page reports `did-finish-load`, and false again if it fails. The
+   * chrome then keeps the bar's own inline popovers so a menu always opens somewhere.
+   */
+  readonly overlayAvailable: boolean;
+  /**
    * The active pack's menu-bar material, or null when it publishes none.
    *
    * Only the active tab's slots are here: the bar draws one pack at a time, and carrying
