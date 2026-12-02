@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { cx } from "../cx.js";
 import { EDGE, FOCUS_RING, INK, MOTION, SURFACE } from "../tokens.js";
 
@@ -9,10 +10,22 @@ export interface PackCardProps {
   readonly description?: string;
   /** The pack card's icon, as a data URI. Absent draws the pack's initial. */
   readonly icon?: string;
+  /**
+   * The app's official mark, already on its themed tile (`PackMark size="lg"`).
+   *
+   * A node rather than a URL: the mark is painted with `currentColor`, so one
+   * drawing follows the host's preset. When present it replaces the icon tile.
+   */
+  readonly mark?: ReactNode;
   readonly status?: PackStatus;
   readonly version?: string;
   /** The card is the one whose details the rail is showing. */
   readonly selected?: boolean;
+  /**
+   * The tile's menu trigger. It is a sibling of the card button, never a child,
+   * so opening the menu cannot launch or install the app.
+   */
+  readonly menu?: ReactNode;
   readonly onSelect: () => void;
 }
 
@@ -24,88 +37,105 @@ const STATUS_LABEL: Record<PackStatus, string> = {
 };
 
 /**
- * One pack in a host's catalogue.
+ * One app in a host's catalogue or Home grid.
  *
- * The card is a chooser, not a launcher: choosing it shows the pack's details and its one action
- * in the rail, which is where versions, publishers and capabilities live. A person scanning Home
- * should see a mark, a name and a sentence — not a fingerprint.
+ * The card draws only what a person scanning a shelf needs: the app's own mark, its name, one
+ * sentence and its state. Which action the press takes — open, preview, install or update —
+ * belongs to the caller, so the same card is a catalogue chooser and a launcher without a
+ * second tile. The technical record stays in the details the caller opens from `menu`.
  */
 export function PackCard({
   name,
   description,
   icon,
+  mark,
   status = "available",
   version,
   selected = false,
+  menu,
   onSelect,
 }: PackCardProps) {
   return (
-    <button
-      type="button"
-      aria-pressed={selected}
-      onClick={onSelect}
+    <div
       className={cx(
-        "group flex w-full items-start gap-3 rounded-lg border p-3 text-left",
+        "group relative flex w-full min-w-0 flex-col rounded-lg border",
         selected
           ? "border-[var(--accent)] bg-[var(--surface-strong)]"
           : cx(EDGE.hairline, SURFACE.base),
-        "hover:bg-[var(--surface-sunk)]",
         MOTION,
-        FOCUS_RING,
       )}
     >
-      <span
-        aria-hidden="true"
+      <button
+        type="button"
+        aria-pressed={selected}
+        onClick={onSelect}
         className={cx(
-          "flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-md",
-          SURFACE.sunk,
-          INK.muted,
+          "flex w-full items-start gap-3 rounded-lg p-3 text-left",
+          "hover:bg-[var(--surface-sunk)]",
+          MOTION,
+          FOCUS_RING,
         )}
       >
-        {icon === undefined ? (
-          <span className="text-[length:var(--text-title,15px)]">
-            {name.trim().slice(0, 1).toUpperCase()}
-          </span>
+        {mark !== undefined ? (
+          mark
         ) : (
-          <img src={icon} alt="" className="h-6 w-6 object-contain" />
-        )}
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="flex items-baseline gap-2">
           <span
+            aria-hidden="true"
             className={cx(
-              "min-w-0 flex-1 truncate text-[length:var(--text-title,15px)]",
-              INK.base,
-            )}
-          >
-            {name}
-          </span>
-          {version === undefined ? null : (
-            <span className={cx("shrink-0 text-[length:var(--text-caption,11px)]", INK.faint)}>
-              {version}
-            </span>
-          )}
-        </span>
-        {description === undefined ? null : (
-          <span
-            className={cx(
-              "mt-0.5 block text-[length:var(--text-label,12px)] leading-relaxed",
+              "flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg",
+              SURFACE.sunk,
               INK.muted,
             )}
           >
-            {description}
+            {icon === undefined ? (
+              <span className="text-[length:var(--text-title,15px)]">
+                {name.trim().slice(0, 1).toUpperCase()}
+              </span>
+            ) : (
+              <img src={icon} alt="" className="h-6 w-6 object-contain" />
+            )}
           </span>
         )}
-        <span
-          className={cx(
-            "mt-2 block text-[length:var(--text-caption,11px)]",
-            status === "installed" ? INK.muted : INK.faint,
-            status === "update" ? "text-[var(--accent)]" : undefined,
+        <span className="min-w-0 flex-1">
+          <span className="flex items-baseline gap-2 pr-6">
+            <span
+              className={cx(
+                "min-w-0 flex-1 truncate text-[length:var(--text-title,15px)]",
+                INK.base,
+              )}
+            >
+              {name}
+            </span>
+            {version === undefined ? null : (
+              <span className={cx("shrink-0 text-[length:var(--text-caption,11px)]", INK.faint)}>
+                {version}
+              </span>
+            )}
+          </span>
+          {description === undefined ? null : (
+            <span
+              className={cx(
+                "mt-0.5 block text-[length:var(--text-label,12px)] leading-relaxed",
+                INK.muted,
+              )}
+            >
+              {description}
+            </span>
           )}
-        >
-          {STATUS_LABEL[status]}
+          <span
+            className={cx(
+              "mt-2 block text-[length:var(--text-caption,11px)]",
+              status === "installed" ? INK.muted : INK.faint,
+              status === "update" ? "text-[var(--accent)]" : undefined,
+            )}
+          >
+            {STATUS_LABEL[status]}
+          </span>
         </span>
-      </span>
-    </button>
+      </button>
+      {menu === undefined ? null : (
+        <div className="absolute right-1.5 top-1.5 shrink-0">{menu}</div>
+      )}
+    </div>
   );
 }

@@ -19,7 +19,8 @@ import {
   type HostMenuBarActions,
   type HostMenuBarPickerData,
   NoticeBar,
-  PackLibrary,
+  PackHomeGrid,
+  type PackHomeGridProps,
   type PackLibraryProps,
   PackSettings,
   type PackSettingsSection,
@@ -924,6 +925,31 @@ export function App() {
     ],
   );
 
+  /**
+   * Home's widget body: the same rows the library draws, in one store-style grid.
+   *
+   * Settings keeps the library; Home gets one tile per app, so an installed app
+   * and a catalogue entry never read as two lists. The host still owns every
+   * install, launch and removal the grid asks for.
+   */
+  const homeGrid = useMemo<PackHomeGridProps>(
+    () => ({
+      packs: library.packs,
+      catalogue: library.catalogue,
+      query: library.query,
+      onQuery: library.onQuery,
+      onOpen: library.onOpenPack,
+      onInstall: library.onInstallPack,
+      onUninstall: library.onUninstallPack,
+      onReaskConsent: library.onReaskConsent,
+      ...(library.refusalLabel === undefined ? {} : { refusalLabel: library.refusalLabel }),
+      ...(library.onAddPack === undefined ? {} : { onAddPack: library.onAddPack }),
+      ...(library.onError === undefined ? {} : { onError: library.onError }),
+      focusSignal: libraryFocus,
+    }),
+    [library, libraryFocus],
+  );
+
   const screenActions = useMemo<ScreensActions>(() => {
     const run = (action: () => Promise<unknown>, failure?: string) => {
       void action()
@@ -1345,9 +1371,9 @@ export function App() {
   const renderHostWidget = useCallback(
     (widget: ScreenWidget) =>
       widget.source === "host" && widget.registryId === GO_APPS_WIDGET ? (
-        <PackLibrary {...library} focusSignal={libraryFocus} />
+        <PackHomeGrid {...homeGrid} />
       ) : null,
-    [library, libraryFocus],
+    [homeGrid],
   );
 
   const surface = surfaceOf(tabs);

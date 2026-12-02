@@ -5,6 +5,7 @@ import { IconButton } from "../IconButton.js";
 import { SyncPill } from "../menu/SyncPill.js";
 import { HostTabBar, type HostTab } from "./HostTabBar.js";
 import { packMenuZones } from "./PackMenuSlots.js";
+import { PackMark } from "./PackMark.js";
 
 const suiteMark = <AppMark viewBox="0 0 24 24" paths={["M12 2 22 12 12 22 2 12z"]} label="Suite" />;
 
@@ -13,19 +14,19 @@ const tabs: HostTab[] = [
     id: "canvas",
     title: "Canvas",
     kind: "pack",
-    icon: <AppMark viewBox="0 0 24 24" paths={["M4 4h7v7H4zM13 13h7v7h-7z"]} />,
+    icon: <PackMark id="canvas" size="sm" />,
   },
   {
     id: "planner",
     title: "Planner",
     kind: "pack",
-    icon: <AppMark viewBox="0 0 24 24" paths={["M5 4h14v3H5zM5 10h9v2H5zM5 15h11v2H5z"]} />,
+    icon: <PackMark id="planner" size="sm" />,
   },
   {
     id: "budget",
     title: "Budget",
     kind: "pack",
-    icon: <AppMark viewBox="0 0 24 24" paths={["M4 6h16v12H4zM7 10h4v4H7z"]} />,
+    icon: <PackMark id="budget" size="sm" />,
   },
   {
     id: "home",

@@ -11,20 +11,22 @@ import {
   sizeCells,
   type WidgetRegistry,
 } from "@suite/screens";
-import type {
-  CataloguePackRow,
-  ChromeTab,
-  HostTab,
-  PackDenial,
-  PackPublisher,
-  PackRow,
-  ScreenChoice,
-  ScreenDetail,
-  ScreenEntry,
-  ScreenPack,
-  ScreenRow,
-  ScreenWidget,
-  ScreenWidgetField,
+import {
+  type CataloguePackRow,
+  type ChromeTab,
+  type HostTab,
+  hasPackMark,
+  type PackDenial,
+  PackMark,
+  type PackPublisher,
+  type PackRow,
+  type ScreenChoice,
+  type ScreenDetail,
+  type ScreenEntry,
+  type ScreenPack,
+  type ScreenRow,
+  type ScreenWidget,
+  type ScreenWidgetField,
 } from "@suite/ui/chrome";
 import { createElement } from "react";
 import type { CatalogueEntry } from "../host/catalogue.js";
@@ -69,26 +71,28 @@ export function consentLabel(capability: string): string {
   return CONSENT_LABELS[capability] ?? capability;
 }
 
-/** A one-character tab mark, so two packs are distinguishable in a crowded strip. */
+/**
+ * A pack tab wears the app's own official mark; a Screen keeps the fallback dot.
+ *
+ * A third-party pack has no artwork in the shared registry, so it keeps the dot
+ * the strip has always drawn rather than an invented glyph.
+ */
 function tabIcon(tab: ChromeTab) {
-  return createElement("span", {
-    "aria-hidden": true,
-    className:
-      tab.kind === "pack"
-        ? "h-1.5 w-1.5 shrink-0 rounded-[var(--radius-sm)]"
-        : "h-1.5 w-1.5 shrink-0 rounded-full",
-    style: { background: colorFor(tab.kind === "pack" ? tab.packId : tab.screenId) },
-  });
+  if (tab.kind !== "pack" || !hasPackMark(tab.packId)) return undefined;
+  return createElement(PackMark, { id: tab.packId, size: "xs" });
 }
 
 /** The shared strip's view of the host's tab list. */
 export function toHostTabs(tabs: readonly ChromeTab[]): readonly HostTab[] {
-  return tabs.map((tab) => ({
-    id: tab.id,
-    title: tab.title,
-    kind: tab.kind,
-    icon: tabIcon(tab),
-  }));
+  return tabs.map((tab) => {
+    const icon = tabIcon(tab);
+    return {
+      id: tab.id,
+      title: tab.title,
+      kind: tab.kind,
+      ...(icon === undefined ? {} : { icon }),
+    };
+  });
 }
 
 /** The smallest pack shape Home's empty state reads. */

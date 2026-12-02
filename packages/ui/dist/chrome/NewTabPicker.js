@@ -3,6 +3,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { cx } from "../cx.js";
 import { Modal } from "../Modal.js";
 import { FOCUS_RING, INK, MOTION, SURFACE } from "../tokens.js";
+import { hasPackMark, PackMark } from "./PackMark.js";
 /** How many documents a Recent section shows. */
 const RECENT_LIMIT = 5;
 const NEUTRAL_NOUN = { singular: "document", plural: "documents" };
@@ -92,6 +93,7 @@ export function NewTabPicker({ open, packs, screens, openDocuments, onClose, onO
                         ? owner.name
                         : `${owner.name} · ${document.description}`,
                     icon: owner.icon,
+                    markId: owner.id,
                     disabled: false,
                     run: () => onOpenDocument(owner.id, document.id),
                 });
@@ -106,6 +108,7 @@ export function NewTabPicker({ open, packs, screens, openDocuments, onClose, onO
                 label: row.name,
                 description: row.description,
                 icon: row.icon,
+                markId: row.id,
                 disabled: row.unavailable === true,
                 ...(row.documents !== undefined && row.unavailable !== true
                     ? { drill: row.id, hint: `${String(count)} ${nounFor(row).plural}` }
@@ -131,6 +134,7 @@ export function NewTabPicker({ open, packs, screens, openDocuments, onClose, onO
                         ? owner.name
                         : `${owner.name} · ${document.description}`,
                     icon: owner.icon,
+                    markId: owner.id,
                     disabled: false,
                     run: () => onOpenDocument(owner.id, document.id),
                 });
@@ -206,6 +210,7 @@ export function NewTabPicker({ open, packs, screens, openDocuments, onClose, onO
             label: document.name,
             description: document.description,
             icon: owner.icon,
+            markId: owner.id,
             disabled: false,
             run: () => onOpenDocument(owner.id, document.id),
         });
@@ -342,9 +347,12 @@ export function NewTabPicker({ open, packs, screens, openDocuments, onClose, onO
                                     const selected = index === activeIndex;
                                     return (_jsxs("div", { id: `${listId}-option-${index}`, role: "option", "aria-selected": selected, "aria-disabled": item.disabled ? true : undefined, tabIndex: -1, onClick: () => activate(item), onMouseMove: () => setActive(index), className: cx("flex items-center gap-3 rounded-md px-2 py-2", selected ? SURFACE.sunk : undefined, item.disabled
                                             ? "cursor-not-allowed opacity-50"
-                                            : "cursor-pointer hover:bg-[var(--surface-sunk)]", MOTION), children: [item.icon === undefined ? (_jsx("span", { "aria-hidden": "true", className: cx("h-1.5 w-1.5 shrink-0 rounded-full", item.group === "Packs" || item.group === "Recents"
+                                            : "cursor-pointer hover:bg-[var(--surface-sunk)]", MOTION), children: [item.icon !== undefined ? (_jsx("span", { "aria-hidden": "true", className: "flex h-6 w-6 shrink-0 items-center justify-center overflow-hidden rounded-md [&_img]:h-full [&_img]:w-full [&_img]:object-contain", children: item.icon })) : item.markId !== undefined && hasPackMark(item.markId) ? (
+                                            // The pack menu shows the same official mark as its tab, so an
+                                            // app is one drawing wherever a person meets it.
+                                            _jsx(PackMark, { id: item.markId, size: "sm" })) : (_jsx("span", { "aria-hidden": "true", className: cx("h-1.5 w-1.5 shrink-0 rounded-full", item.group === "Packs" || item.group === "Recents"
                                                     ? "bg-[var(--accent)]"
-                                                    : "bg-[var(--ink-faint)]") })) : (_jsx("span", { "aria-hidden": "true", className: "flex h-6 w-6 shrink-0 items-center justify-center overflow-hidden rounded-md [&_img]:h-full [&_img]:w-full [&_img]:object-contain", children: item.icon })), _jsxs("span", { className: "min-w-0 flex-1", children: [_jsx("span", { className: "block truncate text-[length:var(--text-body,13px)] text-[var(--ink)]", children: item.label }), item.description === undefined ? null : (_jsx("span", { className: "block truncate text-[length:var(--text-caption,11px)] text-[var(--ink-muted)]", children: item.description }))] }), item.disabled ? (_jsx("span", { className: "shrink-0 text-[length:var(--text-caption,11px)] text-[var(--ink-faint)]", children: "unavailable" })) : null, item.hint === undefined ? null : (_jsx("span", { className: "shrink-0 text-[length:var(--text-caption,11px)] text-[var(--ink-faint)]", children: item.hint })), item.drill === undefined ? null : (_jsx("svg", { "aria-hidden": "true", viewBox: "0 0 16 16", className: "h-3 w-3 shrink-0 text-[var(--ink-faint)]", fill: "none", stroke: "currentColor", strokeWidth: "1.5", children: _jsx("path", { d: "m6 3 5 5-5 5" }) }))] }, item.key));
+                                                    : "bg-[var(--ink-faint)]") })), _jsxs("span", { className: "min-w-0 flex-1", children: [_jsx("span", { className: "block truncate text-[length:var(--text-body,13px)] text-[var(--ink)]", children: item.label }), item.description === undefined ? null : (_jsx("span", { className: "block truncate text-[length:var(--text-caption,11px)] text-[var(--ink-muted)]", children: item.description }))] }), item.disabled ? (_jsx("span", { className: "shrink-0 text-[length:var(--text-caption,11px)] text-[var(--ink-faint)]", children: "unavailable" })) : null, item.hint === undefined ? null : (_jsx("span", { className: "shrink-0 text-[length:var(--text-caption,11px)] text-[var(--ink-faint)]", children: item.hint })), item.drill === undefined ? null : (_jsx("svg", { "aria-hidden": "true", viewBox: "0 0 16 16", className: "h-3 w-3 shrink-0 text-[var(--ink-faint)]", fill: "none", stroke: "currentColor", strokeWidth: "1.5", children: _jsx("path", { d: "m6 3 5 5-5 5" }) }))] }, item.key));
                                 }) })] }, group.label))) }) }), empty ? (_jsx("p", { role: "status", className: "px-2 py-3 text-[length:var(--text-body,13px)] text-[var(--ink-muted)]", children: pack === undefined
                     ? `Nothing matches “${query.trim()}”. Try a pack, a Screen or “Settings”.`
                     : `Nothing matches “${query.trim()}” in ${noun.plural}.` })) : null] }));

@@ -1,3 +1,4 @@
+import { PackMark } from "@suite/ui/chrome";
 import type { ReactElement } from "react";
 import { describe, expect, it } from "vitest";
 import type { RelayView, ShellTab } from "../../shared.js";
@@ -23,22 +24,26 @@ function relay(overrides: Partial<RelayView> = {}): RelayView {
 }
 
 describe("the host bar's state mapping", () => {
-  it("maps pack and screen tabs and keeps their identity colour", () => {
+  it("gives a pack tab the app's official mark and a Screen the fallback dot", () => {
     const mapped = toHostTabs(tabs);
     expect(mapped.map(({ id, title, kind }) => ({ id, title, kind }))).toEqual([
       { id: "tab-1", title: "Canvas", kind: "pack" },
       { id: "tab-2", title: "Home", kind: "screen" },
     ]);
 
-    const packIcon = mapped[0]?.icon as ReactElement<{ style: { background: string } }>;
-    const screenIcon = mapped[1]?.icon as ReactElement<{ style: { background: string } }>;
-    expect(packIcon.props.style.background).toBe(colorFor("canvas"));
-    expect(screenIcon.props.style.background).toBe(colorFor("home"));
-    expect(packIcon.props.style.background).not.toBe(screenIcon.props.style.background);
-    // A role, not an hsl literal: the theme decides what the dot is in each mode, and Go
-    // draws the same strip with the same list.
+    const packIcon = mapped[0]?.icon as ReactElement<{ id: string; size: string }>;
+    expect(packIcon.type).toBe(PackMark);
+    expect(packIcon.props).toMatchObject({ id: "canvas", size: "xs" });
+    expect(mapped[1]?.icon).toBeUndefined();
+    // A role, not an hsl literal: the theme decides what the fallback dot is in each mode.
     expect(colorFor("canvas")).toMatch(/^var\(--hue-/u);
-    expect(colorFor("home")).toMatch(/^var\(--hue-/u);
+  });
+
+  it("keeps the dot for a third-party pack with no official artwork", () => {
+    const mapped = toHostTabs([
+      { kind: "pack", id: "tab-3", packId: "notes", title: "Notes", entry: "index.html" },
+    ]);
+    expect(mapped[0]?.icon).toBeUndefined();
   });
 
   it("names the relay lifecycle as the shared pill does", () => {

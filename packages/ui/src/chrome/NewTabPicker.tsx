@@ -2,6 +2,7 @@ import { type KeyboardEvent, type ReactNode, useEffect, useId, useRef, useState 
 import { cx } from "../cx.js";
 import { Modal } from "../Modal.js";
 import { FOCUS_RING, INK, MOTION, SURFACE } from "../tokens.js";
+import { hasPackMark, PackMark } from "./PackMark.js";
 
 /** How many documents a Recent section shows. */
 const RECENT_LIMIT = 5;
@@ -84,6 +85,8 @@ interface PickerItem {
   readonly label: string;
   readonly description?: string | undefined;
   readonly icon?: ReactNode;
+  /** The app whose official mark this row shows when it passes no `icon` of its own. */
+  readonly markId?: string | undefined;
   readonly disabled: boolean;
   /** A note at the end of the row: a count, or "unavailable". */
   readonly hint?: string;
@@ -212,6 +215,7 @@ export function NewTabPicker({
               ? owner.name
               : `${owner.name} · ${document.description}`,
           icon: owner.icon,
+          markId: owner.id,
           disabled: false,
           run: () => onOpenDocument(owner.id, document.id),
         });
@@ -227,6 +231,7 @@ export function NewTabPicker({
         label: row.name,
         description: row.description,
         icon: row.icon,
+        markId: row.id,
         disabled: row.unavailable === true,
         ...(row.documents !== undefined && row.unavailable !== true
           ? { drill: row.id, hint: `${String(count)} ${nounFor(row).plural}` }
@@ -257,6 +262,7 @@ export function NewTabPicker({
               ? owner.name
               : `${owner.name} · ${document.description}`,
           icon: owner.icon,
+          markId: owner.id,
           disabled: false,
           run: () => onOpenDocument(owner.id, document.id),
         });
@@ -341,6 +347,7 @@ export function NewTabPicker({
       label: document.name,
       description: document.description,
       icon: owner.icon,
+      markId: owner.id,
       disabled: false,
       run: () => onOpenDocument(owner.id, document.id),
     });
@@ -609,7 +616,18 @@ export function NewTabPicker({
                         MOTION,
                       )}
                     >
-                      {item.icon === undefined ? (
+                      {item.icon !== undefined ? (
+                        <span
+                          aria-hidden="true"
+                          className="flex h-6 w-6 shrink-0 items-center justify-center overflow-hidden rounded-md [&_img]:h-full [&_img]:w-full [&_img]:object-contain"
+                        >
+                          {item.icon}
+                        </span>
+                      ) : item.markId !== undefined && hasPackMark(item.markId) ? (
+                        // The pack menu shows the same official mark as its tab, so an
+                        // app is one drawing wherever a person meets it.
+                        <PackMark id={item.markId} size="sm" />
+                      ) : (
                         <span
                           aria-hidden="true"
                           className={cx(
@@ -619,13 +637,6 @@ export function NewTabPicker({
                               : "bg-[var(--ink-faint)]",
                           )}
                         />
-                      ) : (
-                        <span
-                          aria-hidden="true"
-                          className="flex h-6 w-6 shrink-0 items-center justify-center overflow-hidden rounded-md [&_img]:h-full [&_img]:w-full [&_img]:object-contain"
-                        >
-                          {item.icon}
-                        </span>
                       )}
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-[length:var(--text-body,13px)] text-[var(--ink)]">

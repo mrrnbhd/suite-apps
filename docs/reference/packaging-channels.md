@@ -505,8 +505,13 @@ The card is one JSON object, format `suite.pack.card`, version `1`:
 | `shelf` | The suite Home order: Canvas 1, Planner 2, Budget 3, Help 4. |
 | `icon` | A base64 `data:image/svg+xml` or `data:image/png` URI. |
 
-Canvas, Planner and Budget use the glyph their `AppMark` already draws; Help uses the headset in its
-own `resources/icon.svg`. `@suite/pack` owns the card shape, parser and URL helper, so the phone
+Every card uses the app's own artwork: Canvas's
+[`icon.svg`](../../legacy/canvas/desktop/build/icon.svg), Planner's and Budget's `resources/icon.svg`,
+and Help's [`icon.svg`](../../legacy/help/resources/icon.svg). The build places each drawing on one
+suite tile — the same size, radius and near-black background for all four — so a glyph written
+`fill="#fff"` reads on a light page. Help paints an opaque square of its own; the tile replaces that
+square rather than nesting one background inside another, and the app's file is left untouched.
+`@suite/pack` owns the card shape, parser and URL helper, so the phone
 reads the same contract as the release build. A card is presentation only and is not signed. The
 archive's publisher signature and file hashes remain the proof, and the catalogue entry is what a
 host verifies before it offers an install. `scripts/release-index.mjs` uploads every archive, then

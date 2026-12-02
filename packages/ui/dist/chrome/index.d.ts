@@ -19,6 +19,8 @@ export { formatBytes, PackLibrary, type PackLibraryProps } from "./PackLibrary.j
 export { packMenuZones, type PackMenuControl, type PackMenuFoldRow, type PackMenuZones, } from "./PackMenuSlots.js";
 export { NewTabPicker, type NewTabDocument, type NewTabPack, type NewTabPickerProps, type NewTabScreen, } from "./NewTabPicker.js";
 export { PackCard, type PackCardProps, type PackStatus, } from "./PackCard.js";
+export { hasPackMark, PACK_MARK_ARTWORK, PackMark, type PackMarkArtwork, type PackMarkProps, type PackMarkSize, } from "./PackMark.js";
+export { PackHomeGrid, type PackHomeGridProps } from "./PackHomeGrid.js";
 export { PackRail, type PackRailAction, type PackRailDetail, type PackRailPack, type PackRailProps, type PackRailScreenshot, } from "./PackRail.js";
 export { PackSettings, type PackSettingsProps, type PackSettingsSection, packSettingsSections, } from "./PackSettings.js";
 export { ScreensPanel, ScreensSurface, WidgetTile, type ScreensActions, type ScreensSurfaceProps, type ScreensSurfaceView, type WidgetContext, } from "./ScreensSurface.js";

@@ -8,15 +8,16 @@ const STATUS_LABEL = {
     unavailable: "Unavailable",
 };
 /**
- * One pack in a host's catalogue.
+ * One app in a host's catalogue or Home grid.
  *
- * The card is a chooser, not a launcher: choosing it shows the pack's details and its one action
- * in the rail, which is where versions, publishers and capabilities live. A person scanning Home
- * should see a mark, a name and a sentence — not a fingerprint.
+ * The card draws only what a person scanning a shelf needs: the app's own mark, its name, one
+ * sentence and its state. Which action the press takes — open, preview, install or update —
+ * belongs to the caller, so the same card is a catalogue chooser and a launcher without a
+ * second tile. The technical record stays in the details the caller opens from `menu`.
  */
-export function PackCard({ name, description, icon, status = "available", version, selected = false, onSelect, }) {
-    return (_jsxs("button", { type: "button", "aria-pressed": selected, onClick: onSelect, className: cx("group flex w-full items-start gap-3 rounded-lg border p-3 text-left", selected
+export function PackCard({ name, description, icon, mark, status = "available", version, selected = false, menu, onSelect, }) {
+    return (_jsxs("div", { className: cx("group relative flex w-full min-w-0 flex-col rounded-lg border", selected
             ? "border-[var(--accent)] bg-[var(--surface-strong)]"
-            : cx(EDGE.hairline, SURFACE.base), "hover:bg-[var(--surface-sunk)]", MOTION, FOCUS_RING), children: [_jsx("span", { "aria-hidden": "true", className: cx("flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-md", SURFACE.sunk, INK.muted), children: icon === undefined ? (_jsx("span", { className: "text-[length:var(--text-title,15px)]", children: name.trim().slice(0, 1).toUpperCase() })) : (_jsx("img", { src: icon, alt: "", className: "h-6 w-6 object-contain" })) }), _jsxs("span", { className: "min-w-0 flex-1", children: [_jsxs("span", { className: "flex items-baseline gap-2", children: [_jsx("span", { className: cx("min-w-0 flex-1 truncate text-[length:var(--text-title,15px)]", INK.base), children: name }), version === undefined ? null : (_jsx("span", { className: cx("shrink-0 text-[length:var(--text-caption,11px)]", INK.faint), children: version }))] }), description === undefined ? null : (_jsx("span", { className: cx("mt-0.5 block text-[length:var(--text-label,12px)] leading-relaxed", INK.muted), children: description })), _jsx("span", { className: cx("mt-2 block text-[length:var(--text-caption,11px)]", status === "installed" ? INK.muted : INK.faint, status === "update" ? "text-[var(--accent)]" : undefined), children: STATUS_LABEL[status] })] })] }));
+            : cx(EDGE.hairline, SURFACE.base), MOTION), children: [_jsxs("button", { type: "button", "aria-pressed": selected, onClick: onSelect, className: cx("flex w-full items-start gap-3 rounded-lg p-3 text-left", "hover:bg-[var(--surface-sunk)]", MOTION, FOCUS_RING), children: [mark !== undefined ? (mark) : (_jsx("span", { "aria-hidden": "true", className: cx("flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg", SURFACE.sunk, INK.muted), children: icon === undefined ? (_jsx("span", { className: "text-[length:var(--text-title,15px)]", children: name.trim().slice(0, 1).toUpperCase() })) : (_jsx("img", { src: icon, alt: "", className: "h-6 w-6 object-contain" })) })), _jsxs("span", { className: "min-w-0 flex-1", children: [_jsxs("span", { className: "flex items-baseline gap-2 pr-6", children: [_jsx("span", { className: cx("min-w-0 flex-1 truncate text-[length:var(--text-title,15px)]", INK.base), children: name }), version === undefined ? null : (_jsx("span", { className: cx("shrink-0 text-[length:var(--text-caption,11px)]", INK.faint), children: version }))] }), description === undefined ? null : (_jsx("span", { className: cx("mt-0.5 block text-[length:var(--text-label,12px)] leading-relaxed", INK.muted), children: description })), _jsx("span", { className: cx("mt-2 block text-[length:var(--text-caption,11px)]", status === "installed" ? INK.muted : INK.faint, status === "update" ? "text-[var(--accent)]" : undefined), children: STATUS_LABEL[status] })] })] }), menu === undefined ? null : (_jsx("div", { className: "absolute right-1.5 top-1.5 shrink-0", children: menu }))] }));
 }
 //# sourceMappingURL=PackCard.js.map

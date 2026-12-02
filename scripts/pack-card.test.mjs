@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { after, describe, it } from "node:test";
 import {
   CARD_FORMAT,
@@ -17,10 +18,39 @@ import {
 } from "./lib/packCard.mjs";
 
 const roots = [];
+const repo = dirname(dirname(fileURLToPath(import.meta.url)));
 
 after(() => {
   for (const root of roots) rmSync(root, { recursive: true, force: true });
 });
+
+/** The SVG text inside a base64 `data:image/svg+xml` card icon. */
+function decodeIcon(uri) {
+  assert.match(uri, /^data:image\/svg\+xml;base64,/u);
+  return Buffer.from(uri.slice(uri.indexOf(",") + 1), "base64").toString("utf8");
+}
+
+/** WCAG relative luminance and contrast, for the tile's own two colours. */
+function luminance(hex) {
+  const channels = hex
+    .replace("#", "")
+    .match(/.{2}/gu)
+    .map((channel) => Number.parseInt(channel, 16) / 255)
+    .map((value) => (value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
+}
+
+function ratio(left, right) {
+  const [bright, dark] = [luminance(left), luminance(right)].sort((a, b) => b - a);
+  return (bright + 0.05) / (dark + 0.05);
+}
+
+const OFFICIAL_ICONS = {
+  canvas: join(repo, "legacy", "canvas", "desktop", "build", "icon.svg"),
+  planner: join(repo, "legacy", "planner", "resources", "icon.svg"),
+  budget: join(repo, "legacy", "budget", "resources", "icon.svg"),
+  help: join(repo, "legacy", "help", "resources", "icon.svg"),
+};
 
 function workspace() {
   const root = mkdtempSync(join(tmpdir(), "suite-pack-card-"));
@@ -120,6 +150,28 @@ describe("the pack card sidecar", () => {
       shelves.push(written.card.shelf);
     }
     assert.deepEqual(shelves, [1, 2, 3, 4]);
+  });
+
+  it("draws every card on one suite tile from the app's own icon.svg", () => {
+    for (const [id, path] of Object.entries(OFFICIAL_ICONS)) {
+      const svg = decodeIcon(PACK_CARD_META[id].icon);
+      // One size, one radius, one background for all four: Help's own opaque square is
+      // replaced by the tile, not layered inside it.
+      assert.match(svg, /viewBox="0 0 48 48"/u, id);
+      assert.match(svg, /<rect width="48" height="48" rx="12" fill="#1f1e1c"\/>/u, id);
+
+      const source = readFileSync(path, "utf8");
+      const drawn = [...source.matchAll(/<path\b[^>]*?\bd="([^"]+)"[^>]*>/gu)]
+        .filter((match) => !/\bfill="none"/u.test(match[0]))
+        .map((match) => match[1]);
+      assert.ok(drawn.length > 0, `${id} draws no path`);
+      for (const pathData of drawn) {
+        assert.ok(svg.includes(`d="${pathData}"`), `${id} keeps its own drawing`);
+      }
+    }
+
+    // The tile is opaque, so the glyph clears the text floor in both host modes.
+    assert.ok(ratio("#fcfbf9", "#1f1e1c") >= 7, "the card mark is not legible on its tile");
   });
 
   it("refuses an unknown field, a bad format and a multi-line description", () => {
