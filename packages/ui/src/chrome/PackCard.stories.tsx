@@ -57,3 +57,34 @@ export const Selected: Story = {
 export const NoIcon: Story = {
   args: { name: "Notes", description: "A pack with no artwork yet" },
 };
+
+/**
+ * Two cards in one row with different description lengths.
+ *
+ * The grid stretches both cards to the tallest, so the state line has to sit on the card's
+ * bottom edge rather than trailing the last line of copy. Otherwise "Installed" floats at a
+ * different height on every card and the shelf reads as ragged.
+ */
+export const UnevenDescriptions: Story = {
+  render: () => (
+    <div className="grid w-[560px] grid-cols-2 items-stretch gap-3">
+      <PackCard
+        name="Budget"
+        description="A local-first envelope budget."
+        status="installed"
+        version="0.4.5"
+        icon={icon}
+        onSelect={() => {}}
+      />
+      <PackCard
+        name="Canvas"
+        description="A local-first canvas of boards, cards and links, where every change stays on this machine."
+        status="installed"
+        version="0.1.16"
+        icon={icon}
+        onSelect={() => {}}
+      />
+    </div>
+  ),
+};
+
