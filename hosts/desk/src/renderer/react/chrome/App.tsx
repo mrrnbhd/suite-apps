@@ -23,6 +23,7 @@ import { syncPresentation, toHostPack, toHostTabs } from "../state.js";
 import type { ChromeActions, ChromeApi } from "./bridge.js";
 import { refusalActionLabel, toCatalogueRows, toPackRows } from "./hostProps.js";
 import { LauncherEmpty } from "./LauncherEmpty.js";
+import { chromeOverlayOpen, overlayReporter } from "./overlay.js";
 import { EMPTY_RELAY, SyncPanel } from "./SyncPanel.js";
 
 /**
@@ -137,6 +138,8 @@ export function ChromeApp({ api }: ChromeAppProps) {
   const [localNotice, setLocalNotice] = useState<string | null>(null);
   const [hostBar, setHostBar] = useState<HTMLDivElement | null>(null);
   const [openPicker, setOpenPicker] = useState(0);
+  /** The bar's menus and picker, reported by `HostMenuBar`. */
+  const [barPopover, setBarPopover] = useState(false);
 
   const received = useRef(false);
   const reportedHeight = useRef(0);
@@ -204,16 +207,70 @@ export function ChromeApp({ api }: ChromeAppProps) {
   }, []);
 
   /**
-   * The bar's menus and the picker are HTML in this page; a pack view is a native layer
-   * above it. The main process owns those views, so it is told whenever a popover that can
-   * reach below the bar is up, and it steps the active view aside until the close.
+   * Every chrome surface that can cover the pack area, as one boolean.
+   *
+   * The bar's menus and picker, Settings, the Command Surface and the sync panel all draw
+   * inside this page; a pack view is a native layer above it. The host hides the active view
+   * while any of them is up and restores it only when the last one closes.
    */
-  const reportPopover = useCallback(
-    (open: boolean) => {
-      void api.popover(open);
-    },
+  const overlayOpen = chromeOverlayOpen({
+    bar: barPopover,
+    settings: settingsOpen && !state.firstRun,
+    command: commandOpen && !state.firstRun,
+    sync: syncOpen && !state.firstRun,
+  });
+
+  const reportOverlay = useMemo(
+    () =>
+      overlayReporter((open: boolean) => {
+        void api.popover(open);
+      }),
     [api],
   );
+
+  useEffect(() => {
+    reportOverlay(overlayOpen);
+  }, [overlayOpen, reportOverlay]);
+
+  /**
+   * Losing the window closes the surfaces the bar does not own.
+   *
+   * The bar menus and the picker close themselves; Settings, the Command Surface and the
+   * sync panel are this page's own state, and the host restores the pack on a lost window.
+   * Closing them keeps the two sides agreeing about what is on screen.
+   */
+  useEffect(() => {
+    if (!overlayOpen) return;
+    const onBlur = (): void => {
+      setSettingsOpen(false);
+      setCommandOpen(false);
+      setSyncOpen(false);
+    };
+    window.addEventListener("blur", onBlur);
+    return () => window.removeEventListener("blur", onBlur);
+  }, [overlayOpen]);
+
+  /**
+   * The sync panel is the one surface with no backdrop: a press anywhere but the panel or
+   * its pill closes it, so a click-away reaches the same close the other overlays get.
+   */
+  useEffect(() => {
+    if (!syncOpen) return;
+    const onPointerDown = (event: PointerEvent): void => {
+      const target = event.target;
+      if (!(target instanceof Node)) return;
+      if (document.getElementById("sync-panel")?.contains(target) === true) return;
+      if (
+        target instanceof Element &&
+        target.closest('[data-handbook-region="sync-status"]') !== null
+      ) {
+        return;
+      }
+      setSyncOpen(false);
+    };
+    document.addEventListener("pointerdown", onPointerDown, true);
+    return () => document.removeEventListener("pointerdown", onPointerDown, true);
+  }, [syncOpen]);
 
   const openSettings = useCallback((section?: string) => {
     setSettingsOpen(true);
@@ -361,6 +418,11 @@ export function ChromeApp({ api }: ChromeAppProps) {
         setCommandOpen(false);
         return;
       }
+      if (event.key === "Escape" && syncOpen) {
+        event.preventDefault();
+        setSyncOpen(false);
+        return;
+      }
       const command = event.ctrlKey || event.metaKey;
       if (!command) return;
 
@@ -377,7 +439,7 @@ export function ChromeApp({ api }: ChromeAppProps) {
     };
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
-  }, [api, commandOpen, openHomeTab, run, settingsOpen, state.activeTabId]);
+  }, [api, commandOpen, openHomeTab, run, settingsOpen, state.activeTabId, syncOpen]);
 
   // The host applies one theme to every open app and every pack opened later.
   useEffect(() => {
@@ -433,7 +495,7 @@ export function ChromeApp({ api }: ChromeAppProps) {
           packKey={state.activeTabId ?? "none"}
           openPicker={openPicker}
           syncPanelId="sync-panel"
-          onPopoverChange={reportPopover}
+          onPopoverChange={setBarPopover}
           actions={hostBarActions}
         />
       </div>
