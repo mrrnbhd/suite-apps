@@ -88,6 +88,12 @@ Repository skills:
 | `suite-docs` | Author or review module notes and tours |
 | `suite-review` | Review a diff with native OCR on DeepRelay, then Suite's invariants |
 | `storybook-workbench` | Build and verify UI in the Storybook catalog, patterns and theme proofs; use the Storybook MCP |
+| `impeccable` | Design, critique, polish, adapt or harden a UI against `DESIGN.md`; Apache 2.0, installed under `.agents/skills/impeccable` |
+
+`impeccable` is the one vendor skill in the shared directory. It is read from
+`.agents/skills/impeccable`; `.opencode/skills` is the same directory through a symlink, so
+OpenCode, Command Code, Codex and Antigravity see one copy. Its `LICENSE` and `NOTICE`
+sit beside `SKILL.md`.
 
 User-level skills are machine-local and not listed here. The review rules for open-code-review live
 in `.opencodereview/rule.json`; the generic delegation skill is

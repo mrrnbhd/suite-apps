@@ -93,6 +93,20 @@ These still hold, from the old workspace skill:
   `docs/reference/decisions.md`, or [docs/reference/decisions.md](docs/reference/decisions.md)
   when it spans apps.
 
+## Design work
+
+- Before any UI work, load the `impeccable` skill and read [`DESIGN.md`](DESIGN.md).
+  [`docs/design/README.md`](docs/design/README.md) is the map.
+- Query the Storybook MCP (`docs-list`, `docs-show`) before guessing a component prop. The
+  workbench is `packages/ui/.storybook` on `http://localhost:6007`.
+- Build from `@suite/ui` and `@suite/theme` tokens. A local palette, raw px font size,
+  radius or shadow is a bug, not a style choice.
+- A component is done with a story, an axe-green render, a `play` test where it
+  interacts, and a local screenshot. Packs import `@suite/ui`; only Desk and Go import
+  `@suite/ui/chrome`.
+- Run `mise exec -- pnpm --filter @suite/ui check` and
+  `mise exec -- node scripts/docs-check.mjs` for a design change.
+
 ## Documentation
 
 - Cross-app docs live in `docs/`: module narratives in `docs/modules/`, tours in `docs/tours/`, and

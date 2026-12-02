@@ -11,6 +11,24 @@ one app needs.
 The primary way into the code is the explorer in Suite Help: run `pnpm docs:dev` to open the app.
 These pages are the durable notes that cannot be derived from the code.
 
+## Current product map
+
+The tree is being rebuilt around the current product. These sections are the destination;
+the older sections below remain during the migration.
+
+| Section | Start here |
+| --- | --- |
+| Get started | [Get started](start/README.md) |
+| Design | [Design](design/README.md) |
+| Build a pack | [Build a pack](build-a-pack/README.md) |
+| Host | [Host](host/README.md) |
+| Operate | [Operate](operate/README.md) |
+| Reference | [Reference](reference/index.md) |
+
+The product definition is [`PRODUCT.md`](../PRODUCT.md); the design contract is
+[`DESIGN.md`](../DESIGN.md). The explorer's authored layer stays in
+[modules](modules/) and [tours](tours/).
+
 ## Notes archive
 
 The reader is not organized by Diátaxis. Its structure is **Browser / Modules / Tours** over one code
