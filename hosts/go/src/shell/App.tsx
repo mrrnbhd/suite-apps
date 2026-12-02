@@ -47,6 +47,7 @@ import { createPackStore, type InstalledPack, PACK_PUBLIC_KEY } from "../host/pa
 import { createRecents, type RecentEntry } from "../host/recents.js";
 import {
   GO_APPS_WIDGET,
+  GO_HOST_APP_NAME,
   type GoScreenSummary,
   openScreenSet,
   type ScreenSet,
@@ -1354,6 +1355,7 @@ export function App() {
 
       <main className="content">
         <ScreensSurface
+          hostLabel={GO_HOST_APP_NAME}
           view={{
             tabs: tabs.tabs,
             activeTabId: tabs.active,

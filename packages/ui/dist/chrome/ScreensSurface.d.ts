@@ -30,6 +30,8 @@ export interface WidgetContext {
     readonly editing: boolean;
     readonly narrow: boolean;
     readonly pendingRemove: string | null;
+    /** The superapp whose chrome this is, for a host-owned widget's source pill. */
+    readonly hostLabel: string;
     /** Draw one host-owned widget body; the host decides which registry ids it can render. */
     readonly renderHostWidget: (widget: ScreenWidget) => ReactNode;
     readonly actions: ScreensActions;
@@ -79,6 +81,8 @@ export interface ScreensSurfaceView {
 export interface ScreensSurfaceProps {
     readonly view: ScreensSurfaceView;
     readonly actions: ScreensActions;
+    /** The superapp whose chrome this is; a host-owned widget's source pill names it. */
+    readonly hostLabel: string;
     /** Draw the widget bodies the host owns; return null/undefined for one it does not. */
     readonly renderHostWidget: (widget: ScreenWidget) => ReactNode;
 }
@@ -90,5 +94,5 @@ export interface ScreensSurfaceProps {
  * host owns the Screen set, the placements and every registry id. Nothing here reads a
  * document or keeps one.
  */
-export declare function ScreensSurface({ view, actions, renderHostWidget }: ScreensSurfaceProps): import("react").JSX.Element;
+export declare function ScreensSurface({ view, actions, hostLabel, renderHostWidget, }: ScreensSurfaceProps): import("react").JSX.Element;
 //# sourceMappingURL=ScreensSurface.d.ts.map
