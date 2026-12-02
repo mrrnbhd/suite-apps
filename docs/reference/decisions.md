@@ -20,6 +20,9 @@ states the rationale, and [Status](../operate/status.md) records what exists.
   #314); the nightly keeps the full gate; `main` on push runs the prelude only. The `vm` remote and
   its gate are retired.
 - `@suite/desktop` is shared Electron policy. The host is the only Electron app left.
+- The host chrome's styles are one file, `@suite/ui/chrome.css`, exported by the package. Desk, Go
+  and the workbench import it; a host keeps only its page geometry and its own surface treatment.
+  A host that redefines a chrome component's rule is the drift this replaced.
 - Suite Help is the documentation reader and it ships as a signed pack. Its renderer, docs generator
   and version live in `packs/help`; the Electron shell is retired and the last `run.suite.help`
   Flatpak stays published. It indexes every file and declaration, renders the handbook from `docs/`,

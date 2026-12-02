@@ -36,6 +36,18 @@ with the app, and an app that owns a genuinely richer component keeps it.
 bump. The package is built with `tsc`; there is no conditional source entry, so the `dist/` a consumer
 resolves is the same `dist/` Tailwind scans.
 
+**Then import the chrome stylesheet.** A host that draws `@suite/ui/chrome` imports
+`@suite/ui/chrome.css` once, after Tailwind's theme and utilities:
+
+```css
+@import "tailwindcss";
+@import "@suite/ui/chrome.css";
+```
+
+The card, the library grid, Settings, the Command Surface, Screens and the pack rail are defined
+there once. A host keeps only the page geometry and surface treatment it owns — Desk's page padding
+and quiet card gradient, Go's notch and safe-area insets — never a second copy of a component.
+
 **Then teach Tailwind to scan it.** Tailwind 4 does not read `node_modules`, so without this
 every class in a primitive compiles to nothing — and the symptom is an unstyled button, which
 looks like a styling bug and is a build-configuration one. The path is relative to the
@@ -163,6 +175,11 @@ and Enter calls `onActivate`. Every colour, radius, shadow and duration is a `va
 `HostTabBar` and `NewTabPicker` draw the window a host owns. They live at the `@suite/ui/chrome`
 subpath, not in the pack-safe entry: a pack imports `@suite/ui` and never reaches host chrome by
 accident. Desk and Go import `@suite/ui/chrome`.
+
+The chrome's styles are part of that boundary. `@suite/ui/chrome.css` defines every semantic class
+the chrome components render, and the hosts import it instead of carrying the rules themselves. The
+workbench loads the same file inside a scoped wrapper, so a story is painted by the package rather
+than by whichever host happened to open it.
 
 The split is also a review rule. A pack that draws a tab strip would put a second bar inside the
 host's; a pack that offers a picker would duplicate the host's launcher. Pack content belongs in

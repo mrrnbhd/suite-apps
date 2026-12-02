@@ -17,7 +17,7 @@ import {
   type ThemeMode,
 } from "@suite/theme";
 import { useLayoutEffect } from "react";
-import deskChromeCss from "../../../hosts/desk/src/renderer/shell.css?raw";
+import chromeCss from "../src/chrome/chrome.css?raw";
 import "./storybook.css";
 
 /**
@@ -58,13 +58,14 @@ const withTokens: Decorator = (Story, context) => {
 };
 
 /**
- * Host chrome is styled by the host's semantic classes, not by the shared primitives.
+ * Host chrome is styled by the package's own sheet, not by a host's copy of it.
  *
- * The Desk chrome sheet is the reference while both hosts still carry their own copy.
- * `@scope` keeps every rule inside the story wrapper, so `.grid`, `.card` and the rest
- * cannot leak into a primitive or a pack surface.
+ * `@scope` keeps every rule inside the story wrapper: `.grid`, `.card` and the rest are
+ * real semantic classes, and a utility-only layout such as the host-shell fixture also
+ * names `.grid` for Tailwind. Without the scope that fixture would inherit the chrome's
+ * grid instead of its own utilities.
  */
-const HOST_CHROME_CSS = `@scope (.host-chrome) {\n${deskChromeCss}\n}`;
+const HOST_CHROME_CSS = `@scope (.host-chrome) {\n${chromeCss}\n}`;
 
 const withHostChrome: Decorator = (Story, context) => {
   if (!context.title?.startsWith("Chrome/")) return <Story />;

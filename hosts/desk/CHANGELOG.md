@@ -3,6 +3,15 @@
 Written for people, not commits. This app is a spike; its version is its own until it becomes the
 shipped host.
 
+## [Unreleased]
+
+### Changed
+
+- **The chrome's styles live in the package.** `@suite/ui/chrome.css` now defines the card, library,
+  Settings, Command Surface, Screens and pack-rail rules once; Desk imports it and keeps only the
+  page frame, the Home grid's desktop geometry and its own surface treatment in `shell.css`. The
+  workbench loads the same sheet, so a story no longer depends on Desk being the host that opened it.
+
 ## [0.6.0] - 2026-12-01
 
 ### Release

@@ -9,6 +9,8 @@ tokens and rules are shared; the host owns the window chrome.
 
 - [`DESIGN.md`](../../DESIGN.md) is the design contract: roles, type, density, motion, component
   tiers and the story rules.
+- [`@suite/ui/chrome.css`](../../packages/ui/src/chrome/chrome.css) owns the host chrome's styles.
+  Desk and Go import it and keep only their own page geometry and surface treatment.
 - [`tokens.md`](../reference/tokens.md) is generated from `@suite/theme`; do not edit it by hand.
 - [Menu bar](menu-bar.md) explains the shared top bar and when a pack takes it over.
 - [Accessibility](accessibility/README.md) maps WCAG 2.2, the manual tests and the mobile delta.

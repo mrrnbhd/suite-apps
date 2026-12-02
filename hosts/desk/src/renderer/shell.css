@@ -1,3 +1,15 @@
+/*
+ * The Desk page.
+ *
+ * This file owns what belongs to the window: the document fallbacks before the host's
+ * theme sheet paints, the page frame, the Home grid's desktop geometry and the one or two
+ * places where Desk's surface treatment differs from the shared one.
+ *
+ * The chrome itself — cards, tiles, pills, Settings, the Command Surface, Screens and the
+ * pack rail — is `@suite/ui/chrome.css`, imported by `react/chrome.css`. A rule here may
+ * adjust a component for this host; it must not become a second copy of it.
+ */
+
 :root {
   color-scheme: dark;
   --canvas: #1b1917;
@@ -119,18 +131,6 @@ body {
   }
 }
 
-.visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  white-space: nowrap;
-  border: 0;
-}
-
 .content {
   flex: 1 1 auto;
   overflow: auto;
@@ -148,126 +148,18 @@ body {
     var(--canvas);
 }
 
+/* The shared sheet centres the Screen; Desk adds the desktop page padding. */
 .screen {
-  max-width: 1080px;
-  margin: 0 auto;
   padding: 40px 32px 80px;
 }
 
-.screen-head {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 16px;
-}
-
-.screen-title {
-  min-width: 0;
-}
-
-.eyebrow {
-  margin: 0 0 10px;
-  color: var(--ink-faint);
-  font-size: 12px;
-  font-weight: 650;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-}
-
-.lede {
-  max-width: 650px;
-  margin: 14px 0 24px;
-  color: var(--ink-muted);
-  font-size: 15px;
-  line-height: 1.55;
-}
-
-.edit-toggle {
-  flex: 0 0 auto;
-  padding: 8px 14px;
-  border: 1px solid var(--border-strong);
-  border-radius: 9px;
-  background: var(--surface-strong);
-  color: var(--ink);
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.edit-toggle[aria-pressed="true"] {
-  border-color: var(--accent);
-  background: var(--accent);
-  color: var(--on-accent);
-}
-
-.notice {
-  margin: 18px 0 0;
-  padding: 10px 12px;
-  border: 1px solid var(--hue-amber);
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--hue-amber) 9%, transparent);
-  color: var(--ink);
-  font-size: 13px;
-}
-
-.edit-bar {
-  margin-top: 18px;
-  padding: 12px 14px;
-  border: 1px dashed var(--border-strong);
-  border-radius: 12px;
-  background: color-mix(in srgb, var(--hue-blue) 5%, transparent);
-}
-
-.edit-add {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-  font-size: 13px;
-  color: var(--ink-muted);
-}
-
-.edit-add select {
-  min-width: 220px;
-  height: 32px;
-  padding: 0 8px;
-  border: 1px solid var(--border-strong);
-  border-radius: 8px;
-  background: var(--surface-sunk);
-  color: var(--ink);
-}
-
-.edit-add input[type="search"] {
-  min-width: 200px;
-  height: 32px;
-  padding: 0 8px;
-  border: 1px solid var(--border-strong);
-  border-radius: 8px;
-  background: var(--surface-sunk);
-  color: var(--ink);
-}
-
-.hint {
-  margin: 10px 0 0;
-  color: var(--ink-faint);
-  font-size: 12px;
-}
-
-.widgets {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  grid-auto-rows: minmax(150px, auto);
-  gap: 14px;
-  margin-top: 22px;
-}
-
+/*
+ * Desk's surface treatment.
+ *
+ * The shared rules render the flat, token-only surface. Desk lifts the card and the widget
+ * one step with a quiet gradient and a short hover, and keeps its monospace publisher line.
+ */
 .widget {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  min-width: 0;
-  padding: 16px;
-  border: 1px solid var(--hairline);
   border-radius: 14px;
   background: linear-gradient(180deg, rgb(255 255 255 / 3%), transparent), var(--surface);
 }
@@ -276,261 +168,70 @@ body {
   border-color: var(--focus);
 }
 
-/*
- * The five size classes, on the renderer's two-column grid.
- *
- * `size` is the source of a placement's width and height; `full` is the whole row.
- * `2x2` is the large square, and `1x2` is a tall narrow tile. The Screen's own
- * coordinates are carried by the document and the shared layout; this grid still
- * follows document order until the editing surface uses them.
- */
-.widget-full {
-  grid-column: 1 / -1;
-  grid-row: span 1;
+.card {
+  border-radius: 14px;
+  background: linear-gradient(180deg, rgb(255 255 255 / 3%), transparent), var(--surface);
+  transition:
+    border-color 120ms ease,
+    transform 120ms ease,
+    background 120ms ease;
 }
 
-.widget-2x2 {
-  grid-column: span 2;
-  grid-row: span 2;
+.card:hover {
+  border-color: var(--border-strong);
+  background: linear-gradient(180deg, rgb(255 255 255 / 5%), transparent), var(--surface-strong);
+  transform: translateY(-1px);
 }
 
-.widget-2x1 {
-  grid-column: span 2;
-  grid-row: span 1;
+.card-static:hover {
+  border-color: var(--hairline);
+  background: linear-gradient(180deg, rgb(255 255 255 / 3%), transparent), var(--surface);
+  transform: none;
 }
 
-.widget-1x2 {
-  grid-column: span 1;
-  grid-row: span 2;
+.card-publisher {
+  font-family: var(--font-mono, monospace);
 }
 
-.widget-1x1 {
-  grid-column: span 1;
-}
-
-.widget-row {
-  min-width: 0;
-}
-
-.widget-row-track {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 14px;
-  align-items: stretch;
-}
-
-.widget-row-item {
-  flex: var(--row-weight, 1) 1 0;
-  min-width: 0;
-}
-
-.widget-row[data-mode="scroll"] .widget-row-track {
-  flex-wrap: nowrap;
-  overflow-x: auto;
-  padding-bottom: 4px;
-  scroll-snap-type: x mandatory;
-}
-
-.widget-row[data-mode="scroll"] .widget-row-item {
-  flex: 0 0 min(78%, 360px);
-  scroll-snap-align: start;
-}
-
-.widget-unknown,
-.widget-app {
-  border-style: dashed;
-}
-
-.widget-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-}
-
-.widget-title {
-  margin: 0;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 15px;
-  font-weight: 650;
-  letter-spacing: -0.01em;
-  text-transform: none;
+.card-details summary:hover {
   color: var(--ink);
 }
 
-.widget-size {
-  margin-left: auto;
-  color: var(--ink-faint);
-  font-size: 11px;
-  white-space: nowrap;
+.edit-toggle {
+  flex: 0 0 auto;
 }
 
-.widget-body {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  min-width: 0;
+.notice {
+  margin: 18px 0 0;
 }
 
-.widget-meta {
-  margin: 0;
-  color: var(--ink-faint);
-  font-size: 12px;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
+.edit-add select {
+  min-width: 220px;
 }
 
-.widget-muted {
-  margin: 0;
-  color: var(--ink-muted);
-  font-size: 13px;
-  line-height: 1.45;
-}
-
-.widget-note {
-  margin: 0;
-  padding: 8px 10px;
-  border: 1px solid var(--hairline);
-  border-radius: 9px;
-  background: var(--surface-sunk);
-  color: var(--ink-muted);
-  font-size: 12px;
-  line-height: 1.45;
-}
-
-.fields {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.field {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 7px 9px;
-  border: 1px solid var(--hairline);
-  border-radius: 9px;
-  background: var(--surface-sunk);
-}
-
-.field-label {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 13px;
-}
-
-.pill-required {
-  border-color: var(--hue-amber);
-  color: var(--hue-amber);
-}
-
-.pill-host {
-  border-color: var(--accent);
-  color: var(--accent);
-}
-
-.widget-edit {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  padding-top: 12px;
-  border-top: 1px dashed var(--border-strong);
-}
-
-.widget {
-  position: relative;
+.edit-add input[type="search"] {
+  min-width: 200px;
 }
 
 .widget-edit .widget-size-select {
   height: 28px;
   padding: 0 6px;
-  border: 1px solid var(--border-strong);
   border-radius: 6px;
-  background: var(--surface-sunk);
-  color: var(--ink);
   font-size: 12px;
-}
-
-.widget-drag {
-  cursor: grab;
-  touch-action: none;
 }
 
 .widget-drag:active {
   cursor: grabbing;
 }
 
-.widget-resize {
-  position: absolute;
-  right: 4px;
-  bottom: 4px;
-  width: 14px;
-  height: 14px;
-  border-right: 2px solid var(--border-strong);
-  border-bottom: 2px solid var(--border-strong);
-  border-radius: 0 0 3px 0;
-  cursor: nwse-resize;
-  touch-action: none;
-}
-
-.dragging {
-  opacity: 0.5;
-}
-
-.drop-marker {
-  pointer-events: none;
-  z-index: 1;
-  border: 2px dashed var(--focus);
-  border-radius: 12px;
-  background: color-mix(in srgb, var(--focus) 8%, transparent);
-}
-
-.widgets[data-narrow="true"] .widget-drag,
-.widgets[data-narrow="true"] .widget-resize {
-  display: none;
-}
-
-.action-confirm {
-  border-color: var(--danger);
-  color: var(--danger);
-}
-
-.apps-widget {
-  display: flex;
-  flex-direction: column;
-  gap: 0;
-}
-
-.search {
-  display: block;
-  max-width: 620px;
-}
-
-.search input {
-  width: 100%;
-  height: 42px;
-  padding: 0 14px;
-  border: 1px solid var(--border-strong);
-  border-radius: 11px;
-  background: var(--surface-sunk);
-  color: var(--ink);
-}
-
-.search input::placeholder {
-  color: var(--ink-faint);
-}
-
 .search input:focus {
   border-color: var(--focus);
   outline: none;
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus) 18%, transparent);
+}
+
+.home-empty {
+  margin: 48px auto;
 }
 
 /*
@@ -547,271 +248,6 @@ section:not(.widget):not(.widget-row):not(.home-empty) {
   margin-top: 18px;
 }
 
-.section-head {
-  display: flex;
-  align-items: baseline;
-  gap: 10px;
-  margin-bottom: 12px;
-}
-
-.count {
-  color: var(--ink-faint);
-  font-size: 12px;
-}
-
-.grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
-  gap: 12px;
-}
-
-.card {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 8px;
-  min-height: 132px;
-  padding: 16px;
-  border: 1px solid var(--hairline);
-  border-radius: 14px;
-  background: linear-gradient(180deg, rgb(255 255 255 / 3%), transparent), var(--surface);
-  text-align: left;
-  cursor: pointer;
-  transition:
-    border-color 120ms ease,
-    transform 120ms ease,
-    background 120ms ease;
-}
-
-.card:hover {
-  border-color: var(--border-strong);
-  background: linear-gradient(180deg, rgb(255 255 255 / 5%), transparent), var(--surface-strong);
-  transform: translateY(-1px);
-}
-
-.card-top {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  width: 100%;
-}
-
-.card-dot {
-  width: 12px;
-  height: 12px;
-  border-radius: 4px;
-  flex: 0 0 auto;
-}
-
-.card-name {
-  font-weight: 650;
-  letter-spacing: -0.01em;
-}
-
-.card-version {
-  margin-left: auto;
-  color: var(--ink-faint);
-  font-size: 11px;
-}
-
-.card-description {
-  margin: 0;
-  color: var(--ink-muted);
-  font-size: 13px;
-  line-height: 1.45;
-}
-
-.card-publisher {
-  margin: 0;
-  color: var(--ink-faint);
-  font-family: var(--font-mono, monospace);
-  font-size: 10px;
-  line-height: 1.4;
-  overflow-wrap: anywhere;
-}
-
-.card-details {
-  border: 1px solid var(--hairline);
-  border-radius: 8px;
-  padding: 6px 10px;
-  background: var(--surface-strong);
-  font-size: 11px;
-}
-
-.card-details summary {
-  cursor: pointer;
-  color: var(--ink-muted);
-  font-weight: 500;
-  user-select: none;
-}
-
-.card-details summary:hover {
-  color: var(--ink);
-}
-
-.card-details .card-publisher {
-  margin-top: 6px;
-}
-
-.card-meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-top: auto;
-}
-
-.pill {
-  padding: 2px 7px;
-  border: 1px solid var(--hairline);
-  border-radius: 999px;
-  color: var(--ink-faint);
-  font-size: 10px;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-
-.empty {
-  grid-column: 1 / -1;
-  margin: 0;
-  padding: 18px;
-  border: 1px dashed var(--border-strong);
-  border-radius: 12px;
-  color: var(--ink-faint);
-  font-size: 13px;
-}
-
-.apps-widget .muted,
-.available .muted {
-  max-width: 620px;
-  margin: 0;
-  color: var(--ink-faint);
-  font-size: 13px;
-  line-height: 1.5;
-}
-
-.trust-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 12px;
-}
-
-.install {
-  margin-top: 0;
-  padding: 8px 14px;
-  border: 1px solid var(--border-strong);
-  border-radius: 9px;
-  background: var(--surface-strong);
-  color: var(--ink);
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.install:hover:not(:disabled) {
-  border-color: var(--accent);
-}
-
-.install:disabled {
-  opacity: 0.55;
-  cursor: default;
-}
-
-.pill-dev {
-  border-color: var(--hue-amber);
-  color: var(--hue-amber);
-}
-
-.pill-available {
-  border-color: var(--hue-green);
-  color: var(--hue-green);
-}
-
-.pill-installed {
-  border-color: var(--hue-green);
-  color: var(--hue-green);
-}
-
-.pill-update {
-  border-color: var(--hue-amber);
-  color: var(--hue-amber);
-}
-
-.pill-refused {
-  border-color: var(--hue-rose);
-  color: var(--hue-rose);
-}
-
-.tile {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  min-width: 0;
-}
-
-.tile > .card {
-  flex: 1 1 auto;
-  width: 100%;
-}
-
-.card-static {
-  cursor: default;
-}
-
-.card-static:hover {
-  border-color: var(--hairline);
-  background: linear-gradient(180deg, rgb(255 255 255 / 3%), transparent), var(--surface);
-  transform: none;
-}
-
-.card-warning {
-  margin: 0;
-  padding: 7px 9px;
-  border: 1px solid var(--hue-rose);
-  border-radius: 8px;
-  background: color-mix(in srgb, var(--hue-rose) 9%, transparent);
-  color: var(--ink-muted);
-  font-size: 12px;
-  line-height: 1.4;
-}
-
-.tile-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.action {
-  padding: 6px 10px;
-  border: 1px solid var(--hairline);
-  border-radius: 8px;
-  background: transparent;
-  color: var(--ink-muted);
-  font-size: 12px;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.action:hover:not(:disabled) {
-  border-color: var(--border-strong);
-  color: var(--ink);
-}
-
-.action:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-
-.action-primary {
-  border-color: var(--accent);
-  color: var(--ink);
-}
-
-.action-danger:hover:not(:disabled) {
-  border-color: var(--hue-rose);
-  color: var(--hue-rose);
-}
-
 .empty-state {
   max-width: 780px;
   margin: 0 auto;
@@ -820,173 +256,6 @@ section:not(.widget):not(.widget-row):not(.home-empty) {
 
 .empty-state h1 {
   font-size: clamp(28px, 3.4vw, 40px);
-}
-
-.home-empty {
-  /* It is appended inside the widgets grid, so it has to claim the whole row: without
-     this the empty Home occupied one of two columns and centred itself in half the page. */
-  grid-column: 1 / -1;
-  max-width: 720px;
-  margin: 48px auto;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.home-empty h2 {
-  margin: 0;
-  font-size: clamp(28px, 3.4vw, 40px);
-  font-weight: 600;
-  letter-spacing: -0.035em;
-  line-height: 1.08;
-  text-transform: none;
-  color: var(--ink);
-}
-
-.home-empty .lede {
-  margin: 0;
-}
-
-.home-empty-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 8px;
-}
-
-@media (max-width: 760px) {
-  .screen {
-    padding: 28px 20px 64px;
-  }
-
-  .widgets {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .widget-full,
-  .widget-2x2,
-  .widget-2x1,
-  .widget-1x2,
-  .widget-1x1 {
-    grid-column: 1 / -1;
-    grid-row: span 1;
-  }
-
-  /* A row never squeezes: at phone width it is one horizontal, snapping line. */
-  .widget-row .widget-row-track {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    padding-bottom: 4px;
-    scroll-snap-type: x mandatory;
-  }
-
-  .widget-row .widget-row-item {
-    flex: 0 0 min(78%, 360px);
-    scroll-snap-align: start;
-  }
-}
-
-.screens-panel {
-  margin-top: 18px;
-  padding: 14px;
-  border: 1px solid var(--border-strong);
-  border-radius: 12px;
-  background: var(--surface);
-}
-
-.screens-note {
-  margin: 0 0 10px;
-  color: var(--ink-muted);
-  font-size: 12px;
-}
-
-.screens-list {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.screen-row {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 10px;
-  border: 1px solid var(--hairline);
-  border-radius: 10px;
-  background: var(--surface-sunk);
-}
-
-.screen-row-heading,
-.screen-row-tools,
-.screen-rename,
-.screen-create {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.screen-row-name {
-  font-size: 14px;
-  font-weight: 650;
-}
-
-.screen-badges {
-  display: inline-flex;
-  gap: 6px;
-}
-
-.screen-badge {
-  padding: 1px 7px;
-  border: 1px solid var(--border-strong);
-  border-radius: 999px;
-  color: var(--ink-muted);
-  font-size: 11px;
-  font-weight: 650;
-}
-
-.screen-rename .field {
-  flex: 1;
-  min-width: 160px;
-}
-
-.screen-rename-input,
-.screen-new-name,
-#screen-new-name {
-  width: 100%;
-  min-width: 160px;
-  padding: 7px 9px;
-  border: 1px solid var(--border-strong);
-  border-radius: 8px;
-  background: var(--surface-sunk);
-  color: var(--ink);
-}
-
-.screen-replacement {
-  padding-top: 6px;
-  border-top: 1px solid var(--hairline);
-}
-
-.screen-replacement-select {
-  height: 32px;
-  margin-right: 8px;
-  padding: 0 8px;
-  border: 1px solid var(--border-strong);
-  border-radius: 8px;
-  background: var(--surface-sunk);
-  color: var(--ink);
-}
-
-.screen-create {
-  margin-top: 12px;
-}
-
-.screen-create label {
-  color: var(--ink-muted);
-  font-size: 13px;
 }
 
 /* The Sync surface the tray app used to own. Host chrome, not pack content. */
@@ -1058,8 +327,10 @@ section:not(.widget):not(.widget-row):not(.home-empty) {
   color: var(--hue-amber);
 }
 
-/* Command Surface (#225). One host-owned overlay; a pack never draws in it. */
-
+/*
+ * The Command Surface uses the shared box and rows; only its placement under the measured
+ * bar and the panel's height are Desk's.
+ */
 .command-surface {
   position: fixed;
   inset: 56px 0 0;
@@ -1076,104 +347,8 @@ section:not(.widget):not(.widget-row):not(.home-empty) {
 }
 
 .command-box {
-  width: min(760px, 100%);
   max-height: min(72vh, 640px);
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 18px;
-  border: 1px solid var(--hairline);
   border-radius: 14px;
-  background: var(--surface);
-  box-shadow: 0 18px 60px rgb(0 0 0 / 35%);
-  overflow: auto;
-}
-
-.command-head {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-
-.command-head .eyebrow {
-  flex: 1 1 100%;
-  margin: 0;
-}
-
-.command-head h1 {
-  flex: 1 1 auto;
-  margin: 0;
-  font-size: 20px;
-}
-
-.command-modes {
-  display: inline-flex;
-  gap: 2px;
-  margin: 0;
-  padding: 2px;
-  border: 1px solid var(--hairline);
-  border-radius: 999px;
-}
-
-.command-mode {
-  border: 0;
-  border-radius: 999px;
-  background: transparent;
-  color: var(--ink-muted);
-  padding: 5px 12px;
-  font: inherit;
-  font-size: 12px;
-  cursor: pointer;
-}
-
-.command-mode[aria-pressed="true"] {
-  background: var(--ink);
-  color: var(--canvas);
-}
-
-.command-close {
-  border: 0;
-  background: transparent;
-  color: var(--ink-muted);
-  font-size: 22px;
-  line-height: 1;
-  cursor: pointer;
-}
-
-.command-apps {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-}
-
-.command-field {
-  display: grid;
-  gap: 4px;
-  font-size: 12px;
-  color: var(--ink-muted);
-}
-
-.command-field select {
-  min-width: 180px;
-  padding: 6px 8px;
-  border: 1px solid var(--hairline);
-  border-radius: 8px;
-  background: var(--canvas);
-  color: var(--ink);
-  font: inherit;
-}
-
-.command-input input {
-  width: 100%;
-  box-sizing: border-box;
-  padding: 11px 12px;
-  border: 1px solid var(--hairline);
-  border-radius: 10px;
-  background: var(--canvas);
-  color: var(--ink);
-  font: inherit;
-  font-size: 15px;
 }
 
 .command-input input:focus {
@@ -1181,45 +356,8 @@ section:not(.widget):not(.widget-row):not(.home-empty) {
   outline-offset: 1px;
 }
 
-.command-results,
-.command-items {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 4px;
-}
-
-.command-result {
-  display: flex;
-  align-items: baseline;
-  gap: 10px;
-  width: 100%;
-  text-align: left;
-  border: 1px solid transparent;
-  border-radius: 8px;
-  background: transparent;
-  color: var(--ink);
-  padding: 8px 10px;
-  font: inherit;
-  cursor: pointer;
-}
-
-.command-result[aria-selected="true"] {
-  border-color: var(--hairline);
-  background: var(--canvas);
-}
-
-.command-result-source {
-  margin-left: auto;
-  color: var(--ink-faint);
-  font-size: 12px;
-  white-space: nowrap;
-}
-
-.command-result-subtitle {
-  color: var(--ink-muted);
-  font-size: 12px;
+.command-close {
+  font-size: 22px;
 }
 
 .command-result-placeholder {
@@ -1227,98 +365,9 @@ section:not(.widget):not(.widget-row):not(.home-empty) {
   color: var(--ink-muted);
 }
 
-.command-scope-panel {
-  display: grid;
-  gap: 8px;
-  padding-top: 6px;
-  border-top: 1px solid var(--hairline);
-}
-
-.command-scope-head {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.command-scope-head h2 {
-  margin: 0;
-  font-size: 14px;
-}
-
-.command-item {
-  display: flex;
-  align-items: baseline;
-  gap: 10px;
-  width: 100%;
-  border: 1px solid transparent;
-  border-radius: 8px;
-  background: transparent;
-  color: var(--ink);
-  padding: 6px 10px;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.command-item:hover {
-  border-color: var(--hairline);
-  background: var(--canvas);
-}
-
-.command-item-done {
-  text-decoration: line-through;
-  color: var(--ink-muted);
-}
-
-.command-item-detail {
-  margin-left: auto;
-  color: var(--ink-faint);
-  font-size: 12px;
-}
-
-.command-foot {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  color: var(--ink-faint);
-  font-size: 12px;
-}
-
-.command-foot span {
-  flex: 1 1 auto;
-}
-
-/* Host Settings. Appearance, Home and the catalogue in one surface. */
-
+/* Settings shares the surface; Desk keeps its own panel height. */
 .settings-box {
-  width: min(860px, 100%);
   max-height: min(80vh, 720px);
-}
-
-.settings-head h1 {
-  flex: 1 1 auto;
-  margin: 0;
-  font-size: clamp(22px, 2.4vw, 28px);
-  letter-spacing: -0.02em;
-}
-
-.settings-nav {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  padding-bottom: 10px;
-  border-bottom: 1px solid var(--hairline);
-}
-
-.settings-nav button {
-  padding: 6px 10px;
-  border: 1px solid transparent;
-  border-radius: 8px;
-  background: transparent;
-  color: var(--ink-muted);
-  font: inherit;
-  font-size: 12px;
-  cursor: pointer;
 }
 
 .settings-nav button:hover {
@@ -1326,78 +375,34 @@ section:not(.widget):not(.widget-row):not(.home-empty) {
   color: var(--ink);
 }
 
-.settings-nav button[aria-pressed="true"] {
-  border-color: var(--accent);
-  background: var(--surface-strong);
-  color: var(--ink);
-}
+@media (max-width: 760px) {
+  .screen {
+    padding: 28px 20px 64px;
+  }
 
-.settings-section {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
+  .widgets {
+    grid-template-columns: minmax(0, 1fr);
+  }
 
-.settings-section[hidden] {
-  display: none;
-}
+  .widget-full,
+  .widget-2x2,
+  .widget-2x1,
+  .widget-1x2,
+  .widget-1x1 {
+    grid-column: 1 / -1;
+    grid-row: span 1;
+  }
 
-.settings-section h2 {
-  margin: 10px 0 0;
-  color: var(--ink);
-  font-size: 13px;
-  letter-spacing: 0;
-  text-transform: none;
-}
+  /* A row never squeezes: at phone width it is one horizontal, snapping line. */
+  .widget-row .widget-row-track {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: 4px;
+    scroll-snap-type: x mandatory;
+  }
 
-.settings-choices {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.settings-choice.is-selected {
-  border-color: var(--accent);
-  background: var(--surface-strong);
-}
-
-.settings-note {
-  max-width: 64ch;
-  margin: 6px 0 0;
-  color: var(--ink-muted);
-  font-size: 12px;
-  line-height: 1.55;
-}
-
-.settings-screens {
-  display: grid;
-  gap: 8px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.settings-screen {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 10px 12px;
-  border: 1px solid var(--hairline);
-  border-radius: 10px;
-  background: var(--surface);
-}
-
-.settings-screen-name {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-}
-
-.settings-screen-tools {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
+  .widget-row .widget-row-item {
+    flex: 0 0 min(78%, 360px);
+    scroll-snap-align: start;
+  }
 }

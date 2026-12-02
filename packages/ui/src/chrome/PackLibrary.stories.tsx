@@ -29,6 +29,14 @@ export const Desktop: Story = {
   globals: { viewport: { value: "desktop" } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
+    // The card is painted by `@suite/ui/chrome.css`, not by whichever host happens to
+    // open the story. A missing sheet leaves a UA div: no border, no padding, no radius.
+    const card = canvasElement.querySelector(".card");
+    expect(card).not.toBeNull();
+    const painted = getComputedStyle(card as Element);
+    expect(painted.borderTopWidth).toBe("1px");
+    expect(painted.borderTopLeftRadius).not.toBe("0px");
+    expect(painted.paddingTop).not.toBe("0px");
     const search = canvas.getByRole("searchbox", { name: "Search packs" });
     await userEvent.type(search, "plan");
     await expect(canvas.getByText("Planner")).toBeInTheDocument();

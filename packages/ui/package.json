@@ -15,7 +15,8 @@
       "types": "./dist/chrome/index.d.ts",
       "import": "./dist/chrome/index.js",
       "default": "./dist/chrome/index.js"
-    }
+    },
+    "./chrome.css": "./src/chrome/chrome.css"
   },
   "files": [
     "dist",
