@@ -24,7 +24,7 @@ apps, Flatpak owns the deployment and the remote is the update channel.
 Run the local build first:
 
 ```sh
-node scripts/flatpak.mjs --app planner
+node scripts/flatpak.mjs --app canvas
 ```
 
 That builds the unpacked tree, exports it to `~/suite-flatpak/repo`, signs the repository summary with
@@ -98,10 +98,10 @@ node scripts/flatpak.mjs --app desk --channel nightly
 node scripts/flatpak-remote.mjs --target s3 --channel nightly --publish
 ```
 
-A frozen app (Canvas or Planner) is refused here: it keeps its last stable ref and gets no new
-pre-release. `--session` builds one locally for the factory profile, and that build is never
-published. Budget and Help have no pre-release build at all: their Flatpak builds are retired and
-their signed packs carry the versions instead.
+A frozen app (Canvas) is refused here: it keeps its last stable ref and gets no new pre-release.
+`--session` builds one locally for the factory profile, and that build is never published. Planner,
+Budget and Help have no pre-release build at all: their Flatpak builds are retired and their signed
+packs carry the versions instead.
 
 Slop is the exception that does not wait for a person: every code push to `main` that changes a host
 publishes it. The `slop` workflow reads the push diff and builds only the host whose sources changed —
@@ -343,7 +343,7 @@ release, not before the gate.
 
 ```sh
 node scripts/flatpak.mjs --app desk               # package, build, install locally
-node scripts/flatpak.mjs --app planner --no-build # reuse the unpacked tree
+node scripts/flatpak.mjs --app canvas --no-build # reuse the unpacked tree
 ```
 
 Each app has its own packaging path inside the shared script. Run the owning app's gate first; the
@@ -360,8 +360,9 @@ into the artifact.
 | What | Where the version lives |
 | --- | --- |
 | Suite Desk | `hosts/desk/package.json` |
-| Planner, Help | `legacy/<app>/package.json` |
+| Planner | `packs/planner/package.json` |
 | Budget | `packs/budget/package.json` |
+| Help | `packs/help/package.json` |
 | Canvas | `legacy/canvas/desktop/package.json` |
 | The relay (`suite-sync`) | `services/relay/package.json` |
 | Suite Go | `hosts/go/app.config.json` |

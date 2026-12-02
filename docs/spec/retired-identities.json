@@ -54,7 +54,7 @@
         "hosts/go/CHANGELOG.md": "historical changelog: Go's old tag convention",
         "packs/budget/CHANGELOG.md": "historical changelog: Budget's old tag convention",
         "legacy/canvas/CHANGELOG.md": "historical changelog: Canvas's old tag convention",
-        "legacy/planner/CHANGELOG.md": "historical changelog: Planner's old tag convention",
+        "packs/planner/CHANGELOG.md": "historical changelog: Planner's old tag convention",
         "scripts/delivery-signals.test.mjs": "test fixtures for parsing the retired tag forms",
         "scripts/release.mjs": "the retirement note for the relay tarball",
         "services/relay/CHANGELOG.md": "historical changelog: the relay's old tag convention",

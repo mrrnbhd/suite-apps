@@ -10,7 +10,7 @@ and it names the gate that app expects.
 | If you change | Read first |
 | --- | --- |
 | Canvas | `legacy/canvas/AGENTS.md` |
-| Planner | `legacy/planner/AGENTS.md` |
+| Planner | `packs/planner/pack/README.md` |
 | Budget | `packs/budget/README.md` |
 | Go | `hosts/go/AGENTS.md` |
 | Sync | `services/relay/README.md` and `docs/` |

@@ -29,11 +29,11 @@ export const CHANNELS = [STABLE_CHANNEL, ...PRE_RELEASE_CHANNELS];
  * superapp carries the channel. One list is read by the release table and by
  * the Flatpak builder, so a fold here closes every path at once.
  *
- * Budget and Help have left this list: their shells and Flatpak lanes are
- * retired, and the signed packs in `packs/budget` and `packs/help` are the apps.
- * Canvas and Planner stay frozen until their packs land.
+ * Budget, Help and Planner have left this list: their shells and Flatpak lanes
+ * are retired, and the signed packs in `packs/budget`, `packs/help` and
+ * `packs/planner` are the apps. Canvas stays frozen until its pack lands.
  */
-export const LEGACY_FROZEN_IDS = ["canvas", "planner"];
+export const LEGACY_FROZEN_IDS = ["canvas"];
 
 /** True when this channel is one of the pre-release channels. */
 export function isPreRelease(channel) {

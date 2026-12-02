@@ -12,12 +12,6 @@
       "path": "legacy/canvas",
       "manifest": "legacy/canvas/package.json",
       "slop_build_path": "legacy/canvas/slop"
-    },
-    {
-      "id": "planner",
-      "path": "legacy/planner",
-      "manifest": "legacy/planner/package.json",
-      "slop_build_path": "legacy/planner/slop"
     }
   ],
   "toolchain": [

@@ -917,7 +917,7 @@ async function main() {
     "legacy/canvas/packages/graph",
     "legacy/canvas/desktop",
     "legacy/canvas",
-    "legacy/planner",
+    "packs/planner",
     "packs/budget",
     "packs/help",
     "services/relay",

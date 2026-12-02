@@ -339,9 +339,9 @@ in a window and by a release-archive install
   6. Update the `pnpm-workspace.yaml` globs.
   7. Update the Flatpak manifests in `packaging/flatpak/`.
   8. Update [Status](../operate/status.md).
-- **The order is Budget → Help → Planner → Canvas.** Budget and Help have run the checklist and ship
-  as packs; Planner follows the pack work that moved its renderer and core; Canvas is last because its
-  shell, e2e and private packages are the largest surface.
+- **The order is Budget → Help → Planner → Canvas.** Budget, Help and Planner have run the checklist
+  and ship as packs; Canvas is last because its shell, e2e and private packages are the largest
+  surface.
 - **A shell is retired, not erased from history.** `legacy/canvas` keeps Canvas's pre-import history;
   the retirement removes a build path and a stale folder, not the record of what shipped.
 
@@ -442,7 +442,7 @@ The delivery split is deliberate:
 | --- | --- |
 | New `run.suite.sync` builds on the signed remote | `services/relay` as the protocol, the client library and the relay implementation |
 | The separate tray app as the way a person runs a relay | The headless `suite-sync` CLI and the relay's store format |
-| The tray's install line as the documented path | The Canvas and Planner clients, and the sync gate row that tests them |
+| The tray's install line as the documented path | The Canvas and Planner clients, and the app gate rows that test them |
 | The tray as the place sync state is shown | The host as the surface that carries that state |
 
 The last published ref is the last published ref. A person who already installed it keeps what they
@@ -514,10 +514,10 @@ deliberately. It stays in [Ideas](../operate/ideas.md), not in this contract.
 
 ## Packaging
 
-- Flatpak is the only Linux desktop form for Suite Desk, Canvas and Planner. Suite Budget and Suite
-  Help are the exceptions: their last `run.suite.budget` and `run.suite.help` Flatpaks stay published
-  for export and existing installs, and their signed packs from the Desk catalogue are the install
-  paths. `run.suite.sync` is retired as a shipped app (#315):
+- Flatpak is the only Linux desktop form for Suite Desk and Canvas. Suite Planner, Suite Budget and
+  Suite Help are the exceptions: their last `run.suite.planner`, `run.suite.budget` and
+  `run.suite.help` Flatpaks stay published for export and existing installs, and their signed packs
+  from the Desk catalogue are the install paths. `run.suite.sync` is retired as a shipped app (#315):
   since then, no new build is published, the signed remote keeps its last published ref, and the
   relay's code runs as a host capability rather than a separate app. The last published app also runs
   the CLI headlessly with `flatpak run --command=suite-sync`. There is no AppImage, Arch package,
@@ -549,12 +549,13 @@ deliberately. It stays in [Ideas](../operate/ideas.md), not in this contract.
   slop 1, nightly 2, preview 3). It increases within a channel as the base does. Each package id grows
   on its own sequence: promotion installs a second app rather than updating a shared pre-release id,
   and a lower code on one id is refused rather than made legal by an uninstall.
-- Canvas and Planner are frozen legacy apps until they become packs: their last published artifact
-  stays installable, and no new pre-release channel is published for them. Their source stays until
-  the pack passes the [shipping bar](#shipping-packs) and the
-  [retirement checklist](#retiring-a-frozen-shell) runs; then the shell may retire. Budget and Help
-  have run that checklist: their shells are gone and their signed packs are the apps. Sync is retired
-  rather than frozen: it is not on a channel and it is not a shipped artifact at all (#315).
+- Canvas is a frozen legacy app until it becomes a pack: its last published artifact stays
+  installable, and no new pre-release channel is published for it. Its source stays until the pack
+  passes the [shipping bar](#shipping-packs) and the
+  [retirement checklist](#retiring-a-frozen-shell) runs; then the shell may retire. Planner, Budget
+  and Help have run that checklist: their shells are gone and their signed packs are the apps. Sync
+  is retired rather than frozen: it is not on a channel and it is not a shipped artifact at all
+  (#315).
 - `scripts/flatpak.mjs` builds the local deployment and signs the repository summary with the store
   key; `scripts/flatpak-remote.mjs --publish` publishes the signed repository to the public
   `https://flatpak.suite.run/` store, or to `suite-dev` with `--target lan`. The last published

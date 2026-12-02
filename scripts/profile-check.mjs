@@ -98,10 +98,10 @@ const TIER = "slop";
 
 /**
  * The apps that can be queued: a live Flatpak manifest and a `slop` identity.
- * Budget's and Help's Flatpak lanes are retired because they ship as signed
- * packs, so they are not queueable.
+ * Budget's, Help's and Planner's Flatpak lanes are retired because they ship as
+ * signed packs, so they are not queueable.
  */
-const APPS = ["canvas", "planner"];
+const APPS = ["canvas"];
 
 const APP_ID = /^[a-z0-9][a-z0-9-]*$/u;
 const GUEST_PATH = /^\/[A-Za-z0-9._/-]+$/u;

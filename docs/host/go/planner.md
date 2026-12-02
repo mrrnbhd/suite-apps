@@ -60,10 +60,10 @@ that throws on first open.
 
 ## The pack owns the document
 
-Planner's bridge only offers `commit(update)`, and desktop main is what applies updates and writes
-the file. A pack has no main, so the pack's bridge holds the `WorkspaceDocument`, applies each
-update, and writes a **snapshot** at the durability boundaries: foreground loss, leaving the module,
-and closing the app. Writing an _update_ as the whole file would corrupt the document; writing per
+Planner's bridge owns the `WorkspaceDocument`, applies each `commit(update)`, and writes a
+**snapshot** at the durability boundaries: foreground loss, leaving the module, and closing the app.
+A pack has no main process of its own, so the host's document service performs the atomic write it is
+handed. Writing an _update_ as the whole file would corrupt the document; writing per
 keystroke is the amplification the boundary refuses.
 
 The shell cannot write a pack's document — that is the container's first rule — so it asks. A generic
@@ -87,10 +87,9 @@ declare `network` is refused at install unless its entry seals egress this way.
 
 At 768 px and wider the shell keeps its three panes exactly as before. Below that, `Sidebar` is not
 rendered and the same navigation rides in a drawer opened from a header button, so the day view takes
-the full width; `DayCalendar` still appears only at `lg`. `legacy/planner/e2e/mobile-layout.spec.ts`
-asserts, at 360, 390 and 430 px, that the rail takes no horizontal space and
-`scrollWidth <= clientWidth`. `@suite/theme`'s density axis fixes control size, not layout, so this
-breakpoint is still Planner's own.
+the full width; `DayCalendar` still appears only at `lg`. The pack's phone-layout tests cover the
+drawer and the thumb targets at phone width. `@suite/theme`'s density axis fixes control size, not
+layout, so this breakpoint is still Planner's own.
 
 ## Install on Go
 
@@ -111,11 +110,10 @@ lives and how the next rotation works.
 
 The renderer owns the schedule, because the renderer owns the schema: it derives the pending
 reminders with `pendingReminders` in `@suite/planner-core` and hands them to the bridge through
-`syncReminders`. The desktop preload does not implement that member, because its main process already
-schedules from the document and can notify while the window is hidden.
+`syncReminders`.
 
-In the pack, the bridge asks the container's `notifications` service — the `notifications`
-capability — which passes each reminder to the phone's own alarm clock through
+On both hosts, the pack's bridge asks the host's `notifications` service — the `notifications`
+capability. On Go that service passes each reminder to the phone's own alarm clock through
 `@capacitor/local-notifications`. Two details make it behave: cancelling a reminder that is no longer
 pending is what stops a completed or deleted task from still ringing, and a permission the person
 denied comes back to the UI as a notice instead of silence. Past-due times are never scheduled; a

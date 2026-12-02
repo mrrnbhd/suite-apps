@@ -1,12 +1,12 @@
 {
   "name": "@suite/planner-pack",
-  "version": "0.0.0",
+  "version": "0.5.5",
   "private": true,
   "type": "module",
   "suite": {
     "pack": true
   },
-  "description": "Planner's pack source and its build. The renderer is owned here; the Electron shell consumes it.",
+  "description": "Planner's pack source, its build and its app version. The Electron shell is retired.",
   "scripts": {
     "build": "vite build --config pack/vite.config.ts",
     "typecheck": "tsc --noEmit -p pack/tsconfig.json",

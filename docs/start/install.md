@@ -9,14 +9,15 @@ once, then install, update, remove and reinstall packs from its catalogue. A `.s
 installs on its own. [The host's README](../../hosts/desk/README.md#installing-updating-and-removing-a-pack)
 owns that lifecycle, and neither the host nor an app edits a document.
 
-The frozen Canvas and Planner Flatpaks keep the one `flatpak install` line the release page prints.
-Budget's and Help's shells are retired and their packs are the install paths: install **Suite Budget**
-and **Suite Help** from the Desk catalogue, and export from the last `run.suite.budget` Flatpak to
-import a budget there; Help's last `run.suite.help` Flatpak stays published for anyone who already has
-it. No new Budget or Help app build is made. Suite Start no longer exists (#314); its catalogue and
-Home moved into the host. Suite Sync is retired as a shipped app (#315): the signed remote keeps its
-last published ref, but no new `run.suite.sync` build is published and the tray app is not the target
-surface.
+The frozen Canvas Flatpak keeps the one `flatpak install` line the release page prints. Planner's,
+Budget's and Help's shells are retired and their packs are the install paths: install **Suite
+Planner**, **Suite Budget** and **Suite Help** from the Desk catalogue. Planner's last
+`run.suite.planner` Flatpak stays published for anyone who already has it; export from the last
+`run.suite.budget` Flatpak to import a budget there, and Help's last `run.suite.help` Flatpak stays
+published too. No new Planner, Budget or Help app build is made. Suite Start no longer exists (#314);
+its catalogue and Home moved into the host. Suite Sync is retired as a shipped app (#315): the signed
+remote keeps its last published ref, but no new `run.suite.sync` build is published and the tray app
+is not the target surface.
 
 ## Install the host
 
@@ -39,23 +40,24 @@ and files on disk until the person removes them.
 
 ## Install a frozen Flatpak
 
-Canvas and Planner are not packs yet. Each keeps its last signed deployment:
+Canvas is not a pack yet. It keeps its last signed deployment:
 
 ```sh
 flatpak install --user suite run.suite.canvas
-flatpak install --user suite run.suite.planner
 ```
 
 The signed remote is the same one the host uses. A new build updated the deployment with
-`flatpak update --user`; the apps are frozen, so there is no new release until each becomes a pack.
+`flatpak update --user`; the app is frozen, so there is no new release until it becomes a pack.
 
-Budget and Help are separate: their packs are the install paths. [Install **Suite Budget** and
-**Suite Help** from the Desk catalogue](#install-a-pack). Budget's last `run.suite.budget` Flatpak
-stays installable on the same remote for exporting an existing `Documents/Suite/Budget` document to a
-`.budget` file, and Help's last `run.suite.help` Flatpak stays installable for anyone who already has
-it; no new Budget or Help Flatpak build is published.
+Planner, Budget and Help are separate: their packs are the install paths. [Install **Suite Planner**,
+**Suite Budget** and **Suite Help** from the Desk catalogue](#install-a-pack). Their last
+`run.suite.planner`, `run.suite.budget` and `run.suite.help` Flatpaks stay installable on the same
+remote for anyone who already has them; Budget's is also the way to export an existing
+`Documents/Suite/Budget` document to a `.budget` file. No new Planner, Budget or Help Flatpak build is
+published.
 
 ```sh
+flatpak install --user suite run.suite.planner
 flatpak install --user suite run.suite.budget
 flatpak install --user suite run.suite.help
 ```

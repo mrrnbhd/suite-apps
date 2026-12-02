@@ -12,12 +12,12 @@ them.
 | App | Folder | Extension |
 | --- | --- | --- |
 | Canvas | `~/Documents/Suite/Canvas` | `.canvas` |
-| Planner | `~/Documents/Suite/Planner` | `.planner` |
+| Suite Planner (pack) | the host's document store; `.planner` for export and import | `.planner` |
 | Suite Budget (pack) | the host's document store; `.budget` for export and import | `.budget` |
 
-Canvas and Planner have their own library override; see [Environment](../operate/environment.md).
-The last Budget Flatpak wrote `~/Documents/Suite/Budget`, which is an import source now that its
-shell is retired.
+Canvas has its own library override; see [Environment](../operate/environment.md). The last Planner
+and Budget Flatpaks wrote `~/Documents/Suite/Planner` and `~/Documents/Suite/Budget`, which are
+import sources now that their shells are retired.
 
 ## Host documents
 
@@ -126,9 +126,10 @@ readable JSON and Markdown, and can write an exact backup that restores byte-for
 ## `.planner`
 
 Planner writes JSON with `formatVersion`, `schemaVersion`, `workspaceId`, `createdAt` and a base64
-Loro `snapshot`. The main process owns the file, the atomic temp-then-rename write, and one rolling
-backup (`workspace.backup.planner`). A file opened from elsewhere keeps its own name, and its backup
-and temporary file take that name.
+Loro `snapshot`. The pack keeps its documents in the host's document store; export writes a `.planner`
+file and import decodes it. The retired Electron shell kept the atomic temp-then-rename write and one
+rolling backup (`workspace.backup.planner`) beside a document, and those existing files are an import
+source now.
 
 ## `.budget`
 

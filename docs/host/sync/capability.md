@@ -112,20 +112,19 @@ to protect.
 
 ## Where it is implemented today
 
-Both desktop apps expose their existing sync through this contract, in the main process, without
-moving a key or a socket and without changing what the window sees:
+The two desktop apps reach this contract from where each one now lives:
 
-| App     | Adapter                                             |
-| ------- | --------------------------------------------------- |
-| Planner | `legacy/planner/src/main/sync/capability.ts`        |
-| Canvas  | `legacy/canvas/desktop/src/main/sync/capability.ts` |
+| App     | Adapter                                                |
+| ------- | ------------------------------------------------------ |
+| Planner | `packs/planner/pack/src/sync/service.ts`               |
+| Canvas  | `legacy/canvas/desktop/src/main/sync/capability.ts`    |
 
-The adapter is the seam, not a rewrite. The menu bar, the dialog, the file and the renderer behave
-exactly as before; the adapter names the same four doors and the same status the service already
-had. Today each main process is both ends of the boundary — it owns the document and seals the
-frames — so `send` carries the app's payload and the service seals it before the relay sees it.
-A host that implements `SuiteSyncCapability` later receives the sealed frames instead, and neither
-app's UI has to change.
+Canvas's main process is both ends of the boundary — it owns the document and seals the frames — so
+`send` carries the app's payload and the service seals it before the relay sees it. Planner's pack
+runs the shared `@suite/sync-desktop` lifecycle over the host's opaque-frame service, with its own
+identity, stores and transport; the host moves the sealed frames and never reads the document. A host
+that implements `SuiteSyncCapability` later receives the sealed frames instead, and neither app's UI
+has to change.
 
 The host-side test lives with the contract: a fake app seals a document with a key, a fake host
 implements the capability, and the test asserts that neither the document text nor the raw key

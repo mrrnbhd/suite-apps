@@ -9,7 +9,7 @@ order: 40
 This tour follows a single line of capture from the input that accepts it to the
 day that displays it. The line is parsed by a pure function, resolved into real
 project and tag ids, written as a task through the one document writer, carried
-to the main process as a CRDT delta, and read back by pure projections. The core
+to the pack's bridge as a CRDT delta, and read back by pure projections. The core
 package owns the record, the file envelope and the projections; the renderer owns
 the form, the replica and the view state. Neither needs a network to do any of
 it, and sync is an optional transport over the same deltas. The module notes
@@ -49,9 +49,9 @@ the first place a new task property is modelled.
 
 ## interlude: The core owns the record
 
-The next four stops cross into the core package and the main process. The record
+The next four stops cross into the core package and the pack's bridge. The record
 shape, the typed writer and the file envelope are one ownership boundary; the
-process that holds the document is another. The renderer is not allowed to write
+bridge that holds the document is another. The renderer is not allowed to write
 either one directly.
 
 ## packages/planner-core/src/loro/WorkspaceDocument.ts#WorkspaceDocument
@@ -76,23 +76,23 @@ then to a fresh workspace would leave an older build writing its schema over a
 document it does not understand, so the store stops and tells the person which
 version they need instead.
 
-## legacy/planner/src/main/workspaceStore.ts#WorkspaceStore
+## packs/planner/pack/src/bridge.ts#createPlannerPack
 
-Main owns the authoritative document. A renderer edit arrives as an update and
-is applied, then a debounced write assembles the envelope, writes a temporary
-file, copies the current file to the backup, and renames the temporary file into
-place. The flush chain is serialised, so two saves cannot interleave, and a
-failed write is logged without stopping every later save. The renderer can
-display the path but never chooses where to write.
+The pack's bridge owns the authoritative document. A renderer edit arrives as an
+update and is applied, then a debounced write asks the host's document service to
+replace the envelope; the host serialises writes, keeps the previous copy as a
+backup, and renames the flushed temporary file into place. The bridge writes a
+snapshot at the durability boundaries rather than per keystroke. The renderer can
+display the document's name but never chooses where to write.
 
-## legacy/planner/src/main/ipc.ts#registerIpc
+## packs/planner/pack/src/prelude.ts
 
-The whole capability set crosses one registration. `workspace:snapshot` hands
-over the current snapshot, `workspace:commit` accepts only a binary CRDT update,
-and import and export own their native dialogs. Every handler refuses a sender
-that is not the page this shell loaded, and every payload is parsed before it
-reaches the store. The commit delta is also what sync publishes, so an edit does
-not take a second path when a relay is on.
+The prelude installs `window.suitePlanner` before the renderer's first line, so
+the app never sees the host's raw services. It is the whole capability set: the
+document handle, the file picker, the optional relay, the command and scope
+providers, and the reminder projection. Each member is validated where it
+crosses, and the commit delta is also what sync publishes, so an edit does not
+take a second path when a relay is on.
 
 ## interlude: The renderer owns the view
 

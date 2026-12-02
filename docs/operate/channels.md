@@ -11,8 +11,8 @@ so the checks are part of the definition.
 Channels belong to the **superapp**: Suite Desk on the desktop and Suite Go on mobile. A pack is not
 on a channel. When it ships it carries a signed version, and the host updates it version by version.
 
-Linux desktop builds ship as Flatpaks, except Suite Budget and Suite Help, which ship as signed packs
-installed from the Desk catalogue. Suite Go ships as a release-signed Android APK on the same four
+Linux desktop builds ship as Flatpaks, except Suite Planner, Suite Budget and Suite Help, which ship
+as signed packs installed from the Desk catalogue. Suite Go ships as a release-signed Android APK on the same four
 channels.
 `run.suite.sync` was the last relay Flatpak: it had a tray app for a desktop and the same app's CLI
 for a machine with no display, and it is retired as a shipped artifact (#315). The forms differ in
@@ -20,8 +20,8 @@ for a machine with no display, and it is retired as a shipped artifact (#315). T
 
 | Form | Built for | Who owns the files | Updates arrive by | Root |
 | --- | --- | --- | --- | --- |
-| Flatpak | Suite Desk, Canvas and Planner | Flatpak, inside a sandbox | an OSTree remote | no for `--user` |
-| Signed pack | Suite Budget and Suite Help (install from the Desk catalogue) | the host, under its data root | the pack catalogue | no |
+| Flatpak | Suite Desk and Canvas | Flatpak, inside a sandbox | an OSTree remote | no for `--user` |
+| Signed pack | Suite Planner, Suite Budget and Suite Help (install from the Desk catalogue) | the host, under its data root | the pack catalogue | no |
 | Release APK | Suite Go | the person, through `adb` or the file manager | the person installs the next APK | no |
 
 There is no AppImage, Arch package, `deb`, `rpm` or `snap`. Help ships as a signed pack, and Suite Go
@@ -118,10 +118,10 @@ signed version. A pack update is a version update, not a channel move.
 - **Suite Go** is the mobile superapp and the container that opens domains as packs.
 - **Packs** carry a signed version, a contract version and a hash-pinned file set. They do not carry a
   channel.
-- **Frozen apps.** Canvas and Planner remain the separate Flatpaks at their last artifacts. Their code
-  stays in the repository, but they get no new release and no new pre-release channel until they
-  become packs. Budget's and Help's shells are retired and their packs are the install paths: their
-  last Flatpak artifacts stay installable, but their Flatpak builds are gone.
+- **Frozen apps.** Canvas remains a separate Flatpak at its last artifact. Its code stays in the
+  repository, but it gets no new release and no new pre-release channel until it becomes a pack.
+  Planner's, Budget's and Help's shells are retired and their packs are the install paths: their last
+  Flatpak artifacts stay installable, but their Flatpak builds are gone.
 - **Sync is retired as a shipped app.** `run.suite.sync` is not a superapp and carries no channel; it
   gets no new build, and the signed remote keeps the last published ref for anyone who already has it.
   The host is the surface that carries sync state as the relay becomes a host capability
@@ -173,15 +173,14 @@ A pre-release install is its own identity, not a second window on the stable dat
 cannot open slop data. Stable Go keeps its app data under `run.suite.go`, and each pre-release
 package id has its own.
 
-A frozen app with a factory session build (Canvas or Planner) is the exception, because its
-pre-release build is local rather than a shipped channel: it keeps `Documents/Suite Slop/<App>` while
-stable keeps `Documents/Suite/<App>`. A stable document handed to it by a path, a link, or a file
-manager is copied into that folder and the copy is opened, so the stable file, its backup and its
-temporary file are never written. Export is explicit, writes where the person chooses, and refuses
-the stable folder. The rule is in [Canvas's paths](../../legacy/canvas/desktop/src/main/paths.ts) and
-[Planner's workspace location](../../legacy/planner/src/main/workspaceLocation.ts), with tests beside
-each. Budget and Help have no session build; Budget's last Flatpak exports a document and the pack
-imports it, and Help's last Flatpak stays for anyone who already has it.
+A frozen app with a factory session build (Canvas) is the exception, because its pre-release build is
+local rather than a shipped channel: it keeps `Documents/Suite Slop/<App>` while stable keeps
+`Documents/Suite/<App>`. A stable document handed to it by a path, a link, or a file manager is copied
+into that folder and the copy is opened, so the stable file, its backup and its temporary file are
+never written. Export is explicit, writes where the person chooses, and refuses the stable folder. The
+rule is in [Canvas's paths](../../legacy/canvas/desktop/src/main/paths.ts), with tests beside it.
+Planner, Budget and Help have no session build; Planner's and Budget's last Flatpaks export a
+document and the packs import it, and Help's last Flatpak stays for anyone who already has it.
 
 Documents are copy-on-open. A pre-release opens a copy in its own folder rather than editing the
 stable file in place, and it does not migrate that file. Exporting back is explicit and refuses the
@@ -194,19 +193,18 @@ or a `suite://` link still reaches the stable app. A channel is opened from its 
 
 **Flatpak owns a Flatpak deployment; the host owns its packs.**
 
-The frozen Canvas and Planner apps and the host are Flatpaks. Flatpak installs, updates and removes
-them, and no Suite process writes into a deployment or replaces it. A person uses the one
-`flatpak install` line the release page prints, and `flatpak update --user` for every installed ref.
-Budget and Help are the exceptions: their last Flatpak refs stay installed and updatable, and their
-signed packs are the install paths from now on.
+The frozen Canvas app and the host are Flatpaks. Flatpak installs, updates and removes them, and no
+Suite process writes into a deployment or replaces it. A person uses the one `flatpak install` line
+the release page prints, and `flatpak update --user` for every installed ref. Planner, Budget and Help
+are the exceptions: their last Flatpak refs stay installed and updatable, and their signed packs are
+the install paths from now on.
 
-Suite Desk, Canvas and Planner each have a live manifest beside the others. The retired
-`run.suite.sync` keeps its manifest so the last build can still be reproduced locally; Budget's and
-Help's manifests and launchers are gone with their shells, and the last artifacts stay on the remote:
+Suite Desk and Canvas each have a live manifest beside each other. The retired `run.suite.sync` keeps
+its manifest so the last build can still be reproduced locally; Planner's, Budget's and Help's
+manifests and launchers are gone with their shells, and the last artifacts stay on the remote:
 
 ```
 packaging/flatpak/run.suite.canvas.yml
-packaging/flatpak/run.suite.planner.yml
 packaging/flatpak/run.suite.desk.yml
 packaging/flatpak/run.suite.sync.yml       # retired: reproduce the last artifact only
 ```
@@ -223,10 +221,9 @@ Nothing in the repository has an i18n framework or a translated string, so elect
 
 ```sh
 node scripts/flatpak.mjs                       # Canvas: package, build, publish, install
-node scripts/flatpak.mjs --app planner         # Planner, same path
 node scripts/flatpak.mjs --app desk             # the host, same path
 node scripts/flatpak.mjs --app sync             # the retired relay build, local only
-node scripts/flatpak.mjs --app planner --no-build   # reuse release/linux-unpacked
+node scripts/flatpak.mjs --app canvas --no-build   # reuse release/linux-unpacked
 node scripts/flatpak.mjs --app desk --channel slop    # the slop id on branch slop
 flatpak run run.suite.slop.desk
 ```
@@ -243,18 +240,18 @@ A deployment updates from the remote it was installed from: Flatpak reads its ow
 from `suite-local` is not measured against the public `suite` store. The host does not compare commits
 or offer an update button; `flatpak update --user` is the path for every Flatpak.
 
-A stable Canvas or Planner reaches one documents folder and nothing broader; Budget's last Flatpak
-had the same grant, so a person can export a `Documents/Suite/Budget` document from it:
+A stable Canvas reaches one documents folder and nothing broader; Planner's, Budget's and Help's last
+Flatpaks had the same grant, so a person can export a document from them:
 
 ```
 --filesystem=xdg-documents/Suite:create
 ```
 
-Canvas writes `Documents/Suite/Canvas`, Planner writes `Documents/Suite/Planner` and Budget's last
-Flatpak wrote `Documents/Suite/Budget`; `:create` lets a first launch make the folder. Canvas and Planner
-also have `--share=network` because they sync a workspace with the other devices in it. Budget had no
-network permission: it has no bank sync, no updater and no other client. The Budget pack reads the
-export through the host's file picker, not a filesystem grant.
+Canvas writes `Documents/Suite/Canvas`, and Planner's and Budget's last Flatpaks wrote
+`Documents/Suite/Planner` and `Documents/Suite/Budget`; `:create` lets a first launch make the folder.
+Canvas also has `--share=network` because it syncs a workspace with the other devices in it. Budget had
+no network permission: it has no bank sync, no updater and no other client. The Planner and Budget
+packs read the export through the host's file picker, not a filesystem grant.
 
 The last `run.suite.sync` build was the one app granted no documents folder at all. Its sandbox had
 `--share=network` because it is the relay other devices connect to,
@@ -264,8 +261,8 @@ asked. Its store and certificate pair live in the app's own data directory. A ho
 keeps the same "no documents grant" rule.
 
 The `.desktop` file is named for the Flatpak id, and each app's `desktopName` is that id, so Wayland
-associates the window with the entry and keeps its icon. Planner follows that rule, and Budget's
-retired build did too; Canvas's shell still declares the older `suite-canvas.desktop` name. A frozen
+associates the window with the entry and keeps its icon. Planner's and Budget's retired builds
+followed that rule; Canvas's shell still declares the older `suite-canvas.desktop` name. A frozen
 app's pre-release session build reuses the stable manifest's runtime but replaces its documents
 grant: the stable folder is read-only, and it writes `Suite Slop`. The superapp has no documents
 grant at all, so its channel's id and sandbox are what keep its data apart. Either way the generated files carry the channel's own
@@ -311,8 +308,8 @@ accepted for Suite Desk, as [Pre-release channels](#pre-release-channels) descri
 flatpak install --user suite run.suite.desk
 ```
 
-**OSTree owns updates inside Flatpak.** The sandbox sets `FLATPAK_ID`, and Canvas, Planner and
-Budget's last Flatpak then skip their own update check and write a "not checked" report instead of
+**OSTree owns updates inside Flatpak.** The sandbox sets `FLATPAK_ID`, and Canvas and Planner's and
+Budget's last Flatpaks then skip their own update check and write a "not checked" report instead of
 offering a download. `flatpak update` replaces the deployment. There is no second copy or rollback
 version.
 
@@ -415,7 +412,7 @@ Add the public remote and install:
 ```sh
 flatpak remote-add --user --if-not-exists --from suite \
   https://flatpak.suite.run/suite.flatpakrepo
-flatpak install --user suite run.suite.planner
+flatpak install --user suite run.suite.desk
 flatpak update --user
 ```
 
@@ -447,8 +444,8 @@ flatpak run run.suite.nightly.desk
 ```
 
 `--channel` accepts `slop`, `nightly` or `preview`; `canary`, `beta` and anything else is refused
-before the build. A pre-release branch is not published for a frozen app (Canvas or Planner), and the
-builder refuses to create one unless `--session` names a factory session build, which is local only.
+before the build. A pre-release branch is not published for a frozen app (Canvas), and the builder
+refuses to create one unless `--session` names a factory session build, which is local only. Planner,
 Budget and Help have no pre-release build at all: their Flatpak builds are retired and their packs
 carry signed versions instead. Suite Desk carries a channel too: `run.suite.<channel>.desk` on the same
 three branches, with its data in the channel's Flatpak sandbox rather than a `Documents/Suite Slop`

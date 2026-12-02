@@ -19,12 +19,13 @@ Each desktop row in `scripts/lib/pipeline.mjs` (`desktop: true`) has one `proof.
 | --- | --- | --- |
 | `desk` | `hosts/desk/e2e/proof.spec.ts` | Finishes the first run, opens the empty Home, creates a `Focus` Screen document, and switches to it |
 | `canvas` | `legacy/canvas/e2e/tests/desktop/proof.spec.ts` | Creates a `.canvas` workspace document, adds a card, and renders it on the board |
-| `planner` | `legacy/planner/e2e/proof.spec.ts` | Opens a `.planner` document, captures a task, and shows it on the day plan |
 
-Budget and Help are retired from this matrix: their Electron shells are gone, so no `@proof` scenario
-can run. Budget's headless primary path
+Planner, Budget and Help are retired from this matrix: their Electron shells are gone, so no `@proof`
+scenario can run. Planner's headless primary path
+([`packs/planner/pack/src/PackRender.test.tsx`](../../packs/planner/pack/src/PackRender.test.tsx))
+opens, edits, saves, exports and re-imports a planner; Budget's
 ([`packs/budget/pack/src/PackRender.test.tsx`](../../packs/budget/pack/src/PackRender.test.tsx))
-opens, edits, saves, exports and re-imports a budget; Help's
+does the same for a budget; Help's
 ([`PackExplorer.test.tsx`](../../packs/help/pack/src/PackExplorer.test.tsx) and
 [`Handbook.test.tsx`](../../packs/help/pack/src/Handbook.test.tsx)) renders the explorer, searches the
 handbook and renders an article. A person's window pass remains #358. The loss is the screenshots and
@@ -44,7 +45,7 @@ mise exec -- pnpm proof
 
 Options:
 
-- `--only <app>`: run one desktop app (`desk`, `canvas`, `planner`).
+- `--only <app>`: run one desktop app (`desk`, `canvas`).
 - `--affected`: select only the desktop rows whose diff can break them via `scripts/affected.mjs`.
 - `--base <ref>`: base ref for `--affected` (defaults to `origin/main`).
 - `--out <dir>`: output directory for the summary and artifacts (defaults to `.dev/proof`).

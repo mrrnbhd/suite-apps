@@ -38,7 +38,7 @@ describe("the Suite app-set profile", () => {
     assert.equal(profile().id, "suite-apps");
     assert.deepEqual(
       profile().apps.map((app) => app.id),
-      ["canvas", "planner"],
+      ["canvas"],
     );
   });
 
@@ -198,10 +198,7 @@ describe("the profile check mirrors FactoryProfileSchema", () => {
 
   it("refuses a duplicate app id and an app outside the set", () => {
     const duplicate = copy();
-    duplicate.apps[1].id = "canvas";
-    duplicate.apps[1].path = "legacy/canvas";
-    duplicate.apps[1].manifest = "legacy/canvas/package.json";
-    duplicate.apps[1].slop_build_path = "legacy/canvas/slop";
+    duplicate.apps.push(structuredClone(duplicate.apps[0]));
     assert.match(failures(duplicate).join("\n"), /duplicates canvas/u);
 
     const extra = copy();
@@ -211,7 +208,7 @@ describe("the profile check mirrors FactoryProfileSchema", () => {
       manifest: "services/relay/package.json",
       slop_build_path: "services/relay/slop",
     });
-    assert.match(failures(extra).join("\n"), /must list canvas, planner/u);
+    assert.match(failures(extra).join("\n"), /must list canvas/u);
   });
 
   it("refuses a slop build path outside the app", () => {

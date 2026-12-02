@@ -6,7 +6,7 @@ each app:
 | Before editing | Read | Gate |
 | --- | --- | --- |
 | `legacy/canvas` | `legacy/canvas/AGENTS.md` | `node scripts/gate.mjs --only canvas` |
-| `legacy/planner` | `legacy/planner/AGENTS.md` | `node scripts/gate.mjs --only planner` |
+| `packs/planner` | `packs/planner/pack/README.md` | `node scripts/gate.mjs --only planner` |
 | `packs/budget` | `packs/budget/README.md` and `packs/budget/pack/README.md` | `node scripts/gate.mjs --only budget` |
 | `packs/help` | `packs/help/pack/README.md` | `node scripts/gate.mjs --only help` |
 | `hosts/go` | `hosts/go/AGENTS.md` | `node scripts/gate.mjs --only go` |

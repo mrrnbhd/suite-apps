@@ -7,7 +7,6 @@
  * the one the other artifact forms carry.
  *
  *   node scripts/flatpak.mjs                 # Canvas stable: package, build, install
- *   node scripts/flatpak.mjs --app planner   # Planner stable, same path
  *   node scripts/flatpak.mjs --app sync      # the retired relay build, local only
  *   node scripts/flatpak.mjs --app desk     # Suite Desk (the host) stable, same path
  *   node scripts/flatpak.mjs --no-build      # reuse the unpacked build
@@ -18,7 +17,7 @@
  *   node scripts/flatpak.mjs --app desk --channel nightly --dry-run
  *                                            # write the generated files and print
  *                                            # the identity; no build or install
- *   node scripts/flatpak.mjs --app planner --channel slop --session
+ *   node scripts/flatpak.mjs --app canvas --channel slop --session
  *                                            # the factory's local session build of
  *                                            # a frozen legacy app; never published
  *
@@ -72,18 +71,6 @@ const APPS = {
     desktop: join(ROOT, "packaging", "flatpak", "run.suite.canvas.desktop"),
     metainfo: join(ROOT, "packaging", "flatpak", "run.suite.canvas.metainfo.xml"),
     unpacked: join(ROOT, "legacy", "canvas", "desktop", "release", "linux-unpacked"),
-  },
-  planner: {
-    id: "run.suite.planner",
-    name: "Suite Planner",
-    package: "@suite/planner",
-    project: join(ROOT, "legacy", "planner"),
-    folder: "planner",
-    binary: "suite-planner",
-    manifest: join(ROOT, "packaging", "flatpak", "run.suite.planner.yml"),
-    desktop: join(ROOT, "packaging", "flatpak", "run.suite.planner.desktop"),
-    metainfo: join(ROOT, "packaging", "flatpak", "run.suite.planner.metainfo.xml"),
-    unpacked: join(ROOT, "legacy", "planner", "release", "linux-unpacked"),
   },
   desk: {
     id: "run.suite.desk",

@@ -5,10 +5,10 @@ audience: developer
 # Manual accessibility testing
 
 axe catches roughly a third of real accessibility problems. Not every surface runs it: Canvas runs
-axe over its Storybook stories, Planner has no axe gate, Budget's pack has no axe after its shell
-retired, and the relay's loopback console has no axe at all. The root
-[ACCESSIBILITY.md](../../../ACCESSIBILITY.md) states the target and the printed summary; Canvas,
-Planner and Sync keep the app-specific evidence, and Desk, Help, Budget and Go have no statement.
+axe over its Storybook stories, Planner's pack has no axe gate after its shell retired, Budget's pack
+has no axe after its shell retired, and the relay's loopback console has no axe at all. The root
+[ACCESSIBILITY.md](../../../ACCESSIBILITY.md) states the target and the printed summary; Canvas and
+Sync keep the app-specific evidence, and Desk, Help, Planner, Budget and Go have no statement.
 This document is the other two thirds, and it is written so you can run it without re-deriving what
 to look for.
 

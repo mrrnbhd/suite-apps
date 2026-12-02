@@ -93,10 +93,10 @@ that build is local and is never published. Each app's `slop_build_path` is `leg
 change lands on `slop/<name>`; the `slop → nightly → preview → stable` ladder stays with the app set,
 and the profile carries only the `slop` channel.
 
-Only Canvas and Planner can be queued: they are the frozen legacy apps with a Flatpak manifest and an
-existing `slop` identity. They get no new pre-release channel until they become packs; the factory
-`slop` build is the session channel, not a shipped channel. Budget's and Help's Flatpak builds are
-retired because they ship as signed packs, so there is no session build to queue for them. Sync ships
+Only Canvas can be queued: it is the frozen legacy app with a Flatpak manifest and an existing `slop`
+identity. It gets no new pre-release channel until it becomes a pack; the factory `slop` build is the
+session channel, not a shipped channel. Planner's, Budget's and Help's Flatpak builds are retired
+because they ship as signed packs, so there is no session build to queue for them. Sync ships
 no `suite.app.json` and refuses a pre-release build, Go builds for Android, and Desk has its own
 manifest. Their gates still run at the root.
 

@@ -26,13 +26,8 @@ export const PIPELINE = [
     dir: "legacy/canvas",
     desktop: true,
   },
-  {
-    repo: "planner",
-    package: "@suite/planner",
-    pack: "@suite/planner-pack",
-    dir: "legacy/planner",
-    desktop: true,
-  },
+  // Planner's shell is retired: the signed pack is the app and the only build.
+  { repo: "planner", package: "@suite/planner-pack", dir: "packs/planner" },
   // Budget's shell is retired: the signed pack is the app and the only build.
   { repo: "budget", package: "@suite/budget-pack", dir: "packs/budget" },
   { repo: "go", package: "@suite/go-app", dir: "hosts/go" },

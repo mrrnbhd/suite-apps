@@ -33,7 +33,6 @@ const docs = join(root, "docs");
 const SECTIONS = ["start", "design", "build-a-pack", "host", "operate", "reference"];
 const APPS = [
   "legacy/canvas",
-  "legacy/planner",
   "services/relay",
   "hosts/desk",
   "hosts/go",
@@ -43,7 +42,7 @@ const APPS = [
  * `ROOT_PAGES`, but their pages are not part of the cross-app link check while
  * the move is in progress.
  */
-const DEPARTING_DOCS = new Set(["legacy/canvas", "legacy/planner"]);
+const DEPARTING_DOCS = new Set(["legacy/canvas"]);
 const ROOT_PAGES = [
   "README.md",
   "AGENTS.md",

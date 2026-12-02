@@ -50,11 +50,6 @@ const DESKTOP_TARGETS = {
     ],
     buildCommands: [["pnpm", ["--filter", "@suite/canvas", "run", "build:all"]]],
   },
-  planner: {
-    dir: "legacy/planner",
-    playwrightArgs: ["exec", "playwright", "test", "--grep", "@proof"],
-    buildCommands: [["pnpm", ["--filter", "@suite/planner", "run", "build"]]],
-  },
 };
 
 /** Select desktop pipeline entries from `--only` or `--affected`. */

@@ -79,10 +79,10 @@ reader drops its fixed top band, and the explorer passes an empty header to `App
 the current page name, a **Help sections** menu and, below `md`, a **Contents** toggle. The page's own
 `<h1>` stays visible, so removing the header removes a band, not the document outline.
 
-Planner auto-hides the native menu on Linux and Windows (`autoHideMenuBar`). Budget's retired shell did
-too; the pack now publishes into Suite Desk's bar, so the host owns the native menu. The bar is the
-visible menu in that case; the native accelerators still fire, and there are not two copies of the
-same commands.
+Planner's and Budget's retired Electron shells auto-hid the native menu on Linux and Windows
+(`autoHideMenuBar`). Their packs now publish into Suite Desk's bar, so the host owns the native menu.
+The bar is the visible menu in that case; the native accelerators still fire, and there are not two
+copies of the same commands.
 
 ## Container hooks
 

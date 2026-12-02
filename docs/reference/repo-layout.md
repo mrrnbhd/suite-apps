@@ -4,7 +4,7 @@ audience: developer
 
 # Repository layout
 
-One pnpm workspace at the root. Hosts under `hosts/`, the frozen apps and their shells under
+One pnpm workspace at the root. Hosts under `hosts/`, the frozen Canvas app and its shell under
 `legacy/`, pack source under `packs/`, the relay under `services/`, shared packages under
 `packages/`, and one lockfile for all of them.
 
@@ -15,12 +15,11 @@ hosts/
 legacy/
   canvas/       @suite/canvas shell and build; desktop/ Electron shell;
                 e2e, docs, handbook, internal
-  planner/      @suite/planner desktop app; docs (renderer and core live outside)
 packs/
   canvas/pack/  Canvas pack prelude and bridge
   canvas/src/   Canvas renderer shared with the shell
   canvas/packages/ Canvas's private graph and import-obsidian packages
-  planner/pack/ Planner pack source
+  planner/      @suite/planner-pack: planner pack source, app version and icon
   budget/pack/  Budget pack source
   budget/packages/core/ Budget's core document layer, owned by the pack
   help/         @suite/help-pack: renderer, docs generator, pack source and app version
@@ -51,8 +50,7 @@ also owns the overrides, patches and build permissions the apps need.
 | `@suite/canvas-desktop` | `legacy/canvas/desktop` | Canvas Electron shell |
 | `@suite/graph` | `packs/canvas/packages/graph` | Canvas schema and document layer |
 | `@suite/import-obsidian` | `packs/canvas/packages/import-obsidian` | Canvas import |
-| `@suite/planner` | `legacy/planner` | Planner |
-| `@suite/planner-pack` | `packs/planner` | Planner pack build |
+| `@suite/planner-pack` | `packs/planner` | Planner pack build and app version |
 | `@suite/planner-core` | `packages/planner-core` | Planner schema and document layer |
 | `@suite/budget-pack` | `packs/budget` | Budget pack build and app version |
 | `@suite/budget-core` | `packs/budget/packages/core` | Budget schema and document layer |
