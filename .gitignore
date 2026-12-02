@@ -10,3 +10,10 @@ dist/
 packaging/flatpak/.build/
 # Sync's unpacked build, outside services/relay so electron-builder cannot package it back in.
 .artifacts/
+
+# Impeccable: shared config is committed; consent and runtime state stay on the machine.
+.impeccable/config.local.json
+.impeccable/questions/
+.impeccable/mocks/
+.impeccable/review/
+.impeccable/critique/
