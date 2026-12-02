@@ -31,7 +31,7 @@ removes as obsolete. Levels: 31 A, 24 AA, 31 AAA.
 | --- | --- | --- |
 | Canvas | `@suite/theme` contrast (suite-level, not gated); axe over the Storybook stories | Running-window contrast, focus order and screen-reader output |
 | Planner | lint, types, unit tests, shape, knip and build (gated); `@suite/theme` contrast (suite-level, not gated) | No axe in the gate; no manual pass recorded |
-| Budget | `@suite/theme` contrast (suite-level, not gated) | Storybook's a11y panel reports without failing the build; no axe against the running app; no manual pass recorded |
+| Budget | `@suite/theme` contrast (suite-level, not gated) | No axe against the pack; no manual pass recorded |
 | Sync | — | No desktop app UI. The relay serves a loopback console page: no axe, no manual pass, and it reloads every five seconds |
 
 The `@suite/theme` contrast test is one suite-level check, not one per app: it lives in
@@ -41,8 +41,7 @@ would not fail the build. A **Gated** row is a check that fails the build; it is
 every app runs every check named in it. A **Partial** row is gated in the app named in its How
 column and manual elsewhere. Desk, Help and Go have no accessibility statement
 and this table makes no claim about them; the root [ACCESSIBILITY.md](../../../ACCESSIBILITY.md) states
-the target and summary, and Canvas, Planner, Budget and Sync each keep a statement that holds its
-detail.
+the target and summary, and Canvas, Planner and Sync each keep a statement that holds its detail.
 
 ## Principle 1: Perceivable
 
@@ -149,7 +148,7 @@ detail.
 | ----- | ----- | ----------------- | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 4.1.1 | —     | Parsing           | N/A    | **Obsolete in WCAG 2.2.** Removed; nothing to meet.                                                                                                                                                                                                                                                                                                      |
 | 4.1.2 | A     | Name, Role, Value | Gated  | Primitives use native elements; the import control is a disclosure, not a `menu` it would not honour.                                                                                                                                                                                                                                                    |
-| 4.1.3 | AA    | Status Messages   | Manual | Canvas announces through a persistent `LiveRegion` (`role="status"` / `role="alert"`, `aria-atomic`). [Planner's statement](../../../legacy/planner/ACCESSIBILITY.md) records a persistent status region for week moves and `Toast` for other confirmations; [Budget's](../../../legacy/budget/ACCESSIBILITY.md) records `Toast` per notice. Verify with Orca, and make it persistent if it is missed. |
+| 4.1.3 | AA    | Status Messages   | Manual | Canvas announces through a persistent `LiveRegion` (`role="status"` / `role="alert"`, `aria-atomic`). [Planner's statement](../../../legacy/planner/ACCESSIBILITY.md) records a persistent status region for week moves and `Toast` for other confirmations; Budget's pack uses `Toast` per notice. Verify with Orca, and make it persistent if it is missed. |
 
 ## The gaps, in one place
 

@@ -9,7 +9,7 @@
     {
       "id": "packs/budget/pack/src/renderer",
       "title": "Budget renderer",
-      "parentId": "legacy/budget"
+      "parentId": "packs/budget"
     }
   ],
   "assign": {

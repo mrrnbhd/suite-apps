@@ -13,9 +13,11 @@ them.
 | --- | --- | --- |
 | Canvas | `~/Documents/Suite/Canvas` | `.canvas` |
 | Planner | `~/Documents/Suite/Planner` | `.planner` |
-| Budget | `~/Documents/Suite/Budget` | `.budget` |
+| Suite Budget (pack) | the host's document store; `.budget` for export and import | `.budget` |
 
-Each app has its own library override; see [Environment](../operate/environment.md).
+Canvas and Planner have their own library override; see [Environment](../operate/environment.md).
+The last Budget Flatpak wrote `~/Documents/Suite/Budget`, which is an import source now that its
+shell is retired.
 
 ## Host documents
 
@@ -130,13 +132,11 @@ and temporary file take that name.
 
 ## `.budget`
 
-Budget writes JSON containing a base64 Loro snapshot plus its format and schema versions. Every save
-is atomic, keeps the previous copy, and keeps seven daily backups beside the document under
-`.backups/`. A damaged file is never overwritten: the app tries the newest backup, then opens
-recovery mode with a copy in `recovered/`.
-
-The library index (`library.json`) and `recovered/` live in the application directory, because they
-describe this machine rather than the document.
+Budget exports JSON containing a base64 Loro snapshot plus its format and schema versions. The pack
+keeps its documents in the host's document store and writes a `.budget` file only for export; import
+decodes it and refuses a newer file rather than treating it as damaged. The retired Electron shell
+kept seven daily backups beside a document under `.backups/`, with its library index (`library.json`)
+and `recovered/` in the application directory; those existing files are an import source now.
 
 ## Sync relay store
 

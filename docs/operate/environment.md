@@ -16,9 +16,6 @@ portable install; they are not configuration a normal user needs.
 | `SUITE_CANVAS_USER_DATA` | Canvas | Electron's `userData` |
 | `SUITE_PLANNER_LIBRARY` | Planner | the documents folder |
 | `SUITE_PLANNER_USER_DATA` | Planner | Electron's `userData` |
-| `SUITE_BUDGET_LIBRARY` | Budget | the documents folder |
-| `SUITE_BUDGET_DATA` | Budget | the application data directory |
-| `SUITE_BUDGET_USER_DATA` | Budget | Electron's `userData` |
 
 ## Suite Desk
 

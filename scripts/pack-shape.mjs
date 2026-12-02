@@ -270,8 +270,9 @@ export function checkPackShape({
     if (!entry.isDirectory()) continue;
     const app = entry.name;
     const packDir = join(packsDir, app, "pack");
-    // The pack package declares itself. The legacy shell still owns the app
-    // version the source manifest must match; the pack package owns the build.
+    // The pack package declares itself. While a legacy shell exists it owns the
+    // app version the source manifest must match; once the shell retires, the
+    // pack package owns the version and the build.
     const packManifest = join(packsDir, app, "package.json");
     if (!isFile(packManifest)) {
       problems.push(`${relative(root, packManifest)}: pack source has no pack package.json`);
@@ -289,11 +290,10 @@ export function checkPackShape({
       continue;
     }
 
-    const appManifest = join(root, "legacy", app, "package.json");
-    if (!isFile(appManifest)) {
-      problems.push(`${relative(root, appManifest)}: pack has no legacy app package.json`);
-      continue;
-    }
+    // A retired shell has no package.json left; its pack package then owns the
+    // shipped version, which must still match the source manifest (R2.2).
+    const legacyManifest = join(root, "legacy", app, "package.json");
+    const appManifest = isFile(legacyManifest) ? legacyManifest : packManifest;
     const appVersion = readJson(appManifest).version;
 
     if (!isDirectory(packDir)) {

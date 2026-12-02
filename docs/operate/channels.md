@@ -119,8 +119,8 @@ signed version. A pack update is a version update, not a channel move.
   channel.
 - **Frozen apps.** Canvas, Planner and Help remain the separate Flatpaks at their last artifacts.
   Their code stays in the repository, but they get no new release and no new pre-release channel until they
-  become packs. Budget is frozen too, and its pack is the install path: its last Flatpak artifact
-  stays installable, but its Flatpak build is retired.
+  become packs. Budget's shell is retired and its pack is the install path: its last Flatpak artifact
+  stays installable, but its Flatpak build is gone.
 - **Sync is retired as a shipped app.** `run.suite.sync` is not a superapp and carries no channel; it
   gets no new build, and the signed remote keeps the last published ref for anyone who already has it.
   The host is the surface that carries sync state as the relay becomes a host capability
@@ -179,7 +179,7 @@ manager is copied into that folder and the copy is opened, so the stable file, i
 temporary file are never written. Export is explicit, writes where the person chooses, and refuses
 the stable folder. The rule is in [Canvas's paths](../../legacy/canvas/desktop/src/main/paths.ts) and
 [Planner's workspace location](../../legacy/planner/src/main/workspaceLocation.ts), with tests beside
-each. Budget has no session build; its frozen app exports a document and the pack imports it.
+each. Budget has no session build; its last Flatpak exports a document and the pack imports it.
 
 Documents are copy-on-open. A pre-release opens a copy in its own folder rather than editing the
 stable file in place, and it does not migrate that file. Exporting back is explicit and refuses the
@@ -198,16 +198,15 @@ removes them, and no Suite process writes into a deployment or replaces it. A pe
 Budget is the exception: its last Flatpak ref stays installed and updatable, and the signed pack is
 the install path from now on.
 
-Suite Desk, Canvas, Planner and Help each have a live manifest beside the others. Budget and the
-retired `run.suite.sync` keep theirs so their last builds can still be reproduced from the repository;
-`scripts/flatpak.mjs --app budget` refuses a new build because Budget ships as a signed pack:
+Suite Desk, Canvas, Planner and Help each have a live manifest beside the others. The retired
+`run.suite.sync` keeps its manifest so the last build can still be reproduced locally; Budget's
+manifest and launcher are gone with its shell, and the last artifact stays on the remote:
 
 ```
 packaging/flatpak/run.suite.canvas.yml
 packaging/flatpak/run.suite.planner.yml
 packaging/flatpak/run.suite.help.yml
 packaging/flatpak/run.suite.desk.yml
-packaging/flatpak/run.suite.budget.yml     # retired: reproduce the last artifact only
 packaging/flatpak/run.suite.sync.yml       # retired: reproduce the last artifact only
 ```
 
@@ -232,9 +231,9 @@ node scripts/flatpak.mjs --app desk --channel slop    # the slop id on branch sl
 flatpak run run.suite.slop.desk
 ```
 
-Budget is not in that list. Its last Flatpak artifact stays on the remote, but
-`node scripts/flatpak.mjs --app budget` exits with the retired-build sentence; install the signed
-pack from the Desk catalogue instead.
+Budget is not in that list and the builder no longer knows it: `node scripts/flatpak.mjs --app budget`
+reports an unknown app. Its last Flatpak artifact stays on the remote; install the signed pack from
+the Desk catalogue instead.
 
 Canvas stays the default so an existing habit keeps working. The script exports to
 `~/suite-flatpak/repo`, adds it as the user remote `suite-local`, and installs from that remote, so
@@ -244,15 +243,15 @@ A deployment updates from the remote it was installed from: Flatpak reads its ow
 from `suite-local` is not measured against the public `suite` store. The host does not compare commits
 or offer an update button; `flatpak update --user` is the path for every Flatpak.
 
-A stable Canvas or Planner reaches one documents folder and nothing broader; the frozen Budget app's
-last Flatpak had the same grant, so a person can export a `Documents/Suite/Budget` document from it:
+A stable Canvas or Planner reaches one documents folder and nothing broader; Budget's last Flatpak
+had the same grant, so a person can export a `Documents/Suite/Budget` document from it:
 
 ```
 --filesystem=xdg-documents/Suite:create
 ```
 
-Canvas writes `Documents/Suite/Canvas`, Planner writes `Documents/Suite/Planner` and the frozen Budget
-app wrote `Documents/Suite/Budget`; `:create` lets a first launch make the folder. Canvas and Planner
+Canvas writes `Documents/Suite/Canvas`, Planner writes `Documents/Suite/Planner` and Budget's last
+Flatpak wrote `Documents/Suite/Budget`; `:create` lets a first launch make the folder. Canvas and Planner
 also have `--share=network` because they sync a workspace with the other devices in it. Budget had no
 network permission: it has no bank sync, no updater and no other client. The Budget pack reads the
 export through the host's file picker, not a filesystem grant.
@@ -590,9 +589,9 @@ The card is one JSON object, format `suite.pack.card`, version `1`:
 | `shelf` | The suite Home order: Canvas 1, Planner 2, Budget 3, Help 4. |
 | `icon` | A base64 `data:image/svg+xml` or `data:image/png` URI. |
 
-Every card uses the app's own artwork: Canvas's
-[`icon.svg`](../../legacy/canvas/desktop/build/icon.svg), Planner's and Budget's `resources/icon.svg`,
-and Help's [`icon.svg`](../../legacy/help/resources/icon.svg). The build places each drawing on one
+Every card uses the app's own artwork at `packs/<app>/assets/icon.svg`
+([Canvas](../../packs/canvas/assets/icon.svg), [Planner](../../packs/planner/assets/icon.svg),
+[Budget](../../packs/budget/assets/icon.svg), [Help](../../packs/help/assets/icon.svg)). The build places each drawing on one
 suite tile — the same size, radius and near-black background for all four — so a glyph written
 `fill="#fff"` reads on a light page. Help paints an opaque square of its own; the tile replaces that
 square rather than nesting one background inside another, and the app's file is left untouched.

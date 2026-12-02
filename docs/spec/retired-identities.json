@@ -52,7 +52,7 @@
         "docs/reference/decisions.md": "release history: the tarball stays downloadable",
         "docs/tours/release-sign-and-publish.mdx": "tour: the tarball releases are retired history",
         "hosts/go/CHANGELOG.md": "historical changelog: Go's old tag convention",
-        "legacy/budget/CHANGELOG.md": "historical changelog: Budget's old tag convention",
+        "packs/budget/CHANGELOG.md": "historical changelog: Budget's old tag convention",
         "legacy/canvas/CHANGELOG.md": "historical changelog: Canvas's old tag convention",
         "legacy/planner/CHANGELOG.md": "historical changelog: Planner's old tag convention",
         "scripts/delivery-signals.test.mjs": "test fixtures for parsing the retired tag forms",

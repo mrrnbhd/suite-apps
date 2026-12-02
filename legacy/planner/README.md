@@ -8,7 +8,7 @@ There is no account, no server and no telemetry. Export a `.planner` file whenev
 the app keeps an autosaved workspace and one rolling backup on this machine.
 
 Suite Planner is the planning app in the Suite family, alongside
-[Suite Canvas](../canvas/README.md) and [Suite Budget](../budget/README.md).
+[Suite Canvas](../canvas/README.md) and Suite Budget.
 
 > Suite Planner is pre-alpha. The core loop works; editing surfaces and rituals are being built. The
 > closing conditions are tracked in [Status](../../docs/operate/status.md).

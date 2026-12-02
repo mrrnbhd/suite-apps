@@ -29,10 +29,11 @@ document; copying under a live window can catch a write in progress.
 
 ## Budget
 
-- The budget is a `.budget` file in `~/Documents/Suite/Budget`, with seven daily backups under
-  `.backups/`.
-- `library.json` and `recovered/` live in the application directory, because they describe this
-  machine rather than the document.
+- The pack keeps budgets in the host's document store. Export a `.budget` file for a copy and import
+  it to restore.
+- The last Budget Flatpak kept a `.budget` file in `~/Documents/Suite/Budget` with seven daily
+  backups under `.backups/`, plus `library.json` and `recovered/` in the application directory.
+  Those files are import sources now; no new build writes them.
 - Budget can export CSV, QIF, native JSON or another `.budget`. Use the export when another program
   needs to read the data.
 
@@ -42,13 +43,15 @@ document; copying under a live window can catch a write in progress.
 2. Replace the damaged file with the copy, or open the copy from its new location.
 3. Open the app and check the document.
 
-Budget never overwrites a damaged file. It tries the newest backup, then opens recovery mode with a
-copy in `recovered/`; the original stays where it was.
+The retired Budget shell never overwrote a damaged file: it tried the newest backup, then opened
+recovery mode with a copy in `recovered/`. The pack refuses an import it cannot decode and leaves the
+source file where it was.
 
 ## Moving to another machine
 
-Copy the document to `~/Documents/Suite/<App>` on the other machine and open it. Do not copy two
-different documents that happen to share a name over each other.
+Copy the document to `~/Documents/Suite/<App>` on the other machine and open it; for Suite Budget,
+import the `.budget` file in the pack. Do not copy two different documents that happen to share a
+name over each other.
 
 If the document is synced, both copies carry the same sync workspace id. Two copies of one workspace
 are two local replicas of one sync unit, not two independent documents. Stop the sync connection

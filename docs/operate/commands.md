@@ -51,14 +51,14 @@ systemd-run --user --scope -p MemoryHigh=10G -p MemoryMax=15G \
 
 ## Per-app checks
 
-Each app owns its gate. Read `legacy/<app>/AGENTS.md` (or `hosts/<app>/AGENTS.md`) before changing code; the README repeats the
-short version.
+Each app owns its gate. Read `legacy/<app>/AGENTS.md`, `hosts/<app>/AGENTS.md` or
+`packs/<app>/README.md` before changing code; the README repeats the short version.
 
 | App | Command |
 | --- | --- |
 | Canvas | `pnpm check` (edit loop), `pnpm verify` (full local gate) |
 | Planner | `pnpm check`, `pnpm verify` |
-| Budget | `pnpm check`, `pnpm verify` |
+| Budget | `node scripts/gate.mjs --only budget`, `pnpm budget:pack` |
 | Help | `pnpm check` |
 | Sync | `pnpm check` |
 | Go | `pnpm check` |

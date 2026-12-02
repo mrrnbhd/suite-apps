@@ -7,7 +7,7 @@ each app:
 | --- | --- | --- |
 | `legacy/canvas` | `legacy/canvas/AGENTS.md` | `node scripts/gate.mjs --only canvas` |
 | `legacy/planner` | `legacy/planner/AGENTS.md` | `node scripts/gate.mjs --only planner` |
-| `legacy/budget` | `legacy/budget/AGENTS.md` | `node scripts/gate.mjs --only budget` |
+| `packs/budget` | `packs/budget/README.md` and `packs/budget/pack/README.md` | `node scripts/gate.mjs --only budget` |
 | `hosts/go` | `hosts/go/AGENTS.md` | `node scripts/gate.mjs --only go` |
 | `services/relay` | `services/relay/README.md` and `docs/` | `node scripts/gate.mjs --only sync` |
 | `legacy/help` | `legacy/help/AGENTS.md` and `README.md` | `node scripts/gate.mjs --only help` |

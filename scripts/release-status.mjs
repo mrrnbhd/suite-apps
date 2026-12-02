@@ -398,10 +398,10 @@ export function channelInstallTable({ order = CHANNEL_ORDER, pages = null } = {}
  *
  * The list lives in the channel library so the Flatpak builder refuses a new
  * pre-release build for the same apps this table marks frozen. Budget has gone
- * further: it ships as the signed pack in `packs/budget`, so its Flatpak lane is
- * retired and its version now comes from the pack manifest. Sync is retired
- * rather than frozen: it leaves this table entirely (#315) and the relay becomes
- * a host capability, so there is no row to name a channel for.
+ * further: its shell is retired, it ships as the signed pack in `packs/budget`,
+ * so it has no row here at all. Sync is retired rather than frozen: it leaves
+ * this table entirely (#315) and the relay becomes a host capability, so there
+ * is no row to name a channel for.
  */
 export { LEGACY_FROZEN_IDS } from "./lib/channel.mjs";
 
@@ -479,20 +479,6 @@ export const APPS = [
     kind: "flatpak",
     section: "desktop",
     flatpakId: "run.suite.planner",
-    maturity: "pre-alpha",
-    frozen: true,
-  },
-  {
-    id: "budget",
-    name: "Suite Budget",
-    // The frozen app's package.json owns the version and its changelog owns the date. The pack
-    // manifest restates the version; `scripts/pack-shape.mjs` fails when the two disagree.
-    packageJson: "legacy/budget/package.json",
-    changelog: "legacy/budget/CHANGELOG.md",
-    // The installed bytes are the signed pack; the last Flatpak stays published on the remote.
-    kind: "pack",
-    section: "desktop",
-    flatpakId: null,
     maturity: "pre-alpha",
     frozen: true,
   },

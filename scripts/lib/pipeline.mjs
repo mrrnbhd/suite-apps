@@ -38,12 +38,7 @@ export const PIPELINE = [
     dir: "legacy/planner",
     desktop: true,
   },
-  {
-    repo: "budget",
-    package: "@suite/budget",
-    pack: "@suite/budget-pack",
-    dir: "legacy/budget",
-    desktop: true,
-  },
+  // Budget's shell is retired: the signed pack is the app and the only build.
+  { repo: "budget", package: "@suite/budget-pack", dir: "packs/budget" },
   { repo: "go", package: "@suite/go-app", dir: "hosts/go" },
 ];

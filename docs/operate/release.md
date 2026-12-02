@@ -360,7 +360,8 @@ into the artifact.
 | What | Where the version lives |
 | --- | --- |
 | Suite Desk | `hosts/desk/package.json` |
-| Planner, Budget, Help | `legacy/<app>/package.json` |
+| Planner, Help | `legacy/<app>/package.json` |
+| Budget | `packs/budget/package.json` |
 | Canvas | `legacy/canvas/desktop/package.json` |
 | The relay (`suite-sync`) | `services/relay/package.json` |
 | Suite Go | `hosts/go/app.config.json` |

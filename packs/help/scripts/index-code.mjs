@@ -199,16 +199,23 @@ function isConfigFile(file) {
  * a `packs/<app>/pack/` file back to the app package that owns it. The module
  * index and its notes still describe one app; only the directory changed.
  *
+ * The mapping stops once the shell is gone: a pack with no `legacy/<app>`
+ * package owns its own path, so a retired app's files do not fall into the
+ * config root.
+ *
  * A pack can also own workspace packages (`packs/<app>/packages/*`); those keep
  * their own path so the index presents them as the package they are.
  */
-function packOwnerPath(file) {
+function packOwnerPath(file, packages) {
   const match = /^packs\/([^/]+)\/pack\//.exec(file);
-  return match === null ? file : `legacy/${match[1]}/${file.slice(`packs/${match[1]}/`.length)}`;
+  if (match === null) return file;
+  const app = match[1];
+  if (!packages.some((candidate) => candidate.dir === `legacy/${app}`)) return file;
+  return `legacy/${app}/${file.slice(`packs/${app}/`.length)}`;
 }
 
 function configOwner(file, packages) {
-  file = packOwnerPath(file);
+  file = packOwnerPath(file, packages);
   const pkg = packages.find(
     (candidate) => file === candidate.dir || file.startsWith(`${candidate.dir}/`),
   );
@@ -233,7 +240,7 @@ function moduleFor(file, packages) {
     const owner = configOwner(file, packages);
     return { id: owner, virtual: true };
   }
-  file = packOwnerPath(file);
+  file = packOwnerPath(file, packages);
   const pkg = packages.find(
     (candidate) => file === candidate.dir || file.startsWith(`${candidate.dir}/`),
   );
@@ -908,7 +915,7 @@ async function main() {
     "legacy/canvas/desktop",
     "legacy/canvas",
     "legacy/planner",
-    "legacy/budget",
+    "packs/budget",
     "services/relay",
     "hosts/go",
   ];

@@ -52,9 +52,9 @@ This page owns the reporting channel and the supported state. The threat models 
 | Relay: ciphertext, membership, transport, accepted risk | [services/relay/SECURITY.md](services/relay/SECURITY.md) |
 | Canvas: file access model, known and accepted | [legacy/canvas/SECURITY.md](legacy/canvas/SECURITY.md) |
 
-Go, Planner and Budget keep their app-specific facts in [hosts/go/SECURITY.md](hosts/go/SECURITY.md),
-[legacy/planner/SECURITY.md](legacy/planner/SECURITY.md) and
-[legacy/budget/SECURITY.md](legacy/budget/SECURITY.md).
+Go and Planner keep their app-specific facts in [hosts/go/SECURITY.md](hosts/go/SECURITY.md) and
+[legacy/planner/SECURITY.md](legacy/planner/SECURITY.md). Budget ships as a pack, so the
+[desktop host](hosts/desk/SECURITY.md) owns its boundary.
 
 ## Out of scope
 

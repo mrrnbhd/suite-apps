@@ -8,7 +8,6 @@
  *
  *   node scripts/flatpak.mjs                 # Canvas stable: package, build, install
  *   node scripts/flatpak.mjs --app planner   # Planner stable, same path
- *   node scripts/flatpak.mjs --app budget    # retired: Budget ships as the signed pack
  *   node scripts/flatpak.mjs --app help      # Help stable, same path
  *   node scripts/flatpak.mjs --app sync      # the retired relay build, local only
  *   node scripts/flatpak.mjs --app desk     # Suite Desk (the host) stable, same path
@@ -51,7 +50,6 @@ import {
   desktopEntry,
   displayName,
   flatpakId,
-  flatpakLaneProblem,
   isPreRelease,
   launcherScript,
   preReleaseAppManifest,
@@ -87,18 +85,6 @@ const APPS = {
     desktop: join(ROOT, "packaging", "flatpak", "run.suite.planner.desktop"),
     metainfo: join(ROOT, "packaging", "flatpak", "run.suite.planner.metainfo.xml"),
     unpacked: join(ROOT, "legacy", "planner", "release", "linux-unpacked"),
-  },
-  budget: {
-    id: "run.suite.budget",
-    name: "Suite Budget",
-    package: "@suite/budget",
-    project: join(ROOT, "legacy", "budget"),
-    folder: "budget",
-    binary: "suite-budget",
-    manifest: join(ROOT, "packaging", "flatpak", "run.suite.budget.yml"),
-    desktop: join(ROOT, "packaging", "flatpak", "run.suite.budget.desktop"),
-    metainfo: join(ROOT, "packaging", "flatpak", "run.suite.budget.metainfo.xml"),
-    unpacked: join(ROOT, "legacy", "budget", "release", "linux-unpacked"),
   },
   help: {
     id: "run.suite.help",
@@ -166,12 +152,6 @@ const channelMiss = channelProblem(channel);
 if (channelMiss !== null) {
   process.stderr.write(`${channelMiss}\n`);
   process.exit(2);
-}
-
-const laneMiss = flatpakLaneProblem(appName);
-if (laneMiss !== null) {
-  process.stderr.write(`${laneMiss}\n`);
-  process.exit(1);
 }
 
 const frozenMiss = channelProblemForApp(appName, channel, { session });

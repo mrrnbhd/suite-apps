@@ -548,10 +548,11 @@ deliberately. It stays in [Ideas](../operate/ideas.md), not in this contract.
   slop 1, nightly 2, preview 3). It increases within a channel as the base does. Each package id grows
   on its own sequence: promotion installs a second app rather than updating a shared pre-release id,
   and a lower code on one id is refused rather than made legal by an uninstall.
-- Canvas, Planner, Budget and Help are frozen legacy apps until they become packs: their last published
+- Canvas, Planner and Help are frozen legacy apps until they become packs: their last published
   artifact stays installable, and no new pre-release channel is published for them. Their source stays
   until the pack passes the [shipping bar](#shipping-packs) and the
-  [retirement checklist](#retiring-a-frozen-shell) runs; then the shell may retire. Sync is retired
+  [retirement checklist](#retiring-a-frozen-shell) runs; then the shell may retire. Budget has run that
+  checklist: its shell is gone and the signed pack is the app. Sync is retired
   rather than frozen: it is not on a channel and it is not a shipped artifact at all (#315).
 - `scripts/flatpak.mjs` builds the local deployment and signs the repository summary with the store
   key; `scripts/flatpak-remote.mjs --publish` publishes the signed repository to the public

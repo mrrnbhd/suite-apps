@@ -16,7 +16,6 @@ legacy/
   canvas/       @suite/canvas shell and build; desktop/ Electron shell;
                 e2e, docs, handbook, internal
   planner/      @suite/planner desktop app; docs (renderer and core live outside)
-  budget/       @suite/budget desktop app; docs (core lives in the pack)
   help/         @suite/help Electron shell for the documentation app
 packs/
   canvas/pack/  Canvas pack prelude and bridge
@@ -57,8 +56,7 @@ also owns the overrides, patches and build permissions the apps need.
 | `@suite/planner` | `legacy/planner` | Planner |
 | `@suite/planner-pack` | `packs/planner` | Planner pack build |
 | `@suite/planner-core` | `packages/planner-core` | Planner schema and document layer |
-| `@suite/budget` | `legacy/budget` | Budget |
-| `@suite/budget-pack` | `packs/budget` | Budget pack build |
+| `@suite/budget-pack` | `packs/budget` | Budget pack build and app version |
 | `@suite/budget-core` | `packs/budget/packages/core` | Budget schema and document layer |
 | `@suite/help` | `legacy/help` | Help Electron shell |
 | `@suite/help-pack` | `packs/help` | Help renderer, docs generator and pack build |

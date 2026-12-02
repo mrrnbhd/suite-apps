@@ -11,7 +11,7 @@ and it names the gate that app expects.
 | --- | --- |
 | Canvas | `legacy/canvas/AGENTS.md` |
 | Planner | `legacy/planner/AGENTS.md` |
-| Budget | `legacy/budget/AGENTS.md` |
+| Budget | `packs/budget/README.md` |
 | Go | `hosts/go/AGENTS.md` |
 | Sync | `services/relay/README.md` and `docs/` |
 | Docs only | [docs/README.md](../README.md) |

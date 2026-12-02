@@ -10,7 +10,7 @@
  *
  * Usage:
  *   node scripts/proof-of-changes.mjs
- *   node scripts/proof-of-changes.mjs --only budget
+ *   node scripts/proof-of-changes.mjs --only canvas
  *   node scripts/proof-of-changes.mjs --affected --base origin/main
  *   node scripts/proof-of-changes.mjs --only canvas --no-build
  */
@@ -59,11 +59,6 @@ const DESKTOP_TARGETS = {
     dir: "legacy/planner",
     playwrightArgs: ["exec", "playwright", "test", "--grep", "@proof"],
     buildCommands: [["pnpm", ["--filter", "@suite/planner", "run", "build"]]],
-  },
-  budget: {
-    dir: "legacy/budget",
-    playwrightArgs: ["exec", "playwright", "test", "--grep", "@proof"],
-    buildCommands: [["pnpm", ["--filter", "@suite/budget", "run", "build"]]],
   },
 };
 

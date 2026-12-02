@@ -8,7 +8,6 @@ import {
   desktopEntry,
   displayName,
   flatpakId,
-  flatpakLaneProblem,
   launcherScript,
   preReleaseAppManifest,
   preReleaseMetainfo,
@@ -55,21 +54,14 @@ describe("pre-release identity", () => {
   });
 
   it("refuses a frozen legacy app's pre-release unless it is a session build", () => {
-    for (const app of ["canvas", "planner", "budget", "help"]) {
+    for (const app of ["canvas", "planner", "help"]) {
       assert.match(channelProblemForApp(app, "slop"), /frozen/u);
       assert.equal(channelProblemForApp(app, "stable"), null);
       assert.equal(channelProblemForApp(app, "slop", { session: true }), null);
     }
+    assert.equal(channelProblemForApp("budget", "slop"), null);
     assert.equal(channelProblemForApp("desk", "nightly"), null);
     assert.equal(channelProblemForApp("go", "preview"), null);
-  });
-
-  it("retires Budget's Flatpak lane now that the pack is the install path", () => {
-    assert.match(flatpakLaneProblem("budget"), /signed pack/u);
-    assert.equal(flatpakLaneProblem("canvas"), null);
-    assert.equal(flatpakLaneProblem("planner"), null);
-    assert.equal(flatpakLaneProblem("help"), null);
-    assert.equal(flatpakLaneProblem("desk"), null);
   });
 
   it("writes a distinct manifest with no file association or stable update", () => {

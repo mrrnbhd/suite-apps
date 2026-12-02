@@ -195,20 +195,20 @@ describe("workspace reading", () => {
     assert.equal(result.global, false);
     assert.deepEqual(
       result.proofRows.map((row) => row.repo),
-      ["desk", "help", "canvas", "planner", "budget"],
+      ["desk", "help", "canvas", "planner"],
     );
   });
 
   it("selects only the affected desktop app for proofRows", () => {
     const projects = readProjects(ROOT);
-    const budgetOnly = computeAffected({
-      paths: ["legacy/budget/src/main/index.ts"],
+    const helpOnly = computeAffected({
+      paths: ["legacy/help/src/main/index.ts"],
       projects,
       rows: PIPELINE,
     });
     assert.deepEqual(
-      budgetOnly.proofRows.map((row) => row.repo),
-      ["budget"],
+      helpOnly.proofRows.map((row) => row.repo),
+      ["help"],
     );
 
     const goOnly = computeAffected({

@@ -99,6 +99,15 @@ describe("the pack shape check", () => {
     );
   });
 
+  it("reads the version from the pack package once the legacy shell is gone", () => {
+    const { root } = workspace({ packageJson: { version: "0.4.1" } });
+    rmSync(join(root, "legacy", "budget", "package.json"));
+
+    const result = check(root);
+    assert.deepEqual(result.problems, []);
+    assert.equal(result.ok, true);
+  });
+
   it("refuses a hand-written file list or signature in the source manifest", () => {
     const { root } = workspace({
       manifest: {
