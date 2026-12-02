@@ -206,11 +206,11 @@ button.primary {
 }
 
 .status[data-tone="ok"] {
-  color: var(--ok, #7fd6a4);
+  color: var(--success, #7fd6a4);
 }
 
 .status[data-tone="warn"] {
-  color: var(--warn, #ffcf7a);
+  color: var(--warning, #ffcf7a);
 }
 
 .status[data-tone="bad"] {

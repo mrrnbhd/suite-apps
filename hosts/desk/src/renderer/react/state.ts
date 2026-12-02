@@ -28,11 +28,26 @@ export interface SyncPresentation {
   readonly tooltip: string;
 }
 
+/**
+ * A tab's stable identity colour, chosen from the theme's hue roles rather than a literal.
+ *
+ * Go draws the same strip with the same list and the same hash, so a pack keeps one colour
+ * across hosts, and the theme decides what that colour is in each mode.
+ */
+const HUE_ROLES = [
+  "var(--hue-blue)",
+  "var(--hue-green)",
+  "var(--hue-amber)",
+  "var(--hue-rose)",
+  "var(--hue-violet)",
+  "var(--hue-slate)",
+] as const;
+
 /** The legacy strip's stable colour for a pack or Screen identity. */
 export function colorFor(id: string): string {
   let hash = 0;
-  for (const character of id) hash = (hash * 31 + character.charCodeAt(0)) % 360;
-  return `hsl(${hash} 68% 62%)`;
+  for (const character of id) hash = (hash * 31 + character.charCodeAt(0)) % 1024;
+  return HUE_ROLES[hash % HUE_ROLES.length] ?? HUE_ROLES[0];
 }
 
 /**

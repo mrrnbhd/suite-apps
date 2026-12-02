@@ -35,6 +35,10 @@ describe("the host bar's state mapping", () => {
     expect(packIcon.props.style.background).toBe(colorFor("canvas"));
     expect(screenIcon.props.style.background).toBe(colorFor("home"));
     expect(packIcon.props.style.background).not.toBe(screenIcon.props.style.background);
+    // A role, not an hsl literal: the theme decides what the dot is in each mode, and Go
+    // draws the same strip with the same list.
+    expect(colorFor("canvas")).toMatch(/^var\(--hue-/u);
+    expect(colorFor("home")).toMatch(/^var\(--hue-/u);
   });
 
   it("names the relay lifecycle as the shared pill does", () => {
