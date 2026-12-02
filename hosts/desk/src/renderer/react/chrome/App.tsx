@@ -143,6 +143,8 @@ export function ChromeApp({ api }: ChromeAppProps) {
 
   const received = useRef(false);
   const reportedHeight = useRef(0);
+  /** The bar's Settings control, so closing Settings can focus it again. */
+  const settingsTrigger = useRef<HTMLElement | null>(null);
 
   /** Show the page's own notice; the next host push replaces it. */
   const notify = useCallback((text: string) => {
@@ -272,7 +274,10 @@ export function ChromeApp({ api }: ChromeAppProps) {
     return () => document.removeEventListener("pointerdown", onPointerDown, true);
   }, [syncOpen]);
 
-  const openSettings = useCallback((section?: string) => {
+  const openSettings = useCallback((section?: string, trigger?: HTMLElement) => {
+    // Only the bar's own control hands over an element; every other route leaves the
+    // surface without a focus target rather than guessing at one.
+    settingsTrigger.current = trigger ?? null;
     setSettingsOpen(true);
     if (
       typeof section === "string" &&
@@ -316,8 +321,8 @@ export function ChromeApp({ api }: ChromeAppProps) {
       openCommands: () => setCommandOpen((open) => !open),
       toggleSync: () => setSyncOpen((open) => !open),
       // The bar's own control keeps the section the person last opened; Appearance is the
-      // initial one, so a first press lands there.
-      openSettings: () => openSettings(),
+      // initial one, so a first press lands there. The element comes back on close.
+      openSettings: (trigger) => openSettings(undefined, trigger),
       // The pack's own control was used. The id is the pack's word for it, so the host
       // forwards it unchanged and never decides what it means.
       packMenuAction: (action) => {
@@ -549,6 +554,7 @@ export function ChromeApp({ api }: ChromeAppProps) {
         library={library}
         onSection={setSettingsSection}
         onClose={() => setSettingsOpen(false)}
+        returnFocusTo={settingsTrigger.current}
         onSetTheme={(choice) => run(api.setTheme(choice))}
         onOpenScreen={(id) => run(api.openScreen(id))}
         onSetHomeScreen={(id) => run(api.setHomeScreen(id))}

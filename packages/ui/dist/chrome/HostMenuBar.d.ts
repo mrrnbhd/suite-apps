@@ -58,9 +58,10 @@ export interface HostMenuBarActions {
      *
      * Optional on purpose: a host without a Settings surface draws no control rather than a
      * disabled one. This is separate from `settings`, which the picker and the tab menu use
-     * to land on one section.
+     * to land on one section. The trigger element is handed over so the host can pass it back
+     * to the surface and focus returns to this control when Settings closes.
      */
-    readonly openSettings?: () => void;
+    readonly openSettings?: (trigger: HTMLElement) => void;
     /** Send a press on the pack's zones back to the pack that published them. */
     readonly packMenuAction: (action: MenuSlotAction) => void;
     readonly picker: {

@@ -116,6 +116,6 @@ describe("the host menu bar's Settings control", () => {
     expect(screen.getByTestId("sync-status").nextElementSibling).toBe(settings);
 
     fireEvent.click(settings);
-    expect(openSettings).toHaveBeenCalledTimes(1);
+    expect(openSettings).toHaveBeenCalledWith(settings);
   });
 });

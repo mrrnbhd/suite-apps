@@ -14,6 +14,14 @@ export interface PackSettingsProps {
     readonly library: PackLibraryProps;
     readonly onSection: (section: PackSettingsSection) => void;
     readonly onClose: () => void;
+    /**
+     * The control that opened Settings, so closing it puts the keyboard back there.
+     *
+     * The host passes the element it actually used — the bar's Settings button — rather than
+     * this surface looking up a button by id. Null means the host opened it from a route that
+     * owns its own focus return (a menu, the picker or the Command Surface).
+     */
+    readonly returnFocusTo?: HTMLElement | null;
     readonly onSetTheme: (choice: ThemeChoice) => void;
     readonly onOpenScreen: (screenId: string) => void;
     readonly onSetHomeScreen: (screenId: string) => void;
@@ -25,5 +33,5 @@ export interface PackSettingsProps {
  * catalogue widget a Screen can hold. It draws the snapshot it is given and calls a callback;
  * it never keeps a preference or a document here.
  */
-export declare function PackSettings({ open, section, theme, themeChoices, screens, library, onSection, onClose, onSetTheme, onOpenScreen, onSetHomeScreen, }: PackSettingsProps): import("react").JSX.Element;
+export declare function PackSettings({ open, section, theme, themeChoices, screens, library, onSection, onClose, returnFocusTo, onSetTheme, onOpenScreen, onSetHomeScreen, }: PackSettingsProps): import("react").JSX.Element;
 //# sourceMappingURL=PackSettings.d.ts.map
