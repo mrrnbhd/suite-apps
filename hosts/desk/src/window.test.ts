@@ -4,7 +4,7 @@ import {
   chromeOverlayOpen,
   overlayReporter,
 } from "./renderer/react/chrome/overlay.js";
-import { applyViewVisibility } from "./window.js";
+import { applyViewVisibility, overlayClosedMessage } from "./window.js";
 
 /**
  * `window.ts` is the Electron half of the host and cannot run in this suite. The one
@@ -75,6 +75,31 @@ describe("the active pack view under a chrome popover", () => {
 
     applyViewVisibility(views, { activeTabId: "canvas", popoverOpen: false, firstRun: true });
     expect(canvas.setVisible).toHaveBeenLastCalledWith(false);
+  });
+});
+
+describe("the overlay close message", () => {
+  const descriptor = { kind: "tab-switch" as const, trigger: "tab-switch" };
+
+  it("names the trigger so the chrome can focus it again", () => {
+    expect(overlayClosedMessage(descriptor, "escape", null)).toEqual({
+      kind: "tab-switch",
+      trigger: "tab-switch",
+      reason: "escape",
+      action: null,
+    });
+  });
+
+  it("carries the chosen action only on an action close", () => {
+    expect(
+      overlayClosedMessage(descriptor, "action", { type: "activate-tab", tabId: "canvas" }),
+    ).toEqual({
+      kind: "tab-switch",
+      trigger: "tab-switch",
+      reason: "action",
+      action: { type: "activate-tab", tabId: "canvas" },
+    });
+    expect(overlayClosedMessage(descriptor, "click-away", null).action).toBeNull();
   });
 });
 
