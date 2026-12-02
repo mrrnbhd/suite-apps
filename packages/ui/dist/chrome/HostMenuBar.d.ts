@@ -1,7 +1,7 @@
 import type { MenuSlotAction } from "@suite/contracts";
 import { type ReactNode } from "react";
 import { type SyncSituation } from "../menu/SyncPill.js";
-import { type HostTab, type HostTabBarProps } from "./HostTabBar.js";
+import { type HostBarOverlayAnchor, type HostBarOverlayRequest, type HostTab, type HostTabBarProps } from "./HostTabBar.js";
 /** The relay as the shared pill names it, plus whether its panel is open. */
 export interface HostMenuBarSync {
     readonly situation: SyncSituation;
@@ -41,6 +41,19 @@ export interface HostMenuBarPickerData {
         readonly documentId: string;
     }[];
 }
+/**
+ * A bar surface the host draws in its own overlay.
+ *
+ * The two menus are the tab strip's; the picker is this bar's, because the host's
+ * new-tab action arrives here as a request. The payload is rows, never a document or a
+ * path.
+ */
+export type HostMenuBarOverlayRequest = HostBarOverlayRequest | {
+    readonly kind: "new-tab";
+    readonly trigger: string;
+    readonly anchor: HostBarOverlayAnchor;
+    readonly data: HostMenuBarPickerData;
+};
 /** Everything the host bar asks its host to do. */
 export interface HostMenuBarActions {
     readonly activate: (id: string) => void;
@@ -102,6 +115,15 @@ export interface HostMenuBarProps {
      * default does nothing, which is right for a host whose packs live inside the page.
      */
     readonly onPopoverChange?: (open: boolean) => void;
+    /**
+     * Draw the bar's menus and the new-tab picker in the host's overlay.
+     *
+     * Present on Desk, whose packs are native views above this page. Absent on Go, which
+     * keeps the inline popovers because its packs are iframes inside the page.
+     */
+    readonly onOverlay?: (request: HostMenuBarOverlayRequest) => void;
+    /** Which overlay the host currently has open. */
+    readonly overlayOpen?: "tab-switch" | "pack-fold" | "new-tab" | null;
     readonly actions: HostMenuBarActions;
 }
 /**
@@ -111,5 +133,5 @@ export interface HostMenuBarProps {
  * list, the active id, the relay, the pack's material and every action. A press is a callback
  * into the host, so Desk and Go mount the same bar over their own model.
  */
-export declare function HostMenuBar({ tabs, activeTabId, sync, commandOpen, pack, packKey, openPicker, syncPanelId, mark, homeLabel, onPopoverChange, actions, }: HostMenuBarProps): import("react").JSX.Element;
+export declare function HostMenuBar({ tabs, activeTabId, sync, commandOpen, pack, packKey, openPicker, syncPanelId, mark, homeLabel, onPopoverChange, onOverlay, overlayOpen, actions, }: HostMenuBarProps): import("react").JSX.Element;
 //# sourceMappingURL=HostMenuBar.d.ts.map

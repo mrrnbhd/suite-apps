@@ -54,6 +54,14 @@ export interface PackMenuFoldRow {
     /** A heading for the rows of one control, when the menu mixes controls. */
     readonly group?: string;
     readonly choose: () => void;
+    /**
+     * The same choice as the id the pack published.
+     *
+     * A host that draws the fold menu in another renderer (Desk's overlay view) cannot
+     * carry `choose` over IPC, so the descriptor travels as data instead. The host that
+     * draws it inline still uses `choose`.
+     */
+    readonly action?: MenuSlotAction;
 }
 /** One takeover control, with both its inline node and its folded rows. */
 export interface PackMenuControl {

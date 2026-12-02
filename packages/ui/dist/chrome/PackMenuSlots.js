@@ -216,6 +216,7 @@ function renderControl(control, onChoose) {
                     : { disabledReason: item.disabledReason }),
                 group: control.label,
                 choose: () => onChoose({ id: control.id, item: item.id }),
+                action: { id: control.id, item: item.id },
             }));
             return { key: control.id, group: control.label, node, rows };
         }
@@ -228,6 +229,7 @@ function renderControl(control, onChoose) {
                 checked: item.active,
                 group: control.label,
                 choose: () => onChoose({ id: control.id, item: item.id }),
+                action: { id: control.id, item: item.id },
             }));
             return { key: control.id, group: control.label, node, rows };
         }
@@ -250,6 +252,7 @@ function renderControl(control, onChoose) {
                         ? {}
                         : { group: control.help.title }),
                     choose: () => onChoose({ id: control.id }),
+                    action: { id: control.id },
                 },
             ];
             return {
@@ -273,6 +276,7 @@ function renderControl(control, onChoose) {
                     ? {}
                     : { group: control.help.title }),
                 choose: () => onChoose({ id: item.id }),
+                action: { id: item.id },
             }));
             return {
                 key: control.id,
@@ -290,6 +294,7 @@ function renderControl(control, onChoose) {
                 checked: option.id === control.value,
                 group: control.label,
                 choose: () => onChoose({ id: control.id, item: option.id }),
+                action: { id: control.id, item: option.id },
             }));
             return { key: control.id, group: control.label, node, rows };
         }

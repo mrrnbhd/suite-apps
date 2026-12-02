@@ -81,6 +81,14 @@ export interface PackMenuFoldRow {
 	/** A heading for the rows of one control, when the menu mixes controls. */
 	readonly group?: string;
 	readonly choose: () => void;
+	/**
+	 * The same choice as the id the pack published.
+	 *
+	 * A host that draws the fold menu in another renderer (Desk's overlay view) cannot
+	 * carry `choose` over IPC, so the descriptor travels as data instead. The host that
+	 * draws it inline still uses `choose`.
+	 */
+	readonly action?: MenuSlotAction;
 }
 
 /** One takeover control, with both its inline node and its folded rows. */
@@ -620,6 +628,7 @@ function renderControl(
 						: { disabledReason: item.disabledReason }),
 					group: control.label,
 					choose: () => onChoose({ id: control.id, item: item.id }),
+					action: { id: control.id, item: item.id },
 				}),
 			);
 			return { key: control.id, group: control.label, node, rows };
@@ -642,6 +651,7 @@ function renderControl(
 					checked: item.active,
 					group: control.label,
 					choose: () => onChoose({ id: control.id, item: item.id }),
+					action: { id: control.id, item: item.id },
 				}),
 			);
 			return { key: control.id, group: control.label, node, rows };
@@ -680,6 +690,7 @@ function renderControl(
 						? {}
 						: { group: control.help.title }),
 					choose: () => onChoose({ id: control.id }),
+					action: { id: control.id },
 				},
 			];
 			return {
@@ -710,6 +721,7 @@ function renderControl(
 						? {}
 						: { group: control.help.title }),
 					choose: () => onChoose({ id: item.id }),
+					action: { id: item.id },
 				}),
 			);
 			return {
@@ -738,6 +750,7 @@ function renderControl(
 					checked: option.id === control.value,
 					group: control.label,
 					choose: () => onChoose({ id: control.id, item: option.id }),
+					action: { id: control.id, item: option.id },
 				}),
 			);
 			return { key: control.id, group: control.label, node, rows };

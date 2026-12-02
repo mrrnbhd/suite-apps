@@ -1,3 +1,4 @@
+import type { MenuSlotAction } from "@suite/contracts";
 import {
 	type CSSProperties,
 	type KeyboardEvent,
@@ -36,6 +37,64 @@ import type { PackMenuControl, PackMenuFoldRow } from "./PackMenuSlots.js";
  * Delete closes.
  */
 export type HostTabKind = "pack" | "screen" | "settings" | "home";
+
+/** A trigger's box, in the host page's viewport. */
+export interface HostBarOverlayAnchor {
+	readonly x: number;
+	readonly y: number;
+	readonly width: number;
+	readonly height: number;
+}
+
+/** One open tab as the overlay's switch list draws it. */
+export interface HostBarOverlayTab {
+	readonly id: string;
+	readonly title: string;
+	readonly kind: string;
+	readonly active: boolean;
+}
+
+/** One row of a pack's folded controls, as data the overlay can draw. */
+export interface HostBarOverlayFoldRow {
+	readonly key: string;
+	readonly label: string;
+	readonly glyph?: string;
+	readonly description?: string;
+	readonly role: "command" | "choice" | "toggle";
+	readonly checked?: boolean;
+	readonly disabled?: boolean;
+	readonly disabledReason?: string;
+	readonly group?: string;
+	readonly action: MenuSlotAction;
+}
+
+export interface HostBarOverlayFoldGroup {
+	readonly key: string;
+	readonly group?: string;
+	readonly rows: readonly HostBarOverlayFoldRow[];
+}
+
+/**
+ * A bar surface a host draws outside its own page.
+ *
+ * Desk's packs are native views above the chrome page, so its bar cannot portal a menu
+ * over them. The bar stays presentational: it hands over the rows it would have drawn and
+ * the trigger the host must focus again. Go has no `onOverlay`, so it keeps its inline
+ * popovers, which is right for packs that live inside the page.
+ */
+export type HostBarOverlayRequest =
+	| {
+			readonly kind: "tab-switch";
+			readonly trigger: string;
+			readonly anchor: HostBarOverlayAnchor;
+			readonly rows: readonly HostBarOverlayTab[];
+	  }
+	| {
+			readonly kind: "pack-fold";
+			readonly trigger: string;
+			readonly anchor: HostBarOverlayAnchor;
+			readonly groups: readonly HostBarOverlayFoldGroup[];
+	  };
 
 export interface HostTab {
 	readonly id: string;
@@ -98,10 +157,31 @@ export interface HostTabBarProps {
 	 * the page (Go's iframes) omits the callback; the default does nothing.
 	 */
 	readonly onPopoverChange?: (open: boolean) => void;
+	/**
+	 * Draw the bar's menus in the host's overlay instead of this page.
+	 *
+	 * When present, the switch list and the pack's folded controls are described to the
+	 * host rather than portal-rendered here, and the host's overlay owns click-away,
+	 * Escape and focus return. A host whose packs live in this page omits it.
+	 */
+	readonly onOverlay?: (request: HostBarOverlayRequest) => void;
+	/** Which overlay the host currently has open, so a trigger can report `aria-expanded`. */
+	readonly overlayOpen?: "tab-switch" | "pack-fold" | "new-tab" | null;
 	readonly "data-testid"?: string;
 }
 
 const SWITCH_WIDTH = 240;
+
+/** The trigger's box in the page's coordinates, or a quiet fallback for a detached node. */
+export function overlayAnchorOf(node: HTMLElement | null): HostBarOverlayAnchor {
+	const rect = node?.getBoundingClientRect();
+	return {
+		x: rect?.left ?? 8,
+		y: rect?.top ?? 0,
+		width: rect?.width ?? 0,
+		height: rect?.height ?? 0,
+	};
+}
 
 const FOLD_BOX =
 	"fixed z-50 overflow-hidden rounded-lg border border-[var(--hairline)] bg-[var(--surface)] p-1 shadow-[var(--shadow-xl)] starting:scale-95 starting:opacity-0 motion-safe:transition-[opacity,transform] motion-safe:duration-[var(--duration-fast,100ms)] motion-safe:ease-[var(--ease-standard,cubic-bezier(0.4,0,0.2,1))]";
@@ -129,6 +209,8 @@ export function HostTabBar({
 	pack,
 	packKey,
 	onPopoverChange,
+	onOverlay,
+	overlayOpen = null,
 	"data-testid": testId = "host-tab-bar",
 }: HostTabBarProps): ReactNode {
 	const tabButtons = useRef(new Map<string, HTMLButtonElement>());
@@ -261,6 +343,7 @@ export function HostTabBar({
 
 	const packControls = pack?.controls ?? [];
 	const foldControls = packControls.length > 1 ? packControls.slice(1) : [];
+	const overlayMode = onOverlay !== undefined;
 	const foldTrigger = useRef<HTMLButtonElement | null>(null);
 	const foldMenu = useRef<HTMLDivElement | null>(null);
 	const [foldOpen, setFoldOpen] = useState(false);
@@ -280,6 +363,53 @@ export function HostTabBar({
 		// Same reason as the switch list: the host hears the close before the row's action.
 		notifyPopover.current?.(false);
 		if (returnFocus) foldTrigger.current?.focus();
+	}
+
+	/**
+	 * Hand the switch list to the host's overlay.
+	 *
+	 * The trigger keeps its own focus while the overlay is up only in the sense that the
+	 * overlay names it; the overlay focuses itself, and the host page gets focus back when
+	 * the descriptor's trigger is re-focused on close.
+	 */
+	function openSwitchOverlay(): void {
+		onOverlay?.({
+			kind: "tab-switch",
+			trigger: "tab-switch",
+			anchor: overlayAnchorOf(switchTrigger.current),
+			rows: tabs.map((tab) => ({
+				id: tab.id,
+				title: tab.title,
+				kind: tab.kind,
+				active: tab.id === activeTabId,
+			})),
+		});
+	}
+
+	function openFoldOverlay(): void {
+		onOverlay?.({
+			kind: "pack-fold",
+			trigger: "pack-fold",
+			anchor: overlayAnchorOf(foldTrigger.current),
+			groups: foldControls.map((control) => ({
+				key: control.key,
+				...(control.group === undefined ? {} : { group: control.group }),
+				rows: control.rows.map((row) => ({
+					key: row.key,
+					label: row.label,
+					...(row.glyph === undefined ? {} : { glyph: row.glyph }),
+					...(row.description === undefined ? {} : { description: row.description }),
+					role: row.role,
+					...(row.checked === undefined ? {} : { checked: row.checked }),
+					...(row.disabled === true ? { disabled: true } : {}),
+					...(row.disabledReason === undefined
+						? {}
+						: { disabledReason: row.disabledReason }),
+					...(row.group === undefined ? {} : { group: row.group }),
+					action: row.action ?? { id: row.key },
+				})),
+			})),
+		});
 	}
 
 	useEffect(() => {
@@ -458,6 +588,7 @@ export function HostTabBar({
 			{onNewTab === undefined ? null : (
 				<button
 					type="button"
+					data-overlay-trigger="new-tab"
 					aria-label="New tab"
 					title="New tab"
 					onClick={onNewTab}
@@ -474,11 +605,16 @@ export function HostTabBar({
 				<button
 					ref={switchTrigger}
 					type="button"
+					data-overlay-trigger="tab-switch"
 					aria-haspopup="menu"
-					aria-expanded={switchOpen}
+					aria-expanded={overlayMode ? overlayOpen === "tab-switch" : switchOpen}
 					aria-label="All tabs"
 					title="All tabs"
 					onClick={() => {
+						if (overlayMode) {
+							openSwitchOverlay();
+							return;
+						}
 						if (!switchOpen) placeSwitch();
 						setSwitchOpen(!switchOpen);
 					}}
@@ -550,11 +686,16 @@ export function HostTabBar({
 								<button
 									ref={foldTrigger}
 									type="button"
+									data-overlay-trigger="pack-fold"
 									aria-haspopup="menu"
-									aria-expanded={foldOpen}
+									aria-expanded={overlayMode ? overlayOpen === "pack-fold" : foldOpen}
 									aria-label="More controls"
 									title="More controls"
 									onClick={() => {
+										if (overlayMode) {
+											openFoldOverlay();
+											return;
+										}
 										if (!foldOpen) placeFold();
 										setFoldOpen(!foldOpen);
 									}}
@@ -574,7 +715,7 @@ export function HostTabBar({
 					)}
 				</div>
 			)}
-			{foldOpen && foldAt !== null
+			{(overlayMode ? false : foldOpen) && foldAt !== null
 				? createPortal(
 						<div
 							ref={foldMenu}
@@ -647,7 +788,7 @@ export function HostTabBar({
 						document.body,
 					)
 				: null}
-			{switchOpen && switchAt !== null
+			{(overlayMode ? false : switchOpen) && switchAt !== null
 				? createPortal(
 						<div
 							ref={switchMenu}

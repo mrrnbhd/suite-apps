@@ -1,3 +1,4 @@
+import type { MenuSlotAction } from "@suite/contracts";
 import { type ReactNode } from "react";
 import type { PackMenuControl } from "./PackMenuSlots.js";
 /**
@@ -22,6 +23,57 @@ import type { PackMenuControl } from "./PackMenuSlots.js";
  * Delete closes.
  */
 export type HostTabKind = "pack" | "screen" | "settings" | "home";
+/** A trigger's box, in the host page's viewport. */
+export interface HostBarOverlayAnchor {
+    readonly x: number;
+    readonly y: number;
+    readonly width: number;
+    readonly height: number;
+}
+/** One open tab as the overlay's switch list draws it. */
+export interface HostBarOverlayTab {
+    readonly id: string;
+    readonly title: string;
+    readonly kind: string;
+    readonly active: boolean;
+}
+/** One row of a pack's folded controls, as data the overlay can draw. */
+export interface HostBarOverlayFoldRow {
+    readonly key: string;
+    readonly label: string;
+    readonly glyph?: string;
+    readonly description?: string;
+    readonly role: "command" | "choice" | "toggle";
+    readonly checked?: boolean;
+    readonly disabled?: boolean;
+    readonly disabledReason?: string;
+    readonly group?: string;
+    readonly action: MenuSlotAction;
+}
+export interface HostBarOverlayFoldGroup {
+    readonly key: string;
+    readonly group?: string;
+    readonly rows: readonly HostBarOverlayFoldRow[];
+}
+/**
+ * A bar surface a host draws outside its own page.
+ *
+ * Desk's packs are native views above the chrome page, so its bar cannot portal a menu
+ * over them. The bar stays presentational: it hands over the rows it would have drawn and
+ * the trigger the host must focus again. Go has no `onOverlay`, so it keeps its inline
+ * popovers, which is right for packs that live inside the page.
+ */
+export type HostBarOverlayRequest = {
+    readonly kind: "tab-switch";
+    readonly trigger: string;
+    readonly anchor: HostBarOverlayAnchor;
+    readonly rows: readonly HostBarOverlayTab[];
+} | {
+    readonly kind: "pack-fold";
+    readonly trigger: string;
+    readonly anchor: HostBarOverlayAnchor;
+    readonly groups: readonly HostBarOverlayFoldGroup[];
+};
 export interface HostTab {
     readonly id: string;
     readonly title: string;
@@ -82,7 +134,19 @@ export interface HostTabBarProps {
      * the page (Go's iframes) omits the callback; the default does nothing.
      */
     readonly onPopoverChange?: (open: boolean) => void;
+    /**
+     * Draw the bar's menus in the host's overlay instead of this page.
+     *
+     * When present, the switch list and the pack's folded controls are described to the
+     * host rather than portal-rendered here, and the host's overlay owns click-away,
+     * Escape and focus return. A host whose packs live in this page omits it.
+     */
+    readonly onOverlay?: (request: HostBarOverlayRequest) => void;
+    /** Which overlay the host currently has open, so a trigger can report `aria-expanded`. */
+    readonly overlayOpen?: "tab-switch" | "pack-fold" | "new-tab" | null;
     readonly "data-testid"?: string;
 }
-export declare function HostTabBar({ tabs, activeTabId, onActivate, onClose, onTabMenu, onNewTab, mark, onHome, homeLabel, sync, controls, search, onOpenSearch, searchPlaceholder, searchShortcut, pack, packKey, onPopoverChange, "data-testid": testId, }: HostTabBarProps): ReactNode;
+/** The trigger's box in the page's coordinates, or a quiet fallback for a detached node. */
+export declare function overlayAnchorOf(node: HTMLElement | null): HostBarOverlayAnchor;
+export declare function HostTabBar({ tabs, activeTabId, onActivate, onClose, onTabMenu, onNewTab, mark, onHome, homeLabel, sync, controls, search, onOpenSearch, searchPlaceholder, searchShortcut, pack, packKey, onPopoverChange, onOverlay, overlayOpen, "data-testid": testId, }: HostTabBarProps): ReactNode;
 //# sourceMappingURL=HostTabBar.d.ts.map

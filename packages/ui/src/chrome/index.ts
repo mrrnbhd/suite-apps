@@ -30,6 +30,7 @@ export {
 export {
   HostMenuBar,
   type HostMenuBarActions,
+  type HostMenuBarOverlayRequest,
   type HostMenuBarPickerData,
   type HostMenuBarPickerDocument,
   type HostMenuBarPickerPack,
@@ -38,6 +39,11 @@ export {
   type HostMenuBarSync,
 } from "./HostMenuBar.js";
 export {
+  type HostBarOverlayAnchor,
+  type HostBarOverlayFoldGroup,
+  type HostBarOverlayFoldRow,
+  type HostBarOverlayRequest,
+  type HostBarOverlayTab,
   HostTabBar,
   type HostTab,
   type HostTabBarProps,
@@ -53,6 +59,7 @@ export {
 } from "./PackMenuSlots.js";
 export {
   NewTabPicker,
+  type NewTabDocument,
   type NewTabPack,
   type NewTabPickerProps,
   type NewTabScreen,

@@ -218,6 +218,30 @@ export const FoldedPackRow: Story = {
   },
 };
 
+/**
+ * A host that draws the bar's menus in its own overlay (Desk).
+ *
+ * The bar describes the rows and the trigger instead of portal-rendering a menu, so the
+ * host can paint them above native pack views. Go has no `onOverlay`, which is the
+ * `Default` story: its packs live inside the page and its menus stay inline.
+ */
+export const HostOverlay: Story = {
+  args: {
+    tabs: [...tabs, { id: "help", title: "Help", kind: "pack" }],
+    onOverlay: fn(),
+    overlayOpen: "tab-switch",
+  },
+  play: async ({ args }) => {
+    await userEvent.click(screen.getByRole("button", { name: "All tabs" }));
+    await waitFor(() =>
+      expect(args.onOverlay).toHaveBeenCalledWith(
+        expect.objectContaining({ kind: "tab-switch", trigger: "tab-switch" }),
+      ),
+    );
+    await expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+  },
+};
+
 export const Unavailable: Story = {
   args: {
     tabs: [
