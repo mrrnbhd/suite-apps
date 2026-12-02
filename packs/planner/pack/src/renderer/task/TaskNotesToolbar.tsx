@@ -229,7 +229,10 @@ export function TaskNotesToolbar({ editor }: TaskNotesToolbarProps) {
               }
             }}
             placeholder="https://example.com"
-            className="h-7 min-w-0 flex-1 rounded border border-line bg-panel px-2 text-[12px] text-ink placeholder:text-faint focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)] focus-visible:ring-offset-2"
+            className={cx(
+              FOCUS_RING,
+              "h-7 min-w-0 flex-1 rounded border border-line bg-panel px-2 text-[12px] text-ink placeholder:text-faint",
+            )}
           />
           <button type="button" className={buttonClass(false)} onClick={applyLink}>
             Apply
