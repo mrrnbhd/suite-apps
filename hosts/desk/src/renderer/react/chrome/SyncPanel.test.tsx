@@ -2,7 +2,6 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import type { RelayView } from "../../../shared.js";
-import type { ChromeActions } from "./bridge.js";
 import { relayLabels, SyncPanel } from "./SyncPanel.js";
 
 const EMPTY: RelayView = {
@@ -16,18 +15,15 @@ const EMPTY: RelayView = {
   lastError: null,
 };
 
-function actions(): ChromeActions {
-  return {
-    api: {} as ChromeActions["api"],
-    run: vi.fn(),
-    runAction: vi.fn(),
-    runRelay: vi.fn(),
-    notify: vi.fn(),
-  };
-}
-
-function markup(view: { relay: RelayView; visible: boolean }): string {
-  return renderToStaticMarkup(createElement(SyncPanel, { view, actions: actions() }));
+function markup(view: { relay: RelayView; visible: boolean }, onClose?: () => void): string {
+  return renderToStaticMarkup(
+    createElement(SyncPanel, {
+      view,
+      onStart: vi.fn(),
+      onStop: vi.fn(),
+      ...(onClose === undefined ? {} : { onClose }),
+    }),
+  );
 }
 
 describe("the Sync panel", () => {
@@ -124,5 +120,10 @@ describe("the Sync panel", () => {
   it("is hidden while it is closed or the first run replaces the chrome", () => {
     expect(markup({ relay: EMPTY, visible: false })).toMatch(/id="sync-panel"[^>]*hidden/u);
     expect(markup({ relay: EMPTY, visible: true })).not.toMatch(/id="sync-panel"[^>]*hidden/u);
+  });
+
+  it("draws a close control only when the host supplies one", () => {
+    expect(markup({ relay: EMPTY, visible: true })).not.toContain('id="sync-close"');
+    expect(markup({ relay: EMPTY, visible: true }, vi.fn())).toContain('id="sync-close"');
   });
 });

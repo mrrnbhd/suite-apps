@@ -1,5 +1,4 @@
 import type { RelayLifecycle, RelayView } from "../../../shared.js";
-import type { ChromeActions } from "./bridge.js";
 
 /** The relay lifecycle in the words the tray app used. */
 export const relayLabels: Readonly<Record<RelayLifecycle, string>> = {
@@ -30,7 +29,10 @@ export interface SyncPanelView {
 
 export interface SyncPanelProps {
   readonly view: SyncPanelView;
-  readonly actions: ChromeActions;
+  readonly onStart: () => void;
+  readonly onStop: () => void;
+  /** The panel draws its own close control only when the host gives it one. */
+  readonly onClose?: (() => void) | undefined;
 }
 
 /**
@@ -40,7 +42,7 @@ export interface SyncPanelProps {
  * draws the answer. The address, pin and code are the values a person copies; a crash is
  * a sentence here rather than a silent exit.
  */
-export function SyncPanel({ view, actions }: SyncPanelProps) {
+export function SyncPanel({ view, onStart, onStop, onClose }: SyncPanelProps) {
   const relay = { ...EMPTY_RELAY, ...view.relay };
   const restarts =
     relay.restartCount > 0
@@ -56,6 +58,17 @@ export function SyncPanel({ view, actions }: SyncPanelProps) {
         <span id="sync-state" className="pill" data-state={relay.state}>
           {relayLabels[relay.state] ?? relay.state}
         </span>
+        {onClose === undefined ? null : (
+          <button
+            id="sync-close"
+            className="command-close"
+            type="button"
+            aria-label="Close sync panel"
+            onClick={onClose}
+          >
+            ×
+          </button>
+        )}
       </div>
       <p className="sync-lede">
         Suite Desk runs the relay on this machine. A pack asks the host for one pinned connection;
@@ -90,7 +103,7 @@ export function SyncPanel({ view, actions }: SyncPanelProps) {
           className="action action-primary"
           type="button"
           disabled={busy || relay.state === "on" || relay.state === "crashed"}
-          onClick={() => actions.runRelay(actions.api.relayStart())}
+          onClick={onStart}
         >
           Start relay
         </button>
@@ -99,7 +112,7 @@ export function SyncPanel({ view, actions }: SyncPanelProps) {
           className="action"
           type="button"
           disabled={relay.state === "off" || relay.state === "failed" || busy}
-          onClick={() => actions.runRelay(actions.api.relayStop())}
+          onClick={onStop}
         >
           Stop relay
         </button>

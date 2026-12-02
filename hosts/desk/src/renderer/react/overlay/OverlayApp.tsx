@@ -16,10 +16,13 @@ import type {
   OverlayDescriptor,
   OverlayFoldGroup,
   OverlayFoldRow,
+  OverlayRelayView,
   OverlaySettingsPayload,
+  OverlaySyncPayload,
   OverlayTabRow,
   PickerData,
 } from "../../../shared.js";
+import { EMPTY_RELAY, SyncPanel } from "../chrome/SyncPanel.js";
 import type { OverlayApi } from "./bridge.js";
 
 /**
@@ -107,8 +110,9 @@ export function OverlayApp({ api }: OverlayAppProps): ReactNode {
   if (descriptor.kind === "settings") {
     return <SettingsSurface key={descriptor.trigger} descriptor={descriptor} api={api} />;
   }
-  // The sync panel arrives in its own commit; the setting never opens it here.
-  if (descriptor.kind === "sync") return null;
+  if (descriptor.kind === "sync") {
+    return <SyncSurface key={descriptor.trigger} descriptor={descriptor} api={api} />;
+  }
 
   return (
     <MenuSurface
@@ -262,6 +266,72 @@ function SettingsSurface({
         onOpenScreen={(screenId) => void api.action({ type: "settings-open-screen", screenId })}
         onSetHomeScreen={(screenId) => void api.action({ type: "settings-set-home", screenId })}
       />
+    </div>
+  );
+}
+
+/**
+ * The sync panel over the pack.
+ *
+ * It draws the shared panel and a scrim, starts and stops the relay through the chrome's
+ * own handler, and closes on Escape, a press outside or its close control. The relay view
+ * is the same one the inline panel received.
+ */
+function SyncSurface({
+  descriptor,
+  api,
+}: {
+  readonly descriptor: Extract<OverlayDescriptor, { kind: "sync" }>;
+  readonly api: OverlayApi;
+}): ReactNode {
+  const payload: OverlaySyncPayload = descriptor.payload;
+  const panel = useRef<HTMLDivElement | null>(null);
+  const [relay, setRelay] = useState<OverlayRelayView>(payload.relay);
+
+  useEffect(() => setRelay(payload.relay), [payload.relay]);
+
+  const close = useCallback(
+    (reason: OverlayClosedMessage["reason"]) => {
+      void api.closed(reason);
+    },
+    [api],
+  );
+  useSurfaceKeys(panel, () => close("escape"));
+
+  useEffect(() => {
+    // The primary relay control is a better landing place than the close button, but a
+    // disabled one falls back to whatever the panel offers first.
+    const action = panel.current?.querySelector<HTMLElement>(
+      "#sync-start:not([disabled]), #sync-stop:not([disabled])",
+    );
+    (action ?? focusables(panel.current)[0])?.focus();
+  }, []);
+
+  return (
+    <div
+      data-testid="overlay-scrim"
+      className="overlay-scrim"
+      onPointerDown={(event) => {
+        if (!(event.target instanceof Node)) return;
+        if (panel.current?.contains(event.target) === true) return;
+        close("click-away");
+      }}
+    >
+      <div
+        ref={panel}
+        data-testid="overlay-sync"
+        className="overlay-sync-panel"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Sync relay"
+      >
+        <SyncPanel
+          view={{ relay: { ...EMPTY_RELAY, ...relay }, visible: true }}
+          onStart={() => void api.action({ type: "sync-start" })}
+          onStop={() => void api.action({ type: "sync-stop" })}
+          onClose={() => close("close")}
+        />
+      </div>
     </div>
   );
 }

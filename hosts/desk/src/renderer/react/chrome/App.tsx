@@ -25,7 +25,7 @@ import type { ChromeActions, ChromeApi } from "./bridge.js";
 import { refusalActionLabel, toCatalogueRows, toPackRows } from "./hostProps.js";
 import { LauncherEmpty } from "./LauncherEmpty.js";
 import { chromeOverlayOpen, overlayReporter } from "./overlay.js";
-import { settingsDescriptor } from "./overlayDescriptors.js";
+import { settingsDescriptor, syncDescriptor } from "./overlayDescriptors.js";
 import {
   type OverlayActionTargets,
   resolveOverlayTrigger,
@@ -160,6 +160,8 @@ export function ChromeApp({ api }: ChromeAppProps) {
   const reportedHeight = useRef(0);
   /** The bar's Settings control, so closing Settings can focus it again. */
   const settingsTrigger = useRef<HTMLElement | null>(null);
+  /** The bar's sync pill, so closing the sync panel can focus it again. */
+  const syncTrigger = useRef<HTMLElement | null>(null);
 
   /** Show the page's own notice; the next host push replaces it. */
   const notify = useCallback((text: string) => {
@@ -328,6 +330,25 @@ export function ChromeApp({ api }: ChromeAppProps) {
     [api, nextSection, notify, run, state],
   );
 
+  /** Open the relay panel above the packs, or say why it cannot be drawn. */
+  const openSync = useCallback(
+    (trigger?: HTMLElement) => {
+      syncTrigger.current = trigger ?? null;
+      if (state.overlayAvailable) {
+        setOverlayKind(null);
+        setOverlaySurface("sync");
+        run(api.overlayOpen(syncDescriptor(state.relay)));
+        return;
+      }
+      if (state.surface === "pack") {
+        notify("Sync could not open: the overlay page is unavailable.");
+        return;
+      }
+      setSyncOpen(true);
+    },
+    [api, notify, run, state],
+  );
+
   /**
    * Hand one bar surface to the host's transparent overlay.
    *
@@ -385,7 +406,7 @@ export function ChromeApp({ api }: ChromeAppProps) {
   const focusTrigger = useCallback((triggerName: string) => {
     const trigger = resolveOverlayTrigger(triggerName, {
       settings: settingsTrigger.current,
-      sync: null,
+      sync: syncTrigger.current,
     });
     if (trigger !== null) trigger.focus();
     else document.getElementById("host-bar")?.querySelector<HTMLElement>("button")?.focus();
@@ -444,7 +465,7 @@ export function ChromeApp({ api }: ChromeAppProps) {
       home: openHomeTab,
       settings: openSettings,
       openCommands: () => setCommandOpen((open) => !open),
-      toggleSync: () => setSyncOpen((open) => !open),
+      toggleSync: (trigger) => openSync(trigger),
       // The bar's own control keeps the section the person last opened; Appearance is the
       // initial one, so a first press lands there. The element comes back on close.
       openSettings: (trigger) => openSettings(undefined, trigger),
@@ -462,7 +483,7 @@ export function ChromeApp({ api }: ChromeAppProps) {
         newScreen: composeScreen,
       },
     }),
-    [api, run, openHomeTab, composeScreen, openSettings],
+    [api, run, openHomeTab, composeScreen, openSettings, openSync],
   );
 
   const screenActions = useMemo<ScreensActions>(
@@ -596,6 +617,12 @@ export function ChromeApp({ api }: ChromeAppProps) {
    * makes a no-op broadcast a no-op redraw, so typing in the library's search keeps its
    * focus. The section is part of the key because the chrome owns it once chosen.
    */
+  const relay = state.relay;
+  useEffect(() => {
+    if (overlaySurface !== "sync") return;
+    run(api.overlayOpen(syncDescriptor(relay)));
+  }, [api, overlaySurface, relay, run]);
+
   const libraryKey = useMemo(
     () =>
       JSON.stringify({
@@ -691,7 +718,8 @@ export function ChromeApp({ api }: ChromeAppProps) {
           relay: { ...EMPTY_RELAY, ...(state.relay ?? {}) },
           visible: syncOpen && !state.firstRun,
         }}
-        actions={actions}
+        onStart={() => actions.runRelay(api.relayStart())}
+        onStop={() => actions.runRelay(api.relayStop())}
       />
 
       <CommandSurface

@@ -250,6 +250,7 @@ describe("the overlay page", () => {
     expect(overlaySource).toContain("suiteOverlay");
     expect(overlayApp).toContain("<NewTabPicker");
     expect(overlayApp).toContain("<PackSettings");
+    expect(overlayApp).toContain("<SyncPanel");
     expect(overlayApp).toContain("overlay-scrim");
     expect(overlayApp).toContain("api.closed");
     expect(overlayApp).toContain("api.action");

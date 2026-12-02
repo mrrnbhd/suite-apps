@@ -145,6 +145,22 @@ const settingsDescriptor: OverlayDescriptor = {
   },
 };
 
+const syncDescriptor: OverlayDescriptor = {
+  kind: "sync",
+  trigger: "sync",
+  payload: {
+    relay: {
+      state: "off",
+      on: false,
+      address: null,
+      fingerprint: null,
+      code: null,
+      restartCount: 0,
+      lastError: null,
+    },
+  },
+};
+
 let root: Root | null = null;
 let container: HTMLDivElement | null = null;
 
@@ -339,5 +355,32 @@ describe("the overlay page", () => {
 
     await press("Escape");
     expect(api.closes).toEqual(["escape"]);
+  });
+
+  it("draws the sync panel, starts and stops it, and closes it from the panel", async () => {
+    const api = await mount();
+    await show(api, syncDescriptor);
+
+    expect(document.querySelector("#sync-panel")).not.toBeNull();
+    expect(document.querySelector('[data-testid="overlay-sync"]')).not.toBeNull();
+    expect(document.activeElement?.id).toBe("sync-start");
+
+    await click(document.querySelector("#sync-start") as HTMLElement);
+    expect(api.actions).toEqual([{ type: "sync-start" }]);
+
+    await click(document.querySelector("#sync-close") as HTMLElement);
+    expect(api.closes).toEqual(["close"]);
+  });
+
+  it("closes the sync panel on Escape and on a press outside it", async () => {
+    const api = await mount();
+    await show(api, syncDescriptor);
+
+    await press("Escape");
+    expect(api.closes).toEqual(["escape"]);
+
+    api.closes.length = 0;
+    await pointerDown(document.querySelector('[data-testid="overlay-scrim"]') as HTMLElement);
+    expect(api.closes).toEqual(["click-away"]);
   });
 });
