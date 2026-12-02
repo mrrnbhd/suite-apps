@@ -646,15 +646,22 @@ export function defaultKeepFor(channel) {
  * Published pre-release releases older than the newest `keep` for a channel.
  *
  * The tag carries its date, so lexical order is chronological for one fixed
- * tag shape. Only published releases are pruned; a draft is still being written.
- * A slop page must match the revision shape: a build is one commit, and the
- * older revision-less form is history rather than a page this rule prunes.
+ * tag shape. Several slop pages can share one day, and the revision suffix is
+ * not chronological; `publishedAt` is the order there. Only published releases
+ * are pruned; a draft is still being written. A slop page must match the
+ * revision shape: a build is one commit, and the older revision-less form is
+ * history rather than a page this rule prunes.
  */
 export function pruneCandidates(releases, { channel, keep = defaultKeepFor(channel) }) {
   return (releases ?? [])
     .filter((row) => row.isDraft === false)
     .filter((row) => isChannelTag(row.tagName, channel))
-    .sort((a, b) => b.tagName.localeCompare(a.tagName))
+    .sort((a, b) => {
+      const byPublished = String(b.publishedAt ?? "").localeCompare(
+        String(a.publishedAt ?? ""),
+      );
+      return byPublished === 0 ? b.tagName.localeCompare(a.tagName) : byPublished;
+    })
     .slice(keep)
     .map((row) => row.tagName);
 }
