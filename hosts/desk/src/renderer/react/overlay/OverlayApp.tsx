@@ -163,28 +163,36 @@ function useSurfaceKeys(panel: RefObject<HTMLElement | null>, onEscape: () => vo
 }
 
 /**
- * Tab and the non-input Escape for the Command Surface.
+ * Tab, Mod+K and the non-input Escape for the Command Surface.
  *
  * The shared surface owns Escape while its input has focus and closes through the one
  * `onClose`. This page must not close a second time or prevent the keystroke that the
- * input is already handling, so it only steps in when focus is elsewhere; Tab keeps
- * wrapping inside the surface either way.
+ * input is already handling, so it only steps in when focus is elsewhere. The overlay
+ * view owns focus while the surface is open, so the chrome page never sees Mod+K; this
+ * capture handler is where the same shortcut closes the surface. Tab keeps wrapping
+ * inside the surface either way.
  */
-function useCommandKeys(panel: RefObject<HTMLElement | null>, onEscape: () => void): void {
+function useCommandKeys(panel: RefObject<HTMLElement | null>, onDismiss: () => void): void {
   useEffect(() => {
     const onKeyDown = (event: globalThis.KeyboardEvent): void => {
+      const modifier = event.ctrlKey || event.metaKey;
+      if (modifier && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        onDismiss();
+        return;
+      }
       if (event.key === "Escape") {
         const target = event.target;
         if (target instanceof HTMLElement && target.closest("#command-query") !== null) return;
         event.preventDefault();
-        onEscape();
+        onDismiss();
         return;
       }
       trapTab(event, panel.current);
     };
     document.addEventListener("keydown", onKeyDown, true);
     return () => document.removeEventListener("keydown", onKeyDown, true);
-  }, [onEscape, panel]);
+  }, [onDismiss, panel]);
 }
 
 function PickerSurface({
@@ -438,7 +446,13 @@ function CommandSurfacePanel({
   const close = useCallback(() => {
     void api.closed(reason.current);
   }, [api]);
-  useCommandKeys(panel, close);
+  const dismiss = useCallback(() => {
+    // Escape and Mod+K are dismissals; a press on the close control or the backdrop
+    // keeps its own reason through `close`.
+    reason.current = "escape";
+    void api.closed("escape");
+  }, [api]);
+  useCommandKeys(panel, dismiss);
 
   return (
     <div

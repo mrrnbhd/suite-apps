@@ -529,6 +529,24 @@ describe("the overlay page", () => {
     expect(api.closes).toEqual(["escape", "close"]);
   });
 
+  it("closes on Mod+K without stealing a plain k from the input", async () => {
+    const api = await mount(commandAnswer);
+    await show(api, commandDescriptor);
+
+    const input = document.querySelector("#command-query") as HTMLInputElement;
+    input.focus();
+
+    await pressOn(input, "k");
+    await typeInto(input, "k");
+    expect((document.querySelector("#command-query") as HTMLInputElement).value).toBe("k");
+    expect(api.closes).toEqual([]);
+
+    await act(async () => {
+      input.dispatchEvent(new KeyboardEvent("keydown", { key: "k", ctrlKey: true, bubbles: true }));
+    });
+    expect(api.closes).toEqual(["escape"]);
+  });
+
   it("draws the host's carried refusal sentence for a catalogue row", async () => {
     const api = await mount();
     await show(api, {
