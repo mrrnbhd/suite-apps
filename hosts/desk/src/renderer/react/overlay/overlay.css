@@ -1,0 +1,19 @@
+/*
+ * The overlay page's base.
+ *
+ * Everything the person does not see must be transparent so the pack underneath stays
+ * visible: only a menu's surface (and the picker's own scrim) paint a colour. The theme's
+ * tokens arrive through the same `paintThemeSurface` call the chrome page uses.
+ */
+html,
+body,
+#root {
+  background: transparent;
+}
+
+body {
+  margin: 0;
+  overflow: hidden;
+  font-family: var(--font-sans, system-ui, sans-serif);
+  color: var(--ink, inherit);
+}

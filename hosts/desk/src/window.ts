@@ -37,10 +37,16 @@ import { clearPackSender, setPackSender } from "./senders.js";
 import {
   type CatalogueEntry,
   CHROME_ORIGIN,
+  CHROME_OVERLAY_CLOSED,
   CHROME_PICK,
   CHROME_SETTINGS,
   CHROME_STATE,
   type InstalledVersionView,
+  isOverlayDescriptor,
+  OVERLAY_IPC,
+  type OverlayAction,
+  type OverlayClosedMessage,
+  type OverlayDescriptor,
   PACK_EVENT,
   PACK_IPC,
   type PackLaunchContext,
@@ -108,6 +114,20 @@ export function applyViewVisibility(
   for (const [tabId, view] of views) view.setVisible(viewVisible(tabId, state));
 }
 
+/**
+ * The message the chrome gets when the overlay closes.
+ *
+ * It names the surface, the trigger to focus and, on a choice, the action to run after
+ * focus has moved. Pure so the close contract is proved without an Electron window.
+ */
+export function overlayClosedMessage(
+  descriptor: Pick<OverlayDescriptor, "kind" | "trigger">,
+  reason: OverlayClosedMessage["reason"],
+  action: OverlayAction | null,
+): OverlayClosedMessage {
+  return { kind: descriptor.kind, trigger: descriptor.trigger, reason, action };
+}
+
 const configuredPartitions = new Set<string>();
 
 /**
@@ -118,6 +138,24 @@ const configuredPartitions = new Set<string>();
 export class ShellWindow {
   readonly window: BaseWindow;
   readonly #chrome: WebContentsView;
+  /**
+   * The host's transparent overlay: one view above every pack, hidden when idle.
+   *
+   * It is created with the window and again after its renderer crashes. A bar surface
+   * opens it with a descriptor; while it is up it owns focus and input, so a pack is
+   * never focusable underneath it.
+   */
+  #overlay: WebContentsView;
+  #overlayAttached = false;
+  #overlayReady = false;
+  #overlayOpen = false;
+  #overlayDescriptor: OverlayDescriptor | null = null;
+  #overlayThemeKey: string | undefined;
+  #overlayRecreating = false;
+  /** The overlay page has failed to load; an open stays hidden rather than becoming a scrim. */
+  #overlayFailed = false;
+  /** The overlay page loaded, so the chrome may ask it to draw a bar surface. */
+  #overlayAvailable = false;
   #packs: readonly PackInfo[];
   #catalogue: readonly CatalogueEntry[];
   #catalogueSource: string;
@@ -262,7 +300,10 @@ export class ShellWindow {
     this.window.on("resize", () => this.#layout());
     // Losing the window is a close route for every bar popover; the page closes its own
     // menus on the same event, and this is the host-side guarantee that the pack returns.
-    this.window.on("blur", () => this.setPopoverOpen(false));
+    this.window.on("blur", () => {
+      this.setPopoverOpen(false);
+      this.#finishOverlay("blur", null);
+    });
     this.window.on("closed", () => {
       this.#close();
       options.onClosed?.();
@@ -283,8 +324,10 @@ export class ShellWindow {
     });
     this.#chrome.webContents.on("render-process-gone", () => {
       // The page that owned the popover is gone; bring the active pack back rather than
-      // leaving an empty content area with no menu to close.
+      // leaving an empty content area with no menu to close. An overlay whose trigger
+      // page is gone has nowhere to return focus, so it closes too.
       this.setPopoverOpen(false);
+      this.#finishOverlay("host", null);
     });
     this.#chrome.webContents.on("did-fail-load", (_event, code, description, url, isMainFrame) => {
       if (!isMainFrame) return;
@@ -294,6 +337,7 @@ export class ShellWindow {
       this.window.show();
     });
 
+    this.#overlay = this.#createOverlay();
     this.#layout();
     void this.#chrome.webContents.loadURL(`${CHROME_ORIGIN}/index.html`).catch((error: unknown) => {
       console.error("[desk] the chrome page failed to load", error);
@@ -351,6 +395,7 @@ export class ShellWindow {
       notice: this.#notice,
       reminderStatus: this.#reminderStatus,
       relay: this.#relay,
+      overlayAvailable: this.#overlayAvailable,
       packMenu:
         spaceState.activeTabId === null
           ? null
@@ -588,6 +633,8 @@ export class ShellWindow {
   }
 
   async activateTab(tabId: string | null): Promise<void> {
+    // A tab change is a different surface; a bar overlay belongs to the one that opened it.
+    this.#finishOverlay("host", null);
     await this.#spaces.activateTab(tabId);
     const state = this.#spaces.state();
     const tab = tabId === null ? undefined : state.tabs.find((entry) => entry.id === tabId);
@@ -674,6 +721,195 @@ export class ShellWindow {
   pick(): void {
     if (this.#closed) return;
     this.#chrome.webContents.send(CHROME_PICK);
+  }
+
+  /**
+   * Show one bar surface in the transparent overlay.
+   *
+   * The view is raised above every pack, laid over the whole content area and made
+   * visible only now. A descriptor that another surface already replaced simply redraws:
+   * the overlay renderer renders exactly one surface at a time, so there is no stack to
+   * unwind.
+   */
+  openOverlay(descriptor: OverlayDescriptor): void {
+    if (this.#closed || !isOverlayDescriptor(descriptor)) return;
+    if (this.#overlay.webContents.isDestroyed()) return;
+    // A page that failed to load would be an invisible scrim over the pack. Keep the
+    // view hidden and say so; the pack stays usable instead of losing input to nothing.
+    if (this.#overlayFailed) {
+      this.#notice = "A menu could not open: the overlay page failed to load.";
+      this.broadcast();
+      return;
+    }
+    this.#overlayDescriptor = descriptor;
+    this.#overlayOpen = true;
+    this.#layout();
+    this.#raiseOverlay();
+    this.#overlay.setVisible(true);
+    if (this.#overlayReady) this.#overlay.webContents.send(OVERLAY_IPC.show, descriptor);
+    this.#overlay.webContents.focus();
+  }
+
+  /** Close the overlay from the host side, for instance when the active tab changes. */
+  closeOverlay(reason: OverlayClosedMessage["reason"] = "host"): void {
+    this.#finishOverlay(reason, null);
+  }
+
+  /**
+   * A row in the overlay was chosen.
+   *
+   * The overlay closes first, then the chrome receives the action on its close message.
+   * The chrome holds the descriptor and its callbacks, so the main process never has to
+   * know what a pack's own control id means.
+   */
+  overlayChose(action: OverlayAction): void {
+    this.#finishOverlay("action", action);
+  }
+
+  /**
+   * Hide the overlay and tell the chrome where focus belongs.
+   *
+   * The chrome page owns the trigger element, so the close message names it and the page
+   * focuses it. The pack is never hidden for this route, which is the point of the view.
+   */
+  #finishOverlay(reason: OverlayClosedMessage["reason"], action: OverlayAction | null): void {
+    const descriptor = this.#overlayDescriptor;
+    if (!this.#overlayOpen || descriptor === null) return;
+    this.#overlayOpen = false;
+    this.#overlayDescriptor = null;
+    if (!this.#overlay.webContents.isDestroyed()) {
+      if (this.#overlayReady) this.#overlay.webContents.send(OVERLAY_IPC.hide);
+      this.#overlay.setVisible(false);
+    }
+    if (this.#closed || this.#chrome.webContents.isDestroyed()) return;
+    this.#chrome.webContents.focus();
+    this.#chrome.webContents.send(
+      CHROME_OVERLAY_CLOSED,
+      overlayClosedMessage(descriptor, reason, action),
+    );
+  }
+
+  /** Build the overlay view. Hidden, transparent and raised once the window has a layer. */
+  #createOverlay(): WebContentsView {
+    this.#overlayFailed = false;
+    this.#overlayAvailable = false;
+    const view = new WebContentsView({
+      webPreferences: {
+        preload: join(app.getAppPath(), "dist", "preload", "overlay.cjs"),
+        contextIsolation: true,
+        nodeIntegration: false,
+        sandbox: true,
+        webSecurity: true,
+        spellcheck: false,
+      },
+    });
+    // A WebContentsView paints its own background by default. Transparent is what lets
+    // the pack show through everywhere the surface and its scrim are not drawn.
+    view.setBackgroundColor("#00000000");
+    view.setVisible(false);
+    view.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+    view.webContents.on("will-navigate", (event, url) => {
+      if (originKey(url) !== originKey(CHROME_ORIGIN)) event.preventDefault();
+    });
+    view.webContents.on("did-finish-load", () => {
+      this.#overlayReady = true;
+      this.#overlayFailed = false;
+      this.#overlayAvailable = true;
+      this.broadcast();
+      this.#paintOverlayTheme();
+      if (!this.#overlayOpen || this.#overlayDescriptor === null) return;
+      view.webContents.send(OVERLAY_IPC.show, this.#overlayDescriptor);
+      view.setVisible(true);
+      view.webContents.focus();
+    });
+    view.webContents.on("did-fail-load", (_event, code, description, url, isMainFrame) => {
+      if (!isMainFrame) return;
+      console.error(`[desk] the overlay page failed to load ${url}: ${description} (${code})`);
+      this.#overlayLoadFailed();
+    });
+    view.webContents.on("render-process-gone", () => {
+      // The page that drew the surface is gone. Close it rather than leaving an
+      // invisible input owner, then build a fresh one for the next open.
+      this.#recreateOverlay();
+    });
+    void view.webContents.loadURL(`${CHROME_ORIGIN}/overlay.html`).catch((error: unknown) => {
+      console.error("[desk] the overlay page failed to load", error);
+    });
+    return view;
+  }
+
+  /** Put the overlay back after its renderer crashed. The next open paints it again. */
+  #recreateOverlay(): void {
+    if (this.#closed || this.#overlayRecreating) return;
+    this.#overlayRecreating = true;
+    try {
+      this.#finishOverlay("host", null);
+      const previous = this.#overlay;
+      if (this.#overlayAttached) {
+        this.window.contentView.removeChildView(previous);
+        this.#overlayAttached = false;
+      }
+      if (!previous.webContents.isDestroyed()) {
+        previous.webContents.close({ waitForBeforeUnload: false });
+      }
+      this.#overlayReady = false;
+      this.#overlayThemeKey = undefined;
+      this.#overlay = this.#createOverlay();
+      this.#raiseOverlay();
+      this.#layout();
+    } finally {
+      this.#overlayRecreating = false;
+    }
+  }
+
+  #attachOverlay(): void {
+    if (this.#overlayAttached) return;
+    this.window.contentView.addChildView(this.#overlay);
+    this.#overlayAttached = true;
+  }
+
+  /**
+   * Put the overlay back on top after a pack view was appended.
+   *
+   * Child views have no z-index, so adding a pack puts it above the overlay. Removing and
+   * re-adding the same view is the only reorder Electron offers; the view keeps its page.
+   */
+  #raiseOverlay(): void {
+    if (!this.#overlayAttached) {
+      this.#attachOverlay();
+      return;
+    }
+    this.window.contentView.removeChildView(this.#overlay);
+    this.window.contentView.addChildView(this.#overlay);
+  }
+
+  #paintOverlayTheme(): void {
+    if (this.#overlay.webContents.isDestroyed()) return;
+    void paintThemeSurface(this.#overlay.webContents, this.#theme, this.#overlayThemeKey)
+      .then((key) => {
+        this.#overlayThemeKey = key;
+      })
+      .catch(() => undefined);
+  }
+
+  /**
+   * The overlay page did not load.
+   *
+   * Its fallback is to stay hidden: an open is closed (so any surface already asked for
+   * gets its trigger back) and later opens are refused with a host notice. The pack keeps
+   * input; a blank view never becomes a scrim that eats clicks and then does nothing.
+   */
+  #overlayLoadFailed(): void {
+    this.#overlayReady = false;
+    this.#overlayFailed = true;
+    this.#overlayAvailable = false;
+    this.#finishOverlay("host", null);
+    if (!this.#overlay.webContents.isDestroyed()) this.#overlay.setVisible(false);
+    this.#notice = "A menu could not open: the overlay page failed to load.";
+    if (!this.#closed && !this.#chrome.webContents.isDestroyed()) {
+      this.#chrome.webContents.focus();
+    }
+    this.broadcast();
   }
 
   /** Open the Home screen tab, or activate the one already showing it. */
@@ -929,6 +1165,8 @@ export class ShellWindow {
     // A theme is host state, so every open pack moves with it instead of waiting for a
     // reload. The chrome is repainted by the broadcast above.
     for (const [tabId, view] of this.#views) this.#paintPackTheme(tabId, view);
+    // The overlay keeps a transparent background; only its tokens and attributes move.
+    this.#paintOverlayTheme();
   }
 
   setFirstRun(firstRun: boolean): void {
@@ -1050,6 +1288,9 @@ export class ShellWindow {
     const webContentsId = view.webContents.id;
     view.setBackgroundColor(this.#theme.values["--canvas"] ?? "#1b1917");
     this.window.contentView.addChildView(view);
+    // A new child is appended above the overlay. Put the overlay back on top before the
+    // next surface opens; doing it here keeps the order true for the window's lifetime.
+    this.#raiseOverlay();
     this.#views.set(tab.id, view);
     setPackSender(webContentsId, {
       containerId: this.#containerId,
@@ -1128,6 +1369,10 @@ export class ShellWindow {
     for (const view of this.#views.values()) {
       view.setBounds({ x: 0, y: this.#chromeHeight, width, height: contentHeight });
     }
+    // The overlay covers the whole content area, so its scrim receives a click anywhere
+    // and its anchored surface can sit below a bar trigger with the same coordinates the
+    // chrome reported. It is hidden whenever it is idle, so input never reaches it then.
+    if (this.#overlay !== undefined) this.#overlay.setBounds({ x: 0, y: 0, width, height });
   }
 
   /**
@@ -1179,6 +1424,9 @@ export class ShellWindow {
       }
     }
     this.#views.clear();
+    if (!this.#overlay.webContents.isDestroyed()) {
+      this.#overlay.webContents.close({ waitForBeforeUnload: false });
+    }
     if (!this.#chrome.webContents.isDestroyed()) {
       this.#chrome.webContents.close({ waitForBeforeUnload: false });
     }

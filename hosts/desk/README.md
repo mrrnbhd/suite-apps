@@ -270,15 +270,22 @@ Suite Desk (one BaseWindow)
 │   └── content area
 │       ├── Home / Screen composition (a screen tab is active)
 │       └── empty state (no tab is active)
-└── pack views (one WebContentsView per pack tab, below the tab bar)
-    ├── suite-pack://default.welcome  → persist:default:welcome
-    └── suite-pack://default.scratch  → persist:default:scratch
+├── pack views (one WebContentsView per pack tab, below the tab bar)
+│   ├── suite-pack://default.welcome  → persist:default:welcome
+│   └── suite-pack://default.scratch  → persist:default:scratch
+└── overlay view (one transparent WebContentsView above every pack, hidden when idle)
+    └── suite-desk://app/overlay.html  → the tab switch list, the pack fold menu, the new-tab picker
 ```
 
 The chrome view is the only renderer the host itself draws. A pack view covers the content area when
 its tab is active; switching tabs only hides the other views, so a half-typed document survives a
 switch. Closing a pack tab destroys its view. A Screen tab is host chrome: no view is created for it,
 so hiding every pack view is what makes the composition visible.
+
+The overlay view is a second host renderer for bar surfaces that must reach below the tab bar. It is
+transparent, hidden when idle, and layered above every pack, so a menu no longer hides the pack
+underneath it. The first pass moves the tab switch list, the pack fold menu and the new-tab picker;
+Settings, the Command Surface and the sync panel still use the older pack-hide path.
 
 The chrome is **one React page**. `src/renderer/react/chrome.tsx` mounts `ChromeApp`, which draws the
 host bar and new-tab picker, the first-run wizard, the sync panel, the Command Surface, Settings, the

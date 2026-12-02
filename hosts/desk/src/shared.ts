@@ -5,7 +5,12 @@
  * `channels.test.ts` reads them and fails if a channel name drifts. Types are
  * duplicated nowhere: both sides of IPC use these shapes.
  */
-import type { MenuSlots, SuiteWidgetFieldType, SuiteWidgetSize } from "@suite/contracts";
+import type {
+  MenuSlotAction,
+  MenuSlots,
+  SuiteWidgetFieldType,
+  SuiteWidgetSize,
+} from "@suite/contracts";
 import type { ConsentTier } from "@suite/host-policy";
 import { PACK_CAPABILITIES, type PackCapability } from "@suite/pack/capabilities";
 import type { FileHandleInfo } from "@suite/pack-runtime";
@@ -87,6 +92,30 @@ export const CHROME_SETTINGS = "suite:shell:open-settings";
 /** Pushed, not invoked: the host asks the chrome to show the new-tab picker. */
 export const CHROME_PICK = "suite:shell:pick";
 
+/**
+ * The host's one transparent overlay page.
+ *
+ * It is a second `WebContentsView` above every pack, so a bar surface can draw over a
+ * pack without hiding it. The channels are narrow on purpose: a descriptor names a
+ * surface, its trigger and the rows that surface shows — never a document, a path or a
+ * pack's data. The overlay answers with one action or a close, and the main process
+ * forwards the close to the chrome so the trigger can take focus back.
+ */
+export const OVERLAY_IPC = {
+  /** chrome → main: show a surface, or close the one that is up. */
+  open: "suite:shell:overlay-open",
+  close: "suite:shell:overlay-close",
+  /** main → overlay: the descriptor to draw, or the request to hide. */
+  show: "suite:overlay:show",
+  hide: "suite:overlay:hide",
+  /** overlay → main: the chosen row, or the reason the surface closed. */
+  action: "suite:overlay:action",
+  closed: "suite:overlay:closed",
+} as const;
+
+/** Pushed, not invoked: main tells the chrome its overlay closed, so focus returns. */
+export const CHROME_OVERLAY_CLOSED = "suite:shell:overlay-closed";
+
 /** One of a pack's documents, as the new-tab picker shows it. */
 export interface PickerDocumentView {
   readonly id: string;
@@ -114,6 +143,201 @@ export interface PickerData {
   readonly packs: readonly PickerPackView[];
   readonly screens: readonly PickerScreenView[];
   readonly openDocuments: readonly { readonly packId: string; readonly documentId: string }[];
+}
+
+/** A trigger's box in the chrome page's viewport, so the overlay can point at it. */
+export interface OverlayAnchor {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+/** One open tab in the overlay's switch list. */
+export interface OverlayTabRow {
+  readonly id: string;
+  readonly title: string;
+  readonly kind: string;
+  readonly active: boolean;
+}
+
+/**
+ * One row of a pack's folded controls.
+ *
+ * It carries the id the pack published rather than a callback: the overlay is a
+ * different renderer, so the choice has to survive IPC as data. The active tab is
+ * resolved by the main process when the action comes back, never named here.
+ */
+export interface OverlayFoldRow {
+  readonly key: string;
+  readonly label: string;
+  readonly glyph?: string;
+  readonly description?: string;
+  readonly role: "command" | "choice" | "toggle";
+  readonly checked?: boolean;
+  readonly disabled?: boolean;
+  readonly disabledReason?: string;
+  readonly group?: string;
+  readonly action: MenuSlotAction;
+}
+
+/** The folded rows of one control, under its own heading. */
+export interface OverlayFoldGroup {
+  readonly key: string;
+  readonly group?: string;
+  readonly rows: readonly OverlayFoldRow[];
+}
+
+/**
+ * What the chrome asks the overlay to draw.
+ *
+ * `trigger` names the control that opened it (the bar's switch button, its fold
+ * button or its new-tab button), so the chrome can focus that control again on every
+ * close route. The payload is display rows the chrome already holds.
+ */
+export type OverlayDescriptor =
+  | {
+      readonly kind: "tab-switch";
+      readonly trigger: string;
+      readonly anchor: OverlayAnchor;
+      readonly payload: { readonly rows: readonly OverlayTabRow[] };
+    }
+  | {
+      readonly kind: "pack-fold";
+      readonly trigger: string;
+      readonly anchor: OverlayAnchor;
+      readonly payload: { readonly groups: readonly OverlayFoldGroup[] };
+    }
+  | {
+      readonly kind: "new-tab";
+      readonly trigger: string;
+      readonly anchor: OverlayAnchor;
+      readonly payload: PickerData;
+    };
+
+/** What the overlay asks the chrome to do after it closes. */
+export type OverlayAction =
+  | { readonly type: "activate-tab"; readonly tabId: string }
+  | { readonly type: "pack-menu"; readonly action: MenuSlotAction }
+  | { readonly type: "open-pack"; readonly packId: string }
+  | { readonly type: "open-document"; readonly packId: string; readonly documentId: string }
+  | { readonly type: "new-document"; readonly packId: string }
+  | { readonly type: "open-screen"; readonly screenId: string }
+  | { readonly type: "new-screen" }
+  | { readonly type: "open-settings"; readonly section?: string };
+
+/** How the overlay closed, and what it chose when the close was a choice. */
+export interface OverlayClosedMessage {
+  readonly kind: OverlayDescriptor["kind"];
+  readonly trigger: string;
+  readonly reason: "escape" | "click-away" | "action" | "host" | "blur";
+  readonly action: OverlayAction | null;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isAnchor(value: unknown): value is OverlayAnchor {
+  if (!isRecord(value)) return false;
+  return [value.x, value.y, value.width, value.height].every(
+    (part) => typeof part === "number" && Number.isFinite(part),
+  );
+}
+
+function isMenuSlotAction(value: unknown): value is MenuSlotAction {
+  if (!isRecord(value)) return false;
+  if (typeof value.id !== "string" || value.id.length === 0) return false;
+  return value.item === undefined || typeof value.item === "string";
+}
+
+function isFoldRow(value: unknown): value is OverlayFoldRow {
+  if (!isRecord(value)) return false;
+  if (typeof value.key !== "string" || typeof value.label !== "string") return false;
+  if (value.role !== "command" && value.role !== "choice" && value.role !== "toggle") return false;
+  return isMenuSlotAction(value.action);
+}
+
+/**
+ * Whether a descriptor is one this host can hand the overlay.
+ *
+ * The chrome page is trusted host code, but the overlay is a second renderer and a
+ * malformed row should not reach it. Only the shapes the three bar surfaces need pass.
+ */
+export function isOverlayDescriptor(value: unknown): value is OverlayDescriptor {
+  if (!isRecord(value)) return false;
+  if (typeof value.trigger !== "string" || !isAnchor(value.anchor)) return false;
+  if (!isRecord(value.payload)) return false;
+
+  if (value.kind === "tab-switch") {
+    const rows = value.payload.rows;
+    return (
+      Array.isArray(rows) &&
+      rows.every(
+        (row) =>
+          isRecord(row) &&
+          typeof row.id === "string" &&
+          typeof row.title === "string" &&
+          typeof row.kind === "string" &&
+          typeof row.active === "boolean",
+      )
+    );
+  }
+
+  if (value.kind === "pack-fold") {
+    const groups = value.payload.groups;
+    return (
+      Array.isArray(groups) &&
+      groups.every(
+        (group) =>
+          isRecord(group) &&
+          typeof group.key === "string" &&
+          Array.isArray(group.rows) &&
+          group.rows.every(isFoldRow),
+      )
+    );
+  }
+
+  if (value.kind === "new-tab") {
+    const payload = value.payload;
+    return (
+      Array.isArray(payload.packs) &&
+      Array.isArray(payload.screens) &&
+      Array.isArray(payload.openDocuments)
+    );
+  }
+
+  return false;
+}
+
+/** Whether an action the overlay sent is one this host will act on. */
+export function isOverlayAction(value: unknown): value is OverlayAction {
+  if (!isRecord(value)) return false;
+  switch (value.type) {
+    case "activate-tab":
+      return typeof value.tabId === "string";
+    case "pack-menu":
+      return isMenuSlotAction(value.action);
+    case "open-pack":
+      return typeof value.packId === "string";
+    case "open-document":
+      return typeof value.packId === "string" && typeof value.documentId === "string";
+    case "new-document":
+      return typeof value.packId === "string";
+    case "open-screen":
+      return typeof value.screenId === "string";
+    case "new-screen":
+      return true;
+    case "open-settings":
+      return value.section === undefined || typeof value.section === "string";
+    default:
+      return false;
+  }
+}
+
+/** Whether a close reason is one the overlay page may send. */
+export function isOverlayCloseReason(value: unknown): value is OverlayClosedMessage["reason"] {
+  return value === "escape" || value === "click-away" || value === "action" || value === "blur";
 }
 
 export const PACK_IPC = {
@@ -509,6 +733,13 @@ export interface ShellState {
   /** A host sentence about reminders, such as a denied permission. Null is the quiet state. */
   readonly reminderStatus: string | null;
   readonly relay: RelayView;
+  /**
+   * Whether the transparent overlay page is loaded and can draw a bar surface.
+   *
+   * False until the page reports `did-finish-load`, and false again if it fails. The
+   * chrome then keeps the bar's own inline popovers so a menu always opens somewhere.
+   */
+  readonly overlayAvailable: boolean;
   /**
    * The active pack's menu-bar material, or null when it publishes none.
    *

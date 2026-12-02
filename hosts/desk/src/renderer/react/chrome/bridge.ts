@@ -2,6 +2,8 @@ import type { CommandOutcome, CommandScope, MenuSlotAction } from "@suite/contra
 import type { CommandListing, ScopeView, SearchView } from "../../../commandBroker.js";
 import type {
   FirstRunInstallResult,
+  OverlayClosedMessage,
+  OverlayDescriptor,
   PickerData,
   RelayView,
   ShellState,
@@ -28,6 +30,10 @@ export interface ChromeApi {
   newTab(): Promise<unknown>;
   home(): Promise<unknown>;
   picker(): Promise<PickerData>;
+  /** Ask the host to draw one bar surface above the packs. */
+  overlayOpen(descriptor: OverlayDescriptor): Promise<unknown>;
+  /** Close whatever the overlay is showing, from this page. */
+  overlayClose(): Promise<unknown>;
   openDocument(packId: string, documentId: string): Promise<unknown>;
   newDocument(packId: string): Promise<unknown>;
   reloadTab(tabId: string): Promise<unknown>;
@@ -82,6 +88,8 @@ export interface ChromeApi {
   onState(listener: (state: ShellState) => void): void;
   onPick(listener: () => void): void;
   onOpenSettings(listener: (section?: string) => void): void;
+  /** The host closed the overlay; name its trigger and, on a choice, its action. */
+  onOverlayClosed(listener: (message: OverlayClosedMessage) => void): void;
 }
 
 /** The stored appearance choice, as Settings sends it back. */

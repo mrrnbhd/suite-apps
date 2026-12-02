@@ -227,6 +227,30 @@ describe("the tab switch list", () => {
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
   });
 
+  it("describes the switch list to a host overlay instead of drawing it in the page", () => {
+    const onOverlay = vi.fn();
+    renderBar({ onOverlay, overlayOpen: "tab-switch" });
+
+    const trigger = screen.getByRole("button", { name: "All tabs" });
+    expect(trigger).toHaveAttribute("aria-expanded", "true");
+    expect(trigger).toHaveAttribute("data-overlay-trigger", "tab-switch");
+
+    fireEvent.click(trigger);
+
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+    expect(onOverlay).toHaveBeenCalledWith(
+      expect.objectContaining({
+        kind: "tab-switch",
+        trigger: "tab-switch",
+        rows: [
+          { id: "canvas", title: "Canvas", kind: "pack", active: true },
+          { id: "planner", title: "Planner", kind: "pack", active: false },
+          { id: "home", title: "Home", kind: "screen", active: false },
+        ],
+      }),
+    );
+  });
+
   it("is absent when there is only one tab", () => {
     renderBar({ tabs: [tabs[0]!], activeTabId: "canvas" });
     expect(screen.queryByRole("button", { name: "All tabs" })).not.toBeInTheDocument();

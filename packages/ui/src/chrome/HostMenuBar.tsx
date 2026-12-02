@@ -3,7 +3,14 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { AppMark } from "../AppMark.js";
 import { IconButton } from "../IconButton.js";
 import { SyncPill, type SyncSituation } from "../menu/SyncPill.js";
-import { HostTabBar, type HostTab, type HostTabBarProps } from "./HostTabBar.js";
+import {
+  type HostBarOverlayAnchor,
+  type HostBarOverlayRequest,
+  HostTabBar,
+  type HostTab,
+  type HostTabBarProps,
+  overlayAnchorOf,
+} from "./HostTabBar.js";
 import {
   NewTabPicker,
   type NewTabPack,
@@ -48,6 +55,22 @@ export interface HostMenuBarPickerData {
   readonly screens: readonly HostMenuBarPickerScreen[];
   readonly openDocuments: readonly { readonly packId: string; readonly documentId: string }[];
 }
+
+/**
+ * A bar surface the host draws in its own overlay.
+ *
+ * The two menus are the tab strip's; the picker is this bar's, because the host's
+ * new-tab action arrives here as a request. The payload is rows, never a document or a
+ * path.
+ */
+export type HostMenuBarOverlayRequest =
+  | HostBarOverlayRequest
+  | {
+      readonly kind: "new-tab";
+      readonly trigger: string;
+      readonly anchor: HostBarOverlayAnchor;
+      readonly data: HostMenuBarPickerData;
+    };
 
 /** Everything the host bar asks its host to do. */
 export interface HostMenuBarActions {
@@ -111,6 +134,15 @@ export interface HostMenuBarProps {
    * default does nothing, which is right for a host whose packs live inside the page.
    */
   readonly onPopoverChange?: (open: boolean) => void;
+  /**
+   * Draw the bar's menus and the new-tab picker in the host's overlay.
+   *
+   * Present on Desk, whose packs are native views above this page. Absent on Go, which
+   * keeps the inline popovers because its packs are iframes inside the page.
+   */
+  readonly onOverlay?: (request: HostMenuBarOverlayRequest) => void;
+  /** Which overlay the host currently has open. */
+  readonly overlayOpen?: "tab-switch" | "pack-fold" | "new-tab" | null;
   readonly actions: HostMenuBarActions;
 }
 
@@ -173,8 +205,11 @@ export function HostMenuBar({
   mark = DEFAULT_MARK,
   homeLabel = "Suite Home",
   onPopoverChange,
+  onOverlay,
+  overlayOpen = null,
   actions,
 }: HostMenuBarProps) {
+  const overlayMode = onOverlay !== undefined;
   const [pickOpen, setPickOpen] = useState(false);
   const [barPopover, setBarPopover] = useState(false);
   const [picker, setPicker] = useState<HostMenuBarPickerData | null>(null);
@@ -202,6 +237,23 @@ export function HostMenuBar({
   );
 
   const openPickerView = useCallback(async () => {
+    if (onOverlay !== undefined) {
+      let data: HostMenuBarPickerData | null = null;
+      try {
+        data = await actions.picker.load();
+      } catch {
+        // A host that cannot answer still gets the picker's own Screens and actions.
+      }
+      onOverlay({
+        kind: "new-tab",
+        trigger: "new-tab",
+        anchor: overlayAnchorOf(
+          document.querySelector<HTMLElement>('[data-overlay-trigger="new-tab"]'),
+        ),
+        data: data ?? { packs: [], screens: [], openDocuments: [] },
+      });
+      return;
+    }
     setPickOpen(true);
     try {
       setPicker(await actions.picker.load());
@@ -209,7 +261,7 @@ export function HostMenuBar({
       // A host that cannot answer still shows the picker's own Screens and actions.
       setPicker(null);
     }
-  }, [actions]);
+  }, [actions, onOverlay]);
 
   useEffect(() => {
     if (openPicker === undefined || openPicker === 0 || openPicker === lastOpen.current) return;
@@ -245,13 +297,15 @@ export function HostMenuBar({
         onActivate={actions.activate}
         onClose={actions.close}
         onTabMenu={actions.tabMenu}
-        onNewTab={actions.newTab}
+        onNewTab={overlayMode ? () => void openPickerView() : actions.newTab}
         mark={mark}
         onHome={actions.home}
         homeLabel={homeLabel}
         {...(pack === undefined ? {} : { pack })}
         {...(packKey === undefined ? {} : { packKey })}
-        onPopoverChange={setBarPopover}
+        {...(overlayMode ? {} : { onPopoverChange: setBarPopover })}
+        {...(onOverlay === undefined ? {} : { onOverlay })}
+        overlayOpen={overlayOpen}
         search={
           <button
             type="button"
@@ -311,19 +365,21 @@ export function HostMenuBar({
               ),
             })}
       />
-      <NewTabPicker
-        open={pickOpen}
-        packs={pickerPacks(picker)}
-        screens={pickerScreens(picker)}
-        openDocuments={pickerOpenDocuments(picker)}
-        onClose={() => setPickOpen(false)}
-        onOpenPack={chooseAction(actions.picker.openPack)}
-        onOpenDocument={chooseAction(actions.picker.openDocument)}
-        onNewDocument={chooseAction(actions.picker.newDocument)}
-        onOpenScreen={chooseAction(actions.picker.openScreen)}
-        onNewScreen={chooseAction(actions.picker.newScreen)}
-        onOpenSettings={chooseAction((section) => actions.settings(section))}
-      />
+      {overlayMode ? null : (
+        <NewTabPicker
+          open={pickOpen}
+          packs={pickerPacks(picker)}
+          screens={pickerScreens(picker)}
+          openDocuments={pickerOpenDocuments(picker)}
+          onClose={() => setPickOpen(false)}
+          onOpenPack={chooseAction(actions.picker.openPack)}
+          onOpenDocument={chooseAction(actions.picker.openDocument)}
+          onNewDocument={chooseAction(actions.picker.newDocument)}
+          onOpenScreen={chooseAction(actions.picker.openScreen)}
+          onNewScreen={chooseAction(actions.picker.newScreen)}
+          onOpenSettings={chooseAction((section) => actions.settings(section))}
+        />
+      )}
     </>
   );
 }

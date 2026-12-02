@@ -375,6 +375,36 @@ The rules that shape the Suite host.
   covered by markup tests per surface instead of the old source-reading tests.
 - Tailwind is compiled for the page without preflight, so `shell.css`'s base styles are unchanged.
 
+## The overlay is a second view above the packs
+
+- A pack view is a native layer above the chrome page, so HTML in that page cannot draw over it.
+  Desk adds one transparent `WebContentsView` after every pack view (#557). It is hidden when idle,
+  covers the window's content area when open, and never hides the pack underneath.
+- The overlay is a second renderer: `src/renderer/react/overlay.tsx` mounts `OverlayApp` from
+  `overlay.html`, built by `vite.overlay.config.ts` beside the chrome bundle. It renders exactly one
+  descriptor at a time — the tab switch list, a pack's folded controls or the new-tab picker — plus a
+  transparent scrim. It owns click-away, Escape and the focus trap.
+- The channels are narrow and typed: chrome → main `overlay.open({ kind, anchor, payload })` and
+  `overlay.close`; main → overlay `overlay.show` / `overlay.hide`; overlay → main `overlay.action` and
+  `overlay.closed({ reason })`; main → chrome `overlay.closed`. A descriptor carries display rows and a
+  trigger name, never a document, a path or pack data.
+- Opening focuses the overlay; closing returns focus to the trigger the descriptor named and then runs
+  the chosen action. The pack is not focusable while the overlay is up because the overlay owns the
+  window's focus and input.
+- The overlay page is transparent. The host paints the same preset, mode, density and legibility
+  tokens onto its root with `paintThemeSurface`, exactly as it paints a pack view; only the scrim and
+  the surface itself draw a colour.
+- The first pass moves the tab switch menu, the pack fold menu and the new-tab picker. `HostTabBar`
+  and `HostMenuBar` keep their inline popovers when no `onOverlay` is supplied, which is how Go keeps
+  its iframe-safe menus. Settings, the Command Surface and the sync panel keep #549's pack-hide until
+  the second pass moves them and deletes that path.
+- The overlay view is rebuilt with the window and after its renderer crashes. A new pack view is
+  appended above it, so the host raises the overlay again after every pack view is added.
+- If `overlay.html` fails to load, the view stays hidden and an open surface is closed first. The
+  `overlayAvailable` state field goes false, so the chrome stops supplying `onOverlay` and the bar
+  draws its own inline popovers again; a host notice says why. A blank page never becomes a scrim
+  over the pack, so the pack keeps input.
+
 ## Channels
 
 - Suite Desk is a superapp, so it carries one channel for the whole product. Stable is `run.suite.desk` on

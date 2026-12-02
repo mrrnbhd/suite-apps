@@ -85,6 +85,22 @@ describe("the host menu bar's popovers", () => {
     await waitFor(() => expect(onPopoverChange).toHaveBeenLastCalledWith(false));
   });
 
+  it("describes the new-tab picker to a host overlay and draws no dialog", async () => {
+    const onOverlay = vi.fn();
+    render(bar({ onOverlay, openPicker: 1 }));
+
+    await waitFor(() =>
+      expect(onOverlay).toHaveBeenCalledWith(
+        expect.objectContaining({
+          kind: "new-tab",
+          trigger: "new-tab",
+          data: { packs: [], screens: [], openDocuments: [] },
+        }),
+      ),
+    );
+    expect(screen.queryByRole("listbox", { name: "Open a tab" })).not.toBeInTheDocument();
+  });
+
   it("reports the tab strip's own menu through the same signal", () => {
     const onPopoverChange = vi.fn();
     render(bar({ onPopoverChange }));

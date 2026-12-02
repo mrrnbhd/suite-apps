@@ -6,10 +6,20 @@ import { MenuBar } from "../menu/MenuBar.js";
 import { menuKeyDown } from "../menu/menuKeys.js";
 import { FOCUS_RING, MOTION, MOTION_ALL } from "../tokens.js";
 const SWITCH_WIDTH = 240;
+/** The trigger's box in the page's coordinates, or a quiet fallback for a detached node. */
+export function overlayAnchorOf(node) {
+    const rect = node?.getBoundingClientRect();
+    return {
+        x: rect?.left ?? 8,
+        y: rect?.top ?? 0,
+        width: rect?.width ?? 0,
+        height: rect?.height ?? 0,
+    };
+}
 const FOLD_BOX = "fixed z-50 overflow-hidden rounded-lg border border-[var(--hairline)] bg-[var(--surface)] p-1 shadow-[var(--shadow-xl)] starting:scale-95 starting:opacity-0 motion-safe:transition-[opacity,transform] motion-safe:duration-[var(--duration-fast,100ms)] motion-safe:ease-[var(--ease-standard,cubic-bezier(0.4,0,0.2,1))]";
 /** A menu row: the switch list's one entry per open tab. */
 const SWITCH_ROW = "flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[length:var(--text-label,12px)] outline-none text-[var(--ink-muted)] hover:bg-[var(--surface-sunk)] hover:text-[var(--ink)]";
-export function HostTabBar({ tabs, activeTabId = null, onActivate, onClose, onTabMenu, onNewTab, mark, onHome, homeLabel = "Home", sync, controls, search, onOpenSearch, searchPlaceholder, searchShortcut, pack, packKey, onPopoverChange, "data-testid": testId = "host-tab-bar", }) {
+export function HostTabBar({ tabs, activeTabId = null, onActivate, onClose, onTabMenu, onNewTab, mark, onHome, homeLabel = "Home", sync, controls, search, onOpenSearch, searchPlaceholder, searchShortcut, pack, packKey, onPopoverChange, onOverlay, overlayOpen = null, "data-testid": testId = "host-tab-bar", }) {
     const tabButtons = useRef(new Map());
     const activeIndex = tabs.findIndex((tab) => tab.id === activeTabId);
     const switchTrigger = useRef(null);
@@ -132,6 +142,7 @@ export function HostTabBar({ tabs, activeTabId = null, onActivate, onClose, onTa
     }, [switchOpen, placeSwitch]);
     const packControls = pack?.controls ?? [];
     const foldControls = packControls.length > 1 ? packControls.slice(1) : [];
+    const overlayMode = onOverlay !== undefined;
     const foldTrigger = useRef(null);
     const foldMenu = useRef(null);
     const [foldOpen, setFoldOpen] = useState(false);
@@ -151,6 +162,51 @@ export function HostTabBar({ tabs, activeTabId = null, onActivate, onClose, onTa
         notifyPopover.current?.(false);
         if (returnFocus)
             foldTrigger.current?.focus();
+    }
+    /**
+     * Hand the switch list to the host's overlay.
+     *
+     * The trigger keeps its own focus while the overlay is up only in the sense that the
+     * overlay names it; the overlay focuses itself, and the host page gets focus back when
+     * the descriptor's trigger is re-focused on close.
+     */
+    function openSwitchOverlay() {
+        onOverlay?.({
+            kind: "tab-switch",
+            trigger: "tab-switch",
+            anchor: overlayAnchorOf(switchTrigger.current),
+            rows: tabs.map((tab) => ({
+                id: tab.id,
+                title: tab.title,
+                kind: tab.kind,
+                active: tab.id === activeTabId,
+            })),
+        });
+    }
+    function openFoldOverlay() {
+        onOverlay?.({
+            kind: "pack-fold",
+            trigger: "pack-fold",
+            anchor: overlayAnchorOf(foldTrigger.current),
+            groups: foldControls.map((control) => ({
+                key: control.key,
+                ...(control.group === undefined ? {} : { group: control.group }),
+                rows: control.rows.map((row) => ({
+                    key: row.key,
+                    label: row.label,
+                    ...(row.glyph === undefined ? {} : { glyph: row.glyph }),
+                    ...(row.description === undefined ? {} : { description: row.description }),
+                    role: row.role,
+                    ...(row.checked === undefined ? {} : { checked: row.checked }),
+                    ...(row.disabled === true ? { disabled: true } : {}),
+                    ...(row.disabledReason === undefined
+                        ? {}
+                        : { disabledReason: row.disabledReason }),
+                    ...(row.group === undefined ? {} : { group: row.group }),
+                    action: row.action ?? { id: row.key },
+                })),
+            })),
+        });
     }
     useEffect(() => {
         if (!foldOpen)
@@ -243,7 +299,11 @@ export function HostTabBar({ tabs, activeTabId = null, onActivate, onClose, onTa
                                     event.stopPropagation();
                                     onClose(tab.id);
                                 }, className: cx("mr-1 flex h-5 w-5 items-center justify-center rounded-sm text-[var(--ink-faint)] opacity-0 hover:bg-[var(--surface-sunk)] hover:text-[var(--ink)] focus-visible:opacity-100 group-hover/tab:opacity-100 [@media(pointer:coarse)]:opacity-100", MOTION, FOCUS_RING), children: _jsx("span", { "aria-hidden": "true", children: "\u00d7" }) }))] }, tab.id));
-                }) })), onNewTab === undefined ? null : (_jsx("button", { type: "button", "aria-label": "New tab", title: "New tab", onClick: onNewTab, className: cx("flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-[length:var(--text-body,13px)] text-[var(--ink-muted)] hover:bg-[var(--surface-sunk)] hover:text-[var(--ink)]", MOTION, FOCUS_RING), children: _jsx("span", { "aria-hidden": "true", children: "+" }) })), tabs.length > 1 ? (_jsx("button", { ref: switchTrigger, type: "button", "aria-haspopup": "menu", "aria-expanded": switchOpen, "aria-label": "All tabs", title: "All tabs", onClick: () => {
+                }) })), onNewTab === undefined ? null : (_jsx("button", { type: "button", "data-overlay-trigger": "new-tab", "aria-label": "New tab", title: "New tab", onClick: onNewTab, className: cx("flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-[length:var(--text-body,13px)] text-[var(--ink-muted)] hover:bg-[var(--surface-sunk)] hover:text-[var(--ink)]", MOTION, FOCUS_RING), children: _jsx("span", { "aria-hidden": "true", children: "+" }) })), tabs.length > 1 ? (_jsx("button", { ref: switchTrigger, type: "button", "data-overlay-trigger": "tab-switch", "aria-haspopup": "menu", "aria-expanded": overlayMode ? overlayOpen === "tab-switch" : switchOpen, "aria-label": "All tabs", title: "All tabs", onClick: () => {
+                    if (overlayMode) {
+                        openSwitchOverlay();
+                        return;
+                    }
                     if (!switchOpen)
                         placeSwitch();
                     setSwitchOpen(!switchOpen);
@@ -259,11 +319,15 @@ export function HostTabBar({ tabs, activeTabId = null, onActivate, onClose, onTa
                                     // lost and no pack React is touched.
                                     index > 0 && foldControls.length > 0
                                         ? "@max-5xl:hidden"
-                                        : undefined), children: control.node }, control.key))), foldControls.length === 0 ? null : (_jsx("div", { className: "hidden shrink-0 @max-5xl:flex", children: _jsx("button", { ref: foldTrigger, type: "button", "aria-haspopup": "menu", "aria-expanded": foldOpen, "aria-label": "More controls", title: "More controls", onClick: () => {
+                                        : undefined), children: control.node }, control.key))), foldControls.length === 0 ? null : (_jsx("div", { className: "hidden shrink-0 @max-5xl:flex", children: _jsx("button", { ref: foldTrigger, type: "button", "data-overlay-trigger": "pack-fold", "aria-haspopup": "menu", "aria-expanded": overlayMode ? overlayOpen === "pack-fold" : foldOpen, "aria-label": "More controls", title: "More controls", onClick: () => {
+                                        if (overlayMode) {
+                                            openFoldOverlay();
+                                            return;
+                                        }
                                         if (!foldOpen)
                                             placeFold();
                                         setFoldOpen(!foldOpen);
-                                    }, className: cx("flex h-7 w-7 items-center justify-center rounded-md text-[length:var(--text-body,13px)] text-[var(--ink-muted)] hover:bg-[var(--surface-sunk)] hover:text-[var(--ink)]", MOTION, FOCUS_RING), children: _jsx("span", { "aria-hidden": "true", children: "\u22ef" }) }) }))] }), pack.actions === undefined ? null : (_jsx("div", { className: "flex shrink-0 items-center gap-1", children: pack.actions }))] }, packKey ?? "pack")), foldOpen && foldAt !== null
+                                    }, className: cx("flex h-7 w-7 items-center justify-center rounded-md text-[length:var(--text-body,13px)] text-[var(--ink-muted)] hover:bg-[var(--surface-sunk)] hover:text-[var(--ink)]", MOTION, FOCUS_RING), children: _jsx("span", { "aria-hidden": "true", children: "\u22ef" }) }) }))] }), pack.actions === undefined ? null : (_jsx("div", { className: "flex shrink-0 items-center gap-1", children: pack.actions }))] }, packKey ?? "pack")), (overlayMode ? false : foldOpen) && foldAt !== null
                 ? createPortal(_jsx("div", { ref: foldMenu, role: "menu", "aria-label": "More controls", className: FOLD_BOX, style: { left: foldAt.left, top: foldAt.top, minWidth: SWITCH_WIDTH }, onKeyDown: (event) => {
                         if (event.key === "Escape") {
                             event.preventDefault();
@@ -277,7 +341,7 @@ export function HostTabBar({ tabs, activeTabId = null, onActivate, onClose, onTa
                                 closeFold(true);
                                 row.choose();
                             }, className: cx("flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[length:var(--text-label,12px)] text-[var(--ink-muted)] outline-none hover:bg-[var(--surface-sunk)] hover:text-[var(--ink)] disabled:opacity-40", MOTION, FOCUS_RING), children: [_jsx("span", { "aria-hidden": "true", className: "w-3 shrink-0 text-[var(--accent)]", children: row.checked === true ? "\u2713" : "" }), row.glyph === undefined ? null : (_jsx("span", { "aria-hidden": "true", className: "shrink-0", children: row.glyph })), _jsxs("span", { className: "min-w-0 flex-1", children: [_jsx("span", { className: "block truncate", children: row.label }), row.description === undefined ? null : (_jsx("span", { className: "block truncate text-[length:var(--text-caption,11px)] text-[var(--ink-faint)]", children: row.description }))] })] }, row.key))) }, control.key))) }), document.body)
-                : null, switchOpen && switchAt !== null
+                : null, (overlayMode ? false : switchOpen) && switchAt !== null
                 ? createPortal(_jsx("div", { ref: switchMenu, role: "menu", "aria-label": "All tabs", className: "fixed z-50 overflow-hidden rounded-lg border border-[var(--hairline)] bg-[var(--surface)] p-1 shadow-[var(--shadow-xl)] starting:scale-95 starting:opacity-0 motion-safe:transition-[opacity,transform] motion-safe:duration-[var(--duration-fast,100ms)] motion-safe:ease-[var(--ease-standard,cubic-bezier(0.4,0,0.2,1))]", style: { left: switchAt.left, top: switchAt.top, minWidth: SWITCH_WIDTH }, onKeyDown: (event) => {
                         if (event.key === "Escape") {
                             event.preventDefault();

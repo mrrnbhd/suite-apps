@@ -178,6 +178,43 @@ describe("a pack row that does not fit", () => {
     expect(onPopoverChange).toHaveBeenLastCalledWith(false);
   });
 
+  it("describes the fold to a host overlay instead of drawing it in the page", () => {
+    const onOverlay = vi.fn();
+    render(
+      <HostTabBar
+        tabs={tabs}
+        activeTabId="planner"
+        mark={<span>Suite</span>}
+        pack={full}
+        onOverlay={onOverlay}
+        overlayOpen={null}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "More controls" }));
+
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+    expect(onOverlay).toHaveBeenCalledWith(
+      expect.objectContaining({
+        kind: "pack-fold",
+        trigger: "pack-fold",
+        groups: [
+          expect.objectContaining({
+            key: "planner.history",
+            rows: [
+              expect.objectContaining({ action: { id: "planner.undo" } }),
+              expect.objectContaining({ action: { id: "planner.export" } }),
+            ],
+          }),
+        ],
+      }),
+    );
+    expect(screen.getByRole("button", { name: "More controls" })).toHaveAttribute(
+      "data-overlay-trigger",
+      "pack-fold",
+    );
+  });
+
   it("opens on the checked choice when the folded rows contain one", () => {
     const choicePack = packMenuZones(
       {

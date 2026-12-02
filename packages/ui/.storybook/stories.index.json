@@ -586,6 +586,19 @@
       ]
     },
     {
+      "id": "components-hosttabbar--host-overlay",
+      "title": "Components/HostTabBar",
+      "name": "Host Overlay",
+      "importPath": "src/chrome/HostTabBar.stories.tsx",
+      "module": "packages/ui/src/chrome/HostTabBar.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:host",
+        "status:experimental",
+        "play-fn"
+      ]
+    },
+    {
       "id": "components-hosttabbar--many-tabs",
       "title": "Components/HostTabBar",
       "name": "Many Tabs",

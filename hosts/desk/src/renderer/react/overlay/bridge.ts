@@ -1,0 +1,17 @@
+import type { OverlayAction, OverlayClosedMessage, OverlayDescriptor } from "../../../shared.js";
+
+/**
+ * The overlay bridge as this page's React tree sees it.
+ *
+ * The preload spells these methods out by hand and the main process answers them. The
+ * page draws one descriptor, returns one action or one close reason, and never names a
+ * document, a path or a pack.
+ */
+export interface OverlayApi {
+  /** The row the person chose. The host hides the overlay first, then acts. */
+  action(action: OverlayAction): Promise<unknown>;
+  /** Escape, a click away, or a lost window. */
+  closed(reason: OverlayClosedMessage["reason"]): Promise<unknown>;
+  onShow(listener: (descriptor: OverlayDescriptor) => void): void;
+  onHide(listener: () => void): void;
+}

@@ -12,12 +12,12 @@
  */
 export { CommandSurface, CommandSurfaceView, type CommandSurfaceProps, type CommandSurfaceSource, type CommandSurfaceState, type CommandSurfaceViewProps, } from "./CommandSurface.js";
 export { FirstRun, type FirstRunInstall, type FirstRunPack, type FirstRunProps, type FirstRunRow, type FirstRunStep, type FirstRunTheme, } from "./FirstRun.js";
-export { HostMenuBar, type HostMenuBarActions, type HostMenuBarPickerData, type HostMenuBarPickerDocument, type HostMenuBarPickerPack, type HostMenuBarPickerScreen, type HostMenuBarProps, type HostMenuBarSync, } from "./HostMenuBar.js";
-export { HostTabBar, type HostTab, type HostTabBarProps, type HostTabKind, } from "./HostTabBar.js";
+export { HostMenuBar, type HostMenuBarActions, type HostMenuBarOverlayRequest, type HostMenuBarPickerData, type HostMenuBarPickerDocument, type HostMenuBarPickerPack, type HostMenuBarPickerScreen, type HostMenuBarProps, type HostMenuBarSync, } from "./HostMenuBar.js";
+export { type HostBarOverlayAnchor, type HostBarOverlayFoldGroup, type HostBarOverlayFoldRow, type HostBarOverlayRequest, type HostBarOverlayTab, HostTabBar, type HostTab, type HostTabBarProps, type HostTabKind, } from "./HostTabBar.js";
 export { NoticeBar, type NoticeBarProps } from "./NoticeBar.js";
 export { formatBytes, PackLibrary, type PackLibraryProps } from "./PackLibrary.js";
 export { packMenuZones, type PackMenuControl, type PackMenuFoldRow, type PackMenuZones, } from "./PackMenuSlots.js";
-export { NewTabPicker, type NewTabPack, type NewTabPickerProps, type NewTabScreen, } from "./NewTabPicker.js";
+export { NewTabPicker, type NewTabDocument, type NewTabPack, type NewTabPickerProps, type NewTabScreen, } from "./NewTabPicker.js";
 export { PackCard, type PackCardProps, type PackStatus, } from "./PackCard.js";
 export { PackRail, type PackRailAction, type PackRailDetail, type PackRailPack, type PackRailProps, type PackRailScreenshot, } from "./PackRail.js";
 export { PackSettings, type PackSettingsProps, type PackSettingsSection, packSettingsSections, } from "./PackSettings.js";

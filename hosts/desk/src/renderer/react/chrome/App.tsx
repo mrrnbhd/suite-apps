@@ -6,6 +6,7 @@ import {
   type FirstRunTheme,
   HostMenuBar,
   type HostMenuBarActions,
+  type HostMenuBarOverlayRequest,
   PackLibrary,
   type PackLibraryProps,
   PackSettings,
@@ -17,13 +18,14 @@ import {
   type ScreenWidget,
 } from "@suite/ui/chrome";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { ShellState } from "../../../shared.js";
+import type { OverlayDescriptor, ShellState } from "../../../shared.js";
 import { compareVersions } from "../../catalogueReducer.js";
 import { syncPresentation, toHostPack, toHostTabs } from "../state.js";
 import type { ChromeActions, ChromeApi } from "./bridge.js";
 import { refusalActionLabel, toCatalogueRows, toPackRows } from "./hostProps.js";
 import { LauncherEmpty } from "./LauncherEmpty.js";
 import { chromeOverlayOpen, overlayReporter } from "./overlay.js";
+import { routeOverlayClose } from "./overlayDispatch.js";
 import { EMPTY_RELAY, SyncPanel } from "./SyncPanel.js";
 
 /**
@@ -61,6 +63,7 @@ const DEFAULT_STATE: ShellState = {
   notice: null,
   reminderStatus: null,
   relay: EMPTY_RELAY,
+  overlayAvailable: false,
   packMenu: null,
 };
 
@@ -140,6 +143,10 @@ export function ChromeApp({ api }: ChromeAppProps) {
   const [openPicker, setOpenPicker] = useState(0);
   /** The bar's menus and picker, reported by `HostMenuBar`. */
   const [barPopover, setBarPopover] = useState(false);
+  /** Which bar surface the host's overlay is drawing, or null. */
+  const [overlayKind, setOverlayKind] = useState<"tab-switch" | "pack-fold" | "new-tab" | null>(
+    null,
+  );
 
   const received = useRef(false);
   const reportedHeight = useRef(0);
@@ -286,6 +293,81 @@ export function ChromeApp({ api }: ChromeAppProps) {
       setSettingsSection(section as PackSettingsSection);
     }
   }, []);
+
+  /**
+   * Hand one bar surface to the host's transparent overlay.
+   *
+   * The bar stays presentational: it describes the rows it would have drawn, and this
+   * page turns that into the host's descriptor. The pack is never hidden for it; the
+   * overlay is a layer above every pack.
+   */
+  const requestOverlay = useCallback(
+    (request: HostMenuBarOverlayRequest) => {
+      const base = { trigger: request.trigger, anchor: request.anchor };
+      let descriptor: OverlayDescriptor;
+      if (request.kind === "tab-switch") {
+        descriptor = { ...base, kind: "tab-switch", payload: { rows: request.rows } };
+      } else if (request.kind === "pack-fold") {
+        descriptor = { ...base, kind: "pack-fold", payload: { groups: request.groups } };
+      } else {
+        descriptor = { ...base, kind: "new-tab", payload: request.data };
+      }
+      setOverlayKind(request.kind);
+      run(api.overlayOpen(descriptor));
+    },
+    [api, run],
+  );
+
+  /**
+   * Every overlay close comes back here.
+   *
+   * Focus goes to the trigger the descriptor named first, then a chosen row runs its
+   * action. Actions that only this page can perform (compose a Screen, open Settings)
+   * are dispatched here; the host handled nothing about the pack's own ids.
+   */
+  useEffect(() => {
+    api.onOverlayClosed((message) => {
+      setOverlayKind(null);
+      routeOverlayClose(
+        message,
+        (triggerName) => {
+          const trigger = document.querySelector<HTMLElement>(
+            `[data-overlay-trigger="${triggerName}"]`,
+          );
+          if (trigger !== null) trigger.focus();
+          else document.getElementById("host-bar")?.querySelector<HTMLElement>("button")?.focus();
+        },
+        (action) => {
+          switch (action.type) {
+            case "activate-tab":
+              run(api.activateTab(action.tabId));
+              break;
+            case "pack-menu":
+              void api.packMenuAction(action.action);
+              break;
+            case "open-pack":
+              run(api.openPack(action.packId));
+              break;
+            case "open-document":
+              run(api.openDocument(action.packId, action.documentId));
+              break;
+            case "new-document":
+              run(api.newDocument(action.packId));
+              break;
+            case "open-screen":
+              run(api.openScreen(action.screenId));
+              break;
+            case "new-screen":
+              composeScreen();
+              break;
+            case "open-settings":
+              openSettings(action.section);
+              break;
+          }
+        },
+      );
+    });
+  }, [api, composeScreen, openSettings, run]);
 
   const library = useMemo<PackLibraryProps>(
     () => ({
@@ -504,6 +586,8 @@ export function ChromeApp({ api }: ChromeAppProps) {
           openPicker={openPicker}
           syncPanelId="sync-panel"
           onPopoverChange={setBarPopover}
+          {...(state.overlayAvailable ? { onOverlay: requestOverlay } : {})}
+          overlayOpen={overlayKind}
           actions={hostBarActions}
         />
       </div>
