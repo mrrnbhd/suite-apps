@@ -9,8 +9,15 @@
 @source "../";
 @source "../../node_modules/@suite/ui/dist";
 
-/* Class-based dark mode (Tailwind v4). */
-@custom-variant dark (&:where(.dark, .dark *));
+/*
+ * Class-based dark mode (Tailwind v4), with the host's own mode attribute as a second
+ * signal. A Suite host paints `data-theme-mode` on the document root and also toggles the
+ * class; keying the variant off both means a pack inside a host still gets its dark
+ * utilities if a host paints only the attribute, and a forced light theme never does.
+ */
+@custom-variant dark (
+  &:where(.dark, .dark *, [data-theme-mode="dark"], [data-theme-mode="dark"] *)
+);
 
 :root {
   color-scheme: light;
@@ -131,7 +138,22 @@
   --value-ink: var(--value-place-ink);
 }
 
-.dark:not([data-theme-mode]) {
+/*
+ * Dark tokens, for both ways Canvas can learn it is in a dark document.
+ *
+ * A host (Desk, Go) resolves the mode and marks the root with `data-theme-mode`, and it
+ * also sets the `dark` class. The class alone is not enough: the old guard here required
+ * the *absence* of `data-theme-mode`, so under a host the whole block was skipped and the
+ * light `--sheen`, `--card-shadow` and friends painted in dark mode. The host's own roles
+ * arrive as `!important` (Desk) or inline (Go) declarations and win over these, so only
+ * Canvas's local tokens actually change under a host; the rest stay honest fallbacks.
+ *
+ * `.dark:not([data-theme-mode])` is the old standalone path, kept for a page that sets the
+ * class itself. A host that forces light sets `data-theme-mode="light"`, which matches
+ * neither selector, so light on a dark desktop still wins.
+ */
+.dark:not([data-theme-mode]),
+[data-theme-mode="dark"] {
   color-scheme: dark;
   --surface: #232326;
   --surface-translucent: rgba(28, 28, 30, 0.72);
@@ -178,8 +200,8 @@
  * Standalone fallback: a pack outside a host has nobody to set the `dark` class, so the
  * same palette follows the desktop's brightness instead. The guard leaves a host alone —
  * the host always marks the root with `data-theme-mode`, so a forced light theme on a dark
- * desktop still wins. Keep these values in step with the `.dark` block above; the
- * component rules below are the few places that key off the class rather than a role.
+ * desktop still wins. Keep these values in step with the dark-token block above; the
+ * component rules below key off the mode rather than a role.
  */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme-mode]) {
@@ -564,7 +586,9 @@ body {
  * control and its options white. Set both explicitly for the dark variant.
  */
 .dark select,
-.dark select option {
+.dark select option,
+[data-theme-mode="dark"] select,
+[data-theme-mode="dark"] select option {
   background-color: var(--surface);
   color: var(--ink);
 }
@@ -658,7 +682,8 @@ body {
   transition: box-shadow 120ms ease;
 }
 
-.dark .connector-dot {
+.dark .connector-dot,
+[data-theme-mode="dark"] .connector-dot {
   box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.45);
 }
 
@@ -726,11 +751,13 @@ body {
   opacity: 0.85;
 }
 
-.dark .connector-peer-ring {
+.dark .connector-peer-ring,
+[data-theme-mode="dark"] .connector-peer-ring {
   box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.35);
 }
 
-.dark .connector-grab {
+.dark .connector-grab,
+[data-theme-mode="dark"] .connector-grab {
   background: rgba(0, 0, 0, 0.35);
 }
 
@@ -1996,7 +2023,8 @@ html[data-inspector-linking] .card-inspector {
   transition: box-shadow 120ms ease;
 }
 
-.dark .section-connector__dot {
+.dark .section-connector__dot,
+[data-theme-mode="dark"] .section-connector__dot {
   box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.45);
 }
 
