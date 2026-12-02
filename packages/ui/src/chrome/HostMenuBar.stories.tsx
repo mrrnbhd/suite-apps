@@ -46,9 +46,11 @@ export const Desktop: Story = {
 };
 
 /**
- * The picker is a dialog drawn over the page, so the host hears it as a popover too: the
- * open, and the close from the route that ended it. Desk hides the active pack view for
- * that span; a host whose packs are iframes in the page leaves the callback off.
+ * The picker is a dialog drawn over the page, so an inline host hears it as a popover too:
+ * the open, and the close from the route that ended it. Desk passes `onOverlay` instead
+ * and draws the picker in the view above its packs; `onPopoverChange` is what the
+ * failed-overlay fallback bar still uses when it has to draw inline. A host whose packs
+ * are iframes in the page leaves both callbacks off.
  */
 export const PickerSignalsTheHost: Story = {
   args: { openPicker: 1, onPopoverChange: fn() },
