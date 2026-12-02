@@ -65,7 +65,8 @@ export interface HostMenuBarActions {
     /** Open the host Settings surface, optionally on one section. */
     readonly settings: (section?: string) => void;
     readonly openCommands: () => void;
-    readonly toggleSync: () => void;
+    /** The pill hands over its own element so the host can restore focus to it. */
+    readonly toggleSync: (trigger: HTMLElement) => void;
     /**
      * Open the host's Settings surface from the bar's own control.
      *

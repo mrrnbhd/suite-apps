@@ -338,9 +338,7 @@ describe("the overlay close message", () => {
 describe("the pack view under the chrome's own surfaces", () => {
   const closed: ChromeOverlaySources = {
     bar: false,
-    settings: false,
     command: false,
-    sync: false,
   };
 
   /** The renderer's OR → the host's one boolean → the one visibility rule. */
@@ -359,35 +357,33 @@ describe("the pack view under the chrome's own surfaces", () => {
     return { canvas, update };
   }
 
-  it.each(["settings", "command", "sync"] as const)(
-    "hides the open pack when %s opens and restores it on that close",
-    (surface) => {
-      const { canvas, update } = host();
-      expect(canvas.setVisible).toHaveBeenLastCalledWith(true);
+  it("hides the open pack for the Command Surface and restores it on that close", () => {
+    const { canvas, update } = host();
+    expect(canvas.setVisible).toHaveBeenLastCalledWith(true);
 
-      update({ [surface]: true });
-      expect(canvas.setVisible).toHaveBeenLastCalledWith(false);
+    update({ command: true });
+    expect(canvas.setVisible).toHaveBeenLastCalledWith(false);
 
-      update({ [surface]: false });
-      expect(canvas.setVisible).toHaveBeenLastCalledWith(true);
-    },
-  );
+    update({ command: false });
+    expect(canvas.setVisible).toHaveBeenLastCalledWith(true);
+  });
+
+  it("has no Settings or sync input left to hide the pack", () => {
+    // Both surfaces are drawn by the overlay view, which is layered above every pack.
+    expect(Object.keys(closed).sort()).toEqual(["bar", "command"]);
+  });
 
   it("stays hidden until the last surface closes, not the last one that changed", () => {
     const { canvas, update } = host();
 
-    update({ settings: true });
+    update({ bar: true });
     expect(canvas.setVisible).toHaveBeenLastCalledWith(false);
 
     update({ command: true });
-    update({ settings: false });
+    update({ bar: false });
     expect(canvas.setVisible).toHaveBeenLastCalledWith(false);
 
-    update({ sync: true });
     update({ command: false });
-    expect(canvas.setVisible).toHaveBeenLastCalledWith(false);
-
-    update({ sync: false });
     expect(canvas.setVisible).toHaveBeenLastCalledWith(true);
   });
 });

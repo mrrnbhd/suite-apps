@@ -15,6 +15,15 @@ import type { ConsentTier } from "@suite/host-policy";
 import { PACK_CAPABILITIES, type PackCapability } from "@suite/pack/capabilities";
 import type { FileHandleInfo } from "@suite/pack-runtime";
 import type { Density } from "@suite/theme";
+import type {
+  CataloguePackRow,
+  ChromeTheme,
+  PackRow,
+  PackSettingsSection,
+  ScreenSummary,
+  ThemeChoice,
+  ThemeChoiceRow,
+} from "@suite/ui/chrome";
 
 export type { ConsentTier };
 
@@ -116,6 +125,15 @@ export const OVERLAY_IPC = {
 /** Pushed, not invoked: main tells the chrome its overlay closed, so focus returns. */
 export const CHROME_OVERLAY_CLOSED = "suite:shell:overlay-closed";
 
+/**
+ * Pushed, not invoked: an in-place overlay change that keeps the surface open.
+ *
+ * A section change, a theme choice or a relay start must reach the chrome's existing
+ * handler without closing the surface the person is still using. The final choice still
+ * arrives on `CHROME_OVERLAY_CLOSED` with its action.
+ */
+export const CHROME_OVERLAY_ACTION = "suite:shell:overlay-action";
+
 /** One of a pack's documents, as the new-tab picker shows it. */
 export interface PickerDocumentView {
   readonly id: string;
@@ -189,11 +207,52 @@ export interface OverlayFoldGroup {
 }
 
 /**
+ * The pack library's rows, as the Settings overlay draws them.
+ *
+ * The payload is display data only: the same rows a Screen or the inline Settings
+ * surface receives. A row carries no document byte, path, callback or package code, and
+ * every act on a row travels back as an `OverlayAction` to the chrome's existing handler.
+ */
+export interface OverlayLibraryRows {
+  readonly packs: readonly PackRow[];
+  readonly catalogue: readonly CataloguePackRow[];
+  readonly cataloguePresent: boolean;
+  readonly catalogueSource: string;
+}
+
+/** The Settings surface's payload: appearance, Home's Screens and the pack rows. */
+export interface OverlaySettingsPayload {
+  readonly section: PackSettingsSection;
+  readonly theme: ChromeTheme;
+  readonly themeChoices: readonly ThemeChoiceRow[];
+  readonly screens: readonly ScreenSummary[];
+  readonly library: OverlayLibraryRows;
+}
+
+/** The relay fields the sync panel draws. The dashboard URL is not shown there. */
+export interface OverlayRelayView {
+  readonly state: RelayLifecycle;
+  readonly on: boolean;
+  readonly address: string | null;
+  readonly fingerprint: string | null;
+  readonly code: string | null;
+  readonly restartCount: number;
+  readonly lastError: string | null;
+}
+
+/** The sync panel's payload. */
+export interface OverlaySyncPayload {
+  readonly relay: OverlayRelayView;
+}
+
+/**
  * What the chrome asks the overlay to draw.
  *
  * `trigger` names the control that opened it (the bar's switch button, its fold
- * button or its new-tab button), so the chrome can focus that control again on every
- * close route. The payload is display rows the chrome already holds.
+ * button, its new-tab button, its Settings gear or its sync pill), so the chrome can
+ * focus that control again on every close route. The payload is display rows the chrome
+ * already holds. The two full surfaces need no anchor: they cover the window rather than
+ * pointing at a control.
  */
 export type OverlayDescriptor =
   | {
@@ -213,9 +272,26 @@ export type OverlayDescriptor =
       readonly trigger: string;
       readonly anchor: OverlayAnchor;
       readonly payload: PickerData;
+    }
+  | {
+      readonly kind: "settings";
+      readonly trigger: string;
+      readonly payload: OverlaySettingsPayload;
+    }
+  | {
+      readonly kind: "sync";
+      readonly trigger: string;
+      readonly payload: OverlaySyncPayload;
     };
 
-/** What the overlay asks the chrome to do after it closes. */
+/**
+ * What the overlay asks the chrome to do.
+ *
+ * `OverlayAction` is the one vocabulary: a final choice closes the surface and runs the
+ * chrome's handler, while an in-place change reaches the same handler on
+ * `CHROME_OVERLAY_ACTION` and leaves the surface open. The chrome owns every policy
+ * decision; the overlay only names the row that was used.
+ */
 export type OverlayAction =
   | { readonly type: "activate-tab"; readonly tabId: string }
   | { readonly type: "pack-menu"; readonly action: MenuSlotAction }
@@ -224,14 +300,56 @@ export type OverlayAction =
   | { readonly type: "new-document"; readonly packId: string }
   | { readonly type: "open-screen"; readonly screenId: string }
   | { readonly type: "new-screen" }
-  | { readonly type: "open-settings"; readonly section?: string };
+  | { readonly type: "open-settings"; readonly section?: string }
+  | { readonly type: "settings-section"; readonly section: PackSettingsSection }
+  | { readonly type: "settings-theme"; readonly choice: ThemeChoice }
+  | { readonly type: "settings-open-screen"; readonly screenId: string }
+  | { readonly type: "settings-set-home"; readonly screenId: string }
+  | { readonly type: "settings-install"; readonly packId: string; readonly version: string }
+  | {
+      readonly type: "settings-reask-consent";
+      readonly packId: string;
+      readonly capability: string;
+    }
+  | { readonly type: "settings-uninstall"; readonly packId: string; readonly version: string }
+  | { readonly type: "settings-add-pack" }
+  | { readonly type: "settings-rotate-publisher" }
+  | { readonly type: "settings-import-revocation" }
+  | { readonly type: "sync-start" }
+  | { readonly type: "sync-stop" };
 
 /** How the overlay closed, and what it chose when the close was a choice. */
 export interface OverlayClosedMessage {
   readonly kind: OverlayDescriptor["kind"];
   readonly trigger: string;
-  readonly reason: "escape" | "click-away" | "action" | "host" | "blur";
+  readonly reason: "escape" | "click-away" | "close" | "action" | "host" | "blur";
   readonly action: OverlayAction | null;
+}
+
+/**
+ * Whether an action changes the surface in place.
+ *
+ * A section, a theme or a relay control must not dismiss the panel that owns it: the
+ * person is still using it. A row that opens or navigates somewhere is a final choice.
+ * The chrome applies both through the same handlers, so the rule lives with the host
+ * protocol rather than in the overlay.
+ */
+export function overlayActionKeepsOpen(action: OverlayAction): boolean {
+  switch (action.type) {
+    case "settings-section":
+    case "settings-theme":
+    case "settings-install":
+    case "settings-reask-consent":
+    case "settings-uninstall":
+    case "settings-add-pack":
+    case "settings-rotate-publisher":
+    case "settings-import-revocation":
+    case "sync-start":
+    case "sync-stop":
+      return true;
+    default:
+      return false;
+  }
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -258,6 +376,55 @@ function isFoldRow(value: unknown): value is OverlayFoldRow {
   return isMenuSlotAction(value.action);
 }
 
+function isSettingsSection(value: unknown): value is PackSettingsSection {
+  return value === "appearance" || value === "home" || value === "packs";
+}
+
+function isThemeChoice(value: unknown): value is ThemeChoice {
+  if (!isRecord(value)) return false;
+  return (
+    typeof value.preset === "string" &&
+    (value.mode === "system" || value.mode === "light" || value.mode === "dark") &&
+    typeof value.density === "string"
+  );
+}
+
+function isSettingsPayload(value: Record<string, unknown>): boolean {
+  const theme = value.theme;
+  const library = value.library;
+  return (
+    isSettingsSection(value.section) &&
+    isRecord(theme) &&
+    typeof theme.preset === "string" &&
+    (theme.mode === "light" || theme.mode === "dark") &&
+    (theme.source === "system" || theme.source === "light" || theme.source === "dark") &&
+    typeof theme.density === "string" &&
+    Array.isArray(value.themeChoices) &&
+    value.themeChoices.every((choice) => isRecord(choice) && typeof choice.id === "string") &&
+    Array.isArray(value.screens) &&
+    value.screens.every((screen) => isRecord(screen) && typeof screen.id === "string") &&
+    isRecord(library) &&
+    Array.isArray(library.packs) &&
+    Array.isArray(library.catalogue) &&
+    typeof library.cataloguePresent === "boolean" &&
+    typeof library.catalogueSource === "string"
+  );
+}
+
+function isRelayView(value: unknown): value is OverlayRelayView {
+  if (!isRecord(value)) return false;
+  const nullable = (part: unknown): boolean => part === null || typeof part === "string";
+  return (
+    typeof value.state === "string" &&
+    typeof value.on === "boolean" &&
+    nullable(value.address) &&
+    nullable(value.fingerprint) &&
+    nullable(value.code) &&
+    typeof value.restartCount === "number" &&
+    nullable(value.lastError)
+  );
+}
+
 /**
  * Whether a descriptor is one this host can hand the overlay.
  *
@@ -266,8 +433,16 @@ function isFoldRow(value: unknown): value is OverlayFoldRow {
  */
 export function isOverlayDescriptor(value: unknown): value is OverlayDescriptor {
   if (!isRecord(value)) return false;
-  if (typeof value.trigger !== "string" || !isAnchor(value.anchor)) return false;
+  if (typeof value.trigger !== "string") return false;
   if (!isRecord(value.payload)) return false;
+
+  // The two full surfaces cover the window; the bar surfaces point at their trigger.
+  if (value.kind === "settings") return isSettingsPayload(value.payload);
+  if (value.kind === "sync") {
+    return isRecord(value.payload.relay) && isRelayView(value.payload.relay);
+  }
+
+  if (!isAnchor(value.anchor)) return false;
 
   if (value.kind === "tab-switch") {
     const rows = value.payload.rows;
@@ -330,6 +505,26 @@ export function isOverlayAction(value: unknown): value is OverlayAction {
       return true;
     case "open-settings":
       return value.section === undefined || typeof value.section === "string";
+    case "settings-section":
+      return isSettingsSection(value.section);
+    case "settings-theme":
+      return isThemeChoice(value.choice);
+    case "settings-open-screen":
+      return typeof value.screenId === "string";
+    case "settings-set-home":
+      return typeof value.screenId === "string";
+    case "settings-install":
+      return typeof value.packId === "string" && typeof value.version === "string";
+    case "settings-reask-consent":
+      return typeof value.packId === "string" && typeof value.capability === "string";
+    case "settings-uninstall":
+      return typeof value.packId === "string" && typeof value.version === "string";
+    case "settings-add-pack":
+    case "settings-rotate-publisher":
+    case "settings-import-revocation":
+    case "sync-start":
+    case "sync-stop":
+      return true;
     default:
       return false;
   }
@@ -337,7 +532,13 @@ export function isOverlayAction(value: unknown): value is OverlayAction {
 
 /** Whether a close reason is one the overlay page may send. */
 export function isOverlayCloseReason(value: unknown): value is OverlayClosedMessage["reason"] {
-  return value === "escape" || value === "click-away" || value === "action" || value === "blur";
+  return (
+    value === "escape" ||
+    value === "click-away" ||
+    value === "close" ||
+    value === "action" ||
+    value === "blur"
+  );
 }
 
 export const PACK_IPC = {

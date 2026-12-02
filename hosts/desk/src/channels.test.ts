@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import {
   CHROME_IPC,
+  CHROME_OVERLAY_ACTION,
   CHROME_OVERLAY_CLOSED,
   CHROME_PICK,
   CHROME_STATE,
@@ -48,11 +49,13 @@ describe("the chrome bridge", () => {
     expect(chrome).toContain('exposeInMainWorld("suiteShell"');
   });
 
-  it("asks the host for an overlay and listens for the close", () => {
+  it("asks the host for an overlay and listens for the close and live action", () => {
     expect(chrome).toContain('"suite:shell:overlay-open"');
     expect(chrome).toContain('"suite:shell:overlay-close"');
     expect(chrome).toContain(`"${CHROME_OVERLAY_CLOSED}"`);
     expect(chrome).toContain("onOverlayClosed: (listener) =>");
+    expect(chrome).toContain(`"${CHROME_OVERLAY_ACTION}"`);
+    expect(chrome).toContain("onOverlayAction: (listener) =>");
   });
 
   it("gives the chrome bridge no overlay action or descriptor channel", () => {

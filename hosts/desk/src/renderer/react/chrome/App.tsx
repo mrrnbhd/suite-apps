@@ -25,7 +25,13 @@ import type { ChromeActions, ChromeApi } from "./bridge.js";
 import { refusalActionLabel, toCatalogueRows, toPackRows } from "./hostProps.js";
 import { LauncherEmpty } from "./LauncherEmpty.js";
 import { chromeOverlayOpen, overlayReporter } from "./overlay.js";
-import { routeOverlayClose } from "./overlayDispatch.js";
+import { settingsDescriptor } from "./overlayDescriptors.js";
+import {
+  type OverlayActionTargets,
+  resolveOverlayTrigger,
+  routeOverlayAction,
+  routeOverlayClose,
+} from "./overlayDispatch.js";
 import { EMPTY_RELAY, SyncPanel } from "./SyncPanel.js";
 
 /**
@@ -147,6 +153,8 @@ export function ChromeApp({ api }: ChromeAppProps) {
   const [overlayKind, setOverlayKind] = useState<"tab-switch" | "pack-fold" | "new-tab" | null>(
     null,
   );
+  /** Which full surface the overlay is drawing. It is not a bar menu, so it is separate. */
+  const [overlaySurface, setOverlaySurface] = useState<"settings" | "sync" | null>(null);
 
   const received = useRef(false);
   const reportedHeight = useRef(0);
@@ -218,15 +226,14 @@ export function ChromeApp({ api }: ChromeAppProps) {
   /**
    * Every chrome surface that can cover the pack area, as one boolean.
    *
-   * The bar's menus and picker, Settings, the Command Surface and the sync panel all draw
-   * inside this page; a pack view is a native layer above it. The host hides the active view
-   * while any of them is up and restores it only when the last one closes.
+   * The bar's menus, the picker and the Command Surface draw inside this page; a pack view
+   * is a native layer above it. The host hides the active view while one is up and restores
+   * it only when the last one closes. Settings and the sync panel are drawn by the overlay
+   * view above every pack, so they are not in this answer.
    */
   const overlayOpen = chromeOverlayOpen({
     bar: barPopover,
-    settings: settingsOpen && !state.firstRun,
     command: commandOpen && !state.firstRun,
-    sync: syncOpen && !state.firstRun,
   });
 
   const reportOverlay = useMemo(
@@ -281,18 +288,45 @@ export function ChromeApp({ api }: ChromeAppProps) {
     return () => document.removeEventListener("pointerdown", onPointerDown, true);
   }, [syncOpen]);
 
-  const openSettings = useCallback((section?: string, trigger?: HTMLElement) => {
-    // Only the bar's own control hands over an element; every other route leaves the
-    // surface without a focus target rather than guessing at one.
-    settingsTrigger.current = trigger ?? null;
-    setSettingsOpen(true);
-    if (
-      typeof section === "string" &&
-      packSettingsSections.includes(section as PackSettingsSection)
-    ) {
-      setSettingsSection(section as PackSettingsSection);
-    }
-  }, []);
+  const nextSection = useCallback(
+    (section?: string): PackSettingsSection => {
+      return typeof section === "string" &&
+        packSettingsSections.includes(section as PackSettingsSection)
+        ? (section as PackSettingsSection)
+        : settingsSection;
+    },
+    [settingsSection],
+  );
+
+  /**
+   * Open Settings above the packs.
+   *
+   * The overlay is a layer above every pack, so the active view is never hidden for it.
+   * The inline surface is the fallback only when the overlay page failed to load and there
+   * is no pack to cover (a Screen tab or Home); with a pack up, the host says why instead
+   * of drawing a panel behind it.
+   */
+  const openSettings = useCallback(
+    (section?: string, trigger?: HTMLElement) => {
+      // Only the bar's own control hands over an element; every other route leaves the
+      // surface without a focus target rather than guessing at one.
+      settingsTrigger.current = trigger ?? null;
+      const target = nextSection(section);
+      setSettingsSection(target);
+      if (state.overlayAvailable) {
+        setOverlayKind(null);
+        setOverlaySurface("settings");
+        run(api.overlayOpen(settingsDescriptor(state, target)));
+        return;
+      }
+      if (state.surface === "pack") {
+        notify("Settings could not open: the overlay page is unavailable.");
+        return;
+      }
+      setSettingsOpen(true);
+    },
+    [api, nextSection, notify, run, state],
+  );
 
   /**
    * Hand one bar surface to the host's transparent overlay.
@@ -312,62 +346,71 @@ export function ChromeApp({ api }: ChromeAppProps) {
       } else {
         descriptor = { ...base, kind: "new-tab", payload: request.data };
       }
+      setOverlaySurface(null);
       setOverlayKind(request.kind);
       run(api.overlayOpen(descriptor));
     },
     [api, run],
   );
 
+  /** Every overlay action the chrome owns, in one set of handlers. */
+  const overlayTargets = useMemo<OverlayActionTargets>(
+    () => ({
+      activateTab: (tabId) => run(api.activateTab(tabId)),
+      packMenu: (action) => {
+        void api.packMenuAction(action);
+      },
+      openPack: (packId) => run(api.openPack(packId)),
+      openDocument: (packId, documentId) => run(api.openDocument(packId, documentId)),
+      newDocument: (packId) => run(api.newDocument(packId)),
+      openScreen: (screenId) => run(api.openScreen(screenId)),
+      newScreen: composeScreen,
+      openSettings: (section) => openSettings(section),
+      settingsSection: setSettingsSection,
+      settingsTheme: (choice) => run(api.setTheme(choice)),
+      settingsSetHome: (screenId) => run(api.setHomeScreen(screenId)),
+      installPack: (packId, version) => run(api.installCataloguePack(packId, version)),
+      reaskConsent: (packId, capability) => run(api.reaskConsent(packId, capability)),
+      uninstallPack: (packId, version) => run(api.uninstallPack(packId, version)),
+      addPack: () => run(api.installPack()),
+      rotatePublisher: () => run(api.rotatePublisher()),
+      importRevocation: () => run(api.importRevocation()),
+      syncStart: () => runRelay(api.relayStart()),
+      syncStop: () => runRelay(api.relayStop()),
+    }),
+    [api, composeScreen, openSettings, run, runRelay],
+  );
+
+  /** Put the keyboard back on the control that opened the surface. */
+  const focusTrigger = useCallback((triggerName: string) => {
+    const trigger = resolveOverlayTrigger(triggerName, {
+      settings: settingsTrigger.current,
+      sync: null,
+    });
+    if (trigger !== null) trigger.focus();
+    else document.getElementById("host-bar")?.querySelector<HTMLElement>("button")?.focus();
+  }, []);
+
   /**
    * Every overlay close comes back here.
    *
    * Focus goes to the trigger the descriptor named first, then a chosen row runs its
-   * action. Actions that only this page can perform (compose a Screen, open Settings)
-   * are dispatched here; the host handled nothing about the pack's own ids.
+   * action. An in-place change (a Settings section, a theme, a relay control) arrives on
+   * the overlay-action channel instead and leaves the surface open. Both use the same
+   * handlers the inline surfaces call, so the page keeps one policy.
    */
+  const overlayTargetsRef = useRef(overlayTargets);
+  overlayTargetsRef.current = overlayTargets;
   useEffect(() => {
     api.onOverlayClosed((message) => {
       setOverlayKind(null);
-      routeOverlayClose(
-        message,
-        (triggerName) => {
-          const trigger = document.querySelector<HTMLElement>(
-            `[data-overlay-trigger="${triggerName}"]`,
-          );
-          if (trigger !== null) trigger.focus();
-          else document.getElementById("host-bar")?.querySelector<HTMLElement>("button")?.focus();
-        },
-        (action) => {
-          switch (action.type) {
-            case "activate-tab":
-              run(api.activateTab(action.tabId));
-              break;
-            case "pack-menu":
-              void api.packMenuAction(action.action);
-              break;
-            case "open-pack":
-              run(api.openPack(action.packId));
-              break;
-            case "open-document":
-              run(api.openDocument(action.packId, action.documentId));
-              break;
-            case "new-document":
-              run(api.newDocument(action.packId));
-              break;
-            case "open-screen":
-              run(api.openScreen(action.screenId));
-              break;
-            case "new-screen":
-              composeScreen();
-              break;
-            case "open-settings":
-              openSettings(action.section);
-              break;
-          }
-        },
+      setOverlaySurface(null);
+      routeOverlayClose(message, focusTrigger, (action) =>
+        routeOverlayAction(action, overlayTargetsRef.current),
       );
     });
-  }, [api, composeScreen, openSettings, run]);
+    api.onOverlayAction((action) => routeOverlayAction(action, overlayTargetsRef.current));
+  }, [api, focusTrigger]);
 
   const library = useMemo<PackLibraryProps>(
     () => ({
@@ -544,6 +587,35 @@ export function ChromeApp({ api }: ChromeAppProps) {
       root.style.setProperty(name, value);
     }
   }, [state.theme]);
+
+  /*
+   * Keep the full surfaces in step with the state they draw.
+   *
+   * The overlay holds the descriptor it was given; when the relay, the pack rows or the
+   * Screen list changes, the chrome sends the same surface a fresh descriptor. The key
+   * makes a no-op broadcast a no-op redraw, so typing in the library's search keeps its
+   * focus. The section is part of the key because the chrome owns it once chosen.
+   */
+  const libraryKey = useMemo(
+    () =>
+      JSON.stringify({
+        packs: state.packs,
+        catalogue: state.catalogue,
+        catalogueSource: state.catalogueSource,
+        screens: state.screenList,
+      }),
+    [state.packs, state.catalogue, state.catalogueSource, state.screenList],
+  );
+  const latestState = useRef(state);
+  latestState.current = state;
+  const lastSettingsPush = useRef<string | null>(null);
+  const settingsPushKey = `${settingsSection}:${libraryKey}`;
+  useEffect(() => {
+    if (overlaySurface !== "settings") return;
+    if (lastSettingsPush.current === settingsPushKey) return;
+    lastSettingsPush.current = settingsPushKey;
+    run(api.overlayOpen(settingsDescriptor(latestState.current, settingsSection)));
+  }, [api, overlaySurface, run, settingsPushKey, settingsSection]);
 
   const active = state.tabs.find((tab) => tab.id === state.activeTabId);
   useEffect(() => {

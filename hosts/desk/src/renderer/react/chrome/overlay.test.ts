@@ -1,14 +1,16 @@
 import { describe, expect, it, vi } from "vitest";
 import { type ChromeOverlaySources, chromeOverlayOpen, overlayReporter } from "./overlay.js";
 
+/**
+ * Settings and the sync panel are drawn by the transparent overlay view, so only the
+ * bar's own surfaces and the Command Surface still hide the active pack.
+ */
 const closed: ChromeOverlaySources = {
   bar: false,
-  settings: false,
   command: false,
-  sync: false,
 };
 
-const surfaces = ["bar", "settings", "command", "sync"] as const;
+const surfaces = ["bar", "command"] as const;
 
 describe("the chrome overlays as one signal", () => {
   it.each(surfaces)("counts the %s surface as covering the pack area", (surface) => {
@@ -17,7 +19,7 @@ describe("the chrome overlays as one signal", () => {
 
   it("is closed only when every surface is closed", () => {
     expect(chromeOverlayOpen(closed)).toBe(false);
-    expect(chromeOverlayOpen({ bar: true, settings: true, command: true, sync: true })).toBe(true);
+    expect(chromeOverlayOpen({ bar: true, command: true })).toBe(true);
   });
 
   it("tells the host once on the first open and once on the last close", () => {
@@ -29,20 +31,16 @@ describe("the chrome overlays as one signal", () => {
       send(chromeOverlayOpen(sources));
     };
 
-    update({ settings: true });
+    update({ command: true });
     expect(report.mock.calls).toEqual([[true]]);
 
     // A second surface opening is not a second message, and closing the first must not
     // send `false` while the second is still covering the pack.
-    update({ command: true });
-    update({ settings: false });
-    expect(report.mock.calls).toEqual([[true]]);
-
-    update({ sync: true });
+    update({ bar: true });
     update({ command: false });
     expect(report.mock.calls).toEqual([[true]]);
 
-    update({ sync: false });
+    update({ bar: false });
     expect(report.mock.calls).toEqual([[true], [false]]);
 
     update({ bar: true });

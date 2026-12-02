@@ -1,16 +1,22 @@
 import {
+  type ChromeTheme,
   type NewTabDocument,
   type NewTabPack,
   NewTabPicker,
   type NewTabScreen,
+  type PackLibraryProps,
+  PackSettings,
+  type PackSettingsSection,
+  type ThemeChoice,
 } from "@suite/ui/chrome";
-import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { type ReactNode, type RefObject, useCallback, useEffect, useRef, useState } from "react";
 import type {
   OverlayAction,
   OverlayClosedMessage,
   OverlayDescriptor,
   OverlayFoldGroup,
   OverlayFoldRow,
+  OverlaySettingsPayload,
   OverlayTabRow,
   PickerData,
 } from "../../../shared.js";
@@ -39,15 +45,26 @@ function clampLeft(anchorX: number, anchorWidth: number): number {
   return Math.max(8, Math.min(right, window.innerWidth - MENU_WIDTH - 8));
 }
 
+/** Everything a Tab press can land on inside a surface, including the library search. */
+const FOCUSABLE =
+  'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])';
+
 /**
  * Keep Tab inside the surface.
  *
- * Three rows need no third-party trap, and the check is the same on every host: focus
- * wraps at both ends and never reaches the pack underneath.
+ * The bar menus have three rows and Settings has a search box, so one selector covers
+ * both: focus wraps at each end and never reaches the pack underneath.
  */
+function focusables(panel: HTMLElement | null): HTMLElement[] {
+  if (panel === null) return [];
+  return [...panel.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
+    (item) => item.closest("[hidden]") === null,
+  );
+}
+
 function trapTab(event: globalThis.KeyboardEvent, panel: HTMLElement | null): void {
   if (event.key !== "Tab" || panel === null) return;
-  const items = [...panel.querySelectorAll<HTMLElement>("button:not([disabled])")];
+  const items = focusables(panel);
   if (items.length === 0) return;
   const first = items[0];
   const last = items[items.length - 1];
@@ -63,7 +80,7 @@ function trapTab(event: globalThis.KeyboardEvent, panel: HTMLElement | null): vo
 
 function moveFocus(panel: HTMLElement | null, step: number): void {
   if (panel === null) return;
-  const items = [...panel.querySelectorAll<HTMLElement>("button:not([disabled])")];
+  const items = focusables(panel);
   if (items.length === 0) return;
   const current = items.indexOf(document.activeElement as HTMLElement);
   const next = items[(current + step + items.length) % items.length];
@@ -87,6 +104,11 @@ export function OverlayApp({ api }: OverlayAppProps): ReactNode {
   if (descriptor.kind === "new-tab") {
     return <PickerSurface key={descriptor.trigger} descriptor={descriptor} api={api} />;
   }
+  if (descriptor.kind === "settings") {
+    return <SettingsSurface key={descriptor.trigger} descriptor={descriptor} api={api} />;
+  }
+  // The sync panel arrives in its own commit; the setting never opens it here.
+  if (descriptor.kind === "sync") return null;
 
   return (
     <MenuSurface
@@ -95,6 +117,27 @@ export function OverlayApp({ api }: OverlayAppProps): ReactNode {
       api={api}
     />
   );
+}
+
+/**
+ * Escape and Tab for a full surface.
+ *
+ * The bar menus also close on a press outside their row; Settings draws its own backdrop
+ * and the sync panel adds a scrim, so both can use this one dismissal rule.
+ */
+function useSurfaceKeys(panel: RefObject<HTMLElement | null>, onEscape: () => void): void {
+  useEffect(() => {
+    const onKeyDown = (event: globalThis.KeyboardEvent): void => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        onEscape();
+        return;
+      }
+      trapTab(event, panel.current);
+    };
+    document.addEventListener("keydown", onKeyDown, true);
+    return () => document.removeEventListener("keydown", onKeyDown, true);
+  }, [onEscape, panel]);
 }
 
 function PickerSurface({
@@ -127,6 +170,99 @@ function PickerSurface({
         choose({ type: "open-settings", ...(section === undefined ? {} : { section }) })
       }
     />
+  );
+}
+
+/**
+ * The Settings surface over the pack.
+ *
+ * The shared `PackSettings` draws from the descriptor's display rows; section, theme and
+ * library choices go back through `api.action`, and the chrome applies them with the
+ * handlers the inline surface already used. The page keeps only what a person toggled in
+ * this visit, so a fresh descriptor can replace the rows without losing the search word.
+ */
+function SettingsSurface({
+  descriptor,
+  api,
+}: {
+  readonly descriptor: Extract<OverlayDescriptor, { kind: "settings" }>;
+  readonly api: OverlayApi;
+}): ReactNode {
+  const payload: OverlaySettingsPayload = descriptor.payload;
+  const panel = useRef<HTMLDivElement | null>(null);
+  const [section, setSection] = useState<PackSettingsSection>(payload.section);
+  const [theme, setTheme] = useState<ChromeTheme>(payload.theme);
+  const [query, setQuery] = useState("");
+
+  useEffect(() => setSection(payload.section), [payload.section]);
+  useEffect(() => setTheme(payload.theme), [payload.theme]);
+
+  const close = useCallback(
+    (reason: OverlayClosedMessage["reason"]) => {
+      void api.closed(reason);
+    },
+    [api],
+  );
+  useSurfaceKeys(panel, () => close("escape"));
+
+  const chooseSection = (next: PackSettingsSection): void => {
+    setSection(next);
+    void api.action({ type: "settings-section", section: next });
+  };
+
+  const chooseTheme = (choice: ThemeChoice): void => {
+    setTheme((current) => ({
+      ...current,
+      preset: choice.preset,
+      source: choice.mode,
+      density: choice.density,
+    }));
+    void api.action({ type: "settings-theme", choice });
+  };
+
+  const library: PackLibraryProps = {
+    packs: payload.library.packs,
+    catalogue: payload.library.catalogue,
+    cataloguePresent: payload.library.cataloguePresent,
+    catalogueSource: payload.library.catalogueSource,
+    query,
+    onQuery: setQuery,
+    onOpenPack: (id) => void api.action({ type: "open-pack", packId: id }),
+    onInstallPack: (id, version) => api.action({ type: "settings-install", packId: id, version }),
+    onReaskConsent: (packId, capability) =>
+      void api.action({ type: "settings-reask-consent", packId, capability }),
+    onUninstallPack: (id, version) =>
+      void api.action({ type: "settings-uninstall", packId: id, version }),
+    onAddPack: () => api.action({ type: "settings-add-pack" }),
+    onRotateKey: () => api.action({ type: "settings-rotate-publisher" }),
+    onAddRevocation: () => api.action({ type: "settings-import-revocation" }),
+  };
+
+  return (
+    <div
+      ref={panel}
+      onPointerDown={(event) => {
+        // A press anywhere outside the dialog closes it, including the band above the
+        // backdrop. A press on the backdrop itself is the shared surface's own close.
+        if (!(event.target instanceof Element)) return;
+        if (event.target.closest("#settings-surface") !== null) return;
+        close("click-away");
+      }}
+    >
+      <PackSettings
+        open
+        section={section}
+        theme={theme}
+        themeChoices={payload.themeChoices}
+        screens={payload.screens}
+        library={library}
+        onSection={chooseSection}
+        onClose={() => close("close")}
+        onSetTheme={chooseTheme}
+        onOpenScreen={(screenId) => void api.action({ type: "settings-open-screen", screenId })}
+        onSetHomeScreen={(screenId) => void api.action({ type: "settings-set-home", screenId })}
+      />
+    </div>
   );
 }
 
