@@ -291,6 +291,9 @@ async function buildAndInstall(device, skipBuild = false) {
   }
 
   if (!skipBuild) {
+    // The workspace libraries are source in some checkouts and stale dist in others; build
+    // them before the app so a clean tree does not depend on a half-tracked `dist`.
+    await command("pnpm", ["-w", "run", "build:libs"]);
     await command("pnpm", ["--filter", "@suite/go-app", "build"]);
     await command("pnpm", ["exec", "cap", "sync", "android"], { cwd: APP_DIR });
     await commandTee("./gradlew", ["assembleStableDebug", ...versionArgs(), "-q"], {

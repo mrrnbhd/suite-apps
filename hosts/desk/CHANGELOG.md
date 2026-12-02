@@ -3,6 +3,33 @@
 Written for people, not commits. This app is a spike; its version is its own until it becomes the
 shipped host.
 
+## [0.6.0] - 2026-12-01
+
+### Release
+
+- **The chrome is one React renderer.** `shell.js` is gone. Every superapp surface is React, and the
+  shared surfaces live in `@suite/ui/chrome` — the same components Suite Go mounts. Desk keeps only
+  its platform wiring: the shell state, catalogue reducer, relay panel, theme application and
+  keyboard handling.
+- **No behaviour change intended.** Classes, ids, copy, roles and keyboard paths are unchanged, and
+  the proof spec passes. The only intentional deltas are two accessibility fixes axe found.
+- **Parity with Go.** The pack library, Settings, Screens editor, command surface, host bar and
+  notices are one implementation for both superapps.
+
+### Changed
+
+- **Screens, library, Settings and the command surface moved to the shared package.** Desk maps its
+  own state into their props; the package knows no Desk path, store or pack id.
+- **`shell.css` still paints the page**, because the package ships no host stylesheet.
+
+### Fixed
+
+- **Two axe defects the new stories exposed.** The Command Surface drew `role="listbox"` around empty
+  states; the role is now present only with options. Home-role buttons and the host mark had
+  accessible names that did not contain their visible text.
+
+Suite Go ships 0.5.0 in the same release.
+
 ## [0.5.0] - 2026-11-27
 
 ### Release
