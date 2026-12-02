@@ -1,4 +1,5 @@
 import type { CommandOutcome } from "@suite/contracts";
+import type { CommandInvokeResult } from "@suite/ui/chrome";
 import type { CommandListing, ScopeView, SearchView } from "./commandBroker.js";
 import { commandClearsQuery, commandInvocationArgs, isOverlayCommand } from "./shared.js";
 
@@ -20,12 +21,6 @@ export interface CommandProxyOperations {
   openItem(packId: string, scopeId: string, itemId: string): Promise<CommandOutcome>;
   openLink(link: string): Promise<void>;
   clearRecents(): CommandListing;
-}
-
-/** What one overlay invocation answers: the outcome and whether to clear the line. */
-export interface CommandProxyInvokeResult {
-  readonly outcome: CommandOutcome;
-  readonly clearQuery: boolean;
 }
 
 /**
@@ -53,7 +48,7 @@ export function routeOverlayCommand(request: unknown, operations: CommandProxyOp
           commandInvocationArgs(request.commandId, request.text),
         )
         .then(
-          (outcome): CommandProxyInvokeResult => ({
+          (outcome): CommandInvokeResult => ({
             outcome,
             clearQuery: commandClearsQuery(request.commandId, outcome),
           }),
