@@ -55,12 +55,12 @@ For the product story and the influences behind it, read
 
 ## What exists
 
-| Path                | What it is                                                                                                                                                                  |
-| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `packages/protocol` | `@suite/sync`: ids, roles, signed membership and role records, invites, sealed frames, relay messages, relay codes and QR. The root is pure and defines no document format. |
-| `packages/host`     | `@suite/host`: the relay — frame admission, the numbered frame log, the file store, the WebSocket server and the loopback console.                                          |
-| `src`               | `suite-sync`: the CLI over `@suite/host` (`serve`, `status`, `--version`) and the host-supervised `child` entry.                                                            |
-| `app`               | `@suite/sync-app`: the Electron app the last `run.suite.sync` build packaged. It is not published any more; its tray and window are retired.                                |
+| Path                                    | What it is                                                                                                                                                                  |
+| --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `packages/protocol`                     | `@suite/sync`: ids, roles, signed membership and role records, invites, sealed frames, relay messages, relay codes and QR. The root is pure and defines no document format. |
+| `packages/host`                         | `@suite/host`: the relay — frame admission, the numbered frame log, the file store, the WebSocket server and the loopback console.                                          |
+| `src`                                   | `suite-sync`: the CLI over `@suite/host` (`serve`, `status`, `--version`) and the host-supervised `child` entry.                                                            |
+| `app`                                   | `@suite/sync-app`: the Electron app the last `run.suite.sync` build packaged. It is not published any more; its tray and window are retired.                                |
 | [docs/host/sync](../../docs/host/sync/) | Protocol, threat model, and the decisions behind them.                                                                                                                      |
 
 ## Commands
