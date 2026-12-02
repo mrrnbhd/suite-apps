@@ -26,9 +26,9 @@ the preset and brightness — Suite Desk's **View** menu on desktop, Suite Go's 
 and paints the resolved role variables onto the document. The Fumadocs `--color-fd-*` names point at
 those roles, and Shiki follows `data-theme-mode` instead of a fixed code theme.
 
-The window icon, `electron-builder` icon, Flatpak icons and Start's Help card all use the same headset
-on the ink tile. Start's card mark inverts with the tile in a light theme; the packaged icon is the
-same artwork.
+The window icon, `electron-builder` icon, Flatpak icons and the Desk catalogue card all use the same
+headset on the ink tile. The card mark inverts with the tile in a light theme; the packaged icon is
+the same artwork.
 
 ## Commands
 
@@ -51,7 +51,7 @@ build live in [packs/help](../../packs/help).
 Help is Flatpak-only, like every desktop app in the suite. `packaging/flatpak/run.suite.help.yml`
 packages the unpacked `electron-builder --dir` output, and `node scripts/flatpak.mjs --app help`
 builds and publishes it to the local OSTree repository. Flatpak installs, updates and removes the
-deployment, and Start lists it like the other apps.
+deployment, and Suite Desk lists it like the other packs.
 
 The production renderer is served from `suite-help://app/` with SPA fallback to `index.html`. There
 is no loopback HTTP server and no `next start`.

@@ -358,7 +358,7 @@ function main(argv) {
 
 Checks every app whose package.json declares "suite": { "pack": true }.
 The convention is docs/spec/repo-structure.md R2.2; the authoring reference
-is docs/reference/pack-authoring.md.
+is docs/build-a-pack/authoring.md.
 `);
     return 0;
   }

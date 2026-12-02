@@ -6,7 +6,7 @@ audience: developer
 
 The rules that shape this repository. Each is current; the code follows it. Cross-boundary host, pack,
 relay and catalogue behavior is owned by the [superapp specification](../spec/superapp.md); this page
-owns the rationale, and [Status](status.md) owns what exists.
+states the rationale, and [Status](../operate/status.md) records what exists.
 
 ## Workspace
 
@@ -26,15 +26,12 @@ owns the rationale, and [Status](status.md) owns what exists.
   `docs/modules/` and tours in `docs/tours/`. It is Vite + React Router + Fumadocs headless in an
   Electron shell, served from `suite-help://app/`; Flatpak owns updates. `docs/` and each app's
   `docs/` remain the source of truth.
-- The reader is not organized by Diátaxis. Browser, Modules and Tours are the structure over one code
-  index; reference facts are generated, and module MDX plus tours are the prose layer. Prose is
-  authored only after a person reviews it and adds `reviewed: human` to the module or tour
-  frontmatter; until then it is generated, whoever wrote it. The old
-  tutorials, how-to, reference and explanation pages remain a notes archive; new content goes to
-  `docs/modules/` or `docs/tours/`.
-- The one planning page in the reference archive is [Ideas](ideas.md). It owns no fact: every row
-  links to the owning page or decision, and no other new reference or Diátaxis page is added without
-  an owner decision.
+- The product map has six sections: Start, Design, Build a pack, Host, Operate and Reference.
+  Browser, Modules and Tours are the code explorer over one index; module MDX plus tours are its
+  prose layer. Prose is authored only after a person reviews it and adds `reviewed: human` to the
+  module or tour frontmatter; until then it is generated, whoever wrote it.
+- [Ideas](../operate/ideas.md) is the one planning page. It states no fact: every row links to the
+  page or decision that does, and a new page needs an owner decision.
 - A tour is one concept with two authoring forms: `docs/tours/*.mdx` for a linear prose path and
   `docs/tours/*.tour.mjs` for a composed path that crosses modules, files, symbols, tours or docs.
   The MDX preamble is the intro; `## interlude: <title>` is a chapter; `### overlay: <title>` adds a
@@ -89,7 +86,7 @@ Recorded 2026-11-25.
 
 ## Layout
 
-- The tree has four roots. `hosts/<host>` is a host (`desk`, `go`), `packs/<app>` is a pack
+- The repository has four roots. `hosts/<host>` is a host (`desk`, `go`), `packs/<app>` is a pack
   workspace package (`@suite/<app>-pack`) whose `pack/` holds the source, `legacy/<app>` is a frozen
   app and its Electron shell, and `services/relay` is the relay. Shared packages live at the root
   `packages/`, cross-app pages in `docs/`, and the Flatpak manifests in `packaging/`.
@@ -101,9 +98,9 @@ Recorded 2026-11-25.
   recording, re-ask and legacy migration run once behind injected storage, clock, log and copy
   ports. Each host keeps its file or key, its warning prefix and the sentences a person reads.
 - The top bar is a host–app contract: the host keeps `mark` and `controls`, and the active app takes
-  over the middle. [Menu bar](menu-bar.md) names the seven zones.
+  over the middle. [Menu bar](../design/menu-bar.md) names the seven zones.
 
-### The tree moved to hosts/, packs/, legacy/ and services/ (#408, #429)
+### The repository moved to hosts/, packs/, legacy/ and services/ (#408, #429)
 
 Recorded 2026-11-25.
 
@@ -146,7 +143,7 @@ Recorded 2026-11-25.
   earns a place.
 - **The shipping bar is proven by an app, not by a window.** [Shipping packs](#shipping-packs) is the
   bar, and Budget is the first witness.
-- The host is not the same-process container that [Architecture](../explanation/architecture.md)
+- The host is not the same-process container that [Architecture](../host/architecture.md)
   rejects: each pack gets its own `WebContentsView`, custom-protocol origin and session partition.
   One renderer that mounts every domain is still rejected, because it loses per-app isolation,
   crash boundaries and accessibility boundaries.
@@ -193,7 +190,7 @@ Recorded 2026-11-25.
   the alternative if a future surface needs to manage deployments, and it would be a second package
   manager until it earns its keep.
 - No service owns sync membership or keys. One service owning them would collapse the sandbox
-  isolation; [sync is a capability](../../services/relay/docs/reference/sync-capability.md) that moves
+  isolation; [sync is a capability](../host/sync/capability.md) that moves
   sealed frames and readable membership.
 - `@suite/sync-desktop` is shared mechanics, not shared trust. The group, relay pin, cursor, pending
   join, frame queue and reconnect live once for Canvas and Planner; each app injects its own data
@@ -254,7 +251,7 @@ Recorded 2026-11-25.
   pack's own data; a pack key must not sign relay frames, relay role records or membership
   changes. The host's derivation and signing guard are in
   [hosts/desk/src/packIdentityKey.ts](../../hosts/desk/src/packIdentityKey.ts) and
-  [its decisions](../../hosts/desk/docs/reference/decisions.md#pack-identity-and-keys). Both hosts
+  [its decisions](../host/decisions.md#pack-identity-and-keys). Both hosts
   derive the key over the same tuple and label, but each keeps its own device key and there is no
   portable or recoverable identity yet (S2.8), so a pack sees a different public key per device;
   that portability is the remaining gap.
@@ -341,12 +338,12 @@ in a window and by a release-archive install
   5. Update the `docs-check.mjs` ignores.
   6. Update the `pnpm-workspace.yaml` globs.
   7. Update the Flatpak manifests in `packaging/flatpak/`.
-  8. Update [Status](status.md).
+  8. Update [Status](../operate/status.md).
 - **The order is Budget → Help → Planner → Canvas.** Budget is the first witness and already ships as
   a pack; Help has the smallest shell; Planner follows the pack work that moved its renderer and core;
   Canvas is last because its shell, e2e and private packages are the largest surface.
 - **A shell is retired, not erased from history.** `legacy/canvas` keeps Canvas's pre-import history;
-  the retirement removes a build lane and a stale tree, not the record of what shipped.
+  the retirement removes a build path and a stale folder, not the record of what shipped.
 
 ## Identity and authentication
 
@@ -426,7 +423,7 @@ tests (last Screen, Home replacement, rename, duplicate, persistence) are in
 CLI and renderer tests for Start's removed surfaces were deleted with those surfaces.
 
 A person's Start data directory (`~/.config/suite/start`: `installs.json`, `screens/`,
-`screens.json`, `dashboard.json` and `hub.json`) is orphaned. Nothing in the tree reads or writes it
+`screens.json`, `dashboard.json` and `hub.json`) is orphaned. Nothing in the repository reads or writes it
 after this change, and this issue explicitly rules out a migration tool. The directory is left in
 place, untouched; a person may delete it. Documents the frozen apps wrote under
 `~/Documents/Suite` are app-owned and are not part of Start's directory, so they are unaffected.
@@ -513,7 +510,7 @@ The tray is a desktop surface. On mobile the host the person is using owns the p
 same composite quick capture and home-screen widget Go already has (#186, #227); there is no tray on
 Android. A persistent notification that carries sync state and offers capture is an **idea, not a
 requirement**: Android can pin one, and iOS cannot pin one the same way, so the two hosts would differ
-deliberately. It stays in [Ideas](ideas.md), not in this contract.
+deliberately. It stays in [Ideas](../operate/ideas.md), not in this contract.
 
 ## Packaging
 
@@ -573,7 +570,7 @@ deliberately. It stays in [Ideas](ideas.md), not in this contract.
   [The relay becomes a supervised child of the host](#the-relay-becomes-a-supervised-child-of-the-host)
   records the shape.
 - A version lives in one place and the rolling release carries it; per-app tags are retired.
-  [Version ownership](../how-to/package-and-release.md#version-ownership) states which file owns it.
+  [Version ownership](../operate/release.md#version-ownership) states which file owns it.
 - The Flatpak store key signs the OSTree summary. Flatpak verifies the summary and every object's
   content hash on install and update. The relay's update key signed the retired tarball's
   `SHA256SUMS`; no shipped artifact carries it any more.
@@ -581,7 +578,7 @@ deliberately. It stays in [Ideas](ideas.md), not in this contract.
   `SUITE_KEYS_DIR` points. A public half is pinned in the source that verifies it, and
   `pnpm keys status` proves the two agree. No secret is stored in a generated directory such as
   `.dev/`: a cleanup deletes it, and the pin is left with no key able to satisfy it.
-  [Manage signing keys](../how-to/keys.md) owns the procedure.
+  [Manage signing keys](../operate/keys.md) records the procedure.
 - Linux is the published desktop platform. macOS and Windows have no signing identity.
 - Android ships as a release-signed APK attached to the rolling release, on the stable or a
   pre-release channel; there is no store channel yet. The keystore lives outside the repository and

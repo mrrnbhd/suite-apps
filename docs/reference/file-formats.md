@@ -15,7 +15,7 @@ them.
 | Planner | `~/Documents/Suite/Planner` | `.planner` |
 | Budget | `~/Documents/Suite/Budget` | `.budget` |
 
-Each app has its own library override; see [Environment](environment.md).
+Each app has its own library override; see [Environment](../operate/environment.md).
 
 ## Host documents
 
@@ -111,14 +111,14 @@ replacement for Canvas, Planner or Budget's migration code.
 ## `.canvas`
 
 Canvas writes a JSON envelope whose `kind` is `suite.canvas` and whose `version` is 3 (a `.suite`
-file was v1 and v2; the reader still accepts it). The envelope carries:
+file was v1 and v2; the app still accepts it). The envelope carries:
 
 - the Loro snapshot as base64;
 - a manifest with counts of boards, cards, types and tags;
 - attachments, each as base64 with MIME type, name and dimensions, so an image travels inside the
   file rather than beside it.
 
-The document is opaque to the reader; only `@suite/graph` may interpret it. Canvas also exports
+The document is opaque to the app; only `@suite/graph` may interpret it. Canvas also exports
 readable JSON and Markdown, and can write an exact backup that restores byte-for-byte.
 
 ## `.planner`
@@ -174,7 +174,7 @@ app:
   so opening with an older build never writes an older schema over newer data.
 
 Planner enforces this in `decodeWorkspaceFile` and again in `WorkspaceDocument.fromSnapshot`, because
-a file can arrive through the store or straight from the hub. Budget checks both numbers on import
+a file can arrive through the store, the host catalogue or a file picker. Budget checks both numbers on import
 and refuses a newer file rather than treating it as damaged. Canvas has checked its envelope and
 schema versions since the legacy `suite.workspace` kind and migrates that kind on import.
 
@@ -194,6 +194,4 @@ elsewhere. The sync relay stores sealed frames and binds to loopback by default;
 serves `wss://` with a self-signed certificate the app pins, so the header and the signed records
 beside the frames are visible to the relay but not to a passive network attacker.
 
-Details per app: [Canvas desktop](../../legacy/canvas/docs/reference/desktop.md),
-[Planner data model](../../legacy/planner/docs/reference/data-model.md), and the
-[Budget README](../../legacy/budget/README.md).
+The Canvas, Planner and Budget module notes describe each app's records and write path.

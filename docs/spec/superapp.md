@@ -9,7 +9,7 @@ Version 0.1 · Draft · [Orientation](README.md) · [Manifest schema](manifest.s
 
 `MUST`, `MUST NOT`, `SHOULD`, `SHOULD NOT` and `MAY` follow RFC 2119. Each clause has a stable ID.
 A clause is a target; the ledger says whether the tree implements it. The spec is normative for
-cross-boundary behavior; `docs/reference/status.md` and the ledger are the evidence of what exists;
+cross-boundary behavior; `docs/operate/status.md` and the ledger are the evidence of what exists;
 `docs/reference/decisions.md` owns the rationale. Engineering standards and governance are separate
 documents.
 
@@ -419,8 +419,8 @@ installed for rollback. A host MUST NOT accept a remote kill switch or an unsign
 **S12.7** Install MUST compare the verified manifest and hash with the catalogue entry that was
 displayed. A mismatch is a refusal, not a warning.
 
-**S12.8** Host updates and distribution channels are outside this contract; `docs/explanation/channels.md`
-and `docs/reference/packaging-channels.md` own them. A pack carries a signed version, never a channel.
+**S12.8** Host updates and distribution channels are outside this contract; `docs/operate/channels.md`
+and `docs/operate/channels.md` own them. A pack carries a signed version, never a channel.
 A pack's `ring` (S3.11) is the pack's own stability, not a channel: `slop`, `nightly`, `preview` and
 `stable` describe what a host build has survived, and the host decides which channels it moves through
 and which rings it offers. A pack never learns a channel name, and a channel name is never a pack value.
@@ -507,7 +507,7 @@ copy, quarantine, restore. A backup is not a substitute for export; the UI MUST 
 **S15.1** Accessibility: host chrome and pack surfaces target WCAG 2.2 AA. Every action has an
 accessible name, a focus order and a keyboard path; contrast, target size, zoom/reflow and reduced
 motion apply. The host MUST expose pack content through host semantics, and a pack gate SHOULD run an
-axe check. `docs/reference/accessibility/wcag-22-map.md` owns the evidence.
+axe check. `docs/design/accessibility/wcag-22-map.md` owns the evidence.
 
 **S15.2** Internationalization: user-visible strings carry a BCP-47 locale; the manifest declares
 `defaultLocale` and `locales`; the host negotiates and falls back to the default. RTL and text

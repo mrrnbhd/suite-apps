@@ -40,7 +40,7 @@ agents. Do not keep a second copy under `.opencode/` or `.commandcode/`.
   the body. Put executable helpers in `scripts/` and tell the agent to run them, not read them.
 - State the command, the refusal, and the reporting rule. Prefer "run X, expect Y, stop on Z" over
   prose about why.
-- Link the owning page instead of restating a fact. `docs/reference/commands.md` owns commands;
+- Link the owning page instead of restating a fact. `docs/operate/commands.md` owns commands;
   `docs/reference/decisions.md` owns rules; each app's `AGENTS.md` owns its local gate.
 - Use `disable-model-invocation: true` for side-effecting workflows (publish, release, fix). Use
   `user-invocable: false` for background knowledge that is not a command.

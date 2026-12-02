@@ -71,7 +71,7 @@ describe("affected selection", () => {
   });
 
   it("sends a docs-only change to no app row", () => {
-    const result = affected(["docs/reference/status.md", "hosts/desk/docs/reference/foo.md"]);
+    const result = affected(["docs/operate/status.md", "hosts/desk/docs/reference/foo.md"]);
     assert.deepEqual(repos(result), []);
     assert.equal(result.docsOnly, true);
     assert.equal(result.spec, false);
@@ -100,7 +100,7 @@ describe("affected selection", () => {
   it("flags a workflow change for the actionlint step", () => {
     assert.equal(affected([".github/workflows/ci.yml"]).workflows, true);
     assert.equal(affected(["hosts/desk/src/main.ts"]).workflows, false);
-    assert.equal(affected(["docs/reference/status.md"]).workflows, false);
+    assert.equal(affected(["docs/operate/status.md"]).workflows, false);
   });
 
   it("runs nothing for a private package with no workspace dependent", () => {
@@ -127,7 +127,7 @@ describe("affected selection", () => {
     assert.equal(isDocPath("legacy/help/src/index.ts"), false);
     assert.equal(isSpecPath("docs/spec/fixtures.json"), true);
     assert.equal(isSpecPath("scripts/spec.test.mjs"), true);
-    assert.equal(isSpecPath("docs/reference/status.md"), false);
+    assert.equal(isSpecPath("docs/operate/status.md"), false);
   });
 });
 

@@ -29,7 +29,7 @@ and docs index, where the release list is available.
 ## Documentation renderer
 
 The renderer is a second reader over the repository's `docs/`, not a second source. It keeps the
-paths (`reference/status.md` becomes `docs/reference/status.html`, a `README.md` becomes its folder's
+paths (`operate/status.md` becomes `docs/operate/status.html`, a `README.md` becomes its folder's
 `index.html`) and copies the non-page files a page links to. `docs/README.md` is `docs/index.html`.
 
 Every relative link is resolved:

@@ -8,8 +8,8 @@ web
 
 Suite's shared renderer is a web application. Suite Desk hosts it in Electron and
 Suite Go hosts it in a Capacitor Android WebView; the host chrome and the platform
-affordances differ, but the component system, token layers and pack surfaces are one
-renderer. The host surface briefs are in `docs/host/desk/surface.md` and
+affordances differ, but the component system, token layers and pack screens are one
+renderer. The host briefs are in `docs/host/desk/surface.md` and
 `docs/host/go/surface.md`.
 
 ## Users
@@ -70,9 +70,8 @@ Constraints that future work must preserve:
 - The host never parses an app document; the container never learns a domain name.
 - A pack receives only its own scoped files and documents.
 - Local-first is partial where the code is partial: sync is per app, documents are not
-  encrypted at rest, and identity is per install. [Local-first](docs/explanation/local-first.md)
-  owns the scorecard until the page moves into `docs/start/`; a feature that needs a service
-  must say so.
+  encrypted at rest, and identity is per install. [Local-first](docs/start/local-first.md)
+  records the scorecard; a feature that needs a service must say so.
 - Money in Budget is integer minor units. Budget has no network client.
 
 ## Brand Commitments
@@ -87,7 +86,7 @@ Constraints that future work must preserve:
 ## Evidence on Hand
 
 - The code, tests and gates in this repository.
-- `docs/reference/status.md` for what is built and what is partial.
+- `docs/operate/status.md` for what is built and what is partial.
 - `ACCESSIBILITY.md` and `docs/design/accessibility/` for the target and evidence.
 - Signed release artifacts and their checksums, not fabricated customer claims.
 - No testimonials, customer logos, benchmarks or press quotes are available. Future
@@ -108,9 +107,9 @@ Constraints that future work must preserve:
 
 ## Accessibility & Inclusion
 
-The target is WCAG 2.2 AA for the host and pack surfaces. The colour system computes
+The target is WCAG 2.2 AA for the host and pack apps. The colour system computes
 contrast per preset and mode, controls meet the 44px/40px touch floors under the tablet
 legibility axis, and every story is an axe test. The current state is partial; the root
-[`ACCESSIBILITY.md`](ACCESSIBILITY.md) owns the statement and
-[the accessibility pages](docs/reference/accessibility/wcag-22-map.md) own the evidence
-and manual tests. They move into `docs/design/accessibility/` with the docs reset.
+[`ACCESSIBILITY.md`](ACCESSIBILITY.md) states the target and
+[the accessibility pages](docs/design/accessibility/wcag-22-map.md) hold the evidence
+and manual tests.

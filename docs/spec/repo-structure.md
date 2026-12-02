@@ -26,8 +26,9 @@ retired in [#314](https://github.com/mrrnbhd/suite-apps/issues/314); its catalog
 here, and a frozen Flatpak keeps its documented `flatpak install` line. Go is the mobile host. The
 relay is `services/relay`, with its app and server packages beside it.
 
-**R1.4** Flatpak manifests live in `packaging/flatpak/`. The spec lives in `docs/spec/`. An app's
-own docs stay beside its code: `hosts/<host>/docs/`, `legacy/<app>/docs/` or `services/relay/docs/`.
+**R1.4** Flatpak manifests live in `packaging/flatpak/`. The spec lives in `docs/spec/`. Cross-app
+docs live in `docs/` in six sections. A frozen app keeps its code and changelog; its developer docs
+do not stay beside it.
 
 ## 2. Packs
 
@@ -41,7 +42,7 @@ declares `"suite": { "pack": true }`, owns the pack's build toolchain, and its `
 holds the source. `pack/` MUST contain `manifest.json` (the source manifest, whose `version` equals
 the app version), `src/` with the pack entry and its prelude, one `vite.config.ts` build config, at
 least one `*.test.*` run by the package's `test` script, and a `README.md` that links
-[the pack authoring reference](../reference/pack-authoring.md). The source-only rules apply to
+[the pack authoring reference](../build-a-pack/authoring.md). The source-only rules apply to
 `pack/`: no `node_modules/`, `dist/` or other generated directory may live under it, and the build
 writes its artifact to a generated output directory outside it. The package's installed tree is
 `packs/<app>/node_modules/`, which pnpm creates and git ignores. Extra files are permitted.

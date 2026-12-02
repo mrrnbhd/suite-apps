@@ -4,19 +4,27 @@ audience: user
 
 # Get started
 
-Suite is a local-first superapp: a host that runs signed packs, and a set of packs for
-boards, plans, budgets and the handbook. Your documents are files you own.
+Suite is a local-first superapp. A host runs signed packs, and every document a pack opens is
+a file you own. There is no account, no telemetry and no server this project operates.
 
-This section will own the first-run path. Until the pages move here, the current owners
-are linked below.
+## Install and open
 
-| Step | Current page |
-| --- | --- |
-| Install, update or remove Suite | [Install, update and remove](../how-to/install-update-and-remove.md) |
-| Open a first document | [First workspace](../tutorials/02-first-workspace.md) |
-| Sync two devices | [Sync two devices](../tutorials/03-sync-two-devices.md) |
-| Back up and restore | [Back up and restore](../how-to/back-up-and-restore.md) |
-| What local-first means here | [Local-first](../explanation/local-first.md) |
+1. Install Suite Desk on Linux or Suite Go on Android. The current commands are in
+   [Install, update and remove](install.md).
+2. Open a first document. [First document](first-document.md) walks through the pack launcher and a
+   first file.
+3. Keep the file safe. [Back up and restore](back-up-and-restore.md) covers the folders and the
+   export path.
 
-The product definition is in [`PRODUCT.md`](../../PRODUCT.md); the current state of each
-surface is in [Status](../reference/status.md).
+## Use more than one device
+
+[Sync two devices](sync-two-devices.md) explains the relay the host runs and the single-use
+invitation a second device needs.
+
+## What local-first means here
+
+It means the device copy is the primary copy, not that every feature works offline in the same
+way. [Local-first](local-first.md) records what is met, what is partial, and why.
+
+For the current state of each app and host, read [Status](../operate/status.md). For what Suite
+is and who it is for, read [`PRODUCT.md`](../../PRODUCT.md).

@@ -51,7 +51,7 @@ export function resolveJdk() {
     process.env.SUITE_GO_JAVA_HOME,
     "/usr/lib/jvm/java-21-openjdk",
     "/usr/lib/jvm/java-17-openjdk",
-    // The JDK `docs/reference/android.md` tells a person to unpack, because a
+    // The JDK `docs/operate/android.md` tells a person to unpack, because a
     // distribution without a package for it leaves this as the only copy. Found
     // rather than required: the scripts export JAVA_HOME from whatever resolves,
     // so a build should not need an environment variable the machine can answer.

@@ -25,7 +25,7 @@
  *      re-import where the app has documents) and its phone-layout tests.
  *
  * A person still owns the window pass, the release-archive install and the
- * device pass; `docs/reference/pack-readiness.md` says exactly which ones.
+ * device pass; `docs/build-a-pack/readiness.md` says exactly which ones.
  */
 import { spawnSync } from "node:child_process";
 import {
@@ -661,7 +661,7 @@ function usage() {
 Builds Budget, Planner, Canvas and Help, verifies each archive against
 ${KEYS.pack.pinName}, installs and removes it through the Desk host, and runs
 each pack's primary-path and phone-layout tests. A person still owns the
-window, release-archive and device passes; see docs/reference/pack-readiness.md.
+window, release-archive and device passes; see docs/build-a-pack/readiness.md.
 `;
 }
 

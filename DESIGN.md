@@ -26,7 +26,7 @@ knows which container it is in.
 - Layers: canvas → surface → sunk, one hairline and one shadow.
 - Density changes room, never type. Legibility is a separate additive axis.
 - Motion is short and quiet; content first, chrome second.
-- Every surface is keyboard-operable, axe-tested and usable at phone, tablet and desktop.
+- Every screen is keyboard-operable, axe-tested and usable at phone, tablet and desktop.
 
 ## Colors
 

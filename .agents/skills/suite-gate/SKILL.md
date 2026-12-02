@@ -7,7 +7,7 @@ argument-hint: "[row|all] [--fresh] [--no-e2e]"
 # Suite gate
 
 The root gate runs one prelude, then each app's own `check:full` in dependency order. It is the
-same command locally and in CI. Read `docs/reference/commands.md` for the full command page and
+same command locally and in CI. Read `docs/operate/commands.md` for the full command page and
 `legacy/<app>/AGENTS.md` (or `hosts/<app>/AGENTS.md`) for what that app's check includes; do not restate either here.
 
 ## Rows

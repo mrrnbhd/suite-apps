@@ -21,7 +21,7 @@ Suite Budget is the money app in the Suite family, alongside
 ---
 
 For the product story and the influences behind it, read
-[What Suite is](../../docs/explanation/why-suite-exists.md).
+[What Suite is](../../PRODUCT.md).
 
 ## What it does
 
@@ -73,7 +73,7 @@ xvfb-run -a pnpm e2e:smoke
 ## Working in the monorepo
 
 The host, the apps and the sync server share one repository and one gate. Start with the
-[root README](../../README.md), then [Commands](../../docs/reference/commands.md) for the gate and
+[root README](../../README.md), then [Commands](../../docs/operate/commands.md) for the gate and
 [Repository layout](../../docs/reference/repo-layout.md) for where each package lives.
 
 ## Your file
@@ -93,7 +93,7 @@ The host, the apps and the sync server share one repository and one gate. Start 
 What changed, in a person's words rather than commits: [CHANGELOG.md](CHANGELOG.md).
 Where accessibility stands, and what is checked by hand: [ACCESSIBILITY.md](ACCESSIBILITY.md).
 Where Budget stands against the `beta` promise, and what still needs a person:
-[docs/reference/beta-bar.md](docs/reference/beta-bar.md).
+[Status](../../docs/operate/status.md).
 
 ## How it is built
 
@@ -107,11 +107,10 @@ projections compute the month, targets, rules, reports, and imports.
 | `src`                         | Electron main, preload bridge, Storybook and Playwright; the renderer is the pack's |
 | `packs/budget/packages/core`  | Schema, `BudgetDocument`, month math, rules, importers, exports, reports, templates |
 | `../../packs/budget`          | The signed pack: renderer source, prelude, manifest and build                       |
-| `docs/reference`              | Architecture, conventions, data model, interface                                    |
-| `docs/reference/decisions.md` | The rules that shape Budget                                                         |
+| `../../docs/`                 | Cross-app product, host and operating docs                                          |
 
 Read [AGENTS.md](AGENTS.md) before contributing (human or agent), and
-[docs/reference/architecture.md](docs/reference/architecture.md) for the longer version.
+[Architecture](../../docs/host/architecture.md) for the longer version.
 
 ## As a desktop pack
 

@@ -25,7 +25,7 @@ match the code, and do not mark a clause implemented without a test or a named g
 - A clause ID is stable. Never renumber or reuse one. If a rule is withdrawn, leave the ID in the
   ledger as `withdrawn` and explain why.
 - A `MUST` needs an owner, an enforcement point and a test. If it has none, it belongs in
-  `docs/reference/ideas.md` or §17, not in §§1–16.
+  `docs/operate/ideas.md` or §17, not in §§1–16.
 - A test that covers a clause carries `// spec: S4.2`. The fixture's `clause` field is the other form.
 - The schema is the machine-readable half. Add a field and a valid/invalid fixture together.
 - Do not copy a rule into another page. Link the clause ID.

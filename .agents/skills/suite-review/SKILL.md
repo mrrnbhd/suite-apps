@@ -92,5 +92,5 @@ The generic rules cannot know these; check them after OCR's pass:
 - Docs that own a changed fact are updated in the same change.
 
 Read `docs/reference/decisions.md` and the owning app's `AGENTS.md` when a finding depends on a rule;
-link the rule rather than restating it. [Code review](../../../docs/reference/code-review.md)
+link the rule rather than restating it. [Code review](../../../docs/operate/review.md)
 owns the provider and budget details.

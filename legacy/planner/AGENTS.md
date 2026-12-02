@@ -4,8 +4,8 @@ Suite Planner is a local-first daily planner: Electron, React 19, one Loro CRDT 
 Zod-validated records, Tailwind v4 with Radix primitives. This file is the entry point for AI agents
 and the short version for humans.
 
-Read [docs/reference/conventions.md](docs/reference/conventions.md) before writing code and
-[docs/reference/architecture.md](docs/reference/architecture.md) before changing the document layer.
+Read [standards](../../docs/spec/standards.md) before writing code and
+[host architecture](../../docs/host/architecture.md) before changing the document layer.
 
 ## Stack
 
@@ -25,8 +25,7 @@ Read [docs/reference/conventions.md](docs/reference/conventions.md) before writi
 | `src/preload`                     | The allowlisted `contextBridge` surface                                   |
 | `packs/planner/pack/src/renderer` | React app: shell, day and week views, inbox, capture, calendar            |
 | `packages/planner-core`           | Schema, document layer, pure projections, capture parser, `.planner` file |
-| `docs/reference`                  | Architecture, conventions, data model                                     |
-| `docs/reference/decisions.md`     | The rules that shape Planner                                              |
+| `../../docs/`                     | Cross-app product, host and operating docs                                |
 
 ## Commands
 
@@ -110,5 +109,5 @@ tools actually ran.
 
 ## Decision records
 
-The rules that still bind are in [docs/reference/decisions.md](docs/reference/decisions.md). A comment
+The rules that still bind are in [Decisions](../../docs/reference/decisions.md). A comment
 may cite an old ADR number; the prose beside it states the rule.

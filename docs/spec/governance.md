@@ -13,7 +13,7 @@ deliberately small; a real governance process can grow here without touching a n
   ledger and the fixtures together.
 - A withdrawn rule keeps its ID in the ledger with `withdrawn` and a reason. It is never reused.
 - A new `MUST` needs an owner, an enforcement point and a test. If it has none, it is a proposal in
-  `docs/reference/ideas.md` or §17, not a normative clause.
+  `docs/operate/ideas.md` or §17, not a normative clause.
 
 ## Catalogue
 

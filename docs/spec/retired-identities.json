@@ -22,13 +22,13 @@
       "pattern": "\\brun\\.suite\\.shell(?![-.\\w])",
       "why": "the desktop Flatpak is run.suite.desk; the old id is not an install path",
       "allowed": {
-        "docs/explanation/channels.md": "the fresh-start note explains that the old id does not update",
         "docs/reference/decisions.md": "the Tier 1 and Tier 2 history names the old id",
         "docs/spec/delivery.md": "the delivery contract records the no-migration rule",
         "hosts/desk/CHANGELOG.md": "historical changelog entries",
         "hosts/desk/README.md": "the explicit no-migration note",
         "hosts/desk/electron-builder.yml": "the packaging comment records the no-migration rule",
-        "scripts/lib/deskChannel.mjs": "the channel helper's comment records the no-migration rule"
+        "scripts/lib/deskChannel.mjs": "the channel helper's comment records the no-migration rule",
+        "docs/operate/channels.md": "the fresh-start note explains that the old id does not update"
       }
     },
     {
@@ -48,21 +48,19 @@
       "why": "per-app tags are retired; a release tag names the rolling suite (R4.3)",
       "allowed": {
         "AGENTS.md": "release history: the sync tarballs are retired",
-        "docs/how-to/package-and-release.md": "release history: the sync tarballs are retired",
         "docs/modules/config-scripts.mdx": "module note: the relay tarball is retired history",
         "docs/reference/decisions.md": "release history: the tarball stays downloadable",
-        "docs/reference/packaging-channels.md": "release history: the tarball releases are retired",
         "docs/tours/release-sign-and-publish.mdx": "tour: the tarball releases are retired history",
         "hosts/go/CHANGELOG.md": "historical changelog: Go's old tag convention",
         "legacy/budget/CHANGELOG.md": "historical changelog: Budget's old tag convention",
         "legacy/canvas/CHANGELOG.md": "historical changelog: Canvas's old tag convention",
-        "legacy/canvas/docs/how-to/release.md": "the frozen Canvas app's own release instruction",
-        "legacy/canvas/scripts/docs-check.mjs": "the frozen Canvas app's own check of that instruction",
         "legacy/planner/CHANGELOG.md": "historical changelog: Planner's old tag convention",
         "scripts/delivery-signals.test.mjs": "test fixtures for parsing the retired tag forms",
         "scripts/release.mjs": "the retirement note for the relay tarball",
         "services/relay/CHANGELOG.md": "historical changelog: the relay's old tag convention",
-        "services/relay/docs/how-to/relay.md": "release history: the tarball releases are retired"
+        "docs/operate/relay.md": "release history: the tarball releases are retired",
+        "docs/operate/release.md": "release history: the sync tarballs are retired",
+        "docs/operate/channels.md": "release history: the tarball releases are retired"
       }
     }
   ]

@@ -4,8 +4,8 @@ Suite Budget is a local-first envelope budget: Electron, React 19, one Loro CRDT
 Zod-validated records, Tailwind v4 with Radix primitives. This file is the entry point for AI agents and
 the short version for humans.
 
-Read [docs/reference/conventions.md](docs/reference/conventions.md) before writing code and
-[docs/reference/architecture.md](docs/reference/architecture.md) before changing the document layer.
+Read [standards](../../docs/spec/standards.md) before writing code and
+[host architecture](../../docs/host/architecture.md) before changing the document layer.
 
 ## Stack
 
@@ -23,8 +23,7 @@ Read [docs/reference/conventions.md](docs/reference/conventions.md) before writi
 | `src/preload`                    | The allowlisted `contextBridge` surface                                      |
 | `packs/budget/pack/src/renderer` | React app: launcher, plan, accounts, reports, rules, schedules, payees       |
 | `packs/budget/packages/core`     | Schema, document layer, pure projections, importers, exports, reports        |
-| `docs/reference`                 | Architecture, conventions, data model, interface                             |
-| `docs/reference/decisions.md`    | The rules that shape Budget                                                  |
+| `../../docs/`                    | Cross-app product, host and operating docs                                   |
 
 ## Commands
 
@@ -50,9 +49,9 @@ pnpm lint && pnpm typecheck && pnpm test && pnpm shape
 `pnpm check` is the edit loop: Biome, `tsc` across the workspace, `vitest run --changed`, and the shape
 check. `pnpm verify` adds `knip`, the production build, and the Storybook build.
 
-The `beta` promise is a checklist in [docs/reference/beta-bar.md](docs/reference/beta-bar.md). It names
-the review, the docs, the decision record, the no-irreversible-step rule, import/export truth,
-accessibility and the money-model tests, with the evidence for each.
+The `beta` promise is tracked in [Status](../../docs/operate/status.md). It covers the review, the
+docs, the decision record, the no-irreversible-step rule, import/export truth, accessibility and the
+money-model tests, with the evidence for each.
 
 Playwright sits outside both. Run `pnpm build` first: the journey launches the built app. Run
 `pnpm e2e:smoke` when the owner asks for it or names a milestone; no change waits on it. In a headless
@@ -113,5 +112,5 @@ actually ran.
 
 ## Decision records
 
-The rules that still bind are in [docs/reference/decisions.md](docs/reference/decisions.md). A comment
+The rules that still bind are in [Decisions](../../docs/reference/decisions.md). A comment
 may cite an old ADR number; the prose beside it states the rule.

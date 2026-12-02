@@ -145,7 +145,7 @@ export const PRODUCT_MATURITY = ["pre-alpha", "alpha", "beta", "1.0"];
 
 /**
  * The four release channels in promotion order, the order
- * `docs/explanation/channels.md` lists them. One list feeds every table below,
+ * `docs/operate/channels.md` lists them. One list feeds every table below,
  * so a page cannot name a channel the model does not have.
  */
 export const CHANNEL_ORDER = [...PRE_RELEASE_CHANNELS, STABLE_CHANNEL];
@@ -1770,7 +1770,7 @@ export function aggregateReleaseBody(
     "",
     "## Other channels",
     "",
-    `Every channel is a promise; [Channels](${blobUrl("docs/explanation/channels.md")}) owns what each`,
+    `Every channel is a promise; [Channels](${blobUrl("docs/operate/channels.md")}) owns what each`,
     "one carries. These install beside this page:",
     "",
     ...channelTable({ ...tableOptions, order: otherChannels(channel) }),

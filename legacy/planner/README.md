@@ -11,12 +11,12 @@ Suite Planner is the planning app in the Suite family, alongside
 [Suite Canvas](../canvas/README.md) and [Suite Budget](../budget/README.md).
 
 > Suite Planner is pre-alpha. The core loop works; editing surfaces and rituals are being built. The
-> closing conditions for leaving pre-alpha are the [alpha checklist](docs/reference/alpha.md).
+> closing conditions are tracked in [Status](../../docs/operate/status.md).
 
 ---
 
 For the product story and the influences behind it, read
-[What Suite is](../../docs/explanation/why-suite-exists.md).
+[What Suite is](../../PRODUCT.md).
 
 ## Run it
 
@@ -45,7 +45,7 @@ workspace in `~/Documents/Suite Slop/Planner`.
 ## Working in the monorepo
 
 The apps, the hub and the sync server share one repository and one gate. Start with the
-[root README](../../README.md), then [Commands](../../docs/reference/commands.md) for the gate and
+[root README](../../README.md), then [Commands](../../docs/operate/commands.md) for the gate and
 [Repository layout](../../docs/reference/repo-layout.md) for where each package lives.
 
 ## What it does
@@ -53,8 +53,7 @@ The apps, the hub and the sync server share one repository and one gate. Start w
 - **A day is the unit.** Today opens to an ordered task list with a capacity meter and a local
   calendar beside it.
 - **The week at a glance.** Seven day columns share the same tasks and per-day capacity; move work by
-  dragging it or with `Alt` + `←` / `Alt` + `→`, and carry-over waits until you choose it. See
-  [Week](docs/reference/week.md).
+  dragging it or with `Alt` + `←` / `Alt` + `→`, and carry-over waits until you choose it.
 - **Every surface in the rail.** Today, Week, Inbox, Upcoming, Projects, Tags, Focus and Rituals.
 - **Estimates, not guesswork.** Every task carries an estimate; the meter says whether the day fits.
 - **Capture in one line.** `Draft the plan tomorrow ~45m #Planner @deep-work !1 9:30` becomes a
@@ -77,12 +76,10 @@ renderer keeps a replica and streams CRDT deltas over a narrow, validated IPC br
 | `src`                             | Electron main and preload bridge; Storybook and Playwright                 |
 | `packs/planner/pack/src/renderer` | React renderer, owned by the pack and built by the shell too               |
 | `packages/planner-core`           | Schema, `WorkspaceDocument`, pure projections, capture parser, file format |
-| `docs/reference`                  | Architecture, conventions, data model                                      |
-| `docs/reference/decisions.md`     | The rules that shape Planner                                               |
-| `docs/reference/alpha.md`         | The closing checklist for the pre-alpha promise                            |
+| `../../docs/`                     | Cross-app product, host and operating docs                                 |
 
 Read [AGENTS.md](AGENTS.md) before contributing (human or agent), and
-[docs/reference/architecture.md](docs/reference/architecture.md) for the longer version.
+[Architecture](../../docs/host/architecture.md) for the longer version.
 
 ## Licence
 

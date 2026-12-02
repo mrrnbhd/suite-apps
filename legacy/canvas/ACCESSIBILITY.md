@@ -2,7 +2,7 @@
 
 Suite is alpha software. This statement covers Canvas; the suite target, the summary and the
 reporting channel are in the root [ACCESSIBILITY.md](../../ACCESSIBILITY.md). The full breakdown is
-in [`docs/reference/accessibility/wcag-22-map.md`](../../docs/reference/accessibility/wcag-22-map.md).
+in [`docs/design/accessibility/wcag-22-map.md`](../../docs/design/accessibility/wcag-22-map.md).
 
 ## What is verified by machine
 
@@ -26,14 +26,14 @@ white at 11px. It is fixed.
 ## What is verified by hand
 
 **No manual pass has been recorded.** The six-step protocol in
-[`docs/reference/accessibility/manual-testing.md`](../../docs/reference/accessibility/manual-testing.md)
+[`docs/design/accessibility/manual-testing.md`](../../docs/design/accessibility/manual-testing.md)
 is ready to run; it covers keyboard only, a screen reader, zoom and reflow, reduced motion, painted
 contrast and greyscale.
 
 ## Known gaps
 
 These are real and tracked. Each has a row in the
-[criterion map](../../docs/reference/accessibility/wcag-22-map.md) naming its success criterion.
+[criterion map](../../docs/design/accessibility/wcag-22-map.md) naming its success criterion.
 
 | Area | What is missing | Level |
 |---|---|---|

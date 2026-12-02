@@ -11,7 +11,7 @@ code in this repository is written and checked; app `AGENTS.md` files own their 
 ## The short version
 
 - Run the owning gate: `mise exec -- node scripts/gate.mjs --only <app>`. The root gate is
-  `mise exec -- node scripts/gate.mjs`; `--fresh` proves a commit. `docs/reference/commands.md` owns
+  `mise exec -- node scripts/gate.mjs`; `--fresh` proves a commit. `docs/operate/commands.md` owns
   the commands.
 - Formatting and linting are per repo. Biome and Vitest versions are intentionally not hoisted; use
   the version in the owning `package.json`.

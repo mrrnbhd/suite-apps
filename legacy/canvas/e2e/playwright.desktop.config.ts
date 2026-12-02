@@ -9,7 +9,7 @@ import { defineConfig } from "@playwright/test";
  * the tier slow enough to skip, which is how a gate stops being run.
  *
  * A display is required. On a headless machine wrap the command in `xvfb-run`;
- * `docs/how-to/test-and-verify.md` says so next to the script name.
+ * `docs/operate/gate.md` says so next to the script name.
  *
  * Serial, because each spec owns a lock and a library directory, and a lock that
  * two tests contend for is the feature under test rather than a flake to route

@@ -2,7 +2,7 @@
 
 Suite Planner is pre-alpha. This statement covers Planner; the suite target, the summary and the
 reporting channel are in the root [ACCESSIBILITY.md](../../ACCESSIBILITY.md). The full breakdown is
-in [`docs/reference/accessibility/wcag-22-map.md`](../../docs/reference/accessibility/wcag-22-map.md).
+in [`docs/design/accessibility/wcag-22-map.md`](../../docs/design/accessibility/wcag-22-map.md).
 
 ## What is verified by machine
 
@@ -26,7 +26,7 @@ should not be read as if they did.
 ## What is verified by hand
 
 **No manual pass has been recorded.** The six-step protocol in
-[`docs/reference/accessibility/manual-testing.md`](../../docs/reference/accessibility/manual-testing.md)
+[`docs/design/accessibility/manual-testing.md`](../../docs/design/accessibility/manual-testing.md)
 is ready to run; it covers keyboard only, a screen reader, zoom and reflow, reduced motion, painted
 contrast and greyscale.
 
@@ -44,7 +44,7 @@ and none of it has had a manual pass.
 
 Planner's shortcuts use a modifier (`Ctrl N` for capture, `Alt` + arrow keys in the week), and every
 week-view drag has an `Alt` + arrow and a menu equivalent, so SC 2.1.4 and SC 2.5.7 do not apply. The
-suite-wide N/A rows are in the [criterion map](../../docs/reference/accessibility/wcag-22-map.md).
+suite-wide N/A rows are in the [criterion map](../../docs/design/accessibility/wcag-22-map.md).
 
 ## Telling us about a barrier
 

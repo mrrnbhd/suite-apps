@@ -80,19 +80,19 @@ describe("readExplorerUrl", () => {
 describe("docsPageUrl", () => {
   const docs = [
     { path: "docs/README.md", slug: "", audience: "developer" as const },
-    { path: "docs/how-to/keys.md", slug: "how-to/keys", audience: "developer" as const },
+    { path: "docs/operate/keys.md", slug: "operate/keys", audience: "developer" as const },
     {
-      path: "docs/tutorials/01-install.md",
-      slug: "tutorials/01-install",
+      path: "docs/start/install.md",
+      slug: "start/install",
       audience: "user" as const,
     },
   ];
 
   it("opens each page in the section its frontmatter names", () => {
     expect(docsPageUrl(docs, "docs/README.md")).toBe("/developer");
-    expect(docsPageUrl(docs, "docs/how-to/keys.md")).toBe("/developer/how-to/keys");
-    expect(docsPageUrl(docs, "docs/tutorials/01-install.md")).toBe(
-      "/handbook/tutorials/01-install",
+    expect(docsPageUrl(docs, "docs/operate/keys.md")).toBe("/developer/operate/keys");
+    expect(docsPageUrl(docs, "docs/start/install.md")).toBe(
+      "/handbook/start/install",
     );
   });
 

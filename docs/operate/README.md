@@ -4,20 +4,21 @@ audience: developer
 
 # Operate
 
-Build, verify, package, sign and ship. The commands and the gate are shared; each app's
-own `AGENTS.md` names its row.
+Build, verify, package, sign and ship. The commands are the same across the workspace; each
+app's `AGENTS.md` names the row it owns.
 
-- [Commands](../reference/commands.md)
-- [Run the gate](../how-to/run-the-gate.md)
-- [Package and release](../how-to/package-and-release.md)
-- [Channels](../explanation/channels.md)
-- [Packaging channels](../reference/packaging-channels.md)
-- [Keys](../how-to/keys.md)
-- [Contribute](../how-to/contribute.md)
-- [Desktop Proof of Changes](../reference/desktop-proof.md)
-- [Code review](../reference/code-review.md)
-- [Environment](../reference/environment.md)
-- [Status](../reference/status.md)
-- [Ideas](../reference/ideas.md)
+| Task | Page |
+| --- | --- |
+| Run a check or the gate | [Commands](commands.md) · [Run the gate](gate.md) |
+| Package and sign a release | [Release](release.md) · [Keys](keys.md) |
+| Understand a channel | [Channels](channels.md) |
+| Run a relay | [Relay](relay.md) |
+| Build, sign and ship Suite Go | [Android](android.md) |
+| Change a machine's paths | [Environment](environment.md) |
+| Work on the repository | [Contribute](contribute.md) |
+| Prove a desktop change | [Desktop Proof of Changes](proof.md) |
+| Review a diff | [Code review](review.md) |
+| Check the current state | [Status](status.md) |
+| See what is next | [Ideas](ideas.md) |
 
-The gate is local; CI mirrors it when the merge queue, nightly or a release runs.
+The gate runs locally. CI mirrors it when the merge queue, nightly or a release runs.

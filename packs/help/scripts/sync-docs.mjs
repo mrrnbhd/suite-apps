@@ -342,10 +342,12 @@ await writeFile(
   "utf8",
 );
 
-const SECTION_ORDER = ["tutorials", "how-to", "reference", "explanation"];
+const SECTION_ORDER = ["start", "design", "build-a-pack", "host", "operate", "reference"];
 
 function sectionTitle(name) {
-  return name === "how-to" ? "How-to" : name.charAt(0).toUpperCase() + name.slice(1);
+  if (name === "build-a-pack") return "Build a pack";
+  if (name === "start") return "Get started";
+  return name.charAt(0).toUpperCase() + name.slice(1);
 }
 
 async function writeMeta() {

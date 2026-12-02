@@ -25,10 +25,10 @@ the protocol, the client library and the relay implementation.
 > the blind relay with its file store, and the relay client are here. Two Canvas clients can sync one
 > workspace, and two Planner clients can sync one `.planner` file, through a relay on a machine a
 > person controls; `pnpm check` covers the protocol, the membership state machine, the relay and the
-> transport. `@suite/planner` adds the second app in `legacy/planner/src/main/sync`; its
-> [sync page](../../legacy/planner/docs/reference/sync.md) is the app-side seam.
+> transport. Planner's client lives in its pack; the
+> [sync pages](../../docs/host/sync/README.md) describe the app-side seam.
 >
-> **Try it:** [Run the Canvas sync demo](docs/how-to/canvas-sync-demo.md).
+> **Try it:** [Run a relay](../../docs/operate/relay.md).
 >
 > **The relay holds ciphertext.** For each workspace it keeps an append-only file of sealed frames
 > plus signed roles, invitations, pinned device keys and removals. It cannot read a frame, merge two
@@ -51,7 +51,7 @@ the protocol, the client library and the relay implementation.
 ---
 
 For the product story and the influences behind it, read
-[What Suite is](../../docs/explanation/why-suite-exists.md).
+[What Suite is](../../PRODUCT.md).
 
 ## What exists
 
@@ -61,7 +61,7 @@ For the product story and the influences behind it, read
 | `packages/host`     | `@suite/host`: the relay — frame admission, the numbered frame log, the file store, the WebSocket server and the loopback console.                                          |
 | `src`               | `suite-sync`: the CLI over `@suite/host` (`serve`, `status`, `--version`) and the host-supervised `child` entry.                                                            |
 | `app`               | `@suite/sync-app`: the Electron app the last `run.suite.sync` build packaged. It is not published any more; its tray and window are retired.                                |
-| `docs/`             | Protocol, threat model, and the decisions behind them.                                                                                                                      |
+| [docs/host/sync](../../docs/host/sync/) | Protocol, threat model, and the decisions behind them.                                                                                                                      |
 
 ## Commands
 
@@ -111,7 +111,7 @@ flatpak run --command=suite-sync run.suite.sync serve \
 of its own, so the `suite-sync` command runs the app's binary with `ELECTRON_RUN_AS_NODE=1`. A
 contributor can reproduce that build with `node scripts/flatpak.mjs --app sync`; it installs from the
 local `suite-local` repository, and the manifest is `packaging/flatpak/run.suite.sync.yml`.
-[Leave a relay running](docs/how-to/relay.md) is the operation guide.
+[Leave a relay running](../../docs/operate/relay.md) is the operation guide.
 
 The last app kept its store under its own data directory,
 `~/.var/app/run.suite.sync/data/suite-sync`, and the certificate pair in `tls/` beside it, mode 0600.
@@ -137,7 +137,7 @@ recovery are still
 ## Working in the monorepo
 
 The host, the apps and the sync server share one repository and one gate. Start with the
-[root README](../../README.md), then [Commands](../../docs/reference/commands.md) for the gate and
+[root README](../../README.md), then [Commands](../../docs/operate/commands.md) for the gate and
 [Repository layout](../../docs/reference/repo-layout.md) for where each package lives.
 
 ## The model in one page
@@ -151,7 +151,7 @@ The host, the apps and the sync server share one repository and one gate. Start 
   sends it as a `frame`; the relay numbers and stores it. A client that reconnects asks for
   `since(cursor + 1)` and applies the frames in index order. The WebSocket client is
   [`RelayClient`](packages/protocol/src/relayClient.ts); the relay's message set is in
-  [the protocol](docs/protocol.md#relay-transport).
+  [the protocol](../../docs/host/sync/protocol.md#relay-transport).
 - **The relay sees ciphertext.** For each workspace it keeps `<workspaceId>.frames.jsonl` (sealed
   frames with their positions), `.roles.jsonl`, `.invites.jsonl`, `.keys.jsonl` and
   `.removed.jsonl`. The frame header is readable; the payload is the MLS message it forwards without
@@ -161,12 +161,12 @@ The host, the apps and the sync server share one repository and one gate. Start 
   old entries without renumbering the survivors. Retention is 30 days by default; a device away
   longer needs a snapshot from a peer, because the relay has no document to hand back.
 - **Sync is a capability.** A host can offer status, the four doors and a sealed-frame channel to an
-  app or pack without holding a group key; [the sync capability](docs/reference/sync-capability.md)
+  app or pack without holding a group key; [the sync capability](../../docs/host/sync/capability.md)
   states the boundary, the states a UI can act on and the failure shape.
 
-Read [the protocol](docs/protocol.md) and [the threat model](docs/threat-model.md).
+Read [the protocol](../../docs/host/sync/protocol.md) and [the threat model](../../docs/host/sync/threat-model.md).
 
-Current rules are in [Decisions](docs/reference/decisions.md).
+Current rules are in [Decisions](../../docs/host/sync/decisions.md).
 
 ## Licence
 

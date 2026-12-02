@@ -22,7 +22,7 @@ under `xvfb-run` when there is no display; no row marks one today, so `--no-e2e`
 changes nothing until the first host suite.
 Desktop Proof of Changes (`@proof` specs, `scripts/proof-of-changes.mjs`, and
 artifact paths) is documented in
-[docs/reference/desktop-proof.md](docs/reference/desktop-proof.md).
+[docs/operate/proof.md](docs/operate/proof.md).
 
 CI is the independent proof: the merge queue runs the affected rows and proves
 the exact SHA, `main` on push runs the prelude only to confirm the trunk SHA
@@ -36,7 +36,7 @@ host.
 - `origin` is <https://github.com/mrrnbhd/suite-apps>. It is the
   renamed `suite-canvas` repository: the stars and Canvas's 0.1.0–0.1.9 releases
   moved with it. `legacy/canvas` holds Canvas's pre-import history.
-- `suite-apps-1` is the bootstrap snapshot from before the rename. Not canonical.
+- `suite-apps-1` is the bootstrap snapshot from before the rename. Do not work from it.
 - `suite-dev` is archived on GitHub; this repository is its successor and owns the
   build and release scripts. `suite-go` is archived too.
 - `suite-planner`, `suite-budget` and `suite-sync` are still active repositories. Desktop apps now
@@ -109,13 +109,14 @@ These still hold, from the old workspace skill:
 
 ## Documentation
 
-- Cross-app docs live in `docs/`: module narratives in `docs/modules/`, tours in `docs/tours/`, and
-  the older pages as a notes archive. Each app keeps its `docs/` beside its code
-  under `hosts/`, `legacy/` or `services/`.
-- One fact has one home. Fix the owning page and link from the rest. Never restate a version; link
-  to `package.json` or the changelog.
-- Docs describe the tree as it is. The flattened layout is a proposal in
-  `docs/reference/decisions.md`, not something a page may instruct today.
+- Cross-app docs live in `docs/` in six sections: `start/`, `design/`, `build-a-pack/`, `host/`,
+  `operate/` and `reference/`. Module narratives are in `docs/modules/`, tours in `docs/tours/`, and
+  the normative contract in `docs/spec/`. Each frozen app keeps its `docs/` beside its code under
+  `hosts/`, `legacy/` or `services/` until the move retires it.
+- State a fact once. Fix the page that holds it and link from the rest. Never restate a version;
+  link to `package.json` or the changelog.
+- Docs describe the repository as it is. A layout change is a decision in
+  `docs/reference/decisions.md` before a page instructs it.
 - Run `node scripts/docs-check.mjs` with any docs change. For the explorer's authored layer, run
   `pnpm docs:index:check`; `pnpm docs:coverage` reports the remaining gaps without failing. Canvas
   also runs its own `docs:check`, `docs:symbols` and `shape`.

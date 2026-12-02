@@ -1,7 +1,7 @@
 # hosts/desk
 
 The desktop host spike. Read the repository `AGENTS.md` first, then [`README.md`](README.md) and
-[`docs/reference/decisions.md`](docs/reference/decisions.md).
+[`docs/host/decisions.md`](../../docs/host/decisions.md).
 
 ## Rules for this directory
 
@@ -46,6 +46,6 @@ Do not launch the window, `pnpm dev` or Playwright in a headless session. The ga
 
 ## Docs
 
-A shape change updates [`docs/reference/decisions.md`](docs/reference/decisions.md) here, and the
+A shape change updates [`docs/host/decisions.md`](../../docs/host/decisions.md) here, and the
 cross-app rule in [`docs/reference/decisions.md`](../../docs/reference/decisions.md) when it changes
 the host model. Keep this spike's README honest about what is not built.

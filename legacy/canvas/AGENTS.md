@@ -4,7 +4,7 @@ Suite is a local-first, collaborative canvas: React 19 on a React Flow surface, 
 workspace, and a typed object graph validated by Zod. This file is the entry point for AI agents.
 
 Read [docs/README.md](docs/README.md) for the four documentation sections, and
-[docs/how-to/test-and-verify.md](docs/how-to/test-and-verify.md) before running tests.
+[docs/operate/gate.md](../../docs/operate/gate.md) before running tests.
 
 ## Stack
 
@@ -67,13 +67,13 @@ The gate is local and it runs on every change:
 pnpm lint && pnpm typecheck && pnpm test && pnpm docs:check && pnpm docs:symbols && pnpm shape
 ```
 
-`pnpm check` runs Biome, `tsc`, `vitest run --changed`, `pnpm docs:symbols` and `pnpm shape`, so it is
-the one to repeat after each edit batch; it leaves out `pnpm docs:check` and the full test run.
-`pnpm verify` adds the story suite, the build and the security scans.
+`pnpm check` runs Biome, `tsc`, `vitest run --changed` and `pnpm shape`, so it is the one to repeat
+after each edit batch. `pnpm verify` adds the story suite, the build, the handbook check and the
+security scans.
 
 Playwright is not part of the gate. When the owner asks for a run, the area scripts (`pnpm e2e:smoke`,
-`pnpm e2e:canvas`, `pnpm e2e`, `pnpm e2e:views`) are narrower than `pnpm e2e`; [the how-to
-page](docs/how-to/test-and-verify.md) has each one.
+`pnpm e2e:canvas`, `pnpm e2e`, `pnpm e2e:views`) are narrower than `pnpm e2e`; [the gate
+page](../../docs/operate/gate.md) has each one.
 
 All verification gates are local, so every gate claim in this repo names a local command.
 
@@ -105,8 +105,8 @@ handlers and React hosts own state and I/O. Dependencies point inward, one owner
 `remeda` is for transforms that remove a loop; do not wrap a one-liner. `neverthrow` `Result<T, E>`
 belongs at fallible boundaries: parsing, validation, HTTP handlers and admission checks.
 
-[docs/reference/conventions.md](docs/reference/conventions.md) has the file, naming, error and import
-rules, and [docs/reference/glossary.md](docs/reference/glossary.md) fixes the vocabulary.
+[Standards](../../docs/spec/standards.md) has the file, naming, error and import rules, and
+[Glossary](../../docs/reference/glossary.md) fixes the vocabulary.
 
 ## Scratchpad
 
@@ -128,7 +128,7 @@ Schema and types in `@suite/graph` with unit tests, UI with a story where it is 
 behaviour is non-trivial, docs updated in the same change, and the local gate under [Verify](#verify)
 green. E2E is not part of it unless the owner asked for a run.
 
-Decision records are not kept as a separate archive. [docs/reference/decisions.md](docs/reference/decisions.md)
+Decision records are not kept as a separate archive. [Decisions](../../docs/reference/decisions.md)
 holds the rules that still bind; git history holds how they changed.
 
 ## Tools for the deployment

@@ -11,7 +11,7 @@ machine, in a file you own.
 ---
 
 For the product story and the influences behind it, read
-[What Suite is](../../docs/explanation/why-suite-exists.md).
+[What Suite is](../../PRODUCT.md).
 
 ## What it does
 
@@ -64,35 +64,29 @@ the CRDT and nowhere else.
 | `packs/canvas/packages/graph` | `@suite/graph`: the schema and the document layer |
 | `packs/canvas/packages/import-obsidian` | Reads an Obsidian vault into a document |
 | `e2e` | The Playwright suites, including the desktop one |
-| `docs/reference/decisions.md` | The rules that shape Canvas |
+| `../../docs/reference/decisions.md` | The rules that shape Canvas |
 
 It stands on other people's work, and each is worth a look on its own: [Loro](https://loro.dev) for the
 document, [React Flow](https://reactflow.dev) for the surface, [Tiptap](https://tiptap.dev) for the
 editor, [Zod](https://zod.dev) for the schema, [Excalidraw](https://excalidraw.com) for the sketch.
 
-[Architecture](docs/reference/architecture.md) is the longer version, and
-[the conventions](docs/explanation/suite-conventions.md) say what Canvas shares with the other apps —
-and what it deliberately does not.
+Canvas's developer notes now live in [`docs/modules/`](../../docs/modules/) and the host and pack
+pages in [`docs/`](../../docs/). This shell keeps the code entry point and its changelog.
 
 ## Documentation
 
 Where accessibility stands, and what is checked by hand: [ACCESSIBILITY.md](ACCESSIBILITY.md).
 
-| | |
-| --- | --- |
-| [Tutorials](docs/tutorials/index.md)<br>Learn by doing. | [How-to](docs/how-to/index.md)<br>One job at a time: add a feature, change the model, test. |
-| [Reference](docs/reference/index.md)<br>Facts to look up: architecture, the data model, the desktop plumbing. | [Explanation](docs/explanation/index.md)<br>Why the product and the code are shaped this way. |
-
 ## Working in the monorepo
 
 The apps, the hub and the sync server share one repository and one gate. Start with the
-[root README](../../README.md), then [Commands](../../docs/reference/commands.md) for the gate and
+[root README](../../README.md), then [Commands](../../docs/operate/commands.md) for the gate and
 [Repository layout](../../docs/reference/repo-layout.md) for where each package lives.
 
 ## Contributing
 
 Issues and pull requests are welcome. The root [CONTRIBUTING.md](../../CONTRIBUTING.md) is the entry
-point, [docs/how-to/contribute.md](docs/how-to/contribute.md) the full guide, and [AGENTS.md](AGENTS.md)
+point, [docs/operate/contribute.md](../../docs/operate/contribute.md) the full guide, and [AGENTS.md](AGENTS.md)
 holds the rules for human and AI contributors; `pnpm check` is the gate a Canvas change runs against.
 
 Report a vulnerability privately through the root [SECURITY.md](../../SECURITY.md). Participation is

@@ -76,7 +76,7 @@ describe("slop host scoping", () => {
   });
 
   it("publishes nothing for docs and workflow files", () => {
-    const result = selected(["docs/reference/status.md", ".github/workflows/slop.yml"]);
+    const result = selected(["docs/operate/status.md", ".github/workflows/slop.yml"]);
     assert.equal(result.any, false);
     assert.equal(result.desk, false);
     assert.equal(result.go, false);
