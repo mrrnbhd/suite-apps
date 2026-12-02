@@ -53,6 +53,15 @@ export interface HostMenuBarActions {
     readonly settings: (section?: string) => void;
     readonly openCommands: () => void;
     readonly toggleSync: () => void;
+    /**
+     * Open the host's Settings surface from the bar's own control.
+     *
+     * Optional on purpose: a host without a Settings surface draws no control rather than a
+     * disabled one. This is separate from `settings`, which the picker and the tab menu use
+     * to land on one section. The trigger element is handed over so the host can pass it back
+     * to the surface and focus returns to this control when Settings closes.
+     */
+    readonly openSettings?: (trigger: HTMLElement) => void;
     /** Send a press on the pack's zones back to the pack that published them. */
     readonly packMenuAction: (action: MenuSlotAction) => void;
     readonly picker: {
@@ -85,6 +94,14 @@ export interface HostMenuBarProps {
     /** The suite mark; the shared default is the Suite diamond and wordmark. */
     readonly mark?: ReactNode;
     readonly homeLabel?: string;
+    /**
+     * Tells the host when a chrome popover that can extend below the bar opens or closes.
+     *
+     * The picker's dialog and the bar's own menus are HTML drawn over the page, so a host
+     * that layers a native surface above that page has to hide it while one is up. The
+     * default does nothing, which is right for a host whose packs live inside the page.
+     */
+    readonly onPopoverChange?: (open: boolean) => void;
     readonly actions: HostMenuBarActions;
 }
 /**
@@ -94,5 +111,5 @@ export interface HostMenuBarProps {
  * list, the active id, the relay, the pack's material and every action. A press is a callback
  * into the host, so Desk and Go mount the same bar over their own model.
  */
-export declare function HostMenuBar({ tabs, activeTabId, sync, commandOpen, pack, packKey, openPicker, syncPanelId, mark, homeLabel, actions, }: HostMenuBarProps): import("react").JSX.Element;
+export declare function HostMenuBar({ tabs, activeTabId, sync, commandOpen, pack, packKey, openPicker, syncPanelId, mark, homeLabel, onPopoverChange, actions, }: HostMenuBarProps): import("react").JSX.Element;
 //# sourceMappingURL=HostMenuBar.d.ts.map

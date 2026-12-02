@@ -393,6 +393,7 @@ export const hostMenuBarActions = {
   newTab: () => {},
   home: () => {},
   settings: () => {},
+  openSettings: () => {},
   openCommands: () => {},
   toggleSync: () => {},
   packMenuAction: noopAction,

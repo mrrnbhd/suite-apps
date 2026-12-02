@@ -1,6 +1,7 @@
 import type { MenuSlotAction } from "@suite/contracts";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { AppMark } from "../AppMark.js";
+import { IconButton } from "../IconButton.js";
 import { SyncPill, type SyncSituation } from "../menu/SyncPill.js";
 import { HostTabBar, type HostTab, type HostTabBarProps } from "./HostTabBar.js";
 import {
@@ -60,6 +61,15 @@ export interface HostMenuBarActions {
   readonly settings: (section?: string) => void;
   readonly openCommands: () => void;
   readonly toggleSync: () => void;
+  /**
+   * Open the host's Settings surface from the bar's own control.
+   *
+   * Optional on purpose: a host without a Settings surface draws no control rather than a
+   * disabled one. This is separate from `settings`, which the picker and the tab menu use
+   * to land on one section. The trigger element is handed over so the host can pass it back
+   * to the surface and focus returns to this control when Settings closes.
+   */
+  readonly openSettings?: (trigger: HTMLElement) => void;
   /** Send a press on the pack's zones back to the pack that published them. */
   readonly packMenuAction: (action: MenuSlotAction) => void;
   readonly picker: {
@@ -93,6 +103,14 @@ export interface HostMenuBarProps {
   /** The suite mark; the shared default is the Suite diamond and wordmark. */
   readonly mark?: ReactNode;
   readonly homeLabel?: string;
+  /**
+   * Tells the host when a chrome popover that can extend below the bar opens or closes.
+   *
+   * The picker's dialog and the bar's own menus are HTML drawn over the page, so a host
+   * that layers a native surface above that page has to hide it while one is up. The
+   * default does nothing, which is right for a host whose packs live inside the page.
+   */
+  readonly onPopoverChange?: (open: boolean) => void;
   readonly actions: HostMenuBarActions;
 }
 
@@ -154,11 +172,34 @@ export function HostMenuBar({
   syncPanelId,
   mark = DEFAULT_MARK,
   homeLabel = "Suite Home",
+  onPopoverChange,
   actions,
 }: HostMenuBarProps) {
   const [pickOpen, setPickOpen] = useState(false);
+  const [barPopover, setBarPopover] = useState(false);
   const [picker, setPicker] = useState<HostMenuBarPickerData | null>(null);
   const lastOpen = useRef(0);
+
+  /**
+   * The bar has two popover owners: the tab strip's own menus and this picker.
+   *
+   * The host is told about the union, once, so it never has to know which one is up, and
+   * the last close is the one that brings its surface back.
+   */
+  const notifyPopover = useRef(onPopoverChange);
+  useEffect(() => {
+    notifyPopover.current = onPopoverChange;
+  }, [onPopoverChange]);
+  const popoverOpen = pickOpen || barPopover;
+  useEffect(() => {
+    notifyPopover.current?.(popoverOpen);
+  }, [popoverOpen]);
+  useEffect(
+    () => () => {
+      notifyPopover.current?.(false);
+    },
+    [],
+  );
 
   const openPickerView = useCallback(async () => {
     setPickOpen(true);
@@ -176,6 +217,26 @@ export function HostMenuBar({
     void openPickerView();
   }, [openPicker, openPickerView]);
 
+  /**
+   * Close the picker before running what was chosen.
+   *
+   * A close that is only a state update reaches the host a render later, after the action
+   * has already activated the tab it opens. A host that hid its pack for the dialog would
+   * then restore it with focus still in the bar. Reporting the close first keeps the order
+   * the person expects: dialog gone, then the tab they chose comes forward.
+   */
+  function chooseAction<Args extends unknown[]>(
+    action: (...args: Args) => void,
+  ): (...args: Args) => void {
+    return (...args: Args): void => {
+      setPickOpen(false);
+      notifyPopover.current?.(false);
+      action(...args);
+    };
+  }
+
+  const settingsAction = actions.openSettings;
+
   return (
     <>
       <HostTabBar
@@ -190,6 +251,7 @@ export function HostMenuBar({
         homeLabel={homeLabel}
         {...(pack === undefined ? {} : { pack })}
         {...(packKey === undefined ? {} : { packKey })}
+        onPopoverChange={setBarPopover}
         search={
           <button
             type="button"
@@ -218,6 +280,9 @@ export function HostMenuBar({
             <span className="command-bar__label min-w-0 flex-1 truncate text-left @max-3xl:hidden">
               {SEARCH_PLACEHOLDER}
             </span>
+            {/* The visible label and key are read together as the button's text, so the
+                two nodes need a space between them to match the accessible name. */}
+            {" "}
             <kbd className="command-bar__key hidden shrink-0 rounded-sm border border-[var(--hairline)] px-1 py-0.5 text-[length:var(--text-caption,11px)] @min-5xl:inline">
               {SEARCH_SHORTCUT}
             </kbd>
@@ -233,6 +298,18 @@ export function HostMenuBar({
             onClick={actions.toggleSync}
           />
         }
+        {...(settingsAction === undefined
+          ? {}
+          : {
+              controls: (
+                <IconButton
+                  label="Settings"
+                  onClick={(event) => settingsAction(event.currentTarget)}
+                >
+                  {"\u2699"}
+                </IconButton>
+              ),
+            })}
       />
       <NewTabPicker
         open={pickOpen}
@@ -240,18 +317,12 @@ export function HostMenuBar({
         screens={pickerScreens(picker)}
         openDocuments={pickerOpenDocuments(picker)}
         onClose={() => setPickOpen(false)}
-        onOpenPack={actions.picker.openPack}
-        onOpenDocument={actions.picker.openDocument}
-        onNewDocument={actions.picker.newDocument}
-        onOpenScreen={actions.picker.openScreen}
-        onNewScreen={() => {
-          setPickOpen(false);
-          actions.picker.newScreen();
-        }}
-        onOpenSettings={(section) => {
-          setPickOpen(false);
-          actions.settings(section);
-        }}
+        onOpenPack={chooseAction(actions.picker.openPack)}
+        onOpenDocument={chooseAction(actions.picker.openDocument)}
+        onNewDocument={chooseAction(actions.picker.newDocument)}
+        onOpenScreen={chooseAction(actions.picker.openScreen)}
+        onNewScreen={chooseAction(actions.picker.newScreen)}
+        onOpenSettings={chooseAction((section) => actions.settings(section))}
       />
     </>
   );

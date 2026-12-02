@@ -84,6 +84,14 @@ describe("NewTabPicker", () => {
     expect(search()).toHaveAccessibleName("Search packs, Screens and documents");
   });
 
+  it("closes when the window loses focus", () => {
+    const props = renderPicker();
+
+    fireEvent(window, new Event("blur"));
+
+    expect(props.onClose).toHaveBeenCalled();
+  });
+
   it("opens a pack that declares documents at a second level and steps back", () => {
     const props = renderPicker();
 

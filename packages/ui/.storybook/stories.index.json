@@ -611,6 +611,19 @@
       ]
     },
     {
+      "id": "components-hosttabbar--switch-list-signals-the-host",
+      "title": "Components/HostTabBar",
+      "name": "Switch List Signals The Host",
+      "importPath": "src/chrome/HostTabBar.stories.tsx",
+      "module": "packages/ui/src/chrome/HostTabBar.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:host",
+        "status:experimental",
+        "play-fn"
+      ]
+    },
+    {
       "id": "components-hosttabbar--two-rows",
       "title": "Components/HostTabBar",
       "name": "Two Rows",
@@ -2475,6 +2488,32 @@
       "id": "workbench-hostmenubar--phone",
       "title": "Workbench/HostMenuBar",
       "name": "Phone",
+      "importPath": "src/chrome/HostMenuBar.stories.tsx",
+      "module": "packages/ui/src/chrome/HostMenuBar.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:host",
+        "status:experimental",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "workbench-hostmenubar--picker-signals-the-host",
+      "title": "Workbench/HostMenuBar",
+      "name": "Picker Signals The Host",
+      "importPath": "src/chrome/HostMenuBar.stories.tsx",
+      "module": "packages/ui/src/chrome/HostMenuBar.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:host",
+        "status:experimental",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "workbench-hostmenubar--settings",
+      "title": "Workbench/HostMenuBar",
+      "name": "Settings",
       "importPath": "src/chrome/HostMenuBar.stories.tsx",
       "module": "packages/ui/src/chrome/HostMenuBar.stories.tsx",
       "tags": [

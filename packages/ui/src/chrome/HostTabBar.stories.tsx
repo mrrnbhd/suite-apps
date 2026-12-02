@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, within } from "storybook/test";
+import { expect, fn, screen, userEvent, waitFor, within } from "storybook/test";
 import { AppMark } from "../AppMark.js";
 import { IconButton } from "../IconButton.js";
 import { SyncPill } from "../menu/SyncPill.js";
@@ -160,6 +160,26 @@ export const SwitchListOpen: Story = {
       "aria-checked",
       "true",
     );
+  },
+};
+
+/**
+ * A bar menu is a popover over the page, not part of the chrome's own row. The host hears
+ * it open and, from whichever route closes it, that it is gone — that is the signal Desk
+ * uses to hide the active pack view so the list is not cut off at the bar's edge.
+ */
+export const SwitchListSignalsTheHost: Story = {
+  args: {
+    tabs: [...tabs, { id: "help", title: "Help", kind: "pack" }],
+    onPopoverChange: fn(),
+  },
+  play: async ({ args }) => {
+    await userEvent.click(screen.getByRole("button", { name: "All tabs" }));
+    await waitFor(() => expect(args.onPopoverChange).toHaveBeenLastCalledWith(true));
+
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(args.onPopoverChange).toHaveBeenLastCalledWith(false));
+    await expect(screen.queryByRole("menu")).not.toBeInTheDocument();
   },
 };
 

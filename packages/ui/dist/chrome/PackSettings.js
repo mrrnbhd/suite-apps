@@ -34,16 +34,39 @@ function SettingsHomeRow({ screen, onOpenScreen, onSetHomeScreen, }) {
  * catalogue widget a Screen can hold. It draws the snapshot it is given and calls a callback;
  * it never keeps a preference or a document here.
  */
-export function PackSettings({ open, section, theme, themeChoices, screens, library, onSection, onClose, onSetTheme, onOpenScreen, onSetHomeScreen, }) {
+export function PackSettings({ open, section, theme, themeChoices, screens, library, onSection, onClose, returnFocusTo, onSetTheme, onOpenScreen, onSetHomeScreen, }) {
     const mode = theme.source ?? theme.mode ?? "system";
     const density = theme.density ?? "cozy";
     const nav = useRef(new Map());
+    const wasOpen = useRef(false);
+    const restoreTo = useRef(null);
     // Opening Settings puts the keyboard on the active section, as the vanilla page did.
     useEffect(() => {
         if (!open)
             return;
         nav.current.get(section)?.focus();
     }, [open, section]);
+    /**
+     * Closing puts the keyboard back on the control that opened Settings.
+     *
+     * A section keeps no state once closed, so the host hands in the trigger element. The
+     * element is checked for connection: a bar that was replaced while Settings was up leaves
+     * nothing to focus, and focusing a detached node would silently drop the keyboard.
+     */
+    useEffect(() => {
+        if (open) {
+            wasOpen.current = true;
+            restoreTo.current = returnFocusTo ?? null;
+            return;
+        }
+        if (!wasOpen.current)
+            return;
+        wasOpen.current = false;
+        const target = restoreTo.current;
+        restoreTo.current = null;
+        if (target?.isConnected === true)
+            target.focus();
+    }, [open, returnFocusTo]);
     /** Apply one choice: merge it with the resolved theme the host already draws. */
     const chooseTheme = (patch) => {
         onSetTheme({

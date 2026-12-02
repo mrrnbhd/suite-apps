@@ -1,4 +1,5 @@
-import { createElement } from "react";
+import { createElement, useEffect, useState } from "react";
+import { fireEvent, render, screen as view } from "@testing-library/react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import type { PackLibraryProps } from "./PackLibrary.js";
@@ -156,5 +157,79 @@ describe("the Settings surface", () => {
   it("is hidden when it is closed", () => {
     expect(markup({ open: false })).toMatch(/id="settings-surface"[^>]*hidden/u);
     expect(markup({ open: true })).not.toMatch(/id="settings-surface"[^>]*hidden/u);
+  });
+});
+
+/**
+ * A host in miniature: the bar's trigger, the surface it opened, and Escape. Both Desk and
+ * Go render this exact pair, so the focus contract is proven here rather than assumed.
+ */
+function SettingsHost() {
+  const [open, setOpen] = useState(true);
+  const [trigger, setTrigger] = useState<HTMLButtonElement | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (event.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [open]);
+
+  return (
+    <>
+      <button type="button" ref={setTrigger}>
+        Settings
+      </button>
+      <PackSettings
+        {...settingsProps()}
+        open={open}
+        onClose={() => setOpen(false)}
+        returnFocusTo={trigger}
+      />
+    </>
+  );
+}
+
+describe("closing Settings", () => {
+  it("returns focus to the control that opened it", () => {
+    render(<SettingsHost />);
+    const trigger = view.getByRole("button", { name: "Settings" });
+
+    fireEvent.click(view.getByRole("button", { name: "Close settings" }));
+
+    expect(view.getByRole("dialog", { hidden: true })).toHaveAttribute("hidden");
+    expect(trigger).toHaveFocus();
+  });
+
+  it("does the same when Escape closes it", () => {
+    render(<SettingsHost />);
+    const trigger = view.getByRole("button", { name: "Settings" });
+
+    fireEvent.keyDown(document, { key: "Escape" });
+
+    expect(view.getByRole("dialog", { hidden: true })).toHaveAttribute("hidden");
+    expect(trigger).toHaveFocus();
+  });
+
+  it("does not move focus when the host named no opener", () => {
+    function NoTrigger() {
+      const [open, setOpen] = useState(true);
+      return <PackSettings {...settingsProps()} open={open} onClose={() => setOpen(false)} />;
+    }
+    render(
+      <>
+        <button type="button">Elsewhere</button>
+        <NoTrigger />
+      </>,
+    );
+    const elsewhere = view.getByRole("button", { name: "Elsewhere" });
+    elsewhere.focus();
+
+    fireEvent.click(view.getByRole("button", { name: "Close settings" }));
+
+    expect(view.getByRole("dialog", { hidden: true })).toHaveAttribute("hidden");
+    expect(elsewhere).toHaveFocus();
   });
 });

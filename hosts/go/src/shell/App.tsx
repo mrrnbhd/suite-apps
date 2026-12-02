@@ -101,6 +101,7 @@ import {
 } from "./hostProps.js";
 import { IsolatedModule } from "./IsolatedModule.js";
 import { MountedModule } from "./MountedModule.js";
+import { handleSettingsEscape } from "./settingsEscape.js";
 
 /**
  * The container.
@@ -260,6 +261,8 @@ export function App() {
   const cleanups = useRef(new Map<string, () => Promise<void>>());
   const flushes = useRef(new Map<string, () => Promise<void>>());
   const idleTimers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
+  /** The bar's Settings control, so closing Settings can focus it again. */
+  const settingsTrigger = useRef<HTMLElement | null>(null);
   // The frame bridge is built once per pack, while consent state changes. The
   // ref keeps the latest gate without rebuilding an installed pack's bridge.
   const askConsentRef = useRef<(moduleId: string, capability: PackCapability) => Promise<boolean>>(
@@ -643,6 +646,16 @@ export function App() {
       void subscription.then((handle) => handle.remove());
     };
   }, [mounted, flushModule]);
+
+  // Escape closes Settings on a keyboard host; the Android back button does the same.
+  useEffect(() => {
+    if (!settingsOpen) return;
+    const onKeyDown = (event: KeyboardEvent): void => {
+      handleSettingsEscape(event, () => setSettingsOpen(false));
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [settingsOpen]);
 
   // Android's back button belongs to the container: settings, then the command
   // surface, then from a tab to Home, then out of the app.
@@ -1145,6 +1158,7 @@ export function App() {
           return { outcome: { ok: true, message: "Opened Home." }, clearQuery: true };
         }
         if (command.id === "go.settings") {
+          settingsTrigger.current = null;
           setSettingsOpen(true);
           return { outcome: { ok: true, message: "Opened Settings." }, clearQuery: true };
         }
@@ -1217,6 +1231,8 @@ export function App() {
       newTab: () => setOpenPicker((value) => value + 1),
       home: showHomeTab,
       settings: (section) => {
+        // The picker and menus own their own focus return; only the bar's gear is a target.
+        settingsTrigger.current = null;
         setSettingsOpen(true);
         if (
           section !== undefined &&
@@ -1228,6 +1244,12 @@ export function App() {
       openCommands: () => setCommandOpen((open) => !open),
       toggleSync: () =>
         setNotice("Sync is not available on this phone. Everything stays on this device."),
+      // The bar's own control keeps the section the person last opened; Appearance is the
+      // initial one, so a first press lands there. The element comes back on close.
+      openSettings: (trigger) => {
+        settingsTrigger.current = trigger;
+        setSettingsOpen(true);
+      },
       packMenuAction: () => undefined,
       picker: {
         load: async (): Promise<HostMenuBarPickerData> => ({
@@ -1417,6 +1439,7 @@ export function App() {
         library={library}
         onSection={setSettingsSection}
         onClose={() => setSettingsOpen(false)}
+        returnFocusTo={settingsTrigger.current}
         onSetTheme={onSetTheme}
         onOpenScreen={(id) => {
           activateScreen(id);

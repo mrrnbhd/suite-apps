@@ -89,6 +89,15 @@ export interface HostTabBarProps {
 	 * contents swap, which reads as a flicker rather than a change.
 	 */
 	readonly packKey?: string;
+	/**
+	 * Tells the host when a bar popover that can extend below the bar opens or closes.
+	 *
+	 * The switch list and the pack's folded controls are HTML drawn over the page. A host
+	 * that lays a native surface over that page (Desk's `WebContentsView`) cannot show them
+	 * unless it steps its own surface aside while a menu is up. A host whose packs live in
+	 * the page (Go's iframes) omits the callback; the default does nothing.
+	 */
+	readonly onPopoverChange?: (open: boolean) => void;
 	readonly "data-testid"?: string;
 }
 
@@ -119,6 +128,7 @@ export function HostTabBar({
 	searchShortcut,
 	pack,
 	packKey,
+	onPopoverChange,
 	"data-testid": testId = "host-tab-bar",
 }: HostTabBarProps): ReactNode {
 	const tabButtons = useRef(new Map<string, HTMLButtonElement>());
@@ -205,6 +215,10 @@ export function HostTabBar({
 	function closeSwitch(returnFocus: boolean) {
 		setSwitchOpen(false);
 		setSwitchAt(null);
+		// Tell the host now, before an item's click can activate a tab. The state update
+		// above reaches the host a render later, and a host that hides its pack would then
+		// restore it without focus on the tab the person just chose.
+		notifyPopover.current?.(false);
 		if (returnFocus) switchTrigger.current?.focus();
 	}
 
@@ -226,11 +240,20 @@ export function HostTabBar({
 			}
 		};
 		const onReposition = () => placeSwitch();
+		// A window that loses focus closes the list: the menu is drawn over the host's own
+		// page, and a host that hides its pack beneath it has to hear about the close even
+		// when the press lands in another window.
+		const onBlur = () => {
+			setSwitchOpen(false);
+			setSwitchAt(null);
+		};
 		window.addEventListener("pointerdown", onPointerDown, true);
+		window.addEventListener("blur", onBlur);
 		window.addEventListener("resize", onReposition);
 		window.addEventListener("scroll", onReposition, true);
 		return () => {
 			window.removeEventListener("pointerdown", onPointerDown, true);
+			window.removeEventListener("blur", onBlur);
 			window.removeEventListener("resize", onReposition);
 			window.removeEventListener("scroll", onReposition, true);
 		};
@@ -254,6 +277,8 @@ export function HostTabBar({
 	function closeFold(returnFocus: boolean) {
 		setFoldOpen(false);
 		setFoldAt(null);
+		// Same reason as the switch list: the host hears the close before the row's action.
+		notifyPopover.current?.(false);
 		if (returnFocus) foldTrigger.current?.focus();
 	}
 
@@ -280,15 +305,44 @@ export function HostTabBar({
 			}
 		};
 		const onReposition = () => placeFold();
+		// The same close route as the switch list: losing the window is losing the menu.
+		const onBlur = () => {
+			setFoldOpen(false);
+			setFoldAt(null);
+		};
 		window.addEventListener("pointerdown", onPointerDown, true);
+		window.addEventListener("blur", onBlur);
 		window.addEventListener("resize", onReposition);
 		window.addEventListener("scroll", onReposition, true);
 		return () => {
 			window.removeEventListener("pointerdown", onPointerDown, true);
+			window.removeEventListener("blur", onBlur);
 			window.removeEventListener("resize", onReposition);
 			window.removeEventListener("scroll", onReposition, true);
 		};
 	}, [foldOpen, placeFold]);
+
+	/**
+	 * One answer for both menus: is a bar popover currently drawn over the page?
+	 *
+	 * The callback is kept in a ref so a host that passes a new function on each render does
+	 * not make the effect fire again. Unmounting reports a close, so a host that hid its
+	 * surface for a menu cannot stay hidden after the bar is gone.
+	 */
+	const notifyPopover = useRef(onPopoverChange);
+	useEffect(() => {
+		notifyPopover.current = onPopoverChange;
+	}, [onPopoverChange]);
+	const popoverOpen = switchOpen || foldOpen;
+	useEffect(() => {
+		notifyPopover.current?.(popoverOpen);
+	}, [popoverOpen]);
+	useEffect(
+		() => () => {
+			notifyPopover.current?.(false);
+		},
+		[],
+	);
 
 	function foldRowName(row: PackMenuFoldRow): string {
 		if (row.role === "choice") return "menuitemradio";

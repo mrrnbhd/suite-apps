@@ -9,7 +9,7 @@ const SWITCH_WIDTH = 240;
 const FOLD_BOX = "fixed z-50 overflow-hidden rounded-lg border border-[var(--hairline)] bg-[var(--surface)] p-1 shadow-[var(--shadow-xl)] starting:scale-95 starting:opacity-0 motion-safe:transition-[opacity,transform] motion-safe:duration-[var(--duration-fast,100ms)] motion-safe:ease-[var(--ease-standard,cubic-bezier(0.4,0,0.2,1))]";
 /** A menu row: the switch list's one entry per open tab. */
 const SWITCH_ROW = "flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[length:var(--text-label,12px)] outline-none text-[var(--ink-muted)] hover:bg-[var(--surface-sunk)] hover:text-[var(--ink)]";
-export function HostTabBar({ tabs, activeTabId = null, onActivate, onClose, onTabMenu, onNewTab, mark, onHome, homeLabel = "Home", sync, controls, search, onOpenSearch, searchPlaceholder, searchShortcut, pack, packKey, "data-testid": testId = "host-tab-bar", }) {
+export function HostTabBar({ tabs, activeTabId = null, onActivate, onClose, onTabMenu, onNewTab, mark, onHome, homeLabel = "Home", sync, controls, search, onOpenSearch, searchPlaceholder, searchShortcut, pack, packKey, onPopoverChange, "data-testid": testId = "host-tab-bar", }) {
     const tabButtons = useRef(new Map());
     const activeIndex = tabs.findIndex((tab) => tab.id === activeTabId);
     const switchTrigger = useRef(null);
@@ -90,6 +90,10 @@ export function HostTabBar({ tabs, activeTabId = null, onActivate, onClose, onTa
     function closeSwitch(returnFocus) {
         setSwitchOpen(false);
         setSwitchAt(null);
+        // Tell the host now, before an item's click can activate a tab. The state update
+        // above reaches the host a render later, and a host that hides its pack would then
+        // restore it without focus on the tab the person just chose.
+        notifyPopover.current?.(false);
         if (returnFocus)
             switchTrigger.current?.focus();
     }
@@ -108,11 +112,20 @@ export function HostTabBar({ tabs, activeTabId = null, onActivate, onClose, onTa
             }
         };
         const onReposition = () => placeSwitch();
+        // A window that loses focus closes the list: the menu is drawn over the host's own
+        // page, and a host that hides its pack beneath it has to hear about the close even
+        // when the press lands in another window.
+        const onBlur = () => {
+            setSwitchOpen(false);
+            setSwitchAt(null);
+        };
         window.addEventListener("pointerdown", onPointerDown, true);
+        window.addEventListener("blur", onBlur);
         window.addEventListener("resize", onReposition);
         window.addEventListener("scroll", onReposition, true);
         return () => {
             window.removeEventListener("pointerdown", onPointerDown, true);
+            window.removeEventListener("blur", onBlur);
             window.removeEventListener("resize", onReposition);
             window.removeEventListener("scroll", onReposition, true);
         };
@@ -134,6 +147,8 @@ export function HostTabBar({ tabs, activeTabId = null, onActivate, onClose, onTa
     function closeFold(returnFocus) {
         setFoldOpen(false);
         setFoldAt(null);
+        // Same reason as the switch list: the host hears the close before the row's action.
+        notifyPopover.current?.(false);
         if (returnFocus)
             foldTrigger.current?.focus();
     }
@@ -156,15 +171,40 @@ export function HostTabBar({ tabs, activeTabId = null, onActivate, onClose, onTa
             }
         };
         const onReposition = () => placeFold();
+        // The same close route as the switch list: losing the window is losing the menu.
+        const onBlur = () => {
+            setFoldOpen(false);
+            setFoldAt(null);
+        };
         window.addEventListener("pointerdown", onPointerDown, true);
+        window.addEventListener("blur", onBlur);
         window.addEventListener("resize", onReposition);
         window.addEventListener("scroll", onReposition, true);
         return () => {
             window.removeEventListener("pointerdown", onPointerDown, true);
+            window.removeEventListener("blur", onBlur);
             window.removeEventListener("resize", onReposition);
             window.removeEventListener("scroll", onReposition, true);
         };
     }, [foldOpen, placeFold]);
+    /**
+     * One answer for both menus: is a bar popover currently drawn over the page?
+     *
+     * The callback is kept in a ref so a host that passes a new function on each render does
+     * not make the effect fire again. Unmounting reports a close, so a host that hid its
+     * surface for a menu cannot stay hidden after the bar is gone.
+     */
+    const notifyPopover = useRef(onPopoverChange);
+    useEffect(() => {
+        notifyPopover.current = onPopoverChange;
+    }, [onPopoverChange]);
+    const popoverOpen = switchOpen || foldOpen;
+    useEffect(() => {
+        notifyPopover.current?.(popoverOpen);
+    }, [popoverOpen]);
+    useEffect(() => () => {
+        notifyPopover.current?.(false);
+    }, []);
     function foldRowName(row) {
         if (row.role === "choice")
             return "menuitemradio";

@@ -19,6 +19,8 @@ import type {
 export interface ChromeApi {
   state(): Promise<ShellState>;
   chromeHeight(height: number): Promise<unknown>;
+  /** A bar popover is up; the host hides the pack view until it closes. */
+  popover(open: boolean): Promise<unknown>;
   openPack(packId: string): Promise<unknown>;
   activateTab(tabId: string): Promise<unknown>;
   closeTab(tabId: string): Promise<unknown>;

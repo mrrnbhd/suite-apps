@@ -34,6 +34,14 @@ export interface PackSettingsProps {
   readonly library: PackLibraryProps;
   readonly onSection: (section: PackSettingsSection) => void;
   readonly onClose: () => void;
+  /**
+   * The control that opened Settings, so closing it puts the keyboard back there.
+   *
+   * The host passes the element it actually used — the bar's Settings button — rather than
+   * this surface looking up a button by id. Null means the host opened it from a route that
+   * owns its own focus return (a menu, the picker or the Command Surface).
+   */
+  readonly returnFocusTo?: HTMLElement | null;
   readonly onSetTheme: (choice: ThemeChoice) => void;
   readonly onOpenScreen: (screenId: string) => void;
   readonly onSetHomeScreen: (screenId: string) => void;
@@ -140,6 +148,7 @@ export function PackSettings({
   library,
   onSection,
   onClose,
+  returnFocusTo,
   onSetTheme,
   onOpenScreen,
   onSetHomeScreen,
@@ -147,12 +156,34 @@ export function PackSettings({
   const mode = theme.source ?? theme.mode ?? "system";
   const density = theme.density ?? "cozy";
   const nav = useRef(new Map<PackSettingsSection, HTMLButtonElement>());
+  const wasOpen = useRef(false);
+  const restoreTo = useRef<HTMLElement | null>(null);
 
   // Opening Settings puts the keyboard on the active section, as the vanilla page did.
   useEffect(() => {
     if (!open) return;
     nav.current.get(section)?.focus();
   }, [open, section]);
+
+  /**
+   * Closing puts the keyboard back on the control that opened Settings.
+   *
+   * A section keeps no state once closed, so the host hands in the trigger element. The
+   * element is checked for connection: a bar that was replaced while Settings was up leaves
+   * nothing to focus, and focusing a detached node would silently drop the keyboard.
+   */
+  useEffect(() => {
+    if (open) {
+      wasOpen.current = true;
+      restoreTo.current = returnFocusTo ?? null;
+      return;
+    }
+    if (!wasOpen.current) return;
+    wasOpen.current = false;
+    const target = restoreTo.current;
+    restoreTo.current = null;
+    if (target?.isConnected === true) target.focus();
+  }, [open, returnFocusTo]);
 
   /** Apply one choice: merge it with the resolved theme the host already draws. */
   const chooseTheme = (patch: Partial<ThemeChoice>): void => {
