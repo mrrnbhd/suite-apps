@@ -161,10 +161,19 @@ function headings(path) {
   return found;
 }
 
+function stripTags(text) {
+  let out = "";
+  let inTag = false;
+  for (const character of text) {
+    if (character === "<") inTag = true;
+    else if (character === ">" && inTag) inTag = false;
+    else if (!inTag) out += character;
+  }
+  return out;
+}
+
 function githubSlug(text) {
-  return text
-    .replace(/<[^>]*>/g, "")
-    .replace(/[<>]/g, "")
+  return stripTags(text)
     .replace(/!\[[^\]]*\]\([^)]*\)/g, "")
     .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
     .replace(/[`*_~]/g, "")

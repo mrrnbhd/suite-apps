@@ -82,10 +82,19 @@ function decodeEntities(value) {
  * The slug `scripts/docs-check.mjs` uses for a heading. Sharing the algorithm
  * is what keeps an in-page anchor and the checker's idea of it the same.
  */
+function stripTags(text) {
+  let out = "";
+  let inTag = false;
+  for (const character of text) {
+    if (character === "<") inTag = true;
+    else if (character === ">" && inTag) inTag = false;
+    else if (!inTag) out += character;
+  }
+  return out;
+}
+
 function githubSlug(text) {
-  return text
-    .replace(/<[^>]*>/g, "")
-    .replace(/[<>]/g, "")
+  return stripTags(text)
     .replace(/!\[[^\]]*\]\([^)]*\)/g, "")
     .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
     .replace(/[`*_~]/g, "")
@@ -441,7 +450,7 @@ function renderPage(page) {
     renderer: {
       heading({ tokens, depth }) {
         const inner = this.parser.parseInline(tokens);
-        const text = decodeEntities(inner.replace(/<[^>]*>/g, "").replace(/[<>]/g, ""));
+        const text = decodeEntities(stripTags(inner));
         const base = githubSlug(text);
         if (base.length === 0) return `<h${depth}>${inner}</h${depth}>`;
         const count = seen.get(base) ?? 0;
