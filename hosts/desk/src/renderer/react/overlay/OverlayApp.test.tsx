@@ -2,7 +2,12 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
-import type { OverlayAction, OverlayClosedMessage, OverlayDescriptor } from "../../../shared.js";
+import type {
+  OverlayAction,
+  OverlayClosedMessage,
+  OverlayCommandRequest,
+  OverlayDescriptor,
+} from "../../../shared.js";
 import type { OverlayApi } from "./bridge.js";
 import { OverlayApp } from "./OverlayApp.js";
 
@@ -20,18 +25,23 @@ import { OverlayApp } from "./OverlayApp.js";
 interface FakeOverlayApi extends OverlayApi {
   readonly actions: OverlayAction[];
   readonly closes: OverlayClosedMessage["reason"][];
+  readonly requests: OverlayCommandRequest[];
   show(descriptor: OverlayDescriptor): void;
   hide(): void;
 }
 
-function fakeApi(): FakeOverlayApi {
+function fakeApi(
+  answer: (request: OverlayCommandRequest) => unknown = () => undefined,
+): FakeOverlayApi {
   let show: ((descriptor: OverlayDescriptor) => void) | null = null;
   let hide: (() => void) | null = null;
   const actions: OverlayAction[] = [];
   const closes: OverlayClosedMessage["reason"][] = [];
+  const requests: OverlayCommandRequest[] = [];
   return {
     actions,
     closes,
+    requests,
     onShow(listener) {
       show = listener;
     },
@@ -45,6 +55,10 @@ function fakeApi(): FakeOverlayApi {
     closed(reason) {
       closes.push(reason);
       return Promise.resolve();
+    },
+    command(request) {
+      requests.push(request);
+      return Promise.resolve(answer(request));
     },
     show(descriptor) {
       show?.(descriptor);
@@ -125,7 +139,7 @@ const pickerDescriptor: OverlayDescriptor = {
   },
 };
 
-const settingsDescriptor: OverlayDescriptor = {
+const settingsDescriptor: Extract<OverlayDescriptor, { kind: "settings" }> = {
   kind: "settings",
   trigger: "settings",
   payload: {
@@ -141,6 +155,7 @@ const settingsDescriptor: OverlayDescriptor = {
       catalogue: [],
       cataloguePresent: false,
       catalogueSource: "The local catalogue directory is in use.",
+      refusalLabels: {},
     },
   },
 };
@@ -161,11 +176,66 @@ const syncDescriptor: OverlayDescriptor = {
   },
 };
 
+const commandDescriptor: OverlayDescriptor = {
+  kind: "command",
+  trigger: "command",
+  payload: { activePackId: "planner" },
+};
+
+const commandListing = {
+  commands: [
+    {
+      id: "planner.quick-task",
+      title: "Quick task",
+      subtitle: "Planner",
+      scope: "today",
+      source: "pack" as const,
+      packId: "planner",
+      packName: "Planner",
+    },
+  ],
+  apps: [{ id: "planner", name: "Planner", scopes: ["today"] }],
+  recent: [],
+  notice: null,
+};
+
+/** A fake main: the surface's requests answered as the host would. */
+function commandAnswer(request: OverlayCommandRequest): unknown {
+  switch (request.method) {
+    case "list":
+      return commandListing;
+    case "search":
+      return { ok: true, hits: [], message: null };
+    case "items":
+      return {
+        ok: true,
+        scopes: [],
+        items: [],
+        ageMs: 0,
+        stale: false,
+        placeholder: true,
+        message: null,
+      };
+    case "invoke":
+      return { outcome: { ok: true, message: "Ran it." }, clearQuery: false };
+    case "capture":
+      return { ok: true, message: "Captured." };
+    case "open-item":
+      return { ok: true, message: "Opened." };
+    case "clear-recents":
+      return commandListing;
+    default:
+      return undefined;
+  }
+}
+
 let root: Root | null = null;
 let container: HTMLDivElement | null = null;
 
-async function mount(): Promise<FakeOverlayApi> {
-  const api = fakeApi();
+async function mount(
+  answer?: (request: OverlayCommandRequest) => unknown,
+): Promise<FakeOverlayApi> {
+  const api = fakeApi(answer);
   container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
@@ -184,6 +254,21 @@ async function show(api: FakeOverlayApi, descriptor: OverlayDescriptor): Promise
 async function press(key: string, options: { readonly shiftKey?: boolean } = {}): Promise<void> {
   await act(async () => {
     document.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, ...options }));
+  });
+}
+
+async function pressOn(target: EventTarget, key: string): Promise<void> {
+  await act(async () => {
+    target.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
+  });
+}
+
+/** Type into a controlled React input the way a person does: value setter, then input. */
+async function typeInto(input: HTMLInputElement, value: string): Promise<void> {
+  const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+  await act(async () => {
+    setter?.call(input, value);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
   });
 }
 
@@ -382,5 +467,98 @@ describe("the overlay page", () => {
     api.closes.length = 0;
     await pointerDown(document.querySelector('[data-testid="overlay-scrim"]') as HTMLElement);
     expect(api.closes).toEqual(["click-away"]);
+  });
+
+  it("draws the shared Command Surface from the overlay's live proxy", async () => {
+    const api = await mount(commandAnswer);
+    await show(api, commandDescriptor);
+
+    expect(document.querySelector("#command-surface")).not.toBeNull();
+    expect(document.querySelector("#command-query")).not.toBeNull();
+    expect(api.requests).toContainEqual(
+      expect.objectContaining({ method: "list", packId: "planner" }),
+    );
+    expect(document.querySelector("#command-results")?.textContent).toContain("Quick task");
+  });
+
+  it("asks for a new listing when the query changes", async () => {
+    const api = await mount(commandAnswer);
+    await show(api, commandDescriptor);
+
+    const input = document.querySelector("#command-query") as HTMLInputElement;
+    await typeInto(input, "quick");
+
+    const lists = api.requests.filter((request) => request.method === "list");
+    expect(lists.length).toBeGreaterThan(1);
+    expect(lists.at(-1)).toMatchObject({ method: "list", query: "quick" });
+  });
+
+  it("invokes through the proxy and shows the surface's message", async () => {
+    const api = await mount(commandAnswer);
+    await show(api, commandDescriptor);
+
+    const input = document.querySelector("#command-query") as HTMLInputElement;
+    input.focus();
+    await pressOn(input, "Enter");
+    await act(async () => {});
+
+    expect(api.requests).toContainEqual(
+      expect.objectContaining({
+        method: "invoke",
+        commandId: "planner.quick-task",
+        scope: "today",
+        text: "",
+      }),
+    );
+    expect(document.querySelector("#command-note")?.textContent).toContain("Ran it.");
+    expect(api.closes).toEqual([]);
+  });
+
+  it("closes the Command Surface with the reason the press caused", async () => {
+    const api = await mount(commandAnswer);
+    await show(api, commandDescriptor);
+
+    const input = document.querySelector("#command-query") as HTMLInputElement;
+    input.focus();
+    await pressOn(input, "Escape");
+    expect(api.closes).toEqual(["escape"]);
+
+    const closeButton = document.querySelector("#command-close") as HTMLElement;
+    await pointerDown(closeButton);
+    await click(closeButton);
+    expect(api.closes).toEqual(["escape", "close"]);
+  });
+
+  it("draws the host's carried refusal sentence for a catalogue row", async () => {
+    const api = await mount();
+    await show(api, {
+      ...settingsDescriptor,
+      payload: {
+        ...settingsDescriptor.payload,
+        section: "packs",
+        library: {
+          ...settingsDescriptor.payload.library,
+          cataloguePresent: true,
+          catalogue: [
+            {
+              id: "planner",
+              name: "Planner",
+              version: "1.0.0",
+              description: null,
+              color: "#888888",
+              trusted: false,
+              refusal: "The publisher key is not in the trust store.",
+              publisher: null,
+              capabilities: [],
+              platform: { state: "available", reason: null },
+              sizeBytes: 10,
+            },
+          ],
+          refusalLabels: { planner: "Publisher not trusted" },
+        },
+      },
+    });
+
+    expect(document.body.textContent).toContain("Publisher not trusted");
   });
 });

@@ -1,4 +1,9 @@
-import type { OverlayAction, OverlayClosedMessage, OverlayDescriptor } from "../../../shared.js";
+import type {
+  OverlayAction,
+  OverlayClosedMessage,
+  OverlayCommandRequest,
+  OverlayDescriptor,
+} from "../../../shared.js";
 
 /**
  * The overlay bridge as this page's React tree sees it.
@@ -12,6 +17,13 @@ export interface OverlayApi {
   action(action: OverlayAction): Promise<unknown>;
   /** Escape, a click away, or a lost window. */
   closed(reason: OverlayClosedMessage["reason"]): Promise<unknown>;
+  /**
+   * The Command Surface's live source proxy.
+   *
+   * One validated request goes to main, which owns discovery, consent, ranking, recency
+   * and every provider call. A rejected call is the surface's own message.
+   */
+  command(request: OverlayCommandRequest): Promise<unknown>;
   onShow(listener: (descriptor: OverlayDescriptor) => void): void;
   onHide(listener: () => void): void;
 }

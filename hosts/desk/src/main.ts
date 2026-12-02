@@ -1,7 +1,7 @@
 import { mkdir, readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { isMenuSlotAction, parseMenuSlots } from "@suite/contracts";
+import { type CommandOutcome, isMenuSlotAction, parseMenuSlots } from "@suite/contracts";
 import { desktopCsp, isTrustedSender, resolveProtocolAsset } from "@suite/desktop";
 import { isPublisherKeyTrusted, type PackDocument, SUITE_PUBLISHER_ID } from "@suite/pack";
 import { isPackCapability, type PackCapability } from "@suite/pack/capabilities";
@@ -26,8 +26,15 @@ import {
   installCataloguePack,
   loadCatalogue,
 } from "./catalogue.js";
-import { CommandBroker, type HostCommand } from "./commandBroker.js";
+import {
+  CommandBroker,
+  type CommandListing,
+  type HostCommand,
+  type ScopeView,
+  type SearchView,
+} from "./commandBroker.js";
 import { invokeProvider, registerCommandChannels } from "./commandInvocation.js";
+import { type CommandProxyOperations, routeOverlayCommand } from "./commandProxy.js";
 import { CommandRecency, ScopeRowsCache } from "./commandSurface.js";
 import {
   CAPABILITY_DENIALS,
@@ -1099,11 +1106,82 @@ function commandService(): CommandBroker {
   return commandBroker;
 }
 
-/** Route a `suite://` link a provider answered with. The broker already validated it. */
-async function openCommandLink(link: string | undefined): Promise<void> {
-  if (link === undefined || window === null) return;
+/** List commands. The chrome channel and the overlay proxy share this body. */
+function commandListing(query: string): CommandListing {
+  return commandService().listing(query);
+}
+
+/** Ask the open packs' search providers. The broker owns aggregation and ranking. */
+function commandSearch(query: string, scope: string): Promise<SearchView> {
+  return commandService().search(query, scope);
+}
+
+/** One scope's rows, clamped the same way the chrome channel clamps its limit. */
+function commandItems(
+  packId: string,
+  scopeId: string,
+  limit: number | undefined,
+): Promise<ScopeView> {
+  const bounded = limit === undefined ? 20 : Math.min(50, Math.max(1, limit));
+  return commandService().items(packId, scopeId, bounded);
+}
+
+/** Run one command and route any `suite://` link its provider answered with. */
+async function commandInvoke(
+  commandId: string,
+  scope: string,
+  args: unknown,
+): Promise<CommandOutcome> {
+  const outcome = await commandService().invoke(commandId, scope, args);
+  await commandOpenLink(outcome.open);
+  return outcome;
+}
+
+/** Capture into one scope and route any `suite://` link its provider answered with. */
+async function commandCapture(
+  packId: string,
+  scopeId: string,
+  values: unknown,
+): Promise<CommandOutcome> {
+  const outcome = await commandService().capture(packId, scopeId, values);
+  await commandOpenLink(outcome.open);
+  return outcome;
+}
+
+/** Open one scope row, or the whole scope when no item is named. */
+async function commandOpenItem(
+  packId: string,
+  scopeId: string,
+  itemId: string | undefined,
+): Promise<CommandOutcome> {
+  const outcome = await commandService().open(packId, scopeId, itemId);
+  await commandOpenLink(outcome.open);
+  return outcome;
+}
+
+/** Route one `suite://` link. A provider outcome and the overlay's open-hit use this rule. */
+async function commandOpenLink(link: string | undefined): Promise<void> {
+  if (link === undefined || !link.startsWith("suite://") || window === null) return;
   await window.openDeepLink(link);
 }
+
+/** Clear the session's recent list and answer with the fresh listing. */
+function commandClearRecents(): CommandListing {
+  commandService().clearRecents();
+  return commandService().listing("");
+}
+
+/** The operations the overlay proxy calls. They are the same helpers the chrome uses. */
+const commandProxyOperations: CommandProxyOperations = {
+  listing: commandListing,
+  search: commandSearch,
+  items: commandItems,
+  invoke: commandInvoke,
+  capture: commandCapture,
+  openItem: commandOpenItem,
+  openLink: commandOpenLink,
+  clearRecents: commandClearRecents,
+};
 
 function registerIpc(): void {
   registerProjectionChannels();
@@ -1170,6 +1248,14 @@ function registerIpc(): void {
     if (!isOverlayCloseReason(reason)) return;
     window?.closeOverlay(reason);
   });
+  /**
+   * The Command Surface's live source proxy.
+   *
+   * The overlay page draws the surface; it has no broker and no pack. One request names
+   * the operation and the ids it was given in rows, and this channel validates the shape
+   * before the same helpers the chrome's command channels call do any work.
+   */
+  onOverlay(OVERLAY_IPC.command, (request) => routeOverlayCommand(request, commandProxyOperations));
   onChrome(CHROME_IPC.openDocument, async (packId, documentId) => {
     if (typeof packId !== "string" || typeof documentId !== "string") return;
     await window?.openDocument(packId, documentId);
@@ -1317,14 +1403,12 @@ function registerIpc(): void {
 
   onChrome(CHROME_IPC.commandList, (query) => {
     if (typeof query !== "string") return undefined;
-    return commandService().listing(query);
+    return commandListing(query);
   });
   onChrome(CHROME_IPC.commandInvoke, async (commandId, scope, args) => {
     if (typeof commandId !== "string") return undefined;
     if (typeof scope !== "string") return undefined;
-    const outcome = await commandService().invoke(commandId, scope, args);
-    await openCommandLink(outcome.open);
-    return outcome;
+    return commandInvoke(commandId, scope, args);
   });
   onChrome(CHROME_IPC.commandScopes, (packId) => {
     if (typeof packId !== "string") return undefined;
@@ -1332,34 +1416,26 @@ function registerIpc(): void {
   });
   onChrome(CHROME_IPC.commandItems, (packId, scopeId, limit) => {
     if (typeof packId !== "string" || typeof scopeId !== "string") return undefined;
-    const bounded = typeof limit === "number" ? Math.min(50, Math.max(1, limit)) : 20;
-    return commandService().items(packId, scopeId, bounded);
+    return commandItems(packId, scopeId, typeof limit === "number" ? limit : undefined);
   });
   onChrome(CHROME_IPC.commandCapture, async (packId, scopeId, values) => {
     if (typeof packId !== "string" || typeof scopeId !== "string") return undefined;
-    const outcome = await commandService().capture(packId, scopeId, values);
-    await openCommandLink(outcome.open);
-    return outcome;
+    return commandCapture(packId, scopeId, values);
   });
   onChrome(CHROME_IPC.commandOpen, async (packId, scopeId, itemId) => {
     if (typeof packId !== "string" || typeof scopeId !== "string") return undefined;
     if (itemId !== undefined && typeof itemId !== "string") return undefined;
-    const outcome = await commandService().open(packId, scopeId, itemId);
-    await openCommandLink(outcome.open);
-    return outcome;
+    return commandOpenItem(packId, scopeId, itemId);
   });
   onChrome(CHROME_IPC.commandSearch, (query, scope) => {
     if (typeof query !== "string") return undefined;
-    return commandService().search(query, typeof scope === "string" ? scope : "global");
+    return commandSearch(query, typeof scope === "string" ? scope : "global");
   });
-  onChrome(CHROME_IPC.commandOpenLink, async (link) => {
-    if (typeof link !== "string" || !link.startsWith("suite://")) return;
-    await window?.openDeepLink(link);
+  onChrome(CHROME_IPC.commandOpenLink, (link) => {
+    if (typeof link !== "string") return undefined;
+    return commandOpenLink(link);
   });
-  onChrome(CHROME_IPC.commandClearRecents, () => {
-    commandService().clearRecents();
-    return commandService().listing("");
-  });
+  onChrome(CHROME_IPC.commandClearRecents, () => commandClearRecents());
 
   onPack(PACK_IPC.launch, (sender): PackLaunchContext => {
     return window?.launchFor(sender.tabId) ?? LAUNCHER_CONTEXT;

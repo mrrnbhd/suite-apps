@@ -1,5 +1,12 @@
+import type { CommandOutcome } from "@suite/contracts";
 import {
   type ChromeTheme,
+  type CommandInvokeResult,
+  type CommandListingView,
+  type CommandScopeView,
+  type CommandSearchView,
+  CommandSurface,
+  type CommandSurfaceSource,
   type NewTabDocument,
   type NewTabPack,
   NewTabPicker,
@@ -9,7 +16,15 @@ import {
   type PackSettingsSection,
   type ThemeChoice,
 } from "@suite/ui/chrome";
-import { type ReactNode, type RefObject, useCallback, useEffect, useRef, useState } from "react";
+import {
+  type ReactNode,
+  type RefObject,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import type {
   OverlayAction,
   OverlayClosedMessage,
@@ -113,6 +128,9 @@ export function OverlayApp({ api }: OverlayAppProps): ReactNode {
   if (descriptor.kind === "sync") {
     return <SyncSurface key={descriptor.trigger} descriptor={descriptor} api={api} />;
   }
+  if (descriptor.kind === "command") {
+    return <CommandSurfacePanel key={descriptor.trigger} descriptor={descriptor} api={api} />;
+  }
 
   return (
     <MenuSurface
@@ -133,6 +151,31 @@ function useSurfaceKeys(panel: RefObject<HTMLElement | null>, onEscape: () => vo
   useEffect(() => {
     const onKeyDown = (event: globalThis.KeyboardEvent): void => {
       if (event.key === "Escape") {
+        event.preventDefault();
+        onEscape();
+        return;
+      }
+      trapTab(event, panel.current);
+    };
+    document.addEventListener("keydown", onKeyDown, true);
+    return () => document.removeEventListener("keydown", onKeyDown, true);
+  }, [onEscape, panel]);
+}
+
+/**
+ * Tab and the non-input Escape for the Command Surface.
+ *
+ * The shared surface owns Escape while its input has focus and closes through the one
+ * `onClose`. This page must not close a second time or prevent the keystroke that the
+ * input is already handling, so it only steps in when focus is elsewhere; Tab keeps
+ * wrapping inside the surface either way.
+ */
+function useCommandKeys(panel: RefObject<HTMLElement | null>, onEscape: () => void): void {
+  useEffect(() => {
+    const onKeyDown = (event: globalThis.KeyboardEvent): void => {
+      if (event.key === "Escape") {
+        const target = event.target;
+        if (target instanceof HTMLElement && target.closest("#command-query") !== null) return;
         event.preventDefault();
         onEscape();
         return;
@@ -229,6 +272,9 @@ function SettingsSurface({
     catalogue: payload.library.catalogue,
     cataloguePresent: payload.library.cataloguePresent,
     catalogueSource: payload.library.catalogueSource,
+    // The chrome resolved each refusal's sentence; rebuild the function here so the
+    // shared library keeps its one prop and the overlay names no host helper.
+    refusalLabel: (entry) => payload.library.refusalLabels[entry.id] ?? "Cannot install",
     query,
     onQuery: setQuery,
     onOpenPack: (id) => void api.action({ type: "open-pack", packId: id }),
@@ -332,6 +378,90 @@ function SyncSurface({
           onClose={() => close("close")}
         />
       </div>
+    </div>
+  );
+}
+
+/**
+ * The Command Surface over the pack.
+ *
+ * The shared surface draws its own full-window backdrop and owns what was typed. This
+ * page only supplies a stable source adapter: every request goes through the one
+ * validated overlay channel to main, which owns discovery, consent, ranking, recency and
+ * every provider call. The adapter never reads `window` and never catches: a rejected
+ * call becomes the surface's own message.
+ */
+function CommandSurfacePanel({
+  descriptor,
+  api,
+}: {
+  readonly descriptor: Extract<OverlayDescriptor, { kind: "command" }>;
+  readonly api: OverlayApi;
+}): ReactNode {
+  const panel = useRef<HTMLDivElement | null>(null);
+  const reason = useRef<OverlayClosedMessage["reason"]>("escape");
+
+  const source = useMemo<CommandSurfaceSource>(
+    () => ({
+      list: (query, mode, packId, scope) =>
+        api.command({ method: "list", query, mode, packId, scope }) as Promise<
+          CommandListingView | undefined
+        >,
+      search: (query, scope) =>
+        api.command({ method: "search", query, scope }) as Promise<CommandSearchView | undefined>,
+      items: (packId, scopeId, limit) =>
+        api.command({ method: "items", packId, scopeId, limit }) as Promise<
+          CommandScopeView | undefined
+        >,
+      invoke: (command, text) =>
+        api.command({
+          method: "invoke",
+          commandId: command.id,
+          scope: command.scope || "global",
+          text,
+        }) as Promise<CommandInvokeResult>,
+      capture: (packId, scopeId, text) =>
+        api.command({ method: "capture", packId, scopeId, text }) as Promise<
+          CommandOutcome | undefined
+        >,
+      openItem: (packId, scopeId, itemId) =>
+        api.command({ method: "open-item", packId, scopeId, itemId }) as Promise<
+          CommandOutcome | undefined
+        >,
+      openHit: (hit) => api.command({ method: "open-hit", link: hit.open }),
+      clearRecents: () =>
+        api.command({ method: "clear-recents" }) as Promise<CommandListingView | undefined>,
+    }),
+    [api],
+  );
+
+  const close = useCallback(() => {
+    void api.closed(reason.current);
+  }, [api]);
+  useCommandKeys(panel, close);
+
+  return (
+    <div
+      ref={panel}
+      onPointerDownCapture={(event) => {
+        // The surface has one close callback; the reason is read from the press that
+        // caused it so a click-away and the close control do not report Escape.
+        const target = event.target;
+        if (target instanceof Element && target.closest("#command-close") !== null) {
+          reason.current = "close";
+        } else if (target instanceof Element && target.id === "command-surface") {
+          reason.current = "click-away";
+        } else {
+          reason.current = "escape";
+        }
+      }}
+    >
+      <CommandSurface
+        open
+        activePackId={descriptor.payload.activePackId}
+        source={source}
+        onClose={close}
+      />
     </div>
   );
 }

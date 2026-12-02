@@ -70,6 +70,7 @@ describe("the overlay bridge", () => {
     ["hide", OVERLAY_IPC.hide],
     ["action", OVERLAY_IPC.action],
     ["closed", OVERLAY_IPC.closed],
+    ["command", OVERLAY_IPC.command],
   ])("names the %s channel exactly as shared.ts does", (_name, channel) => {
     expect(overlay).toContain(`"${channel}"`);
   });
@@ -79,6 +80,11 @@ describe("the overlay bridge", () => {
     expect(overlay).not.toContain(`"${OVERLAY_IPC.close}"`);
     expect(chrome).toContain(`"${OVERLAY_IPC.open}"`);
     expect(chrome).toContain(`"${OVERLAY_IPC.close}"`);
+  });
+
+  it("keeps the live command proxy out of the chrome bridge", () => {
+    expect(chrome).not.toContain(`"${OVERLAY_IPC.command}"`);
+    expect(overlay).toContain(`"${OVERLAY_IPC.command}"`);
   });
 
   it("exposes the one global the overlay page looks for", () => {
