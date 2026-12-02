@@ -233,3 +233,30 @@ describe("the chrome's height", () => {
     expect(appSource).toContain("height === reportedHeight.current");
   });
 });
+
+describe("the overlay page", () => {
+  it("is a second page with its own root and bundle", () => {
+    const overlayHtml = read(join(here, "renderer", "overlay.html"));
+    expect(overlayHtml).toContain('<div id="root"></div>');
+    expect(overlayHtml).toContain('src="overlay.js"');
+    expect(overlayHtml).toContain('href="overlay.css"');
+    expect(overlayHtml).not.toContain("chrome.js");
+  });
+
+  it("mounts one root from a descriptor and draws the shared picker", () => {
+    const overlaySource = read(join(here, "renderer", "react", "overlay.tsx"));
+    const overlayApp = read(join(here, "renderer", "react", "overlay", "OverlayApp.tsx"));
+    expect(overlaySource).toContain("createRoot(container)");
+    expect(overlaySource).toContain("suiteOverlay");
+    expect(overlayApp).toContain("<NewTabPicker");
+    expect(overlayApp).toContain("overlay-scrim");
+    expect(overlayApp).toContain("api.closed");
+    expect(overlayApp).toContain("api.action");
+  });
+
+  it("stages the overlay page and its own preload", () => {
+    const stage = read(join(here, "..", "scripts", "stage.mjs"));
+    expect(stage).toContain('"overlay.cjs"');
+    expect(stage).toContain('"preload"');
+  });
+});

@@ -15,6 +15,10 @@ const app = join(root, "..");
 
 mkdirSync(join(app, "dist", "preload"), { recursive: true });
 copyFileSync(join(app, "src", "preload", "chrome.cjs"), join(app, "dist", "preload", "chrome.cjs"));
+copyFileSync(
+  join(app, "src", "preload", "overlay.cjs"),
+  join(app, "dist", "preload", "overlay.cjs"),
+);
 copyFileSync(join(app, "src", "preload", "pack.cjs"), join(app, "dist", "preload", "pack.cjs"));
 const renderer = join(app, "src", "renderer");
 mkdirSync(join(app, "dist", "renderer"), { recursive: true });
