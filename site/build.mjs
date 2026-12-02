@@ -69,12 +69,13 @@ function escapeAttr(value) {
 }
 
 function decodeEntities(value) {
-  return value
-    .replaceAll("&amp;", "&")
-    .replaceAll("&lt;", "<")
-    .replaceAll("&gt;", ">")
-    .replaceAll("&quot;", '"')
-    .replaceAll("&#39;", "'");
+  return value.replace(/&(amp|lt|gt|quot|#39);/g, (_, entity) => {
+    if (entity === "amp") return "&";
+    if (entity === "lt") return "<";
+    if (entity === "gt") return ">";
+    if (entity === "quot") return '"';
+    return "'";
+  });
 }
 
 /**
@@ -84,6 +85,7 @@ function decodeEntities(value) {
 function githubSlug(text) {
   return text
     .replace(/<[^>]*>/g, "")
+    .replace(/[<>]/g, "")
     .replace(/!\[[^\]]*\]\([^)]*\)/g, "")
     .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
     .replace(/[`*_~]/g, "")
@@ -439,7 +441,7 @@ function renderPage(page) {
     renderer: {
       heading({ tokens, depth }) {
         const inner = this.parser.parseInline(tokens);
-        const text = decodeEntities(inner.replace(/<[^>]*>/g, ""));
+        const text = decodeEntities(inner.replace(/<[^>]*>/g, "").replace(/[<>]/g, ""));
         const base = githubSlug(text);
         if (base.length === 0) return `<h${depth}>${inner}</h${depth}>`;
         const count = seen.get(base) ?? 0;

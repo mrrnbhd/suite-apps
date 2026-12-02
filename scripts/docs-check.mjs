@@ -164,6 +164,7 @@ function headings(path) {
 function githubSlug(text) {
   return text
     .replace(/<[^>]*>/g, "")
+    .replace(/[<>]/g, "")
     .replace(/!\[[^\]]*\]\([^)]*\)/g, "")
     .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
     .replace(/[`*_~]/g, "")

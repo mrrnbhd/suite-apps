@@ -566,12 +566,16 @@ export function aggregateTag(date, channel = "stable", revision = null) {
 
 /** The shape a channel's tag uses, for a page list to filter on. */
 export function channelTagPattern(channel) {
+  if (!CHANNELS.includes(channel)) {
+    throw new Error(`unknown channel: ${channel}`);
+  }
   const dotted = String.raw`\d{4}\.\d{2}\.\d{2}`;
   if (channel === "stable") return new RegExp(`^suite-${dotted}$`, "u");
   if (channel === "slop") {
     return new RegExp(`^suite-slop-${dotted}-[0-9a-f]{7}$`, "u");
   }
-  return new RegExp(`^suite-${channel}-${dotted}(?:-[0-9a-f]{7})?$`, "u");
+  const name = channel.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
+  return new RegExp(`^suite-${name}-${dotted}(?:-[0-9a-f]{7})?$`, "u");
 }
 
 /** True when a tag belongs to this channel and carries its expected shape. */
