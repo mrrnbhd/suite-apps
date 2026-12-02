@@ -13,6 +13,7 @@ const screenSource = read(join(sharedChromeDir, "ScreensSurface.tsx"));
 const commandSource = read(join(sharedChromeDir, "CommandSurface.tsx"));
 const settingsSource = read(join(sharedChromeDir, "PackSettings.tsx"));
 const librarySource = read(join(sharedChromeDir, "PackLibrary.tsx"));
+const homeGridSource = read(join(sharedChromeDir, "PackHomeGrid.tsx"));
 const pageSource = read(join(here, "renderer", "react", "chrome.tsx"));
 const pageHtml = read(join(here, "renderer", "index.html"));
 const shellCss = read(join(here, "renderer", "shell.css"));
@@ -27,10 +28,11 @@ const islandCss = read(join(here, "renderer", "react", "chrome.css"));
  * snapshot and the bridge; the surfaces live once in the package.
  */
 describe("the Home composition", () => {
-  it("hands the desk.apps widget body to the pack library", () => {
-    // The library is one component now; the host routes desk.apps to it rather than
-    // drawing a second pack grid of its own.
+  it("hands the desk.apps widget body to the one Home grid", () => {
+    // Home draws one store-style grid; Settings keeps the full library. The host
+    // routes the widget rather than drawing a second app list of its own.
     expect(appSource).toContain('widget.registryId === "desk.apps"');
+    expect(appSource).toContain("<PackHomeGrid");
     expect(appSource).toContain("<PackLibrary");
     expect(appSource).not.toContain("function renderAppsWidget");
     expect(screenSource).toContain("renderHostWidget");
@@ -38,7 +40,7 @@ describe("the Home composition", () => {
 
   it("keeps the whole catalogue's presence separate from the uninstalled rows", () => {
     // The rows are filtered to ids that are not installed, so an empty list does not mean
-    // an empty catalogue. The empty sentence follows the source the host read.
+    // an empty catalogue. The library keeps the sentence that follows the source it read.
     expect(appSource).toContain("catalogue: toCatalogueRows(state)");
     expect(appSource).toContain("cataloguePresent: state.catalogue.length > 0");
   });
@@ -158,7 +160,14 @@ describe("the Home composition", () => {
   });
 
   it("keeps document state out of the renderer", () => {
-    for (const source of [appSource, screenSource, commandSource, settingsSource, librarySource]) {
+    for (const source of [
+      appSource,
+      screenSource,
+      commandSource,
+      settingsSource,
+      librarySource,
+      homeGridSource,
+    ]) {
       expect(source).not.toContain("localStorage");
       expect(source).not.toContain("sessionStorage");
       expect(source).not.toContain("indexedDB");

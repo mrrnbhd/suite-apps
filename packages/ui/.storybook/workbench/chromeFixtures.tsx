@@ -125,6 +125,19 @@ export const libraryAppearance = {
   onAddRevocation: () => Promise.resolve(),
 };
 
+/** The same rows the Home widget gets, with the callbacks the grid asks for. */
+export const homeGridAppearance = {
+  packs,
+  catalogue,
+  query: "",
+  onQuery: () => {},
+  onOpen: () => {},
+  onInstall: () => Promise.resolve(),
+  onUninstall: () => {},
+  onReaskConsent: () => {},
+  onAddPack: () => Promise.resolve(),
+};
+
 export const screenSummaries: readonly ScreenSummary[] = [
   { id: "home", name: "Home", home: true, open: true, readable: true },
   { id: "week-49", name: "Week 49", home: false, open: false, readable: true },

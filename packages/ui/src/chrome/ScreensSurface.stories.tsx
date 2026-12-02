@@ -1,15 +1,15 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, userEvent, within } from "storybook/test";
-import { PackLibrary } from "./PackLibrary.js";
+import { PackHomeGrid } from "./PackHomeGrid.js";
 import { ScreensSurface, type ScreensSurfaceView } from "./ScreensSurface.js";
 import {
-  libraryAppearance,
+  homeGridAppearance,
   screensActions,
   screensView,
 } from "../../.storybook/workbench/chromeFixtures.js";
 
 const renderHostWidget = (widget: { readonly registryId: string }) =>
-  widget.registryId === "desk.apps" ? <PackLibrary {...libraryAppearance} /> : null;
+  widget.registryId === "desk.apps" ? <PackHomeGrid {...homeGridAppearance} /> : null;
 
 const narrowView: ScreensSurfaceView = {
   ...screensView,

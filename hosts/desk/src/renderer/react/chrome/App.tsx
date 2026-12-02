@@ -7,7 +7,8 @@ import {
   HostMenuBar,
   type HostMenuBarActions,
   type HostMenuBarOverlayRequest,
-  PackLibrary,
+  PackHomeGrid,
+  type PackHomeGridProps,
   type PackLibraryProps,
   PackSettings,
   type PackSettingsSection,
@@ -390,6 +391,31 @@ export function ChromeApp({ api }: ChromeAppProps) {
     [api, notify, query, run, state],
   );
 
+  /**
+   * Home's widget body: the same rows the library draws, in one store-style grid.
+   *
+   * The library stays the Settings surface; Home gets only the app tiles, so an
+   * installed app and a catalogue entry can never read as two lists beside each
+   * other. Every action is the host's existing one.
+   */
+  const homeGrid = useMemo<PackHomeGridProps>(
+    () => ({
+      packs: library.packs,
+      catalogue: library.catalogue,
+      query: library.query,
+      onQuery: library.onQuery,
+      onOpen: library.onOpenPack,
+      onInstall: library.onInstallPack,
+      onUninstall: library.onUninstallPack,
+      onReaskConsent: library.onReaskConsent,
+      ...(library.refusalLabel === undefined ? {} : { refusalLabel: library.refusalLabel }),
+      ...(library.onAddPack === undefined ? {} : { onAddPack: library.onAddPack }),
+      ...(library.onError === undefined ? {} : { onError: library.onError }),
+      focusSignal: searchFocus,
+    }),
+    [library, searchFocus],
+  );
+
   const hostBarActions = useMemo<HostMenuBarActions>(
     () => ({
       activate: (id) => run(api.activateTab(id)),
@@ -470,9 +496,9 @@ export function ChromeApp({ api }: ChromeAppProps) {
   const renderHostWidget = useCallback(
     (widget: ScreenWidget) =>
       widget.source === "host" && widget.registryId === "desk.apps" ? (
-        <PackLibrary {...library} focusSignal={searchFocus} />
+        <PackHomeGrid {...homeGrid} />
       ) : null,
-    [library, searchFocus],
+    [homeGrid],
   );
 
   // The host's pushes, the picker request and the View menu's Settings item.

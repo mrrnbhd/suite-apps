@@ -295,7 +295,11 @@ export function HostTabBar({ tabs, activeTabId = null, onActivate, onClose, onTa
                                     ? "bg-[var(--surface)] text-[var(--ink)] shadow-[inset_0_-2px_0_var(--accent)]"
                                     : "text-[var(--ink-muted)] hover:bg-[var(--surface-sunk)] hover:text-[var(--ink)]", MOTION_ALL, FOCUS_RING), children: [tab.icon === undefined ? (_jsx("span", { "aria-hidden": "true", className: cx("h-1.5 w-1.5 shrink-0 rounded-full", tab.kind === "pack"
                                             ? "bg-[var(--accent)]"
-                                            : "bg-[var(--ink-faint)]") })) : (_jsx("span", { "aria-hidden": "true", className: "flex h-4 w-4 shrink-0 items-center justify-center overflow-hidden rounded-sm [&_img]:h-full [&_img]:w-full [&_img]:object-contain", children: tab.icon })), _jsx("span", { className: "min-w-0 truncate", children: tab.title })] }), onClose === undefined ? null : (_jsx("button", { type: "button", "aria-label": `Close ${tab.title}`, title: `Close ${tab.title}`, onClick: (event) => {
+                                            : "bg-[var(--ink-faint)]") })) : (
+                                    // The host's mark already carries its own tile and size. One
+                                    // drawing (a `PackMark` or an `AppMark`) fits the row without
+                                    // the strip painting a second background behind it.
+                                    _jsx("span", { "aria-hidden": "true", className: "flex shrink-0 items-center justify-center", children: tab.icon })), _jsx("span", { className: "min-w-0 truncate", children: tab.title })] }), onClose === undefined ? null : (_jsx("button", { type: "button", "aria-label": `Close ${tab.title}`, title: `Close ${tab.title}`, onClick: (event) => {
                                     event.stopPropagation();
                                     onClose(tab.id);
                                 }, className: cx("mr-1 flex h-5 w-5 items-center justify-center rounded-sm text-[var(--ink-faint)] opacity-0 hover:bg-[var(--surface-sunk)] hover:text-[var(--ink)] focus-visible:opacity-100 group-hover/tab:opacity-100 [@media(pointer:coarse)]:opacity-100", MOTION, FOCUS_RING), children: _jsx("span", { "aria-hidden": "true", children: "\u00d7" }) }))] }, tab.id));
@@ -352,7 +356,7 @@ export function HostTabBar({ tabs, activeTabId = null, onActivate, onClose, onTa
                     }, children: tabs.map((tab) => (_jsxs("button", { type: "button", role: "menuitemradio", "aria-checked": tab.id === activeTabId, "data-tab-id": tab.id, onClick: () => {
                             closeSwitch(true);
                             onActivate?.(tab.id);
-                        }, className: cx(SWITCH_ROW, MOTION, FOCUS_RING), children: [_jsx("span", { "aria-hidden": "true", className: "w-3 shrink-0 text-[var(--accent)]", children: tab.id === activeTabId ? "\u2713" : "" }), _jsx("span", { className: "min-w-0 flex-1 truncate", children: tab.title }), _jsx("span", { className: "shrink-0 text-[length:var(--text-caption,11px)] text-[var(--ink-faint)]", children: tab.kind })] }, tab.id))) }), document.body)
+                        }, className: cx(SWITCH_ROW, MOTION, FOCUS_RING), children: [_jsx("span", { "aria-hidden": "true", className: "w-3 shrink-0 text-[var(--accent)]", children: tab.id === activeTabId ? "\u2713" : "" }), tab.icon === undefined ? null : (_jsx("span", { "aria-hidden": "true", className: "flex shrink-0 items-center justify-center", children: tab.icon })), _jsx("span", { className: "min-w-0 flex-1 truncate", children: tab.title }), _jsx("span", { className: "shrink-0 text-[length:var(--text-caption,11px)] text-[var(--ink-faint)]", children: tab.kind })] }, tab.id))) }), document.body)
                 : null] }));
 }
 //# sourceMappingURL=HostTabBar.js.map
