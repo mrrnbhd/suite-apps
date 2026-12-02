@@ -60,9 +60,10 @@ export function NewTabPicker({ open, packs, screens, openDocuments, onClose, onO
     /**
      * Losing the window is losing the dialog.
      *
-     * The picker draws over the page, and a host may hide the pack beneath it while it is
-     * open. Without this a window switch would leave the pack hidden behind a dialog nobody
-     * is looking at, and the next focus would find the wrong surface.
+     * The picker draws over the page; a host that draws it inline may hide the pack beneath
+     * it while it is open. Desk passes `onOverlay` and draws it above the pack instead.
+     * Without this a window switch would leave the pack hidden behind a dialog nobody is
+     * looking at, and the next focus would find the wrong surface.
      */
     useEffect(() => {
         if (!open)
