@@ -399,8 +399,26 @@ The rules that shape the Suite host.
   section, theme or relay change back on `overlay.action`; the chrome applies it to the still-open
   surface on `CHROME_OVERLAY_ACTION`. The final choice closes as before. `HostTabBar` and
   `HostMenuBar` keep their inline popovers when no `onOverlay` is supplied, which is how Go keeps its
-  iframe-safe menus. The Command Surface keeps #549's pack-hide until its own pass moves it and
-  deletes that path.
+  iframe-safe menus.
+- The Command Surface is the live overlay surface. Its descriptor carries only the active pack id;
+  the query, listing, scopes and recents do not cross with it. The page implements
+  `CommandSurfaceSource` by sending one request on `OVERLAY_IPC.command` (`list`, `search`, `items`,
+  `invoke`, `capture`, `open-item`, `open-hit`, `clear-recents`), and main validates the shape on the
+  same `onOverlay` origin-and-path guard before calling the helpers the chrome's command channels
+  already use. The overlay never gets a pack id chosen by itself: it passes back only ids it was given
+  in rows, and a malformed request answers `undefined` before any service call.
+- Host copy crosses as text, not as a callback. The Settings descriptor maps each catalogue row to
+  the host's refusal sentence (`refusalLabels`, keyed by app id), and `OverlayApp` rebuilds the
+  function `PackLibrary` already takes so the overlay keeps the host-specific refusal words.
+- The one quick-capture rule lives in `shared.ts`: `commandInvocationArgs` decides that
+  `planner.quick-task` sends its typed line as `{ title }`, and `commandClearsQuery` decides that a
+  successful quick task clears the input. The chrome's inline source and main's overlay proxy use the
+  same two helpers, and `invoke` answers `{ outcome, clearQuery }` so the overlay names no app.
+- The pack-hide path is the failed-overlay fallback only. `chromeOverlayOpen` still reports the bar
+  popovers and the inline Command Surface so the pack is hidden when one of those really draws inside
+  the chrome page, but with the overlay page loaded `commandOpen` stays false and the bar supplies no
+  inline popover. The only source of `popover(true)` is therefore a fallback surface created because
+  `overlay.html` did not load.
 - The overlay view is rebuilt with the window and after its renderer crashes. A new pack view is
   appended above it, so the host raises the overlay again after every pack view is added.
 - If `overlay.html` fails to load, the view stays hidden and an open surface is closed first. The
