@@ -71,12 +71,19 @@
   --chart-3: #e8b87a;
   --chart-4: #c0a6e0;
   --chart-5: #e7a0a6;
-  --flag-red: #e7a0a6;
-  --flag-orange: #e8b87a;
-  --flag-yellow: #e8c27a;
-  --flag-green: #9ccf9e;
-  --flag-blue: #8db8d9;
-  --flag-purple: #c0a6e0;
+  /*
+   * A transaction flag is an identity colour, not a second palette. Each one wears a
+   * theme role so the host's preset and mode reach it: the literals that used to live here
+   * kept their dark pastels in a light host, because their light half was unreachable
+   * below a `data-theme-mode` root. Orange and amber share a role in light, which is the
+   * theme's answer; a distinct orange would need its own role.
+   */
+  --flag-red: var(--hue-rose);
+  --flag-orange: var(--hue-amber);
+  --flag-yellow: var(--warning);
+  --flag-green: var(--hue-green);
+  --flag-blue: var(--hue-blue);
+  --flag-purple: var(--hue-violet);
 }
 
 @media (prefers-color-scheme: light) {
@@ -112,12 +119,6 @@
     --chart-3: #8a5a12;
     --chart-4: #6b5490;
     --chart-5: #a33a4e;
-    --flag-red: #a33a4e;
-    --flag-orange: #a05a10;
-    --flag-yellow: #8a5a12;
-    --flag-green: #3f6b3a;
-    --flag-blue: #2f6f9f;
-    --flag-purple: #6b5490;
   }
 }
 

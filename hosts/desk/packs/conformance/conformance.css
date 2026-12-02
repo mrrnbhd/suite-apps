@@ -127,7 +127,7 @@ button.primary {
 }
 
 .log li[data-tone="ok"] {
-  border-color: color-mix(in srgb, var(--ok, #7fd6a4) 45%, transparent);
+  border-color: color-mix(in srgb, var(--success, #7fd6a4) 45%, transparent);
 }
 
 .log li[data-tone="bad"] {
@@ -142,7 +142,7 @@ button.primary {
 }
 
 .status[data-tone="ok"] {
-  color: var(--ok, #7fd6a4);
+  color: var(--success, #7fd6a4);
 }
 
 .status[data-tone="bad"] {
