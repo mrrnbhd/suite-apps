@@ -7,6 +7,47 @@ the Android build reads; `package.json` and Gradle repeat it because the build n
 release is tagged `go-v<version>`; the APK itself is attached to the rolling Suite release. The rules
 are in [Version ownership](../../docs/how-to/package-and-release.md#version-ownership).
 
+## [0.5.0] - 2026-12-01
+
+### Release
+
+- **Go is a tablet superapp at Desk parity.** The same chrome, Home Screen and pack surfaces as Suite
+  Desk, laid out for a tablet. Canvas, Planner, Budget and Help install from the signed catalogue and
+  open from one signed artifact.
+- **One pack, two hosts.** A `.suitepack` signed once installs on Desk and Go. Go verifies the same
+  canonical bytes and supplies `window.suite` over its own frame transport, so a pack is no longer
+  built twice.
+- **Tablet text is legible.** At 834–1199 the shell and every pack frame raise type (body 15px) and
+  controls (48px) through the shared legibility axis, without changing density. Pinch zoom and
+  Android's font scale work again: the viewport no longer disables them, and the stylesheet reflows
+  instead of clipping at 200%.
+
+### Added
+
+- **The shared chrome.** The host bar with tabs and the two-question new-tab picker, the pack library,
+  Settings, the Screens editor, the command surface and notices are the same `@suite/ui/chrome`
+  components Suite Desk mounts.
+- **Home is a Screen.** A host-owned Loro Screen with the shared widget registry, a Home role, unknown
+  widgets kept visible, and `.screen` export/import through the shared codec.
+- **A tab strip that carries forward.** A version 1 tab strip migrates into the shared shape instead
+  of being dropped.
+
+### Changed
+
+- **Tabs and Home live in the Screen model.** An unreadable Screen snapshot is preserved, named in the
+  manager, and never overwritten by a fresh Home.
+- **One capture path.** The quick-capture sheet is the shared Command Surface; the second capture
+  mechanism is gone.
+
+### Fixed
+
+- **The Screen source names its host.** The widget browser said "Suite Desk" on Go; the surface now
+  takes the host's own name.
+- **A denial names the installed version.** A pack's refusal sentence is scoped to the version it was
+  answered for.
+
+Suite Desk ships 0.6.0 in the same release.
+
 ## [0.3.0] - 2026-11-27
 
 ### Added
