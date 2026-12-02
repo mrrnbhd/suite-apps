@@ -25,7 +25,7 @@ const PROJECTS = [
   { name: "@suite/pack", dir: "packages/pack", dependencies: ["@suite/contracts"] },
   { name: "@suite/desk", dir: "hosts/desk", dependencies: ["@suite/ui", "@suite/pack"] },
   { name: "@suite/go-app", dir: "hosts/go", dependencies: ["@suite/ui"] },
-  { name: "@suite/canvas", dir: "legacy/canvas", dependencies: ["@suite/ui"] },
+  { name: "@suite/canvas-pack", dir: "packs/canvas", dependencies: ["@suite/ui"] },
 ];
 
 const TARGETS = [
@@ -100,7 +100,7 @@ describe("slop host scoping", () => {
   });
 
   it("publishes nothing for an app neither host depends on", () => {
-    const result = selected(["legacy/canvas/src/board.tsx"]);
+    const result = selected(["packs/canvas/src/board.tsx"]);
     assert.equal(result.any, false);
   });
 

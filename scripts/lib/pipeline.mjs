@@ -4,7 +4,7 @@
  * One list owns both "what a full gate runs" and "how a changed project maps to
  * a row", so a new project cannot join the gate and be invisible to CI. `dir` is the
  * workspace project's directory; `repo` stays the short name every command and
- * workflow uses. `pack` is the pack build package a frozen app also runs;
+ * workflow uses. `pack` names an extra pack build package a row also runs;
  * `e2e` marks the rows whose browser/desktop suite the gate can run; `desktop`
  * marks the Electron apps that produce a Playwright Proof of Changes block.
  *
@@ -19,13 +19,8 @@ export const PIPELINE = [
   { repo: "desk", package: "@suite/desk", dir: "hosts/desk", desktop: true },
   // Help's shell is retired: the signed pack is the app and the only build.
   { repo: "help", package: "@suite/help-pack", dir: "packs/help" },
-  {
-    repo: "canvas",
-    package: "@suite/canvas",
-    pack: "@suite/canvas-pack",
-    dir: "legacy/canvas",
-    desktop: true,
-  },
+  // Canvas's shell is retired: the signed pack is the app and the only build.
+  { repo: "canvas", package: "@suite/canvas-pack", dir: "packs/canvas" },
   // Planner's shell is retired: the signed pack is the app and the only build.
   { repo: "planner", package: "@suite/planner-pack", dir: "packs/planner" },
   // Budget's shell is retired: the signed pack is the app and the only build.

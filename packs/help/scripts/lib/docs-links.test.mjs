@@ -67,14 +67,14 @@ describe("rewriteHref", () => {
   });
 
   it("sends a link that leaves docs/ to GitHub", () => {
-    expect(rewrite("../legacy/help/README.md", "README.md")).toBe(
-      "https://github.com/mrrnbhd/suite-apps/blob/main/legacy/help/README.md",
+    expect(rewrite("../packs/help/README.md", "README.md")).toBe(
+      "https://github.com/mrrnbhd/suite-apps/blob/main/packs/help/README.md",
     );
-    expect(rewrite("../../legacy/help/README.md", "reference/help.md")).toBe(
-      "https://github.com/mrrnbhd/suite-apps/blob/main/legacy/help/README.md",
+    expect(rewrite("../../packs/help/README.md", "reference/help.md")).toBe(
+      "https://github.com/mrrnbhd/suite-apps/blob/main/packs/help/README.md",
     );
-    expect(rewrite("../legacy/canvas/handbook/", "README.md")).toBe(
-      "https://github.com/mrrnbhd/suite-apps/tree/main/legacy/canvas/handbook/",
+    expect(rewrite("../packs/canvas/handbook/", "README.md")).toBe(
+      "https://github.com/mrrnbhd/suite-apps/tree/main/packs/canvas/handbook/",
     );
   });
 

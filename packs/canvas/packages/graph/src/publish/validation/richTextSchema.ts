@@ -6,7 +6,7 @@
  * Node names the editor schema produces; anything else is not publishable.
  *
  * This list and the one below are checked against the real Tiptap schema by
- * `legacy/canvas/src/editor/editorSchemaContract.test.ts`. Adding a node, mark or
+ * `packs/canvas/src/editor/editorSchemaContract.test.ts`. Adding a node, mark or
  * node attribute to the editor requires updating them here as well, or the
  * contract test fails.
  */

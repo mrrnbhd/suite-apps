@@ -5,7 +5,7 @@ each app:
 
 | Before editing | Read | Gate |
 | --- | --- | --- |
-| `legacy/canvas` | `legacy/canvas/AGENTS.md` | `node scripts/gate.mjs --only canvas` |
+| `packs/canvas` | `packs/canvas/pack/README.md` | `node scripts/gate.mjs --only canvas` |
 | `packs/planner` | `packs/planner/pack/README.md` | `node scripts/gate.mjs --only planner` |
 | `packs/budget` | `packs/budget/README.md` and `packs/budget/pack/README.md` | `node scripts/gate.mjs --only budget` |
 | `packs/help` | `packs/help/pack/README.md` | `node scripts/gate.mjs --only help` |
@@ -16,10 +16,10 @@ each app:
 The full gate is `node scripts/gate.mjs`; `--fresh` proves the commit rather
 than the working tree. Use `mise exec --` so the Node and pnpm versions pinned
 in `package.json` resolve.
-A frozen app's row runs its shell in `legacy/` and then its pack in `packs/`,
-sequentially. The gate runs a row's e2e suite after the repository checks pass,
-under `xvfb-run` when there is no display; no row marks one today, so `--no-e2e`
-changes nothing until the first host suite.
+Every app's row is now its own pack; no row runs a shell. The gate runs a row's
+e2e suite after the repository checks pass, under `xvfb-run` when there is no
+display; no row marks one today, so `--no-e2e` changes nothing until the first
+host suite.
 Desktop Proof of Changes (`@proof` specs, `scripts/proof-of-changes.mjs`, and
 artifact paths) is documented in
 [docs/operate/proof.md](docs/operate/proof.md).
@@ -35,7 +35,8 @@ host.
 
 - `origin` is <https://github.com/mrrnbhd/suite-apps>. It is the
   renamed `suite-canvas` repository: the stars and Canvas's 0.1.0–0.1.9 releases
-  moved with it. `legacy/canvas` holds Canvas's pre-import history.
+  moved with it. Git history holds Canvas's pre-import history; the frozen
+  `legacy/` folder is gone.
 - `suite-apps-1` is the bootstrap snapshot from before the rename. Do not work from it.
 - `suite-dev` is archived on GitHub; this repository is its successor and owns the
   build and release scripts. `suite-go` is archived too.
@@ -70,8 +71,8 @@ to `main` is only an explicit owner checkpoint.
 - A repository-root script must name its own packages. Bare `pnpm -r` now means
   every workspace project and recurses through every app. `typecheck` and
   `build` are already scoped; keep them that way.
-- `@suite/desktop` is the shared Electron policy package. Canvas's shell is
-  `@suite/canvas-desktop`.
+- `@suite/desktop` is the shared Electron policy package. The host is the only
+  Electron app left.
 - Biome and Vitest versions are per-repo on purpose. Do not hoist a newer one
   without running the owning app's gate.
 
@@ -111,8 +112,8 @@ These still hold, from the old workspace skill:
 
 - Cross-app docs live in `docs/` in six sections: `start/`, `design/`, `build-a-pack/`, `host/`,
   `operate/` and `reference/`. Module narratives are in `docs/modules/`, tours in `docs/tours/`, and
-  the normative contract in `docs/spec/`. Each frozen app keeps its `docs/` beside its code under
-  `hosts/`, `legacy/` or `services/` until the move retires it.
+  the normative contract in `docs/spec/`. Each app keeps its `docs/` beside its code under
+  `hosts/`, `packs/` or `services/`.
 - State a fact once. Fix the page that holds it and link from the rest. Never restate a version;
   link to `package.json` or the changelog.
 - Docs describe the repository as it is. A layout change is a decision in

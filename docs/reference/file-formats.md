@@ -11,13 +11,14 @@ them.
 
 | App | Folder | Extension |
 | --- | --- | --- |
-| Canvas | `~/Documents/Suite/Canvas` | `.canvas` |
+| Suite Canvas (pack) | the host's document store; `.canvas` for export and import | `.canvas` |
 | Suite Planner (pack) | the host's document store; `.planner` for export and import | `.planner` |
 | Suite Budget (pack) | the host's document store; `.budget` for export and import | `.budget` |
 
-Canvas has its own library override; see [Environment](../operate/environment.md). The last Planner
-and Budget Flatpaks wrote `~/Documents/Suite/Planner` and `~/Documents/Suite/Budget`, which are
-import sources now that their shells are retired.
+The last Canvas, Planner and Budget Flatpaks wrote `~/Documents/Suite/Canvas`,
+`~/Documents/Suite/Planner` and `~/Documents/Suite/Budget`, which are import sources now that their
+shells are retired. The Canvas Flatpak had its own library override; its pack uses the host's
+document store and the host's save and open pickers.
 
 ## Host documents
 

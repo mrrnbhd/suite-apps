@@ -66,12 +66,13 @@ and a server a person runs on a device they control. It never defines an app sch
 
 ## The desktop superapp boundary
 
-Desktop Suite is the host plus signed packs, with the frozen apps' last Flatpaks still installable
+Desktop Suite is the host plus signed packs, with the retired apps' last Flatpaks still installable
 beside them. It is
 not one application that mounts domain code. [`hosts/desk`](../../hosts/desk/README.md) is one
 Electron app with a `WebContentsView` per pack, each in its own custom-protocol origin and session
 partition, rendering a signed pack instead of launching a separate process. It owns the catalogue,
-Home and the Screens manager; Flatpak owns the host's own deployment and the frozen apps' deployments.
+Home and the Screens manager; Flatpak owns the host's own deployment, and the retired apps' last
+artifacts stay installable.
 Documents and keys stay with the app: the host hands over bytes, never parses them, and sync keys
 never enter it.
 
@@ -92,7 +93,7 @@ boundary.
 ### Why not a host agent now
 
 The host is not a Flatpak package manager. It verifies and unpacks signed packs into its own data
-directory, and Flatpak handles the host's own deployment and the frozen apps. A host agent that
+directory, and Flatpak handles the host's own deployment. A host agent that
 managed Flatpak deployments is not built, because no suite surface asks for one after Start's
 retirement.
 

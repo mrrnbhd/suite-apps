@@ -186,7 +186,7 @@ export type ViewChartGroupBy = z.infer<typeof viewChartGroupBySchema>;
 export type ViewRenderLayout = z.infer<typeof viewRenderLayoutSchema>;
 
 /**
- * Mirrors `UNSORTED_SECTION` in `legacy/canvas/src/components/libraryFilters.ts`:
+ * Mirrors `UNSORTED_SECTION` in `packs/canvas/src/library/libraryFilters.ts`:
  * the value the section facet stores for cards on a scoped board in no section.
  */
 export const VIEW_UNSORTED_SECTION = "__unsorted__";

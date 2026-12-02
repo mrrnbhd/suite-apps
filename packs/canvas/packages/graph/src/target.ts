@@ -9,7 +9,7 @@ import { entityIdSchema } from "./schema.js";
  *
  * `ui` names a region of the shell — the title bar, the dock, the inspector — by the id
  * the handbook registry gives it. It is the one kind that is not in the document: its id
- * is authored in `legacy/canvas/src/handbook/regions.ts` and rendered as a
+ * is authored in `packs/canvas/src/handbook/regions.ts` and rendered as a
  * `data-handbook-region` attribute, so a region is present exactly when that element is.
  * Nothing navigates to it, and it can never be dead, because the element either exists
  * on this screen or the article simply does not match.

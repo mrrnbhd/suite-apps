@@ -32,17 +32,6 @@
       }
     },
     {
-      "name": "SUITE_SHELL_VERSION",
-      "pattern": "\\bSUITE_SHELL_VERSION\\b",
-      "why": "the environment variable belongs to the frozen Canvas shell, not to a new app",
-      "allowed": {
-        "legacy/canvas/desktop/scripts/shell.mjs": "Canvas's frozen shell sets its own version variable",
-        "legacy/canvas/desktop/src/preload/index.cjs": "Canvas's preload reads the frozen shell variable",
-        "legacy/canvas/e2e/scripts/desktop.ts": "Canvas's e2e launcher sets the frozen shell variable",
-        "legacy/canvas/e2e/tests/desktop/proof.spec.ts": "Canvas's proof sets the frozen shell variable"
-      }
-    },
-    {
       "name": "per-app release tag",
       "pattern": "\\b(?:canvas|planner|budget|desk|go|help|sync|start|shell)-v(?:\\d[\\w.+-]*|<version>)",
       "why": "per-app tags are retired; a release tag names the rolling suite (R4.3)",
@@ -53,7 +42,7 @@
         "docs/tours/release-sign-and-publish.mdx": "tour: the tarball releases are retired history",
         "hosts/go/CHANGELOG.md": "historical changelog: Go's old tag convention",
         "packs/budget/CHANGELOG.md": "historical changelog: Budget's old tag convention",
-        "legacy/canvas/CHANGELOG.md": "historical changelog: Canvas's old tag convention",
+        "packs/canvas/CHANGELOG.md": "historical changelog: Canvas's old tag convention",
         "packs/planner/CHANGELOG.md": "historical changelog: Planner's old tag convention",
         "scripts/delivery-signals.test.mjs": "test fixtures for parsing the retired tag forms",
         "scripts/release.mjs": "the retirement note for the relay tarball",

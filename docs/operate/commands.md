@@ -23,7 +23,7 @@ mise exec -- node scripts/gate.mjs --no-e2e        # skip a row marked with an e
 mise exec -- node scripts/affected.mjs --base origin/main  # rows a diff selects
 ```
 
-The gate builds the workspace libraries (`packages/*`, `hosts/*/packages/*`, `legacy/*/packages/*`
+The gate builds the workspace libraries (`packages/*`, `hosts/*/packages/*`
 and `services/*/packages/*`) once, runs the shared package suite no app row owns
 (`@suite/host-policy`), runs the root
 scripts' `node --test` checks (pack, affected, channel, release and spec), then runs each
@@ -51,60 +51,28 @@ systemd-run --user --scope -p MemoryHigh=10G -p MemoryMax=15G \
 
 ## Per-app checks
 
-Each app owns its gate. Read `legacy/<app>/AGENTS.md`, `hosts/<app>/AGENTS.md` or
+Each app owns its gate. Read `hosts/<app>/AGENTS.md` or
 `packs/<app>/README.md` before changing code; the README repeats the short version.
 
 | App | Command |
 | --- | --- |
-| Canvas | `pnpm check` (edit loop), `pnpm verify` (full local gate) |
+| Canvas | `node scripts/gate.mjs --only canvas`, `pnpm canvas:pack` |
 | Planner | `pnpm check`, `pnpm verify` |
 | Budget | `node scripts/gate.mjs --only budget`, `pnpm budget:pack` |
 | Help | `node scripts/gate.mjs --only help`, `pnpm help:pack` |
 | Sync | `pnpm check` |
 | Go | `pnpm check` |
 
-Canvas additionally checks docs, cross-references and file shape:
+Canvas's pack checks its handbook source before the gate passes:
 
 ```sh
-pnpm docs:check     # links, fences, prose, generated indexes
-pnpm docs:symbols   # backticked paths, scripts, ADR references
-pnpm shape          # file length, observe sites, raw Loro writes
+pnpm --filter @suite/canvas-pack handbook        # rewrite articles.generated.ts
+pnpm --filter @suite/canvas-pack handbook:check  # fail when it is stale
 ```
 
 The per-app gates do not run Playwright. The root gate would run a row's e2e suite after the checks,
 under `xvfb-run` when there is no display; `--no-e2e` skips it. No row marks one after Start's
 retirement. Other Playwright suites run when the owner asks for a run or names a milestone.
-
-## The factory profile
-
-`slopmaster.profile.json` at the root is the app set the Slopmaster factory and studio read. It
-mirrors `FactoryProfileSchema` in `slopmaster9000/packages/factory/src/profile.ts`: `v: 1`, the guest
-checkout, the apps, the toolchain enum, the gate, build and display argv objects, the release prefix
-and tier, and the environment allowlist.
-
-```sh
-mise exec -- node scripts/profile-check.mjs
-```
-
-`{app}` is the only placeholder. The gate is `node scripts/gate.mjs --only {app}` with `fresh: true`;
-the slop build is `node scripts/flatpak.mjs --app {app} --channel slop --session`; the display is
-`flatpak run run.suite.slop.{app}`. `--session` is what lets the factory build a frozen legacy app;
-that build is local and is never published. Each app's `slop_build_path` is `legacy/<app>/slop`. A working
-change lands on `slop/<name>`; the `slop → nightly → preview → stable` ladder stays with the app set,
-and the profile carries only the `slop` channel.
-
-Only Canvas can be queued: it is the frozen legacy app with a Flatpak manifest and an existing `slop`
-identity. It gets no new pre-release channel until it becomes a pack; the factory `slop` build is the
-session channel, not a shipped channel. Planner's, Budget's and Help's Flatpak builds are retired
-because they ship as signed packs, so there is no session build to queue for them. Sync ships
-no `suite.app.json` and refuses a pre-release build, Go builds for Android, and Desk has its own
-manifest. Their gates still run at the root.
-
-The toolchain names what the factory image must provide: the pinned Node and pnpm, `git`, Docker for
-Canvas's gitleaks scan, Xvfb and the Electron GTK libraries for any row that marks an e2e suite, the
-Flatpak builder, and Orca. `scripts/profile-check.mjs` enforces the schema and the Suite invariants and
-rejects a host path or a secret. It validates against a local JSON Schema only when one is supplied
-(`--schema` or `SLOPMASTER_PROFILE_SCHEMA`); no schema file is committed here.
 
 ## Signing keys
 

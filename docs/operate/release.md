@@ -4,9 +4,9 @@ audience: developer
 
 # Package and release
 
-The suite ships Flatpaks for the Linux desktop host and the frozen apps, signed packs from the pack
-catalogue, and a release-signed APK for Suite Go. Each app keeps its own version and release notes;
-the root owns the gate and the publishing paths.
+The suite ships a Flatpak for the Linux desktop host, signed packs from the pack catalogue, and a
+release-signed APK for Suite Go. Each app keeps its own version and release notes; the root owns the
+gate and the publishing paths.
 
 ## What a release is
 
@@ -98,10 +98,8 @@ node scripts/flatpak.mjs --app desk --channel nightly
 node scripts/flatpak-remote.mjs --target s3 --channel nightly --publish
 ```
 
-A frozen app (Canvas) is refused here: it keeps its last stable ref and gets no new pre-release.
-`--session` builds one locally for the factory profile, and that build is never published. Planner,
-Budget and Help have no pre-release build at all: their Flatpak builds are retired and their signed
-packs carry the versions instead.
+A pre-release build is only for the host now. Canvas, Planner, Budget and Help have no pre-release
+build at all: their Flatpak builds are retired and their signed packs carry the versions instead.
 
 Slop is the exception that does not wait for a person: every code push to `main` that changes a host
 publishes it. The `slop` workflow reads the push diff and builds only the host whose sources changed —
@@ -363,7 +361,7 @@ into the artifact.
 | Planner | `packs/planner/package.json` |
 | Budget | `packs/budget/package.json` |
 | Help | `packs/help/package.json` |
-| Canvas | `legacy/canvas/desktop/package.json` |
+| Canvas | `packs/canvas/package.json` |
 | The relay (`suite-sync`) | `services/relay/package.json` |
 | Suite Go | `hosts/go/app.config.json` |
 | A shared package (`@suite/*`) | `packages/<name>/package.json`; consumed as `workspace:*` |

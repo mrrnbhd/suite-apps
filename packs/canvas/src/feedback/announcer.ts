@@ -68,7 +68,7 @@ export function announce(message: string, options: AnnounceOptions = {}): void {
 
 /**
  * The two document commands the structural undo stack owns. The keyboard path
- * lives in `legacy/canvas/src/canvas/board/useBoardKeyboard.ts`, which owns the
+ * lives in `packs/canvas/src/canvas/board/useBoardKeyboard.ts`, which owns the
  * document it undoes, so it reports the direction it ran rather than this layer
  * guessing one from the change itself: Loro commits both directions with the
  * origin `"undo"`, and the effects of an undo and a redo are identical in shape.

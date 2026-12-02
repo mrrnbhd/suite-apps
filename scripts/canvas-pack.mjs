@@ -26,7 +26,6 @@ import { bundlePack, platformsSummary, publicKeyOfSigningKey } from "./pack.mjs"
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 const PACK_ROOT = join(ROOT, "packs", "canvas");
 const PACK_DIR = join(PACK_ROOT, "pack");
-const APP_DIR = join(ROOT, "legacy", "canvas");
 const DIST = join(PACK_ROOT, ".dev", "pack");
 const SOURCE_MANIFEST = join(PACK_DIR, "manifest.json");
 
@@ -161,8 +160,6 @@ async function main(argv) {
     [
       "--filter",
       "./packages/*",
-      "--filter",
-      "./legacy/*/packages/*",
       "--filter",
       "./packs/*/packages/*",
       "--workspace-concurrency=2",

@@ -16,20 +16,20 @@ that map supports.
   A new violation fails the story.
 - The `@suite/theme` palette test checks text at 4.5:1 and focus and boundaries at 3:1 for every
   preset and mode. It is not in a gate row yet, so a palette regression would not fail the build.
-- Canvas still has pack stories outside the shared workbench. They are being moved into it; until
-  they are, the workbench's axe gate does not cover them. Budget's, Help's and Planner's shells and
-  their Storybook content are retired; only their packs' headless tests run.
+- The shared workbench covers `@suite/ui`. Canvas keeps one pack story surface in its workbench
+  theme matrix; the other Canvas stories retired with its shell, and the shared workbench's axe gate
+  does not cover that pack story. Budget's, Help's, Planner's and Canvas's shells and their
+  Storybook content are retired; only their packs' headless tests run.
 - Sync has no axe run against its loopback console.
 
 ## Statements
 
 | App | Statement | What it covers |
 | --- | --- | --- |
-| Canvas | [legacy/canvas/ACCESSIBILITY.md](legacy/canvas/ACCESSIBILITY.md) | axe over Storybook, palette contrast, known gaps |
 | Sync | [services/relay/ACCESSIBILITY.md](services/relay/ACCESSIBILITY.md) | console structure, no axe, known gaps |
 
-Desk, Go, Budget, Help and Planner use this statement and [`DESIGN.md`](DESIGN.md). They do not keep
-a separate accessibility page.
+Desk, Go, Canvas, Budget, Help and Planner use this statement and [`DESIGN.md`](DESIGN.md). They do
+not keep a separate accessibility page.
 
 ## Manual checks
 

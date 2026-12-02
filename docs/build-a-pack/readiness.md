@@ -6,8 +6,8 @@ audience: developer
 
 Every pack makes one claim: it builds, installs, launches and does its primary job. This page records
 the headless half of that claim and the part a person still has to do. The source layout and the
-shape check are [Pack authoring](authoring.md); the window proof for the frozen Electron
-shells is [Desktop Proof of Changes](../operate/proof.md).
+shape check are [Pack authoring](authoring.md); the window proof for the desktop host is
+[Desktop Proof of Changes](../operate/proof.md).
 
 ```sh
 mise exec -- node scripts/pack-readiness.mjs
@@ -119,19 +119,19 @@ carries its whole payload, not only an entry page.
 
 ## The `@proof` matrix
 
-The desktop proof runner covers the frozen Electron shells, not the installed pack entry. Planner,
+The desktop proof runner covers the desktop host, not the installed pack entry. Canvas, Planner,
 Budget and Help are retired from the matrix with their shells; their primary paths are the headless
-pack tests above, and a person's window pass remains #358. On a host with no display, the documented
-fallback launches Electron with `--ozone-platform=headless` and does not open a window. The shell
-builds are required; `--no-build` only works after a build.
+pack tests above, and a person's window pass remains #358. Canvas's 49 shell e2e specs were deleted
+with its shell, so its screenshots and trace from a real Electron run are gone too. On a host with no
+display, the documented fallback launches Electron with `--ozone-platform=headless` and does not open
+a window. The shell build is required; `--no-build` only works after a build.
 
 | Row | Result | Why |
 | --- | --- | --- |
 | `desk` | passed | Opens Home, creates a Focus Screen and switches to it |
-| `canvas` | passed | Creates a `.canvas` document, adds a card and renders it |
 
-The pass rows prove the shared renderer source in a real Electron process. They do not prove the
-installed archive: only the pack's own suite and a person's window pass do that.
+The pass row proves the shared renderer source in a real Electron process. It does not prove an
+installed archive: only a pack's own suite and a person's window pass do that.
 
 ## What only #358 can prove
 

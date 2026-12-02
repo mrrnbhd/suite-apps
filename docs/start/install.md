@@ -9,15 +9,14 @@ once, then install, update, remove and reinstall packs from its catalogue. A `.s
 installs on its own. [The host's README](../../hosts/desk/README.md#installing-updating-and-removing-a-pack)
 owns that lifecycle, and neither the host nor an app edits a document.
 
-The frozen Canvas Flatpak keeps the one `flatpak install` line the release page prints. Planner's,
-Budget's and Help's shells are retired and their packs are the install paths: install **Suite
-Planner**, **Suite Budget** and **Suite Help** from the Desk catalogue. Planner's last
-`run.suite.planner` Flatpak stays published for anyone who already has it; export from the last
-`run.suite.budget` Flatpak to import a budget there, and Help's last `run.suite.help` Flatpak stays
-published too. No new Planner, Budget or Help app build is made. Suite Start no longer exists (#314);
-its catalogue and Home moved into the host. Suite Sync is retired as a shipped app (#315): the signed
-remote keeps its last published ref, but no new `run.suite.sync` build is published and the tray app
-is not the target surface.
+Canvas, Planner, Budget and Help have retired their shells and their packs are the install paths:
+install **Suite Canvas**, **Suite Planner**, **Suite Budget** and **Suite Help** from the Desk
+catalogue. Their last `run.suite.canvas`, `run.suite.planner`, `run.suite.budget` and
+`run.suite.help` Flatpaks stay published for anyone who already has them; export from the last
+`run.suite.budget` Flatpak to import a budget there. No new Canvas, Planner, Budget or Help app build
+is made. Suite Start no longer exists (#314); its catalogue and Home moved into the host. Suite Sync
+is retired as a shipped app (#315): the signed remote keeps its last published ref, but no new
+`run.suite.sync` build is published and the tray app is not the target surface.
 
 ## Install the host
 
@@ -38,23 +37,24 @@ state requires; a refused entry stays visible with the sentence that explains it
 installed. A `.suitepack` file can also be opened on its own. Removing a pack leaves its documents
 and files on disk until the person removes them.
 
-## Install a frozen Flatpak
+## Install a retired Flatpak
 
-Canvas is not a pack yet. It keeps its last signed deployment:
+Canvas now ships as a pack, so [install it from the Desk catalogue](#install-a-pack) like the other
+apps. Its last signed deployment stays installable for anyone who already has it:
 
 ```sh
 flatpak install --user suite run.suite.canvas
 ```
 
-The signed remote is the same one the host uses. A new build updated the deployment with
-`flatpak update --user`; the app is frozen, so there is no new release until it becomes a pack.
+The signed remote is the same one the host uses. The app is retired from the Flatpak lane, so
+`flatpak update --user` keeps the last artifact and no new Canvas Flatpak build is published.
 
-Planner, Budget and Help are separate: their packs are the install paths. [Install **Suite Planner**,
-**Suite Budget** and **Suite Help** from the Desk catalogue](#install-a-pack). Their last
-`run.suite.planner`, `run.suite.budget` and `run.suite.help` Flatpaks stay installable on the same
-remote for anyone who already has them; Budget's is also the way to export an existing
-`Documents/Suite/Budget` document to a `.budget` file. No new Planner, Budget or Help Flatpak build is
-published.
+Planner, Budget, Canvas and Help are separate: their packs are the install paths. [Install **Suite
+Planner**, **Suite Budget**, **Suite Canvas** and **Suite Help** from the Desk
+catalogue](#install-a-pack). Their last `run.suite.planner`, `run.suite.budget`, `run.suite.canvas`
+and `run.suite.help` Flatpaks stay installable on the same remote for anyone who already has them;
+Budget's is also the way to export an existing `Documents/Suite/Budget` document to a `.budget` file.
+No new Planner, Budget, Canvas or Help Flatpak build is published.
 
 ```sh
 flatpak install --user suite run.suite.planner
@@ -80,7 +80,7 @@ The relay remains a separate trust boundary: it stores sealed frames, never a do
 Suite Start was the legacy Flatpak hub. It has been removed; nothing in the repository reads its install
 records or its Screen files, and no migration runs. Install the host and its packs instead. A person
 who still has Start installed can remove it with `flatpak uninstall --user run.suite.start`; the
-documents the frozen apps wrote in `~/Documents/Suite` are untouched.
+documents the retired apps wrote in `~/Documents/Suite` are untouched.
 
 See [Channels](../operate/channels.md) for the form, the signed remote and who
 updates it.

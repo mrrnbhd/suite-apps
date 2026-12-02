@@ -18,10 +18,12 @@ Each desktop row in `scripts/lib/pipeline.mjs` (`desktop: true`) has one `proof.
 | App | Spec | What it proves |
 | --- | --- | --- |
 | `desk` | `hosts/desk/e2e/proof.spec.ts` | Finishes the first run, opens the empty Home, creates a `Focus` Screen document, and switches to it |
-| `canvas` | `legacy/canvas/e2e/tests/desktop/proof.spec.ts` | Creates a `.canvas` workspace document, adds a card, and renders it on the board |
 
-Planner, Budget and Help are retired from this matrix: their Electron shells are gone, so no `@proof`
-scenario can run. Planner's headless primary path
+Canvas, Planner, Budget and Help are retired from this matrix: their Electron shells are gone, so no
+`@proof` scenario can run. Canvas's 49 shell e2e specs were deleted with the shell; its headless
+primary path
+([`packs/canvas/pack/src/PackRender.test.tsx`](../../packs/canvas/pack/src/PackRender.test.tsx))
+opens, edits, saves, exports and re-imports a canvas. Planner's headless primary path
 ([`packs/planner/pack/src/PackRender.test.tsx`](../../packs/planner/pack/src/PackRender.test.tsx))
 opens, edits, saves, exports and re-imports a planner; Budget's
 ([`packs/budget/pack/src/PackRender.test.tsx`](../../packs/budget/pack/src/PackRender.test.tsx))
@@ -31,21 +33,17 @@ does the same for a budget; Help's
 handbook and renders an article. A person's window pass remains #358. The loss is the screenshots and
 trace from a real Electron run, not the primary path.
 
-`legacy/canvas/e2e/tests/desktop/proof.spec.ts` serves `legacy/canvas/dist` over loopback HTTP via
-`SUITE_DESKTOP_DEV_URL` because `legacy/canvas/desktop/src/main/index.ts` resolves its unpackaged
-renderer path relative to the pre-flattening `../canvas/dist` layout.
-
 ## Command
 
 ```sh
-mise exec -- node scripts/proof-of-changes.mjs --only canvas
+mise exec -- node scripts/proof-of-changes.mjs --only desk
 mise exec -- node scripts/proof-of-changes.mjs --affected --base origin/main
 mise exec -- pnpm proof
 ```
 
 Options:
 
-- `--only <app>`: run one desktop app (`desk`, `canvas`).
+- `--only <app>`: run one desktop app (`desk`).
 - `--affected`: select only the desktop rows whose diff can break them via `scripts/affected.mjs`.
 - `--base <ref>`: base ref for `--affected` (defaults to `origin/main`).
 - `--out <dir>`: output directory for the summary and artifacts (defaults to `.dev/proof`).

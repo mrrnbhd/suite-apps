@@ -77,11 +77,12 @@ echoed back as a save. It holds the invariant that a save is this window's edits
 and it defers the snapshot until the edits have settled rather than writing per
 keystroke.
 
-## legacy/canvas/desktop/src/main/store.ts#DocumentStore.save
+## packs/canvas/pack/src/bridge.ts#createCanvasPack
 
-The file authority. It assembles the envelope, keeps the lock and writes
-atomically; the renderer never touches the path. This is where the document stops
-being a CRDT and becomes the bytes a backup can hold.
+The file authority is the host's, reached through the pack bridge. It assembles
+the envelope, keeps the lock and writes atomically; the renderer never touches
+the path. This is where the document stops being a CRDT and becomes the bytes a
+backup can hold.
 
 ## packs/canvas/packages/graph/src/workspaceFile.test.ts
 

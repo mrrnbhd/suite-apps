@@ -9,12 +9,13 @@ import {
 } from "./proof-of-changes.mjs";
 
 describe("desktop proof runner", () => {
-  it("selects every remaining desktop app and excludes sync, go and the retired Budget, Help and Planner shells", () => {
+  it("selects the remaining desktop app and excludes sync, go and the retired app shells", () => {
     const selected = selectProofApps({ rows: PIPELINE });
     assert.deepEqual(
       selected.map((row) => row.repo),
-      ["desk", "canvas"],
+      ["desk"],
     );
+    assert.throws(() => selectProofApps({ only: "canvas", rows: PIPELINE }), /unknown desktop app/);
     assert.throws(() => selectProofApps({ only: "budget", rows: PIPELINE }), /unknown desktop app/);
     assert.throws(() => selectProofApps({ only: "help", rows: PIPELINE }), /unknown desktop app/);
     assert.throws(() => selectProofApps({ only: "planner", rows: PIPELINE }), /unknown desktop app/);
@@ -71,37 +72,37 @@ describe("desktop proof runner", () => {
       displayMode: "headless (ozone)",
       results: [
         {
-          repo: "budget",
-          package: "@suite/budget",
+          repo: "desk",
+          package: "@suite/desk",
           ok: true,
           durationMs: 1850,
           detail: "passed",
           scenarios: [
             {
-              title: "creates a budget document @proof",
+              title: "creates a Screen document @proof",
               status: "passed",
               durationMs: 1400,
               steps: [
-                { title: "Create and open a .budget document", durationMs: 900, error: null },
-                { title: "Assign $100 to Rent / Mortgage", durationMs: 300, error: null },
+                { title: "Finish the first run", durationMs: 900, error: null },
+                { title: "Create a Focus Screen", durationMs: 300, error: null },
               ],
               error: null,
             },
           ],
           screenshots: [
-            { name: "01-budget-open.png", relPath: "budget/01-budget-open.png" },
-            { name: "02-category-assigned.png", relPath: "budget/02-category-assigned.png" },
+            { name: "01-home.png", relPath: "desk/01-home.png" },
+            { name: "02-focus.png", relPath: "desk/02-focus.png" },
           ],
-          trace: { name: "trace.zip", relPath: "budget/trace.zip" },
+          trace: { name: "trace.zip", relPath: "desk/trace.zip" },
         },
       ],
     });
 
     assert.match(markdown, /^## Proof of Changes/u);
     assert.match(markdown, /`abc1234`.*`headless \(ozone\)`.*1\/1 passed/u);
-    assert.match(markdown, /Create and open a \.budget document \(ok, 0\.9s\)/u);
-    assert.match(markdown, /\[02-category-assigned\.png\]\(budget\/02-category-assigned\.png\)/u);
-    assert.match(markdown, /\[trace\.zip\]\(budget\/trace\.zip\)/u);
+    assert.match(markdown, /Create a Focus Screen \(ok, 0\.3s\)/u);
+    assert.match(markdown, /\[02-focus\.png\]\(desk\/02-focus\.png\)/u);
+    assert.match(markdown, /\[trace\.zip\]\(desk\/trace\.zip\)/u);
   });
 
   it("fails when screenshot artifacts are missing or empty", () => {

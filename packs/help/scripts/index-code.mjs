@@ -75,7 +75,6 @@ const SKIP_DIRS = new Set([
 ]);
 const ROOTS = [
   "hosts",
-  "legacy",
   "packs",
   "services",
   "packages",
@@ -184,7 +183,7 @@ async function collectPackages() {
     }
   }
 
-  for (const base of ["hosts", "legacy", "services", "packages", "packs"]) await visit(base, 0);
+  for (const base of ["hosts", "services", "packages", "packs"]) await visit(base, 0);
   return [...found.values()].sort((a, b) => b.dir.length - a.dir.length);
 }
 
@@ -914,9 +913,8 @@ async function main() {
     "packages/theme",
     "packages/ui",
     "hosts/desk",
-    "legacy/canvas/packages/graph",
-    "legacy/canvas/desktop",
-    "legacy/canvas",
+    "packs/canvas/packages/graph",
+    "packs/canvas",
     "packs/planner",
     "packs/budget",
     "packs/help",

@@ -10,8 +10,8 @@
  *
  * `resolve` rewrites a `.js` specifier to the `.ts` file beside it, and `load`
  * transpiles it with the TypeScript compiler the repo already installs. Only
- * `scripts/generate-limits.mjs` uses this; nothing ships it to the app or the
- * server, and no dependency is added.
+ * the handbook generator uses this; nothing ships it to the app or the server,
+ * and no dependency is added.
  */
 import { existsSync, readFileSync } from "node:fs";
 import { register, registerHooks } from "node:module";
@@ -24,7 +24,7 @@ import ts from "typescript";
  * generator works on a clean checkout.
  */
 const WORKSPACE_SOURCES = {
-  "@suite/graph": "../../../packs/canvas/packages/graph/src/index.ts",
+  "@suite/graph": "../packages/graph/src/index.ts",
 };
 
 export function resolve(specifier, context, next) {

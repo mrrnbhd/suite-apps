@@ -394,19 +394,6 @@ export function channelInstallTable({ order = CHANNEL_ORDER, pages = null } = {}
 
 
 /**
- * The apps frozen at their last Flatpak artifact.
- *
- * The list lives in the channel library so the Flatpak builder refuses a new
- * pre-release build for the same apps this table marks frozen. Budget, Help and
- * Planner have gone further: their shells are retired, they ship as the signed
- * packs in `packs/budget`, `packs/help` and `packs/planner`, so they have no row
- * here at all. Sync is retired rather than frozen: it leaves this table entirely
- * (#315) and the relay becomes a host capability, so there is no row to name a
- * channel for.
- */
-export { LEGACY_FROZEN_IDS } from "./lib/channel.mjs";
-
-/**
  * Every app whose version and date the aggregate reads. Each section keeps this
  * order, and only the two superapps are rendered on a release page.
  *
@@ -425,9 +412,6 @@ export { LEGACY_FROZEN_IDS } from "./lib/channel.mjs";
  * `channel` names the release channel of a superapp row: Suite Desk and Suite
  * Go. It is absent on apps that are not superapps. `maturity` is the product
  * label and is independent of the channel, so a `stable` build may be `alpha`.
- * `frozen` marks a legacy app that keeps its code and last artifact but gets no
- * new release or channel; Status owns that inventory, so the release page does
- * not render it.
  *
  * Sync has no row. It stopped being a shipped artifact (#315): the signed remote
  * keeps the last published `run.suite.sync` ref, no new build is published, and
@@ -460,17 +444,6 @@ export const APPS = [
     flatpakId: null,
     channel: "stable",
     maturity: "pre-alpha",
-  },
-  {
-    id: "canvas",
-    name: "Suite Canvas",
-    packageJson: "legacy/canvas/desktop/package.json",
-    changelog: "legacy/canvas/CHANGELOG.md",
-    kind: "flatpak",
-    section: "desktop",
-    flatpakId: "run.suite.canvas",
-    maturity: "alpha",
-    frozen: true,
   },
 ];
 
@@ -722,8 +695,7 @@ export function flatpakrepoUrl() {
  *
  * Only a superapp carries a channel. Since #380 each pre-release channel has its
  * own id (`run.suite.nightly.desk`) and branch (`nightly`), so its install must
- * name both; the frozen legacy rows keep their stable ids on every page, because
- * no pre-release build replaces them.
+ * name both.
  */
 export function releaseFlatpakId(app, channel = "stable") {
   if (app.kind !== "flatpak") return null;
@@ -808,15 +780,12 @@ export function installCell(
 }
 
 /**
- * The channel a row names: the release's channel, or `frozen` for legacy.
+ * The channel a row names.
  *
- * A legacy app is not on a channel any more, so saying `frozen` in the channel
- * cell is honest: its code and last artifact stay, but no new build is offered.
  * A superapp names the channel the release is published from, so a nightly page
  * says `nightly` rather than the stable channel the table was first written for.
  */
 export function channelLabel(app, channel = "stable") {
-  if (app.frozen === true) return "frozen";
   if (app.channel === undefined) return "—";
   return channel;
 }
@@ -824,11 +793,6 @@ export function channelLabel(app, channel = "stable") {
 /** The product-maturity label, or an em dash when none is recorded. */
 export function maturityLabel(app) {
   return app.maturity ?? "—";
-}
-
-/** True when this app's releases are frozen until it becomes a pack. */
-export function isLegacyFrozen(app) {
-  return app.frozen === true;
 }
 
 /**

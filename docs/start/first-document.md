@@ -9,19 +9,18 @@ card, a second board, and an exported copy.
 
 ## Install Canvas
 
-Canvas is a frozen Flatpak, so install it from the signed remote:
+Canvas ships as a pack, so install it from the host's catalogue:
 
-```sh
-flatpak install --user suite run.suite.canvas
-```
+1. Open Suite Desk and choose **Settings → Packs**.
+2. Install **Suite Canvas** from the catalogue.
 
-Flatpak writes the menu entry, so Canvas opens from the desktop menu. When the app ships as a pack,
-install it from the host's catalogue instead.
+The last published `run.suite.canvas` Flatpak stays installable from the signed remote for anyone
+who already has it; no new Canvas Flatpak build is published.
 
 ## Create a workspace
 
-Canvas opens on its launcher. Choose **New workspace** and give it a name. The file is created in
-`~/Documents/Suite/Canvas`; that file is the document, not a cache.
+Canvas opens in its own tab. Choose **New workspace** and give it a name. The host creates a
+`.canvas` document in its documents root, and that file is the document, not a cache.
 
 The workspace opens on its first board.
 

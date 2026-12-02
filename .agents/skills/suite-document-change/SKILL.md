@@ -22,7 +22,7 @@ Anchors:
 - Budget core: `packs/budget/packages/core/src/loro/`
 - Canvas graph: `packs/canvas/packages/graph/src/loro/`
 - Shared replica/store: `packages/document-runtime/src/replica.ts`, `src/node/store.ts`
-- Shape checks: `legacy/{planner,canvas}/scripts/check-shape.mjs`
+- Shape checks: `node scripts/pack-shape.mjs`
 
 ## Invariants
 

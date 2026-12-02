@@ -9,7 +9,7 @@ and it names the gate that app expects.
 
 | If you change | Read first |
 | --- | --- |
-| Canvas | `legacy/canvas/AGENTS.md` |
+| Canvas | `packs/canvas/pack/README.md` |
 | Planner | `packs/planner/pack/README.md` |
 | Budget | `packs/budget/README.md` |
 | Go | `hosts/go/AGENTS.md` |
@@ -72,8 +72,7 @@ that names no command is not evidence.
 ## Verify
 
 ```sh
-cd legacy/<app>
-pnpm check
+mise exec -- node scripts/gate.mjs --only <app>
 ```
 
 Then the root gate when the change crosses an app or a shared package:

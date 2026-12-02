@@ -4,20 +4,16 @@ audience: developer
 
 # Repository layout
 
-One pnpm workspace at the root. Hosts under `hosts/`, the frozen Canvas app and its shell under
-`legacy/`, pack source under `packs/`, the relay under `services/`, shared packages under
-`packages/`, and one lockfile for all of them.
+One pnpm workspace at the root. Hosts under `hosts/`, pack source under `packs/`, the relay under
+`services/`, shared packages under `packages/`, and one lockfile for all of them. Every frozen shell
+has retired.
 
 ```
 hosts/
   desk/         @suite/desk host: one window, sandboxed packs, space document
   go/           @suite/go-app mobile container; packages/go contract; docs
-legacy/
-  canvas/       @suite/canvas shell and build; desktop/ Electron shell;
-                e2e, docs, handbook, internal
 packs/
-  canvas/pack/  Canvas pack prelude and bridge
-  canvas/src/   Canvas renderer shared with the shell
+  canvas/       @suite/canvas-pack: renderer, pack prelude and bridge, handbook and app version
   canvas/packages/ Canvas's private graph and import-obsidian packages
   planner/      @suite/planner-pack: planner pack source, app version and icon
   budget/pack/  Budget pack source
@@ -36,18 +32,15 @@ scripts/        gate.mjs, flatpak.mjs, ci/, docs-check.mjs
 generated index, and renders `docs/` as the handbook. It is offline, ships as a signed pack, and
 never owns a documentation fact: the code and `docs/` are the source of truth.
 
-`pnpm-workspace.yaml` includes `hosts/*`, `hosts/*/packages/*`, `legacy/*`, `legacy/*/*`,
-`legacy/*/packages/*`, `packs/*`, `packs/*/packages/*`, `services/*`, `services/*/*`,
-`services/*/packages/*` and `packages/*`. It
+`pnpm-workspace.yaml` includes `hosts/*`, `hosts/*/packages/*`, `packs/*`, `packs/*/packages/*`,
+`services/*`, `services/*/*`, `services/*/packages/*` and `packages/*`. It
 also owns the overrides, patches and build permissions the apps need.
 
 ## Packages
 
 | Package | Directory | Owner |
 | --- | --- | --- |
-| `@suite/canvas` | `legacy/canvas` | Canvas shell and build |
-| `@suite/canvas-pack` | `packs/canvas` | Canvas pack build |
-| `@suite/canvas-desktop` | `legacy/canvas/desktop` | Canvas Electron shell |
+| `@suite/canvas-pack` | `packs/canvas` | Canvas renderer, pack build, handbook and app version |
 | `@suite/graph` | `packs/canvas/packages/graph` | Canvas schema and document layer |
 | `@suite/import-obsidian` | `packs/canvas/packages/import-obsidian` | Canvas import |
 | `@suite/planner-pack` | `packs/planner` | Planner pack build and app version |
@@ -91,5 +84,5 @@ shared; they live at the root.
 
 ## Two names that look alike
 
-`@suite/desktop` is the shared Electron policy package. Canvas's own shell is
-`@suite/canvas-desktop`.
+`@suite/desktop` is the shared Electron policy package. The host, Suite Desk, is the only Electron
+app left; the packs render in its sandboxed views.

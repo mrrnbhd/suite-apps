@@ -194,8 +194,6 @@ const build = dry
           "--filter",
           "./hosts/*/packages/*",
           "--filter",
-          "./legacy/*/packages/*",
-          "--filter",
           "./packs/*/packages/*",
           "--filter",
           "./services/*/packages/*",
@@ -301,10 +299,9 @@ for (const entry of build.ok && scripts.ok ? selected : []) {
     continue;
   }
 
-  // A frozen app's pack is its own workspace package, but it is the same gate
-  // row: run the shell first, then its pack, rather than adding a second row.
-  // They are sequential because Help's pack reads the generated handbook the
-  // shell writes, and pnpm would otherwise run both at once.
+  // A row may name a pack build package beside its app package. Both are
+  // workspace projects, and they run in order so one cannot race the other's
+  // generated input. No row names two today; every app's pack is the row.
   const packages = [entry.package, ...(entry.pack === undefined ? [] : [entry.pack])];
   let status = 0;
   for (const name of packages) {

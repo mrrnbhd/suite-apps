@@ -21,41 +21,9 @@ export const PRE_RELEASE_CHANNELS = ["slop", "nightly", "preview"];
 /** Every channel the scripts accept. */
 export const CHANNELS = [STABLE_CHANNEL, ...PRE_RELEASE_CHANNELS];
 
-/**
- * The legacy mini-apps still frozen at their last Flatpak artifact.
- *
- * Their code and last artifacts stay, and a person can still install the last
- * stable ref. They get no new release and no new pre-release build; the
- * superapp carries the channel. One list is read by the release table and by
- * the Flatpak builder, so a fold here closes every path at once.
- *
- * Budget, Help and Planner have left this list: their shells and Flatpak lanes
- * are retired, and the signed packs in `packs/budget`, `packs/help` and
- * `packs/planner` are the apps. Canvas stays frozen until its pack lands.
- */
-export const LEGACY_FROZEN_IDS = ["canvas"];
-
 /** True when this channel is one of the pre-release channels. */
 export function isPreRelease(channel) {
   return PRE_RELEASE_CHANNELS.includes(channel);
-}
-
-/**
- * Why this app cannot build on this channel, or null.
- *
- * A frozen legacy app has no pre-release identity to publish. The factory's
- * `slop` build is a session channel rather than a shipped one, so an explicit
- * `session` request may still build one; every other path is refused before a
- * manifest is written.
- */
-export function channelProblemForApp(app, channel, { session = false } = {}) {
-  if (!isPreRelease(channel) || session) return null;
-  if (!LEGACY_FROZEN_IDS.includes(app)) return null;
-  return (
-    `${app} is frozen as a legacy mini-app: it gets no new pre-release build. ` +
-    "The last stable ref is its release, and the superapp carries the channel. " +
-    "A factory session build may pass --session; it is local and never published."
-  );
 }
 
 /**
@@ -74,22 +42,6 @@ export function flatpakId(app, channel) {
   const problem = channelProblem(channel);
   if (problem !== null) throw new Error(problem);
   return isPreRelease(channel) ? `run.suite.${channel}.${app}` : `run.suite.${app}`;
-}
-
-/**
- * The `suite.app.json` id for one app on one channel.
- *
- * A pre-release id stays `slop-<app>` with a hyphen for every pre-release
- * channel. Only a frozen legacy mini-app ever ships one, as a local factory
- * session build, and those apps classify exactly that marker as a pre-release;
- * calling a nightly session build `nightly-<app>` would make it read as stable
- * and let it write the stable documents folder. The Flatpak id carries the
- * channel (`run.suite.<channel>.<app>`); this manifest id marks the build as a
- * pre-release. The older `slop.<app>` dot form is still read for compatibility,
- * never written.
- */
-export function suiteAppId(app, channel) {
-  return isPreRelease(channel) ? `slop-${app}` : app;
 }
 
 /** The name a person reads, which names the pre-release channel. */
@@ -118,52 +70,6 @@ export function releaseTag(appId, version, channel = STABLE_CHANNEL) {
 /** The artifact stem, distinct per channel so two tags cannot collide locally. */
 export function artifactStem(appId, channel = STABLE_CHANNEL) {
   return isPreRelease(channel) ? `suite-${appId}-${channel}` : `suite-${appId}`;
-}
-
-/**
- * The manifest a pre-release ships: a distinct id and no file association.
- *
- * `update` is removed rather than pointed at the stable feed: a pre-release is
- * not offered stable as an automatic update. The approach that a pre-release
- * is another build of the same app belongs in the channel record beside it.
- */
-export function preReleaseAppManifest(base, channel) {
-  if (!isPreRelease(channel)) {
-    throw new Error(`preReleaseAppManifest needs a pre-release channel, not ${channel}`);
-  }
-  const id = suiteAppId(base.id, channel);
-  const manifest = {
-    format: base.format,
-    id,
-    name: displayName(base.name, channel),
-    version: base.version,
-    deepLinkPrefix: `suite://${id}/`,
-    fileExtensions: [],
-  };
-  if (base.contractVersion !== undefined) manifest.contractVersion = base.contractVersion;
-  if (base.capabilities !== undefined) manifest.capabilities = base.capabilities;
-  if (base.minHubVersion !== undefined) manifest.minHubVersion = base.minHubVersion;
-  return manifest;
-}
-
-/**
- * The build-time field that names the channel.
- *
- * `suite.app.json` deliberately stays inside the contract every installed
- * build already parses; the channel is a build fact, so it rides beside it.
- */
-export function channelRecord({ app, channel }) {
-  if (!isPreRelease(channel)) {
-    throw new Error(`channelRecord needs a pre-release channel, not ${channel}`);
-  }
-  return {
-    format: "suite.channel",
-    app,
-    channel,
-    id: flatpakId(app, channel),
-    stableId: flatpakId(app, STABLE_CHANNEL),
-    branch: branchFor(channel),
-  };
 }
 
 /**

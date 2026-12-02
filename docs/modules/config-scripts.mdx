@@ -27,15 +27,11 @@ did not pass, came from `--only`, came from a warm checkout, or names another co
 any byte is copied. The relay tarball this module used to build is retired; `sync-v<version>` assets
 are history and the relay's last Flatpak ref stays on the signed remote without a new build.
 
-## scripts/lib/channel.mjs#suiteAppId
+## scripts/lib/channel.mjs#flatpakId
 
-Stable and pre-release are two identities, and this function names the manifest
-one. Stable keeps `<app>`; a pre-release manifest id is `slop-<app>` with a
-hyphen, the marker the frozen mini-apps classify as a pre-release. The Flatpak id
-is a different field: it names the channel (`run.suite.<channel>.<app>`), and the
-branch carries the same channel. Each pre-release channel is its own install, so
-moving from slop to nightly adds a channel rather than replacing one.
-
-The older dotted `slop.<app>` form is still read for an installed build and is
-never written. Keeping that distinction here is what lets the shell, the Flatpak
-manifest and the release script agree about which install a card describes.
+Stable and pre-release are two identities, and this function names the Flatpak
+one. Stable keeps `run.suite.<app>`; a pre-release id is
+`run.suite.<channel>.<app>` with the channel in the name, and the branch carries
+the same channel. Each pre-release channel is its own install, so moving from
+slop to nightly adds a channel rather than replacing one. The host owns the
+pre-release manifest and rewrites its own id for the channel.

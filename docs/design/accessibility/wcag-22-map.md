@@ -29,7 +29,7 @@ removes as obsolete. Levels: 31 A, 24 AA, 31 AAA.
 
 | App | Automated check | Not gated |
 | --- | --- | --- |
-| Canvas | `@suite/theme` contrast (suite-level, not gated); axe over the Storybook stories | Running-window contrast, focus order and screen-reader output |
+| Canvas | `@suite/theme` contrast (suite-level, not gated); one pack story surface outside the shared workbench | Running-window contrast, focus order and screen-reader output |
 | Planner | lint, types, unit tests, shape, knip and build (gated); `@suite/theme` contrast (suite-level, not gated) | No axe in the pack; no manual pass recorded |
 | Budget | `@suite/theme` contrast (suite-level, not gated) | No axe against the pack; no manual pass recorded |
 | Sync | — | No desktop app UI. The relay serves a loopback console page: no axe, no manual pass, and it reloads every five seconds |
@@ -41,7 +41,8 @@ would not fail the build. A **Gated** row is a check that fails the build; it is
 every app runs every check named in it. A **Partial** row is gated in the app named in its How
 column and manual elsewhere. Desk, Help and Go have no accessibility statement
 and this table makes no claim about them; the root [ACCESSIBILITY.md](../../../ACCESSIBILITY.md) states
-the target and summary, and Canvas and Sync each keep a statement that holds its detail.
+the target and summary, and Sync keeps a statement that holds its detail; Canvas, Desk, Help, Planner,
+Budget and Go use the root statement.
 
 ## Principle 1: Perceivable
 

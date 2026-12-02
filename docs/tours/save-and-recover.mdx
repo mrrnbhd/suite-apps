@@ -42,32 +42,31 @@ The proof itself. A row may be deleted only when the stored snapshot already con
 
 ## interlude: The file's guarantees
 
-Main owns what a sandboxed page cannot: the lock, the atomic write, the backup and the mtime guard.
+The host owns what a sandboxed pack cannot: the lock, the atomic write, the backup and the mtime guard.
 
-## legacy/canvas/desktop/src/main/store.ts#DocumentStore.save
+## packs/canvas/pack/src/bridge.ts#createCanvasPack
 
-A menu Save and an autosave meet in one queue. The desktop module owns why the newest snapshot is
-the only one worth writing.
+A menu Save and an autosave meet in one queue. The pack bridge hands the newest snapshot to the host's document service, so the newest state is the only one worth writing.
 
-## legacy/canvas/desktop/src/main/store.ts#DocumentStore.write
+## packs/canvas/src/storage/desktopPersistence.ts#LoroDesktopPersistence.write
 
-The queue becomes bytes: one envelope, one atomic write. The mtime guard just above it is why a
-later save can refuse.
+The queue becomes bytes: one snapshot, one host write. The adapter keeps the pending flag and the failure callback, so a write that the host refuses is shown rather than swallowed.
 
 ### overlay: Why the mtime guard stops
 
 If the file changed since this session last wrote it, something outside the app edited it — a sync
-client, an editor, a restore. Saving would overwrite that silently, so the write fails with
-`changed-on-disk`.
+client, an editor, a restore. Saving would overwrite that silently, so the host's document service
+fails the write with `changed-on-disk`.
 
-## legacy/canvas/desktop/src/main/lock.ts#acquireLock
+## packs/canvas/pack/src/bridge.ts#CanvasPack
 
-The file guarantee starts before any bytes are read. The desktop module owns which lock goes stale
-and which never does.
+The file guarantee starts before any bytes are read. The host holds the lock, the backup and the
+atomic write; the pack's contract is that it never receives a path and never writes outside the
+document it was given.
 
-## legacy/canvas/desktop/src/main/store.ts#DocumentStore.open
+## packs/canvas/packages/graph/src/workspaceFile.ts#tryParseWorkspaceFile
 
-Recovery is an ordered set of refusals, not a best-effort repair. The desktop module owns the order;
+Recovery is an ordered set of refusals, not a best-effort repair. The graph module owns the order;
 this stop either finds a document or leaves the file alone.
 
 ### overlay: Recovery refuses to invent a document

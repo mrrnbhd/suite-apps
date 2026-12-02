@@ -9,11 +9,10 @@ command that produced it.
 
 ## A normal change
 
-Start with the owning app's check while you edit:
+Start with the owning app's gate while you edit:
 
 ```sh
-cd legacy/canvas
-pnpm check
+mise exec -- node scripts/gate.mjs --only canvas
 ```
 
 Run the root gate before you commit when the change touches a shared package, more than one app, the

@@ -24,14 +24,10 @@ function workspace({ pack = true, manifest = {}, packageJson = {} } = {}) {
   roots.push(root);
 
   write(
-    join(root, "legacy", "budget", "package.json"),
-    json({ name: "@suite/budget", version: "0.4.1" }),
-  );
-  write(
     join(root, "packs", "budget", "package.json"),
     json({
       name: "@suite/budget-pack",
-      version: "0.0.0",
+      version: "0.4.1",
       ...(pack ? { suite: { pack: true } } : {}),
       ...packageJson,
     }),
@@ -99,9 +95,8 @@ describe("the pack shape check", () => {
     );
   });
 
-  it("reads the version from the pack package once the legacy shell is gone", () => {
-    const { root } = workspace({ packageJson: { version: "0.4.1" } });
-    rmSync(join(root, "legacy", "budget", "package.json"));
+  it("reads the version from the pack package", () => {
+    const { root } = workspace();
 
     const result = check(root);
     assert.deepEqual(result.problems, []);
@@ -210,7 +205,7 @@ describe("the pack shape check", () => {
     assert.equal(result.ok, true);
   });
 
-  it("reports an undeclared legacy pack instead of enforcing it", () => {
+  it("reports an undeclared pack instead of enforcing it", () => {
     const { root } = workspace({ pack: false });
 
     const result = check(root);

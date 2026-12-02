@@ -20,7 +20,7 @@ build:
         setup_commands:
           - "pnpm install"
         build_commands:
-          - "pnpm --filter \"./packages/*\" --filter \"./hosts/*/packages/*\" --filter \"./legacy/*/packages/*\" --filter \"./services/*/packages/*\" run build"
+          - "pnpm --filter \"./packages/*\" --filter \"./hosts/*/packages/*\" --filter \"./services/*/packages/*\" run build"
           - "pnpm --filter @suite/go-app build"
           - "pnpm --filter @suite/go-app exec cap sync ios"
           - "cd hosts/go/ios/App && xcodebuild -project App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO"

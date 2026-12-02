@@ -11,8 +11,8 @@ import wasm from "vite-plugin-wasm";
 /**
  * Builds Canvas's own renderer and the pack prelude into `packs/canvas/.dev/pack`.
  *
- * The normal Electron build writes `legacy/canvas/dist`, so this config owns a directory of its own
- * and never repoints `electron-vite`. The entry is the pack's page: it loads `src/main.ts`, which
+ * The retired Electron build wrote its own `dist/`; this config owns a directory of its own and never
+ * repoints `electron-vite`. The entry is the pack's page: it loads `src/main.ts`, which
  * installs `window.suiteDesktop` over the host's `window.suite` and then imports the renderer. One
  * entry, so no script-injection step is needed after Vite writes the page.
  *

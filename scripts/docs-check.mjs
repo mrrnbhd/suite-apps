@@ -11,9 +11,9 @@
  *      developer note, the pre-monorepo sibling workflow, and facts this pass fixed.
  *   7. A page under `docs/` with no `audience: user | developer` frontmatter, or
  *      one that names a section that does not exist.
- *   8. A retired identity (the old desktop directory, package or Flatpak id, the
- *      frozen Canvas shell variable, or a per-app release tag) in a tracked or
- *      newly added text file that the reviewed allowlist does not name.
+ *   8. A retired identity (the old desktop directory, package or Flatpak id, or
+ *      a per-app release tag) in a tracked or newly added text file that the
+ *      reviewed allowlist does not name.
  *
  * It does not check prose style. It walks `docs/`, every app's `docs/` and the
  * root pages, reads every tracked text file for retired identities, and never
@@ -32,7 +32,6 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const docs = join(root, "docs");
 const SECTIONS = ["start", "design", "build-a-pack", "host", "operate", "reference"];
 const APPS = [
-  "legacy/canvas",
   "services/relay",
   "hosts/desk",
   "hosts/go",
@@ -42,7 +41,7 @@ const APPS = [
  * `ROOT_PAGES`, but their pages are not part of the cross-app link check while
  * the move is in progress.
  */
-const DEPARTING_DOCS = new Set(["legacy/canvas"]);
+const DEPARTING_DOCS = new Set();
 const ROOT_PAGES = [
   "README.md",
   "AGENTS.md",
@@ -93,7 +92,7 @@ const REPLACED_REPO =
   /https?:\/\/github\.com\/mr-rogers-neighborhood\/suite-(?:start|canvas|planner|budget|go)(?=[/\s)>"']|$)/gi;
 /** Inline code is checked only when it looks like a path from a known repository root. */
 const REPO_PATH = /^(?:[\w.@+-]+\/)+[\w.@+.-]+\.[A-Za-z0-9]{1,8}$/;
-const REPO_PATH_ROOTS = /^(docs|packages|scripts|packaging|hosts|legacy|packs|services)\//;
+const REPO_PATH_ROOTS = /^(docs|packages|scripts|packaging|hosts|packs|services)\//;
 
 /** The reviewed allowlist, so a retired name is excused by a path, not by a regex here. */
 const RETIRED_ALLOWLIST = "docs/spec/retired-identities.json";
@@ -131,7 +130,7 @@ function walkAudience(dir) {
 
 /** The app a page belongs to, for paths written relative to that app's root. */
 function appRoot(path) {
-  const match = /^(?:.*\/)?((?:hosts|legacy|services)\/[^/]+)\//.exec(rel(path));
+  const match = /^(?:.*\/)?((?:hosts|services)\/[^/]+)\//.exec(rel(path));
   return match ? join(root, match[1]) : null;
 }
 

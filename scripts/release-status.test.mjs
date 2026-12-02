@@ -43,7 +43,6 @@ import {
   installCommand,
   isChannelTag,
   isDate,
-  isLegacyFrozen,
   isRevision,
   LOGO_PATH,
   LOGO_URL,
@@ -101,16 +100,7 @@ const goEntry = {
 };
 
 /** Every app in the shape collectReleases() builds; only desk and go render. */
-const entries = [
-  deskEntry,
-  {
-    app: APPS.find((app) => app.id === "canvas"),
-    version: "0.1.11",
-    date: "2026-11-20",
-    section: "### Fixed\n\n- **A package.** It packaged.",
-  },
-  goEntry,
-];
+const entries = [deskEntry, goEntry];
 
 describe("tags and dates", () => {
   it("retires per-app tags: no app carries a tag prefix", () => {
@@ -788,30 +778,17 @@ describe("channels and maturity", () => {
     ]);
   });
 
-  it("freezes the remaining legacy app and has no Budget, Help or Planner row", () => {
-    const canvas = APPS.find((row) => row.id === "canvas");
-    assert.equal(isLegacyFrozen(canvas), true);
-    assert.equal(channelLabel(canvas), "frozen");
-    assert.equal(APPS.find((row) => row.id === "budget"), undefined);
-    assert.equal(APPS.find((row) => row.id === "help"), undefined);
-    assert.equal(APPS.find((row) => row.id === "planner"), undefined);
-  });
-
-  it("reads each frozen row's version and changelog from the same tree", () => {
-    for (const app of APPS.filter((row) => row.frozen === true)) {
-      const tree = app.packageJson.split("/").slice(0, 2).join("/");
-      assert.ok(
-        app.changelog.startsWith(`${tree}/`),
-        `${app.id}: ${app.packageJson} and ${app.changelog} are in different trees`,
-      );
+  it("retires every legacy shell from the release table", () => {
+    for (const id of ["canvas", "planner", "budget", "help"]) {
+      assert.equal(APPS.find((row) => row.id === id), undefined);
     }
   });
 
   it("retires Suite Sync from the release table and still checks every row it keeps", () => {
     assert.equal(APPS.find((row) => row.id === "sync"), undefined);
     assert.ok(
-      APPS.every((row) => row.channel !== undefined || row.frozen === true),
-      "every row is a superapp or a frozen legacy app",
+      APPS.every((row) => row.channel !== undefined),
+      "every row is a superapp",
     );
   });
 
@@ -1104,7 +1081,7 @@ describe("sections and the Suite Go APK", () => {
   it("keeps the desktop rows in reading order and Go alone on mobile", () => {
     assert.deepEqual(
       APPS.filter((app) => app.section === "desktop").map((app) => app.id),
-      ["desk", "canvas"],
+      ["desk"],
     );
     assert.equal(APPS[0].id, "desk");
     assert.deepEqual(

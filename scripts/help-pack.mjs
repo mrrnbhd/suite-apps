@@ -306,8 +306,6 @@ async function main(argv) {
     [
       "--filter",
       "./packages/*",
-      "--filter",
-      "./legacy/*/packages/*",
       "--workspace-concurrency=2",
       "run",
       "build",

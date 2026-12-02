@@ -19,7 +19,7 @@ states the rationale, and [Status](../operate/status.md) records what exists.
   exact SHA and runs a row's e2e suite when one is marked (no row marks one after Start's retirement,
   #314); the nightly keeps the full gate; `main` on push runs the prelude only. The `vm` remote and
   its gate are retired.
-- `@suite/desktop` is shared Electron policy. Canvas's shell is `@suite/canvas-desktop`.
+- `@suite/desktop` is shared Electron policy. The host is the only Electron app left.
 - Suite Help is the documentation reader and it ships as a signed pack. Its renderer, docs generator
   and version live in `packs/help`; the Electron shell is retired and the last `run.suite.help`
   Flatpak stays published. It indexes every file and declaration, renders the handbook from `docs/`,
@@ -86,10 +86,11 @@ Recorded 2026-11-25.
 
 ## Layout
 
-- The repository has four roots. `hosts/<host>` is a host (`desk`, `go`), `packs/<app>` is a pack
-  workspace package (`@suite/<app>-pack`) whose `pack/` holds the source, `legacy/<app>` is a frozen
-  app and its Electron shell, and `services/relay` is the relay. Shared packages live at the root
-  `packages/`, cross-app pages in `docs/`, and the Flatpak manifests in `packaging/`.
+- The repository has three roots. `hosts/<host>` is a host (`desk`, `go`), `packs/<app>` is a pack
+  workspace package (`@suite/<app>-pack`) whose `pack/` holds the source and whose renderer and
+  private packages live beside it, and `services/relay` is the relay. Shared packages live at the
+  root `packages/`, cross-app pages in `docs/`, and the Flatpak manifests in `packaging/`. Every
+  frozen shell has retired.
 - Packages used by two or more apps live at the root `packages/`.
 - Planner and Budget share `@suite/document-runtime`: one renderer replica owns the `observe` call
   site, and one main-process store owns the debounced temp-file rename. Each app keeps its document
@@ -295,15 +296,15 @@ Recorded 2026-11-25.
   tree; linking it at install time was a second, invisible dependency graph that could disagree with
   the lockfile. Making the pack a package keeps the toolchain with the source and still keeps
   `pack/` free of generated files.
-- **The app version stays with the shell.** The source manifest's `version` still equals the legacy
-  app's `package.json` version, and a gate row runs the shell and then the pack, so the row names and
-  count do not change.
+- **The app version lives with the owner.** While a shell exists the source manifest's `version`
+  equals the shell's `package.json`; once the shell retires, the pack package owns the version and
+  `pack-shape.mjs` reads `packs/<app>/package.json`.
 
 ### Shipping packs
 
 The acceptance bar for a shipping desktop pack. A real shipping app must run as a signed pack with its
-documents and consented export/import; Budget is the first witness. The host installs packs; the
-frozen apps remain separate Flatpaks until each passes.
+documents and consented export/import; Budget was the first witness. The host installs packs, and every
+app has passed; its last Flatpak artifacts remain installable.
 
 - The pack owns its document format. The host brokers bytes and never parses it, so a pack's schema,
   migrations and file layout stay its own.
@@ -339,11 +340,10 @@ in a window and by a release-archive install
   6. Update the `pnpm-workspace.yaml` globs.
   7. Update the Flatpak manifests in `packaging/flatpak/`.
   8. Update [Status](../operate/status.md).
-- **The order is Budget → Help → Planner → Canvas.** Budget, Help and Planner have run the checklist
-  and ship as packs; Canvas is last because its shell, e2e and private packages are the largest
-  surface.
-- **A shell is retired, not erased from history.** `legacy/canvas` keeps Canvas's pre-import history;
-  the retirement removes a build path and a stale folder, not the record of what shipped.
+- **The order is Budget → Help → Planner → Canvas.** All four have run the checklist and ship as
+  packs; Canvas was last because its shell, e2e and private packages were the largest surface.
+- **A shell is retired, not erased from history.** Git keeps Canvas's pre-import history; the
+  retirement removes a build path and a stale folder, not the record of what shipped.
 
 ## Identity and authentication
 
@@ -403,7 +403,7 @@ default surface. The pieces that were still Start's moved or were dropped delibe
 
 | Start responsibility | Where it went, or why it was dropped |
 | --- | --- |
-| Discover, install, update and remove legacy Flatpaks; update Start itself | Dropped. Flatpak owns a deployment and a frozen app or the host has one `flatpak install` line; `flatpak update --user` is the update path. The host is not a package manager. |
+| Discover, install, update and remove legacy Flatpaks; update Start itself | Dropped. Flatpak owns a deployment; a retired app's last artifact stays installable, and the host has one `flatpak install` line with `flatpak update --user` as the update path. The host is not a package manager. |
 | Pack install, update, reinstall and remove in the catalogue | Already the host catalogue; unchanged by the removal. |
 | Cards, categories, icons, pre-release tiers and update states | The host's pack tiles and catalogue own the pack shape. Start's pre-release card tiers and its own update row were about Flatpak branches and a self-updating hub; both are dropped with that surface. |
 | Home composition and the inline widget edit | Already in `hosts/desk/src/home.ts`; the Start copy was deleted. |
@@ -425,13 +425,13 @@ CLI and renderer tests for Start's removed surfaces were deleted with those surf
 A person's Start data directory (`~/.config/suite/start`: `installs.json`, `screens/`,
 `screens.json`, `dashboard.json` and `hub.json`) is orphaned. Nothing in the repository reads or writes it
 after this change, and this issue explicitly rules out a migration tool. The directory is left in
-place, untouched; a person may delete it. Documents the frozen apps wrote under
+place, untouched; a person may delete it. Documents the retired apps wrote under
 `~/Documents/Suite` are app-owned and are not part of Start's directory, so they are unaffected.
 
 ## Retiring the Sync tray app (#315)
 
 `run.suite.sync` stopped being a shipped artifact. It left the release table and the
-`RELEASES.md`/release-body surface the way a frozen app does: no row describes a build the pipeline
+`RELEASES.md`/release-body surface the way a retired app does: no row describes a build the pipeline
 will publish. `status.md` keeps a row that says it is retired rather than shipped. There is no
 `CODEOWNERS` file in this repository, so that surface had nothing to remove, and no release matrix
 named Sync; the gate row stays, and its tests keep running.
@@ -549,13 +549,10 @@ deliberately. It stays in [Ideas](../operate/ideas.md), not in this contract.
   slop 1, nightly 2, preview 3). It increases within a channel as the base does. Each package id grows
   on its own sequence: promotion installs a second app rather than updating a shared pre-release id,
   and a lower code on one id is refused rather than made legal by an uninstall.
-- Canvas is a frozen legacy app until it becomes a pack: its last published artifact stays
-  installable, and no new pre-release channel is published for it. Its source stays until the pack
-  passes the [shipping bar](#shipping-packs) and the
-  [retirement checklist](#retiring-a-frozen-shell) runs; then the shell may retire. Planner, Budget
-  and Help have run that checklist: their shells are gone and their signed packs are the apps. Sync
-  is retired rather than frozen: it is not on a channel and it is not a shipped artifact at all
-  (#315).
+- Canvas has run the checklist: its shell is gone and its signed pack is the app. Its last published
+  artifact stays installable, and no new pre-release channel is published for it. Planner, Budget
+  and Help are the same. Sync is retired rather than frozen: it is not on a channel and it is not a
+  shipped artifact at all (#315).
 - `scripts/flatpak.mjs` builds the local deployment and signs the repository summary with the store
   key; `scripts/flatpak-remote.mjs --publish` publishes the signed repository to the public
   `https://flatpak.suite.run/` store, or to `suite-dev` with `--target lan`. The last published

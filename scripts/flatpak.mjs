@@ -6,9 +6,8 @@
  * manifest packages what `package:dir` produced, so the binary under test is
  * the one the other artifact forms carry.
  *
- *   node scripts/flatpak.mjs                 # Canvas stable: package, build, install
+ *   node scripts/flatpak.mjs --app desk      # Suite Desk (the host) stable, same path
  *   node scripts/flatpak.mjs --app sync      # the retired relay build, local only
- *   node scripts/flatpak.mjs --app desk     # Suite Desk (the host) stable, same path
  *   node scripts/flatpak.mjs --no-build      # reuse the unpacked build
  *   node scripts/flatpak.mjs --app desk --channel slop
  *                                            # the slop id on the slop branch
@@ -17,9 +16,6 @@
  *   node scripts/flatpak.mjs --app desk --channel nightly --dry-run
  *                                            # write the generated files and print
  *                                            # the identity; no build or install
- *   node scripts/flatpak.mjs --app canvas --channel slop --session
- *                                            # the factory's local session build of
- *                                            # a frozen legacy app; never published
  *
  * The repository lives outside the checkout, at ~/suite-flatpak/repo, and is
  * added as the user remote `suite-local`. When scripts/store-key.sh has made a
@@ -30,11 +26,10 @@
  * `run.suite.<channel>.<app>`, the branch is the channel, the display name names
  * the channel, and the desktop entry registers no MIME type and no scheme
  * handler. Each pre-release channel is its own id and data root, so stable,
- * slop, nightly and preview install and update side by side. Other apps keep the
- * `suite.app.json` pre-release manifest; the host has no such file, so it
- * rewrites its stable manifest to the channel's id instead and lets the Flatpak
- * sandbox keep its data apart. The stable flow reads the committed manifest and
- * is otherwise unchanged.
+ * slop, nightly and preview install and update side by side. The host has no
+ * `suite.app.json`, so it rewrites its stable manifest to the channel's id
+ * instead and lets the Flatpak sandbox keep its data apart. The stable flow reads
+ * the committed manifest and is otherwise unchanged.
  */
 import { spawnSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -44,15 +39,12 @@ import { fileURLToPath } from "node:url";
 import {
   branchFor,
   channelProblem,
-  channelProblemForApp,
   desktopEntry,
   displayName,
   flatpakId,
   isPreRelease,
   launcherScript,
-  preReleaseAppManifest,
   preReleaseMetainfo,
-  channelRecord,
 } from "./lib/channel.mjs";
 import { deskDataRoot, deskPreReleaseManifest } from "./lib/deskChannel.mjs";
 import { STATIC_DELTA_ARGUMENTS } from "./lib/flatpakRemote.mjs";
@@ -60,18 +52,6 @@ import { STATIC_DELTA_ARGUMENTS } from "./lib/flatpakRemote.mjs";
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 
 const APPS = {
-  canvas: {
-    id: "run.suite.canvas",
-    name: "Suite Canvas",
-    package: "@suite/canvas-desktop",
-    project: join(ROOT, "legacy", "canvas", "desktop"),
-    folder: "canvas",
-    binary: "suite-canvas",
-    manifest: join(ROOT, "packaging", "flatpak", "run.suite.canvas.yml"),
-    desktop: join(ROOT, "packaging", "flatpak", "run.suite.canvas.desktop"),
-    metainfo: join(ROOT, "packaging", "flatpak", "run.suite.canvas.metainfo.xml"),
-    unpacked: join(ROOT, "legacy", "canvas", "desktop", "release", "linux-unpacked"),
-  },
   desk: {
     id: "run.suite.desk",
     name: "Suite Desk",
@@ -113,25 +93,15 @@ function argumentValue(argv, flag) {
 }
 
 const argv = process.argv.slice(2);
-const appName = argumentValue(argv, "--app") ?? "canvas";
+const appName = argumentValue(argv, "--app") ?? "desk";
 const channel = argumentValue(argv, "--channel") ?? "stable";
 const build = !argv.includes("--no-build");
 const install = !argv.includes("--no-install");
-// The factory's slop build is a session channel, not a release: it may build a
-// frozen legacy app, but it builds into the local repository and is never
-// published. Naming the flag keeps that exception explicit.
-const session = argv.includes("--session");
 
 const channelMiss = channelProblem(channel);
 if (channelMiss !== null) {
   process.stderr.write(`${channelMiss}\n`);
   process.exit(2);
-}
-
-const frozenMiss = channelProblemForApp(appName, channel, { session });
-if (frozenMiss !== null) {
-  process.stderr.write(`${frozenMiss}\n`);
-  process.exit(1);
 }
 
 const app = APPS[appName];
@@ -170,22 +140,12 @@ if (metainfoMiss !== null) {
   process.exit(1);
 }
 
-if (session && isPreRelease(channel)) {
-  process.stdout.write(
-    `${appName}: session build on ${channel}; it is local and is never published.\n`,
-  );
-}
-
 // Sync ships no suite.app.json, so it has no pre-release app identity to
 // generate. Refuse before a package build or a manifest is written: it is a
 // server that happens to have a tray, and a channel would be a second mailbox on
-// the same data. The Desk does have a channel: it rewrites its own manifest
-// rather than reading suite.app.json, so it is not listed here.
-const noPreRelease = { sync: "Suite Sync" };
-if (Object.hasOwn(noPreRelease, appName) && isPreRelease(channel)) {
-  process.stderr.write(
-    `${noPreRelease[appName]} has no pre-release identity: it ships no suite.app.json\n`,
-  );
+// the same data.
+if (appName === "sync" && isPreRelease(channel)) {
+  process.stderr.write("Suite Sync has no pre-release identity: it ships no suite.app.json\n");
   process.exit(1);
 }
 
@@ -348,142 +308,13 @@ function generateDeskPreReleaseManifest() {
 /**
  * Write the pre-release manifest and the files it packages.
  *
- * The stable manifest supplies the runtime, finish arguments and module shape;
- * only the identity, branch, desktop entry, channels and the tier documents
- * folder differ. Keeping the grants in one place means a permission decided for
- * stable is not silently different for a tier.
- *
- * Desk takes the other branch: it ships no suite.app.json, and its data is the
- * Flatpak sandbox rather than a Documents folder, so the generated manifest is
- * the stable Desk manifest rewritten to the pre-release id.
+ * Only the host has a pre-release channel now: it ships no `suite.app.json`, and
+ * its data is the Flatpak sandbox rather than a Documents folder, so the
+ * generated manifest is the stable Desk manifest rewritten to the pre-release
+ * id.
  */
 function generatePreReleaseManifest() {
-  if (appName === "desk") return generateDeskPreReleaseManifest();
-
-  const stableManifest = readFileSync(app.manifest, "utf8");
-  const finishStart = stableManifest.indexOf("finish-args:");
-  const modulesStart = stableManifest.indexOf("modules:");
-  if (finishStart < 0 || modulesStart < finishStart) {
-    throw new Error(`${app.manifest} has no finish-args or modules block to reuse`);
-  }
-
-  mkdirSync(sourceDir, { recursive: true });
-
-  const header = stableManifest
-    .slice(0, finishStart)
-    .replace(/^app-id:.*$/mu, `app-id: ${id}`)
-    .replace(/^command:.*$/mu, `command: ${id}`);
-  const finishArgs = stableManifest.slice(finishStart, modulesStart).trimEnd();
-  // A tier may read a stable document to copy it into its own tree, but stable
-  // documents are never its to write. Its own writes go to the sibling
-  // `Documents/Suite Slop/<App>`, which the first run makes.
-  const tierLines = finishArgs.split("\n");
-  const stableDocumentsGrant = "--filesystem=xdg-documents/Suite:create";
-  const stableGrantIndex = tierLines.findLastIndex(
-    (line) => line.trim() === `- ${stableDocumentsGrant}`,
-  );
-  if (stableGrantIndex >= 0) {
-    // Drop the stable grant with the comment that explains its `:create`; the
-    // tier keeps read access, not write access.
-    let commentStart = stableGrantIndex;
-    while (commentStart > 0 && tierLines[commentStart - 1].trimStart().startsWith("#")) {
-      commentStart--;
-    }
-    tierLines.splice(
-      commentStart,
-      stableGrantIndex - commentStart + 1,
-      "  # A tier may read a stable document to copy it, but never write it.",
-      "  - --filesystem=xdg-documents/Suite:ro",
-    );
-  }
-  tierLines.push(
-    "  # A tier writes beside stable, never into it.",
-    "  - --filesystem=xdg-documents/Suite Slop:create",
-  );
-  const tierFinishArgs = tierLines.join("\n");
-
-  const stableDesktop = readFileSync(app.desktop, "utf8");
-  const desktop = desktopEntry({
-    id,
-    name,
-    comment: desktopField(stableDesktop, "Comment"),
-    categories: desktopField(stableDesktop, "Categories") || "Office;",
-    startupClass: id,
-  });
-  writeFileSync(join(sourceDir, `${id}.desktop`), desktop);
-
-  const metainfo = preReleaseMetainfo(readFileSync(app.metainfo, "utf8"), {
-    stableId: app.id,
-    id,
-    name,
-  });
-  writeFileSync(join(sourceDir, `${id}.metainfo.xml`), metainfo);
-
-  writeFileSync(
-    join(sourceDir, id),
-    launcherScript({ id, folder: app.folder, binary: app.binary }),
-    { mode: 0o755 },
-  );
-
-  const baseManifest = JSON.parse(readFileSync(join(app.project, "suite.app.json"), "utf8"));
-  const appManifest = preReleaseAppManifest(baseManifest, channel);
-  writeFileSync(join(sourceDir, "suite.app.json"), `${JSON.stringify(appManifest, null, 2)}\n`);
-  writeFileSync(
-    join(sourceDir, "suite.channel.json"),
-    `${JSON.stringify(channelRecord({ app: appName, channel }), null, 2)}\n`,
-  );
-
-  const icons = [48, 64, 128, 256, 512]
-    .map(
-      (size) =>
-        `      - install -Dm644 icons/${app.id}-${size}.png ` +
-        `/app/share/icons/hicolor/${size}x${size}/apps/${id}.png`,
-    )
-    .join("\n");
-
-  const manifest = [
-    `# Generated by scripts/flatpak.mjs --channel ${channel}.`,
-    "# The stable manifest is the source of the runtime and sandbox permissions.",
-    "# The tier documents folder is the one grant this file adds.",
-    header.trimEnd(),
-    "",
-    tierFinishArgs,
-    "",
-    "modules:",
-    `  - name: suite-${appName}-${channel}`,
-    "    buildsystem: simple",
-    "    build-commands:",
-    `      - mkdir -p /app/${app.folder}`,
-    `      - cp -a app/. /app/${app.folder}/`,
-    `      - install -Dm644 suite.app.json /app/${app.folder}/suite.app.json`,
-    `      - install -Dm644 suite.channel.json /app/${app.folder}/suite.channel.json`,
-    `      - install -Dm755 ${id} /app/bin/${id}`,
-    `      - install -Dm644 ${id}.desktop /app/share/applications/${id}.desktop`,
-    `      - install -Dm644 ${id}.metainfo.xml /app/share/metainfo/${id}.metainfo.xml`,
-    icons,
-    "    sources:",
-    "      - type: dir",
-    `        path: ${app.unpacked}`,
-    "        dest: app",
-    "      - type: file",
-    `        path: ${join(sourceDir, id)}`,
-    "      - type: file",
-    `        path: ${join(sourceDir, `${id}.desktop`)}`,
-    "      - type: file",
-    `        path: ${join(sourceDir, `${id}.metainfo.xml`)}`,
-    "      - type: file",
-    `        path: ${join(sourceDir, "suite.app.json")}`,
-    "      - type: file",
-    `        path: ${join(sourceDir, "suite.channel.json")}`,
-    "      - type: dir",
-    "        path: ../../icons",
-    "        dest: icons",
-    "",
-  ].join("\n");
-
-  const manifestPath = join(sourceDir, `${id}.yml`);
-  writeFileSync(manifestPath, manifest);
-  return manifestPath;
+  return generateDeskPreReleaseManifest();
 }
 
 const builder = probe("flatpak-builder", ["--version"]);
@@ -512,8 +343,6 @@ if (build) {
   run("pnpm", [
     "--filter",
     "./packages/*",
-    "--filter",
-    "./legacy/*/packages/*",
     "--filter",
     "./packs/*/packages/*",
     "--workspace-concurrency=2",
