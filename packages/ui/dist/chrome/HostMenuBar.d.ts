@@ -53,6 +53,14 @@ export interface HostMenuBarActions {
     readonly settings: (section?: string) => void;
     readonly openCommands: () => void;
     readonly toggleSync: () => void;
+    /**
+     * Open the host's Settings surface from the bar's own control.
+     *
+     * Optional on purpose: a host without a Settings surface draws no control rather than a
+     * disabled one. This is separate from `settings`, which the picker and the tab menu use
+     * to land on one section.
+     */
+    readonly openSettings?: () => void;
     /** Send a press on the pack's zones back to the pack that published them. */
     readonly packMenuAction: (action: MenuSlotAction) => void;
     readonly picker: {

@@ -1,6 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { useState } from "react";
 import { expect, fn, screen, userEvent, waitFor } from "storybook/test";
-import { HostMenuBar, type HostMenuBarSync } from "./HostMenuBar.js";
+import { Button } from "../Button.js";
+import { Modal } from "../Modal.js";
+import { HostMenuBar, type HostMenuBarProps, type HostMenuBarSync } from "./HostMenuBar.js";
 import { hostMenuBarActions, hostTabs } from "../../.storybook/workbench/chromeFixtures.js";
 
 const localSync: HostMenuBarSync = {
@@ -51,6 +54,52 @@ export const PickerSignalsTheHost: Story = {
     await userEvent.keyboard("{Escape}");
     await waitFor(() => expect(args.onPopoverChange).toHaveBeenLastCalledWith(false));
     await expect(screen.queryByRole("dialog", { name: "New tab" })).not.toBeInTheDocument();
+  },
+};
+
+/**
+ * A host with a Settings surface: the gear opens it, and closing it with Escape gives
+ * focus back to the control that opened it.
+ */
+function SettingsHost(args: HostMenuBarProps) {
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  return (
+    <>
+      <HostMenuBar
+        {...args}
+        actions={{ ...args.actions, openSettings: () => setSettingsOpen(true) }}
+      />
+      <Modal
+        open={settingsOpen}
+        onClose={() => setSettingsOpen(false)}
+        label="Settings"
+        size="sm"
+      >
+        <p className="text-[length:var(--text-body,13px)] text-[var(--ink-muted)]">
+          Appearance, packs, sync and backups.
+        </p>
+        <Button className="mt-4" onClick={() => setSettingsOpen(false)}>
+          Close
+        </Button>
+      </Modal>
+    </>
+  );
+}
+
+/**
+ * The gear is the bar's own way into Settings: immediately after Sync, named for a screen
+ * reader and titled with the same word. A host that passes no action draws no control.
+ */
+export const Settings: Story = {
+  render: (args) => <SettingsHost {...args} />,
+  play: async () => {
+    const gear = screen.getByRole("button", { name: "Settings" });
+    await userEvent.click(gear);
+    await expect(await screen.findByRole("dialog", { name: "Settings" })).toBeInTheDocument();
+
+    await userEvent.keyboard("{Escape}");
+    await expect(screen.queryByRole("dialog", { name: "Settings" })).not.toBeInTheDocument();
+    await expect(gear).toHaveFocus();
   },
 };
 

@@ -1228,6 +1228,9 @@ export function App() {
       openCommands: () => setCommandOpen((open) => !open),
       toggleSync: () =>
         setNotice("Sync is not available on this phone. Everything stays on this device."),
+      // The bar's own control keeps the section the person last opened; Appearance is the
+      // initial one, so a first press lands there.
+      openSettings: () => setSettingsOpen(true),
       packMenuAction: () => undefined,
       picker: {
         load: async (): Promise<HostMenuBarPickerData> => ({

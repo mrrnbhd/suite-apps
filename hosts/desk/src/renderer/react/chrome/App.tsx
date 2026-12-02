@@ -315,6 +315,9 @@ export function ChromeApp({ api }: ChromeAppProps) {
       settings: openSettings,
       openCommands: () => setCommandOpen((open) => !open),
       toggleSync: () => setSyncOpen((open) => !open),
+      // The bar's own control keeps the section the person last opened; Appearance is the
+      // initial one, so a first press lands there.
+      openSettings: () => openSettings(),
       // The pack's own control was used. The id is the pack's word for it, so the host
       // forwards it unchanged and never decides what it means.
       packMenuAction: (action) => {

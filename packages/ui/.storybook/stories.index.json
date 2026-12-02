@@ -2511,6 +2511,19 @@
       ]
     },
     {
+      "id": "workbench-hostmenubar--settings",
+      "title": "Workbench/HostMenuBar",
+      "name": "Settings",
+      "importPath": "src/chrome/HostMenuBar.stories.tsx",
+      "module": "packages/ui/src/chrome/HostMenuBar.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:host",
+        "status:experimental",
+        "play-fn"
+      ]
+    },
+    {
       "id": "workbench-hostmenubar--tablet",
       "title": "Workbench/HostMenuBar",
       "name": "Tablet",

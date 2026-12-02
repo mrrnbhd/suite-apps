@@ -1,6 +1,7 @@
 import type { MenuSlotAction } from "@suite/contracts";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { AppMark } from "../AppMark.js";
+import { IconButton } from "../IconButton.js";
 import { SyncPill, type SyncSituation } from "../menu/SyncPill.js";
 import { HostTabBar, type HostTab, type HostTabBarProps } from "./HostTabBar.js";
 import {
@@ -60,6 +61,14 @@ export interface HostMenuBarActions {
   readonly settings: (section?: string) => void;
   readonly openCommands: () => void;
   readonly toggleSync: () => void;
+  /**
+   * Open the host's Settings surface from the bar's own control.
+   *
+   * Optional on purpose: a host without a Settings surface draws no control rather than a
+   * disabled one. This is separate from `settings`, which the picker and the tab menu use
+   * to land on one section.
+   */
+  readonly openSettings?: () => void;
   /** Send a press on the pack's zones back to the pack that published them. */
   readonly packMenuAction: (action: MenuSlotAction) => void;
   readonly picker: {
@@ -286,6 +295,15 @@ export function HostMenuBar({
             onClick={actions.toggleSync}
           />
         }
+        {...(actions.openSettings === undefined
+          ? {}
+          : {
+              controls: (
+                <IconButton label="Settings" onClick={actions.openSettings}>
+                  {"\u2699"}
+                </IconButton>
+              ),
+            })}
       />
       <NewTabPicker
         open={pickOpen}

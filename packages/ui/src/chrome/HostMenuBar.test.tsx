@@ -94,3 +94,28 @@ describe("the host menu bar's popovers", () => {
     expect(onPopoverChange).toHaveBeenLastCalledWith(true);
   });
 });
+
+describe("the host menu bar's Settings control", () => {
+  afterEach(() => {
+    cleanup();
+  });
+
+  it("draws no control when the host has no Settings surface", () => {
+    render(bar());
+
+    expect(screen.queryByRole("button", { name: "Settings" })).not.toBeInTheDocument();
+  });
+
+  it("draws the gear immediately after Sync and hands the press to the host", () => {
+    const openSettings = vi.fn();
+    render(bar({ actions: { ...actions(), openSettings } }));
+
+    const settings = screen.getByRole("button", { name: "Settings" });
+    expect(settings).toHaveAttribute("title", "Settings");
+    // The right cluster draws sync, then the host's own controls: Sync → Settings.
+    expect(screen.getByTestId("sync-status").nextElementSibling).toBe(settings);
+
+    fireEvent.click(settings);
+    expect(openSettings).toHaveBeenCalledTimes(1);
+  });
+});
