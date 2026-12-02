@@ -5,7 +5,7 @@
  * It appends to the owning module MDX and never overwrites an existing section.
  * The generated line is a fact; the TODO is for the person writing the why.
  *
- * Usage: node legacy/help/scripts/explain.mjs <node-id>
+ * Usage: node packs/help/scripts/explain.mjs <node-id>
  */
 import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join, posix } from "node:path";
@@ -17,7 +17,7 @@ const modulesDir = join(root, "docs/modules");
 const target = process.argv[2];
 
 if (!target) {
-  process.stderr.write("usage: node legacy/help/scripts/explain.mjs <node-id>\n");
+  process.stderr.write("usage: node packs/help/scripts/explain.mjs <node-id>\n");
   process.exit(1);
 }
 

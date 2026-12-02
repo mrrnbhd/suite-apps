@@ -54,12 +54,13 @@ describe("pre-release identity", () => {
   });
 
   it("refuses a frozen legacy app's pre-release unless it is a session build", () => {
-    for (const app of ["canvas", "planner", "help"]) {
+    for (const app of ["canvas", "planner"]) {
       assert.match(channelProblemForApp(app, "slop"), /frozen/u);
       assert.equal(channelProblemForApp(app, "stable"), null);
       assert.equal(channelProblemForApp(app, "slop", { session: true }), null);
     }
     assert.equal(channelProblemForApp("budget", "slop"), null);
+    assert.equal(channelProblemForApp("help", "slop"), null);
     assert.equal(channelProblemForApp("desk", "nightly"), null);
     assert.equal(channelProblemForApp("go", "preview"), null);
   });

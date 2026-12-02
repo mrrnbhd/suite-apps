@@ -9,7 +9,7 @@ Suite Help is the reader: **Browser / Modules / Tours** over one generated index
 declaration. The index derives reference facts. `docs/modules/` and `docs/tours/` are the authored
 layer. `docs/` is the handbook and notes archive.
 
-Read `legacy/help/AGENTS.md`, `legacy/help/README.md` and `packs/help/pack/README.md` before editing.
+Read `packs/help/pack/README.md` and `docs/reference/help.md` before editing.
 
 ## Commands
 
@@ -52,6 +52,6 @@ Priority is the tour, then the module:
 ## Review gate
 
 - `pnpm docs:index:check` passes.
-- `mise exec -- pnpm --dir legacy/help lint` passes for the shell.
+- `mise exec -- node scripts/gate.mjs --only help` passes for the pack.
 - A person reads the prose, fixes claims against the code, and only then adds `reviewed: human`.
 - Work in a branch or worktree; open a pull request. Do not merge your own review.

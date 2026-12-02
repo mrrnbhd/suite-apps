@@ -18,12 +18,6 @@
       "path": "legacy/planner",
       "manifest": "legacy/planner/package.json",
       "slop_build_path": "legacy/planner/slop"
-    },
-    {
-      "id": "help",
-      "path": "legacy/help",
-      "manifest": "legacy/help/package.json",
-      "slop_build_path": "legacy/help/slop"
     }
   ],
   "toolchain": [

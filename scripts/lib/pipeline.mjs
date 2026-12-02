@@ -17,13 +17,8 @@ export const PIPELINE = [
   { repo: "sync", package: "@suite/sync-server", dir: "services/relay" },
   // The host. It depends on the shared Electron policy and theme, not on any app.
   { repo: "desk", package: "@suite/desk", dir: "hosts/desk", desktop: true },
-  {
-    repo: "help",
-    package: "@suite/help",
-    pack: "@suite/help-pack",
-    dir: "legacy/help",
-    desktop: true,
-  },
+  // Help's shell is retired: the signed pack is the app and the only build.
+  { repo: "help", package: "@suite/help-pack", dir: "packs/help" },
   {
     repo: "canvas",
     package: "@suite/canvas",

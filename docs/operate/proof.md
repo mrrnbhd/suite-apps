@@ -18,14 +18,17 @@ Each desktop row in `scripts/lib/pipeline.mjs` (`desktop: true`) has one `proof.
 | App | Spec | What it proves |
 | --- | --- | --- |
 | `desk` | `hosts/desk/e2e/proof.spec.ts` | Finishes the first run, opens the empty Home, creates a `Focus` Screen document, and switches to it |
-| `help` | `legacy/help/e2e/proof.spec.ts` | Opens the user handbook at the root, opens the code explorer, searches the handbook, and renders an article |
 | `canvas` | `legacy/canvas/e2e/tests/desktop/proof.spec.ts` | Creates a `.canvas` workspace document, adds a card, and renders it on the board |
 | `planner` | `legacy/planner/e2e/proof.spec.ts` | Opens a `.planner` document, captures a task, and shows it on the day plan |
 
-Budget is retired from this matrix: its Electron shell is gone, so no `@proof` scenario can run.
-The pack's headless primary path ([`packs/budget/pack/src/PackRender.test.tsx`](../../packs/budget/pack/src/PackRender.test.tsx))
-opens, edits, saves, exports and re-imports a budget; a person's window pass remains #358. The loss
-is the screenshots and trace from a real Electron run, not the primary path.
+Budget and Help are retired from this matrix: their Electron shells are gone, so no `@proof` scenario
+can run. Budget's headless primary path
+([`packs/budget/pack/src/PackRender.test.tsx`](../../packs/budget/pack/src/PackRender.test.tsx))
+opens, edits, saves, exports and re-imports a budget; Help's
+([`PackExplorer.test.tsx`](../../packs/help/pack/src/PackExplorer.test.tsx) and
+[`Handbook.test.tsx`](../../packs/help/pack/src/Handbook.test.tsx)) renders the explorer, searches the
+handbook and renders an article. A person's window pass remains #358. The loss is the screenshots and
+trace from a real Electron run, not the primary path.
 
 `legacy/canvas/e2e/tests/desktop/proof.spec.ts` serves `legacy/canvas/dist` over loopback HTTP via
 `SUITE_DESKTOP_DEV_URL` because `legacy/canvas/desktop/src/main/index.ts` resolves its unpackaged
@@ -41,7 +44,7 @@ mise exec -- pnpm proof
 
 Options:
 
-- `--only <app>`: run one desktop app (`desk`, `help`, `canvas`, `planner`).
+- `--only <app>`: run one desktop app (`desk`, `canvas`, `planner`).
 - `--affected`: select only the desktop rows whose diff can break them via `scripts/affected.mjs`.
 - `--base <ref>`: base ref for `--affected` (defaults to `origin/main`).
 - `--out <dir>`: output directory for the summary and artifacts (defaults to `.dev/proof`).

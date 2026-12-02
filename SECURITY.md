@@ -53,8 +53,8 @@ This page owns the reporting channel and the supported state. The threat models 
 | Canvas: file access model, known and accepted | [legacy/canvas/SECURITY.md](legacy/canvas/SECURITY.md) |
 
 Go and Planner keep their app-specific facts in [hosts/go/SECURITY.md](hosts/go/SECURITY.md) and
-[legacy/planner/SECURITY.md](legacy/planner/SECURITY.md). Budget ships as a pack, so the
-[desktop host](hosts/desk/SECURITY.md) owns its boundary.
+[legacy/planner/SECURITY.md](legacy/planner/SECURITY.md). Budget and Help ship as packs, so the
+[desktop host](hosts/desk/SECURITY.md) owns their boundary.
 
 ## Out of scope
 

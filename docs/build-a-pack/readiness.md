@@ -119,18 +119,17 @@ carries its whole payload, not only an entry page.
 
 ## The `@proof` matrix
 
-The desktop proof runner covers the frozen Electron shells, not the installed pack entry. Budget is
-retired from the matrix with its shell; its primary path is the headless pack test above, and a
-person's window pass remains #358. On a host with no display, the documented fallback launches
-Electron with `--ozone-platform=headless` and does not open a window. The shell builds are required;
-`--no-build` only works after a build.
+The desktop proof runner covers the frozen Electron shells, not the installed pack entry. Budget and
+Help are retired from the matrix with their shells; their primary paths are the headless pack tests
+above, and a person's window pass remains #358. On a host with no display, the documented fallback
+launches Electron with `--ozone-platform=headless` and does not open a window. The shell builds are
+required; `--no-build` only works after a build.
 
 | Row | Result | Why |
 | --- | --- | --- |
 | `desk` | passed | Opens Home, creates a Focus Screen and switches to it |
 | `planner` | passed | Opens a planner document, captures a task and shows it on the day plan |
 | `canvas` | passed | Creates a `.canvas` document, adds a card and renders it |
-| `help` | passed | Opens the user handbook at the root, opens the code explorer, searches the user handbook and reads `Local-first` |
 
 The pass rows prove the shared renderer source in a real Electron process. They do not prove the
 installed archive: only the pack's own suite and a person's window pass do that.

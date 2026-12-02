@@ -100,12 +100,12 @@ running a heavy check.
 
 ## Documentation
 
-`mise exec -- pnpm docs:dev` opens Suite Help, the offline reader. It shows the file tree, one
-narrative per module, and guided tours through the code. The check path is headless:
+`mise exec -- pnpm docs:dev` starts Suite Help's pack dev server, the offline reader. It shows the
+file tree, one narrative per module, and guided tours through the code. The check path is headless:
 `docs:check`, `docs:index:check` and `docs:build`.
 
-Start at [docs/README.md](docs/README.md). The old per-app docs are being retired; each frozen
-app's `README.md` and `AGENTS.md` remain its code entry point.
+Start at [docs/README.md](docs/README.md). The old per-app docs are being retired; each remaining
+frozen app's `README.md` and `AGENTS.md` remain its code entry point.
 
 ## Contributing
 

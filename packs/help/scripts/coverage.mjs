@@ -6,7 +6,7 @@
  * Report only: this never fails on a gap. Run `pnpm docs:index` first so the
  * data matches the tree.
  *
- * Usage: node legacy/help/scripts/coverage.mjs [--json]
+ * Usage: node packs/help/scripts/coverage.mjs [--json]
  */
 import { readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";

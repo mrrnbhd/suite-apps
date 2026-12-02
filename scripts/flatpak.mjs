@@ -8,7 +8,6 @@
  *
  *   node scripts/flatpak.mjs                 # Canvas stable: package, build, install
  *   node scripts/flatpak.mjs --app planner   # Planner stable, same path
- *   node scripts/flatpak.mjs --app help      # Help stable, same path
  *   node scripts/flatpak.mjs --app sync      # the retired relay build, local only
  *   node scripts/flatpak.mjs --app desk     # Suite Desk (the host) stable, same path
  *   node scripts/flatpak.mjs --no-build      # reuse the unpacked build
@@ -85,18 +84,6 @@ const APPS = {
     desktop: join(ROOT, "packaging", "flatpak", "run.suite.planner.desktop"),
     metainfo: join(ROOT, "packaging", "flatpak", "run.suite.planner.metainfo.xml"),
     unpacked: join(ROOT, "legacy", "planner", "release", "linux-unpacked"),
-  },
-  help: {
-    id: "run.suite.help",
-    name: "Suite Help",
-    package: "@suite/help",
-    project: join(ROOT, "legacy", "help"),
-    folder: "help",
-    binary: "suite-help",
-    manifest: join(ROOT, "packaging", "flatpak", "run.suite.help.yml"),
-    desktop: join(ROOT, "packaging", "flatpak", "run.suite.help.desktop"),
-    metainfo: join(ROOT, "packaging", "flatpak", "run.suite.help.metainfo.xml"),
-    unpacked: join(ROOT, "legacy", "help", "release", "linux-unpacked"),
   },
   desk: {
     id: "run.suite.desk",

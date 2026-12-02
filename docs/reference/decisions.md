@@ -20,12 +20,12 @@ states the rationale, and [Status](../operate/status.md) records what exists.
   #314); the nightly keeps the full gate; `main` on push runs the prelude only. The `vm` remote and
   its gate are retired.
 - `@suite/desktop` is shared Electron policy. Canvas's shell is `@suite/canvas-desktop`.
-- Suite Help is the documentation reader and it is a shipped app. Its renderer and docs generator
-  live in `packs/help`, and the frozen Electron shell in `legacy/help` compiles the same renderer. It
-  indexes every file and declaration, renders the handbook from `docs/`, and keeps module notes in
-  `docs/modules/` and tours in `docs/tours/`. It is Vite + React Router + Fumadocs headless in an
-  Electron shell, served from `suite-help://app/`; Flatpak owns updates. `docs/` and each app's
-  `docs/` remain the source of truth.
+- Suite Help is the documentation reader and it ships as a signed pack. Its renderer, docs generator
+  and version live in `packs/help`; the Electron shell is retired and the last `run.suite.help`
+  Flatpak stays published. It indexes every file and declaration, renders the handbook from `docs/`,
+  and keeps module notes in `docs/modules/` and tours in `docs/tours/`. It is Vite + React Router +
+  Fumadocs headless, served from `suite-pack://<container>.help/index.html` with hash routing; the
+  pack catalogue owns updates. `docs/` and each app's `docs/` remain the source of truth.
 - The product map has six sections: Start, Design, Build a pack, Host, Operate and Reference.
   Browser, Modules and Tours are the code explorer over one index; module MDX plus tours are its
   prose layer. Prose is authored only after a person reviews it and adds `reviewed: human` to the
@@ -339,9 +339,9 @@ in a window and by a release-archive install
   6. Update the `pnpm-workspace.yaml` globs.
   7. Update the Flatpak manifests in `packaging/flatpak/`.
   8. Update [Status](../operate/status.md).
-- **The order is Budget → Help → Planner → Canvas.** Budget is the first witness and already ships as
-  a pack; Help has the smallest shell; Planner follows the pack work that moved its renderer and core;
-  Canvas is last because its shell, e2e and private packages are the largest surface.
+- **The order is Budget → Help → Planner → Canvas.** Budget and Help have run the checklist and ship
+  as packs; Planner follows the pack work that moved its renderer and core; Canvas is last because its
+  shell, e2e and private packages are the largest surface.
 - **A shell is retired, not erased from history.** `legacy/canvas` keeps Canvas's pre-import history;
   the retirement removes a build path and a stale folder, not the record of what shipped.
 
@@ -410,7 +410,7 @@ default surface. The pieces that were still Start's moved or were dropped delibe
 | The Screens manager (list, create, rename, duplicate, delete, set Home) | Moved to the host: `hosts/desk/src/screens.ts` owns the set and `screens.json`, the window exposes it, and the chrome draws the manager. The manager's rules and tests moved with it. |
 | The `start.recents` widget and the document index | Dropped. Start's cross-app list was fed by scanning `~/Documents`; the host never opens a document path and a pack owns its own recents. Shipping a host list would require the documents-folder service the host does not have. |
 | The Sync tab's deployment states | Dropped. It showed whether the `run.suite.sync` Flatpak was installed; no host surface manages a Flatpak. The relay's delivery and tray are #315; see [Retiring the Sync tray app](#retiring-the-sync-tray-app-315). |
-| The Suite Help card | The host catalogue and Home; Help is a pack source and a frozen Flatpak, not a card Start owns. |
+| The Suite Help card | The host catalogue and Home; Help is a pack source, not a card Start owns. |
 | `suite-start-cli` | Dropped. It existed to exercise Start's routing without a window; the host's `deepLink.ts` and its tests own `suite://` routing, and there is no user CLI. |
 | File associations and routing | `suite://` routing is the host's (`deepLink.ts`); the host now also claims `x-scheme-handler/suite` in its desktop entry. Extension-based file routing is dropped: a pack owns its documents and the host never receives a path for one, while a frozen Flatpak registers its own MIME type. |
 | Clearing the old `hub.json` | Dropped. It cleared a stale relay report in the host home directory; the host is sandboxed and never wrote that file, so it has no host path to clear. |
@@ -514,9 +514,10 @@ deliberately. It stays in [Ideas](../operate/ideas.md), not in this contract.
 
 ## Packaging
 
-- Flatpak is the only Linux desktop form for Suite Desk, Canvas, Planner and Help. Suite Budget is
-  the exception: its last `run.suite.budget` Flatpak stays published for export, and its signed pack
-  from the Desk catalogue is the install path. `run.suite.sync` is retired as a shipped app (#315):
+- Flatpak is the only Linux desktop form for Suite Desk, Canvas and Planner. Suite Budget and Suite
+  Help are the exceptions: their last `run.suite.budget` and `run.suite.help` Flatpaks stay published
+  for export and existing installs, and their signed packs from the Desk catalogue are the install
+  paths. `run.suite.sync` is retired as a shipped app (#315):
   since then, no new build is published, the signed remote keeps its last published ref, and the
   relay's code runs as a host capability rather than a separate app. The last published app also runs
   the CLI headlessly with `flatpak run --command=suite-sync`. There is no AppImage, Arch package,
@@ -548,11 +549,11 @@ deliberately. It stays in [Ideas](../operate/ideas.md), not in this contract.
   slop 1, nightly 2, preview 3). It increases within a channel as the base does. Each package id grows
   on its own sequence: promotion installs a second app rather than updating a shared pre-release id,
   and a lower code on one id is refused rather than made legal by an uninstall.
-- Canvas, Planner and Help are frozen legacy apps until they become packs: their last published
-  artifact stays installable, and no new pre-release channel is published for them. Their source stays
-  until the pack passes the [shipping bar](#shipping-packs) and the
-  [retirement checklist](#retiring-a-frozen-shell) runs; then the shell may retire. Budget has run that
-  checklist: its shell is gone and the signed pack is the app. Sync is retired
+- Canvas and Planner are frozen legacy apps until they become packs: their last published artifact
+  stays installable, and no new pre-release channel is published for them. Their source stays until
+  the pack passes the [shipping bar](#shipping-packs) and the
+  [retirement checklist](#retiring-a-frozen-shell) runs; then the shell may retire. Budget and Help
+  have run that checklist: their shells are gone and their signed packs are the apps. Sync is retired
   rather than frozen: it is not on a channel and it is not a shipped artifact at all (#315).
 - `scripts/flatpak.mjs` builds the local deployment and signs the repository summary with the store
   key; `scripts/flatpak-remote.mjs --publish` publishes the signed repository to the public

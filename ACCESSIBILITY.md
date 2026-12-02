@@ -16,10 +16,10 @@ that map supports.
   A new violation fails the story.
 - The `@suite/theme` palette test checks text at 4.5:1 and focus and boundaries at 3:1 for every
   preset and mode. It is not in a gate row yet, so a palette regression would not fail the build.
-- Canvas, Planner and Help still have pack stories outside the shared workbench. They are
-  being moved into it; until they are, the workbench's axe gate does not cover them. Canvas has the
-  largest set, and Planner previews report findings without failing the build. Budget's shell and its
-  Storybook are retired; only the pack's headless tests run.
+- Canvas and Planner still have pack stories outside the shared workbench. They are being moved into
+  it; until they are, the workbench's axe gate does not cover them. Canvas has the largest set, and
+  Planner previews report findings without failing the build. Budget's and Help's shells and their
+  Storybook content are retired; only their packs' headless tests run.
 - Sync has no axe run against its loopback console.
 
 ## Statements
@@ -73,8 +73,8 @@ channel.
 
 ## What this runs on
 
-- **Linux x86_64:** Suite Desk, Canvas, Planner and Help on Electron with Chromium and React 19;
-  Suite Budget as its signed pack inside Suite Desk.
+- **Linux x86_64:** Suite Desk, Canvas and Planner on Electron with Chromium and React 19; Suite
+  Budget and Suite Help as signed packs inside Suite Desk.
 - **Android arm64:** Suite Go.
 - **Sync:** no desktop window; its console is a loopback page in the browser on the machine running
   the relay.

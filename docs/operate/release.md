@@ -98,10 +98,10 @@ node scripts/flatpak.mjs --app desk --channel nightly
 node scripts/flatpak-remote.mjs --target s3 --channel nightly --publish
 ```
 
-A frozen app (Canvas, Planner, Help) is refused here: it keeps its last stable ref and
-gets no new pre-release. `--session` builds one locally for the factory profile, and that build is
-never published. Budget has no pre-release build at all: its Flatpak build is retired and its signed
-pack carries the version instead.
+A frozen app (Canvas or Planner) is refused here: it keeps its last stable ref and gets no new
+pre-release. `--session` builds one locally for the factory profile, and that build is never
+published. Budget and Help have no pre-release build at all: their Flatpak builds are retired and
+their signed packs carry the versions instead.
 
 Slop is the exception that does not wait for a person: every code push to `main` that changes a host
 publishes it. The `slop` workflow reads the push diff and builds only the host whose sources changed —

@@ -8,9 +8,8 @@ import { defineConfig } from "vite";
 /**
  * Builds Help's renderer into `packs/help/.dev/pack`.
  *
- * The normal Electron build writes `legacy/help/out`, so this config owns a directory of its own and
- * never repoints `electron-vite`. It builds the shared renderer under `src/renderer` — the pack adds
- * only an entry with hash routing — and copies the generated `public/data` the explorer fetches.
+ * The pack owns a build directory of its own. It builds the renderer under `src/renderer` — the pack
+ * adds only an entry with hash routing — and copies the generated `public/data` the explorer fetches.
  *
  * The output, Vite's cache and the fumadocs cache sit outside `pack/` on purpose: `pack/` is source,
  * and `scripts/pack-shape.mjs` fails the gate if a generated directory appears in it. The `defineDocs`

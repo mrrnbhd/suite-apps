@@ -9,7 +9,7 @@ the commit that contains it; each app's `CHANGELOG.md` is the dated record of ch
 
 | Area | State | Notes |
 | --- | --- | --- |
-| Help | Frozen | Explorer and handbook over the generated index and `docs/`; its last Flatpak artifact stays and its code gets no new release. Its pack source is built and open; see Help pack |
+| Help | Pack | Explorer and handbook over the generated index and `docs/`. The Electron shell is retired, its pack is the install path, and the last `run.suite.help` Flatpak stays published for anyone who already has it; see Help pack |
 | Canvas | Frozen (alpha) | Cards, boards, editor, library and views; opt-in sync through a host; no account or share link, and still changing shape. Code and last artifact stay, and no new release is published until its pack passes the shipping bar |
 | Planner | Frozen (pre-alpha) | Day and week views, inbox, capture and estimates; Upcoming, Projects, Tags, Focus and Rituals views; a task detail dialog with rich task notes; sync through a user-run relay. Code and last artifact stay, and no new release is published until its pack passes the shipping bar |
 | Budget | Pack (pre-alpha) | Launcher, accounts, register, month grid, rollover, reconcile, backups, targets, rules, schedules, CSV/QIF import, reports; no network. A person's review and manual accessibility pass are open. The Electron shell is retired and the last `run.suite.budget` Flatpak stays published; install `Suite Budget` from the Desk catalogue, and import a `Documents/Suite/Budget` document exported from that Flatpak |
@@ -28,9 +28,9 @@ the commit that contains it; each app's `CHANGELOG.md` is the dated record of ch
 | Pack contract | Working | `@suite/pack` parses manifests, capabilities and contributions and verifies Ed25519 signatures and file hashes; Desk and Go both read archives through `@suite/pack-host/archive`, and share the same canonical manifest bytes and pin, so one signed artifact installs on either host (Go installs `window.suite` from the frame before the pack runs); Go re-verifies every installed file on load. Canvas, Planner, Budget and Help declare `desktop` and `mobile`, and each publish writes a card sidecar beside the archive without changing the strict index entry; tested in the Desk, Go and scripts gates |
 | Pack files | Working | `@suite/pack-host` enforces a scoped root with relative paths, symlink refusal, atomic writes, expected-mtime conflicts, backups and locks; the host exposes it as `files/<container>/<pack>` per pack and keeps installed packs at `<dataRoot>/packs/<id>/<version>`, with locks released when a view dies. The external picker keeps the path in the host and gives the pack an opaque handle. Suite Go serves the same capability over Capacitor's Filesystem plugin, importing the shared path rules and lock table from `@suite/pack-host/files/core` because the Node-backed store cannot enter a WebView; a pack's root is `pack-files/<pack>` for the first-party publisher and `pack-files/<publisher>~<pack>` otherwise, under the app's data directory, and the frame bridge maps each frame to the manifest it was mounted with |
 | Shared packages | Working | `@suite/contracts`, `files`, `document-runtime`, `screens`, `desktop`, `theme`, `ui`, `pack`, `pack-runtime`, `pack-host`, `host-policy` and `sync-desktop` are consumed as workspace packages |
-| Linux packaging | Working | Flatpak for the host, Canvas, Planner and Help; Budget's Flatpak build is retired, its last `run.suite.budget` ref stays published and the pack is its install path; `run.suite.sync` is retired as a shipped app and the remote keeps its last published ref; no AppImage or Arch package |
-| Release channels | Working | `slop`, `nightly`, `preview` and `stable` on the superapp (Suite Desk and Suite Go), each pre-release with its own id and data root, so all four install and update side by side; product maturity is separate, so a stable-channel build can be alpha; packs carry signed versions; Canvas, Planner and Help are frozen until their packs pass the shipping bar, and Budget's shell is retired with its pack as the install path; slop publishes from every code push to `main` that changes a host, with the merge queue as its proof, never Latest and kept for seven builds; [Channels](channels.md) states the model |
-| Flatpak | Working | Signed local store and a published public remote at `flatpak.suite.run`, with `suite-dev` as the local test host: the host and the frozen Canvas, Planner and Help install and update through Flatpak; Budget's last `run.suite.budget` ref stays available while its app build is retired, and the retired `run.suite.sync` ref stays published without being updated; [Channels](channels.md#flatpak) records the remote |
+| Linux packaging | Working | Flatpak for the host, Canvas and Planner; Budget's and Help's Flatpak builds are retired, their last `run.suite.budget` and `run.suite.help` refs stay published and their packs are the install paths; `run.suite.sync` is retired as a shipped app and the remote keeps its last published ref; no AppImage or Arch package |
+| Release channels | Working | `slop`, `nightly`, `preview` and `stable` on the superapp (Suite Desk and Suite Go), each pre-release with its own id and data root, so all four install and update side by side; product maturity is separate, so a stable-channel build can be alpha; packs carry signed versions; Canvas and Planner are frozen until their packs pass the shipping bar, and Budget's and Help's shells are retired with their packs as the install paths; slop publishes from every code push to `main` that changes a host, with the merge queue as its proof, never Latest and kept for seven builds; [Channels](channels.md) states the model |
+| Flatpak | Working | Signed local store and a published public remote at `flatpak.suite.run`, with `suite-dev` as the local test host: the host and the frozen Canvas and Planner install and update through Flatpak; Budget's and Help's last `run.suite.budget` and `run.suite.help` refs stay available while their app builds are retired, and the retired `run.suite.sync` ref stays published without being updated; [Channels](channels.md#flatpak) records the remote |
 | macOS and Windows | Test builds only | Unsigned test artifacts build nightly in `platforms.yml` and are not published, because there is no signing identity |
 | Accessibility | Partial | The palette contrast test passes when run but no gate row runs it; Canvas runs axe over its Storybook stories, Planner has no axe gate, Budget's pack has no axe and no Storybook after its shell retired, and the relay's loopback console has no axe; no full manual pass recorded. The root [ACCESSIBILITY.md](../../ACCESSIBILITY.md) states the target and summary; the app statements hold the detail: [Canvas](../../legacy/canvas/ACCESSIBILITY.md), [Planner](../../legacy/planner/ACCESSIBILITY.md), [Sync](../../services/relay/ACCESSIBILITY.md) |
 | The gate | Working | Local, at the root; `--fresh` proves a commit rather than a working tree. A pull request runs the rows its diff can break, the merge queue proves the exact SHA, and `main` on push runs the prelude only; no row marks an e2e suite after Start's retirement |
@@ -41,24 +41,25 @@ the commit that contains it; each app's `CHANGELOG.md` is the dated record of ch
 moves between states updates this table and the owning app's README in the same change.
 
 "Frozen" is a release state, not a deletion. A frozen app keeps its last published artifact and it
-is not on a channel; Canvas, Planner and Help stay frozen until their packs pass the shipping bar.
-Budget's shell has retired: the pack is the app, and the last artifact stays published
-([Decisions](../reference/decisions.md#retiring-a-frozen-shell)). A maturity
+is not on a channel; Canvas and Planner stay frozen until their packs pass the shipping bar.
+Budget's and Help's shells have retired: their packs are the apps, and the last artifacts stay
+published ([Decisions](../reference/decisions.md#retiring-a-frozen-shell)). A maturity
 in parentheses (`Frozen (alpha)`) is the product label the app carried when it froze, separate from
 the release channels the superapp uses.
 
 All four packs are pack-owned: Budget (#454), Help (#456), Canvas (#457, #459) and Planner (#458) build
-from `packs/<app>`. Budget's shell and Flatpak lane are retired and its pack is the install path; Help,
-Planner and Canvas stay frozen until each pack passes the shipping bar, and retiring those shells is
-the next delivery step in that order.
+from `packs/<app>`. Budget's and Help's shells and Flatpak lanes are retired and their packs are the
+install paths; Planner and Canvas stay frozen until each pack passes the shipping bar, and retiring
+those shells is the next delivery step in that order.
 
 Each pack's archive, signature, install/remove through Desk and headless primary path are recorded in
 [Pack readiness](../build-a-pack/readiness.md). A person's window pass, release-archive install and device pass
 remain #358.
 
-A retired app is a delivery state, not a deletion either: its code and tests stay and its last
-published ref stays on the signed remote, but it is not a shipped artifact and no new build is
-published. Sync is retired as an app (#315); the host runs the relay as a supervised worker thread.
+A retired shell's Electron code is deleted once its pack owns the app, and the last published ref
+stays on the signed remote; a retired app such as Sync keeps its protocol and relay code but is not a
+shipped artifact and gets no new build. Sync is retired as an app (#315); the host runs the relay as a
+supervised worker thread.
 
 The gate is one command, and CI runs that command rather than a second path. A pull request runs the
 rows its diff can break, the merge queue proves the exact SHA, and `main` on push runs the prelude only.

@@ -9,13 +9,14 @@ import {
 } from "./proof-of-changes.mjs";
 
 describe("desktop proof runner", () => {
-  it("selects every remaining desktop app and excludes sync, go and the retired Budget shell", () => {
+  it("selects every remaining desktop app and excludes sync, go and the retired Budget and Help shells", () => {
     const selected = selectProofApps({ rows: PIPELINE });
     assert.deepEqual(
       selected.map((row) => row.repo),
-      ["desk", "help", "canvas", "planner"],
+      ["desk", "canvas", "planner"],
     );
     assert.throws(() => selectProofApps({ only: "budget", rows: PIPELINE }), /unknown desktop app/);
+    assert.throws(() => selectProofApps({ only: "help", rows: PIPELINE }), /unknown desktop app/);
   });
 
   it("rejects non-desktop apps when passed to --only", () => {

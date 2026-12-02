@@ -34,7 +34,6 @@ const SECTIONS = ["start", "design", "build-a-pack", "host", "operate", "referen
 const APPS = [
   "legacy/canvas",
   "legacy/planner",
-  "legacy/help",
   "services/relay",
   "hosts/desk",
   "hosts/go",

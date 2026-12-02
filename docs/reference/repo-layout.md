@@ -16,7 +16,6 @@ legacy/
   canvas/       @suite/canvas shell and build; desktop/ Electron shell;
                 e2e, docs, handbook, internal
   planner/      @suite/planner desktop app; docs (renderer and core live outside)
-  help/         @suite/help Electron shell for the documentation app
 packs/
   canvas/pack/  Canvas pack prelude and bridge
   canvas/src/   Canvas renderer shared with the shell
@@ -24,7 +23,7 @@ packs/
   planner/pack/ Planner pack source
   budget/pack/  Budget pack source
   budget/packages/core/ Budget's core document layer, owned by the pack
-  help/         @suite/help-pack: shared renderer, docs generator and pack source
+  help/         @suite/help-pack: renderer, docs generator, pack source and app version
 services/
   relay/        @suite/sync-server; packages/protocol, packages/host; app, deploy, docs
 packages/       contracts, files, document-runtime, screens, desktop, theme, ui,
@@ -35,9 +34,8 @@ scripts/        gate.mjs, flatpak.mjs, ci/, docs-check.mjs
 ```
 
 `packs/help/pack/src/renderer` renders the explorer over `docs/modules/`, `docs/tours/` and the
-generated index, and renders `docs/` as the handbook; `legacy/help` is the Electron shell around it.
-It is offline, ships through Flatpak, and never owns a documentation fact: the code and `docs/` are
-the source of truth.
+generated index, and renders `docs/` as the handbook. It is offline, ships as a signed pack, and
+never owns a documentation fact: the code and `docs/` are the source of truth.
 
 `pnpm-workspace.yaml` includes `hosts/*`, `hosts/*/packages/*`, `legacy/*`, `legacy/*/*`,
 `legacy/*/packages/*`, `packs/*`, `packs/*/packages/*`, `services/*`, `services/*/*`,
@@ -58,8 +56,7 @@ also owns the overrides, patches and build permissions the apps need.
 | `@suite/planner-core` | `packages/planner-core` | Planner schema and document layer |
 | `@suite/budget-pack` | `packs/budget` | Budget pack build and app version |
 | `@suite/budget-core` | `packs/budget/packages/core` | Budget schema and document layer |
-| `@suite/help` | `legacy/help` | Help Electron shell |
-| `@suite/help-pack` | `packs/help` | Help renderer, docs generator and pack build |
+| `@suite/help-pack` | `packs/help` | Help renderer, docs generator, pack build and app version |
 | `@suite/sync-server` | `services/relay` | Sync server |
 | `@suite/sync-app` | `services/relay/app` | The retired relay app the last `run.suite.sync` build packaged |
 | `@suite/sync` | `services/relay/packages/protocol` | Sync protocol |

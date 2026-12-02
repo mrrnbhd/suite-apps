@@ -38,11 +38,6 @@ const DESKTOP_TARGETS = {
     playwrightArgs: ["exec", "playwright", "test", "--grep", "@proof"],
     buildCommands: [["pnpm", ["--filter", "@suite/desk", "run", "build:all"]]],
   },
-  help: {
-    dir: "legacy/help",
-    playwrightArgs: ["exec", "playwright", "test", "--grep", "@proof"],
-    buildCommands: [["pnpm", ["--filter", "@suite/help", "run", "build"]]],
-  },
   canvas: {
     dir: "legacy/canvas/e2e",
     playwrightArgs: [

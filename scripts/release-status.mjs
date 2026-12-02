@@ -397,9 +397,10 @@ export function channelInstallTable({ order = CHANNEL_ORDER, pages = null } = {}
  * The apps frozen at their last Flatpak artifact.
  *
  * The list lives in the channel library so the Flatpak builder refuses a new
- * pre-release build for the same apps this table marks frozen. Budget has gone
- * further: its shell is retired, it ships as the signed pack in `packs/budget`,
- * so it has no row here at all. Sync is retired rather than frozen: it leaves
+ * pre-release build for the same apps this table marks frozen. Budget and Help
+ * have gone further: their shells are retired, they ship as the signed packs in
+ * `packs/budget` and `packs/help`, so they have no row here at all. Sync is
+ * retired rather than frozen: it leaves
  * this table entirely (#315) and the relay becomes a host capability, so there
  * is no row to name a channel for.
  */
@@ -480,16 +481,6 @@ export const APPS = [
     section: "desktop",
     flatpakId: "run.suite.planner",
     maturity: "pre-alpha",
-    frozen: true,
-  },
-  {
-    id: "help",
-    name: "Suite Help",
-    packageJson: "legacy/help/package.json",
-    changelog: "legacy/help/CHANGELOG.md",
-    kind: "flatpak",
-    section: "desktop",
-    flatpakId: "run.suite.help",
     frozen: true,
   },
 ];

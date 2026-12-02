@@ -62,8 +62,8 @@ systemd-run --user --scope -p MemoryHigh=10G -p MemoryMax=15G \
 
 Never launch Electron, a Flatpak build, a Storybook dev server, `pnpm dev`, or Playwright on this
 machine. They steal focus from whatever the owner is testing. The gate's own checks are headless;
-e2e runs only when the owner asks for a run or names a milestone. `docs:dev` is an Electron app;
-use `docs:index`, `docs:index:check`, `docs:coverage`, and `docs:build` instead.
+e2e runs only when the owner asks for a run or names a milestone. `docs:dev` starts a development
+server; use `docs:index`, `docs:index:check`, `docs:coverage`, and `docs:build` instead.
 
 ## Reporting
 

@@ -118,7 +118,7 @@ describe("Help's navigator across widths", () => {
 
     const drawer = screen.getByRole("dialog", { name: "Code navigator" });
     fireEvent.click(within(drawer).getByRole("button", { name: "Modules" }));
-    fireEvent.click(await within(drawer).findByRole("option", { name: /legacy\/help/u }));
+    fireEvent.click(await within(drawer).findByRole("option", { name: /packs\/help/u }));
 
     await waitFor(() =>
       expect(screen.queryByRole("dialog", { name: "Code navigator" })).toBeNull(),

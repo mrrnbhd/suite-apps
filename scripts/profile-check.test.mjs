@@ -38,7 +38,7 @@ describe("the Suite app-set profile", () => {
     assert.equal(profile().id, "suite-apps");
     assert.deepEqual(
       profile().apps.map((app) => app.id),
-      ["canvas", "planner", "help"],
+      ["canvas", "planner"],
     );
   });
 
@@ -211,7 +211,7 @@ describe("the profile check mirrors FactoryProfileSchema", () => {
       manifest: "services/relay/package.json",
       slop_build_path: "services/relay/slop",
     });
-    assert.match(failures(extra).join("\n"), /must list canvas, planner, help/u);
+    assert.match(failures(extra).join("\n"), /must list canvas, planner/u);
   });
 
   it("refuses a slop build path outside the app", () => {

@@ -201,7 +201,8 @@ function isConfigFile(file) {
  *
  * The mapping stops once the shell is gone: a pack with no `legacy/<app>`
  * package owns its own path, so a retired app's files do not fall into the
- * config root.
+ * config root. With no shell to fold into, the pack's `pack/` source is the
+ * package root the index presents.
  *
  * A pack can also own workspace packages (`packs/<app>/packages/*`); those keep
  * their own path so the index presents them as the package they are.
@@ -210,8 +211,10 @@ function packOwnerPath(file, packages) {
   const match = /^packs\/([^/]+)\/pack\//.exec(file);
   if (match === null) return file;
   const app = match[1];
-  if (!packages.some((candidate) => candidate.dir === `legacy/${app}`)) return file;
-  return `legacy/${app}/${file.slice(`packs/${app}/`.length)}`;
+  if (packages.some((candidate) => candidate.dir === `legacy/${app}`)) {
+    return `legacy/${app}/${file.slice(`packs/${app}/`.length)}`;
+  }
+  return `packs/${app}/${file.slice(match[0].length)}`;
 }
 
 function configOwner(file, packages) {
@@ -916,6 +919,7 @@ async function main() {
     "legacy/canvas",
     "legacy/planner",
     "packs/budget",
+    "packs/help",
     "services/relay",
     "hosts/go",
   ];

@@ -9,10 +9,11 @@ once, then install, update, remove and reinstall packs from its catalogue. A `.s
 installs on its own. [The host's README](../../hosts/desk/README.md#installing-updating-and-removing-a-pack)
 owns that lifecycle, and neither the host nor an app edits a document.
 
-The frozen Canvas, Planner and Help Flatpaks keep the one `flatpak install` line the release page
-prints. Budget's shell is retired and its pack is the install path: install **Suite Budget** from the Desk
-catalogue, and export from the last `run.suite.budget` Flatpak to import there; that last ref stays
-published, but no new Budget app build is made. Suite Start no longer exists (#314); its catalogue and
+The frozen Canvas and Planner Flatpaks keep the one `flatpak install` line the release page prints.
+Budget's and Help's shells are retired and their packs are the install paths: install **Suite Budget**
+and **Suite Help** from the Desk catalogue, and export from the last `run.suite.budget` Flatpak to
+import a budget there; Help's last `run.suite.help` Flatpak stays published for anyone who already has
+it. No new Budget or Help app build is made. Suite Start no longer exists (#314); its catalogue and
 Home moved into the host. Suite Sync is retired as a shipped app (#315): the signed remote keeps its
 last published ref, but no new `run.suite.sync` build is published and the tray app is not the target
 surface.
@@ -38,24 +39,25 @@ and files on disk until the person removes them.
 
 ## Install a frozen Flatpak
 
-Canvas, Planner and Help are not packs yet. Each keeps its last signed deployment:
+Canvas and Planner are not packs yet. Each keeps its last signed deployment:
 
 ```sh
 flatpak install --user suite run.suite.canvas
 flatpak install --user suite run.suite.planner
-flatpak install --user suite run.suite.help
 ```
 
 The signed remote is the same one the host uses. A new build updated the deployment with
 `flatpak update --user`; the apps are frozen, so there is no new release until each becomes a pack.
 
-Budget is separate: its pack is the install path. [Install **Suite Budget** from the Desk
-catalogue](#install-a-pack) and import the document there. Its last `run.suite.budget` Flatpak stays
-installable on the same remote for exporting an existing `Documents/Suite/Budget` document to a
-`.budget` file; no new Budget Flatpak build is published.
+Budget and Help are separate: their packs are the install paths. [Install **Suite Budget** and
+**Suite Help** from the Desk catalogue](#install-a-pack). Budget's last `run.suite.budget` Flatpak
+stays installable on the same remote for exporting an existing `Documents/Suite/Budget` document to a
+`.budget` file, and Help's last `run.suite.help` Flatpak stays installable for anyone who already has
+it; no new Budget or Help Flatpak build is published.
 
 ```sh
 flatpak install --user suite run.suite.budget
+flatpak install --user suite run.suite.help
 ```
 
 ## The relay

@@ -122,9 +122,9 @@ describe("affected selection", () => {
 
   it("classifies paths", () => {
     assert.equal(isDocPath("docs/modules/canvas.mdx"), true);
-    assert.equal(isDocPath("legacy/help/docs/index.md"), true);
+    assert.equal(isDocPath("legacy/planner/docs/index.md"), true);
     assert.equal(isDocPath("RELEASES.md"), true);
-    assert.equal(isDocPath("legacy/help/src/index.ts"), false);
+    assert.equal(isDocPath("legacy/planner/src/index.ts"), false);
     assert.equal(isSpecPath("docs/spec/fixtures.json"), true);
     assert.equal(isSpecPath("scripts/spec.test.mjs"), true);
     assert.equal(isSpecPath("docs/operate/status.md"), false);
@@ -195,20 +195,20 @@ describe("workspace reading", () => {
     assert.equal(result.global, false);
     assert.deepEqual(
       result.proofRows.map((row) => row.repo),
-      ["desk", "help", "canvas", "planner"],
+      ["desk", "canvas", "planner"],
     );
   });
 
   it("selects only the affected desktop app for proofRows", () => {
     const projects = readProjects(ROOT);
-    const helpOnly = computeAffected({
-      paths: ["legacy/help/src/main/index.ts"],
+    const plannerOnly = computeAffected({
+      paths: ["legacy/planner/src/main/index.ts"],
       projects,
       rows: PIPELINE,
     });
     assert.deepEqual(
-      helpOnly.proofRows.map((row) => row.repo),
-      ["help"],
+      plannerOnly.proofRows.map((row) => row.repo),
+      ["planner"],
     );
 
     const goOnly = computeAffected({

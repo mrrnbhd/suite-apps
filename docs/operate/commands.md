@@ -59,7 +59,7 @@ Each app owns its gate. Read `legacy/<app>/AGENTS.md`, `hosts/<app>/AGENTS.md` o
 | Canvas | `pnpm check` (edit loop), `pnpm verify` (full local gate) |
 | Planner | `pnpm check`, `pnpm verify` |
 | Budget | `node scripts/gate.mjs --only budget`, `pnpm budget:pack` |
-| Help | `pnpm check` |
+| Help | `node scripts/gate.mjs --only help`, `pnpm help:pack` |
 | Sync | `pnpm check` |
 | Go | `pnpm check` |
 
@@ -93,11 +93,11 @@ that build is local and is never published. Each app's `slop_build_path` is `leg
 change lands on `slop/<name>`; the `slop → nightly → preview → stable` ladder stays with the app set,
 and the profile carries only the `slop` channel.
 
-Only Canvas, Planner and Help can be queued: they are the frozen legacy apps with a Flatpak manifest
-and an existing `slop` identity. They get no new pre-release channel until they become packs; the
-factory `slop` build is the session channel, not a shipped channel. Budget's Flatpak build is retired
-because it ships as a signed pack, so there is no session build to queue for it. Sync ships no
-`suite.app.json` and refuses a pre-release build, Go builds for Android, and Desk has its own
+Only Canvas and Planner can be queued: they are the frozen legacy apps with a Flatpak manifest and an
+existing `slop` identity. They get no new pre-release channel until they become packs; the factory
+`slop` build is the session channel, not a shipped channel. Budget's and Help's Flatpak builds are
+retired because they ship as signed packs, so there is no session build to queue for them. Sync ships
+no `suite.app.json` and refuses a pre-release build, Go builds for Android, and Desk has its own
 manifest. Their gates still run at the root.
 
 The toolchain names what the factory image must provide: the pinned Node and pnpm, `git`, Docker for
@@ -209,19 +209,19 @@ mise exec -- node scripts/docs-check.mjs
 Checks relative links, that each `docs/` section index lists its pages, and a short list of retired
 phrases. It is not part of the gate yet; run it with any documentation change.
 
-Suite Help is the shipped documentation app: one Vite + React renderer in an Electron shell. The
-renderer lives in `packs/help/pack/src/renderer`, and the frozen shell in `legacy/help` compiles the
-same files. It shows Browser, Modules and Tours over the code index, and renders the `docs/` pages as
-the **Handbook**. It is offline; Flatpak owns updates.
+Suite Help is the shipped documentation app: one Vite + React renderer, built as a signed pack and
+opened by Suite Desk or Suite Go. Its Electron shell is retired. The renderer lives in
+`packs/help/pack/src/renderer`; it shows Browser, Modules and Tours over the code index, and renders
+the `docs/` pages as the **Handbook**. It is offline; the pack catalogue owns updates.
 
 ```sh
 mise exec -- pnpm docs:index     # index every file and declaration into packs/help/public/data
 mise exec -- pnpm docs:index:check # resolve notes, tours and generated data
 mise exec -- pnpm docs:coverage  # report authored vs generated prose; never fails on a gap
 mise exec -- pnpm docs:explain <node-id> # scaffold one note section in its module MDX
-mise exec -- pnpm docs:dev       # index, sync docs/ and start Vite + Electron (foreground)
-mise exec -- pnpm docs:build     # index, sync and build the app
-mise exec -- pnpm docs:clean     # remove out, release, .dev, .generated and public/data
+mise exec -- pnpm docs:dev       # generate and start the pack's Vite dev server
+mise exec -- pnpm docs:build     # generate and build the pack renderer
+mise exec -- pnpm docs:clean     # remove .dev, .generated and public/data
 ```
 
 `docs:index` runs `packs/help/scripts/index-code.mjs`: every file and declaration becomes a node,
@@ -237,11 +237,11 @@ the generated prose, file and symbol counts, and the largest modules with no pro
 `docs:explain <node-id>` appends a TODO section with the generated signature to the owning module
 MDX; it refuses to overwrite an existing note.
 
-`docs:dev` launches the Electron app, so do not run it in a headless check or on someone else's
-desktop; use `docs:index`, `docs:index:check`, `docs:coverage` and `docs:build` instead. Suite Help
-opens to the three-mode explorer, and the Handbook is the `/handbook` route; its source paths stay
-under `docs/`. Production is served from `suite-help://app/`, with SPA fallback to `index.html`;
-there is no `next start` and no loopback HTTP server.
+`docs:dev` starts the pack's Vite dev server, so it is a development server rather than a gate step;
+use `docs:index`, `docs:index:check`, `docs:coverage` and `docs:build` for the headless path. Suite
+Help opens to the three-mode explorer, and the Handbook is the `#/handbook` route; its source paths
+stay under `docs/`. The pack is served from `suite-pack://<container>.help/index.html` with hash
+routing, so a reload stays on the same view; there is no `next start` and no loopback HTTP server.
 
 ## CI is the proof
 

@@ -30,6 +30,6 @@ The product definition is [`PRODUCT.md`](../PRODUCT.md). The design contract is
 
 ## The code explorer
 
-`pnpm docs:dev` opens Suite Help, the offline reader. It shows the file tree, one narrative per
-module, and guided tours through the code. Module notes live in `modules/` and tours in `tours/`. The check path is headless: `docs:check`, `docs:index:check` and
-`docs:build`.
+`pnpm docs:dev` starts Suite Help's pack dev server, the offline reader. It shows the file tree, one
+narrative per module, and guided tours through the code. Module notes live in `modules/` and tours in
+`tours/`. The check path is headless: `docs:check`, `docs:index:check` and `docs:build`.

@@ -788,13 +788,14 @@ describe("channels and maturity", () => {
     ]);
   });
 
-  it("freezes the remaining legacy apps and has no Budget row", () => {
-    for (const id of ["canvas", "planner", "help"]) {
+  it("freezes the remaining legacy apps and has no Budget or Help row", () => {
+    for (const id of ["canvas", "planner"]) {
       const app = APPS.find((row) => row.id === id);
       assert.equal(isLegacyFrozen(app), true);
       assert.equal(channelLabel(app), "frozen");
     }
     assert.equal(APPS.find((row) => row.id === "budget"), undefined);
+    assert.equal(APPS.find((row) => row.id === "help"), undefined);
   });
 
   it("reads each frozen row's version and changelog from the same tree", () => {
@@ -1104,7 +1105,7 @@ describe("sections and the Suite Go APK", () => {
   it("keeps the desktop rows in reading order and Go alone on mobile", () => {
     assert.deepEqual(
       APPS.filter((app) => app.section === "desktop").map((app) => app.id),
-      ["desk", "canvas", "planner", "help"],
+      ["desk", "canvas", "planner"],
     );
     assert.equal(APPS[0].id, "desk");
     assert.deepEqual(
