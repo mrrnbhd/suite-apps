@@ -109,6 +109,27 @@ describe("the host menu bar's popovers", () => {
     fireEvent.click(screen.getByRole("button", { name: "All tabs" }));
     expect(onPopoverChange).toHaveBeenLastCalledWith(true);
   });
+
+  it("marks the command trigger for focus return and reports the live overlay", () => {
+    render(
+      bar({
+        commandOpen: false,
+        overlayOpen: "command",
+        onOverlay: vi.fn(),
+      }),
+    );
+
+    const command = screen.getByTestId("command-bar");
+    expect(command).toHaveAttribute("data-overlay-trigger", "command");
+    expect(command).toHaveAttribute("aria-controls", "command-surface");
+    expect(command).toHaveAttribute("aria-expanded", "true");
+  });
+
+  it("reports the inline Command Surface when the host has no overlay", () => {
+    render(bar({ commandOpen: true }));
+
+    expect(screen.getByTestId("command-bar")).toHaveAttribute("aria-expanded", "true");
+  });
 });
 
 describe("the host menu bar's Settings control", () => {

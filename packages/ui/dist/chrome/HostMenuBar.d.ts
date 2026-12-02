@@ -124,7 +124,7 @@ export interface HostMenuBarProps {
      */
     readonly onOverlay?: (request: HostMenuBarOverlayRequest) => void;
     /** Which overlay the host currently has open. */
-    readonly overlayOpen?: "tab-switch" | "pack-fold" | "new-tab" | null;
+    readonly overlayOpen?: "tab-switch" | "pack-fold" | "new-tab" | "command" | null;
     readonly actions: HostMenuBarActions;
 }
 /**

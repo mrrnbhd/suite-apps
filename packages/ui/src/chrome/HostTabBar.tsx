@@ -166,7 +166,7 @@ export interface HostTabBarProps {
 	 */
 	readonly onOverlay?: (request: HostBarOverlayRequest) => void;
 	/** Which overlay the host currently has open, so a trigger can report `aria-expanded`. */
-	readonly overlayOpen?: "tab-switch" | "pack-fold" | "new-tab" | null;
+	readonly overlayOpen?: "tab-switch" | "pack-fold" | "new-tab" | "command" | null;
 	readonly "data-testid"?: string;
 }
 

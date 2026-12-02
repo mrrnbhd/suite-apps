@@ -66,6 +66,28 @@ describe("the overlay close route", () => {
     expect(order).toEqual(["focus:new-tab", "action:activate-tab"]);
   });
 
+  it("returns focus to the Command Surface trigger before a close action runs", () => {
+    const trigger = document.createElement("button");
+    trigger.dataset.overlayTrigger = "command";
+    document.body.append(trigger);
+
+    const order: string[] = [];
+    routeOverlayClose(
+      { trigger: "command", action: { type: "open-pack", packId: "planner" } },
+      (name) => {
+        const target = resolveOverlayTrigger(name, { settings: null, sync: null });
+        target?.focus();
+        order.push(`focus:${name}`);
+      },
+      (action) => {
+        expect(document.activeElement).toBe(trigger);
+        order.push(`action:${action.type}`);
+      },
+    );
+
+    expect(order).toEqual(["focus:command", "action:open-pack"]);
+  });
+
   it("does not run an action when the overlay was dismissed", () => {
     const order: string[] = [];
     routeOverlayClose(

@@ -143,7 +143,7 @@ export interface HostMenuBarProps {
    */
   readonly onOverlay?: (request: HostMenuBarOverlayRequest) => void;
   /** Which overlay the host currently has open. */
-  readonly overlayOpen?: "tab-switch" | "pack-fold" | "new-tab" | null;
+  readonly overlayOpen?: "tab-switch" | "pack-fold" | "new-tab" | "command" | null;
   readonly actions: HostMenuBarActions;
 }
 
@@ -312,10 +312,11 @@ export function HostMenuBar({
             type="button"
             data-testid="command-bar"
             data-handbook-region="command-bar"
+            data-overlay-trigger="command"
             aria-label={`${SEARCH_PLACEHOLDER} ${SEARCH_SHORTCUT}`}
             aria-haspopup="dialog"
             aria-controls="command-surface"
-            aria-expanded={commandOpen}
+            aria-expanded={overlayMode ? overlayOpen === "command" : commandOpen}
             aria-keyshortcuts="Meta+K Control+K"
             title={`${SEARCH_PLACEHOLDER} (${SEARCH_SHORTCUT})`}
             onClick={actions.openCommands}
