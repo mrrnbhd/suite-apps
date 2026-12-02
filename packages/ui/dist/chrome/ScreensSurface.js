@@ -116,7 +116,7 @@ export function WidgetTile({ widget, index, total, context, embedded = false, ro
                 event.preventDefault();
                 context.actions.resizeWidget(widget.registryId, nextSize(widget.size));
             }
-        }, children: [_jsxs("div", { className: "widget-head", children: [_jsx("h2", { className: "widget-title", children: widget.title }), widget.source === "host" ? _jsx("span", { className: "pill pill-host", children: "Suite Desk" }) : null, widget.source === "app" && widget.appName !== null ? (_jsx("span", { className: "pill", children: widget.appName })) : null, widget.source === "unknown" ? _jsx("span", { className: "pill pill-refused", children: "unknown" }) : null, _jsx("span", { className: "widget-size", children: sizeLabel(widget.size) })] }), _jsx(WidgetBody, { widget: widget, context: context }), editing ? (_jsxs(_Fragment, { children: [_jsxs("div", { className: "widget-edit", children: [embedded ? null : (_jsxs(_Fragment, { children: [_jsx("button", { type: "button", className: "action widget-drag", "aria-label": `Move ${widget.title}`, title: "Drag to move", onClick: (event) => event.stopPropagation(), onPointerDown: (event) => {
+        }, children: [_jsxs("div", { className: "widget-head", children: [_jsx("h2", { className: "widget-title", children: widget.title }), widget.source === "host" ? (_jsx("span", { className: "pill pill-host", children: context.hostLabel })) : null, widget.source === "app" && widget.appName !== null ? (_jsx("span", { className: "pill", children: widget.appName })) : null, widget.source === "unknown" ? _jsx("span", { className: "pill pill-refused", children: "unknown" }) : null, _jsx("span", { className: "widget-size", children: sizeLabel(widget.size) })] }), _jsx(WidgetBody, { widget: widget, context: context }), editing ? (_jsxs(_Fragment, { children: [_jsxs("div", { className: "widget-edit", children: [embedded ? null : (_jsxs(_Fragment, { children: [_jsx("button", { type: "button", className: "action widget-drag", "aria-label": `Move ${widget.title}`, title: "Drag to move", onClick: (event) => event.stopPropagation(), onPointerDown: (event) => {
                                             const node = tile.current;
                                             if (node !== null)
                                                 context.beginDrag(event, node, widget);
@@ -168,7 +168,7 @@ export function ScreensPanel({ screens, screenManagerNote, managing, newName, se
  * host owns the Screen set, the placements and every registry id. Nothing here reads a
  * document or keeps one.
  */
-export function ScreensSurface({ view, actions, renderHostWidget }) {
+export function ScreensSurface({ view, actions, hostLabel, renderHostWidget, }) {
     const { tabs, activeTabId, surface, firstRun } = view;
     const active = tabs.find((tab) => tab.id === activeTabId);
     const screenTab = active !== undefined && active.kind === "screen" ? active : null;
@@ -323,6 +323,7 @@ export function ScreensSurface({ view, actions, renderHostWidget }) {
         editing,
         narrow: screen?.narrow === true,
         pendingRemove,
+        hostLabel,
         renderHostWidget,
         actions,
         requestRemove,

@@ -63,6 +63,36 @@ adb shell settings put secure accessibility_enabled 1
 Turn it back off afterwards; a phone left in TalkBack mode is a phone whose owner cannot read the screen
 the way they expected.
 
+## Zoom and the viewport policy
+
+`index.html` used to carry `maximum-scale=1.0, user-scalable=no`. That is the one place the app
+overrode the platform's own accessibility settings: it stopped pinch zoom and it kept the WebView from
+raising text with the system font scale. It is gone. The viewport is now
+`width=device-width, initial-scale=1.0, viewport-fit=cover`, which is the same app-like layout without
+the lock.
+
+The lock was a guess about clipping. What actually holds the layout at 200% is the stylesheet: every
+text size is a `var(--text-*)` role, every control is at least `var(--control-height*)`, long words
+wrap, and a flex child has `min-width: 0`. A raised font scale therefore reflows instead of forcing a
+horizontal scroll.
+
+## Legibility at tablet width
+
+Density owns room and type owns size, so a tablet needs a third, additive axis. `@suite/theme`
+publishes it as `legibility`: at 834–1199 CSS px the shell calls
+`applyScale(density, document.documentElement, "tablet")` and each pack frame root does the same, so
+both roots carry `data-legibility="tablet"`. A phone and a 1440px desktop keep `"default"`.
+
+| At 834px (`tablet`)                      | value                    |
+| ---------------------------------------- | ------------------------ |
+| caption / label / body / title / display | 12 / 13 / 15 / 17 / 38px |
+| control height, comfortable density      | 48px (floor 44px)        |
+| small control height, comfortable        | 44px (floor 40px)        |
+
+At 1440px the same roles are the values that shipped: 11 / 12 / 13 / 15 / 34px, and the comfortable
+density is 44px and 40px. Nothing here raises density; a phone that never crosses 834px renders the
+pixels it did before the axis existed.
+
 ## Font scale: a correction
 
 An earlier reading of Capacitor's source concluded that it "does not apply the system font scale",

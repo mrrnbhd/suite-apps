@@ -478,6 +478,7 @@ export function ChromeApp({ api }: ChromeAppProps) {
 
       <main className="content" hidden={state.firstRun}>
         <ScreensSurface
+          hostLabel="Suite Desk"
           view={{
             tabs: state.tabs,
             activeTabId: state.activeTabId,

@@ -150,6 +150,7 @@ function render(overrides: Partial<ScreensSurfaceView> = {}, renderHostWidget = 
     createElement(ScreensSurface, {
       view: view(overrides),
       actions: actions(),
+      hostLabel: "Suite Desk",
       renderHostWidget,
     }),
   );
@@ -160,6 +161,7 @@ function context(overrides: Partial<WidgetContext> = {}): WidgetContext {
     editing: false,
     narrow: false,
     pendingRemove: null,
+    hostLabel: "Suite Desk",
     renderHostWidget: () => null,
     actions: actions(),
     requestRemove: vi.fn(),
@@ -259,6 +261,19 @@ describe("the Screen composition", () => {
     ]) {
       expect(html).toContain(fragment);
     }
+  });
+
+  it("names the host superapp in a host widget's source pill", () => {
+    const html = renderToStaticMarkup(
+      createElement(ScreensSurface, {
+        view: view({ screens: [screenView({ widgets: [widget()] })] }),
+        actions: actions(),
+        hostLabel: "Suite Go",
+        renderHostWidget: () => null,
+      }),
+    );
+    expect(html).toContain('<span class="pill pill-host">Suite Go</span>');
+    expect(html).not.toContain("Suite Desk");
   });
 
   it("lets the grid flow on a narrow window instead of placing tiles", () => {

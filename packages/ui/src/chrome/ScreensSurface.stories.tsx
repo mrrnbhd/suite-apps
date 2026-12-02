@@ -20,7 +20,7 @@ const meta = {
   title: "Workbench/ScreensSurface",
   component: ScreensSurface,
   tags: ["pack:suite", "layer:host", "status:experimental"],
-  args: { view: screensView, actions: screensActions, renderHostWidget },
+  args: { view: screensView, actions: screensActions, hostLabel: "Suite Desk", renderHostWidget },
 } satisfies Meta<typeof ScreensSurface>;
 
 export default meta;

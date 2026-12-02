@@ -168,6 +168,8 @@ export interface WidgetContext {
   readonly editing: boolean;
   readonly narrow: boolean;
   readonly pendingRemove: string | null;
+  /** The superapp whose chrome this is, for a host-owned widget's source pill. */
+  readonly hostLabel: string;
   /** Draw one host-owned widget body; the host decides which registry ids it can render. */
   readonly renderHostWidget: (widget: ScreenWidget) => ReactNode;
   readonly actions: ScreensActions;
@@ -294,7 +296,9 @@ export function WidgetTile({
     >
       <div className="widget-head">
         <h2 className="widget-title">{widget.title}</h2>
-        {widget.source === "host" ? <span className="pill pill-host">Suite Desk</span> : null}
+        {widget.source === "host" ? (
+          <span className="pill pill-host">{context.hostLabel}</span>
+        ) : null}
         {widget.source === "app" && widget.appName !== null ? (
           <span className="pill">{widget.appName}</span>
         ) : null}
@@ -659,6 +663,8 @@ export interface ScreensSurfaceView {
 export interface ScreensSurfaceProps {
   readonly view: ScreensSurfaceView;
   readonly actions: ScreensActions;
+  /** The superapp whose chrome this is; a host-owned widget's source pill names it. */
+  readonly hostLabel: string;
   /** Draw the widget bodies the host owns; return null/undefined for one it does not. */
   readonly renderHostWidget: (widget: ScreenWidget) => ReactNode;
 }
@@ -671,7 +677,12 @@ export interface ScreensSurfaceProps {
  * host owns the Screen set, the placements and every registry id. Nothing here reads a
  * document or keeps one.
  */
-export function ScreensSurface({ view, actions, renderHostWidget }: ScreensSurfaceProps) {
+export function ScreensSurface({
+  view,
+  actions,
+  hostLabel,
+  renderHostWidget,
+}: ScreensSurfaceProps) {
   const { tabs, activeTabId, surface, firstRun } = view;
   const active = tabs.find((tab) => tab.id === activeTabId);
   const screenTab = active !== undefined && active.kind === "screen" ? active : null;
@@ -838,6 +849,7 @@ export function ScreensSurface({ view, actions, renderHostWidget }: ScreensSurfa
     editing,
     narrow: screen?.narrow === true,
     pendingRemove,
+    hostLabel,
     renderHostWidget,
     actions,
     requestRemove,

@@ -9,14 +9,30 @@ import type {
   ThemeDensity,
 } from "@suite/go";
 import { FIRST_PARTY_PUBLISHER_ID, isPackCapability } from "@suite/go";
+import { publisherKeyFingerprint } from "@suite/pack";
+import { SCREEN_FILE_MEDIA_TYPE } from "@suite/screens";
+import {
+  type CommandRow,
+  CommandSurface,
+  type CommandSurfaceSource,
+  HostMenuBar,
+  type HostMenuBarActions,
+  type HostMenuBarPickerData,
+  NoticeBar,
+  PackLibrary,
+  type PackLibraryProps,
+  PackSettings,
+  type PackSettingsSection,
+  packSettingsSections,
+  type ScreenSummary,
+  type ScreensActions,
+  ScreensSurface,
+  type ScreenWidget,
+  type ThemeChoice,
+} from "@suite/ui/chrome";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { type CatalogueEntry, createCatalogue } from "../host/catalogue.js";
-import {
-  CAPABILITY_REASONS,
-  type ConsentRecord,
-  type ConsentView,
-  openConsentRecord,
-} from "../host/consent.js";
+import { CAPABILITY_REASONS, type ConsentRecord, openConsentRecord } from "../host/consent.js";
 import { createDocumentStore } from "../host/documents.js";
 import { createFileService, mimeFor } from "../host/files.js";
 import { createNotifications } from "../host/notifications.js";
@@ -27,56 +43,123 @@ import {
   openDeviceKey,
   refusedPackIdentity,
 } from "../host/packIdentity.js";
-import { createPackStore, type InstalledPack } from "../host/packs.js";
-import { createPins, orderModules } from "../host/pins.js";
+import { createPackStore, type InstalledPack, PACK_PUBLIC_KEY } from "../host/packs.js";
 import { createRecents, type RecentEntry } from "../host/recents.js";
-import { shelfFrom } from "../host/shelf.js";
+import {
+  GO_APPS_WIDGET,
+  GO_HOST_APP_NAME,
+  type GoScreenSummary,
+  openScreenSet,
+  type ScreenSet,
+} from "../host/screens.js";
 import { createKeyValueStore } from "../host/storage.js";
 import {
   closeTab,
   createTabStore,
   EMPTY_TABS,
-  openTab,
-  removeTabs,
+  ensureScreenTab,
+  focusTab,
+  openPackTab,
+  openScreenTab,
+  packTabId,
+  removePackTabs,
+  removeScreenTabs,
+  renameTab,
   retainTabs,
+  screenTabId,
   showHome,
+  surfaceOf,
   type TabState,
 } from "../host/tabs.js";
 import {
   applyDensity,
   setThemeChoice as applyThemeChoice,
+  currentLegibility,
+  DENSITIES,
   type GoThemeChoice,
   paintTheme,
   readDensity,
   readThemeChoice,
   resolveTheme,
+  themeOptions,
   watchColorScheme,
+  watchLegibility,
 } from "../host/theme.js";
 import { scratchModule } from "../modules/scratch/index.js";
-import { Catalogue } from "./Catalogue.js";
 import { ConsentSheet } from "./ConsentSheet.js";
-import { Home } from "./Home.js";
+import {
+  consentLabel,
+  type PublisherViews,
+  preferredWidgetSize,
+  refusalActionLabel,
+  screenDetail,
+  shellWidgetRegistry,
+  toCatalogueRows,
+  toHostTabs,
+  toPackRows,
+  toScreenPacks,
+} from "./hostProps.js";
 import { IsolatedModule } from "./IsolatedModule.js";
 import { MountedModule } from "./MountedModule.js";
-import { QuickCaptureSheet } from "./QuickCaptureSheet.js";
-import { type SettingsApp, SettingsSheet } from "./SettingsSheet.js";
-import { TabBar } from "./TabBar.js";
 
 /**
  * The container.
  *
- * It holds a registry of declarations, one document store, open-app tabs and a
- * route. It imports one reference module (Scratch, development only); every
- * other app arrives as an installed pack.
+ * It holds a registry of declarations, one document store, the host's own Screen set
+ * and a tab strip in the shared chrome's shape. It imports one reference module
+ * (Scratch, development only); every other app arrives as an installed pack.
  *
  * There is no branch on a domain id anywhere in this file. If one appears, the
  * container has started learning a domain.
  */
 
+const documents = createDocumentStore();
+const shellStorage = createKeyValueStore("shell");
+const recents = createRecents(shellStorage);
+const files = createFileService();
+const packs = createPackStore();
+const catalogue = createCatalogue({ packs, store: createKeyValueStore("catalogue") });
+const notifications = createNotifications();
+const tabStore = createTabStore(shellStorage);
+const screenStorage = createKeyValueStore("screens");
+const identityStorage = createFilesystemIdentityStorage();
+
+/**
+ * Dev handles, for `pnpm android:eval`.
+ *
+ * These remain for device checks that call a store directly — a signed file, a list, a
+ * removal — without walking the UI.
+ */
+let reloadPacksFromDev: () => void = () => undefined;
+
+Object.assign(globalThis, {
+  __suiteGoDev: {
+    reload: () => reloadPacksFromDev(),
+    install: (base64: string) => {
+      const binary = atob(base64);
+      const bytes = new Uint8Array(binary.length);
+      for (let index = 0; index < binary.length; index += 1)
+        bytes[index] = binary.charCodeAt(index);
+      return packs.install(bytes);
+    },
+    list: () => packs.list(),
+    setIdleRelease: (ms: number) => {
+      IDLE_RELEASE_MS = ms;
+    },
+    uninstall: (id: string) => packs.uninstall(id),
+  },
+});
+paintTheme();
+
+/**
+ * How long an inactive pack stays mounted before it is released and its edit
+ * flushed. A `let` so `__suiteGoDev.setIdleRelease` can shorten it for a test.
+ */
+let IDLE_RELEASE_MS = 5 * 60_000;
+
 function packAsModule(
   pack: InstalledPack,
-  onQuickCapture?: () => void,
-  onExport?: (moduleId: string) => void,
+  onTitleChange: (title: string) => void,
   onConsent?: (capability: PackCapability) => Promise<boolean>,
 ): SuiteGoModule {
   const { id, name } = pack.manifest;
@@ -106,6 +189,7 @@ function packAsModule(
           title={name}
           manifest={pack.manifest}
           onFrameReady={acceptFlush}
+          onTitleChange={onTitleChange}
           onListRecents={async () =>
             (await recents.list())
               .filter((entry) => entry.moduleId === id)
@@ -117,8 +201,6 @@ function packAsModule(
               }))
           }
           {...(onConsent ? { consent: onConsent } : {})}
-          {...(onQuickCapture ? { onQuickCapture } : {})}
-          {...(onExport ? { onExport: () => onExport(id) } : {})}
         />
       ),
       flush,
@@ -126,53 +208,6 @@ function packAsModule(
     }),
   };
 }
-
-const documents = createDocumentStore();
-const shellStorage = createKeyValueStore("shell");
-const pins = createPins(shellStorage);
-const recents = createRecents(shellStorage);
-const files = createFileService();
-const packs = createPackStore();
-const catalogue = createCatalogue({ packs, store: createKeyValueStore("catalogue") });
-const notifications = createNotifications();
-const tabStore = createTabStore(shellStorage);
-const identityStorage = createFilesystemIdentityStorage();
-
-/**
- * Dev handles, for `pnpm android:eval`.
- *
- * The catalogue is the screen a person uses now. These remain for device checks
- * that call a store directly — a signed file, a list, a removal — without
- * walking the UI.
- */
-let reloadPacksFromDev: () => void = () => undefined;
-
-Object.assign(globalThis, {
-  __suiteGoDev: {
-    reload: () => reloadPacksFromDev(),
-    install: (base64: string) => {
-      const binary = atob(base64);
-      const bytes = new Uint8Array(binary.length);
-      for (let index = 0; index < binary.length; index += 1)
-        bytes[index] = binary.charCodeAt(index);
-      return packs.install(bytes);
-    },
-    list: () => packs.list(),
-    setIdleRelease: (ms: number) => {
-      IDLE_RELEASE_MS = ms;
-    },
-    uninstall: (id: string) => packs.uninstall(id),
-  },
-});
-paintTheme();
-
-/**
- * How long an inactive tab stays mounted before it is released and its edit
- * flushed. A `let` so `__suiteGoDev.setIdleRelease` can shorten it for a test.
- */
-let IDLE_RELEASE_MS = 5 * 60_000;
-
-type Route = { readonly kind: "home" } | { readonly kind: "catalogue" };
 
 interface PendingConsent {
   readonly packName: string;
@@ -189,28 +224,39 @@ interface PackConsentIdentity {
 }
 
 export function App() {
-  const [route, setRoute] = useState<Route>({ kind: "home" });
   const [tabs, setTabs] = useState<TabState>(EMPTY_TABS);
   const [mounted, setMounted] = useState<readonly string[]>([]);
   const [restored, setRestored] = useState(false);
   const [loaded, setLoaded] = useState(false);
-  const [quickCaptureOpen, setQuickCaptureOpen] = useState(false);
   const [installed, setInstalled] = useState<readonly InstalledPack[]>([]);
   const [catalogueEntries, setCatalogueEntries] = useState<readonly CatalogueEntry[]>([]);
   const [catalogueNotice, setCatalogueNotice] = useState<string | null>(null);
-  const [catalogueLoading, setCatalogueLoading] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
-  const [pinned, setPinned] = useState<readonly string[]>([]);
   const [recent, setRecent] = useState<readonly RecentEntry[]>([]);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsSection, setSettingsSection] = useState<PackSettingsSection>("appearance");
+  const [commandOpen, setCommandOpen] = useState(false);
+  const [openPicker, setOpenPicker] = useState(0);
+  const [compose, setCompose] = useState(0);
+  const [libraryFocus, setLibraryFocus] = useState(0);
+  const [libraryQuery, setLibraryQuery] = useState("");
   const [themeChoice, setThemeChoiceState] = useState<GoThemeChoice>(() => readThemeChoice());
   const [density, setDensityState] = useState<ThemeDensity>(() => readDensity());
   const [theme, setThemeTokens] = useState(() => resolveTheme());
+  const [legibility, setLegibilityState] = useState(() => currentLegibility());
   const [deviceKey, setDeviceKey] = useState<DeviceKey | null>(null);
   const [consent, setConsent] = useState<ConsentRecord | null>(null);
   const [consentVersion, setConsentVersion] = useState(0);
   const [pendingConsent, setPendingConsent] = useState<PendingConsent | null>(null);
+  const [publisherFingerprints, setPublisherFingerprints] = useState<ReadonlyMap<string, string>>(
+    new Map(),
+  );
+  const [screensVersion, setScreensVersion] = useState(0);
+  const [viewportWidth, setViewportWidth] = useState(() =>
+    typeof window === "undefined" ? 1024 : window.innerWidth,
+  );
 
+  const screensRef = useRef<ScreenSet | null>(null);
   const cleanups = useRef(new Map<string, () => Promise<void>>());
   const flushes = useRef(new Map<string, () => Promise<void>>());
   const idleTimers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
@@ -219,27 +265,46 @@ export function App() {
   const askConsentRef = useRef<(moduleId: string, capability: PackCapability) => Promise<boolean>>(
     async () => false,
   );
-  const exportDocumentRef = useRef<(moduleId: string) => void>(() => undefined);
 
   useEffect(() => watchColorScheme(setThemeTokens), []);
+
+  useEffect(() => {
+    const onResize = () => setViewportWidth(window.innerWidth);
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
+
+  // The legibility axis follows the window, not a setting: a tablet gets the tablet
+  // layer and a phone or desktop keeps the values that shipped.
+  useEffect(
+    () =>
+      watchLegibility((next) => {
+        setLegibilityState(next);
+        applyDensity(density, next);
+        setThemeTokens(resolveTheme(density));
+      }),
+    [density],
+  );
 
   const changeTheme = useCallback((choice: GoThemeChoice) => {
     setThemeChoiceState(choice);
     setThemeTokens(applyThemeChoice(choice));
   }, []);
 
-  const changeDensity = useCallback((next: ThemeDensity) => {
-    setDensityState(next);
-    applyDensity(next);
-    setThemeTokens(resolveTheme(next));
-  }, []);
+  const changeDensity = useCallback(
+    (next: ThemeDensity) => {
+      setDensityState(next);
+      applyDensity(next, legibility);
+      setThemeTokens(resolveTheme(next));
+    },
+    [legibility],
+  );
 
   const refreshRecents = useCallback(async () => {
     setRecent(await recents.list());
   }, []);
 
   const refresh = useCallback(async () => {
-    setPinned(await pins.list());
     await refreshRecents();
     setInstalled(await packs.discover());
     setLoaded(true);
@@ -253,8 +318,26 @@ export function App() {
     reloadPacksFromDev = () => void reloadPacks();
   }, [reloadPacks]);
 
-  // The device key and the consent record are both async. Mounting a pack
-  // before either is ready would expose a host surface that cannot answer.
+  // The Screen set and the device key are both async. The strip is restored only
+  // once both the installed packs and the Screens are known, so a saved tab is not
+  // dropped merely because a surface had not been discovered yet.
+  useEffect(() => {
+    let cancelled = false;
+    void openScreenSet(screenStorage)
+      .then((set) => {
+        if (cancelled) return;
+        screensRef.current = set;
+        setScreensVersion((value) => value + 1);
+      })
+      .catch((error: unknown) => {
+        console.error("Suite Go: the Screen set could not be opened", error);
+        setNotice("The Home Screen could not be opened. Its file was left alone.");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   useEffect(() => {
     void openDeviceKey(identityStorage)
       .then(setDeviceKey)
@@ -265,7 +348,6 @@ export function App() {
   }, []);
 
   const refreshCatalogue = useCallback(async () => {
-    setCatalogueLoading(true);
     try {
       const result = await catalogue.load();
       if (!result.ok) {
@@ -276,21 +358,13 @@ export function App() {
       setCatalogueNotice(null);
     } catch (error) {
       setCatalogueNotice(error instanceof Error ? error.message : String(error));
-    } finally {
-      setCatalogueLoading(false);
     }
   }, []);
 
-  const openCatalogue = useCallback(() => {
-    setCatalogueNotice(null);
-    setRoute({ kind: "catalogue" });
-    void refreshCatalogue();
-  }, [refreshCatalogue]);
-
   const installFromCatalogue = useCallback(
-    async (entry: CatalogueEntry) => {
+    async (id: string, version: string) => {
       setCatalogueNotice(null);
-      const result = await catalogue.install(entry.id, entry.version);
+      const result = await catalogue.install(id, version);
       if (!result.ok) {
         setCatalogueNotice(result.message);
         return;
@@ -310,7 +384,7 @@ export function App() {
           : result.action === "update"
             ? "updated"
             : "reinstalled";
-      setCatalogueNotice(`${entry.name} ${entry.version} ${verb}.`);
+      setCatalogueNotice(`${manifest.name} ${manifest.version} ${verb}.`);
     },
     [consent, refreshCatalogue, reloadPacks],
   );
@@ -318,7 +392,9 @@ export function App() {
   const installFromFile = useCallback(async () => {
     setNotice(null);
     try {
-      const picked = await files.pickOpen([{ name: "Suite pack", extensions: ["pack"] }]);
+      const picked = await files.pickOpen([
+        { name: "Suite pack", extensions: ["suitepack", "pack"] },
+      ]);
       if (!picked) return;
       const outcome = await packs.install(picked.bytes);
       if (!outcome.ok) {
@@ -346,16 +422,13 @@ export function App() {
     void refresh();
   }, [refresh]);
 
-  // Home's shadow shelf is the verified index, so it is fetched once at launch
-  // rather than only when someone opens the catalogue. A failed fetch leaves the
-  // shelf empty and the catalogue keeps its own refusal sentence.
+  // The library and Settings read the verified index, so it is fetched at launch.
   useEffect(() => {
     void refreshCatalogue();
   }, [refreshCatalogue]);
 
   // Installed packs from before the consent record existed get their install-tier
-  // rows written once. These are the capabilities the manifest already declared,
-  // so this records the standing install decision rather than inventing consent.
+  // rows written once.
   useEffect(() => {
     if (consent === null || !loaded) return;
     let changed = false;
@@ -375,63 +448,105 @@ export function App() {
     })();
   }, [consent, installed, loaded]);
 
+  // The publisher fingerprint is a SHA-256 of the key, so it is computed once per
+  // installed version rather than in every render of the library.
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      const found = new Map<string, string>();
+      for (const pack of installed) {
+        const key = pack.manifest.publisher?.key ?? PACK_PUBLIC_KEY;
+        if (key.length === 0) continue;
+        found.set(pack.manifest.id, await publisherKeyFingerprint(key));
+      }
+      if (!cancelled) setPublisherFingerprints(found);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [installed]);
+
   const modules = useMemo(() => {
     // Scratch is the reference module, not a shipping app. A release build has no
     // built-in domain; an installed pack is the only way in.
     const builtIn = import.meta.env.DEV ? [scratchModule] : [];
     const installedIds = new Set(installed.map((pack) => pack.manifest.id));
     return [
-      // A built-in module yields to an installed pack with the same id: two
-      // declarations of one app would be two tabs and two document roots.
       ...builtIn.filter((module) => !installedIds.has(module.id)),
       ...installed.map((pack) =>
         packAsModule(
           pack,
-          () => setQuickCaptureOpen(true),
-          (id) => exportDocumentRef.current(id),
+          (title) => setTabs((state) => renameTab(state, packTabId(pack.manifest.id), title)),
           (capability) => askConsentRef.current(pack.manifest.id, capability),
         ),
       ),
     ];
   }, [installed]);
 
-  const ordered = useMemo(() => orderModules(modules, pinned), [modules, pinned]);
+  const ordered = modules;
   const captureTargets = ordered.filter((module) => module.capabilities.includes("capture"));
   const captureTarget = captureTargets[0];
-  // Restore the strip once the installed packs are known, so a tab is not
-  // dropped merely because a pack had not been discovered yet.
+  const screens = screensRef.current;
+  const home = screens === null ? null : screens.screen(screens.homeId());
+  const homeId = screens?.homeId() ?? "";
+  const homeName = home?.name ?? "Home";
+
+  // Restore the strip once both the installed packs and the Screen set are known.
   useEffect(() => {
-    if (!loaded || restored) return;
+    if (!loaded || restored || screens === null || homeId.length === 0) return;
     let cancelled = false;
     void tabStore.read().then((saved) => {
       if (cancelled) return;
-      const next = retainTabs(
-        saved,
-        ordered.map((module) => module.id),
-      );
+      let next = retainTabs(saved, ordered, screens.summaries());
+      next = ensureScreenTab(next, { id: homeId, name: homeName }, true);
+      if (next.active === null) next = { ...next, active: screenTabId(homeId) };
       setTabs(next);
-      if (next.active !== null) setMounted([next.active]);
+      if (next.active !== null) {
+        const active = next.tabs.find((tab) => tab.id === next.active);
+        if (active?.kind === "pack") setMounted([active.packId]);
+      }
       setRestored(true);
     });
     return () => {
       cancelled = true;
     };
-  }, [loaded, restored, ordered]);
+  }, [loaded, restored, screens, homeId, homeName, ordered]);
 
   useEffect(() => {
     if (!restored) return;
     void tabStore.write(tabs);
   }, [tabs, restored]);
 
-  const activate = useCallback((moduleId: string) => {
-    setTabs((state) => openTab(state, moduleId));
-    setMounted((ids) => (ids.includes(moduleId) ? ids : [...ids, moduleId]));
-    setRoute({ kind: "home" });
+  const activatePack = useCallback(
+    (moduleId: string) => {
+      const module = ordered.find((candidate) => candidate.id === moduleId);
+      if (module === undefined) return;
+      setTabs((state) => openPackTab(state, moduleId, module.name));
+      setMounted((ids) => (ids.includes(moduleId) ? ids : [...ids, moduleId]));
+      setCommandOpen(false);
+    },
+    [ordered],
+  );
+
+  const activateScreen = useCallback((screenId: string) => {
+    const set = screensRef.current;
+    const screen = set?.screen(screenId) ?? null;
+    if (set === null || screen === null) {
+      setNotice("That Screen is not available in this build.");
+      return;
+    }
+    setTabs((state) => openScreenTab(state, screen.id, screen.name));
+    setCommandOpen(false);
   }, []);
 
   const showHomeTab = useCallback(() => {
-    setTabs((state) => showHome(state));
-    setRoute({ kind: "home" });
+    const set = screensRef.current;
+    const screen = set?.screen(set.homeId()) ?? null;
+    if (set === null || screen === null) return;
+    setTabs((state) => showHome(state, { id: screen.id, name: screen.name }));
+    setLibraryFocus((value) => value + 1);
+    setCommandOpen(false);
+    setSettingsOpen(false);
   }, []);
 
   const flushModule = useCallback(async (moduleId: string) => {
@@ -460,13 +575,17 @@ export function App() {
   );
 
   const closeTabAction = useCallback(
-    async (moduleId: string) => {
-      const next = closeTab(tabs, moduleId);
-      await releaseModule(moduleId);
+    async (tabId: string) => {
+      const tab = tabs.tabs.find((candidate) => candidate.id === tabId);
+      if (tab === undefined) return;
+      const next = closeTab(tabs, tabId);
+      if (tab.kind === "pack") await releaseModule(tab.packId);
       setTabs(next);
-      const nextActive = next.active;
-      if (nextActive !== null) {
-        setMounted((ids) => (ids.includes(nextActive) ? ids : [...ids, nextActive]));
+      if (next.active !== null) {
+        const active = next.tabs.find((candidate) => candidate.id === next.active);
+        if (active?.kind === "pack") {
+          setMounted((ids) => (ids.includes(active.packId) ? ids : [...ids, active.packId]));
+        }
       }
     },
     [tabs, releaseModule],
@@ -474,22 +593,26 @@ export function App() {
 
   const removePack = useCallback(
     async (moduleId: string) => {
-      const closing = tabs.tabs.filter((id) => id === moduleId);
-      for (const id of closing) await releaseModule(id);
-      const next = removeTabs(tabs, closing);
+      await releaseModule(moduleId);
+      const next = removePackTabs(tabs, moduleId);
       setTabs(next);
       await packs.uninstall(moduleId);
       await consent?.clearForPack(moduleId);
       setConsentVersion((value) => value + 1);
       await reloadPacks();
+      if (next.active !== null) {
+        const active = next.tabs.find((candidate) => candidate.id === next.active);
+        if (active?.kind === "pack") {
+          setMounted((ids) => (ids.includes(active.packId) ? ids : [...ids, active.packId]));
+        }
+      }
       setNotice("Removed. Its documents stay on this device.");
     },
     [consent, reloadPacks, releaseModule, tabs],
   );
 
-  // Inactive tabs flush and unmount after a grace period; the tab remains and
-  // remounts on switch. Returning before the timer clears it, so a scroll
-  // position survives a quick trip to another app.
+  // Inactive packs flush and unmount after a grace period; the tab remains and
+  // remounts on switch. Returning before the timer clears it.
   useEffect(() => {
     for (const id of mounted) {
       if (id === tabs.active) {
@@ -521,29 +644,19 @@ export function App() {
     };
   }, [mounted, flushModule]);
 
-  // Android's back button belongs to the container: settings, then the
-  // catalogue, then from a tab to Home, then out of the app.
+  // Android's back button belongs to the container: settings, then the command
+  // surface, then from a tab to Home, then out of the app.
   useEffect(() => {
     const subscription = NativeApp.addListener("backButton", () => {
       if (settingsOpen) setSettingsOpen(false);
-      else if (route.kind === "catalogue") setRoute({ kind: "home" });
-      else if (tabs.active !== null) showHomeTab();
+      else if (commandOpen) setCommandOpen(false);
+      else if (tabs.active !== null && tabs.active !== screenTabId(homeId)) showHomeTab();
       else void NativeApp.exitApp();
     });
     return () => {
       void subscription.then((handle) => handle.remove());
     };
-  }, [settingsOpen, route.kind, tabs.active, showHomeTab]);
-
-  const togglePin = useCallback((moduleId: string) => {
-    setPinned((current) => {
-      const next = current.includes(moduleId)
-        ? current.filter((id) => id !== moduleId)
-        : [moduleId, ...current];
-      void pins.set(next);
-      return next;
-    });
-  }, []);
+  }, [settingsOpen, commandOpen, tabs.active, homeId, showHomeTab]);
 
   const consentIdentity = useCallback(
     (moduleId: string): PackConsentIdentity => {
@@ -591,19 +704,16 @@ export function App() {
   }, [askConsent]);
 
   const reaskConsent = useCallback(
-    async (app: SettingsApp, permission: ConsentView) => {
-      if (consent === null) return;
-      // The record's vocabulary is the policy's; this host only asks for the
-      // capabilities it serves.
-      if (!isPackCapability(permission.capability)) return;
-      const capability = permission.capability;
-      const identity = consentIdentity(app.id);
+    async (packId: string, capability: string) => {
+      if (consent === null || !isPackCapability(capability)) return;
+      const identity = consentIdentity(packId);
+      const reason = CAPABILITY_REASONS[capability] ?? capability;
       await consent.forget({
         publisherId: identity.publisherId,
         packId: identity.packId,
         version: identity.version,
-        capability: permission.capability,
-        reason: permission.reason,
+        capability,
+        reason,
       });
       setConsentVersion((value) => value + 1);
       const granted = await consent.ensure(
@@ -611,21 +721,16 @@ export function App() {
           publisherId: identity.publisherId,
           packId: identity.packId,
           version: identity.version,
-          capability: permission.capability,
-          reason: permission.reason,
+          capability,
+          reason,
         },
         () =>
           new Promise<boolean>((resolve) => {
-            setPendingConsent({
-              packName: app.name,
-              capability,
-              reason: permission.reason,
-              resolve,
-            });
+            setPendingConsent({ packName: identity.name, capability, reason, resolve });
           }),
       );
       setConsentVersion((value) => value + 1);
-      if (!granted) setNotice(`${permission.capability} stays off for ${app.name}.`);
+      if (!granted) setNotice(`${capability} stays off for ${identity.name}.`);
     },
     [consent, consentIdentity],
   );
@@ -659,8 +764,7 @@ export function App() {
         storage: createKeyValueStore(moduleId),
         navigation: {
           setTitle: () => {
-            // The frame shows the module's declared name. A module renaming itself is
-            // not a v0 need, and accepting it would mean tracking state nothing reads.
+            // The tab carries the declared name; a pack's own title is drawn in its frame.
           },
           close: showHomeTab,
         },
@@ -711,12 +815,8 @@ export function App() {
     }
   }, []);
 
-  useEffect(() => {
-    exportDocumentRef.current = (moduleId) => void exportActiveDocument(moduleId);
-  }, [exportActiveDocument]);
-
   // The intent is handed to the mounted module once. A tab already open keeps
-  // its instance, so the intent is stored beside the route rather than remounting.
+  // its instance, so the intent is stored beside the tab rather than remounting.
   const [captureDelivery, setCaptureDelivery] = useState<{
     readonly moduleId: string;
     readonly intent: CaptureIntent;
@@ -728,9 +828,6 @@ export function App() {
     setCaptureDelivery({ moduleId, intent, nonce: captureNonce.current });
   }, []);
 
-  // A capture is delivered once. Clearing it after the mounted module's effect
-  // has run means a tab released by the grace timer and remounted later does not
-  // replay the same text.
   useEffect(() => {
     if (captureDelivery === null) return;
     const timer = setTimeout(() => setCaptureDelivery(null), 0);
@@ -742,133 +839,594 @@ export function App() {
       const targetId = targetModuleId || captureTarget?.id;
       if (!targetId) return;
       const intent: CaptureIntent = { kind: "text", body, source: "shell.capture" };
-      // Opening a tab that is already open focuses it; the mount effect receives
-      // the intent and delivers the capture without a second instance.
-      activate(targetId);
+      activatePack(targetId);
       setCaptureIntent(intent, targetId);
     },
-    [activate, captureTarget, setCaptureIntent],
+    [activatePack, captureTarget, setCaptureIntent],
   );
 
-  const shelf = useMemo(() => shelfFrom(catalogueEntries), [catalogueEntries]);
+  const publisherViews = useMemo<PublisherViews>(
+    () => ({
+      of: (id: string) => {
+        const fingerprint = publisherFingerprints.get(id);
+        const pack = installed.find((candidate) => candidate.manifest.id === id);
+        if (fingerprint === undefined || pack === undefined) return null;
+        return {
+          id: pack.manifest.publisher?.id ?? FIRST_PARTY_PUBLISHER_ID,
+          fingerprint,
+        };
+      },
+    }),
+    [installed, publisherFingerprints],
+  );
 
-  // Deliberately not memoised: `consentVersion` is the re-render signal after an
-  // answer changes, and the record mutates in place.
-  void consentVersion;
-  const settingsApps: readonly SettingsApp[] = (() => {
-    if (consent === null) return [];
-    return installed.map((pack) => {
-      const publisher = pack.manifest.publisher?.id ?? FIRST_PARTY_PUBLISHER_ID;
-      return {
-        id: pack.manifest.id,
-        name: pack.manifest.name,
-        version: pack.manifest.version,
-        publisher,
-        sizeBytes: pack.bytes,
-        installedAt: pack.installedAt,
-        permissions: consent.viewsFor({
-          publisherId: publisher,
-          packId: pack.manifest.id,
-          version: pack.manifest.version,
+  const denialsFor = useCallback(
+    (publisherId: string, packId: string, version: string) => {
+      // The record mutates in place after an answer; the counter is the re-render signal.
+      void consentVersion;
+      if (consent === null) return [];
+      return consent
+        .answersFor({ publisherId, packId })
+        .filter((entry) => entry.version === version && entry.answer === "denied")
+        .map((entry) => ({ capability: entry.capability, label: consentLabel(entry.capability) }));
+    },
+    [consent, consentVersion],
+  );
+
+  const library = useMemo<PackLibraryProps>(
+    () => ({
+      packs: toPackRows(installed, catalogueEntries, publisherViews, denialsFor),
+      catalogue: toCatalogueRows(catalogueEntries, installed),
+      cataloguePresent: catalogueEntries.length > 0,
+      catalogueSource: "The signed catalogue at flatpak.suite.run.",
+      refusalLabel: refusalActionLabel,
+      query: libraryQuery,
+      onQuery: setLibraryQuery,
+      onOpenPack: (id) => activatePack(id),
+      onInstallPack: (id, version) => installFromCatalogue(id, version),
+      onReaskConsent: (packId, capability) => void reaskConsent(packId, capability),
+      onUninstallPack: (id) => void removePack(id),
+      onAddPack: () => installFromFile(),
+      onRotateKey: async () => {
+        throw new Error(
+          "Suite Go trusts the build's pinned pack key; rotating a publisher key is a desk action.",
+        );
+      },
+      onAddRevocation: async () => {
+        throw new Error("Suite Go has no revocation list; a refused pack is removed from here.");
+      },
+      onError: (error) => setNotice(error instanceof Error ? error.message : String(error)),
+    }),
+    [
+      activatePack,
+      catalogueEntries,
+      denialsFor,
+      installFromCatalogue,
+      installFromFile,
+      installed,
+      libraryQuery,
+      publisherViews,
+      reaskConsent,
+      removePack,
+    ],
+  );
+
+  const screenActions = useMemo<ScreensActions>(() => {
+    const run = (action: () => Promise<unknown>, failure?: string) => {
+      void action()
+        .then(() => setScreensVersion((value) => value + 1))
+        .catch((error: unknown) => {
+          setNotice(error instanceof Error ? error.message : (failure ?? "That action failed."));
+        });
+    };
+    const set = () => screensRef.current;
+
+    return {
+      openScreen: (id) => activateScreen(id),
+      setHomeScreen: (id) => run(async () => set()?.setHome(id) ?? false),
+      duplicateScreen: (id) =>
+        run(async () => {
+          const copy = await set()?.duplicate(id);
+          if (copy) activateScreen(copy);
         }),
-      };
-    });
-  })();
+      deleteScreen: (id, replacementId) =>
+        run(async () => {
+          const result = await set()?.remove(id, replacementId);
+          if (result !== undefined && !result.ok) {
+            setNotice(result.message);
+            return;
+          }
+          const wasActive = tabs.active === screenTabId(id);
+          setTabs((state) => removeScreenTabs(state, id));
+          if (wasActive) {
+            const nextHome = set()?.homeId() ?? "";
+            if (nextHome.length > 0) activateScreen(nextHome);
+          }
+        }),
+      exportScreen: (id) => {
+        void (async () => {
+          const current = set();
+          const bytes = current?.exportScreen(id) ?? null;
+          if (bytes === null) {
+            setNotice("That Screen cannot be exported right now.");
+            return;
+          }
+          const outcome = await files.share({
+            name: `${id}.screen`,
+            mimeType: SCREEN_FILE_MEDIA_TYPE,
+            bytes,
+          });
+          if (!outcome.ok && outcome.reason !== "cancelled") {
+            setNotice(`Export failed: ${outcome.message ?? "unknown error"}`);
+          }
+        })();
+      },
+      importScreen: () => {
+        void (async () => {
+          try {
+            const picked = await files.pickOpen([{ name: "Suite Screen", extensions: ["screen"] }]);
+            if (!picked) return;
+            const result = await set()?.importScreen(picked.bytes);
+            if (result === undefined) return;
+            if (!result.ok) {
+              setNotice(result.message);
+              return;
+            }
+            activateScreen(result.id);
+            setScreensVersion((value) => value + 1);
+            setNotice(`${result.name} imported.`);
+          } catch (error) {
+            setNotice(error instanceof Error ? error.message : String(error));
+          }
+        })();
+      },
+      renameScreen: (id, name) => {
+        void (async () => {
+          const renamed = (await set()?.rename(id, name)) ?? false;
+          if (!renamed) return;
+          setTabs((state) => renameTab(state, screenTabId(id), name));
+          setScreensVersion((value) => value + 1);
+        })();
+      },
+      createScreen: (name) => {
+        void (async () => {
+          const id = await set()?.create(name);
+          if (id === undefined) return;
+          setScreensVersion((value) => value + 1);
+          activateScreen(id);
+        })();
+      },
+      addWidget: (registryId) => {
+        const id = set()?.homeId() ?? homeId;
+        const size = preferredWidgetSize(registryId, shellWidgetRegistry(installed));
+        const active = tabs.tabs.find((tab) => tab.id === tabs.active);
+        const target = active?.kind === "screen" ? active.screenId : id;
+        run(async () => set()?.add(target, registryId, size) ?? false);
+      },
+      removeWidget: (registryId) => {
+        const active = tabs.tabs.find((tab) => tab.id === tabs.active);
+        const target = active?.kind === "screen" ? active.screenId : homeId;
+        run(async () => set()?.removeWidget(target, registryId) ?? false);
+      },
+      moveWidget: (registryId, direction) => {
+        const active = tabs.tabs.find((tab) => tab.id === tabs.active);
+        const target = active?.kind === "screen" ? active.screenId : homeId;
+        run(async () => set()?.moveWidget(target, registryId, direction) ?? false);
+      },
+      resizeWidget: (registryId, size) => {
+        const active = tabs.tabs.find((tab) => tab.id === tabs.active);
+        const target = active?.kind === "screen" ? active.screenId : homeId;
+        run(async () => set()?.resizeWidget(target, registryId, size) ?? false);
+      },
+      placeWidget: (registryId, x, y) => {
+        const active = tabs.tabs.find((tab) => tab.id === tabs.active);
+        const target = active?.kind === "screen" ? active.screenId : homeId;
+        run(async () => set()?.placeWidget(target, registryId, x, y) ?? false);
+      },
+      newTab: () => setOpenPicker((value) => value + 1),
+      installPack: () => void installFromFile(),
+      openPack: (id) => activatePack(id),
+      newDocument: (id) => activatePack(id),
+    };
+  }, [activatePack, activateScreen, homeId, installed, installFromFile, tabs]);
 
-  const renderHome = route.kind === "home" && tabs.active === null;
+  const activeTab = tabs.tabs.find((tab) => tab.id === tabs.active) ?? null;
+  const activePackId = activeTab?.kind === "pack" ? activeTab.packId : null;
+
+  const commandSource = useMemo<CommandSurfaceSource>(
+    () => ({
+      async list(query, mode) {
+        const commands: CommandRow[] = [];
+        if (mode === "command") {
+          commands.push({
+            id: "go.home",
+            title: "Open Home",
+            subtitle: "The Home Screen",
+            scope: "global",
+            source: "host",
+            packId: null,
+            packName: "Suite Go",
+          });
+          commands.push({
+            id: "go.settings",
+            title: "Open Settings",
+            subtitle: "Appearance, Home and apps",
+            scope: "global",
+            source: "host",
+            packId: null,
+            packName: "Suite Go",
+          });
+          commands.push({
+            id: "go.install",
+            title: "Install an app from a file",
+            subtitle: null,
+            scope: "global",
+            source: "host",
+            packId: null,
+            packName: "Suite Go",
+          });
+          for (const module of ordered) {
+            commands.push({
+              id: `go.open.${module.id}`,
+              title: `Open ${module.name}`,
+              subtitle: null,
+              scope: "global",
+              source: "host",
+              packId: null,
+              packName: "Suite Go",
+            });
+          }
+          if (activePackId !== null) {
+            commands.push({
+              id: "go.export",
+              title: "Share the open document",
+              subtitle: null,
+              scope: "global",
+              source: "host",
+              packId: null,
+              packName: "Suite Go",
+            });
+          }
+        }
+        const needle = query.trim().toLowerCase();
+        const visible =
+          needle.length === 0
+            ? commands
+            : commands.filter((command) =>
+                `${command.title} ${command.subtitle ?? ""}`.toLowerCase().includes(needle),
+              );
+        return {
+          commands: visible,
+          apps: captureTargets.map((module) => ({
+            id: module.id,
+            name: module.name,
+            scopes: ["global"],
+          })),
+          recent: recent.map((entry) => entry.documentId),
+          notice: null,
+        };
+      },
+
+      async search() {
+        return {
+          ok: true,
+          hits: [],
+          message: "Suite Go has no search provider; open an app to search it there.",
+        };
+      },
+
+      async items(packId) {
+        const rows = recent
+          .filter((entry) => entry.moduleId === packId)
+          .map((entry) => ({ id: entry.documentId, title: entry.title }));
+        return {
+          ok: true,
+          items: rows,
+          ageMs: null,
+          stale: false,
+          placeholder: false,
+          message:
+            rows.length === 0
+              ? "Capture here sends the text to the app; use the app to open its documents."
+              : null,
+        };
+      },
+
+      async invoke(command) {
+        const moduleId = command.id.startsWith("go.open.")
+          ? command.id.slice("go.open.".length)
+          : null;
+        if (moduleId !== null) {
+          activatePack(moduleId);
+          return { outcome: { ok: true, message: "Opened." }, clearQuery: true };
+        }
+        if (command.id === "go.home") {
+          showHomeTab();
+          return { outcome: { ok: true, message: "Opened Home." }, clearQuery: true };
+        }
+        if (command.id === "go.settings") {
+          setSettingsOpen(true);
+          return { outcome: { ok: true, message: "Opened Settings." }, clearQuery: true };
+        }
+        if (command.id === "go.install") {
+          void installFromFile();
+          return { outcome: { ok: true, message: "Choose a signed pack file." }, clearQuery: true };
+        }
+        if (command.id === "go.export" && activePackId !== null) {
+          await exportActiveDocument(activePackId);
+          return { outcome: { ok: true, message: "Shared." }, clearQuery: true };
+        }
+        return {
+          outcome: { ok: false, message: "That command is not available here." },
+          clearQuery: false,
+        };
+      },
+
+      async capture(packId, _scopeId, text) {
+        const target = ordered.find((module) => module.id === packId);
+        if (target === undefined) {
+          return { ok: false, message: "That app is not installed on this phone." };
+        }
+        handleCapture(text, packId);
+        return { ok: true, message: `Captured to ${target.name}.` };
+      },
+
+      async openItem() {
+        return {
+          ok: false,
+          message: "Opening a row inside an app is not available on this phone.",
+        };
+      },
+
+      async openHit() {
+        return { ok: false, message: "Suite Go has no search provider." };
+      },
+
+      async clearRecents() {
+        for (const entry of recent) await recents.forget(entry.documentId);
+        await refreshRecents();
+        return { commands: [], apps: [], recent: [], notice: "Recents cleared." };
+      },
+    }),
+    [
+      activePackId,
+      activatePack,
+      captureTargets,
+      exportActiveDocument,
+      handleCapture,
+      installFromFile,
+      ordered,
+      recent,
+      refreshRecents,
+      showHomeTab,
+    ],
+  );
+
+  const hostBarActions = useMemo<HostMenuBarActions>(
+    () => ({
+      activate: (id) => {
+        const tab = tabs.tabs.find((candidate) => candidate.id === id);
+        if (tab === undefined) return;
+        setTabs(focusTab(tabs, id));
+        if (tab.kind === "pack") {
+          setMounted((ids) => (ids.includes(tab.packId) ? ids : [...ids, tab.packId]));
+        }
+      },
+      close: (id) => void closeTabAction(id),
+      tabMenu: () => setNotice("A tab menu is not available on this phone."),
+      newTab: () => setOpenPicker((value) => value + 1),
+      home: showHomeTab,
+      settings: (section) => {
+        setSettingsOpen(true);
+        if (
+          section !== undefined &&
+          packSettingsSections.includes(section as PackSettingsSection)
+        ) {
+          setSettingsSection(section as PackSettingsSection);
+        }
+      },
+      openCommands: () => setCommandOpen((open) => !open),
+      toggleSync: () =>
+        setNotice("Sync is not available on this phone. Everything stays on this device."),
+      packMenuAction: () => undefined,
+      picker: {
+        load: async (): Promise<HostMenuBarPickerData> => ({
+          packs: ordered.map((module) => {
+            const pack = installed.find((candidate) => candidate.manifest.id === module.id);
+            const entry = catalogueEntries.find((candidate) => candidate.id === module.id);
+            return {
+              id: module.id,
+              name: module.name,
+              description: entry?.description ?? null,
+              noun: null,
+              documents: null,
+              unavailable: pack === undefined && module.id !== scratchModule.id,
+            };
+          }),
+          screens: (screens?.summaries() ?? []).map((summary) => ({
+            id: summary.id,
+            name: summary.name,
+          })),
+          openDocuments: [],
+        }),
+        openPack: (id) => activatePack(id),
+        openDocument: (packId) => activatePack(packId),
+        newDocument: (packId) => activatePack(packId),
+        openScreen: (id) => activateScreen(id),
+        newScreen: () => {
+          showHomeTab();
+          setCompose((value) => value + 1);
+        },
+      },
+    }),
+    [
+      activatePack,
+      activateScreen,
+      catalogueEntries,
+      closeTabAction,
+      installed,
+      ordered,
+      screens,
+      showHomeTab,
+      tabs,
+    ],
+  );
+
+  const details = useMemo(() => {
+    // The Screen set mutates in place; this counter is what asks for a fresh read.
+    void screensVersion;
+    if (screens === null) return [];
+    const registry = shellWidgetRegistry(installed);
+    return screens.summaries().flatMap((summary) => {
+      const screen = screens.screen(summary.id);
+      return screen === null ? [] : [screenDetail(screen, installed, registry, viewportWidth)];
+    });
+  }, [screens, screensVersion, installed, viewportWidth]);
+
+  const screenList: readonly ScreenSummary[] = useMemo(() => {
+    void screensVersion;
+    if (screens === null) return [];
+    return screens.summaries().map((summary: GoScreenSummary) => ({
+      id: summary.id,
+      name: summary.name,
+      home: summary.id === homeId,
+      open: tabs.tabs.some((tab) => tab.kind === "screen" && tab.screenId === summary.id),
+      readable: summary.readable,
+    }));
+  }, [screens, screensVersion, homeId, tabs]);
+
+  const chromeTheme = useMemo(
+    () => ({
+      preset: themeChoice.preset,
+      mode: theme.scheme === "dark" ? ("dark" as const) : ("light" as const),
+      source: themeChoice.mode,
+      density,
+    }),
+    [themeChoice, theme, density],
+  );
+
+  const themeChoices = useMemo(
+    () => themeOptions().map((preset) => ({ id: preset.id, name: preset.name })),
+    [],
+  );
+
+  const onSetTheme = useCallback(
+    (choice: ThemeChoice) => {
+      changeTheme({ preset: choice.preset, mode: choice.mode });
+      if (choice.density !== density && DENSITIES.includes(choice.density as ThemeDensity)) {
+        changeDensity(choice.density as ThemeDensity);
+      }
+    },
+    [changeTheme, changeDensity, density],
+  );
+
+  const renderHostWidget = useCallback(
+    (widget: ScreenWidget) =>
+      widget.source === "host" && widget.registryId === GO_APPS_WIDGET ? (
+        <PackLibrary {...library} focusSignal={libraryFocus} />
+      ) : null,
+    [library, libraryFocus],
+  );
+
+  const surface = surfaceOf(tabs);
+  const shownNotices: string | null = notice ?? catalogueNotice;
 
   return (
     <>
-      {route.kind === "home" ? (
-        <TabBar
-          tabs={tabs.tabs.map((id) => ({
-            id,
-            name: ordered.find((module) => module.id === id)?.name ?? id,
-          }))}
-          activeId={tabs.active}
-          onFocus={activate}
-          onClose={(id) => void closeTabAction(id)}
-          onHome={showHomeTab}
-          onCatalogue={openCatalogue}
+      <div className="host-bar">
+        <HostMenuBar
+          tabs={toHostTabs(tabs.tabs)}
+          activeTabId={tabs.active}
+          sync={{
+            situation: "local",
+            label: "Local only",
+            tooltip: "This phone keeps everything on this device.",
+            open: false,
+          }}
+          commandOpen={commandOpen}
+          packKey={tabs.active ?? "none"}
+          openPicker={openPicker}
+          homeLabel="Suite Home"
+          actions={hostBarActions}
         />
-      ) : null}
+      </div>
 
-      {renderHome ? (
-        <Home
-          modules={ordered}
-          pinned={pinned}
-          recents={recent}
-          shelf={shelf.shadows}
-          onOpen={activate}
-          onCapture={(body) => handleCapture(body)}
-          onTogglePin={togglePin}
-          onCatalogue={openCatalogue}
-          onInstall={() => void installFromFile()}
-          onInstallEntry={(entry) => void installFromCatalogue(entry)}
-          onSettings={() => setSettingsOpen(true)}
-          onRemove={(moduleId) => void removePack(moduleId)}
-          removable={new Set(installed.map((pack) => pack.manifest.id))}
-          notice={notice}
+      <NoticeBar id="host-notice" message={shownNotices} />
+
+      <main className="content">
+        <ScreensSurface
+          hostLabel={GO_HOST_APP_NAME}
+          view={{
+            tabs: tabs.tabs,
+            activeTabId: tabs.active,
+            surface,
+            firstRun: false,
+            screens: details,
+            screenList,
+            homeScreenId: homeId,
+            screenManagerNote: null,
+            // The shell draws the one notice above every surface, so the Screen
+            // does not add a second live region with the same sentence.
+            notice: null,
+            reminderStatus: null,
+            packs: toScreenPacks(installed),
+            compose,
+          }}
+          actions={screenActions}
+          renderHostWidget={renderHostWidget}
         />
-      ) : null}
 
-      {route.kind === "catalogue" ? (
-        <Catalogue
-          entries={catalogueEntries}
-          notice={catalogueNotice}
-          loading={catalogueLoading}
-          onRefresh={() => void refreshCatalogue()}
-          onInstall={(entry) => void installFromCatalogue(entry)}
-          onRemove={(id) => void removePack(id)}
-          onClose={() => setRoute({ kind: "home" })}
-        />
-      ) : null}
+        {mounted.map((moduleId) => {
+          const module = ordered.find((candidate) => candidate.id === moduleId);
+          const host = hosts.get(moduleId);
+          if (module === undefined || host === undefined) return null;
+          const delivery =
+            captureDelivery?.moduleId === moduleId ? captureDelivery.intent : undefined;
+          const hidden = tabs.active !== packTabId(moduleId);
+          return (
+            <div key={moduleId} className="module-host" hidden={hidden}>
+              <MountedModule
+                module={module}
+                host={host}
+                {...(delivery ? { intent: delivery } : {})}
+                onCleanupReady={(cleanup) => {
+                  cleanups.current.set(moduleId, cleanup);
+                }}
+                onFlushReady={(flush) => {
+                  flushes.current.set(moduleId, flush);
+                }}
+              />
+            </div>
+          );
+        })}
+      </main>
 
-      {mounted.map((moduleId) => {
-        const module = ordered.find((candidate) => candidate.id === moduleId);
-        const host = hosts.get(moduleId);
-        if (module === undefined || host === undefined) return null;
-        const delivery =
-          captureDelivery?.moduleId === moduleId ? captureDelivery.intent : undefined;
-        const hidden = route.kind !== "home" || tabs.active !== moduleId;
-        return (
-          <div key={moduleId} className="module-host" hidden={hidden}>
-            <MountedModule
-              module={module}
-              host={host}
-              {...(delivery ? { intent: delivery } : {})}
-              onClose={showHomeTab}
-              onQuickCapture={() => setQuickCaptureOpen(true)}
-              onExport={() => void exportActiveDocument(moduleId)}
-              onCleanupReady={(cleanup) => {
-                cleanups.current.set(moduleId, cleanup);
-              }}
-              onFlushReady={(flush) => {
-                flushes.current.set(moduleId, flush);
-              }}
-            />
-          </div>
-        );
-      })}
-
-      <QuickCaptureSheet
-        open={quickCaptureOpen}
-        onClose={() => setQuickCaptureOpen(false)}
-        onCapture={handleCapture}
-        targets={captureTargets.map((m) => ({ id: m.id, name: m.name }))}
-        defaultTargetId={tabs.active ?? captureTarget?.id}
+      <CommandSurface
+        open={commandOpen}
+        activePackId={null}
+        source={commandSource}
+        onClose={() => setCommandOpen(false)}
       />
 
-      <SettingsSheet
+      <PackSettings
         open={settingsOpen}
-        choice={themeChoice}
-        density={density}
-        onChange={changeTheme}
-        onDensityChange={changeDensity}
-        apps={settingsApps}
-        onRemoveApp={(id) => void removePack(id)}
-        onReask={(app, permission) => void reaskConsent(app, permission)}
+        section={settingsSection}
+        theme={chromeTheme}
+        themeChoices={themeChoices}
+        screens={screenList}
+        library={library}
+        onSection={setSettingsSection}
         onClose={() => setSettingsOpen(false)}
+        onSetTheme={onSetTheme}
+        onOpenScreen={(id) => {
+          activateScreen(id);
+          setSettingsOpen(false);
+        }}
+        onSetHomeScreen={(id) => {
+          void screens?.setHome(id).then((changed) => {
+            if (changed) setScreensVersion((value) => value + 1);
+          });
+        }}
       />
 
       <ConsentSheet

@@ -32,3 +32,13 @@ The rules that shape Go.
 - Document bytes cross the frame as `Uint8Array` with a bound, not base64. File payloads keep their own
   encoding; the document path must not grow a string form for the container to inspect.
 - One app hosts the three domains, with the domain boundaries as hard as they are on the desktop.
+- The superapp chrome is `@suite/ui/chrome`, not a Go copy. Tabs, the one host bar, the picker, the
+  library, Settings, the Command Surface and the Screen surface are the same components Desk mounts;
+  this host supplies the state and the callbacks.
+- Home is a host-owned `@suite/screens` Screen with the same Home role Desk gives it. The Screen set is
+  the host's own data: a few `.loro` snapshots in the shell's key-value store, never a pack document.
+  An unknown widget stays in the document and is drawn as unknown.
+- Capture has one path, the Command Surface. There is no second composer inside a pack frame.
+- Legibility is a size axis, not a density. At tablet width (834–1199 CSS px) the shell root and each
+  pack frame root publish `data-legibility="tablet"` and the shared type and control floor; a phone and
+  a desktop keep `"default"`. Density still only changes room.
