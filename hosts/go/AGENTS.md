@@ -29,14 +29,14 @@ Both are load-bearing. A change that needs a domain name to work belongs in that
 
 ## Repo map
 
-| Path             | Purpose                                                                |
-| ---------------- | ---------------------------------------------------------------------- |
-| `packages/go`    | The module contract: declarations, routing, host interfaces, teardown  |
-| `src/host`       | Container services: documents, storage, recents, pins, theme, routing  |
-| `src/shell`      | The container, the module frame, and the pack bootstrap over the frame |
-| `src/modules`    | Domain modules. `scratch` is a reference module and is disposable      |
-| `android`        | The generated native project, plus the share intent                    |
-| `scripts`        | `preflight`, the install/watch loop, `webeval`, and pack signing       |
+| Path          | Purpose                                                                |
+| ------------- | ---------------------------------------------------------------------- |
+| `packages/go` | The module contract: declarations, routing, host interfaces, teardown  |
+| `src/host`    | Container services: documents, storage, recents, pins, theme, routing  |
+| `src/shell`   | The container, the module frame, and the pack bootstrap over the frame |
+| `src/modules` | Domain modules. `scratch` is a reference module and is disposable      |
+| `android`     | The generated native project, plus the share intent                    |
+| `scripts`     | `preflight`, the install/watch loop, `webeval`, and pack signing       |
 
 ## Commands
 
