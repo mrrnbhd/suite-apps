@@ -1,9 +1,10 @@
 # Accessibility
 
 Suite is alpha and pre-1.0. This page owns the suite target and the honest current state: what is
-checked by machine, what still needs a person, and where each app records its own evidence. Canvas,
-Planner, Budget and Sync keep app statements; Desk, Go and Help have no app-specific statement, and
-this page makes no app-specific claim about them.
+checked by machine, what still needs a person, and where each surface records its own evidence. The
+shared `@suite/ui` workbench is the machine gate. Canvas, Planner, Budget and Sync keep frozen-app
+statements; Desk, Go and Help rely on this page, [`DESIGN.md`](DESIGN.md) and the accessibility pages
+under `docs/reference/accessibility/`.
 
 ## Target
 
@@ -21,10 +22,15 @@ would not fail the build. It measures the palette, not the painted window.
 
 Beyond that, coverage is uneven:
 
-- **Canvas** runs axe over its Storybook stories.
-- **Planner** has no axe gate.
-- **Budget** enables Storybook's accessibility panel, which reports without failing the build.
+- **The shared workbench** (`packages/ui/.storybook`) runs axe as a test over every catalog story:
+  245 stories today. A new violation fails the story.
+- **Canvas, Planner, Budget and Help** still keep pack stories outside the shared workbench. Those
+  stories are being migrated into it; until they are, the workbench's axe gate does not cover them.
+  Canvas's stories are the largest set, and Planner and Budget previews report accessibility
+  findings without failing the build.
 - **Sync** has no axe run against its loopback console.
+- **The palette test** (`packages/theme/src/presets.test.ts`) is not in a gate row yet, so a palette
+  regression would not fail the build.
 
 Painted contrast, focus order, reflow, motion and screen-reader output are manual steps in
 [Manual accessibility testing](docs/reference/accessibility/manual-testing.md). **No full manual pass

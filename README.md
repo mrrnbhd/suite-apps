@@ -2,11 +2,12 @@
 
 # Suite
 
-Suite is a home for mini-apps. **Suite Desk** runs them on your computer; **Suite Go** runs them on
-your phone. Canvas for boards, Planner for days, Budget for money, Help for the handbook: small apps
-that share one place, and every document they open is a file you own. Share a board or a plan with
-the people you choose, and it stays your file. There is no account, no ads, no telemetry and no
-server this project operates: copy a document, back it up, open it offline.
+Suite is a local-first superapp. **Suite Desk** is the host on your computer; **Suite Go** is the host
+on your phone. Canvas for boards, Planner for days, Budget for money, Help for the handbook: signed
+packs that share one surface, and every document they open is a file you own. Share a board or a plan
+with the people you choose, and it stays your file. There is no account, no ads, no telemetry and no
+server this project operates: copy a document, back it up, open it offline. The product definition is
+[`PRODUCT.md`](PRODUCT.md); the design contract is [`DESIGN.md`](DESIGN.md).
 
 <!-- The canonical brand asset is the Suite Desk app icon, promoted in #411. -->
 
@@ -55,16 +56,17 @@ installed. Suite Go is not a Flatpak: download the channel page's APK and `adb i
 rolling [`suite-<date>` release](https://github.com/mrrnbhd/suite-apps/releases/latest) is the
 GitHub mirror; the signed remote is the update path.
 
-## Mini-apps
+## Apps and packs
 
-A mini-app is a small signed app for one job. Suite checks who made it and that every file is the
-one they signed before it runs, gives it its own space, and lets it do only what it asks for. A
-mini-app draws its own screen; Suite carries your files without reading them.
+A pack is a small signed app for one job. The host checks who made it and that every file is the one
+they signed before it runs, gives it its own space, and lets it do only what it asks for. A pack draws
+its own content; the host owns the window chrome and carries your files without reading them. Canvas,
+Planner, Budget and Help are the four packs today.
 
 Behind that promise are [the superapp specification](docs/spec/superapp.md) and its
 [ledger](docs/spec/ledger.md), which says what the code already does. [The mini-app
 model](docs/explanation/mini-app-model.md) explains what is borrowed from WeChat and the W3C MiniApp
-work, and where Suite differs. Developers still call the package a pack; the contract is the same.
+work, and where Suite differs.
 
 ## Documents
 
@@ -91,8 +93,9 @@ mise exec -- node scripts/gate.mjs --only desk
 mise exec -- node scripts/gate.mjs --fresh       # prove the commit, not the tree
 ```
 
-A pull request runs the rows its diff can break; `main` runs the full fresh gate, and the merge queue
-adds the e2e suite. Read [Commands](docs/reference/commands.md) before running a heavy check.
+A pull request runs the rows its diff can break; `main` runs the prelude, the merge queue proves the
+exact SHA, and the nightly keeps the full gate. Read [Commands](docs/reference/commands.md) before
+running a heavy check.
 
 ## Documentation
 
@@ -101,8 +104,10 @@ tree, one narrative per module, and ordered tours through the code. Reference fa
 notes and tours carry the prose. The check path is headless (`docs:check`, `docs:index:check`,
 `docs:build`).
 
-The pages in [docs](docs/README.md) are the source: decisions, architecture, commands and each app's
-own docs. One fact has one home; a page links the owner rather than restating it.
+The pages in [docs](docs/README.md) are the source: the product map, the design contract, the host,
+the pack contract and the operating rules. One fact has one home; a page links the owner rather than
+restating it. The old per-app docs are being retired; each frozen app's `README.md` and `AGENTS.md`
+remain its code entry point.
 
 ## Contributing
 
