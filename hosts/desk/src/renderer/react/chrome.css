@@ -5,8 +5,8 @@
  * styles, and Tailwind's reset would rewrite them. The theme and utilities
  * layers are all the shared components need.
  *
- * `@suite/ui` ships class names, not CSS, so Tailwind has to see the package's
- * built output or every class it uses compiles to nothing.
+ * `@suite/ui/chrome.css` is the chrome's own stylesheet. Tailwind still has to see the
+ * package's built output, because the components also name utility classes.
  *
  * `legacy` is the layer `shell.css` puts its element defaults in. It is declared before
  * `utilities` on purpose: the page's `button { color: inherit }` and `:focus-visible`
@@ -15,6 +15,7 @@
 @layer theme, base, components, legacy, utilities;
 @import "tailwindcss/theme.css" layer(theme);
 @import "tailwindcss/utilities.css" layer(utilities);
+@import "@suite/ui/chrome.css";
 @source "../../../node_modules/@suite/ui/dist";
 
 /*

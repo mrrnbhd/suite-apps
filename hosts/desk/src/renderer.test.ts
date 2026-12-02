@@ -18,6 +18,7 @@ const pageSource = read(join(here, "renderer", "react", "chrome.tsx"));
 const pageHtml = read(join(here, "renderer", "index.html"));
 const shellCss = read(join(here, "renderer", "shell.css"));
 const islandCss = read(join(here, "renderer", "react", "chrome.css"));
+const sharedCss = read(join(sharedChromeDir, "chrome.css"));
 
 /**
  * The page is one React tree, and these checks are about its wiring.
@@ -126,7 +127,8 @@ describe("the Home composition", () => {
   });
 
   it("places tiles on the four-cell grid and folds drag, resize and remove into edit mode", () => {
-    expect(shellCss).toContain("repeat(4, minmax(0, 1fr))");
+    // The grid and the size classes are the shared chrome's; Desk imports the sheet.
+    expect(sharedCss).toContain("repeat(4, minmax(0, 1fr))");
     expect(screenSource).toContain("function tileStyle");
     expect(screenSource).toContain("narrow || entry.x === undefined");
     expect(screenSource).toContain("gridColumn");
@@ -195,6 +197,9 @@ describe("the page's shell", () => {
     // `utilities` so a component's own `border`/`bg-*`/`px-*` still win.
     expect(islandCss).toContain("@layer theme, base, components, legacy, utilities;");
     expect(islandCss).not.toContain('@import "tailwindcss/preflight.css"');
+    // The chrome's own rules live once, in the package, and the page imports them.
+    expect(islandCss).toContain('@import "@suite/ui/chrome.css";');
+    expect(sharedCss).toContain(".card {");
 
     const base = islandCss.slice(islandCss.indexOf("@layer base {"));
     expect(base).toContain("button, input, select, textarea");

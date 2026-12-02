@@ -299,7 +299,9 @@ Screen composition and the launcher empty state. `HostTabBar` and `FirstRun` com
 `vite.chrome.config.ts` builds the bundle into `dist/renderer/chrome.js` and `chrome.css`. The page is
 still a read-only view of the state the main process pushes: it never reads a file, keeps no document
 state and calls host actions that answer with the new state. Tailwind is compiled without preflight,
-so the page's own `shell.css` base styles are unchanged.
+so the page's own `shell.css` base styles are unchanged. The chrome's semantic classes come from
+`@suite/ui/chrome.css`, imported by `react/chrome.css`; `shell.css` now keeps the document frame,
+the Home grid's desktop geometry and Desk's own surface treatment.
 
 The default container id is already in the data model: documents live under
 `documents/default/<pack>`, pack files under `files/<container>/<pack>`, a pack origin is
