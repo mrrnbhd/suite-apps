@@ -33,7 +33,7 @@ function StatefulSettings(args: PackSettingsProps) {
 }
 
 const meta = {
-  title: "Workbench/PackSettings",
+  title: "Chrome/PackSettings",
   component: PackSettings,
   tags: ["pack:suite", "layer:host", "status:experimental"],
   args: {

@@ -40,5 +40,5 @@ forced Desk's `!important` sheet. The values are the same `@suite/theme` records
 
 ## Story root
 
-Host chrome belongs to the host-chrome story root (`Chrome/` as the consolidation
-lands). A story is not proof of the device; the emulator or device proof run is.
+Host chrome stories live under `Chrome/<Name>`. A story is not proof of the device; the
+emulator or device proof run is.

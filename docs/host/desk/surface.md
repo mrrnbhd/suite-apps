@@ -43,6 +43,5 @@ still wins.
 
 ## Story root
 
-Host chrome belongs to the host-chrome story root (`Chrome/` as the consolidation
-lands). Until then, its stories are split across `Components/` and `Workbench/`; the
-boundary is the `@suite/ui/chrome` entry, not the title.
+Host chrome stories live under `Chrome/<Name>`. The boundary is the `@suite/ui/chrome`
+entry, not the title; a pack imports the pack-safe entry and never the subpath.

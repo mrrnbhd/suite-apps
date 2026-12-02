@@ -14,7 +14,7 @@ function StatefulLibrary(args: PackLibraryProps) {
 }
 
 const meta = {
-  title: "Workbench/PackLibrary",
+  title: "Chrome/PackLibrary",
   component: PackLibrary,
   tags: ["pack:suite", "layer:host", "status:experimental"],
   args: libraryAppearance,

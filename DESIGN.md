@@ -149,8 +149,8 @@ screen.
 ### Story contract
 
 - `Components/<Name>` for shared primitives.
-- `Workbench/<...>` for foundations, patterns and the catalog; host chrome is a distinct
-  layer and is being consolidated under `Chrome/<Name>`.
+- `Workbench/<...>` for foundations, patterns and the catalog.
+- `Chrome/<Name>` for host chrome from `@suite/ui/chrome`; the root is the layer.
 - `Packs/<pack>/<Group>/<Name>` for pack components.
 - Tags: `pack:`, `layer:` and `status:`. `status:ready` means axe green, play where it
   interacts, a screenshot and a keyboard note. `status:deprecated` names its replacement.

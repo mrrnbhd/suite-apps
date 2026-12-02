@@ -3,7 +3,7 @@ import { expect, within } from "storybook/test";
 import { NoticeBar } from "./NoticeBar.js";
 
 const meta = {
-  title: "Workbench/NoticeBar",
+  title: "Chrome/NoticeBar",
   component: NoticeBar,
   tags: ["pack:suite", "layer:host", "status:experimental"],
   args: { id: "notice", message: "The pack was refused." },

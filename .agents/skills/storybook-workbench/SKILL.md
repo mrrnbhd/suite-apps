@@ -37,8 +37,21 @@ Never guess a prop that the docs do not name. A story name is not a prop name.
 
 ## Story contract
 
-- Title paths: `Components/<Name>` for primitives, `Workbench/<Name>` for host frames, patterns
-  and catalog pages, `Packs/<pack>/<Surface>` for a pack slice.
+Four roots, and the root is the first title segment:
+
+| Title | Layer | What lives there |
+| --- | --- | --- |
+| `Components/<Name>` | `layer:primitive` | shared primitives from `@suite/ui` |
+| `Workbench/Foundations/…`, `Workbench/Library`, `Workbench/Patterns/…`, `Workbench/Theme matrix` | `layer:workbench` or `layer:pattern` | foundations, the generated catalog and task patterns |
+| `Chrome/<Name>` | `layer:host` | host chrome from `@suite/ui/chrome`, imported only by Desk and Go |
+| `Packs/<pack>/<Group>/<Name>` | `layer:surface` | pack components; the `pack:<pack>` tag matches the pack title segment |
+
+Sidebar order is explicit `storySort`, not alphabetical: **Components → Workbench → Chrome →
+Packs**. Keep the generated catalog and theme matrix under `Workbench/`; they are not Chrome.
+
+- `stories.index.json` is schema 2 and records a `root` beside every story. The indexer fails on an
+  unknown root, on an explicit `layer:` tag that disagrees with the root, and on a `Packs/` story
+  whose `pack:<pack>` tag does not match its title segment.
 - Tags: `pack:suite|canvas|planner|budget|help`, `layer:primitive|host|workbench|pattern|surface`, and
   `status:experimental|ready|deprecated`. The catalog index reads these; do not invent new facets
   without updating `stories.index.json`.
@@ -74,8 +87,8 @@ runner, not `tsc`.
 - Visual proof is local: screenshot the story or matrix cell and attach it to the change. There is
   no hosted visual service in the required path. `capture:workbench` writes the pack matrix under
   `.artifacts/workbench/` while Storybook is running.
-- Host chrome (`HostTabBar`, `NewTabPicker`) is not pack surface. Packs import `@suite/ui`; the
-  `@suite/ui/chrome` subpath is the boundary once it lands.
+- Host chrome (`HostTabBar`, `NewTabPicker`) is not pack surface and its stories live under
+  `Chrome/`. Packs import `@suite/ui`; `@suite/ui/chrome` is the host-only boundary.
 
 ## Report
 

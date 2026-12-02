@@ -126,7 +126,7 @@ function story(state: keyof typeof scenarios, viewport: Viewport): Story {
 }
 
 const meta = {
-  title: "Workbench/Home app grid",
+  title: "Chrome/PackHomeGrid",
   component: GridFrame,
   tags: ["pack:suite", "layer:host", "status:experimental"],
   args: { ...homeGridAppearance, host: "desk" },

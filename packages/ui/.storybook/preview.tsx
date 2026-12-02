@@ -102,6 +102,13 @@ const preview: Preview = {
     },
   },
   parameters: {
+    // The four roots are a layer order, not an alphabet. Components are the vocabulary;
+    // Workbench holds the catalog and patterns; Chrome is the host edge; Packs are surfaces.
+    options: {
+      storySort: {
+        order: ["Components", "Workbench", "Chrome", "Packs"],
+      },
+    },
     // Every story is a test. An axe violation fails it instead of waiting for someone to open
     // the accessibility panel, which is the only version of this check that stays true.
     a11y: { test: "error" },

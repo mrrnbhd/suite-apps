@@ -29,7 +29,7 @@ const installed: PackRailPack = {
 };
 
 const meta = {
-  title: "Components/Pack rail",
+  title: "Chrome/PackRail",
   component: PackRail,
   tags: ["pack:suite", "layer:host", "status:experimental"],
   args: { pack: installed, onClose: () => {} },

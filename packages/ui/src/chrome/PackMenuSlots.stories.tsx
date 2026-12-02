@@ -30,7 +30,7 @@ function PackSlotsPreview({
 }
 
 const meta = {
-  title: "Components/Pack slots",
+  title: "Chrome/PackMenuSlots",
   component: PackSlotsPreview,
   tags: ["pack:suite", "layer:host", "status:ready"],
   args: {
