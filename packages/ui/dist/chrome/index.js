@@ -23,5 +23,6 @@ export { hasPackMark, PACK_MARK_ARTWORK, PackMark, } from "./PackMark.js";
 export { PackHomeGrid } from "./PackHomeGrid.js";
 export { PackRail, } from "./PackRail.js";
 export { PackSettings, packSettingsSections, } from "./PackSettings.js";
+export { SuiteMark } from "./SuiteMark.js";
 export { ScreensPanel, ScreensSurface, WidgetTile, } from "./ScreensSurface.js";
 //# sourceMappingURL=index.js.map

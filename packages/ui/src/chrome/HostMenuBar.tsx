@@ -1,6 +1,5 @@
 import type { MenuSlotAction } from "@suite/contracts";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { AppMark } from "../AppMark.js";
 import { IconButton } from "../IconButton.js";
 import { SyncPill, type SyncSituation } from "../menu/SyncPill.js";
 import {
@@ -17,6 +16,7 @@ import {
   type NewTabScreen,
   type OpenDocumentRef,
 } from "./NewTabPicker.js";
+import { SuiteMark } from "./SuiteMark.js";
 
 /** The relay as the shared pill names it, plus whether its panel is open. */
 export interface HostMenuBarSync {
@@ -124,7 +124,7 @@ export interface HostMenuBarProps {
    * the prop rather than pointing at a Desk DOM id that is not on the page.
    */
   readonly syncPanelId?: string;
-  /** The suite mark; the shared default is the Suite diamond and wordmark. */
+  /** The suite mark; the shared default is the Suite icon and wordmark. */
   readonly mark?: ReactNode;
   readonly homeLabel?: string;
   /**
@@ -156,7 +156,7 @@ const SEARCH_SHORTCUT =
 
 const DEFAULT_MARK = (
   <span className="flex items-center gap-2">
-    <AppMark viewBox="0 0 24 24" paths={["M12 2 22 12 12 22 2 12z"]} />
+    <SuiteMark />
     <span>Suite</span>
   </span>
 );

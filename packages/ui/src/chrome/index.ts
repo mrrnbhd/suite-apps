@@ -92,6 +92,7 @@ export {
   type PackSettingsSection,
   packSettingsSections,
 } from "./PackSettings.js";
+export { SuiteMark, type SuiteMarkProps, type SuiteMarkSize } from "./SuiteMark.js";
 export {
   ScreensPanel,
   ScreensSurface,

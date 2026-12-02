@@ -2245,6 +2245,54 @@
       ]
     },
     {
+      "id": "components-suitemark--large",
+      "title": "Components/SuiteMark",
+      "name": "Large",
+      "importPath": "src/chrome/SuiteMark.stories.tsx",
+      "module": "packages/ui/src/chrome/SuiteMark.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:host",
+        "status:ready"
+      ]
+    },
+    {
+      "id": "components-suitemark--medium",
+      "title": "Components/SuiteMark",
+      "name": "Medium",
+      "importPath": "src/chrome/SuiteMark.stories.tsx",
+      "module": "packages/ui/src/chrome/SuiteMark.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:host",
+        "status:ready"
+      ]
+    },
+    {
+      "id": "components-suitemark--named",
+      "title": "Components/SuiteMark",
+      "name": "Named",
+      "importPath": "src/chrome/SuiteMark.stories.tsx",
+      "module": "packages/ui/src/chrome/SuiteMark.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:host",
+        "status:ready"
+      ]
+    },
+    {
+      "id": "components-suitemark--small",
+      "title": "Components/SuiteMark",
+      "name": "Small",
+      "importPath": "src/chrome/SuiteMark.stories.tsx",
+      "module": "packages/ui/src/chrome/SuiteMark.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:host",
+        "status:ready"
+      ]
+    },
+    {
       "id": "components-syncpill--conflict",
       "title": "Components/SyncPill",
       "root": "Components",

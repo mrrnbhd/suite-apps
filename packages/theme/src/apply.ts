@@ -20,6 +20,19 @@ export function cssVariableFor(role: ThemeRole): string {
 }
 
 /**
+ * The Suite mark's own pair: the window icon's tile and the ink on it.
+ *
+ * The mark is the product's window and desktop icon, and an OS icon cannot follow a preset,
+ * so these two values are the same in every theme. They are still published as custom
+ * properties, which is how a component reads them without holding a colour — but a preset
+ * does not own them, which is why they are not theme roles.
+ */
+export const MARK_VARIABLES = {
+  "--suite-mark-tile": "#16161a",
+  "--suite-mark-ink": "#ffffff",
+} as const;
+
+/**
  * Every role as a custom property, for one theme in one mode.
  *
  * Returned rather than written, so a caller can decide what to do with it: set it on the
@@ -29,7 +42,7 @@ export function cssVariables(theme: SuiteTheme, mode: ThemeMode): Readonly<Recor
   const values = theme[mode];
   const out: Record<string, string> = {};
   for (const role of ROLE_ORDER) out[cssVariableFor(role)] = values[role];
-  return out;
+  return { ...out, ...MARK_VARIABLES };
 }
 
 /** Anything that can be painted: a DOM element, or a stub with the same two methods. */
