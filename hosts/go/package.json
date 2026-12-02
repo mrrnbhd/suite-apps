@@ -8,7 +8,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "build:all": "pnpm --filter @suite/host-policy --filter @suite/go --filter @suite/go-app --workspace-concurrency=1 run build",
+    "build:all": "pnpm -w run build:libs && pnpm --filter @suite/go --filter @suite/go-app --workspace-concurrency=1 run build",
     "typecheck:all": "pnpm --filter @suite/go-app --filter @suite/go --filter @suite/host-policy run typecheck",
     "build:verify": "pnpm --filter @suite/go --filter @suite/go-app --workspace-concurrency=1 run build && git diff --exit-code -- packages",
     "check": "node ../../scripts/lint.mjs && pnpm typecheck:all && vitest run",
