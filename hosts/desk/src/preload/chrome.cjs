@@ -20,6 +20,8 @@ contextBridge.exposeInMainWorld("suiteShell", {
   newTab: () => ipcRenderer.invoke("suite:shell:new-tab"),
   home: () => ipcRenderer.invoke("suite:shell:home"),
   picker: () => ipcRenderer.invoke("suite:shell:picker"),
+  overlayOpen: (descriptor) => ipcRenderer.invoke("suite:shell:overlay-open", descriptor),
+  overlayClose: () => ipcRenderer.invoke("suite:shell:overlay-close"),
   openDocument: (packId, documentId) =>
     ipcRenderer.invoke("suite:shell:open-document", packId, documentId),
   newDocument: (packId) => ipcRenderer.invoke("suite:shell:new-document", packId),
@@ -78,5 +80,8 @@ contextBridge.exposeInMainWorld("suiteShell", {
   },
   onOpenSettings: (listener) => {
     ipcRenderer.on("suite:shell:open-settings", (_event, section) => listener(section));
+  },
+  onOverlayClosed: (listener) => {
+    ipcRenderer.on("suite:shell:overlay-closed", (_event, message) => listener(message));
   },
 });

@@ -4,8 +4,10 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import {
   CHROME_IPC,
+  CHROME_OVERLAY_CLOSED,
   CHROME_PICK,
   CHROME_STATE,
+  OVERLAY_IPC,
   PACK_EVENT,
   PACK_IPC,
   PACK_PROJECTION,
@@ -13,6 +15,7 @@ import {
 
 const here = dirname(fileURLToPath(import.meta.url));
 const chrome = readFileSync(join(here, "preload", "chrome.cjs"), "utf8");
+const overlay = readFileSync(join(here, "preload", "overlay.cjs"), "utf8");
 const pack = readFileSync(join(here, "preload", "pack.cjs"), "utf8");
 
 describe("the chrome bridge", () => {
@@ -43,6 +46,46 @@ describe("the chrome bridge", () => {
 
   it("exposes the one global the chrome page looks for", () => {
     expect(chrome).toContain('exposeInMainWorld("suiteShell"');
+  });
+
+  it("asks the host for an overlay and listens for the close", () => {
+    expect(chrome).toContain('"suite:shell:overlay-open"');
+    expect(chrome).toContain('"suite:shell:overlay-close"');
+    expect(chrome).toContain(`"${CHROME_OVERLAY_CLOSED}"`);
+    expect(chrome).toContain("onOverlayClosed: (listener) =>");
+  });
+
+  it("gives the chrome bridge no overlay action or descriptor channel", () => {
+    expect(chrome).not.toContain('"suite:overlay:action"');
+    expect(chrome).not.toContain('"suite:overlay:show"');
+  });
+});
+
+describe("the overlay bridge", () => {
+  it.each([
+    ["show", OVERLAY_IPC.show],
+    ["hide", OVERLAY_IPC.hide],
+    ["action", OVERLAY_IPC.action],
+    ["closed", OVERLAY_IPC.closed],
+  ])("names the %s channel exactly as shared.ts does", (_name, channel) => {
+    expect(overlay).toContain(`"${channel}"`);
+  });
+
+  it("keeps the chrome's open and close channels out of the overlay bridge", () => {
+    expect(overlay).not.toContain(`"${OVERLAY_IPC.open}"`);
+    expect(overlay).not.toContain(`"${OVERLAY_IPC.close}"`);
+    expect(chrome).toContain(`"${OVERLAY_IPC.open}"`);
+    expect(chrome).toContain(`"${OVERLAY_IPC.close}"`);
+  });
+
+  it("exposes the one global the overlay page looks for", () => {
+    expect(overlay).toContain('exposeInMainWorld("suiteOverlay"');
+  });
+
+  it("carries no host action or pack channel the overlay does not need", () => {
+    expect(overlay).not.toContain("suite:shell:open-pack");
+    expect(overlay).not.toContain("suite:documents:");
+    expect(overlay).not.toContain("suite:pack:");
   });
 });
 

@@ -135,6 +135,10 @@ import {
   type FileWriteOptions,
   type FirstRunInstallResult,
   type InstalledVersionView,
+  isOverlayAction,
+  isOverlayCloseReason,
+  isOverlayDescriptor,
+  OVERLAY_IPC,
   PACK_EVENT,
   PACK_IPC,
   PACK_SCHEME,
@@ -1143,6 +1147,29 @@ function registerIpc(): void {
     await window?.openHome();
   });
   onChrome(CHROME_IPC.picker, async () => window?.picker());
+  /**
+   * The bar asks for one surface over the pack, instead of hiding the pack for it.
+   *
+   * The descriptor is the chrome's own display rows: a switch list, a pack's folded
+   * controls or the new-tab picker's data. It names no document, path or pack internals.
+   */
+  onChrome(OVERLAY_IPC.open, (descriptor) => {
+    if (!isOverlayDescriptor(descriptor)) return;
+    window?.openOverlay(descriptor);
+  });
+  onChrome(OVERLAY_IPC.close, () => {
+    window?.closeOverlay("host");
+  });
+  onOverlay(OVERLAY_IPC.action, (action) => {
+    if (!isOverlayAction(action)) return;
+    window?.overlayChose(action);
+  });
+  onOverlay(OVERLAY_IPC.closed, (message) => {
+    if (typeof message !== "object" || message === null) return;
+    const reason = (message as { reason?: unknown }).reason;
+    if (!isOverlayCloseReason(reason)) return;
+    window?.closeOverlay(reason);
+  });
   onChrome(CHROME_IPC.openDocument, async (packId, documentId) => {
     if (typeof packId !== "string" || typeof documentId !== "string") return;
     await window?.openDocument(packId, documentId);
@@ -2453,6 +2480,22 @@ function decodeProjection(bytes: Uint8Array): unknown {
 function onChrome<T>(channel: string, handler: (...args: unknown[]) => T): void {
   ipcMain.handle(channel, (event, ...args) => {
     if (!isTrustedSender(event.senderFrame?.url, [CHROME_ORIGIN])) return undefined;
+    return handler(...args);
+  });
+}
+
+/**
+ * The overlay page's own channels.
+ *
+ * The overlay shares the chrome's origin, so origin trust alone would let either page
+ * call the other's handlers. The path check keeps the overlay's action and close calls
+ * to the overlay document.
+ */
+function onOverlay<T>(channel: string, handler: (...args: unknown[]) => T): void {
+  ipcMain.handle(channel, (event, ...args) => {
+    const url = event.senderFrame?.url ?? "";
+    if (!isTrustedSender(url, [CHROME_ORIGIN])) return undefined;
+    if (!url.includes("/overlay.html")) return undefined;
     return handler(...args);
   });
 }
