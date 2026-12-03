@@ -4,10 +4,9 @@ audience: developer
 
 # Manual accessibility testing
 
-axe catches roughly a third of real accessibility problems. Not every surface runs it: Canvas keeps
-one pack story surface outside the shared workbench, so the shared axe gate does not cover it;
-Planner's pack has no axe gate, Budget's pack has no axe after its shell retired, and the relay's
-loopback console has no axe at all. The root
+axe catches roughly a third of real accessibility problems. The shared workbench now renders Canvas,
+Planner and Budget surfaces and Help's explorer sidebar and note, so the axe gate covers those pack
+components; Help's app shell and the relay's loopback console have no axe run. The root
 [ACCESSIBILITY.md](../../../ACCESSIBILITY.md) states the target and the printed summary; Sync keeps
 the app-specific console evidence, and Canvas, Desk, Help, Planner, Budget and Go use the root
 statement.
@@ -98,6 +97,56 @@ yourself.
 - Anything distinguished by colour alone is now indistinguishable, which is the bug (SC 1.4.1).
   Canvas colours its cards by type, so this step matters most there: a type must also differ by
   label, glyph, or position.
+
+## The four pack windows (#358)
+
+The sweep above is per screen. This is the procedure for the separate pass every signed pack needs
+after a change to the archive or the host that mounts it; [#358](https://github.com/mrrnbhd/suite-apps/issues/358)
+is the tracker where the dates and builds live. Run it from a build, not a development server, and
+record the result on the issue rather than ticking this page.
+
+### Prerequisites
+
+- Build each pack archive from the commit under test.
+- Install it into a host with no other copy of that pack, so the pass proves the archive rather than
+  a stale local build.
+- Do the first pass offline where the app claims to work offline (Help, Planner, Budget, Canvas).
+
+### The four pack windows
+
+For each app, open the installed pack, use the screen named, close it, and reopen it. A reopen that
+loses the document is a failure even if the screen looked right.
+
+- **Budget** — open a budget sheet, add a transaction, export, and re-import the export. The
+  re-import must open the same budget with the transaction present.
+- **Planner** — create a task, open a day page, open a note, export, and re-import. The task,
+  the day's plan and the note must survive the round trip.
+- **Canvas** — open a board, edit a card, attach an image, export, and re-import. The card edit
+  and the attachment must survive.
+- **Help** — browse the handbook and a code walkthrough offline, then reload with no network.
+  Every page opened before the reload must still open.
+
+### Release archive
+
+- Install each of the four packs from the published release archive through the catalogue,
+  not from a local build, once the index carries them; the catalogue and signed-index work is
+  tracked in [#302](https://github.com/mrrnbhd/suite-apps/issues/302). Name the release in the
+  record on #358.
+
+### Go device pass
+
+- Install a pack from the signed index on a phone.
+- With TalkBack on, hear the catalogue list, complete an install, and reach the pack's first
+  screen. Write down what TalkBack said, not "seemed fine".
+- Confirm the relay/sync path is absent rather than silently broken: the pack reads local-only,
+  and the sync control refuses in a sentence instead of failing without a message.
+
+### Recording the pass
+
+One line in the app's changelog and a dated tick on
+[#358](https://github.com/mrrnbhd/suite-apps/issues/358), naming the build. A failure opens a new
+issue against the host or the pack; it is not a comment on a merged pull request. Until #358 carries
+dates, the pack windows and the Go device pass remain **manual and unverified** in the criterion map.
 
 ## Where findings go
 

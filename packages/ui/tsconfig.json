@@ -4,7 +4,10 @@
     "noEmit": true,
     "jsx": "react-jsx",
     "lib": ["ES2023", "DOM", "DOM.Iterable"],
-    "types": ["node", "vite/client"]
+    "types": ["node", "vite/client"],
+    "paths": {
+      "@/*": ["../../packs/help/pack/src/renderer/*"]
+    }
   },
   "include": [
     "src/**/*.ts",

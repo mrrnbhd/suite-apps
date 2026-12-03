@@ -30,10 +30,11 @@ queue on `main`. No long-lived `slop`/`nightly`/`preview` branches; those are ar
 
 **C1.2** Fast on the change, proven by the queue. A pull request gets affected checks only; a merge
 queue entry gets affected checks plus affected e2e when a row marks one, and proves that exact SHA.
-`main` on push runs the prelude only — the `libraries` build, every shared package's suite two at a
-time, the `scripts` checks and the Budget pack round-trip — to confirm the merged SHA resolves and
-the declared project set is intact. The nightly keeps the full gate and matrix, and a
-full `--fresh` run stays available by dispatch. The cut is measured ([#407](https://github.com/mrrnbhd/suite-apps/issues/407),
+`main` on push runs the prelude only — the tracked `dist` check, the `libraries` build, every shared
+package's suite two at a time (including `@suite/theme`'s palette contrast check), the `scripts`
+checks and the Budget pack round-trip — to confirm the merged SHA resolves and the declared project
+set is intact. The nightly keeps the full gate and matrix, and a full `--fresh` run stays available
+by dispatch. The cut is measured ([#407](https://github.com/mrrnbhd/suite-apps/issues/407),
 [#422](https://github.com/mrrnbhd/suite-apps/issues/422)): 88 of 94 trunk pushes were already
 queue-proven SHAs, the trunk's full-tree export had 0 true catches in 56 hours, and 15 of its reds
 were false — `biome check .` seeing zero files. About 1,540 job-minutes a week went to re-proving the
@@ -91,7 +92,7 @@ trigger is required. If the plan or API cannot enable it, the pull-request rule 
 | `detect` | ubuntu-latest | Diff base…head, map files to projects, write the job matrix | none |
 | `fast` | ubuntu-latest | Lint, typecheck, unit, scripts/spec/docs checks for affected; actionlint when the diff touches a workflow | pnpm store |
 | `build` | ubuntu-latest | Build affected projects and packages; no packaging | pnpm store, build cache |
-| `main-gate` | ubuntu-latest | Prelude only: `libraries`, every shared package suite, `scripts`, Budget pack; a dispatch runs the full `--fresh` tree | pnpm store |
+| `main-gate` | ubuntu-latest | Prelude only: tracked `dist`, `libraries`, every shared package suite (including `@suite/theme` palette contrast), `scripts`, Budget pack; a dispatch runs the full `--fresh` tree | pnpm store |
 | `nightly-gate` | ubuntu-latest | Full `node scripts/gate.mjs --fresh` | pnpm store, Playwright |
 | `package-linux` | ubuntu-latest | Flatpak build; no publish | flatpak-builder cache |
 | `package-android` | ubuntu-latest | APK build; no publish | Gradle cache |
@@ -129,10 +130,12 @@ a workflow change runs the workflow linter. It does not build every app.
 runs the prelude only, to confirm the trunk SHA rather than re-prove the tree the queue already
 proved. Affected selection is a pull-request optimization, never a release proof.
 
-**C4.5** The prelude runs every `packages/*` project that declares a `test` script, two suites at a
-time, so a shared package is proved even when no app row imports it. `@suite/ui` is the exception: it
-is its own gate row, and that row runs its suite. A failing shared suite names the package and stops
-the script checks and the rows, as a failed libraries build does.
+**C4.5** Before the build, the prelude runs the tracked `dist` check: five packages commit their
+built output, and a tracked module that imports a local file the commit does not carry fails before
+the build can recreate it. The prelude then runs every `packages/*` project that declares a `test`
+script, two suites at a time, so a shared package is proved even when no app row imports it.
+`@suite/ui` is the exception: it is its own gate row, and that row runs its suite. A failing shared
+suite names the package and stops the script checks and the rows, as a failed libraries build does.
 
 ## 5. Gates by channel
 
@@ -224,7 +227,7 @@ exposed, rotate it and delete the log.
 | --- | --- |
 | Every pull request | Affected fast checks |
 | Every merge queue entry | Affected fast checks + `ci` aggregator; the proof for the SHA |
-| Every push to `main` | Prelude only: `libraries`, every shared package suite, `scripts`, Budget pack |
+| Every push to `main` | Prelude only: tracked `dist`, `libraries`, every shared package suite (including `@suite/theme`), `scripts`, Budget pack |
 | Nightly 02:00 UTC | Full fresh gate + Linux/Android/macOS/Windows/iOS builds + Revyl smoke + publish nightly |
 | Weekly | Full matrix, dependency review, action pin audit, cache cleanup |
 | Manual | Preview/stable publication, platform matrix run, a full `--fresh` tree |

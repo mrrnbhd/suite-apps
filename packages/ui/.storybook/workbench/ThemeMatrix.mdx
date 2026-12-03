@@ -11,10 +11,11 @@ export const label = (tag) => tag.slice(tag.indexOf(":") + 1);
 
 # Theme matrix
 
-Every pack surface is one story per preset and mode. The matrix is the set of stories, not a
-single grid, because a host paints the tokens on `:root` and a pack's `@theme` aliases are
-computed there. A wrapper that overrides the tokens below the root does not reach those aliases;
-the first matrix build proved it with Planner's `text-faint`.
+Every pack's workbench surface is one story per preset and mode, except Help: its handbook note
+carries the theme matrix, and its explorer shell has phone, tablet and desktop stories instead. The
+matrix is the set of stories, not a single grid, because a host paints the tokens on `:root` and a
+pack's `@theme` aliases are computed there. A wrapper that overrides the tokens below the root does
+not reach those aliases; the first matrix build proved it with Planner's `text-faint`.
 
 Use the **theme**, **mode** and **density** toolbar globals to compare a surface. The story's own
 globals pin the combination, so every cell is also a separate axe test.
@@ -47,8 +48,8 @@ globals pin the combination, so every cell is also a separate axe test.
     </tr>
     <tr>
       <td>Help</td>
-      <td>Handbook note</td>
-      <td>Suite, Warm, Solarized, Catppuccin · light, dark</td>
+      <td>Handbook note (page body; the explorer shell has viewport stories)</td>
+      <td>Suite, Warm, Solarized, Catppuccin · light, dark; compact, cozy, comfortable</td>
     </tr>
   </tbody>
 </table>

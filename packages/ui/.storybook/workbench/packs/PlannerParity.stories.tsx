@@ -1,8 +1,12 @@
+/// <reference path="../../../../../packs/planner/pack/src/renderer/platform/window.d.ts" />
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, within } from "storybook/test";
-import { capacityFor, type Capacity, WorkspaceDocument } from "@suite/planner-core";
+import { WorkspaceDocument } from "@suite/planner-core";
 import { createMemoryPackHost, memoryDocuments } from "@suite/pack-runtime/testing";
-import { CapacityMeter } from "../../../../../packs/planner/pack/src/renderer/day/CapacityMeter";
+import { useEffect, useMemo } from "react";
+import { DayView } from "../../../../../packs/planner/pack/src/renderer/day/DayView";
+import { DocumentReplica, WorkspaceContext } from "../../../../../packs/planner/pack/src/renderer/store/snapshotStore";
+import { useUiStore } from "../../../../../packs/planner/pack/src/renderer/store/uiStore";
 import "../../../../../packs/planner/pack/src/renderer/theme/styles.css";
 import type { HostFrameParameters } from "../../hostFrame.js";
 import { PackDocument } from "./packDocument.js";
@@ -12,17 +16,24 @@ import { PackDocument } from "./packDocument.js";
  *
  * Three tasks are written by Planner's own document layer and stored as a
  * snapshot; the story reads them back through the mock's documents service and
- * computes the meter with `capacityFor`, the function the day view uses. The
- * fixture's task titles and the planned time are therefore document facts, not
- * story constants.
+ * renders the pack's own `DayView` over a replica of that document. The header,
+ * capacity meter and task rows are the same screen a person uses, so the axe run
+ * covers the surface rather than a hand-built shape of props. This is a render
+ * and axe surface: it does not exercise a row menu or a checkbox.
  */
 const DOCUMENT_ID = "week-48";
 const DAY = "2026-11-26";
-const AVAILABLE_MINUTES = 300;
-const DEFAULT_ESTIMATE_MINUTES = 30;
+const NOW = new Date("2026-11-26T08:00:00.000Z");
+
+// The row menu and checkbox save through the host bridge. A story has no host
+// process, so the fixture accepts a commit and changes the local replica only.
+Object.assign(window, {
+  suitePlanner: { commit: async () => undefined },
+});
 
 function fixtureBytes(): Uint8Array {
-  const document = WorkspaceDocument.create({ now: new Date("2026-11-26T08:00:00.000Z") });
+  const document = WorkspaceDocument.create({ now: NOW });
+  document.updateDay(DAY, { intention: "Finish the accessibility evidence" });
   const tasks = [
     { title: "Shape the host frames", estimateMinutes: 90 },
     { title: "Review the pack bridge", estimateMinutes: 45 },
@@ -37,19 +48,9 @@ function fixtureBytes(): Uint8Array {
   return document.snapshot();
 }
 
-interface PlannerFixture {
-  readonly capacity: Capacity;
-  readonly titles: readonly string[];
-}
-
-/** Read the stored snapshot with Planner's own document layer, then meter its day. */
-function decodePlanner(bytes: Uint8Array): PlannerFixture {
-  const document = WorkspaceDocument.fromSnapshot(bytes);
-  const tasks = document.listTasks().filter((task) => task.scheduledFor === DAY);
-  return {
-    capacity: capacityFor(tasks, AVAILABLE_MINUTES, DEFAULT_ESTIMATE_MINUTES),
-    titles: tasks.map((task) => task.title),
-  };
+/** Read the stored snapshot with Planner's own document layer. */
+function decodePlanner(bytes: Uint8Array): WorkspaceDocument {
+  return WorkspaceDocument.fromSnapshot(bytes);
 }
 
 const host = createMemoryPackHost({
@@ -57,27 +58,32 @@ const host = createMemoryPackHost({
   documents: memoryDocuments({ [DOCUMENT_ID]: fixtureBytes() }),
 });
 
+function PlannerDay({ document }: { document: WorkspaceDocument }) {
+  const replica = useMemo(() => new DocumentReplica(document), [document]);
+
+  useEffect(() => {
+    useUiStore.setState({
+      view: "today",
+      selectedDate: DAY,
+      selectedTaskId: null,
+      notice: null,
+    });
+    return () => replica.dispose();
+  }, [replica]);
+
+  return (
+    <WorkspaceContext.Provider value={replica}>
+      <div className="mx-auto h-[680px] w-full max-w-[620px] overflow-hidden rounded-lg border border-[var(--hairline)] bg-[var(--canvas)]">
+        <DayView />
+      </div>
+    </WorkspaceContext.Provider>
+  );
+}
+
 function PlannerParity() {
   return (
     <PackDocument host={host} documentId={DOCUMENT_ID} decode={decodePlanner}>
-      {(fixture) => (
-        <section aria-label="Planner day" className="mx-auto w-full max-w-[560px]">
-          <h2 className="text-[length:var(--text-title,15px)] font-semibold text-[var(--ink)]">
-            26 November
-          </h2>
-          <ul className="mt-2 space-y-1 text-[length:var(--text-body,13px)] text-[var(--ink-muted)]">
-            {fixture.titles.map((title) => (
-              <li key={title}>{title}</li>
-            ))}
-          </ul>
-          <div className="mt-4">
-            <CapacityMeter
-              capacity={fixture.capacity}
-              label="Planned time for 26 November"
-            />
-          </div>
-        </section>
-      )}
+      {(document) => <PlannerDay document={document} />}
     </PackDocument>
   );
 }
@@ -85,7 +91,7 @@ function PlannerParity() {
 const hostFrame: HostFrameParameters = { app: "planner", document: "Week 48" };
 
 const meta = {
-  title: "Packs/Planner/Host parity",
+  title: "Packs/Planner/Day",
   component: PlannerParity,
   tags: ["pack:planner", "layer:surface", "status:experimental"],
   parameters: {
@@ -102,8 +108,11 @@ const play: Story["play"] = async ({ canvasElement }) => {
   const canvas = within(canvasElement);
   await expect(await canvas.findByText("Shape the host frames")).toBeInTheDocument();
   await expect(
-    canvas.getByRole("meter", { name: "Planned time for 26 November" }),
+    canvas.getByRole("meter", { name: "Planned time against daily capacity" }),
   ).toHaveAttribute("aria-valuenow", "195");
+  await expect(
+    canvas.getByRole("checkbox", { name: "Complete Shape the host frames" }),
+  ).toBeInTheDocument();
 };
 
 export const DeskPhone: Story = {

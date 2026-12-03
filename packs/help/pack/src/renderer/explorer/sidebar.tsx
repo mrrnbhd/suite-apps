@@ -159,6 +159,7 @@ export function ExplorerSidebar({
           <Search className="size-3.5 shrink-0 text-fd-muted-foreground" />
           <input
             ref={input}
+            aria-label="Search the handbook"
             value={query}
             onChange={(event) => onChangeQuery(event.target.value)}
             placeholder={compact ? "Search…" : "Search files, symbols and tours…"}

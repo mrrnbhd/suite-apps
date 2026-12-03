@@ -1,56 +1,347 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { expect, userEvent, within } from "storybook/test";
+import { useViewport } from "@suite/ui";
+import { useState } from "react";
 
 import "../../../../../packs/help/pack/src/renderer/styles.css";
+import { ExplorerSidebar } from "../../../../../packs/help/pack/src/renderer/explorer/sidebar";
 import { Note } from "../../../../../packs/help/pack/src/renderer/explorer/note";
+import type {
+  FolderNode,
+  ModuleSummary,
+  SearchEntry,
+  View,
+} from "../../../../../packs/help/pack/src/renderer/lib/explorer-types";
 
 /**
- * A real Help surface in the workbench theme matrix.
+ * Help's explorer sidebar and handbook note, mounted from the pack's own components.
  *
- * A handbook note is Markdown rendered by the same component the handbook reads. It exercises
- * the Help aliases (`fd-*`) and the shared tokens without mounting the router or the explorer.
+ * `ExplorerSidebar` owns the view switch, search and tree; `Note` renders the page
+ * body. The tree and search entries are fixture data shaped like the generated
+ * handbook index; that index is gitignored and is not imported here. Help
+ * declares no capabilities and has no document layer, so unlike the other pack
+ * stories this one cannot cross the in-memory pack bridge. The two-pane frame
+ * and the page header are story markup; the sidebar and the note are the pack's
+ * own.
  */
-const note = `## Keep the file
+const DEFAULT_PAGE = "packages/ui/src/AppShell.tsx#AppShell";
 
-Suite stores this plan in a file you choose. It is not uploaded to an account, and the app does
-not need a connection to open it.
+interface Page {
+  readonly title: string;
+  readonly summary: string;
+  readonly body: string;
+}
 
-- **Local first.** The file is the source of truth.
-- **Share on purpose.** A relay only carries sealed frames between devices you invite.
-- **Export any time.** A portable copy stays readable without Suite.
+const APP_SHELL_BODY = `## The shared frame
 
-\`Suite\` keeps the whole workspace in one file.`;
+Every pack draws its screen inside the same shell. The shell owns the frame, the rail
+column and the content region; the pack owns the views that fill it.
+
+- The rail is the shared navigation column.
+- The content region takes the rest of the window.
+- The pack's views read the host's tokens, so a preset reaches them without a copy.`;
+
+const PAGES: Record<string, Page> = {
+  "packages/ui/src/AppShell.tsx#AppShell": {
+    title: "AppShell",
+    summary: "The shared frame every pack draws its screen inside.",
+    body: APP_SHELL_BODY,
+  },
+  "packages/ui/src/AppShell.tsx": {
+    title: "AppShell.tsx",
+    summary: "The file that composes the shared frame.",
+    body: APP_SHELL_BODY,
+  },
+  "packages/ui/src/ListView.tsx": {
+    title: "ListView",
+    summary: "One listbox pattern for views, accounts and tools.",
+    body: `## One listbox
+
+The rail and the drawer are the same component. It is one tab stop; arrows move the
+selection, Home and End jump to the ends, and Enter activates the row.
+
+The pattern exists so a list on a phone and a list on the desktop behave the same way.`,
+  },
+  "packs/help/pack/src/renderer/explorer/explorer.tsx": {
+    title: "explorer.tsx",
+    summary: "The pack route that places the sidebar beside the detail pane.",
+    body: `## The explorer route
+
+The route reads the generated index, then hands the tree and the search entries to
+\`ExplorerSidebar\`. Choosing a node opens its page in the detail pane.
+
+The pack never reads the repository checkout, a docs server or the network. The archive
+carries the index and the compiled pages.`,
+  },
+  "packages/ui/src/Button.tsx": {
+    title: "Button",
+    summary: "The shared pressable primitive, painted from the host's roles.",
+    body: `## A button is a button
+
+The primitive uses a native \`<button>\` and the one focus ring. Its variant chooses the
+paint; it never invents a local palette.
+
+A pack imports it from \`@suite/ui\` so the host's theme reaches every control.`,
+  },
+};
+
+const tree: FolderNode = {
+  type: "folder",
+  name: "suite-apps",
+  path: "",
+  children: [
+    {
+      type: "folder",
+      name: "packages",
+      path: "packages",
+      children: [
+        {
+          type: "folder",
+          name: "ui",
+          path: "packages/ui",
+          children: [
+            {
+              type: "file",
+              name: "AppShell.tsx",
+              id: "packages/ui/src/AppShell.tsx",
+              path: "packages/ui/src/AppShell.tsx",
+              moduleId: "packages/ui",
+              symbols: [
+                {
+                  id: "packages/ui/src/AppShell.tsx#AppShell",
+                  name: "AppShell",
+                  kind: "function",
+                  visibility: "export",
+                },
+              ],
+            },
+            {
+              type: "file",
+              name: "ListView.tsx",
+              id: "packages/ui/src/ListView.tsx",
+              path: "packages/ui/src/ListView.tsx",
+              moduleId: "packages/ui",
+              symbols: [],
+            },
+            {
+              type: "file",
+              name: "Button.tsx",
+              id: "packages/ui/src/Button.tsx",
+              path: "packages/ui/src/Button.tsx",
+              moduleId: "packages/ui",
+              symbols: [],
+            },
+          ],
+        },
+      ],
+    },
+    {
+      type: "folder",
+      name: "packs",
+      path: "packs",
+      children: [
+        {
+          type: "folder",
+          name: "help",
+          path: "packs/help",
+          children: [
+            {
+              type: "file",
+              name: "explorer.tsx",
+              id: "packs/help/pack/src/renderer/explorer/explorer.tsx",
+              path: "packs/help/pack/src/renderer/explorer/explorer.tsx",
+              moduleId: "packs/help",
+              symbols: [],
+            },
+          ],
+        },
+      ],
+    },
+  ],
+};
+
+const search: SearchEntry[] = [
+  {
+    id: DEFAULT_PAGE,
+    label: "AppShell",
+    kind: "function",
+    moduleId: "packages/ui",
+    path: "packages/ui/src/AppShell.tsx",
+  },
+  {
+    id: "packages/ui/src/ListView.tsx",
+    label: "ListView",
+    kind: "file",
+    moduleId: "packages/ui",
+    path: "packages/ui/src/ListView.tsx",
+  },
+  {
+    id: "packs/help/pack/src/renderer/explorer/explorer.tsx",
+    label: "explorer.tsx",
+    kind: "file",
+    moduleId: "packs/help",
+    path: "packs/help/pack/src/renderer/explorer/explorer.tsx",
+  },
+  {
+    id: "packages/ui/src/Button.tsx",
+    label: "Button",
+    kind: "file",
+    moduleId: "packages/ui",
+    path: "packages/ui/src/Button.tsx",
+  },
+];
+
+const modules: ModuleSummary[] = [
+  {
+    id: "packages/ui",
+    title: "UI",
+    kind: "package",
+    virtual: false,
+    parentId: null,
+    slug: "packages-ui",
+    fileCount: 3,
+    symbolCount: 4,
+    testCount: 1,
+    noteCount: 1,
+    summary: "The shared primitives and shells every pack composes.",
+    tourCount: 0,
+    reviewed: true,
+  },
+];
+
+const EXPANDED = new Set(["", "packages", "packages/ui", "packs", "packs/help"]);
+
+function HelpSurface() {
+  const compact = useViewport() === "phone";
+  const [view, setView] = useState<View>("browser");
+  const [query, setQuery] = useState("");
+  const [selectedNode, setSelectedNode] = useState<string | null>(DEFAULT_PAGE);
+  const [selectedModule, setSelectedModule] = useState<string | null>(null);
+  const [tourId, setTourId] = useState<string | null>(null);
+  const [tourIndex, setTourIndex] = useState(-1);
+  const [expanded, setExpanded] = useState(EXPANDED);
+  const [internalOpen, setInternalOpen] = useState<Set<string>>(new Set());
+
+  const searchById = new Map(search.map((entry) => [entry.id, entry]));
+  const moduleById = new Map(modules.map((module) => [module.id, module]));
+  const page = selectedNode === null ? null : (PAGES[selectedNode] ?? null);
+
+  function selectNode(id: string): void {
+    setSelectedNode(id);
+    setQuery("");
+    setView("browser");
+  }
+
+  function toggle(path: string): void {
+    setExpanded((current) => {
+      const next = new Set(current);
+      if (next.has(path)) next.delete(path);
+      else next.add(path);
+      return next;
+    });
+  }
+
+  function toggleInternal(fileId: string): void {
+    setInternalOpen((current) => {
+      const next = new Set(current);
+      if (next.has(fileId)) next.delete(fileId);
+      else next.add(fileId);
+      return next;
+    });
+  }
+
+  return (
+    <div className="mx-auto flex h-[680px] w-full max-w-[980px] overflow-hidden rounded-lg border border-[var(--fd-border)] bg-[var(--fd-background)]">
+      <nav
+        aria-label="Help explorer"
+        className="flex w-[220px] shrink-0 flex-col border-r border-[var(--fd-border)] bg-[var(--fd-background)] sm:w-[300px]"
+      >
+        <ExplorerSidebar
+          view={view}
+          onChangeView={setView}
+          query={query}
+          onChangeQuery={setQuery}
+          search={search}
+          searchById={searchById}
+          moduleById={moduleById}
+          modules={modules}
+          tree={tree}
+          tours={[]}
+          tourNodes={new Set()}
+          selectedNode={selectedNode}
+          selectedModule={selectedModule}
+          tourId={tourId}
+          tourIndex={tourIndex}
+          expanded={expanded}
+          internalOpen={internalOpen}
+          onSelectNode={selectNode}
+          onSelectModule={setSelectedModule}
+          onToggle={toggle}
+          onToggleInternal={toggleInternal}
+          onSelectTour={setTourId}
+          onSelectTourStep={setTourIndex}
+          onSearchSelect={(entry) => selectNode(entry.id)}
+          compact={compact}
+        />
+      </nav>
+      <main
+        aria-label="Handbook page"
+        tabIndex={0}
+        className="min-w-0 flex-1 overflow-y-auto px-5 py-6 sm:px-8"
+      >
+        {page === null ? (
+          <p className="text-[length:var(--text-body,13px)] text-[var(--fd-muted-foreground)]">
+            Choose a page in the explorer.
+          </p>
+        ) : (
+          <>
+            <h1 className="text-[length:var(--text-title,15px)] font-semibold text-[var(--fd-foreground)]">
+              {page.title}
+            </h1>
+            <p className="mt-1 text-[length:var(--text-label,12px)] text-[var(--fd-muted-foreground)]">
+              {page.summary}
+            </p>
+            <article className="mt-5">
+              <Note>{page.body}</Note>
+            </article>
+          </>
+        )}
+      </main>
+    </div>
+  );
+}
 
 const meta = {
-  title: "Packs/Help/Handbook note",
-  component: Note,
+  title: "Packs/Help/Explorer and handbook",
+  component: HelpSurface,
   tags: ["pack:help", "layer:surface", "status:experimental"],
-  args: { children: note },
-  decorators: [
-    (Story) => (
-      <div className="w-[560px]">
-        <Story />
-      </div>
-    ),
-  ],
-} satisfies Meta<typeof Note>;
+  parameters: { layout: "fullscreen" },
+} satisfies Meta<typeof HelpSurface>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const Default: Story = {};
+const play: Story["play"] = async ({ canvasElement }) => {
+  const canvas = within(canvasElement);
+  await expect(
+    canvas.getByRole("heading", { name: "AppShell", level: 1 }),
+  ).toBeInTheDocument();
+  await expect(canvas.getByRole("navigation", { name: "Help explorer" })).toBeInTheDocument();
+  const searchbox = canvas.getByRole("textbox", { name: "Search the handbook" });
+  await userEvent.type(searchbox, "Button");
+  await userEvent.click(canvas.getByRole("option", { name: /Button/u }));
+  await expect(canvas.getByRole("heading", { name: "Button", level: 1 })).toBeInTheDocument();
+};
 
-// Storybook's globals are the matrix: the preview paints the tokens on `:root`, which is what
-// the host does and what a pack's `@theme` aliases resolve against.
-export const SuiteLight: Story = { globals: { theme: "suite", mode: "light" } };
-export const SuiteDark: Story = { globals: { theme: "suite", mode: "dark" } };
-export const CatppuccinLight: Story = { globals: { theme: "catppuccin", mode: "light" } };
-export const CatppuccinDark: Story = { globals: { theme: "catppuccin", mode: "dark" } };
-export const SolarizedLight: Story = { globals: { theme: "solarized", mode: "light" } };
-export const SolarizedDark: Story = { globals: { theme: "solarized", mode: "dark" } };
-export const WarmLight: Story = { globals: { theme: "warm", mode: "light" } };
-export const WarmDark: Story = { globals: { theme: "warm", mode: "dark" } };
-
-// Density is the second axis: the surface reads the same tokens, with more or less room.
-export const Compact: Story = { globals: { density: "compact" } };
-export const Cozy: Story = { globals: { density: "cozy" } };
-export const Comfortable: Story = { globals: { density: "comfortable" } };
+export const Phone: Story = {
+  globals: { viewport: { value: "phone" } },
+  play,
+};
+export const Tablet: Story = {
+  globals: { viewport: { value: "tablet" } },
+  play,
+};
+export const Desktop: Story = {
+  globals: { viewport: { value: "desktop" } },
+  play,
+};

@@ -43,14 +43,23 @@ will run.
 
 ## Shared packages
 
-Before any row, the gate builds the workspace libraries and then runs every `packages/*` project that
-declares a `test` script, two at a time. `@suite/ui` is the one exception: its own `ui` row runs the
-suite. A shared suite that fails names its package and stops the script checks and the app rows, so
-`main`'s prelude proves the shared code without waiting for a host import.
+Before any row, the gate checks the tracked `dist` output, builds the workspace libraries, and then
+runs every `packages/*` project that declares a `test` script, two at a time. `@suite/ui` is the one
+exception: its own `ui` row runs the suite. A shared suite that fails names its package and stops the
+script checks and the app rows, so `main`'s prelude proves the shared code without waiting for a host
+import.
 
-The gate also checks the tracked `dist` output before that build. Five packages commit their built
-output; the check fails when a tracked module imports a local file the commit does not carry. The
-build would recreate that file and hide the failure, which is why the check runs first.
+The tracked `dist` check runs first: five packages commit their built output, and the check fails
+when a tracked module imports a local file the commit does not carry. The build would recreate that
+file and hide the failure.
+
+`@suite/theme` is one of the shared suites. Its test is the palette contrast check: every preset, in
+both modes, holds body text to 4.5:1, focus, `border-strong`, chart marks and the section `hue-*`
+marks to 3:1, and the decorative `hairline` to its documented 1.1:1 exception. A failure names the
+package and the preset, for example `suite/dark: ink-faint on canvas is 4.31`. The prelude runs it on
+every gate invocation: a full gate, each `--only` row, the merge queue, the nightly and a trunk push.
+CI runs `--only` once per affected matrix row, so an affected pull request can run the palette suite
+several times; each invocation still runs it exactly once.
 
 ## Prove the commit, not the working tree
 

@@ -16,5 +16,6 @@
 }
 
 .app-bar .command-bar__key {
+  color: var(--ink);
   opacity: 1;
 }
