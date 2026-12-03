@@ -141,6 +141,14 @@ export function firstRunTheme(state: ShellState): FirstRunTheme {
   };
 }
 
+/** The exact first-run row the review drew for an id; the install names its version. */
+export function reviewedFirstRunPack(
+  packs: readonly FirstRunPack[],
+  id: string,
+): FirstRunPack | undefined {
+  return packs.find((pack) => pack.id === id);
+}
+
 /** The wizard's view of the catalogue fetch, before and after a Retry. */
 export type DeskCatalogueState = "unknown" | "loading" | "ready" | "failed";
 
@@ -963,6 +971,8 @@ export function ChromeApp({ api }: ChromeAppProps) {
   const pack = toHostPack(packMenuZones(state.packMenu, hostBarActions.packMenuAction));
   const noticeState: ShellState = localNotice === null ? state : { ...state, notice: localNotice };
 
+  const wizardPacks = firstRunPacks(state);
+
   const catalogueState = deskCatalogueState({
     source: state.catalogueSource,
     received: stateReceived,
@@ -996,11 +1006,21 @@ export function ChromeApp({ api }: ChromeAppProps) {
       <div id="first-run" hidden={state.firstRun !== true}>
         {state.firstRun ? (
           <FirstRun
-            packs={firstRunPacks(state)}
+            packs={wizardPacks}
             theme={firstRunTheme(state)}
             onThemeChange={(theme) => run(api.setTheme(theme))}
             onInstall={async (id) => {
-              const result = await api.installFirstRunPack(id);
+              const reviewed = reviewedFirstRunPack(wizardPacks, id);
+              if (reviewed?.version === undefined) {
+                return {
+                  id,
+                  ok: false,
+                  detail: "This app is not in the catalogue this device verified.",
+                };
+              }
+              // The install names the exact version the review drew, so a second
+              // catalogue row for the same id cannot install a different archive.
+              const result = await api.installFirstRunPack(id, reviewed.version);
               return {
                 id,
                 ok: result?.ok === true,

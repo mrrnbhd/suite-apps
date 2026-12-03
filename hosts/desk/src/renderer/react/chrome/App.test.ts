@@ -7,6 +7,7 @@ import {
   firstRunPacks,
   firstRunTheme,
   requestCatalogueRefresh,
+  reviewedFirstRunPack,
 } from "./App.js";
 
 const entry = (overrides: Partial<CatalogueEntry> = {}): CatalogueEntry => ({
@@ -87,6 +88,29 @@ describe("the first-run wizard's catalogue", () => {
       ["planner", "0.10.0"],
       ["canvas", "1.0.0"],
     ]);
+  });
+
+  it("installs the exact reviewed row when two versions and keys exist", () => {
+    const packs = firstRunPacks(
+      state({
+        catalogue: [
+          entry({
+            id: "planner",
+            version: "0.4.1",
+            publisher: { id: "suite", fingerprint: "key-b" },
+          }),
+          entry({
+            id: "planner",
+            version: "0.5.2",
+            publisher: { id: "suite", fingerprint: "key-a" },
+          }),
+        ],
+      }),
+    );
+
+    expect(packs).toHaveLength(1);
+    expect(packs[0]).toMatchObject({ version: "0.5.2", publisherFingerprint: "key-a" });
+    expect(reviewedFirstRunPack(packs, "planner")).toBe(packs[0]);
   });
 
   it("skips an untrusted entry and one with no publisher", () => {

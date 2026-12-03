@@ -49,7 +49,7 @@ export interface ChromeApi {
   openExternal(url: string): Promise<unknown>;
   installPack(): Promise<unknown>;
   installCataloguePack(id: string, version: string): Promise<unknown>;
-  installFirstRunPack(id: string): Promise<FirstRunInstallResult>;
+  installFirstRunPack(id: string, version: string): Promise<FirstRunInstallResult>;
   completeFirstRun(): Promise<unknown>;
   /** Re-read the catalogue index and answer the rows and source sentence it found. */
   refreshCatalogue(): Promise<CatalogueRefreshView | undefined>;
