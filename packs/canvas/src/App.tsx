@@ -54,7 +54,13 @@ export default function App() {
 
   const session = getSession();
   const workspaceId = session.workspaceId;
-  if (!workspaceId) return null;
+  /*
+    A pack host with no document gets a fresh workspace from the boot
+    (`configureDesktopSession`), so this is only the frame before that lands or
+    a host with no bridge at all. A blank page is the one surface that tells a
+    person nothing; the boot skeleton is the app's existing "opening" state.
+  */
+  if (!workspaceId) return <BootSkeleton />;
 
   return (
     <ReactFlowProvider>

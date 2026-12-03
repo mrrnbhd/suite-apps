@@ -12,6 +12,13 @@ No changes yet.
 
 ### Fixed
 
+- **A fresh Go install opens on a workspace instead of a blank frame.** A pack host mounts Canvas
+  with no file picker and no shell window to hand a file to, so its document list is empty on the
+  first open. The desktop boot used to configure no workspace for that case, and the app rendered
+  `null`; it now keeps a direct URL's workspace id or makes one, and the local persistence writes
+  the first document through the host. Desk already routes an ordinary pack open to a recent,
+  first or new document, so its open path is unchanged.
+
 - **Canvas no longer refuses Suite Go's frame.** The entry's Content-Security-Policy named
   `frame-ancestors 'none'`, which refuses every ancestor. Go mounts a pack in a same-origin
   iframe, so the directive now allows `'self'`, the one ancestor the pack is meant to have. Desk

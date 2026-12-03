@@ -1,3 +1,5 @@
+import { DEFAULT_WORKSPACE_NAME } from "@suite/graph";
+import { LoroDoc } from "loro-crdt";
 import type { BridgeDocumentInfo, DesktopBridge } from "../host/bridge";
 import { configureSession, getSession, standaloneSession } from "./session";
 
@@ -36,23 +38,59 @@ export function takeDesktopBoot(): DesktopBoot | null {
 /**
  * Ask the shell what is open and configure the session for it.
  *
- * Returns `"home"` when the shell has no document, which is the state the home
- * surface renders. The session still gets configured: an unconfigured session
- * would leave the store keyed to whatever the previous page had.
+ * Returns `"document"` when the shell opened one, and `"new"` when the host has
+ * nothing to open. A pack host mounts the pack with no file picker and no shell
+ * window to hand a file to, so a fresh install lists no documents; the honest
+ * reading of that is a new workspace, not no workspace. The pack asks the host
+ * for the first document here, before the renderer's store loads: the store
+ * reads its room id once at import time, and a session configured afterwards
+ * would leave it persisting nowhere. Desk already routes an ordinary pack open
+ * to a recent, first or new document before it mounts the pack, so this branch
+ * does not change a document Desk opened.
  */
-export async function configureDesktopSession(bridge: DesktopBridge): Promise<"document" | "home"> {
+export async function configureDesktopSession(
+  bridge: DesktopBridge,
+): Promise<"document" | "new"> {
   const opened = await bridge.loadDocument();
   boot = opened === null ? null : { info: opened.info, snapshot: opened.snapshot };
 
-  const base = standaloneSession(getSession());
+  const current = getSession();
+  if (opened === null) {
+    // A direct URL can name a workspace before its document exists; keep that id
+    // and create it, exactly as a browser tab does.
+    const workspaceId = current.workspaceId ?? freshWorkspaceId();
+    await bridge.createDocument({
+      workspaceId,
+      title: DEFAULT_WORKSPACE_NAME,
+      snapshot: new LoroDoc().export({ mode: "snapshot" }),
+      manifest: { boards: 0, cards: 0, types: 0, tags: 0 },
+    });
+    configureSession({
+      ...standaloneSession(current),
+      workspaceId,
+      roomId: workspaceId,
+      // A desktop build is the local profile: no share, no account, no socket.
+      share: null,
+      credential: "none",
+    });
+    return "new";
+  }
+
   configureSession({
-    ...base,
-    workspaceId: opened?.info.workspaceId ?? null,
-    roomId: opened?.info.workspaceId ?? null,
+    ...standaloneSession(current),
+    workspaceId: opened.info.workspaceId,
+    roomId: opened.info.workspaceId,
     // A desktop build is the local profile: no share, no account, no socket.
     share: null,
     credential: "none",
   });
+  return "document";
+}
 
-  return opened === null ? "home" : "document";
+/** The same fallback the pack bridge uses for a host without `crypto.randomUUID`. */
+function freshWorkspaceId(): string {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID();
+  }
+  return `canvas-${Date.now().toString(36)}`;
 }
