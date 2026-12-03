@@ -29,15 +29,17 @@ removes as obsolete. Levels: 31 A, 24 AA, 31 AAA.
 
 | App | Automated check | Not gated |
 | --- | --- | --- |
-| Canvas | Shared workbench axe over `Packs/Canvas/Boards` at phone, tablet and desktop; `@suite/theme` contrast in the prelude | Running-window contrast, focus order and screen-reader output; a portal card's fold control is outside axe while it is folded away (see gaps) |
+| Canvas | Shared workbench axe over `Packs/Canvas/Portal card` at phone, tablet and desktop; `@suite/theme` contrast in the prelude | Running-window contrast, focus order and screen-reader output; the fold control is not rendered while the card is read-only ([#579](https://github.com/mrrnbhd/suite-apps/issues/579)) |
 | Planner | Shared workbench axe over `Packs/Planner/Day` at phone, tablet and desktop; `@suite/theme` contrast in the prelude | No manual pass recorded; live-region verification |
 | Budget | Shared workbench axe over `Packs/Budget/Plan` at phone, tablet and desktop; `@suite/theme` contrast in the prelude | No manual pass recorded; screen-reader and reflow judgment |
-| Help | Shared workbench axe over `Packs/Help/Explorer and handbook` at phone, tablet and desktop; `@suite/theme` contrast in the prelude | No manual pass recorded; release-archive install |
+| Help | Shared workbench axe over `Packs/Help/Explorer and handbook` and the `Packs/Help/Handbook note` matrix at phone, tablet and desktop; `@suite/theme` contrast in the prelude | The explorer page header is story markup, not pack chrome; no manual pass recorded; release-archive install |
 | Sync | — | No desktop app UI. The relay serves a loopback console page: no axe, no manual pass, and it reloads every five seconds |
 
-The shared workbench stories open a real document through each pack's own layer and the in-memory
-pack bridge, then render the pack's screen. They run in `packages/ui/.storybook/workbench/packs/` as
-part of `mise exec -- pnpm --filter @suite/ui test:stories`, where every story is an axe test. The
+The shared workbench stories open a real document through Planner's, Budget's and Canvas's own
+layers and the in-memory pack bridge, then render each pack's screen. Help declares no document
+capability, so its story mounts the pack's own `ExplorerSidebar` and `Note` without the bridge; the
+page header is story markup. The stories run in `packages/ui/.storybook/workbench/packs/` as part of
+`mise exec -- pnpm --filter @suite/ui test:stories`, where every story is an axe test. The
 `@suite/theme` contrast suite is one suite-level check, not one per app: it lives in
 `packages/theme/src/presets.test.ts` and runs from the gate prelude with
 `mise exec -- pnpm --filter @suite/theme test`. A **Gated** row is a check that fails the build; it
@@ -63,7 +65,7 @@ unticked checklist is [the four pack windows (#358)](manual-testing.md#the-four-
 | 1.2.7  | AAA   | Extended Audio Description             | N/A    | No prerecorded media.                                                                                          |
 | 1.2.8  | AAA   | Media Alternative (Prerecorded)        | N/A    | No prerecorded media.                                                                                          |
 | 1.2.9  | AAA   | Audio-only (Live)                      | N/A    | No live media.                                                                                                 |
-| 1.3.1  | A     | Info and Relationships                 | Partial | The shared workbench's axe run checks landmarks, list structure and heading order on Canvas, Planner, Budget and Help pack surfaces; Desk's and Go's host chrome need the manual pass. |
+| 1.3.1  | A     | Info and Relationships                 | Partial | The shared workbench's axe run checks landmarks, list structure and heading order on Canvas, Planner and Budget surfaces and Help's explorer sidebar and note; Desk's and Go's host chrome need the manual pass. |
 | 1.3.2  | A     | Meaningful Sequence                    | Manual | Keyboard sweep, step 1: focus order matches visual order.                                                      |
 | 1.3.3  | A     | Sensory Characteristics                | Manual | Wording never relies on "the button on the right".                                                             |
 | 1.3.4  | AA    | Orientation                            | N/A    | Desktop windows are resizable in both orientations by the OS.                                                  |
@@ -100,12 +102,12 @@ unticked checklist is [the four pack windows (#358)](manual-testing.md#the-four-
 | 2.3.1  | A     | Three Flashes                 | Gated   | No flashing content exists; nothing animates above 3 times per second.                                                                                                                                                                                                                                     |
 | 2.3.2  | AAA   | Three Flashes (Enhanced)      | N/A     | As 2.3.1.                                                                                                                                                                                                                                                                                                  |
 | 2.3.3  | AAA   | Animation from Interactions   | Manual  | Sweep step 4, reduce-motion.                                                                                                                                                                                                                                                                               |
-| 2.4.1  | A     | Bypass Blocks                 | Partial | The shared workbench's axe run checks landmarks on Canvas, Planner, Budget and Help pack surfaces; Planner's `<main>` landmark also has component tests. Desk's and Go's host chrome need the manual pass. |
+| 2.4.1  | A     | Bypass Blocks                 | Partial | The shared workbench's axe run checks landmarks on Canvas, Planner and Budget surfaces and Help's explorer sidebar and note; Planner's `<main>` landmark also has component tests. Desk's and Go's host chrome need the manual pass. |
 | 2.4.2  | A     | Page Titled                   | Gated   | Each window sets a document title naming the app.                                                                                                                                                                                                                                                          |
 | 2.4.3  | A     | Focus Order                   | Manual  | Sweep step 1.                                                                                                                                                                                                                                                                                              |
 | 2.4.4  | A     | Link Purpose (In Context)     | Manual  | Links name their destination in text.                                                                                                                                                                                                                                                                      |
 | 2.4.5  | AA    | Multiple Ways                 | N/A     | A single-document desktop app has one way in by design.                                                                                                                                                                                                                                                    |
-| 2.4.6  | AA    | Headings and Labels           | Partial | The shared workbench's axe run checks heading order and label presence on Canvas, Planner, Budget and Help pack surfaces; Desk's and Go's host chrome need the manual pass. |
+| 2.4.6  | AA    | Headings and Labels           | Partial | The shared workbench's axe run checks heading order and label presence on Canvas, Planner and Budget surfaces and Help's explorer sidebar and note; Desk's and Go's host chrome need the manual pass. |
 | 2.4.7  | AA    | Focus Visible                 | Gated   | One `FOCUS_RING` constant on every pressable primitive, held to 3:1.                                                                                                                                                                                                                                       |
 | 2.4.8  | AAA   | Location                      | Manual  | The window title and rail name the current document.                                                                                                                                                                                                                                                       |
 | 2.4.9  | AAA   | Link Purpose (Link Only)      | Manual  | As 2.4.4.                                                                                                                                                                                                                                                                                                  |
@@ -139,7 +141,7 @@ unticked checklist is [the four pack windows (#358)](manual-testing.md#the-four-
 | 3.2.5 | AAA   | Change on Request                         | Manual | Navigation follows an explicit action.                                                             |
 | 3.2.6 | A     | Consistent Help                           | Manual | **New in 2.2.** The privacy line and repository link hold the same position on every start screen. |
 | 3.3.1 | A     | Error Identification                      | Gated  | Errors render with `role="alert"`.                                                                 |
-| 3.3.2 | A     | Labels or Instructions                    | Partial | Every field has a `Field` label; the shared workbench's axe run checks the pack surfaces, and the rest needs the manual pass. |
+| 3.3.2 | A     | Labels or Instructions                    | Partial | Every field has a `Field` label; the shared workbench's axe run checks the pack surfaces and Help's explorer search, and the rest needs the manual pass. |
 | 3.3.3 | AA    | Error Suggestion                          | Manual | Messages say what to do, not only what failed.                                                     |
 | 3.3.4 | AA    | Error Prevention (Legal, Financial, Data) | Manual | Destructive actions require typing the name to confirm.                                            |
 | 3.3.5 | AAA   | Help                                      | Manual | Contextual help lives in the docs, not in the app.                                                 |
@@ -153,7 +155,7 @@ unticked checklist is [the four pack windows (#358)](manual-testing.md#the-four-
 | SC    | Level | Criterion         | Status | How                                                                                                                                                                                                                                                                                                                                                      |
 | ----- | ----- | ----------------- | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 4.1.1 | —     | Parsing           | N/A    | **Obsolete in WCAG 2.2.** Removed; nothing to meet.                                                                                                                                                                                                                                                                                                      |
-| 4.1.2 | A     | Name, Role, Value | Partial | Shared primitives use native elements, and the workbench's axe run covers the four pack surfaces. Canvas's portal card nests a fold button inside the card's button role when the fold is shown; the story renders the card without the fold until the card is restructured. |
+| 4.1.2 | A     | Name, Role, Value | Partial | Shared primitives use native elements, and the workbench's axe run covers the pack surfaces it mounts. Canvas's portal card nests a fold button inside the card's button role when the fold is shown; the story renders the read-only card without the fold until the card is restructured ([#579](https://github.com/mrrnbhd/suite-apps/issues/579)). |
 | 4.1.3 | AA    | Status Messages   | Manual | Canvas announces through a persistent `LiveRegion` (`role="status"` / `role="alert"`, `aria-atomic`). Planner's pack keeps a persistent status region for week moves and `Toast` for other confirmations; Budget's pack uses `Toast` per notice. Verify with Orca, and make it persistent if it is missed. |
 
 ## The gaps, in one place
@@ -166,7 +168,7 @@ statement.
 | 2.1.4  | Canvas single-key shortcuts are not remappable.                |
 | 2.4.12 | AAA. Sticky regions may overlap focused content in edge cases. |
 | 2.5.5  | AAA. Targets are 24px, not 44px.                               |
-| 4.1.2  | A Canvas portal card with its fold control nests a button inside the card's button role; axe reports `nested-interactive` when the fold is shown. The workbench story omits the fold until the card is restructured, and the pack surface is not claimed clean with it. |
+| 4.1.2  | A Canvas portal card with its fold control nests a button inside the card's button role; axe reports `nested-interactive` when the fold is shown. The workbench story omits the fold until the card is restructured ([#579](https://github.com/mrrnbhd/suite-apps/issues/579)), and the pack surface is not claimed clean with it. |
 
 Order of work: **2.1.4 first** (A, and the only gap that is unambiguously real), then the portal
 card's nested control, then the two AAA rows.

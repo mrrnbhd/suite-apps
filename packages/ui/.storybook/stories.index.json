@@ -2851,8 +2851,8 @@
       ]
     },
     {
-      "id": "packs-canvas-boards--desk-desktop",
-      "title": "Packs/Canvas/Boards",
+      "id": "packs-canvas-portal-card--desk-desktop",
+      "title": "Packs/Canvas/Portal card",
       "root": "Packs",
       "name": "Desk Desktop",
       "importPath": ".storybook/workbench/packs/CanvasParity.stories.tsx",
@@ -2865,8 +2865,8 @@
       ]
     },
     {
-      "id": "packs-canvas-boards--desk-phone",
-      "title": "Packs/Canvas/Boards",
+      "id": "packs-canvas-portal-card--desk-phone",
+      "title": "Packs/Canvas/Portal card",
       "root": "Packs",
       "name": "Desk Phone",
       "importPath": ".storybook/workbench/packs/CanvasParity.stories.tsx",
@@ -2879,8 +2879,8 @@
       ]
     },
     {
-      "id": "packs-canvas-boards--desk-tablet",
-      "title": "Packs/Canvas/Boards",
+      "id": "packs-canvas-portal-card--desk-tablet",
+      "title": "Packs/Canvas/Portal card",
       "root": "Packs",
       "name": "Desk Tablet",
       "importPath": ".storybook/workbench/packs/CanvasParity.stories.tsx",
@@ -2893,8 +2893,8 @@
       ]
     },
     {
-      "id": "packs-canvas-boards--go-desktop",
-      "title": "Packs/Canvas/Boards",
+      "id": "packs-canvas-portal-card--go-desktop",
+      "title": "Packs/Canvas/Portal card",
       "root": "Packs",
       "name": "Go Desktop",
       "importPath": ".storybook/workbench/packs/CanvasParity.stories.tsx",
@@ -2907,8 +2907,8 @@
       ]
     },
     {
-      "id": "packs-canvas-boards--go-phone",
-      "title": "Packs/Canvas/Boards",
+      "id": "packs-canvas-portal-card--go-phone",
+      "title": "Packs/Canvas/Portal card",
       "root": "Packs",
       "name": "Go Phone",
       "importPath": ".storybook/workbench/packs/CanvasParity.stories.tsx",
@@ -2921,8 +2921,8 @@
       ]
     },
     {
-      "id": "packs-canvas-boards--go-tablet",
-      "title": "Packs/Canvas/Boards",
+      "id": "packs-canvas-portal-card--go-tablet",
+      "title": "Packs/Canvas/Portal card",
       "root": "Packs",
       "name": "Go Tablet",
       "importPath": ".storybook/workbench/packs/CanvasParity.stories.tsx",
@@ -2974,6 +2974,162 @@
         "layer:surface",
         "status:experimental",
         "play-fn"
+      ]
+    },
+    {
+      "id": "packs-help-handbook-note--catppuccin-dark",
+      "title": "Packs/Help/Handbook note",
+      "root": "Packs",
+      "name": "Catppuccin Dark",
+      "importPath": ".storybook/workbench/packs/HelpNote.stories.tsx",
+      "module": "packages/ui/.storybook/workbench/packs/HelpNote.stories.tsx",
+      "tags": [
+        "pack:help",
+        "layer:surface",
+        "status:experimental"
+      ]
+    },
+    {
+      "id": "packs-help-handbook-note--catppuccin-light",
+      "title": "Packs/Help/Handbook note",
+      "root": "Packs",
+      "name": "Catppuccin Light",
+      "importPath": ".storybook/workbench/packs/HelpNote.stories.tsx",
+      "module": "packages/ui/.storybook/workbench/packs/HelpNote.stories.tsx",
+      "tags": [
+        "pack:help",
+        "layer:surface",
+        "status:experimental"
+      ]
+    },
+    {
+      "id": "packs-help-handbook-note--comfortable",
+      "title": "Packs/Help/Handbook note",
+      "root": "Packs",
+      "name": "Comfortable",
+      "importPath": ".storybook/workbench/packs/HelpNote.stories.tsx",
+      "module": "packages/ui/.storybook/workbench/packs/HelpNote.stories.tsx",
+      "tags": [
+        "pack:help",
+        "layer:surface",
+        "status:experimental"
+      ]
+    },
+    {
+      "id": "packs-help-handbook-note--compact",
+      "title": "Packs/Help/Handbook note",
+      "root": "Packs",
+      "name": "Compact",
+      "importPath": ".storybook/workbench/packs/HelpNote.stories.tsx",
+      "module": "packages/ui/.storybook/workbench/packs/HelpNote.stories.tsx",
+      "tags": [
+        "pack:help",
+        "layer:surface",
+        "status:experimental"
+      ]
+    },
+    {
+      "id": "packs-help-handbook-note--cozy",
+      "title": "Packs/Help/Handbook note",
+      "root": "Packs",
+      "name": "Cozy",
+      "importPath": ".storybook/workbench/packs/HelpNote.stories.tsx",
+      "module": "packages/ui/.storybook/workbench/packs/HelpNote.stories.tsx",
+      "tags": [
+        "pack:help",
+        "layer:surface",
+        "status:experimental"
+      ]
+    },
+    {
+      "id": "packs-help-handbook-note--default",
+      "title": "Packs/Help/Handbook note",
+      "root": "Packs",
+      "name": "Default",
+      "importPath": ".storybook/workbench/packs/HelpNote.stories.tsx",
+      "module": "packages/ui/.storybook/workbench/packs/HelpNote.stories.tsx",
+      "tags": [
+        "pack:help",
+        "layer:surface",
+        "status:experimental"
+      ]
+    },
+    {
+      "id": "packs-help-handbook-note--solarized-dark",
+      "title": "Packs/Help/Handbook note",
+      "root": "Packs",
+      "name": "Solarized Dark",
+      "importPath": ".storybook/workbench/packs/HelpNote.stories.tsx",
+      "module": "packages/ui/.storybook/workbench/packs/HelpNote.stories.tsx",
+      "tags": [
+        "pack:help",
+        "layer:surface",
+        "status:experimental"
+      ]
+    },
+    {
+      "id": "packs-help-handbook-note--solarized-light",
+      "title": "Packs/Help/Handbook note",
+      "root": "Packs",
+      "name": "Solarized Light",
+      "importPath": ".storybook/workbench/packs/HelpNote.stories.tsx",
+      "module": "packages/ui/.storybook/workbench/packs/HelpNote.stories.tsx",
+      "tags": [
+        "pack:help",
+        "layer:surface",
+        "status:experimental"
+      ]
+    },
+    {
+      "id": "packs-help-handbook-note--suite-dark",
+      "title": "Packs/Help/Handbook note",
+      "root": "Packs",
+      "name": "Suite Dark",
+      "importPath": ".storybook/workbench/packs/HelpNote.stories.tsx",
+      "module": "packages/ui/.storybook/workbench/packs/HelpNote.stories.tsx",
+      "tags": [
+        "pack:help",
+        "layer:surface",
+        "status:experimental"
+      ]
+    },
+    {
+      "id": "packs-help-handbook-note--suite-light",
+      "title": "Packs/Help/Handbook note",
+      "root": "Packs",
+      "name": "Suite Light",
+      "importPath": ".storybook/workbench/packs/HelpNote.stories.tsx",
+      "module": "packages/ui/.storybook/workbench/packs/HelpNote.stories.tsx",
+      "tags": [
+        "pack:help",
+        "layer:surface",
+        "status:experimental"
+      ]
+    },
+    {
+      "id": "packs-help-handbook-note--warm-dark",
+      "title": "Packs/Help/Handbook note",
+      "root": "Packs",
+      "name": "Warm Dark",
+      "importPath": ".storybook/workbench/packs/HelpNote.stories.tsx",
+      "module": "packages/ui/.storybook/workbench/packs/HelpNote.stories.tsx",
+      "tags": [
+        "pack:help",
+        "layer:surface",
+        "status:experimental"
+      ]
+    },
+    {
+      "id": "packs-help-handbook-note--warm-light",
+      "title": "Packs/Help/Handbook note",
+      "root": "Packs",
+      "name": "Warm Light",
+      "importPath": ".storybook/workbench/packs/HelpNote.stories.tsx",
+      "module": "packages/ui/.storybook/workbench/packs/HelpNote.stories.tsx",
+      "tags": [
+        "pack:help",
+        "layer:surface",
+        "status:experimental"
       ]
     },
     {

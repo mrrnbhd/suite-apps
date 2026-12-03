@@ -17,9 +17,10 @@ import { PackDocument } from "./packDocument.js";
  * The document is built by Budget's own document layer with the starter template
  * and a starting balance, stored as a Budget snapshot, then read back through
  * the mock's documents service. The plan view renders that replica: the month
- * header, every envelope row and the assignment inputs a person edits. The
- * numbers come from `monthState`, the same function the plan view uses, so the
- * fixture is a document rather than a shape of props written for the story.
+ * header and every envelope row. The numbers come from `monthState`, the same
+ * function the plan view uses, so the fixture is a document rather than a shape
+ * of props written for the story. This is a render and axe surface: it does not
+ * exercise an assignment input or a dialog.
  */
 const DOCUMENT_ID = "household";
 const MONTH = "2026-11";
@@ -76,7 +77,7 @@ function BudgetPlan({ document }: { document: BudgetDocument }) {
 
   return (
     <WorkspaceContext.Provider value={replica}>
-      <div className="mx-auto h-[680px] w-full max-w-[960px] overflow-y-auto rounded-lg border border-[var(--line)] bg-[var(--canvas)]">
+      <div className="mx-auto h-[680px] w-full max-w-[960px] overflow-y-auto rounded-lg border border-[var(--hairline)] bg-[var(--canvas)]">
         <PlanView />
       </div>
     </WorkspaceContext.Provider>

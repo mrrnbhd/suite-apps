@@ -17,8 +17,9 @@ import { PackDocument } from "./packDocument.js";
  * Three tasks are written by Planner's own document layer and stored as a
  * snapshot; the story reads them back through the mock's documents service and
  * renders the pack's own `DayView` over a replica of that document. The header,
- * capacity meter, task rows and their menus are the same screen a person uses,
- * so the axe run covers the surface rather than a hand-built shape of props.
+ * capacity meter and task rows are the same screen a person uses, so the axe run
+ * covers the surface rather than a hand-built shape of props. This is a render
+ * and axe surface: it does not exercise a row menu or a checkbox.
  */
 const DOCUMENT_ID = "week-48";
 const DAY = "2026-11-26";
@@ -72,7 +73,7 @@ function PlannerDay({ document }: { document: WorkspaceDocument }) {
 
   return (
     <WorkspaceContext.Provider value={replica}>
-      <div className="mx-auto h-[680px] w-full max-w-[620px] overflow-hidden rounded-lg border border-[var(--line)] bg-[var(--canvas)]">
+      <div className="mx-auto h-[680px] w-full max-w-[620px] overflow-hidden rounded-lg border border-[var(--hairline)] bg-[var(--canvas)]">
         <DayView />
       </div>
     </WorkspaceContext.Provider>

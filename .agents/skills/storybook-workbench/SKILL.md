@@ -44,7 +44,7 @@ Four roots, and the root is the first title segment:
 | `Components/<Name>` | `layer:primitive` | shared primitives from `@suite/ui` |
 | `Workbench/Foundations/…`, `Workbench/Library`, `Workbench/Patterns/…`, `Workbench/Theme matrix` | `layer:workbench` or `layer:pattern` | foundations, the generated catalog and task patterns |
 | `Chrome/<Name>` | `layer:host` | host chrome from `@suite/ui/chrome`, imported only by Desk and Go |
-| `Packs/<pack>/<Group>/<Name>` | `layer:surface` | pack components; the `pack:<pack>` tag matches the pack title segment |
+| `Packs/<pack>/<Name>` | `layer:surface` | pack components; the `pack:<pack>` tag matches the pack title segment |
 
 Sidebar order is explicit `storySort`, not alphabetical: **Components → Workbench → Chrome →
 Packs**. Keep the generated catalog and theme matrix under `Workbench/`; they are not Chrome.

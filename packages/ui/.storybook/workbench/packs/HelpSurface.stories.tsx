@@ -1,25 +1,41 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, within } from "storybook/test";
-import { ListView, useViewport } from "@suite/ui";
+import { expect, userEvent, within } from "storybook/test";
+import { useViewport } from "@suite/ui";
 import { useState } from "react";
 
 import "../../../../../packs/help/pack/src/renderer/styles.css";
+import { ExplorerSidebar } from "../../../../../packs/help/pack/src/renderer/explorer/sidebar";
 import { Note } from "../../../../../packs/help/pack/src/renderer/explorer/note";
-import { BrowserTree } from "../../../../../packs/help/pack/src/renderer/explorer/tree";
 import type {
   FolderNode,
+  ModuleSummary,
   SearchEntry,
+  View,
 } from "../../../../../packs/help/pack/src/renderer/lib/explorer-types";
 
 /**
- * Help's explorer and handbook page, drawn by the pack's own components.
+ * Help's explorer sidebar and handbook note, mounted from the pack's own components.
  *
- * The tree is rendered by Help's `BrowserTree` and the page by its `Note`, the
- * same pair the pack mounts. The data is a small slice of this repository's
- * handbook index, and the search field filters that slice, so the surface is
- * interactive rather than a screenshot of props.
+ * `ExplorerSidebar` owns the view switch, search and tree; `Note` renders the page
+ * body. The tree and search entries are a slice of the generated handbook index.
+ * Help declares no capabilities and has no document layer, so unlike the other
+ * pack stories this one cannot cross the in-memory pack bridge. The two-pane
+ * frame and the page header are story markup; the sidebar and the note are the
+ * pack's own.
  */
-const PAGE = `## Keep the file
+const DEFAULT_PAGE = "packages/ui/src/AppShell.tsx#AppShell";
+
+interface Page {
+  readonly title: string;
+  readonly summary: string;
+  readonly body: string;
+}
+
+const PAGES: Record<string, Page> = {
+  "packages/ui/src/AppShell.tsx#AppShell": {
+    title: "AppShell",
+    summary: "The shared frame every pack draws its screen inside.",
+    body: `## Keep the file
 
 Suite stores this plan in a file you choose. It is not uploaded to an account, and the app does
 not need a connection to open it.
@@ -28,7 +44,40 @@ not need a connection to open it.
 - **Share on purpose.** A relay only carries sealed frames between devices you invite.
 - **Export any time.** A portable copy stays readable without Suite.
 
-\`Suite\` keeps the whole workspace in one file.`;
+\`Suite\` keeps the whole workspace in one file.`,
+  },
+  "packages/ui/src/ListView.tsx": {
+    title: "ListView",
+    summary: "One listbox pattern for views, accounts and tools.",
+    body: `## One listbox
+
+The rail and the drawer are the same component. It is one tab stop; arrows move the
+selection, Home and End jump to the ends, and Enter activates the row.
+
+The pattern exists so a list on a phone and a list on the desktop behave the same way.`,
+  },
+  "packs/help/pack/src/renderer/explorer/explorer.tsx": {
+    title: "explorer.tsx",
+    summary: "The pack route that places the sidebar beside the detail pane.",
+    body: `## The explorer route
+
+The route reads the generated index, then hands the tree and the search entries to
+\`ExplorerSidebar\`. Choosing a node opens its page in the detail pane.
+
+The pack never reads the repository checkout, a docs server or the network. The archive
+carries the index and the compiled pages.`,
+  },
+  "packages/ui/src/Button.tsx": {
+    title: "Button",
+    summary: "The shared pressable primitive, painted from the host's roles.",
+    body: `## A button is a button
+
+The primitive uses a native \`<button>\` and the one focus ring. Its variant chooses the
+paint; it never invents a local palette.
+
+A pack imports it from \`@suite/ui\` so the host's theme reaches every control.`,
+  },
+};
 
 const tree: FolderNode = {
   type: "folder",
@@ -68,6 +117,14 @@ const tree: FolderNode = {
               moduleId: "packages/ui",
               symbols: [],
             },
+            {
+              type: "file",
+              name: "Button.tsx",
+              id: "packages/ui/src/Button.tsx",
+              path: "packages/ui/src/Button.tsx",
+              moduleId: "packages/ui",
+              symbols: [],
+            },
           ],
         },
       ],
@@ -99,7 +156,7 @@ const tree: FolderNode = {
 
 const search: SearchEntry[] = [
   {
-    id: "packages/ui/src/AppShell.tsx#AppShell",
+    id: DEFAULT_PAGE,
     label: "AppShell",
     kind: "function",
     moduleId: "packages/ui",
@@ -119,20 +176,55 @@ const search: SearchEntry[] = [
     moduleId: "packs/help",
     path: "packs/help/pack/src/renderer/explorer/explorer.tsx",
   },
+  {
+    id: "packages/ui/src/Button.tsx",
+    label: "Button",
+    kind: "file",
+    moduleId: "packages/ui",
+    path: "packages/ui/src/Button.tsx",
+  },
+];
+
+const modules: ModuleSummary[] = [
+  {
+    id: "packages/ui",
+    title: "UI",
+    kind: "package",
+    virtual: false,
+    parentId: null,
+    slug: "packages-ui",
+    fileCount: 3,
+    symbolCount: 4,
+    testCount: 1,
+    noteCount: 1,
+    summary: "The shared primitives and shells every pack composes.",
+    tourCount: 0,
+    reviewed: true,
+  },
 ];
 
 const EXPANDED = new Set(["", "packages", "packages/ui", "packs", "packs/help"]);
 
 function HelpSurface() {
   const compact = useViewport() === "phone";
+  const [view, setView] = useState<View>("browser");
   const [query, setQuery] = useState("");
-  const [selected, setSelected] = useState<string | null>(
-    "packages/ui/src/AppShell.tsx#AppShell",
-  );
+  const [selectedNode, setSelectedNode] = useState<string | null>(DEFAULT_PAGE);
+  const [selectedModule, setSelectedModule] = useState<string | null>(null);
+  const [tourId, setTourId] = useState<string | null>(null);
+  const [tourIndex, setTourIndex] = useState(-1);
   const [expanded, setExpanded] = useState(EXPANDED);
-  const results = query
-    ? search.filter((entry) => entry.label.toLowerCase().includes(query.toLowerCase()))
-    : [];
+  const [internalOpen, setInternalOpen] = useState<Set<string>>(new Set());
+
+  const searchById = new Map(search.map((entry) => [entry.id, entry]));
+  const moduleById = new Map(modules.map((module) => [module.id, module]));
+  const page = selectedNode === null ? null : (PAGES[selectedNode] ?? null);
+
+  function selectNode(id: string): void {
+    setSelectedNode(id);
+    setQuery("");
+    setView("browser");
+  }
 
   function toggle(path: string): void {
     setExpanded((current) => {
@@ -143,98 +235,74 @@ function HelpSurface() {
     });
   }
 
+  function toggleInternal(fileId: string): void {
+    setInternalOpen((current) => {
+      const next = new Set(current);
+      if (next.has(fileId)) next.delete(fileId);
+      else next.add(fileId);
+      return next;
+    });
+  }
+
   return (
     <div className="mx-auto flex h-[680px] w-full max-w-[980px] overflow-hidden rounded-lg border border-[var(--fd-border)] bg-[var(--fd-background)]">
       <nav
         aria-label="Help explorer"
         className="flex w-[220px] shrink-0 flex-col border-r border-[var(--fd-border)] bg-[var(--fd-background)] sm:w-[300px]"
       >
-        <div className="shrink-0 space-y-2 border-b border-[var(--fd-border)] p-2.5">
-          <div className="grid grid-cols-3 gap-1 rounded-lg bg-[var(--fd-muted)] p-1">
-            {(["browser", "modules", "tours"] as const).map((view) => (
-              <button
-                key={view}
-                type="button"
-                aria-pressed={view === "browser"}
-                className={`rounded-md px-1.5 py-1.5 text-[length:var(--text-caption,11px)] font-medium capitalize ${
-                  view === "browser"
-                    ? "bg-[var(--fd-background)] text-[var(--fd-foreground)]"
-                    : "text-[var(--fd-muted-foreground)]"
-                }`}
-              >
-                {compact ? view.slice(0, 1) : view}
-              </button>
-            ))}
-          </div>
-          <label className="flex items-center gap-2 rounded-lg border border-[var(--fd-border)] px-2 py-1.5">
-            <span className="sr-only">Search files, symbols and tours</span>
-            <input
-              type="search"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search files, symbols and tours…"
-              spellCheck={false}
-              className="min-w-0 flex-1 bg-transparent text-[length:var(--text-label,12px)] outline-none placeholder:text-[var(--fd-muted-foreground)]"
-            />
-          </label>
-        </div>
-        <div className="min-h-0 flex-1 overflow-y-auto">
-          {query ? (
-            results.length === 0 ? (
-              <p className="p-4 text-[length:var(--text-label,12px)] text-[var(--fd-muted-foreground)]">
-                No matches.
-              </p>
-            ) : (
-              <ListView
-                label="Search results"
-                items={results.map((entry) => ({
-                  id: entry.id,
-                  content: (
-                    <span className="block min-w-0">
-                      <span className="block truncate text-[length:var(--text-label,12px)]">
-                        {entry.label}
-                      </span>
-                      <span className="block truncate font-mono text-[length:var(--text-caption,11px)] text-[var(--fd-muted-foreground)]">
-                        {entry.path}
-                      </span>
-                    </span>
-                  ),
-                }))}
-                selectedId={selected}
-                onSelect={setSelected}
-              />
-            )
-          ) : (
-            <BrowserTree
-              tree={tree}
-              selectedId={selected}
-              expanded={expanded}
-              internalOpen={new Set()}
-              tourNodes={new Set()}
-              onSelect={setSelected}
-              onToggle={toggle}
-              onToggleInternal={() => {}}
-            />
-          )}
-        </div>
+        <ExplorerSidebar
+          view={view}
+          onChangeView={setView}
+          query={query}
+          onChangeQuery={setQuery}
+          search={search}
+          searchById={searchById}
+          moduleById={moduleById}
+          modules={modules}
+          tree={tree}
+          tours={[]}
+          tourNodes={new Set()}
+          selectedNode={selectedNode}
+          selectedModule={selectedModule}
+          tourId={tourId}
+          tourIndex={tourIndex}
+          expanded={expanded}
+          internalOpen={internalOpen}
+          onSelectNode={selectNode}
+          onSelectModule={setSelectedModule}
+          onToggle={toggle}
+          onToggleInternal={toggleInternal}
+          onSelectTour={setTourId}
+          onSelectTourStep={setTourIndex}
+          onSearchSelect={(entry) => selectNode(entry.id)}
+          compact={compact}
+        />
       </nav>
       <main
         aria-label="Handbook page"
         tabIndex={0}
         className="min-w-0 flex-1 overflow-y-auto px-5 py-6 sm:px-8"
       >
-        <p className="text-[length:var(--text-caption,11px)] uppercase tracking-wide text-[var(--fd-muted-foreground)]">
-          Handbook · Getting started
-        </p>
-        <h1 className="mt-1 text-[length:var(--text-title,15px)] font-semibold text-[var(--fd-foreground)]">
-          Keep the file
-        </h1>
-        <p className="mt-1 text-[length:var(--text-label,12px)] text-[var(--fd-muted-foreground)]">
-          Why the document stays on this machine, and what moving it means.
-        </p>
-        <article className="mt-5">
-          <Note>{PAGE}</Note>
-        </article>
+        {page === null ? (
+          <p className="text-[length:var(--text-body,13px)] text-[var(--fd-muted-foreground)]">
+            Choose a page in the explorer.
+          </p>
+        ) : (
+          <>
+            <p className="text-[length:var(--text-caption,11px)] uppercase tracking-wide text-[var(--fd-muted-foreground)]">
+              Handbook · Getting started
+            </p>
+            <h1 className="mt-1 text-[length:var(--text-title,15px)] font-semibold text-[var(--fd-foreground)]">
+              {page.title}
+            </h1>
+            <p className="mt-1 text-[length:var(--text-label,12px)] text-[var(--fd-muted-foreground)]">
+              {page.summary}
+            </p>
+            <article className="mt-5">
+              <Note>{page.body}</Note>
+            </article>
+          </>
+        )}
       </main>
     </div>
   );
@@ -253,10 +321,13 @@ type Story = StoryObj<typeof meta>;
 const play: Story["play"] = async ({ canvasElement }) => {
   const canvas = within(canvasElement);
   await expect(
-    canvas.getByRole("heading", { name: "Keep the file", level: 1 }),
+    canvas.getByRole("heading", { name: "AppShell", level: 1 }),
   ).toBeInTheDocument();
   await expect(canvas.getByRole("navigation", { name: "Help explorer" })).toBeInTheDocument();
-  await expect(canvas.getByRole("searchbox", { name: "Search files, symbols and tours" })).toBeInTheDocument();
+  const searchbox = canvas.getByPlaceholderText(/Search/u);
+  await userEvent.type(searchbox, "Button");
+  await userEvent.click(canvas.getByRole("option", { name: /Button/u }));
+  await expect(canvas.getByRole("heading", { name: "Button", level: 1 })).toBeInTheDocument();
 };
 
 export const Phone: Story = {

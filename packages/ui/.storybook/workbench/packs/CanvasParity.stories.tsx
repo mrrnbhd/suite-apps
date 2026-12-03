@@ -16,14 +16,14 @@ import type { HostFrameParameters } from "../../hostFrame.js";
 import { PackDocument } from "./packDocument.js";
 
 /**
- * A real Canvas board of portal cards, opened through the in-memory pack bridge.
+ * Canvas's portal card component, opened through the in-memory pack bridge.
  *
  * The fixture is written by Canvas's own document layer, stored as the `.canvas`
- * envelope the host would store, and read back by Canvas's own file reader. Each
- * card is the pack's real `PortalCard`, drawn from the miniature Canvas derives
- * from the document. Folding a card and opening one are the same gestures a
- * person uses on the board, so the axe run covers card structure, names and
- * focus order rather than a static picture.
+ * envelope the host would store, and read back by Canvas's own file reader. The
+ * card is the pack's real read-only `PortalCard`, drawn from the miniature Canvas
+ * derives from the document. It is not mounted on the React Flow board, so this
+ * story does not prove the board's node layer, its fold control or its focus
+ * order; the fold is omitted until issue #579 restructures it.
  */
 const WORKSPACE_ID = "a1b2c3d4-0000-4000-8000-00000000ca11";
 const DOCUMENT_ID = "q3-board";
@@ -106,33 +106,26 @@ const host = createMemoryPackHost({
   documents: memoryDocuments({ [DOCUMENT_ID]: fixtureBytes() }),
 });
 
-function CanvasBoardSurface({ boards }: { boards: readonly CanvasBoard[] }) {
+function CanvasPortalCard({ board }: { board: CanvasBoard }) {
   const [opened, setOpened] = useState("No board opened yet.");
 
   return (
     <section
-      aria-label="Canvas board"
-      className="mx-auto h-[680px] w-full max-w-[860px] overflow-auto rounded-lg border border-[var(--line)] bg-[var(--canvas)] p-6"
+      aria-label="Canvas portal card"
+      className="mx-auto flex h-[680px] w-full max-w-[420px] flex-col items-start gap-4 rounded-lg border border-[var(--hairline)] bg-[var(--canvas)] p-6"
     >
-      <header className="mb-4 flex items-baseline justify-between gap-4">
-        <h1 className="text-[length:var(--text-title,15px)] font-semibold text-[var(--ink)]">
-          Workspace · boards
-        </h1>
-        <p role="status" className="text-[length:var(--text-label,12px)] text-[var(--ink-muted)]">
-          {opened}
-        </p>
-      </header>
-      <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
-        {boards.map((board) => (
-          <PortalCard
-            key={board.name}
-            boardName={board.name}
-            glyph="◎"
-            model={board.model}
-            onOpen={() => setOpened(`Opened ${board.name}.`)}
-          />
-        ))}
-      </div>
+      <p
+        role="status"
+        className="text-[length:var(--text-label,12px)] text-[var(--ink-muted)]"
+      >
+        {opened}
+      </p>
+      <PortalCard
+        boardName={board.name}
+        glyph="◎"
+        model={board.model}
+        onOpen={() => setOpened(`Opened ${board.name}.`)}
+      />
     </section>
   );
 }
@@ -140,7 +133,11 @@ function CanvasBoardSurface({ boards }: { boards: readonly CanvasBoard[] }) {
 function CanvasParity() {
   return (
     <PackDocument host={host} documentId={DOCUMENT_ID} decode={decodeCanvas}>
-      {(boards) => <CanvasBoardSurface boards={boards} />}
+      {(boards) => {
+        const board = boards[0];
+        if (board === undefined) throw new Error("The Canvas fixture has no board.");
+        return <CanvasPortalCard board={board} />;
+      }}
     </PackDocument>
   );
 }
@@ -148,7 +145,7 @@ function CanvasParity() {
 const hostFrame: HostFrameParameters = { app: "canvas", document: "Q3 board" };
 
 const meta = {
-  title: "Packs/Canvas/Boards",
+  title: "Packs/Canvas/Portal card",
   component: CanvasParity,
   tags: ["pack:canvas", "layer:surface", "status:experimental"],
   parameters: { layout: "fullscreen", hostFrame },
@@ -163,10 +160,10 @@ const play: Story["play"] = async ({ canvasElement }) => {
     await canvas.findByRole("button", { name: /Portal to Q3 goals/u }),
   ).toBeInTheDocument();
   await expect(canvas.getByText("2 cards")).toBeInTheDocument();
-  const reading = canvas.getByRole("button", { name: /Portal to Reading list/u });
-  reading.focus();
+  const card = canvas.getByRole("button", { name: /Portal to Q3 goals/u });
+  card.focus();
   await userEvent.keyboard("{Enter}");
-  await expect(canvas.getByRole("status")).toHaveTextContent("Opened Reading list.");
+  await expect(canvas.getByRole("status")).toHaveTextContent("Opened Q3 goals.");
 };
 
 export const DeskPhone: Story = {

@@ -4,9 +4,9 @@ audience: developer
 
 # Manual accessibility testing
 
-axe catches roughly a third of real accessibility problems. The shared workbench now renders a real
-surface for each pack, so the axe gate covers Canvas, Planner, Budget and Help; the relay's loopback
-console has no axe at all. The root
+axe catches roughly a third of real accessibility problems. The shared workbench now renders Canvas,
+Planner and Budget surfaces and Help's explorer sidebar and note, so the axe gate covers those pack
+components; Help's app shell and the relay's loopback console have no axe run. The root
 [ACCESSIBILITY.md](../../../ACCESSIBILITY.md) states the target and the printed summary; Sync keeps
 the app-specific console evidence, and Canvas, Desk, Help, Planner, Budget and Go use the root
 statement.
@@ -100,9 +100,10 @@ yourself.
 
 ## The four pack windows (#358)
 
-The sweep above is per screen. This is the separate pass every signed pack needs after a change to
-the archive or the host that mounts it. Run it from a build, not a development server, and do not
-tick a box until the step has a date and a build in the issue.
+The sweep above is per screen. This is the procedure for the separate pass every signed pack needs
+after a change to the archive or the host that mounts it; [#358](https://github.com/mrrnbhd/suite-apps/issues/358)
+is the tracker where the dates and builds live. Run it from a build, not a development server, and
+record the result on the issue rather than ticking this page.
 
 ### Prerequisites
 
@@ -128,7 +129,9 @@ loses the document is a failure even if the screen looked right.
 ### Release archive
 
 - [ ] Install each of the four packs from the published release archive through the catalogue,
-      not from a local build, once an index carries them (#348). Name the release in the record.
+      not from a local build, once the index carries them; the catalogue and signed-index work is
+      tracked in [#302](https://github.com/mrrnbhd/suite-apps/issues/302). Name the release in the
+      record on #358.
 
 ### Go device pass
 
@@ -140,10 +143,10 @@ loses the document is a failure even if the screen looked right.
 
 ### Recording the pass
 
-One line in the app's changelog and a tick here with the date and the build. A failure opens an
-issue against the host or the pack; it is not a comment on a merged pull request. Until the boxes
-carry dates, the pack windows and the Go device pass remain **manual and unverified** in the
-criterion map.
+One line in the app's changelog and a dated tick on
+[#358](https://github.com/mrrnbhd/suite-apps/issues/358), naming the build. A failure opens a new
+issue against the host or the pack; it is not a comment on a merged pull request. Until #358 carries
+dates, the pack windows and the Go device pass remain **manual and unverified** in the criterion map.
 
 ## Where findings go
 
