@@ -435,6 +435,32 @@ describe("the overlay page", () => {
     expect(api.closes).toEqual(["close"]);
   });
 
+  it("keeps Settings open with a reset failure sentence", async () => {
+    const api = await mount();
+    await show(api, {
+      ...settingsDescriptor,
+      payload: { ...settingsDescriptor.payload, section: "data" },
+    });
+
+    const find = (label: string): HTMLButtonElement | undefined =>
+      [...document.querySelectorAll<HTMLButtonElement>("button")].find(
+        (button) => button.textContent?.trim() === label,
+      );
+
+    await click(find("Reset Suite…") as HTMLElement);
+    const acknowledgement = document.querySelector<HTMLInputElement>(
+      'input[type="checkbox"]',
+    ) as HTMLInputElement;
+    await act(async () => {
+      acknowledgement.click();
+    });
+    await click(find("Reset Suite") as HTMLElement);
+    await act(async () => undefined);
+
+    expect(document.querySelector("#settings-surface")).not.toBeNull();
+    expect(document.querySelector('[role="alert"]')?.textContent).toContain("not in this test");
+  });
+
   it("closes Settings on Escape and traps Tab inside it", async () => {
     const api = await mount();
     await show(api, settingsDescriptor);

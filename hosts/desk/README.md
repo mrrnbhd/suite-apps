@@ -475,7 +475,9 @@ first-run wizard.
 The confirmation names the data it removes and a separate acknowledgement gates the destructive
 button. A failure returns a sentence and leaves Settings usable; the adapter (`src/reset.ts`) follows
 the restore's conservative order, and `.suite-reset-pending.json` undoes a crash between the two
-steps on the next start. Export a backup first from the same section when the data matters.
+steps on the next start. If the old tree cannot be put back, the host closes rather than let a store
+flush recreate the root, and the next start restores the old tree. Export a backup first from the
+same section when the data matters.
 
 ## Command Surface
 

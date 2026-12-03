@@ -1501,7 +1501,8 @@ export function App() {
             await releaseModule(moduleId);
           }
           await resetAdapter.run();
-          setResetBusy(false);
+          // Stay busy until the reload: a theme or tab write in this window would
+          // put state back into the stores the reset just cleared.
           window.setTimeout(() => window.location.reload(), 900);
         })().catch((error: unknown) => {
           setResetBusy(false);

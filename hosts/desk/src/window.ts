@@ -718,14 +718,27 @@ export class ShellWindow {
   /**
    * Close every open pack view before a reset.
    *
-   * A pack view is a native layer with its own web contents; closing it releases the
-   * tab's file locks and stops a late write from racing the wipe. The fresh root is
-   * created only after this resolves.
+   * This does not activate another tab: `activateTab` finishes the overlay, and
+   * an overlay Settings surface must stay open so a failed reset can show its
+   * sentence. Closing the web contents releases the tab's file locks and stops a
+   * late write from racing the wipe. The chrome keeps its tabs; activating one
+   * again builds a view from whatever data root is in place.
    */
-  async closeAllPackViews(): Promise<void> {
-    for (const tabId of [...this.#views.keys()]) {
-      await this.closeTab(tabId);
+  closeAllPackViews(): void {
+    for (const [tabId, view] of [...this.#views]) {
+      this.#views.delete(tabId);
+      this.#launchContexts.delete(tabId);
+      this.#tabDocuments.delete(tabId);
+      this.#packMenus.delete(tabId);
+      this.window.contentView.removeChildView(view);
+      if (!view.webContents.isDestroyed()) {
+        clearPackSender(view.webContents.id);
+        clearProjectionEntries(view.webContents.id);
+        clearCommandEntries(view.webContents.id);
+        view.webContents.close({ waitForBeforeUnload: false });
+      }
     }
+    this.#syncViewVisibility();
   }
 
   async newTab(): Promise<void> {

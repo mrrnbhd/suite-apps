@@ -578,9 +578,13 @@ sits.
 - The Desk adapter moves the data root to `<dataRoot>.reset-<timestamp>` and creates a fresh empty
   root, in the same conservative order as restore. A failure before the new root exists puts the old
   tree back; a crash between the two steps is undone from `.suite-reset-pending.json` on the next
-  start. A failed reset returns a sentence and leaves Settings usable.
-- Suite Go has no first-run wizard. Reset empties its stores and reloads to its empty start state;
-  "first run" there means no `suite-go:` key, no document and no installed pack.
+  start. A failed reset returns a sentence and leaves Settings usable, unless the old tree cannot be
+  put back: then the host closes so no store can recreate the root, and the next start restores it.
+- An old tree whose cleanup delete fails keeps its marker, so the next start retries instead of
+  silently leaving the previous documents and identity beside the fresh root.
+- Suite Go has no first-run wizard. Reset empties its stores, cancels OS-scheduled reminders and
+  reloads to its empty start state; "first run" there means no `suite-go:` key, no document and no
+  installed pack.
 - Reset does not change the backup format or restore semantics. Exporting a backup first is the
   same action the Backup section already offers.
 

@@ -32,6 +32,7 @@ function stores(store: MemoryStore, overrides: Partial<Parameters<typeof resetGo
     removeKey: (key: string) => {
       store.keys.delete(key);
     },
+    cancelReminders: async () => undefined,
     clearDocuments: async () => {
       store.documents.splice(0, store.documents.length);
     },
@@ -73,6 +74,44 @@ describe("the Suite Go Reset Suite adapter", () => {
     await resetGoSuite(stores(store));
 
     expect(store.keys.get("unrelated")).toBe("kept");
+  });
+
+  it("cancels OS reminders before clearing the stores", async () => {
+    const store = memory();
+    const order: string[] = [];
+
+    await resetGoSuite(
+      stores(store, {
+        cancelReminders: async () => {
+          order.push("reminders");
+        },
+        removeKey: (key) => {
+          order.push(`key:${key}`);
+          store.keys.delete(key);
+        },
+      }),
+    );
+
+    expect(order[0]).toBe("reminders");
+    expect(order.slice(1).every((step) => step.startsWith("key:"))).toBe(true);
+  });
+
+  it("leaves the stores alone when the reminder cancellation fails", async () => {
+    const store = memory();
+    await expect(
+      resetGoSuite(
+        stores(store, {
+          cancelReminders: async () => {
+            throw new Error("the alarm service refused");
+          },
+        }),
+      ),
+    ).rejects.toThrow("the alarm service refused");
+
+    expect(store.keys.size).toBe(6);
+    expect(store.documents).toHaveLength(1);
+    expect(store.packs).toHaveLength(2);
+    expect(store.identity).not.toBeNull();
   });
 
   it("reports a failure instead of claiming the wipe finished", async () => {

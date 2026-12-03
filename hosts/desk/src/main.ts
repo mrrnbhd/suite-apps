@@ -1923,6 +1923,7 @@ async function restoreSelectedBackup(request: unknown): Promise<BackupRestoreRes
  * stays usable. A success is followed by the same delayed relaunch a restore uses.
  */
 async function resetSuiteFromSettings(): Promise<ResetSuiteResult> {
+  let result: Awaited<ReturnType<typeof resetSuite>>;
   try {
     reminderScheduler?.stop();
     relayBroker?.closeAll();
@@ -1930,8 +1931,15 @@ async function resetSuiteFromSettings(): Promise<ResetSuiteResult> {
       console.warn("[desk] the relay worker could not be stopped before reset", error);
     });
     await window?.closeAllPackViews();
-    await resetSuite({ dataRoot: dataRootFor() });
+    result = await resetSuite({ dataRoot: dataRootFor() });
   } catch (error) {
+    if (error instanceof ResetSuiteError && error.code === "recovery-needed") {
+      // The old tree is detached and the marker says so. A store flush here
+      // would recreate the root and the next launch would discard the only
+      // complete copy, so stop rather than leave the host running.
+      dialog.showErrorBox("Suite could not finish resetting", error.message);
+      app.exit(1);
+    }
     console.warn("[desk] the Suite data could not be cleared", error);
     return {
       ok: false,
@@ -1940,6 +1948,12 @@ async function resetSuiteFromSettings(): Promise<ResetSuiteResult> {
           ? error.message
           : "The Suite data could not be cleared. Nothing was changed.",
     };
+  }
+
+  if (result.cleanupPending) {
+    console.warn(
+      "[desk] the previous data tree was left at its reset path; the next start retries its removal",
+    );
   }
 
   setTimeout(() => {

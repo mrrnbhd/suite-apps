@@ -41,6 +41,7 @@ describe("the Desk Reset Suite adapter", () => {
     expect(result).toEqual({
       replacedFrom: `${root}.reset-1700000000000`,
       replaced: true,
+      cleanupPending: false,
     });
     expect(await readdir(root)).toEqual([]);
     expect(await isFirstRun(root)).toBe(true);
@@ -96,7 +97,7 @@ describe("the Desk Reset Suite adapter", () => {
     const replaced = `${root}.reset-7`;
     await writeFile(
       join(base, ".suite-reset-pending.json"),
-      `${JSON.stringify({ version: 1, dataRoot: root, replacedFrom: replaced, startedAt: 7 })}\n`,
+      `${JSON.stringify({ version: 1, dataRoot: root, replacedFrom: replaced, phase: "old-moved", startedAt: 7 })}\n`,
     );
     await rename(root, replaced);
 
@@ -112,7 +113,7 @@ describe("the Desk Reset Suite adapter", () => {
     const fresh = join(base, "fresh");
     await writeFile(
       join(base, ".suite-reset-pending.json"),
-      `${JSON.stringify({ version: 1, dataRoot: root, replacedFrom: replaced, startedAt: 9 })}\n`,
+      `${JSON.stringify({ version: 1, dataRoot: root, replacedFrom: replaced, phase: "new-placed", startedAt: 9 })}\n`,
     );
     await rename(root, replaced);
     await mkdir(fresh);
@@ -121,5 +122,59 @@ describe("the Desk Reset Suite adapter", () => {
     expect(await recoverInterruptedReset(root)).toBe(false);
     expect(await readdir(root)).toEqual([]);
     expect(await exists(replaced)).toBe(false);
+  });
+
+  it("keeps the old tree when the rename back fails and a store recreates the root", async () => {
+    const { root } = await workspace();
+    const replaced = `${root}.reset-5`;
+
+    await expect(
+      resetSuite({
+        dataRoot: root,
+        now: () => 5,
+        createRoot: async () => {
+          throw new Error("no space");
+        },
+        swapRename: async (from, to) => {
+          if (from === replaced) throw new Error("rename back refused");
+          await rename(from, to);
+        },
+      }),
+    ).rejects.toMatchObject({ code: "recovery-needed" });
+
+    // The running host flushes into the gap and recreates the root. The next
+    // start must see this as an unfinished reset, not a completed one.
+    await mkdir(join(root, "screens"), { recursive: true });
+    await writeFile(join(root, "spaces.loro"), "recreated\n");
+    await writeFile(join(root, "screens", "desk-home.loro"), "recreated\n");
+
+    expect(await recoverInterruptedReset(root)).toBe(true);
+    expect(await readFile(join(root, "spaces.loro"), "utf8")).toBe("space\n");
+    expect(await readFile(join(root, "identity", "device.json"), "utf8")).toContain("secret");
+    expect(await exists(replaced)).toBe(false);
+  });
+
+  it("keeps the marker and the old tree when its cleanup fails", async () => {
+    const { base, root } = await workspace();
+    const replaced = `${root}.reset-3`;
+
+    const result = await resetSuite({
+      dataRoot: root,
+      now: () => 3,
+      removeTree: async (path) => {
+        if (path === replaced) throw new Error("an open handle");
+        await rm(path, { recursive: true, force: true });
+      },
+    });
+
+    expect(result.cleanupPending).toBe(true);
+    expect(await readdir(root)).toEqual([]);
+    expect(await readFile(join(replaced, "spaces.loro"), "utf8")).toBe("space\n");
+    expect(await exists(join(base, ".suite-reset-pending.json"))).toBe(true);
+
+    // The next start retries the cleanup it deferred.
+    expect(await recoverInterruptedReset(root)).toBe(false);
+    expect(await exists(replaced)).toBe(false);
+    expect(await exists(join(base, ".suite-reset-pending.json"))).toBe(false);
   });
 });

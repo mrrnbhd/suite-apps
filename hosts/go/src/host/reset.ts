@@ -1,5 +1,6 @@
 import { Directory, Filesystem } from "@capacitor/filesystem";
 import { createDocumentBackup } from "./documents.js";
+import { createNotifications } from "./notifications.js";
 
 /**
  * Suite Go's Reset Suite adapter.
@@ -7,8 +8,9 @@ import { createDocumentBackup } from "./documents.js";
  * The phone keeps no data root to rename, so reset clears each store the shell
  * owns: the `suite-go:` key-value entries (tabs, theme, density, recents,
  * Screens and consent), the IndexedDB documents, the pack file store, installed
- * pack directories and the device key. Every value is host storage, never a
- * document: the adapter copies nothing out and reads no payload.
+ * pack directories and the device key, and it cancels the OS-scheduled
+ * reminders a pack asked for. Every value is host storage, never a document:
+ * the adapter copies nothing out and reads no payload.
  *
  * Suite Go has no first-run wizard. Its first-run state is an empty shell: no
  * `suite-go:` key, no document and no installed pack. Clearing those is what
@@ -24,6 +26,8 @@ export interface ResetSuiteStores {
   /** Every localStorage key on the page, so the adapter can filter its own. */
   readonly keys: readonly string[];
   readonly removeKey: (key: string) => void;
+  /** Cancel OS-scheduled alarms before the records that name them are cleared. */
+  readonly cancelReminders: () => Promise<void>;
   readonly clearDocuments: () => Promise<void>;
   readonly removePackFiles: () => Promise<void>;
   readonly removeIdentity: () => Promise<void>;
@@ -48,6 +52,9 @@ export function isGoFirstRun(keys: readonly string[]): boolean {
  * the host's own copies.
  */
 export async function resetGoSuite(stores: ResetSuiteStores): Promise<ResetSuiteOutcome> {
+  // The OS owns scheduled alarms, so cancel them before the records that name
+  // them disappear. A pack asks for its reminders again on the next launch.
+  await stores.cancelReminders();
   const suiteKeys = stores.keys.filter((key) => key.startsWith(LOCAL_PREFIX));
   for (const key of suiteKeys) stores.removeKey(key);
   await stores.clearDocuments();
@@ -73,8 +80,11 @@ async function removeDirectory(path: string): Promise<void> {
 }
 
 /** The production adapter over Capacitor Filesystem, IndexedDB and localStorage. */
-export function createGoResetSuite(): { run(): Promise<ResetSuiteOutcome> } {
+export function createGoResetSuite(
+  options: { readonly cancelReminders?: () => Promise<void> } = {},
+): { run(): Promise<ResetSuiteOutcome> } {
   const documents = createDocumentBackup();
+  const cancelReminders = options.cancelReminders ?? (() => createNotifications().cancelAll());
   return {
     async run() {
       const keys: string[] = [];
@@ -85,6 +95,7 @@ export function createGoResetSuite(): { run(): Promise<ResetSuiteOutcome> } {
       return resetGoSuite({
         keys,
         removeKey: (key) => localStorage.removeItem(key),
+        cancelReminders,
         clearDocuments: () => documents.replace([]),
         removePackFiles: () => removeDirectory(PACK_FILES_ROOT),
         removeIdentity: () =>

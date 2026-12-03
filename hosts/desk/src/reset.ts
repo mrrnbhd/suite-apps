@@ -8,14 +8,20 @@ import { basename, dirname, join, resolve } from "node:path";
  * the old data root is moved aside first, a fresh empty root takes its place,
  * and only then is the old tree removed. A failure before the move changes
  * nothing; a failure creating the new root puts the old tree back. A crash
- * between the two steps is undone on the next start from a marker beside the
- * root, so the only copy is never deleted before a new root exists.
+ * between the two steps is undone on the next start from a phase marker beside
+ * the root, so the only copy is never deleted before a new root exists.
+ *
+ * A host store can recreate the data root after a failed reset (a space or
+ * Screen flush does exactly that). The marker's `staging` and `old-moved`
+ * phases therefore treat any root beside the moved tree as recreated, never as
+ * the fresh root: recovery removes it and puts the old tree back. Only a
+ * recorded `new-placed` phase makes the old tree disposable.
  *
  * The fresh root is empty, which is exactly what first run is: `isFirstRun`
  * reads no onboarding record, no space document and no Screen.
  */
 
-export type ResetSuiteErrorCode = "write-failed" | "swap-failed";
+export type ResetSuiteErrorCode = "write-failed" | "swap-failed" | "recovery-needed";
 
 export class ResetSuiteError extends Error {
   readonly code: ResetSuiteErrorCode;
@@ -32,8 +38,10 @@ export interface ResetSuiteOptions {
   readonly now?: () => number;
   /** A test hook: create the fresh root. Production uses `fs.mkdir`. */
   readonly createRoot?: (path: string) => Promise<void>;
-  /** A test hook: the first rename. Production uses `fs.rename`. */
+  /** A test hook: the swap rename. Production uses `fs.rename`. */
   readonly swapRename?: (from: string, to: string) => Promise<void>;
+  /** A test hook: remove a tree. Production uses `fs.rm`. */
+  readonly removeTree?: (path: string) => Promise<void>;
 }
 
 export interface ResetSuiteResult {
@@ -41,14 +49,19 @@ export interface ResetSuiteResult {
   readonly replacedFrom: string | null;
   /** Whether an existing root was replaced. */
   readonly replaced: boolean;
+  /** The old tree is still beside the root; the next start retries its removal. */
+  readonly cleanupPending: boolean;
 }
 
 const RESET_MARKER = ".suite-reset-pending.json";
+
+type ResetPhase = "staging" | "old-moved" | "new-placed";
 
 interface ResetMarker {
   readonly version: 1;
   readonly dataRoot: string;
   readonly replacedFrom: string;
+  readonly phase: ResetPhase;
   readonly startedAt: number;
 }
 
@@ -115,6 +128,7 @@ async function readMarker(dataRoot: string): Promise<ResetMarker | null> {
     record.dataRoot !== dataRoot ||
     typeof record.replacedFrom !== "string" ||
     typeof record.startedAt !== "number" ||
+    (record.phase !== "staging" && record.phase !== "old-moved" && record.phase !== "new-placed") ||
     !validMarkerPaths(dataRoot, record.replacedFrom)
   ) {
     throw new Error("the reset marker is not valid; refusing to touch the data root");
@@ -123,6 +137,7 @@ async function readMarker(dataRoot: string): Promise<ResetMarker | null> {
     version: 1,
     dataRoot,
     replacedFrom: record.replacedFrom,
+    phase: record.phase,
     startedAt: record.startedAt,
   };
 }
@@ -130,10 +145,11 @@ async function readMarker(dataRoot: string): Promise<ResetMarker | null> {
 /**
  * Finish or undo a reset that a crash interrupted.
  *
- * The marker is written before the old root moves. A missing root with the
- * replaced tree present means the crash landed between the two steps, so the
- * old tree is put back. A root that exists beside the replaced tree means the
- * fresh root was made, so the reset completed and the old tree is disposable.
+ * `new-placed` means the fresh root was recorded and the old tree is
+ * disposable. `staging` and `old-moved` mean the moved tree is the only
+ * complete copy: a root that exists beside it was recreated by a host flush and
+ * is removed before the old tree is put back. A delete failure keeps the marker
+ * so the next start retries instead of silently leaving the old data behind.
  */
 export async function recoverInterruptedReset(dataRoot: string): Promise<boolean> {
   const marker = await readMarker(dataRoot);
@@ -141,14 +157,38 @@ export async function recoverInterruptedReset(dataRoot: string): Promise<boolean
   const hasRoot = await pathExists(dataRoot);
   const hasReplaced = await pathExists(marker.replacedFrom);
 
-  if (!hasRoot && hasReplaced) {
+  if (marker.phase === "new-placed") {
+    if (hasRoot) {
+      if (hasReplaced) {
+        try {
+          await rm(marker.replacedFrom, { recursive: true, force: true });
+        } catch {
+          // Keep the marker: the next start tries the removal again.
+          return false;
+        }
+      }
+      await rm(markerPath(dataRoot), { force: true }).catch(() => undefined);
+      return false;
+    }
+    if (hasReplaced) {
+      await rename(marker.replacedFrom, dataRoot);
+      await rm(markerPath(dataRoot), { force: true }).catch(() => undefined);
+      return true;
+    }
+    await rm(markerPath(dataRoot), { force: true }).catch(() => undefined);
+    return false;
+  }
+
+  if (hasReplaced) {
+    // A root that appeared since the move is a store writing into the gap, not
+    // the fresh tree. Keep the old tree.
+    if (hasRoot) await rm(dataRoot, { recursive: true, force: true }).catch(() => undefined);
     await rename(marker.replacedFrom, dataRoot);
     await rm(markerPath(dataRoot), { force: true }).catch(() => undefined);
     return true;
   }
-  if (hasRoot && hasReplaced) {
-    await rm(marker.replacedFrom, { recursive: true, force: true }).catch(() => undefined);
-  }
+
+  // The moved tree is already gone; there is nothing to restore.
   await rm(markerPath(dataRoot), { force: true }).catch(() => undefined);
   return false;
 }
@@ -158,7 +198,9 @@ export async function recoverInterruptedReset(dataRoot: string): Promise<boolean
  *
  * The new root is a fresh empty directory beside the old tree, never a delete
  * first: the previous tree is reachable under `<dataRoot>.reset-<timestamp>`
- * until the fresh root is in place.
+ * until the fresh root is recorded as `new-placed`. If the old tree cannot be
+ * put back after a failure, the error is `recovery-needed` and the caller must
+ * stop the host rather than let a store write into the gap.
  */
 export async function resetSuite(options: ResetSuiteOptions): Promise<ResetSuiteResult> {
   const root = options.dataRoot;
@@ -169,10 +211,12 @@ export async function resetSuite(options: ResetSuiteOptions): Promise<ResetSuite
     options.createRoot ??
     ((path: string) => mkdir(path, { recursive: false, mode: 0o700 }).then(() => undefined));
   const swapRename = options.swapRename ?? rename;
+  const removeTree =
+    options.removeTree ?? ((path: string) => rm(path, { recursive: true, force: true }));
 
   if (!(await pathExists(root))) {
     await createRoot(root);
-    return { replacedFrom: null, replaced: false };
+    return { replacedFrom: null, replaced: false, cleanupPending: false };
   }
 
   const timestamp = (options.now ?? Date.now)();
@@ -184,13 +228,16 @@ export async function resetSuite(options: ResetSuiteOptions): Promise<ResetSuite
     );
   }
 
+  const marker = (phase: ResetPhase): ResetMarker => ({
+    version: 1,
+    dataRoot: root,
+    replacedFrom,
+    phase,
+    startedAt: timestamp,
+  });
+
   try {
-    await writeMarker({
-      version: 1,
-      dataRoot: root,
-      replacedFrom,
-      startedAt: timestamp,
-    });
+    await writeMarker(marker("staging"));
   } catch (error) {
     throw new ResetSuiteError(
       "write-failed",
@@ -210,13 +257,43 @@ export async function resetSuite(options: ResetSuiteOptions): Promise<ResetSuite
     );
   }
 
+  /**
+   * Put the moved tree back. A root created by a failed or interrupted step is
+   * removed first, so the rename has somewhere to land. A false answer means the
+   * old tree is still only at its replaced path and the host must stop.
+   */
+  const restoreOld = async (): Promise<boolean> => {
+    await removeTree(root).catch(() => undefined);
+    return swapRename(replacedFrom, root)
+      .then(() => true)
+      .catch(() => false);
+  };
+
+  const recoveryError = (cause: unknown): ResetSuiteError =>
+    new ResetSuiteError(
+      "recovery-needed",
+      `The previous data could not be put back and is at ${basename(replacedFrom)}. Suite will close; start it again to recover.`,
+      { cause },
+    );
+
+  try {
+    await writeMarker(marker("old-moved"));
+  } catch (error) {
+    if (await restoreOld()) {
+      await rm(markerPath(root), { force: true }).catch(() => undefined);
+      throw new ResetSuiteError(
+        "swap-failed",
+        "Suite could not record the reset. The previous data was put back.",
+        { cause: error },
+      );
+    }
+    throw recoveryError(error);
+  }
+
   try {
     await createRoot(root);
   } catch (error) {
-    const restored = await swapRename(replacedFrom, root)
-      .then(() => true)
-      .catch(() => false);
-    if (restored) {
+    if (await restoreOld()) {
       await rm(markerPath(root), { force: true }).catch(() => undefined);
       throw new ResetSuiteError(
         "swap-failed",
@@ -224,14 +301,34 @@ export async function resetSuite(options: ResetSuiteOptions): Promise<ResetSuite
         { cause: error },
       );
     }
-    throw new ResetSuiteError(
-      "swap-failed",
-      `The fresh installation could not be created and the previous data is at ${basename(replacedFrom)}. Start Suite again to recover.`,
-      { cause: error },
-    );
+    throw recoveryError(error);
   }
 
-  await rm(replacedFrom, { recursive: true, force: true }).catch(() => undefined);
-  await rm(markerPath(root), { force: true }).catch(() => undefined);
-  return { replacedFrom, replaced: true };
+  try {
+    // Only this record makes the old tree disposable. Before it lands, a root
+    // beside the moved tree is untrusted and recovery puts the old tree back.
+    await writeMarker(marker("new-placed"));
+  } catch (error) {
+    if (await restoreOld()) {
+      await rm(markerPath(root), { force: true }).catch(() => undefined);
+      throw new ResetSuiteError(
+        "swap-failed",
+        "Suite could not record that the fresh installation was in place. The previous data was put back.",
+        { cause: error },
+      );
+    }
+    throw recoveryError(error);
+  }
+
+  let cleanupPending = false;
+  try {
+    await removeTree(replacedFrom);
+  } catch (error) {
+    cleanupPending = true;
+    console.warn("[desk] the reset left the previous data tree behind", error);
+  }
+  if (!cleanupPending) {
+    await rm(markerPath(root), { force: true }).catch(() => undefined);
+  }
+  return { replacedFrom, replaced: true, cleanupPending };
 }

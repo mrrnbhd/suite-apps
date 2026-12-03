@@ -333,8 +333,8 @@ export function ChromeApp({ api }: ChromeAppProps) {
         void api
           .reset()
           .then((result) => {
-            setResetBusy(false);
             if (result.ok) return;
+            setResetBusy(false);
             setResetNotice(result.message);
             notify(result.message);
           })

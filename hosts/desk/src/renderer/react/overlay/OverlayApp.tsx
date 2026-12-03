@@ -401,8 +401,9 @@ function SettingsSurface({
       void api
         .reset()
         .then((result) => {
+          if (result.ok) return;
           setResetBusy(false);
-          if (!result.ok) setResetNotice(result.message);
+          setResetNotice(result.message);
         })
         .catch((error: unknown) => {
           setResetBusy(false);

@@ -6,6 +6,7 @@ import { CHROME_IPC, OVERLAY_IPC } from "./shared.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const main = readFileSync(join(here, "main.ts"), "utf8");
+const windowSource = readFileSync(join(here, "window.ts"), "utf8");
 const chrome = readFileSync(join(here, "renderer", "react", "chrome", "App.tsx"), "utf8");
 const overlay = readFileSync(join(here, "renderer", "react", "overlay", "OverlayApp.tsx"), "utf8");
 const chromePreload = readFileSync(join(here, "preload", "chrome.cjs"), "utf8");
@@ -43,7 +44,23 @@ describe("Desk Reset Suite wiring", () => {
 
   it("sets a failure sentence and leaves the surface open", () => {
     expect(chrome).toContain("setResetNotice(result.message)");
-    expect(chrome).toContain("if (result.ok) return;");
-    expect(overlay).toContain("if (!result.ok) setResetNotice(result.message);");
+    expect(overlay).toContain("if (result.ok) return;");
+    expect(overlay).toContain("setResetNotice(result.message)");
+  });
+
+  it("closes pack views without finishing the overlay that owns Settings", () => {
+    const method = windowSource.slice(
+      windowSource.indexOf("closeAllPackViews"),
+      windowSource.indexOf("async newTab"),
+    );
+    expect(method).toContain("this.#syncViewVisibility()");
+    expect(method).not.toContain("activateTab");
+    expect(method).not.toContain("#finishOverlay");
+  });
+
+  it("stops the host when the old tree cannot be put back", () => {
+    expect(main).toContain('error.code === "recovery-needed"');
+    expect(main).toContain("app.exit(1)");
+    expect(main).toContain("cleanupPending");
   });
 });
