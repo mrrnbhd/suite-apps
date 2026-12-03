@@ -137,7 +137,9 @@ const tabStore = createTabStore(shellStorage);
 const screenStorage = createKeyValueStore("screens");
 const identityStorage = createFilesystemIdentityStorage();
 const backupStore = createGoBackupStore({ identity: identityStorage });
-const resetAdapter = createGoResetSuite();
+const resetAdapter = createGoResetSuite({
+  cancelReminders: () => notifications.cancelAll(),
+});
 
 /**
  * Dev handles, for `pnpm android:eval`.

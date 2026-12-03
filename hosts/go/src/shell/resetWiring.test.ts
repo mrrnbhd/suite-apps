@@ -21,6 +21,7 @@ describe("Suite Go Reset Suite wiring", () => {
 
   it("uses the host adapter rather than clearing stores in the shell", () => {
     expect(app).toContain("createGoResetSuite");
+    expect(app).toContain("cancelReminders");
     expect(app).toContain("resetAdapter.run()");
     expect(app).not.toContain("localStorage.removeItem");
     expect(app).not.toContain("Filesystem.rmdir");
