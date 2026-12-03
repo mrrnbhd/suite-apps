@@ -11,11 +11,13 @@ or review UI; this page is the brief they start from.
 ## The job
 
 A person turns protection on for their documents, or comes back to open them. They may be anxious,
-may have forgotten a passphrase, and should never need to understand a key, a cipher or a workspace.
+may have forgotten a passphrase, and should never need to understand a key hierarchy, a cipher or a
+workspace.
 The flow gives one job per screen: explain the trade, take one passphrase with a confirm, make the kit
 durable, then get out of the way. Every screen has one primary action and a visible way back.
 
-The person's words are **protect**, **lock**, **unlock**, **passphrase** and **recovery kit**. The
+The person's words are **protect**, **lock**, **unlock**, **passphrase**, **recovery kit** and
+**recovery key**. The
 technical words — encrypted workspace, workspace key, AES-256-GCM, scrypt — stay in
 [the spec](../spec/encryption.md). The setting is **Document protection**, never "encryption" or
 "vault" in the person's view.
@@ -37,7 +39,7 @@ app is blocked while protection is off.
 > **It does not protect:**
 > - a session you leave unlocked;
 > - malware or a compromised computer;
-> - app files, caches, logs or screens.
+> - app files, caches, logs or the home screen layout.
 >
 > **You will need:** a passphrase you can remember, and a recovery kit saved somewhere else.
 
@@ -50,8 +52,8 @@ S13.5 and S13.8, in the person's words.
 
 > **Create a passphrase**
 >
-> You will enter it once each time you open Suite. Use at least 12 characters; a few words you can
-> remember is easier and stronger than a short password.
+> You will enter it once each time you open Suite. Use at least 12 characters; a phrase of a few
+> words you can remember is easier and stronger than a short password.
 >
 > Passphrase
 > Confirm passphrase
@@ -94,42 +96,7 @@ the kit again before you continue." The test is local; nothing is uploaded.
 The kit is shown once. The screen says: "You will not see this kit again. You can replace it later
 from Document protection." Replacing it is a new kit; the old one stops working.
 
-### 1d. Protecting existing documents
-
-> **Protecting your documents**
->
-> Suite is locking each document on this device. Keep Suite open until this finishes. If it stops, it
-> will continue where it left off.
->
-> 3 of 12 documents
-> [progress bar]
-
-The current document name is optional and wraps; the count is the source of truth. While this runs,
-opening a document shows "Suite is finishing a change. Keep it open." rather than a blank pane. On
-completion:
-
-> **Your documents are protected.**
->
-> New documents will be protected automatically.
-
-Primary: **Done**.
-
-The plaintext answer is on this screen, before "Done":
-
-> The readable originals on this device have been replaced. Suite keeps a locked copy from before the
-> change in case something goes wrong. A copy you made earlier, a cloud provider's version history, or
-> a full-disk backup can still contain the readable version.
-
-No claim of secure erasure, and no hidden second copy. The locked pre-migration copy is named in the
-spec; the person only needs to know it exists and that it is locked.
-
-If the process stops, the next start shows:
-
-> **Protection stopped before it finished.**
->
-> Continue to lock the remaining documents. Your documents are not all protected yet.
-
-Primary: **Continue**. There is no "start fresh" option here; the marker resumes the same migration.
+**Turn on protection** starts the migration in §4.
 
 ## 2. The recovery kit
 
@@ -221,7 +188,44 @@ destructive action names the documents and requires a second confirmation; it ne
 "reset" them. "Start over" removes the locked files and creates a new, empty protection setup. It
 does not recover anything.
 
-## 4. Error states
+## 4. Existing documents
+
+> **Protecting your documents**
+>
+> Suite is locking each document on this device. Keep Suite open until this finishes. If it stops, it
+> will continue where it left off.
+>
+> 3 of 12 documents
+> [progress bar]
+
+The current document name is optional and wraps; the count is the source of truth. While this runs,
+opening a document shows "Suite is finishing a change. Keep it open." rather than a blank pane. On
+completion:
+
+> **Your documents are protected.**
+>
+> New documents will be protected automatically.
+
+Primary: **Done**.
+
+The plaintext answer is on this screen, before "Done":
+
+> The readable originals on this device have been replaced. Suite keeps a locked copy from before the
+> change in case something goes wrong. A copy you made earlier, a cloud provider's version history, or
+> a full-disk backup can still contain the readable version.
+
+No claim of secure erasure, and no hidden second copy. The locked pre-migration copy is named in the
+spec; the person only needs to know it exists and that it is locked.
+
+If the process stops, the next start shows:
+
+> **Protection stopped before it finished.**
+>
+> Continue to lock the remaining documents. Your documents are not all protected yet.
+
+Primary: **Continue**. There is no "start fresh" option here; the marker resumes the same migration.
+
+## 5. Error states
 
 Every message says what happened, what is safe, and what to do next. The stable codes in the spec
 (`wrong-passphrase`, `corrupt`, `wrong-recovery-key`, `migration-incomplete`) are for the code and the
@@ -233,7 +237,7 @@ log; the person never sees them.
 | Throttled attempts | "Wait a few seconds, then try again." | The field is disabled until the wait ends, with the remaining seconds spoken, not counted down in color |
 | Wrong recovery key | "That recovery key does not match your documents. Check the kit you saved and try again." | **Try the passphrase** / **Choose another kit file** |
 | Not a kit | "This file is not a Suite recovery kit." | **Choose another file** |
-| A damaged document | "One document could not be opened. It was changed or damaged after it was saved. Your other documents are safe." | **Open the other documents** / **Show the file** / **Restore from a backup** |
+| A damaged document | "One document could not be opened. It was changed or damaged after it was saved. Your other documents still open." | **Open the other documents** / **Show the file** / **Restore from a backup** |
 | Migration interrupted | "Protection stopped before it finished. Continue to lock the remaining documents." | **Continue** |
 | Locked | "Your documents are locked. Unlock to open them." | **Unlock** |
 | Newer document | "This document was made with a newer Suite. Update Suite to open it. The file has not been changed." | **Update Suite** / **Close** |
@@ -241,7 +245,7 @@ log; the person never sees them.
 A damaged document is isolated: one bad file does not lock the person out of the rest. If the first
 document the host tries is damaged, it tries the others before it shows this message.
 
-## 5. Copy and interaction rules
+## 6. Copy and interaction rules
 
 - **One name for each thing.** Protect, lock, unlock, passphrase, recovery kit, recovery key,
   documents. Never "encrypt", "workspace", "key" on its own, "cipher", "vault", "AES", "scrypt",
@@ -265,7 +269,7 @@ document the host tries is damaged, it tries the others before it shows this mes
 - **Opt-in only.** No modal on first run, no blocked app, no repeated nag. A person who says "Not now"
   sees the setting again only if they open it.
 
-## 6. What the slices must do
+## 7. What the slices must do
 
 The implementation and review slices load `impeccable` before UI work. The brief is the agreed
 direction; it is not a substitute for the screen work.
