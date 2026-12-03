@@ -77,9 +77,9 @@ the channel is always today's work rather than a build someone remembered to pro
 [`.github/workflows/slop.yml`](../../.github/workflows/slop.yml).
 
 The page is one build, tagged `suite-slop-<YYYY.MM.DD>-<sha7>` and marked *pre-release*. Its title,
-body and Suite Go asset name the commit: the APK is
-`suite-go-slop-<version>-<sha7>.apk`. A second run for the same commit is a no-op, not a moved tag.
-A burst of pushes builds only the tip.
+body and assets name the commit: the APK is `suite-go-slop-<version>-<sha7>.apk` and the Windows
+installer is `Suite-Desk-Slop-Setup-<version>-slop.exe`. A second run for the same commit is a no-op,
+not a moved tag. A burst of pushes builds only the tip.
 
 The proof boundary is written on the page, because it is narrower than the next boundary up:
 
@@ -116,9 +116,9 @@ signed version. A pack update is a version update, not a channel move.
 
 - **Suite Desk** is the desktop superapp and the host that opens packs.
 - **Suite Desk on Windows** carries the same channel as the Flatpak, with its own identity and data
-  root: `run.suite.desk` on stable and `run.suite.<channel>.desk` on a pre-release. The installer is
-  unsigned and has no auto-update, so SmartScreen warns and a channel is changed by installing that
-  channel's installer.
+  root: `run.suite.desk` on stable and `run.suite.<channel>.desk` on a pre-release. Every channel,
+  slop included, has a Windows installer; the installer is unsigned and has no auto-update, so
+  SmartScreen warns and a channel is changed by installing that channel's installer.
 - **Suite Go** is the mobile superapp and the container that opens domains as packs.
 - **Packs** carry a signed version, a contract version and a hash-pinned file set. They do not carry a
   channel.
@@ -551,6 +551,31 @@ No device or emulator is involved.
 The keystore, its password file, the fingerprint pin and the rotation order are in [Android
 notes](android.md#release-signing-and-channels) and [Manage signing keys](keys.md#android-release-keystore).
 
+## Windows installer
+
+Suite Desk on Windows ships an unsigned per-user NSIS installer for x64, attached to the rolling
+release in the same four channels. The installer is built from the same commit and channel as the
+Flatpak and carries a channel-scoped application identity: `run.suite.desk` on stable and
+`run.suite.<channel>.desk` on a pre-release. The identity also names the Start-menu entry and the
+installer file.
+
+| Channel | Asset | Application id |
+| --- | --- | --- |
+| `stable` | `Suite-Desk-Setup-<version>.exe` | `run.suite.desk` |
+| `slop` | `Suite-Desk-Slop-Setup-<version>-slop.exe` | `run.suite.slop.desk` |
+| `nightly` | `Suite-Desk-Nightly-Setup-<version>-nightly.exe` | `run.suite.nightly.desk` |
+| `preview` | `Suite-Desk-Preview-Setup-<version>-preview.exe` | `run.suite.preview.desk` |
+
+Every asset has a `.sha256` beside it. Stable also uploads the same bytes as `Suite-Desk-Setup.exe`,
+the version-free name the release tables link through `releases/latest`; the versioned file stays the
+published name. A pre-release has no stable alias, so a channel download cannot be mistaken for the
+stable one. `release.yml` builds stable, nightly and preview; `slop.yml` builds the slop installer.
+There is no Authenticode certificate and no auto-update, so SmartScreen warns on first run.
+
+The runtime data root is still hard-coded to the `Suite Desk` product name (#609 follow-up), so two
+Windows channels installed on one machine share one data root until that change lands. The
+installer's identity and shortcuts are already channel-scoped.
+
 ## Packs and cards
 
 Canvas, Planner, Budget and Help build as signed `.suitepack` archives, and the release index job
@@ -597,10 +622,11 @@ published.
 
 ## Platforms
 
-Linux is the only desktop platform with published builds. Android has release-signed APKs on the
-rolling release. macOS and Windows are configured but have no signing identity, so there is nothing
-to download. A pack's `platforms` declaration is what a host compares with its own kind and served
-capabilities; it does not create a build that does not exist.
+Linux ships a Flatpak, Android has release-signed APKs on the rolling release, and Windows ships an
+unsigned installer. All three carry the four channels. macOS is configured but has no signing identity
+and no public download, so there is nothing to install from it. A pack's `platforms` declaration is
+what a host compares with its own kind and served capabilities; it does not create a build that does
+not exist.
 
 ## The signature
 

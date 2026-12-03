@@ -215,8 +215,7 @@ function goChannelCell(
  * Stable links the alias once the release carries it. Until then it links the
  * Latest release page, where the versioned installer is listed: the README
  * restates no version, and a page link cannot 404 while the alias is absent. A
- * pre-release names its versioned installer on its own page; slop builds none,
- * so its cell is an em dash rather than an asset that does not exist.
+ * pre-release, slop included, names its versioned installer on its own page.
  */
 function readmeWindowsCell(name, windowsApp, { windowsAliasLive = false } = {}) {
   if (windowsApp === null) return null;
@@ -915,11 +914,12 @@ export const WINDOWS_INSTALLER_ALIAS = "Suite-Desk-Setup.exe";
 /**
  * The channels that build a Windows installer.
  *
- * `release.yml`'s Windows job runs for preview, nightly and stable. Slop is
- * published by `slop.yml`, which builds no installer, so the README must not
- * invent one there.
+ * `release.yml`'s Windows job runs for preview, nightly and stable; slop is
+ * published by `slop.yml`, which builds its own slop installer. All four
+ * channels ship one, so the README names the versioned file on every
+ * pre-release row and the alias on stable.
  */
-export const WINDOWS_INSTALLER_CHANNELS = ["stable", "nightly", "preview"];
+export const WINDOWS_INSTALLER_CHANNELS = ["stable", "nightly", "preview", "slop"];
 
 /**
  * The Windows installer a Desk version attaches to the rolling release.
@@ -1481,10 +1481,9 @@ export function entriesForSection(entries, sectionId) {
 /**
  * The Desktop rows a page on `channel` may show.
  *
- * Windows is one Desktop row beside the Linux Flatpak, but only the channels
- * `release.yml` builds an installer for carry it. Slop publishes itself from
- * `slop.yml`, which builds no installer, so its Desktop table keeps one row
- * rather than naming a file that will never exist.
+ * Windows is one Desktop row beside the Linux Flatpak, and every channel ships
+ * an installer: `release.yml` builds stable, nightly and preview, and `slop.yml`
+ * builds the slop one.
  */
 export function desktopEntriesFor(entries, channel = "stable") {
   const desktop = entriesForSection(entries, "desktop");
@@ -1570,7 +1569,8 @@ export function desktopWindowsNote({
         : `[\`${checksumName}.sha256\`](${releaseAssetUrl(tag, `${checksumName}.sha256`)})`;
   return [
     `Suite Desk on Windows is an unsigned x64 installer on the ${channel} channel. It installs`,
-    "per user, opens the same packs and keeps its own data root; there is no auto-update.",
+    "per user, opens the same packs and carries the channel's own application identity; there is no",
+    "auto-update.",
     "Windows SmartScreen warns the first time it runs: choose **More info → Run anyway** only",
     `after checking ${checksum}.`,
     "",
@@ -2076,7 +2076,7 @@ export function aggregateReleaseBody(
     "",
     ...aggregateSection("Desktop", desktopEntries, tableOptions),
     "",
-    ...(hasWindowsRow(desktopEntries) && channel !== "slop"
+    ...(hasWindowsRow(desktopEntries)
       ? desktopWindowsNote({
           channel,
           draft,
@@ -2231,7 +2231,7 @@ export function releasesPage(
       channel,
     }),
     "",
-    ...(hasWindowsRow(desktopEntries) && channel !== "slop"
+    ...(hasWindowsRow(desktopEntries)
       ? desktopWindowsNote({
           channel,
           tag: aggregatePublished ? tag : null,

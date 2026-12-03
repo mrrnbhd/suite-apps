@@ -105,12 +105,13 @@ build at all: their Flatpak builds are retired and their signed packs carry the 
 
 Slop is the exception that does not wait for a person: every code push to `main` that changes a host
 publishes it. The `slop` workflow reads the push diff and builds only the host whose sources changed —
-the Desk host on `--channel slop` (`run.suite.slop.desk//slop`), and/or the Suite Go slop APK — then
-writes the page. A docs or workflow-only push publishes nothing, and a shared-package or packaging
-change rebuilds both hosts.
+the Desk host on `--channel slop` (`run.suite.slop.desk//slop`), the Suite Go slop APK, and the slop
+Windows installer — then writes the page. A docs or workflow-only push publishes nothing, and a
+shared-package or packaging change rebuilds both hosts.
 It runs no fresh gate, e2e, clean install, SBOM,
 attestation or pack index; the page says **merge-queue-proven, not full-gate-proven**. Its tag is
-`suite-slop-<YYYY.MM.DD>-<sha7>` and the APK is `suite-go-slop-<version>-<sha7>.apk`. The seven
+`suite-slop-<YYYY.MM.DD>-<sha7>`, the APK is `suite-go-slop-<version>-<sha7>.apk` and the Windows
+installer is `Suite-Desk-Slop-Setup-<version>-slop.exe`. The seven
 newest slop pages are kept, a second run for the same commit is a no-op, and stable refs and Latest
 are never moved. [Channels](channels.md#slop-publication) states the promise.
 
@@ -134,8 +135,9 @@ links the versioned installer, so the current Latest page never advertises a dea
 publication adds the alias and the next generated table switches to it automatically. The README's
 stable Windows cell follows the same rule, but links the Latest release page until the alias exists
 because the README restates no version. A pre-release names its versioned installer on its own page
-(`Suite-Desk-<Channel>-Setup-<version>-<channel>.exe`) and has no stable alias. Slop builds no
-installer, so its Desktop table keeps only the Linux row.
+(`Suite-Desk-<Channel>-Setup-<version>-<channel>.exe`) and has no stable alias; slop's is
+`Suite-Desk-Slop-Setup-<version>-slop.exe`. Every channel has a Windows row, so no Desktop table
+falls back to the Linux-only form.
 
 Every note names the channel the release was published from — `stable`, `nightly`, `preview` or
 `slop` — separately from the product maturity, so a `stable`-channel build can still be `alpha`. A
@@ -330,11 +332,17 @@ Build it on Windows (or the Windows runner) after the shared libraries:
 node hosts/desk/scripts/package-windows.mjs --channel stable
 ```
 
-`.github/workflows/release.yml` runs the same command in its `windows` job for every channel. That
-job installs the NSIS package silently, launches the installed app for ten seconds, writes the
-installer's `.sha256`, attests the bytes and uploads them for the publish job. The publish job adds
-the digest to `release-manifest.json` with `--windows`, attaches the installer and the checksum to
-the draft before publication, and the notes name the file.
+`.github/workflows/release.yml` runs the same command in its `windows` job for every stable, nightly
+and preview publication. That job installs the NSIS package silently, launches the installed app for
+ten seconds, writes the installer's `.sha256`, attests the bytes and uploads them for the publish job.
+The publish job adds the digest to `release-manifest.json` with `--windows`, attaches the installer
+and the checksum to the draft before publication, and the notes name the file.
+
+Slop has its own `windows` job in `.github/workflows/slop.yml`, gated on the Desk target and on the
+slop publish/rehearsal rule. It runs the same `package-windows.mjs --channel slop` and the same
+silent install and ten-second launch smoke, writes the checksum and uploads the artifact; the slop
+publish job attaches `Suite-Desk-Slop-Setup-<version>-slop.exe` and its `.sha256` to the slop draft.
+Slop keeps its narrower proof boundary: no fresh gate, no SBOM and no attestation.
 
 A stable publication also copies the same bytes to `Suite-Desk-Setup.exe` on the draft, the
 version-free alias the Desktop table links through `releases/latest`. It writes
