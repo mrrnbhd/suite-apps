@@ -1,6 +1,6 @@
 import { jsx as _jsx } from "react/jsx-runtime";
 import { cx } from "../cx.js";
-import { SUITE_MARK_PATH, SUITE_MARK_VIEW_BOX } from "./suiteMark.js";
+import { SUITE_MARK_PATH, SUITE_MARK_VIEW_BOX } from "./suiteMarkData.js";
 const SIZES = {
     sm: { tile: "h-6 w-6", radius: "rounded-sm" },
     md: { tile: "h-7 w-7", radius: "rounded-md" },

@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { cx } from "../cx.js";
-import { SUITE_MARK_PATH, SUITE_MARK_VIEW_BOX } from "./suiteMark.js";
+import { SUITE_MARK_PATH, SUITE_MARK_VIEW_BOX } from "./suiteMarkData.js";
 
 /**
  * The Suite mark: the product's own tile and monogram.
