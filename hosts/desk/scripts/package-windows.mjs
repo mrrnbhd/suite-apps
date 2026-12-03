@@ -82,12 +82,10 @@ function main(argv) {
   const { channel } = parse(argv);
   const version = JSON.parse(readFileSync(join(root, "package.json"), "utf8")).version;
   const identity = windowsIdentity(channel, version);
-  const binary = join(
-    root,
-    "node_modules",
-    ".bin",
-    process.platform === "win32" ? "electron-builder.cmd" : "electron-builder",
-  );
+  // Run electron-builder's CLI through Node, not the `.cmd` shim. A shell
+  // would split `-c.productName=Suite Desk Nightly` at its spaces; `execFile`
+  // with this path keeps every argument whole on Windows and Linux alike.
+  const cli = join(root, "node_modules", "electron-builder", "cli.js");
   const args = [
     "--win",
     "nsis",
@@ -104,12 +102,7 @@ function main(argv) {
       `  appId      ${identity.appId}\n` +
       `  installer  ${identity.artifactName}\n`,
   );
-  execFileSync(binary, args, {
-    cwd: root,
-    stdio: "inherit",
-    // electron-builder is a `.cmd` shim on Windows; cmd.exe is what can run it.
-    shell: process.platform === "win32",
-  });
+  execFileSync(process.execPath, [cli, ...args], { cwd: root, stdio: "inherit" });
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
