@@ -11,7 +11,9 @@
  * Latest alias; a pre-release row names the page shape pruning keeps), the
  * landing page must link both README table sections, the docs index must link
  * the Channels page and the release list, and no surface may name a concrete
- * release tag that is not the newest published page of its channel.
+ * release tag that is not the newest published page of its channel. The
+ * Windows installer may use the version-free alias only once the newest stable
+ * release carries it; until then the landing page links the Latest page.
  *
  * Usage: node scripts/site-check.mjs
  */
@@ -28,6 +30,7 @@ import {
   isChannelTag,
   newestPages,
   readmeChannelsDrift,
+  releaseAssets,
 } from "./release-status.mjs";
 
 const LANDING_FILE = "site/src/index.html";
@@ -65,12 +68,15 @@ const STABLE_INSTALL = [
     name: "the Suite-Desk-Setup.exe link (the Latest page until the stable alias exists)",
   },
 ];
+/** The version-free Windows installer alias, once a stable release carries it. */
+const WINDOWS_ALIAS =
+  "https://github.com/mrrnbhd/suite-apps/releases/latest/download/Suite-Desk-Setup.exe";
 /** Every asset download on the landing page must be the latest stable alias. */
 const DOWNLOAD_LINK =
   /https:\/\/github\.com\/mrrnbhd\/suite-apps\/releases\/(?:latest|download)\/[^"')\s]+/gu;
 const STABLE_DOWNLOAD_ALIASES = new Set([
   "https://github.com/mrrnbhd/suite-apps/releases/latest/download/suite-go.apk",
-  "https://github.com/mrrnbhd/suite-apps/releases/latest/download/Suite-Desk-Setup.exe",
+  WINDOWS_ALIAS,
 ]);
 
 function channelOfTag(tag) {
@@ -91,7 +97,7 @@ function missingChannel(channel) {
  * surfaces that exist. The built pages are optional so a checkout can run the
  * check before `site:build`.
  */
-export function siteProblems({ releases, pages }) {
+export function siteProblems({ releases, pages, windowsAliasPublished = null }) {
   const problems = [];
   const newest = newestPages(releases);
 
@@ -162,6 +168,12 @@ export function siteProblems({ releases, pages }) {
         );
       }
     }
+
+    if (windowsAliasPublished === false && text.includes(WINDOWS_ALIAS)) {
+      problems.push(
+        `${file}: the Windows alias is not published on the newest stable; link the latest release page`,
+      );
+    }
   }
 
   for (const [file, text] of [
@@ -175,6 +187,17 @@ export function siteProblems({ releases, pages }) {
   }
 
   return problems;
+}
+
+/**
+ * Whether the newest stable release carries the version-free Windows alias.
+ * True/false when the release assets were read, null when the read failed.
+ */
+export function windowsAliasPublished(tag) {
+  if (typeof tag !== "string" || tag === "") return null;
+  const assets = releaseAssets(tag);
+  if (assets === null) return null;
+  return assets.some((asset) => asset?.name === "Suite-Desk-Setup.exe");
 }
 
 /** The surfaces this checkout carries; a built page is read only when it exists. */
@@ -203,14 +226,18 @@ function main() {
     process.exit(1);
   }
 
-  const problems = siteProblems({ releases, pages: readSitePages() });
+  const newest = newestPages(releases);
+  const problems = siteProblems({
+    releases,
+    pages: readSitePages(),
+    windowsAliasPublished: windowsAliasPublished(newest.stable),
+  });
   if (problems.length > 0) {
     for (const problem of problems) console.error(problem);
     console.error(`\n${problems.length} site release problem(s).`);
     process.exit(1);
   }
 
-  const newest = newestPages(releases);
   const pages = CHANNEL_ORDER.map((channel) => `${channel}=${newest[channel]}`).join(", ");
   process.stdout.write(
     `site-check: README, landing page and docs index carry the newest pages (${pages}).\n`,

@@ -101,8 +101,9 @@ The install section always points at the latest stable: the signed Flatpak remot
 `releases/latest/download/suite-go.apk`. The Windows link goes to the **latest release page** until
 that release carries the version-free `Suite-Desk-Setup.exe` alias; once it does, the link can use
 `releases/latest/download/Suite-Desk-Setup.exe` again. Keep the links version-free;
-`scripts/site-check.mjs` accepts either Windows form and fails a versioned download. Mini-apps
-install from **Settings → Packs**, not as separate Flatpaks.
+`scripts/site-check.mjs` reads the newest stable release's assets, rejects the alias while that
+release does not carry it, and accepts the Latest page in the meantime. It also fails a versioned
+download. Mini-apps install from **Settings → Packs**, not as separate Flatpaks.
 
 ## Documentation renderer
 
