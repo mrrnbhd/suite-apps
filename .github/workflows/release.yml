@@ -288,6 +288,12 @@ jobs:
       - name: Install
         run: pnpm install --frozen-lockfile
 
+      - name: Playwright chromium
+        # The UI row runs the story suite in a real browser, and this job has no
+        # cached browser from `ci.yml`. Install it before the gate so a scheduled
+        # release does not fail on a missing executable.
+        run: pnpm --filter @suite/ui exec playwright install --with-deps chromium
+
       # The claims are public and short-lived; printing them turns an opaque
       # AssumeRoleWithWebIdentity refusal into the exact sub and aud AWS saw.
       - name: OIDC claims
