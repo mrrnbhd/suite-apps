@@ -49,6 +49,18 @@ describe("the desktop boot", () => {
     expect(create.mock.calls[0]?.[0].snapshot.byteLength).toBeGreaterThan(0);
   });
 
+  it("reports a host that refuses the first document instead of configuring an empty session", async () => {
+    const create = vi.fn(
+      async (_seed: Parameters<DesktopBridge["createDocument"]>[0]) =>
+        ({ ok: false, reason: "The host has no room for a canvas." }) as const,
+    );
+
+    await expect(configureDesktopSession(bridge(async () => null, create))).rejects.toThrow(
+      "The host has no room for a canvas.",
+    );
+    expect(getSession().workspaceId).toBeNull();
+  });
+
   it("keeps the workspace a direct URL named when its document is not there yet", async () => {
     window.history.replaceState(null, "", "/?workspace=ws-1");
     configureSession(standaloneSession({ workspaceId: "ws-1" }));

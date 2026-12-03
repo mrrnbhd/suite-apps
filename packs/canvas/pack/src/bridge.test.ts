@@ -104,6 +104,20 @@ describe("Canvas's pack bridge", () => {
     expect(pack.documentId()).toBe("doc-newer");
   });
 
+  it("adopts a zero-byte host document instead of orphaning it", async () => {
+    const documents = memoryDocuments({ "empty-doc": new Uint8Array() });
+    const pack = createCanvasPack({ host: { documents }, boundaries: false });
+
+    const opened = await pack.bridge.loadDocument();
+
+    expect(opened?.info.path).toBe("empty-doc");
+    expect(opened?.snapshot.byteLength).toBeGreaterThan(0);
+    const saved = documents.files.get("empty-doc");
+    expect(saved?.byteLength).toBeGreaterThan(0);
+    expect(readWorkspaceFile(textOf(saved as Uint8Array)).file.workspaceId).toBe("empty-doc");
+    expect(documents.files.size).toBe(1);
+  });
+
   it("coalesces a save until the boundary, then writes the whole envelope", async () => {
     const documents = memoryDocuments();
     const pack = createCanvasPack({

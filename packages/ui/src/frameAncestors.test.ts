@@ -13,25 +13,41 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
  * in a meta element, so a pack cannot deliver this rule from its own HTML.
  *
  * Playwright is `@suite/ui`'s browser dependency because the story suite already uses it. The
- * server is local and ephemeral; the browser is headless.
+ * server is local and ephemeral; the browser is headless. Every page is a fixed literal, so a
+ * request path cannot become markup.
  */
 
 const children = {
   blocked: {
+    title: "blocked",
     header: "frame-ancestors 'none'",
+    meta: "",
     body: "child-blocked",
+    beacon: 'fetch("/beacon?child=blocked")',
   },
   allowed: {
+    title: "allowed",
     header: "frame-ancestors 'self'",
+    meta: "",
     body: "child-allowed",
+    beacon: 'fetch("/beacon?child=allowed")',
   },
   meta: {
+    title: "meta",
     header: null,
+    meta: '<meta http-equiv="Content-Security-Policy" content="frame-ancestors \'none\'">',
     body: "child-meta",
+    beacon: 'fetch("/beacon?child=meta")',
   },
 } as const;
 
 type Child = keyof typeof children;
+
+const parents: Record<Child, string> = {
+  blocked: '<!doctype html><title>parent</title><iframe src="/blocked"></iframe>',
+  allowed: '<!doctype html><title>parent</title><iframe src="/allowed"></iframe>',
+  meta: '<!doctype html><title>parent</title><iframe src="/meta"></iframe>',
+};
 
 let browser: Browser;
 let server: http.Server;
@@ -46,21 +62,42 @@ beforeAll(async () => {
       reply.end("seen");
       return;
     }
-    if (url.pathname === "/parent") {
+
+    const send = (spec: (typeof children)[Child]): void => {
       reply.setHeader("content-type", "text/html");
+      if (spec.header !== null) reply.setHeader("content-security-policy", spec.header);
       reply.end(
-        `<!doctype html><title>parent</title><iframe src="/${url.searchParams.get("child")}"></iframe>`,
+        `<!doctype html><title>${spec.title}</title>${spec.meta}` +
+          `<p id="marker">${spec.body}</p><script>${spec.beacon}</script>`,
       );
+    };
+
+    if (url.pathname === "/parent-blocked") {
+      reply.end(parents.blocked);
       return;
     }
-    const child = (url.pathname.slice(1) || "blocked") as Child;
-    const spec = children[child];
-    reply.setHeader("content-type", "text/html");
-    if (spec.header !== null) reply.setHeader("content-security-policy", spec.header);
-    reply.end(
-      `<!doctype html><title>${child}</title><p id="marker">${spec.body}</p>` +
-        `<script>fetch("/beacon?child=${child}")</script>`,
-    );
+    if (url.pathname === "/parent-allowed") {
+      reply.end(parents.allowed);
+      return;
+    }
+    if (url.pathname === "/parent-meta") {
+      reply.end(parents.meta);
+      return;
+    }
+    if (url.pathname === "/blocked") {
+      send(children.blocked);
+      return;
+    }
+    if (url.pathname === "/allowed") {
+      send(children.allowed);
+      return;
+    }
+    if (url.pathname === "/meta") {
+      send(children.meta);
+      return;
+    }
+    reply.statusCode = 404;
+    reply.end("not found");
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
@@ -74,7 +111,7 @@ afterAll(async () => {
 
 async function open(child: Child): Promise<Page> {
   const page = await browser.newPage();
-  await page.goto(`${base}/parent?child=${child}`);
+  await page.goto(`${base}/parent-${child}`);
   return page;
 }
 
@@ -105,18 +142,26 @@ describe("a same-origin iframe under frame-ancestors", () => {
     const page = await open("allowed");
     const frame = await frameAt(page, "allowed");
     expect(frame).toBeDefined();
+    expect(new URL(frame?.url() ?? "").origin).toBe(new URL(page.url()).origin);
     expect(await frame?.locator("#marker").textContent()).toBe("child-allowed");
     await expect.poll(() => beacons).toContain("allowed");
     await page.close();
   });
 
-  it("ignores the directive when the child carries it in a meta element", async () => {
+  it("ignores a real meta frame-ancestors directive", async () => {
     // Measured in Chromium, and in the Android WebView 133 on the ATD image: the child loads.
     // A pack cannot block its own iframe from its HTML, which is why the shape check refuses
     // the declaration instead of trusting it to run.
     const page = await open("meta");
     const frame = await frameAt(page, "meta");
     expect(frame).toBeDefined();
+    const content = await frame?.evaluate(
+      () =>
+        document
+          .querySelector('meta[http-equiv="Content-Security-Policy"]')
+          ?.getAttribute("content") ?? "",
+    );
+    expect(content).toContain("frame-ancestors 'none'");
     expect(await frame?.locator("#marker").textContent()).toBe("child-meta");
     await page.close();
   });

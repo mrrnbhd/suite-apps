@@ -30,6 +30,7 @@ import { useSavedViews } from "./chrome/ViewsBar";
 import { usePresenceStore } from "./collab/usePresenceStore";
 import { countRender } from "./dev/perf";
 import { openMediaPickerOnBoard } from "./editor/mediaPicker";
+import { desktopBridge } from "./host/bridge";
 import { useBootGate } from "./hooks/useBootGate";
 import { LIBRARY_SEARCH_FOCUS_EVENT } from "./hooks/useLibrarySearch";
 import { isStandalone } from "./session/mode";
@@ -47,6 +48,23 @@ import { viewsEnabled } from "./views/availability";
 const CARD_HALF_WIDTH = 144;
 const CARD_HALF_HEIGHT = 60;
 
+/** A page opened without the host that owns its file; there is nothing to open. */
+function NoHost() {
+  return (
+    <div
+      className="app-canvas flex h-screen w-screen flex-col items-center justify-center gap-4 px-6 text-center"
+      data-testid="no-host"
+    >
+      <div className="max-w-[360px]">
+        <h1 className="text-[15px] font-semibold text-[var(--ink)]">Open a canvas from Suite.</h1>
+        <p className="mt-1 text-[12px] leading-5 text-[var(--ink-muted)]">
+          This page needs the host that owns the file.
+        </p>
+      </div>
+    </div>
+  );
+}
+
 export default function App() {
   // A tab can outlive several deploys; the notice is how a reader learns that the
   // bug they are looking at was fixed an hour ago (see `staleBuild`).
@@ -56,11 +74,11 @@ export default function App() {
   const workspaceId = session.workspaceId;
   /*
     A pack host with no document gets a fresh workspace from the boot
-    (`configureDesktopSession`), so this is only the frame before that lands or
-    a host with no bridge at all. A blank page is the one surface that tells a
-    person nothing; the boot skeleton is the app's existing "opening" state.
+    (`configureDesktopSession`), so this is only the frame before that lands.
+    A page with no host bridge has nothing to open and must not spin forever;
+    the skeleton is only for the host that is about to hand one over.
   */
-  if (!workspaceId) return <BootSkeleton />;
+  if (!workspaceId) return desktopBridge() === null ? <NoHost /> : <BootSkeleton />;
 
   return (
     <ReactFlowProvider>

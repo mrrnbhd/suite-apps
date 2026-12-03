@@ -87,6 +87,22 @@ function LocalOnlyNotice() {
   );
 }
 
+/** The first document could not be made, so the boot has nothing to open. */
+function BootFailure({ reason }: { reason: string }) {
+  return (
+    <div
+      className="app-canvas flex h-screen w-screen flex-col items-center justify-center gap-4 px-6 text-center"
+      data-testid="boot-failure"
+    >
+      <CanvasMark size="lg" />
+      <div className="max-w-[360px]">
+        <h1 className="text-[15px] font-semibold text-[var(--ink)]">Canvas could not start.</h1>
+        <p className="mt-1 text-[12px] leading-5 text-[var(--ink-muted)]">{reason}</p>
+      </div>
+    </div>
+  );
+}
+
 /**
  * The relay boot: trade a share token for a session. Returns false when a
  * stand-in page was rendered instead of the app.
@@ -146,7 +162,12 @@ async function boot() {
       render(<StaleShell missing={missing} />);
       return;
     }
-    started = await bootDesktop(bridge);
+    try {
+      started = await bootDesktop(bridge);
+    } catch (error) {
+      render(<BootFailure reason={error instanceof Error ? error.message : String(error)} />);
+      return;
+    }
   }
   if (!started) return;
 

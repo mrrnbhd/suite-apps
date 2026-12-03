@@ -59,12 +59,17 @@ export async function configureDesktopSession(
     // A direct URL can name a workspace before its document exists; keep that id
     // and create it, exactly as a browser tab does.
     const workspaceId = current.workspaceId ?? freshWorkspaceId();
-    await bridge.createDocument({
+    const created = await bridge.createDocument({
       workspaceId,
       title: DEFAULT_WORKSPACE_NAME,
       snapshot: new LoroDoc().export({ mode: "snapshot" }),
       manifest: { boards: 0, cards: 0, types: 0, tags: 0 },
     });
+    if (!created.ok) {
+      // The boot cannot show a workspace that was not stored; say why instead of
+      // configuring a session that would render an empty frame.
+      throw new Error(created.reason);
+    }
     configureSession({
       ...standaloneSession(current),
       workspaceId,
