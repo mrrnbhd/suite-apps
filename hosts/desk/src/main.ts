@@ -1348,6 +1348,14 @@ function registerIpc(): void {
   onChrome(CHROME_IPC.completeFirstRun, async () => {
     await completeFirstRun();
   });
+  onChrome(CHROME_IPC.refreshCatalogue, async () => {
+    // One request, one response: re-run the same read startup uses, then answer the
+    // rows and sentence the chrome would have drawn. A failure falls back to the local
+    // directory exactly as the launch path does, and its sentence says so.
+    await refreshCatalogue();
+    publishPackData();
+    return { catalogue: catalogueView(), catalogueSource };
+  });
   onChrome(CHROME_IPC.reaskConsent, async (id, capability) => {
     if (typeof id !== "string" || !isPackCapability(capability)) return;
     const pack = packs.find((candidate) => candidate.id === id);

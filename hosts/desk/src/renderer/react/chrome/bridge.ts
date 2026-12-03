@@ -6,6 +6,7 @@ import type {
   BackupRestoreRequest,
   BackupRestoreResult,
   BackupSelectionView,
+  CatalogueRefreshView,
   FirstRunInstallResult,
   OverlayAction,
   OverlayClosedMessage,
@@ -50,6 +51,8 @@ export interface ChromeApi {
   installCataloguePack(id: string, version: string): Promise<unknown>;
   installFirstRunPack(id: string): Promise<FirstRunInstallResult>;
   completeFirstRun(): Promise<unknown>;
+  /** Re-read the catalogue index and answer the rows and source sentence it found. */
+  refreshCatalogue(): Promise<CatalogueRefreshView | undefined>;
   setTheme(choice: ThemeChoice): Promise<unknown>;
   reaskConsent(packId: string, capability: string): Promise<ShellState | undefined>;
   importRevocation(): Promise<unknown>;

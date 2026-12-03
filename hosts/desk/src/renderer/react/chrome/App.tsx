@@ -3,6 +3,7 @@ import {
   CommandSurface,
   type CommandSurfaceSource,
   FirstRun,
+  type FirstRunCatalogueState,
   type FirstRunPack,
   type FirstRunTheme,
   HostMenuBar,
@@ -22,6 +23,7 @@ import {
 } from "@suite/ui/chrome";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  type CatalogueRefreshView,
   commandClearsQuery,
   commandInvocationArgs,
   type OverlayDescriptor,
@@ -123,7 +125,7 @@ export function firstRunPacks(state: ShellState): readonly FirstRunPack[] {
       status,
       ...(entry.publisher === null
         ? {}
-        : { publisher: `${entry.publisher.id} · key ${entry.publisher.fingerprint}` }),
+        : { publisher: entry.publisher.id, publisherFingerprint: entry.publisher.fingerprint }),
       capabilities: entry.capabilities ?? [],
     };
   });
@@ -137,6 +139,69 @@ export function firstRunTheme(state: ShellState): FirstRunTheme {
     mode: theme.source ?? (theme.mode === "dark" ? "dark" : "light"),
     density: theme.density ?? "cozy",
   };
+}
+
+/** The wizard's view of the catalogue fetch, before and after a Retry. */
+export type DeskCatalogueState = "unknown" | "loading" | "ready" | "failed";
+
+export interface DeskCatalogueView {
+  /** The host's sentence naming the source it used. */
+  readonly source: string;
+  /** A full state has arrived from the host at least once. */
+  readonly received: boolean;
+  /** A Retry is in flight. */
+  readonly retrying: boolean;
+  /** The retry's own refusal, when the request itself failed. */
+  readonly failure: string | null;
+}
+
+/**
+ * Whether a catalogue sentence reports a failed index read.
+ *
+ * `refreshCatalogue` never throws on a bad index: it falls back to the local
+ * directory and names that source in `catalogueSource`. The healthy sentences name
+ * the published index or the deliberate no-index local source. The other two read
+ * `"…the published index was refused. …"` and `"The local catalogue directory is
+ * in use. <message>"`, and the module's opening default is the second, which is also
+ * the honest answer before a scan finishes.
+ */
+export function catalogueFetchFailed(source: string): boolean {
+  if (source.length === 0) return false;
+  if (source.startsWith("The published catalogue index is in use")) return false;
+  if (source.includes("no catalogue index is configured")) return false;
+  return (
+    source.includes("the published index was refused") ||
+    source.startsWith("The local catalogue directory is in use.")
+  );
+}
+
+/**
+ * The wizard's state: unknown before the first push, loading while a retry runs,
+ * failed only when the host says the index could not be read, and ready otherwise.
+ * An unknown or failed catalogue is never an empty catalogue.
+ */
+export function deskCatalogueState(view: DeskCatalogueView): DeskCatalogueState {
+  if (view.failure !== null) return "failed";
+  if (!view.received) return "unknown";
+  if (view.retrying) return "loading";
+  return catalogueFetchFailed(view.source) ? "failed" : "ready";
+}
+
+/** Replace the two fields a catalogue retry answers, leaving the rest of the state intact. */
+export function applyCatalogueRefresh<T extends Pick<ShellState, "catalogue" | "catalogueSource">>(
+  current: T,
+  next: Pick<ShellState, "catalogue" | "catalogueSource">,
+): T {
+  return { ...current, catalogue: next.catalogue, catalogueSource: next.catalogueSource };
+}
+
+/** One catalogue retry request, passing the host's answer to the caller that draws it. */
+export async function requestCatalogueRefresh(
+  api: Pick<ChromeApi, "refreshCatalogue">,
+  apply: (next: CatalogueRefreshView) => void,
+): Promise<void> {
+  const next = await api.refreshCatalogue();
+  if (next !== undefined) apply(next);
 }
 
 export interface ChromeAppProps {
@@ -174,6 +239,10 @@ export function ChromeApp({ api }: ChromeAppProps) {
   const [overlaySurface, setOverlaySurface] = useState<"settings" | "sync" | null>(null);
 
   const received = useRef(false);
+  /** Before the first full push the catalogue is unknown, not an empty success. */
+  const [stateReceived, setStateReceived] = useState(false);
+  const [catalogueRetrying, setCatalogueRetrying] = useState(false);
+  const [catalogueFailure, setCatalogueFailure] = useState<string | null>(null);
   const reportedHeight = useRef(0);
   /** The bar's Settings control, so closing Settings can focus it again. */
   const settingsTrigger = useRef<HTMLElement | null>(null);
@@ -232,6 +301,27 @@ export function ChromeApp({ api }: ChromeAppProps) {
     () => ({ api, run, runAction, runRelay, notify }),
     [api, run, runAction, runRelay, notify],
   );
+
+  /**
+   * Re-read the catalogue from the wizard's error state.
+   *
+   * The index fetch lives in the main process, so the chrome asks for one request
+   * and draws the answer. While it runs the wizard says it is reading, never that
+   * the catalogue is empty.
+   */
+  const retryCatalogue = useCallback(() => {
+    setCatalogueRetrying(true);
+    setCatalogueFailure(null);
+    void requestCatalogueRefresh(api, (next) =>
+      setState((current) => applyCatalogueRefresh(current, next)),
+    )
+      .catch((error: unknown) => {
+        const sentence = message(error, "The catalogue could not be read.");
+        setCatalogueFailure(sentence);
+        notify(sentence);
+      })
+      .finally(() => setCatalogueRetrying(false));
+  }, [api, notify]);
 
   const backupData = useMemo<PackSettingsDataProps>(
     () => ({
@@ -743,13 +833,17 @@ export function ChromeApp({ api }: ChromeAppProps) {
     api.onState((next) => {
       if (!next) return;
       received.current = true;
+      setStateReceived(true);
       setState(next);
       setLocalNotice(null);
     });
     api
       .state()
       .then((initial) => {
-        if (!received.current && initial) setState(initial);
+        if (!received.current && initial) {
+          setState(initial);
+          setStateReceived(true);
+        }
       })
       .catch((error: unknown) => {
         notify(message(error, "The host did not answer."));
@@ -869,6 +963,17 @@ export function ChromeApp({ api }: ChromeAppProps) {
   const pack = toHostPack(packMenuZones(state.packMenu, hostBarActions.packMenuAction));
   const noticeState: ShellState = localNotice === null ? state : { ...state, notice: localNotice };
 
+  const catalogueState = deskCatalogueState({
+    source: state.catalogueSource,
+    received: stateReceived,
+    retrying: catalogueRetrying,
+    failure: catalogueFailure,
+  });
+  const wizardCatalogueState: FirstRunCatalogueState =
+    catalogueState === "failed" ? "error" : catalogueState === "ready" ? "ready" : "loading";
+  const wizardCatalogueError =
+    catalogueFailure ?? (catalogueState === "failed" ? state.catalogueSource : null);
+
   return (
     <>
       <div id="host-bar" hidden={state.firstRun} ref={setHostBar}>
@@ -906,6 +1011,9 @@ export function ChromeApp({ api }: ChromeAppProps) {
             onComplete={async () => {
               await api.completeFirstRun();
             }}
+            catalogueState={wizardCatalogueState}
+            catalogueError={wizardCatalogueError}
+            onRefreshCatalogue={retryCatalogue}
           />
         ) : null}
       </div>
