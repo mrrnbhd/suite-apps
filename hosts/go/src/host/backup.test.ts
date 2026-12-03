@@ -1,5 +1,5 @@
 import { derivePackKey, generateDeviceKey } from "@suite/go";
-import { openBackup } from "@suite/host-policy/backup";
+import { createBackup, openBackup } from "@suite/host-policy/backup";
 import { describe, expect, it } from "vitest";
 import {
   backupFileName,
@@ -23,7 +23,7 @@ function text(value: string): Uint8Array {
 
 function memoryStore(seed = true): {
   readonly store: GoBackupStore;
-  readonly saved: { name: string; bytes: Uint8Array }[];
+  readonly saved: { name: string; bytes: Uint8Array; key: string }[];
   readonly keys: Map<string, string>;
   readonly files: Map<string, Uint8Array>;
   readonly documents: GoBackupDocument[];
@@ -32,7 +32,7 @@ function memoryStore(seed = true): {
   const keys = new Map<string, string>();
   const files = new Map<string, Uint8Array>();
   const documents: GoBackupDocument[] = [];
-  const saved: { name: string; bytes: Uint8Array }[] = [];
+  const saved: { name: string; bytes: Uint8Array; key: string }[] = [];
   let identity: string | null = null;
   if (seed) {
     keys.set("suite-go:shell:tabs", "tabs");
@@ -80,8 +80,8 @@ function memoryStore(seed = true): {
     async removeIdentity() {
       identity = null;
     },
-    async savePreRestore(name, bytes) {
-      saved.push({ name, bytes });
+    async savePreRestore(name, bytes, key) {
+      saved.push({ name, bytes, key });
       return name;
     },
   };
@@ -153,7 +153,7 @@ describe("go backup adapter", () => {
     expect(summary.installedPacks.map((pack) => pack.id)).toEqual(["budget", "planner"]);
   });
 
-  it("refuses an identity unless the opt-in is explicit", async () => {
+  it("keeps the current identity when the choice is declined", async () => {
     const source = memoryStore();
     const bundle = await exportGoBackup({
       store: source.store,
@@ -161,10 +161,74 @@ describe("go backup adapter", () => {
       installedPacks: PACKS,
     });
     const target = memoryStore(false);
+    await target.store.writeIdentity('{"current":true}');
+    const result = await restoreGoBackup({
+      store: target.store,
+      bytes: bundle,
+      passphrase: PASSPHRASE,
+      includeIdentity: false,
+      confirmReplace: true,
+    });
+    expect(result.preRestoreBackup).not.toBeNull();
+    expect(target.identity).toBe('{"current":true}');
+  });
+
+  it("creates no identity when the choice is declined and this device had none", async () => {
+    const source = memoryStore();
+    const bundle = await exportGoBackup({
+      store: source.store,
+      passphrase: PASSPHRASE,
+      installedPacks: PACKS,
+    });
+    const target = memoryStore(false);
+    await restoreGoBackup({
+      store: target.store,
+      bytes: bundle,
+      passphrase: PASSPHRASE,
+      includeIdentity: false,
+      confirmReplace: true,
+    });
+    expect(target.identity).toBeNull();
+  });
+
+  it("keeps the current identity when the bundle carries none", async () => {
+    const source = memoryStore(false);
+    await source.store.replaceKeys([["suite-go:shell:tabs", "bundle"]]);
+    const bundle = await exportGoBackup({
+      store: source.store,
+      passphrase: PASSPHRASE,
+      installedPacks: PACKS,
+    });
+    const target = memoryStore(false);
+    await target.store.writeIdentity('{"current":true}');
+    await restoreGoBackup({
+      store: target.store,
+      bytes: bundle,
+      passphrase: PASSPHRASE,
+      includeIdentity: true,
+      confirmReplace: true,
+    });
+    expect(target.identity).toBe('{"current":true}');
+  });
+
+  it("refuses a Desk bundle before writing anything", async () => {
+    const deskBundle = await createBackup(
+      [{ kind: "state", path: "state/local-storage.json", bytes: text("{}") }],
+      PASSPHRASE,
+      { host: "desk", kdf: { algorithm: "scrypt", N: 2 ** 10, r: 8, p: 1, dkLen: 32 } },
+    );
+    const target = memoryStore(false);
+    await target.store.replaceKeys([["suite-go:shell:tabs", "keep"]]);
     await expect(
-      restoreGoBackup({ store: target.store, bytes: bundle, passphrase: PASSPHRASE }),
-    ).rejects.toMatchObject({ code: "identity-opt-in" });
-    expect(target.keys.size).toBe(0);
+      restoreGoBackup({
+        store: target.store,
+        bytes: deskBundle,
+        passphrase: PASSPHRASE,
+        includeIdentity: true,
+        confirmReplace: true,
+      }),
+    ).rejects.toMatchObject({ code: "wrong-host" });
+    expect(target.keys.get("suite-go:shell:tabs")).toBe("keep");
   });
 
   it("refuses a non-empty store without a replace confirmation", async () => {
@@ -205,8 +269,12 @@ describe("go backup adapter", () => {
     });
     expect(result.replaced).toBe(true);
     expect(result.preRestoreBackup).toMatch(/^suite-pre-restore-\d+\.suitebackup$/u);
+    expect(result.preRestoreKey).toMatch(/\.suitebackup\.key$/u);
     expect(target.saved).toHaveLength(1);
-    const previous = await openBackup(target.saved[0]?.bytes ?? new Uint8Array(), PASSPHRASE);
+    const previous = await openBackup(
+      target.saved[0]?.bytes ?? new Uint8Array(),
+      target.saved[0]?.key ?? "",
+    );
     expect(previous.manifest.entries.map((entry) => entry.path)).toContain(
       "state/local-storage.json",
     );
@@ -286,6 +354,7 @@ describe("go backup adapter", () => {
     expect(failure).toBeInstanceOf(RestoreError);
     const message = (failure as Error).message;
     expect(message).toContain("suite-pre-restore-");
+    expect(message).toContain(".key");
     expect(message).toContain("Settings → Backup → Choose a backup");
   });
 
@@ -312,8 +381,8 @@ describe("go backup adapter", () => {
   });
 
   it("exposes its own refusal class", () => {
-    const error = new RestoreError("identity-opt-in", "sentence");
-    expect(error.code).toBe("identity-opt-in");
+    const error = new RestoreError("confirm-replace", "sentence");
+    expect(error.code).toBe("confirm-replace");
     expect(error.name).toBe("GoBackupRestoreError");
   });
 

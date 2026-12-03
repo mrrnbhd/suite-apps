@@ -156,10 +156,16 @@ export function createGoBackupStore(options: GoBackupStoreOptions): GoBackupStor
       );
     },
 
-    async savePreRestore(name, bytes) {
+    async savePreRestore(name, bytes, key) {
       await Filesystem.writeFile({
         path: name,
         data: bytesToBase64(bytes),
+        directory: Directory.Documents,
+        recursive: true,
+      });
+      await Filesystem.writeFile({
+        path: `${name}.key`,
+        data: bytesToBase64(new TextEncoder().encode(`${key}\n`)),
         directory: Directory.Documents,
         recursive: true,
       });

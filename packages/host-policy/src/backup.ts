@@ -5,12 +5,17 @@ import { sha256 } from "@noble/hashes/sha2.js";
  * The encrypted host backup container (`S14.1`, `S14.5`, `S14.6`).
  *
  * One file moves a Suite installation: documents, pack files, host state and,
- * when the person opts in, the device identity. The container is a small
+ * when the person chooses, the device identity. The container is a small
  * readable header followed by one AES-256-GCM ciphertext. The header carries
  * only what decryption needs — the format version, the KDF parameters, a salt,
- * an IV and the cipher name — so a later KDF or cipher can migrate without a
- * second file format. The entry table is inside the ciphertext, so document and
- * pack-file names are not exposed.
+ * an IV, the cipher name and the ciphertext length — so a later KDF or cipher
+ * can migrate without a second file format. The entry table is inside the
+ * ciphertext, so document and pack-file names are not exposed.
+ *
+ * The manifest records `host: "desk" | "go"`. The two hosts store different
+ * paths, so a bundle moves between machines of the same host; a caller that
+ * passes `expectedHost` refuses the other host's bundle before it sees an entry.
+ * Cross-host portability is #575 and depends on the portable identity in S2.8.
  *
  * The module is pure: bytes in, bytes out. It reads no file, no clock and no
  * platform API. Randomness and the creation time are injectable for tests; the
@@ -22,17 +27,19 @@ import { sha256 } from "@noble/hashes/sha2.js";
  *   offset 8    2 bytes   container version, big-endian (1 today)
  *   offset 10   4 bytes   header length, big-endian
  *   offset 14   n bytes   header: canonical UTF-8 JSON, keys in this order —
- *                         cipher, format, iv, kdf, salt, version
+ *                         cipher, format, iv, kdf, salt, size, version
  *   offset 14+n           ciphertext: AES-256-GCM output, including the tag
  *
  * The header bytes are the GCM additional authenticated data, so changing a KDF
- * parameter, the salt or the IV fails authentication instead of deriving a
- * different key silently.
+ * parameter, the salt, the IV or the size fails authentication instead of
+ * deriving a different key silently.
  *
  * The plaintext is a four-byte big-endian manifest length, the manifest JSON,
  * then each entry's bytes in manifest order. The manifest is canonical: entries
  * are sorted by path, then kind, and each row is `{ kind, path, size, sha256 }`.
  * Every hash is checked after decryption; one mismatch rejects the whole bundle.
+ * The container, manifest length, entry count, per-entry size and total entry
+ * bytes are capped before a byte reaches the caller.
  */
 
 export const BACKUP_MAGIC = "SUITEBKP";
@@ -59,6 +66,35 @@ export const DEFAULT_BACKUP_KDF: BackupKdfParameters = {
   dkLen: 32,
 };
 
+/** The host that wrote a bundle. A restore refuses the other host's bundle. */
+export type BackupHost = "desk" | "go";
+
+export const BACKUP_HOSTS: readonly BackupHost[] = ["desk", "go"];
+
+/** The size budget applied before and after decryption. */
+export interface BackupLimits {
+  /** The whole container, checked before decrypt. */
+  readonly maxContainerBytes: number;
+  /** The manifest JSON length, checked before parsing. */
+  readonly maxManifestBytes: number;
+  /** The sum of all entry sizes in the plaintext. */
+  readonly maxTotalBytes: number;
+  readonly maxEntryBytes: number;
+  readonly maxEntries: number;
+}
+
+/**
+ * The default budget: a bundle is expected to be an installation, not an image
+ * library. A host may lower it; a host that raises it owns the memory cost.
+ */
+export const DEFAULT_BACKUP_LIMITS: BackupLimits = {
+  maxContainerBytes: 512 * 1024 * 1024,
+  maxManifestBytes: 16 * 1024 * 1024,
+  maxTotalBytes: 512 * 1024 * 1024,
+  maxEntryBytes: 128 * 1024 * 1024,
+  maxEntries: 50_000,
+};
+
 /** Every kind of entry a bundle can carry. */
 export type BackupEntryKind = "document" | "pack-file" | "state" | "identity";
 
@@ -76,6 +112,8 @@ export interface BackupEntry {
 export interface BackupManifest {
   readonly format: "suite.backup.payload";
   readonly version: typeof BACKUP_PAYLOAD_VERSION;
+  /** The host whose data root the bundle describes. */
+  readonly host: BackupHost;
   readonly createdAt: number;
   readonly entries: readonly BackupEntry[];
 }
@@ -128,6 +166,8 @@ export type BackupErrorCode =
   | "damaged"
   | "invalid-entry"
   | "invalid-kdf"
+  | "wrong-host"
+  | "too-large"
   | "unavailable";
 
 /**
@@ -159,6 +199,9 @@ const SENTENCES: Readonly<Record<BackupErrorCode, string>> = {
   "invalid-entry":
     "This Suite backup names a file or entry that is not allowed. Nothing was changed.",
   "invalid-kdf": "This Suite backup records key-derivation parameters this build cannot use.",
+  "wrong-host":
+    "This backup was written by the other Suite host. A backup moves between machines of the same host; cross-host restore is not supported yet.",
+  "too-large": "This Suite backup is larger than this host will restore. Nothing was changed.",
   unavailable: "This build cannot open an encrypted backup.",
 };
 
@@ -178,14 +221,18 @@ export async function createBackup(
   input: readonly BackupInputEntry[],
   passphrase: string,
   options: {
+    readonly host: BackupHost;
     readonly createdAt?: number;
     readonly salt?: Uint8Array;
     readonly iv?: Uint8Array;
     readonly kdf?: BackupKdfParameters;
-  } = {},
+  },
 ): Promise<Uint8Array> {
   if (typeof passphrase !== "string" || passphrase.length === 0) {
     throw new BackupError("invalid-entry", "Enter a passphrase before writing a backup.");
+  }
+  if (!BACKUP_HOSTS.includes(options.host)) {
+    throw new BackupError("invalid-entry", "A backup must name the host that wrote it.");
   }
 
   const kdf = normaliseKdf(options.kdf ?? DEFAULT_BACKUP_KDF);
@@ -207,6 +254,7 @@ export async function createBackup(
   const manifest: BackupManifest = {
     format: "suite.backup.payload",
     version: BACKUP_PAYLOAD_VERSION,
+    host: options.host,
     createdAt,
     entries: sorted.map((entry) => ({
       kind: entry.kind,
@@ -253,9 +301,20 @@ export async function createBackup(
  * before the caller sees a byte; one mismatch refuses the whole bundle, so a
  * restore can never write half a set of documents.
  */
-export async function openBackup(bytes: Uint8Array, passphrase: string): Promise<OpenedBackup> {
+export async function openBackup(
+  bytes: Uint8Array,
+  passphrase: string,
+  options: {
+    readonly expectedHost?: BackupHost;
+    readonly limits?: Partial<BackupLimits>;
+  } = {},
+): Promise<OpenedBackup> {
+  const limits = normaliseLimits(options.limits);
   if (!(bytes instanceof Uint8Array)) {
     throw new BackupError("not-a-backup", SENTENCES["not-a-backup"]);
+  }
+  if (bytes.byteLength > limits.maxContainerBytes) {
+    fail("too-large", `The limit is ${formatMiB(limits.maxContainerBytes)}.`);
   }
   if (bytes.byteLength < 8) fail("not-a-backup");
   if (utf8Decode(bytes.subarray(0, 8)) !== BACKUP_MAGIC) fail("not-a-backup");
@@ -297,6 +356,9 @@ export async function openBackup(bytes: Uint8Array, passphrase: string): Promise
   if (plaintext.byteLength < 4) fail("damaged");
   const manifestLength = decodeUint32(plaintext, 0);
   if (manifestLength === 0 || 4 + manifestLength > plaintext.byteLength) fail("damaged");
+  if (manifestLength > limits.maxManifestBytes) {
+    fail("too-large", `The manifest limit is ${formatMiB(limits.maxManifestBytes)}.`);
+  }
 
   let manifestValue: unknown;
   try {
@@ -306,9 +368,24 @@ export async function openBackup(bytes: Uint8Array, passphrase: string): Promise
   }
   const manifest = parseManifest(manifestValue);
 
-  const data = plaintext.subarray(4 + manifestLength);
+  if (options.expectedHost !== undefined && manifest.host !== options.expectedHost) {
+    fail("wrong-host");
+  }
+  if (manifest.entries.length > limits.maxEntries) {
+    fail("too-large", `The entry limit is ${limits.maxEntries}.`);
+  }
   let expected = 0;
-  for (const entry of manifest.entries) expected += entry.size;
+  for (const entry of manifest.entries) {
+    if (entry.size > limits.maxEntryBytes) {
+      fail("too-large", `One entry is over the ${formatMiB(limits.maxEntryBytes)} limit.`);
+    }
+    expected += entry.size;
+    if (expected > limits.maxTotalBytes) {
+      fail("too-large", `The entry total is over the ${formatMiB(limits.maxTotalBytes)} limit.`);
+    }
+  }
+
+  const data = plaintext.subarray(4 + manifestLength);
   if (expected !== data.byteLength) fail("damaged");
 
   const entries: OpenedBackupEntry[] = [];
@@ -512,12 +589,33 @@ function parseHeader(headerBytes: Uint8Array): BackupHeader {
   };
 }
 
+function normaliseLimits(value: Partial<BackupLimits> | undefined): BackupLimits {
+  const limits = { ...DEFAULT_BACKUP_LIMITS, ...(value ?? {}) };
+  for (const amount of [
+    limits.maxContainerBytes,
+    limits.maxManifestBytes,
+    limits.maxTotalBytes,
+    limits.maxEntryBytes,
+    limits.maxEntries,
+  ]) {
+    if (!Number.isSafeInteger(amount) || amount <= 0) {
+      throw new BackupError("invalid-entry", "The host passed an invalid backup size limit.");
+    }
+  }
+  return limits;
+}
+
+function formatMiB(bytes: number): string {
+  return `${Math.round(bytes / (1024 * 1024))} MiB`;
+}
+
 function parseManifest(value: unknown): BackupManifest {
   if (typeof value !== "object" || value === null || Array.isArray(value)) fail("damaged");
   const record = value as Record<string, unknown>;
   if (record.format !== "suite.backup.payload" || record.version !== BACKUP_PAYLOAD_VERSION) {
     fail("damaged");
   }
+  if (!BACKUP_HOSTS.includes(record.host as BackupHost)) fail("wrong-host");
   if (!Number.isSafeInteger(record.createdAt) || (record.createdAt as number) <= 0) fail("damaged");
   if (!Array.isArray(record.entries)) fail("damaged");
 
@@ -530,6 +628,7 @@ function parseManifest(value: unknown): BackupManifest {
     const row = candidate as Record<string, unknown>;
     if (!ENTRY_KINDS.includes(row.kind as BackupEntryKind)) fail("damaged");
     if (typeof row.path !== "string" || !isSafeRelativePath(row.path)) fail("invalid-entry");
+    if (classifyBackupPath(row.path) !== row.kind) fail("invalid-entry");
     if (typeof row.size !== "number" || !Number.isSafeInteger(row.size) || row.size < 0) {
       fail("damaged");
     }
@@ -546,6 +645,7 @@ function parseManifest(value: unknown): BackupManifest {
   return {
     format: "suite.backup.payload",
     version: BACKUP_PAYLOAD_VERSION,
+    host: record.host as BackupHost,
     createdAt: record.createdAt as number,
     entries,
   };

@@ -44,18 +44,20 @@ module, hand it a document handle, and nothing else.
 
 **Settings → Backup** writes one encrypted `.suitebackup` file through the share sheet. The adapter
 (`src/host/backup.ts`) joins the shell's `suite-go:` key-value state, the documents in IndexedDB, the
-pack files under `pack-files/` and the device key under `identity/`, then uses the same container,
-KDF and inclusion rule as Suite Desk (`@suite/host-policy/backup`). Installed apps are recorded as
-`{id, publisher, version, capabilities}`; pack archives are not copied, so the catalogue reinstalls
-the code.
+pack files under `pack-files/` and the device key under `identity/`, then uses the shared container,
+KDF and inclusion rule (`@suite/host-policy/backup`). The manifest records `host: "go"` and a Desk
+bundle is refused before any store is touched; cross-host portability is #575 and S2.8. Installed apps
+are recorded as `{id, publisher, version, capabilities}`; pack archives are not copied and nothing
+reinstalls them automatically.
 
 Restore uses the system file picker, decrypts and verifies in memory, shows the contents and date, and
-requires an explicit replace confirmation. It saves a pre-restore bundle to the app's documents
-directory before writing. If a later write fails, Suite Go puts the previous keys, documents, pack
-files and identity back; if even that rollback fails, restore the named pre-restore file from
-**Settings → Backup → Choose a backup…** with the same passphrase. The device identity is a separate
-opt-in with the same warning as the desktop: the restored key replaces this device's key, and two live
-devices with one identity can conflict in sync. The shell reloads after a successful restore.
+requires an explicit replace confirmation. It saves a pre-restore bundle with its own random key; the
+key is written as the matching `.key` file in the app's documents directory. If a later write fails,
+Suite Go puts the previous keys, documents, pack files and identity back; if even that rollback fails,
+restore the named pre-restore file and its key from **Settings → Backup → Choose a backup…**. The
+device identity is a separate choice: turning it on replaces this device's key, and turning it off (or
+restoring a bundle with no identity) keeps the current key. Two live devices with one identity can
+conflict in sync. The shell reloads after a successful restore.
 
 ## Run it
 

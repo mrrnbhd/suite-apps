@@ -1,14 +1,14 @@
 import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { openBackup } from "@suite/host-policy/backup";
+import { createBackup, openBackup } from "@suite/host-policy/backup";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   BackupRestoreError,
-  backupExistingRoot,
   exportBackup,
   inspectBackup,
   listBackupEntries,
+  recoverInterruptedRestore,
   restoreBackup,
   stageEntries,
   stagingTemplate,
@@ -172,7 +172,7 @@ describe("desk backup adapter", () => {
     expect(leftovers).toEqual([]);
   });
 
-  it("refuses a bundle with an identity unless the opt-in is explicit", async () => {
+  it("keeps the current identity when the identity choice is declined", async () => {
     const source = await temporaryRoot();
     await populate(source);
     const bundle = await exportBackup({
@@ -181,10 +181,55 @@ describe("desk backup adapter", () => {
       installedPacks: PACKS,
     });
     const target = join(await temporaryRoot(), "desk");
-    await expect(
-      restoreBackup({ dataRoot: target, bytes: bundle, passphrase: PASSPHRASE }),
-    ).rejects.toMatchObject({ code: "identity-opt-in" });
-    await expect(stat(target)).rejects.toThrow();
+    const current = await openDeviceKey(join(target, "identity"));
+    const result = await restoreBackup({
+      dataRoot: target,
+      bytes: bundle,
+      passphrase: PASSPHRASE,
+      includeIdentity: false,
+      confirmReplace: true,
+    });
+    expect(result.preRestoreBackup).not.toBeNull();
+    expect(await openDeviceKey(join(target, "identity"))).toEqual(current);
+  });
+
+  it("creates no identity when the choice is declined and this device had none", async () => {
+    const source = await temporaryRoot();
+    await populate(source);
+    const bundle = await exportBackup({
+      dataRoot: source,
+      passphrase: PASSPHRASE,
+      installedPacks: PACKS,
+    });
+    const target = join(await temporaryRoot(), "desk");
+    await restoreBackup({
+      dataRoot: target,
+      bytes: bundle,
+      passphrase: PASSPHRASE,
+      includeIdentity: false,
+      confirmReplace: true,
+    });
+    await expect(stat(join(target, "identity", "device.json"))).rejects.toThrow();
+  });
+
+  it("keeps the current identity when the bundle carries none", async () => {
+    const source = await temporaryRoot();
+    await write(source, "documents/note", "hello");
+    const bundle = await exportBackup({
+      dataRoot: source,
+      passphrase: PASSPHRASE,
+      installedPacks: PACKS,
+    });
+    const target = join(await temporaryRoot(), "desk");
+    const current = await openDeviceKey(join(target, "identity"));
+    await restoreBackup({
+      dataRoot: target,
+      bytes: bundle,
+      passphrase: PASSPHRASE,
+      includeIdentity: true,
+      confirmReplace: true,
+    });
+    expect(await openDeviceKey(join(target, "identity"))).toEqual(current);
   });
 
   it("refuses a non-empty root without an explicit replace confirmation", async () => {
@@ -228,11 +273,14 @@ describe("desk backup adapter", () => {
     });
     expect(result.replaced).toBe(true);
     expect(result.preRestoreBackup).not.toBeNull();
-    const previous = await backupExistingRoot({ dataRoot: target, passphrase: PASSPHRASE });
-    expect(previous.byteLength).toBeGreaterThan(0);
+    expect(result.preRestoreKey).not.toBeNull();
+    expect(result.preRestoreKey).not.toBe(result.preRestoreBackup);
+    const recoveryPassphrase = (await readFile(result.preRestoreKey ?? "", "utf8")).trim();
+    expect(recoveryPassphrase).not.toBe(PASSPHRASE);
+    expect(recoveryPassphrase.length).toBeGreaterThan(20);
     const pre = await openBackup(
       new Uint8Array(await readFile(result.preRestoreBackup ?? "")),
-      PASSPHRASE,
+      recoveryPassphrase,
     );
     expect(pre.manifest.entries.map((entry) => entry.path)).toContain("documents/existing");
     await expect(stat(`${target}.replaced-1700000000000`)).rejects.toThrow();
@@ -333,10 +381,54 @@ describe("desk backup adapter", () => {
     expect(await readFile(join(target, "documents/existing"), "utf8")).toBe("old data");
   });
 
-  it("exposes the identity refusal as its own error class", () => {
-    const error = new BackupRestoreError("identity-opt-in", "sentence");
-    expect(error.code).toBe("identity-opt-in");
+  it("exposes the replace refusal as its own error class", () => {
+    const error = new BackupRestoreError("confirm-replace", "sentence");
+    expect(error.code).toBe("confirm-replace");
     expect(error.name).toBe("BackupRestoreError");
+  });
+
+  it("refuses a Go bundle before touching the root", async () => {
+    const goBundle = await createBackup(
+      [{ kind: "state", path: "state/local-storage.json", bytes: new TextEncoder().encode("{}") }],
+      PASSPHRASE,
+      {
+        host: "go",
+        kdf: { algorithm: "scrypt", N: 2 ** 10, r: 8, p: 1, dkLen: 32 },
+      },
+    );
+    const target = await temporaryRoot();
+    await write(target, "documents/existing", "keep me");
+    await expect(
+      restoreBackup({
+        dataRoot: target,
+        bytes: goBundle,
+        passphrase: PASSPHRASE,
+        includeIdentity: true,
+        confirmReplace: true,
+      }),
+    ).rejects.toMatchObject({ code: "wrong-host" });
+    expect(await readFile(join(target, "documents/existing"), "utf8")).toBe("keep me");
+  });
+
+  it("restores the old root from the marker after a crash between the renames", async () => {
+    const parent = await temporaryRoot();
+    const target = join(parent, "desk");
+    const replaced = `${target}.replaced-1700000000000`;
+    await write(replaced, "documents/old", "old data");
+    const marker = {
+      version: 1,
+      dataRoot: target,
+      replacedFrom: replaced,
+      staging: join(parent, ".suite-restore-orphan"),
+      preRestoreBackup: null,
+      preRestoreKey: null,
+      startedAt: 1_700_000_000_000,
+    };
+    await writeFile(join(parent, ".suite-restore-pending.json"), JSON.stringify(marker));
+    expect(await recoverInterruptedRestore(target)).toBe(true);
+    expect(await readFile(join(target, "documents/old"), "utf8")).toBe("old data");
+    await expect(stat(join(parent, ".suite-restore-pending.json"))).rejects.toThrow();
+    await expect(stat(replaced)).rejects.toThrow();
   });
 
   it("restores an identity that derives the same pack keys", async () => {

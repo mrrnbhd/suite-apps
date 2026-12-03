@@ -443,18 +443,25 @@ per version in `@suite/screens`.
 host document, the pack file store, the publisher trust store, consent and revocations, the Screens and
 their index, the device key, the theme choice, recents, reminders, the space document and the list of
 installed apps. Caches, downloaded pack archives, pack code, relay state, logs, development files,
-locks, temporary files and `*.corrupt-*` copies are left out; the catalogue reinstalls the code.
+locks, temporary files and `*.corrupt-*` copies are left out. The installed-app list is a record for
+the person; nothing reinstalls it automatically, and a restore replaces the whole root, so install the
+apps again from the catalogue.
+
+A bundle records `host: "desk"` and restores only on Suite Desk. Cross-host portability is #575 and
+S2.8; a Go bundle is refused before any write.
 
 The passphrase is never stored or logged. Restore decrypts and verifies in memory, writes the entries
-to a 0700 staging directory beside the data root on the same filesystem, writes a pre-restore bundle
-beside the data root with the same passphrase, then swaps the staged tree in. A failure before the
-swap leaves the old root alone; a failure during it puts the old root back. The host restarts after a
-successful restore.
+to a 0700 staging directory beside the data root on the same filesystem, fsyncs them, writes a
+pre-restore bundle with its own random key (saved beside it as a `.key` file), writes a recovery marker,
+then swaps the staged tree in. A failure before the swap leaves the old root alone; a failure during
+it puts the old root back, and a crash between the two renames is undone on the next start from the
+marker. The host restarts after a successful restore.
 
-The device identity is a separate opt-in: the restored key replaces this device's key, and two live
-devices with one identity can conflict in sync. The adapter is `src/backup.ts`; the codec and the
-inclusion rule are `@suite/host-policy/backup`. The Settings controls are the shared `PackSettings`
-surface, in both the inline page and the overlay above a pack.
+The device identity is a separate choice: turning it on replaces this device's key, and turning it off
+(or restoring a bundle with no identity) keeps the current key. Two live devices with one identity can
+conflict in sync. The adapter is `src/backup.ts`; the codec and the inclusion rule are
+`@suite/host-policy/backup`. The Settings controls are the shared `PackSettings` surface, in both the
+inline page and the overlay above a pack.
 
 ## Command Surface
 

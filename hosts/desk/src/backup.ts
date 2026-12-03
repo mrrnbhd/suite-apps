@@ -1,16 +1,5 @@
-import { randomUUID } from "node:crypto";
-import {
-  chmod,
-  mkdir,
-  mkdtemp,
-  open,
-  readdir,
-  readFile,
-  rename,
-  rm,
-  stat,
-  writeFile,
-} from "node:fs/promises";
+import { randomBytes, randomUUID } from "node:crypto";
+import { chmod, mkdir, mkdtemp, open, readdir, readFile, rename, rm, stat } from "node:fs/promises";
 import { dirname, join, relative, sep } from "node:path";
 import {
   BACKUP_EXTENSION,
@@ -19,6 +8,7 @@ import {
   type BackupInputEntry,
   classifyBackupPath,
   createBackup,
+  DEFAULT_BACKUP_LIMITS,
   openBackup,
 } from "@suite/host-policy/backup";
 
@@ -27,20 +17,22 @@ import {
  *
  * The shared codec owns the bytes; this module owns the data root. It walks the
  * root once, keeps only the entries the shared classifier includes, adds a
- * synthetic `state/installed-packs.json` so the catalogue can reinstall the
- * pack files a bundle deliberately does not carry, and seals the set with
- * `createBackup`.
+ * synthetic `state/installed-packs.json` so the installed apps are recorded (the
+ * person reinstalls them; nothing restores the code automatically), and seals
+ * the set with `createBackup` for host `desk`.
  *
  * Restore is deliberately conservative. The bundle is decrypted and every
- * checksum is verified in memory first. The entries are then written to an
- * owner-only staging directory, a pre-restore backup of the current root is
- * written with the same passphrase and format, and only then is the staged tree
- * renamed into place. A failure before that rename leaves the old data root
- * untouched; a failure during it puts the old root back.
+ * checksum is verified in memory first. The entries are written to an owner-only
+ * staging directory beside the data root, on the same filesystem, and fsynced. A
+ * pre-restore backup of the current root is written with its own random key, a
+ * recovery marker is written, and only then is the old root moved aside and the
+ * staged tree renamed into place. A failure before that rename leaves the old
+ * data root untouched; a failure during it puts the old root back, and a crash
+ * between the two renames is undone on the next start from the marker.
  *
- * A bundle that carries the device identity is refused unless the caller passes
- * `includeIdentity: true`, because the restored key replaces this device's key
- * and two live devices with one identity can conflict in sync.
+ * A bundle records `host: "desk"`; the other host's bundle is refused before a
+ * write. The device identity may replace this device's key, but declining keeps
+ * the current key, and a bundle with no identity also leaves it alone.
  */
 
 export interface InstalledPackMetadata {
@@ -60,11 +52,7 @@ export interface BackupSummary {
   readonly installedPacks: readonly InstalledPackMetadata[];
 }
 
-export type BackupRestoreErrorCode =
-  | "identity-opt-in"
-  | "confirm-replace"
-  | "invalid-bundle"
-  | "write-failed";
+export type BackupRestoreErrorCode = "confirm-replace" | "invalid-bundle" | "write-failed";
 
 export class BackupRestoreError extends Error {
   readonly code: BackupRestoreErrorCode;
@@ -80,6 +68,8 @@ export interface RestoreResult {
   readonly summary: BackupSummary;
   /** The backup written before the swap, or null when the root held no data. */
   readonly preRestoreBackup: string | null;
+  /** The recovery key saved beside that backup, or null. */
+  readonly preRestoreKey: string | null;
   /** Whether the previous root was moved aside. A fresh root is filled in place. */
   readonly replaced: boolean;
 }
@@ -88,10 +78,11 @@ export interface RestoreOptions {
   readonly dataRoot: string;
   readonly bytes: Uint8Array;
   readonly passphrase: string;
+  /** Restore the bundle's device key. False preserves this device's key. */
   readonly includeIdentity?: boolean;
   readonly confirmReplace?: boolean;
   readonly now?: () => number;
-  /** Where to create the staging directory; the OS temp directory by default. */
+  /** A test hook: stage under another directory. Production stages beside the root. */
   readonly temporaryRoot?: string;
 }
 
@@ -112,6 +103,119 @@ export function defaultBackupName(date: Date = new Date()): string {
  */
 export function stagingTemplate(dataRoot: string): string {
   return join(dirname(dataRoot), ".suite-restore-");
+}
+
+const RECOVERY_MARKER = ".suite-restore-pending.json";
+
+interface RecoveryMarker {
+  readonly version: 1;
+  readonly dataRoot: string;
+  readonly replacedFrom: string;
+  readonly staging: string;
+  readonly preRestoreBackup: string | null;
+  readonly preRestoreKey: string | null;
+  readonly startedAt: number;
+}
+
+function recoveryMarkerPath(dataRoot: string): string {
+  return join(dirname(dataRoot), RECOVERY_MARKER);
+}
+
+async function pathExists(path: string): Promise<boolean> {
+  return stat(path)
+    .then(() => true)
+    .catch(() => false);
+}
+
+async function writeRecoveryMarker(marker: RecoveryMarker): Promise<void> {
+  const bytes = new TextEncoder().encode(`${JSON.stringify(marker)}\n`);
+  await writeBackupFile(recoveryMarkerPath(marker.dataRoot), bytes);
+}
+
+async function readRecoveryMarker(dataRoot: string): Promise<RecoveryMarker | null> {
+  try {
+    const value = JSON.parse(
+      new TextDecoder().decode(await readFile(recoveryMarkerPath(dataRoot))),
+    ) as unknown;
+    if (typeof value !== "object" || value === null) return null;
+    const record = value as Record<string, unknown>;
+    if (
+      record.version !== 1 ||
+      typeof record.dataRoot !== "string" ||
+      typeof record.replacedFrom !== "string" ||
+      typeof record.staging !== "string" ||
+      typeof record.startedAt !== "number"
+    ) {
+      return null;
+    }
+    return {
+      version: 1,
+      dataRoot: record.dataRoot,
+      replacedFrom: record.replacedFrom,
+      staging: record.staging,
+      preRestoreBackup:
+        typeof record.preRestoreBackup === "string" ? record.preRestoreBackup : null,
+      preRestoreKey: typeof record.preRestoreKey === "string" ? record.preRestoreKey : null,
+      startedAt: record.startedAt,
+    };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Finish or undo a restore that a crash interrupted between the two renames.
+ *
+ * If the data root is missing and the replaced tree exists, the tree is put
+ * back. If the data root exists, the swap had completed (or had not started),
+ * so the leftover tree and marker are removed. Orphan staging directories older
+ * than a day are swept in the same pass.
+ */
+export async function recoverInterruptedRestore(dataRoot: string): Promise<boolean> {
+  const marker = await readRecoveryMarker(dataRoot);
+  const parent = dirname(dataRoot);
+  if (marker !== null) {
+    try {
+      if (await pathExists(dataRoot)) {
+        if (await pathExists(marker.replacedFrom)) {
+          await rm(marker.replacedFrom, { recursive: true, force: true });
+        }
+        if (marker.staging !== dataRoot) {
+          await rm(marker.staging, { recursive: true, force: true });
+        }
+        await rm(recoveryMarkerPath(dataRoot), { force: true });
+        return false;
+      }
+      if (await pathExists(marker.replacedFrom)) {
+        await rename(marker.replacedFrom, dataRoot);
+        await rm(marker.staging, { recursive: true, force: true }).catch(() => undefined);
+        await rm(recoveryMarkerPath(dataRoot), { force: true });
+        return true;
+      }
+      await rm(marker.staging, { recursive: true, force: true }).catch(() => undefined);
+      await rm(recoveryMarkerPath(dataRoot), { force: true });
+    } catch (error) {
+      // Keep the marker: the next start tries again rather than hiding the state.
+      throw new Error("an interrupted restore could not be recovered", { cause: error });
+    }
+  }
+
+  // Best-effort sweep of old plaintext staging. The single-instance lock means
+  // no other restore is live in this process.
+  try {
+    const cutoff = Date.now() - 24 * 60 * 60 * 1000;
+    for (const name of await readdir(parent)) {
+      if (!name.startsWith(".suite-restore-")) continue;
+      const candidate = join(parent, name);
+      const info = await stat(candidate);
+      if (info.isDirectory() && info.mtimeMs < cutoff) {
+        await rm(candidate, { recursive: true, force: true }).catch(() => undefined);
+      }
+    }
+  } catch {
+    // A missing parent is first run.
+  }
+  return false;
 }
 
 /** One file collected from the data root. */
@@ -240,11 +344,21 @@ export async function exportBackup(options: {
   readonly now?: () => number;
 }): Promise<Uint8Array> {
   const collected = await collectFromRoot(options.dataRoot, options.installedPacks);
-  return createBackup(
+  const bytes = await createBackup(
     collected.map(({ kind, path, bytes }) => ({ kind, path, bytes })),
     options.passphrase,
-    options.now === undefined ? {} : { createdAt: options.now() },
+    {
+      host: "desk",
+      ...(options.now === undefined ? {} : { createdAt: options.now() }),
+    },
   );
+  if (bytes.byteLength > DEFAULT_BACKUP_LIMITS.maxContainerBytes) {
+    throw new BackupError(
+      "too-large",
+      "This installation is larger than this host's backup limit. Nothing was written.",
+    );
+  }
+  return bytes;
 }
 
 /** Build a pre-restore backup from whatever the root already holds. */
@@ -257,7 +371,10 @@ export async function backupExistingRoot(options: {
   return createBackup(
     collected.map(({ kind, path, bytes }) => ({ kind, path, bytes })),
     options.passphrase,
-    options.now === undefined ? {} : { createdAt: options.now() },
+    {
+      host: "desk",
+      ...(options.now === undefined ? {} : { createdAt: options.now() }),
+    },
   );
 }
 
@@ -290,7 +407,7 @@ export function summarise(
 
 /** Decrypt a bundle enough to describe it, without writing anything. */
 export async function inspectBackup(bytes: Uint8Array, passphrase: string): Promise<BackupSummary> {
-  const opened = await openBackup(bytes, passphrase);
+  const opened = await openBackup(bytes, passphrase, { expectedHost: "desk" });
   const metadata = opened.entries.find((entry) => entry.path === "state/installed-packs.json");
   return summarise(
     opened.manifest,
@@ -308,8 +425,7 @@ export async function inspectBackup(bytes: Uint8Array, passphrase: string): Prom
 export async function stageEntries(
   staging: string,
   entries: readonly Pick<BackupInputEntry, "path" | "bytes">[],
-  write: (target: string, bytes: Uint8Array) => Promise<void> = (target, bytes) =>
-    writeFile(target, bytes, { mode: 0o600 }),
+  write: (target: string, bytes: Uint8Array) => Promise<void> = writeFileSynced,
 ): Promise<void> {
   await mkdir(staging, { recursive: true, mode: 0o700 });
   await chmod(staging, 0o700);
@@ -317,6 +433,23 @@ export async function stageEntries(
     const target = join(staging, ...entry.path.split("/"));
     await mkdir(dirname(target), { recursive: true, mode: 0o700 });
     await write(target, entry.bytes);
+  }
+  // Flush the directory entries too, so the renamed tree is durable.
+  const handle = await open(staging, "r").catch(() => null);
+  if (handle !== null) {
+    await handle.sync().catch(() => undefined);
+    await handle.close().catch(() => undefined);
+  }
+}
+
+/** Write one file, flush it, and close it. */
+async function writeFileSynced(target: string, bytes: Uint8Array): Promise<void> {
+  const handle = await open(target, "w", 0o600);
+  try {
+    await handle.writeFile(bytes);
+    await handle.sync();
+  } finally {
+    await handle.close();
   }
 }
 
@@ -355,7 +488,7 @@ export async function writeBackupFile(destination: string, bytes: Uint8Array): P
  * person who replaces the wrong identity still has the old state in one file.
  */
 export async function restoreBackup(options: RestoreOptions): Promise<RestoreResult> {
-  const opened = await openBackup(options.bytes, options.passphrase);
+  const opened = await openBackup(options.bytes, options.passphrase, { expectedHost: "desk" });
   for (const entry of opened.entries) {
     if (classifyBackupPath(entry.path) !== entry.kind) {
       throw new BackupRestoreError(
@@ -365,18 +498,7 @@ export async function restoreBackup(options: RestoreOptions): Promise<RestoreRes
     }
   }
 
-  const hasIdentity = opened.entries.some((entry) => entry.kind === "identity");
-  if (hasIdentity && options.includeIdentity !== true) {
-    throw new BackupRestoreError(
-      "identity-opt-in",
-      "This backup contains this device's identity. Restoring it replaces the key this device uses, and two live devices with one identity can conflict in sync. Choose to include the identity only if this device is the one you are moving.",
-    );
-  }
-
-  const entries = opened.entries.filter(
-    (entry) => options.includeIdentity === true || entry.kind !== "identity",
-  );
-  const metadata = entries.find((entry) => entry.path === "state/installed-packs.json");
+  const metadata = opened.entries.find((entry) => entry.path === "state/installed-packs.json");
   const summary = summarise(
     opened.manifest,
     metadata === undefined ? [] : parseInstalledPacks(metadata.bytes),
@@ -397,14 +519,38 @@ export async function restoreBackup(options: RestoreOptions): Promise<RestoreRes
   await mkdir(parent, { recursive: true });
 
   let preRestoreBackup: string | null = null;
+  let preRestoreKey: string | null = null;
   if (existing) {
+    // The pre-restore copy gets its own random key. The passphrase typed for the
+    // incoming bundle must not open this device's previous data.
+    const recoveryPassphrase = randomBytes(32).toString("base64url");
     const preBytes = await backupExistingRoot({
       dataRoot: options.dataRoot,
-      passphrase: options.passphrase,
+      passphrase: recoveryPassphrase,
       now,
     });
     preRestoreBackup = join(parent, `suite-pre-restore-${timestamp}.${BACKUP_EXTENSION}`);
+    preRestoreKey = `${preRestoreBackup}.key`;
     await writeBackupFile(preRestoreBackup, preBytes);
+    await writeFileSynced(preRestoreKey, new TextEncoder().encode(`${recoveryPassphrase}\n`));
+  }
+
+  // A declined identity keeps this device's key. A bundle with no identity also
+  // leaves the current key alone, so both hosts agree on "keep this device".
+  const bundleIdentity = opened.entries.filter((entry) => entry.kind === "identity");
+  const useBundleIdentity = options.includeIdentity === true && bundleIdentity.length > 0;
+  const entries: BackupInputEntry[] = opened.entries
+    .filter((entry) => entry.kind !== "identity")
+    .map(({ kind, path, bytes }) => ({ kind, path, bytes }));
+  if (useBundleIdentity) {
+    entries.push(...bundleIdentity.map(({ kind, path, bytes }) => ({ kind, path, bytes })));
+  } else {
+    const current = await collectFromRoot(options.dataRoot, undefined);
+    for (const entry of current) {
+      if (entry.kind === "identity") {
+        entries.push({ kind: entry.kind, path: entry.path, bytes: entry.bytes });
+      }
+    }
   }
 
   const temporaryRoot = options.temporaryRoot;
@@ -412,8 +558,9 @@ export async function restoreBackup(options: RestoreOptions): Promise<RestoreRes
     temporaryRoot === undefined
       ? stagingTemplate(options.dataRoot)
       : join(temporaryRoot, "suite-restore-");
+  const markerPath = recoveryMarkerPath(options.dataRoot);
   let staging: string | null = null;
-  let replacedFrom: string | null = null;
+  let replacedFrom: string | null = existing ? `${options.dataRoot}.replaced-${timestamp}` : null;
   try {
     staging = await mkdtemp(template);
     await chmod(staging, 0o700);
@@ -428,8 +575,17 @@ export async function restoreBackup(options: RestoreOptions): Promise<RestoreRes
       }
     }
 
-    if (existing) {
-      replacedFrom = `${options.dataRoot}.replaced-${timestamp}`;
+    if (replacedFrom !== null) {
+      // The marker is the startup's proof that a rename may have half-happened.
+      await writeRecoveryMarker({
+        version: 1,
+        dataRoot: options.dataRoot,
+        replacedFrom,
+        staging,
+        preRestoreBackup,
+        preRestoreKey,
+        startedAt: timestamp,
+      });
       await rename(options.dataRoot, replacedFrom);
     }
     try {
@@ -437,8 +593,15 @@ export async function restoreBackup(options: RestoreOptions): Promise<RestoreRes
       staging = null;
     } catch (error) {
       if (replacedFrom !== null) {
-        await rename(replacedFrom, options.dataRoot).catch(() => undefined);
-        replacedFrom = null;
+        const restored = await rename(replacedFrom, options.dataRoot)
+          .then(() => true)
+          .catch(() => false);
+        if (restored) {
+          replacedFrom = null;
+          await rm(markerPath, { force: true }).catch(() => undefined);
+        }
+      } else {
+        await rm(markerPath, { force: true }).catch(() => undefined);
       }
       throw new BackupRestoreError(
         "write-failed",
@@ -454,8 +617,9 @@ export async function restoreBackup(options: RestoreOptions): Promise<RestoreRes
   if (replacedFrom !== null) {
     await rm(replacedFrom, { recursive: true, force: true }).catch(() => undefined);
   }
+  await rm(markerPath, { force: true }).catch(() => undefined);
 
-  return { summary, preRestoreBackup, replaced: existing };
+  return { summary, preRestoreBackup, preRestoreKey, replaced: existing };
 }
 
 /** A read-only check the settings surface uses before offering restore. */

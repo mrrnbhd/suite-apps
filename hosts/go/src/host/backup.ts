@@ -3,8 +3,10 @@ import {
   type BackupEntryKind,
   BackupError,
   type BackupInputEntry,
+  type BackupLimits,
   classifyBackupPath,
   createBackup,
+  DEFAULT_BACKUP_LIMITS,
   openBackup,
 } from "@suite/host-policy/backup";
 
@@ -15,15 +17,18 @@ import {
  * state in `localStorage`, pack files and the device key under Capacitor's
  * private `Directory.Data`, and installed packs are directories the catalogue
  * can rebuild. This module joins those stores into the same `.suitebackup`
- * container Suite Desk writes, through the shared codec and the shared path
+ * container suite Go writes, through the shared codec and the shared path
  * classifier. The layer below (`GoBackupStore`) is the only platform code.
  *
- * A restore validates every entry before it writes one, saves a pre-restore
- * bundle, then replaces the stores. The phone has no atomic rename across three
- * stores, so a failure after the first write can leave the new state partly
- * applied; the pre-restore bundle is what makes that recoverable. Pack archives
- * are never copied: only their `{id, publisher, version, capabilities}` is
- * recorded, so the catalogue reinstalls the code.
+ * A bundle is host-specific: it records `host: "go"` and another host's bundle
+ * is refused before any store is touched. A restore validates every entry before
+ * it writes one, saves a pre-restore bundle with its own random key, then
+ * replaces the stores. The phone has no atomic rename across three stores, so a
+ * failure after the first write rolls the previous stores back from the copy it
+ * already holds; if that rollback fails, the pre-restore bundle in Documents is
+ * the recovery path. Pack archives are never copied: only their
+ * `{id, publisher, version, capabilities}` is recorded; the catalogue does not
+ * reinstall automatically.
  */
 
 export interface GoBackupFile {
@@ -61,8 +66,8 @@ export interface GoBackupStore {
   readIdentity(): Promise<string | null>;
   writeIdentity(text: string): Promise<void>;
   removeIdentity(): Promise<void>;
-  /** Save the pre-restore bundle where the person can reach it. */
-  savePreRestore(name: string, bytes: Uint8Array): Promise<string | null>;
+  /** Save the pre-restore bundle and its recovery key where the person can reach them. */
+  savePreRestore(name: string, bytes: Uint8Array, key: string): Promise<string | null>;
 }
 
 export interface GoBackupSummary {
@@ -75,11 +80,7 @@ export interface GoBackupSummary {
   readonly installedPacks: readonly GoInstalledPackMetadata[];
 }
 
-export type GoBackupRestoreErrorCode =
-  | "identity-opt-in"
-  | "confirm-replace"
-  | "invalid-bundle"
-  | "write-failed";
+export type GoBackupRestoreErrorCode = "confirm-replace" | "invalid-bundle" | "write-failed";
 
 export class GoBackupRestoreError extends Error {
   readonly code: GoBackupRestoreErrorCode;
@@ -94,6 +95,7 @@ export class GoBackupRestoreError extends Error {
 export interface GoRestoreResult {
   readonly summary: GoBackupSummary;
   readonly preRestoreBackup: string | null;
+  readonly preRestoreKey: string | null;
   readonly replaced: boolean;
 }
 
@@ -109,6 +111,24 @@ const DOCUMENT_INDEX = "state/documents.json";
 const INSTALLED_PACKS = "state/installed-packs.json";
 const LOCAL_STORAGE = "state/local-storage.json";
 const IDENTITY = "identity/device.json";
+
+const MIB = 1024 * 1024;
+
+/** A phone is tighter than the codec default. */
+export const GO_BACKUP_LIMITS: BackupLimits = {
+  ...DEFAULT_BACKUP_LIMITS,
+  maxContainerBytes: 256 * MIB,
+  maxManifestBytes: 8 * MIB,
+  maxTotalBytes: 256 * MIB,
+  maxEntryBytes: 64 * MIB,
+  maxEntries: 20_000,
+};
+
+function randomPassphrase(): string {
+  const bytes = new Uint8Array(32);
+  globalThis.crypto.getRandomValues(bytes);
+  return [...bytes].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+}
 
 function encoder(): TextEncoder {
   return new TextEncoder();
@@ -267,9 +287,17 @@ export async function exportGoBackup(options: {
   readonly now?: () => number;
 }): Promise<Uint8Array> {
   const entries = await collectEntries(options.store, options.installedPacks);
-  return createBackup(entries, options.passphrase, {
+  const bytes = await createBackup(entries, options.passphrase, {
+    host: "go",
     ...(options.now === undefined ? {} : { createdAt: options.now() }),
   });
+  if (bytes.byteLength > GO_BACKUP_LIMITS.maxContainerBytes) {
+    throw new BackupError(
+      "too-large",
+      "This installation is larger than this phone's backup limit. Nothing was written.",
+    );
+  }
+  return bytes;
 }
 
 function summarise(
@@ -300,7 +328,10 @@ export async function inspectGoBackup(
   bytes: Uint8Array,
   passphrase: string,
 ): Promise<GoBackupSummary> {
-  const opened = await openBackup(bytes, passphrase);
+  const opened = await openBackup(bytes, passphrase, {
+    expectedHost: "go",
+    limits: GO_BACKUP_LIMITS,
+  });
   const metadata = opened.entries.find((entry) => entry.path === INSTALLED_PACKS);
   return summarise(
     opened.manifest,
@@ -335,17 +366,19 @@ async function applyEntries(
   else if (options.removeMissingIdentity) await store.removeIdentity();
 
   const localText = entryText(entries, LOCAL_STORAGE);
+  const localEntries: [string, string][] = [];
   if (localText.length > 0) {
     const parsed = JSON.parse(localText) as unknown;
     if (typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)) {
-      await store.replaceKeys(
-        Object.entries(parsed).filter(
-          (entry): entry is [string, string] =>
-            typeof entry[1] === "string" && entry[0].startsWith("suite-go:"),
-        ),
-      );
+      for (const entry of Object.entries(parsed)) {
+        if (typeof entry[1] === "string" && entry[0].startsWith("suite-go:")) {
+          localEntries.push([entry[0], entry[1]]);
+        }
+      }
     }
   }
+  // An absent map clears the shell state rather than merging it.
+  await store.replaceKeys(localEntries);
 
   const index = entries.find((entry) => entry.path === DOCUMENT_INDEX);
   const rows = index === undefined ? [] : parseDocumentIndex(index.bytes);
@@ -380,7 +413,10 @@ export async function restoreGoBackup(options: {
   readonly confirmReplace?: boolean;
   readonly now?: () => number;
 }): Promise<GoRestoreResult> {
-  const opened = await openBackup(options.bytes, options.passphrase);
+  const opened = await openBackup(options.bytes, options.passphrase, {
+    expectedHost: "go",
+    limits: GO_BACKUP_LIMITS,
+  });
   for (const entry of opened.entries) {
     if (classifyBackupPath(entry.path) !== entry.kind) {
       throw new GoBackupRestoreError(
@@ -388,14 +424,6 @@ export async function restoreGoBackup(options: {
         "This backup names an entry this host cannot restore. Nothing was changed.",
       );
     }
-  }
-
-  const hasIdentity = opened.entries.some((entry) => entry.kind === "identity");
-  if (hasIdentity && options.includeIdentity !== true) {
-    throw new GoBackupRestoreError(
-      "identity-opt-in",
-      "This backup contains this device's identity. Restoring it replaces the key this device uses, and two live devices with one identity can conflict in sync. Choose to include the identity only if this device is the one you are moving.",
-    );
   }
 
   const metadata = opened.entries.find((entry) => entry.path === INSTALLED_PACKS);
@@ -415,18 +443,37 @@ export async function restoreGoBackup(options: {
 
   const now = options.now ?? Date.now;
   let preRestoreBackup: string | null = null;
+  let preRestoreKey: string | null = null;
   let previousEntries: readonly BackupInputEntry[] | null = null;
   if (existing) {
     previousEntries = await collectEntries(options.store, undefined);
-    const previousBytes = await createBackup(previousEntries, options.passphrase, {
+    // The pre-restore copy gets its own random key. The passphrase typed for the
+    // incoming bundle must not open this device's previous data.
+    const recoveryPassphrase = randomPassphrase();
+    const previousBytes = await createBackup(previousEntries, recoveryPassphrase, {
+      host: "go",
       createdAt: now(),
     });
     const name = `suite-pre-restore-${now()}.${BACKUP_EXTENSION}`;
-    preRestoreBackup = await options.store.savePreRestore(name, previousBytes);
+    preRestoreBackup = await options.store.savePreRestore(name, previousBytes, recoveryPassphrase);
+    preRestoreKey = preRestoreBackup === null ? null : `${preRestoreBackup}.key`;
   }
 
+  const bundleIdentity = opened.entries.filter((entry) => entry.kind === "identity");
+  const useBundleIdentity = options.includeIdentity === true && bundleIdentity.length > 0;
+  const entries: readonly BackupInputEntry[] = [
+    ...opened.entries
+      .filter((entry) => entry.kind !== "identity")
+      .map(({ kind, path, bytes }) => ({ kind, path, bytes })),
+    ...(useBundleIdentity
+      ? bundleIdentity.map(({ kind, path, bytes }) => ({ kind, path, bytes }))
+      : []),
+  ];
+
   try {
-    await applyEntries(options.store, opened.entries, { removeMissingIdentity: false });
+    // Declining the identity, or a bundle with no identity, leaves this device's
+    // key untouched: `applyEntries` only writes a key it was given.
+    await applyEntries(options.store, entries, { removeMissingIdentity: false });
   } catch (error) {
     if (previousEntries === null) {
       throw new GoBackupRestoreError(
@@ -438,9 +485,11 @@ export async function restoreGoBackup(options: {
     try {
       await applyEntries(options.store, previousEntries, { removeMissingIdentity: true });
     } catch (rollbackError) {
+      const recovery = preRestoreBackup ?? "the pre-restore backup in Documents";
+      const key = preRestoreKey === null ? "its key file" : `the key beside it (${preRestoreKey})`;
       throw new GoBackupRestoreError(
         "write-failed",
-        `The restore did not finish and the previous data could not be put back automatically. Restore ${preRestoreBackup ?? "the pre-restore backup in Documents"} from Settings → Backup → Choose a backup… with the same passphrase.`,
+        `The restore did not finish and the previous data could not be put back automatically. Restore ${recovery} with ${key} from Settings → Backup → Choose a backup….`,
         { cause: rollbackError },
       );
     }
@@ -451,7 +500,7 @@ export async function restoreGoBackup(options: {
     );
   }
 
-  return { summary, preRestoreBackup, replaced: existing };
+  return { summary, preRestoreBackup, preRestoreKey, replaced: existing };
 }
 
 export { BackupError };

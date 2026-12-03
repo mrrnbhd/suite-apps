@@ -126,11 +126,32 @@ export const Backup: Story = {
   globals: { viewport: { value: "phone" } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByText(/Installed apps: planner 1\.0\.0/u)).toBeInTheDocument();
+    await expect(canvas.getByText(/Installed apps recorded: planner 1\.0\.0/u)).toBeInTheDocument();
     const restore = canvas.getByRole("button", { name: "Restore this backup" });
     await expect(restore).toBeDisabled();
     await userEvent.type(canvas.getByLabelText("Restore passphrase"), "passphrase");
     await userEvent.click(canvas.getByLabelText(/I understand this replaces/u));
+    await userEvent.click(canvas.getByLabelText(/Replace this device's identity/u));
     await expect(restore).toBeEnabled();
+  },
+};
+
+const backupExportSettings: PackSettingsDataProps = {
+  ...backupSettings,
+  selected: null,
+};
+
+/** The export fields, with the reveal control and the mismatch sentence. */
+export const BackupExport: Story = {
+  args: { section: "data", data: backupExportSettings },
+  globals: { viewport: { value: "phone" } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const passphrase = canvas.getByLabelText("Export passphrase");
+    await userEvent.type(passphrase, "correct horse battery staple");
+    await userEvent.type(canvas.getByLabelText("Confirm passphrase"), "different");
+    await expect(canvas.getByText("The passphrases do not match.")).toBeInTheDocument();
+    await userEvent.click(canvas.getByRole("button", { name: "Show export passphrase" }));
+    await expect(passphrase).toHaveAttribute("type", "text");
   },
 };

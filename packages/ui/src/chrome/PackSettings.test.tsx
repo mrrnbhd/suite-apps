@@ -247,6 +247,7 @@ describe("the Backup section", () => {
     fireEvent.change(view.getByLabelText("Confirm passphrase"), {
       target: { value: "different" },
     });
+    expect(view.getByText("The passphrases do not match.")).toBeInTheDocument();
     expect(button).toBeDisabled();
     fireEvent.change(view.getByLabelText("Confirm passphrase"), {
       target: { value: "longenough" },
@@ -254,6 +255,18 @@ describe("the Backup section", () => {
     expect(button).toBeEnabled();
     fireEvent.click(button);
     expect(onExport).toHaveBeenCalledWith("longenough");
+  });
+
+  it("can reveal and re-hide an export passphrase", () => {
+    render(
+      <PackSettings {...settingsProps({ section: "data", data: backupProps() })} />,
+    );
+    const input = view.getByLabelText("Export passphrase");
+    expect(input).toHaveAttribute("type", "password");
+    fireEvent.click(view.getByRole("button", { name: "Show export passphrase" }));
+    expect(input).toHaveAttribute("type", "text");
+    fireEvent.click(view.getByRole("button", { name: "Hide export passphrase" }));
+    expect(input).toHaveAttribute("type", "password");
   });
 
   it("shows the bundle summary and requires the replace confirmation", () => {
@@ -270,7 +283,7 @@ describe("the Backup section", () => {
       />,
     );
     expect(view.getByText(/2 documents/u)).toBeInTheDocument();
-    expect(view.getByText(/Installed apps: planner 1\.0\.0/u)).toBeInTheDocument();
+    expect(view.getByText(/Installed apps recorded: planner 1\.0\.0/u)).toBeInTheDocument();
     const restore = view.getByRole("button", { name: "Restore this backup" });
     expect(restore).toBeDisabled();
     fireEvent.change(view.getByLabelText("Restore passphrase"), {
@@ -279,7 +292,7 @@ describe("the Backup section", () => {
     expect(restore).toBeDisabled();
     fireEvent.click(view.getByLabelText(/I understand this replaces/u));
     expect(restore).toBeEnabled();
-    fireEvent.click(view.getByLabelText(/Include this device's identity/u));
+    fireEvent.click(view.getByLabelText(/Replace this device's identity/u));
     fireEvent.click(restore);
     expect(onRestore).toHaveBeenCalledWith({
       passphrase: "passphrase",

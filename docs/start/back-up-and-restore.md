@@ -6,17 +6,20 @@ audience: user
 
 A Suite host can write one encrypted `.suitebackup` file that carries an entire installation:
 documents, app files, Screens, grants, theme and settings, and — when you choose to include it — the
-device identity. Move that file to a new machine and restore it there.
+device identity. Move that file to another machine running the same host and restore it there. A Desk
+bundle does not restore on Suite Go, and a Go bundle does not restore on Desk; cross-host restore is
+not built yet (#575, S2.8).
 
 The backup is a convenience, not the only copy. Each app still writes its own document files, and
 those remain the fallback if a bundle will not open.
 
 ## Write a backup
 
-Open **Settings → Backup**. Enter a passphrase twice and choose **Export a backup**.
+Open **Settings → Backup**. Enter a passphrase twice and choose **Export a backup**. Use **Show** to
+check a field; **Hide** puts it back.
 
 - On Suite Desk, a save dialog names the file `suite-backup-YYYY-MM-DD.suitebackup`.
-- On Suite Go, the file is written to the app's documents and offered in the share sheet.
+- On Suite Go, the file is offered in the share sheet so you can save it where you choose.
 
 The passphrase is not stored anywhere and cannot be recovered. A longer passphrase is the only thing
 protecting the file if it lands in a cloud folder. Suite writes the file in one step, so an interrupted
@@ -34,7 +37,8 @@ The bundle contains:
 
 It deliberately leaves out caches, downloaded pack archives, the installed pack code, relay state,
 logs, development packs, lock files, temporary files and `*.corrupt-*` or quarantine copies. The
-catalogue reinstalls the app code from the installed-app list.
+installed-app list is a record for you; Suite does not reinstall the code automatically. After a Desk
+restore the installed apps are gone from this device, so install them again from the catalogue.
 
 ## Restore a backup
 
@@ -42,19 +46,21 @@ Open **Settings → Backup → Choose a backup…**, pick the file, and enter it
 the bundle and shows what it holds and when it was written before changing anything.
 
 A restore replaces the Suite data on this device. Suite requires a separate confirmation for that, and
-writes a pre-restore backup of the current data first with the same passphrase. If the new data cannot
-be put in place, the old data stays where it was.
+writes a pre-restore backup of the current data first. That copy has its own random key, saved beside
+it as a `.key` file; the passphrase you typed for the incoming bundle does not open it. If the new data
+cannot be put in place, the old data stays where it was.
 
-If the bundle carries the device identity, the identity is a separate opt-in with its own sentence:
-the restored key replaces this device's key, and two live devices with one identity can conflict in
-sync. Choose it when this is the device you are moving to; leave it out when the new install should
-keep its own identity. A restore restarts the host.
+If the bundle carries the device identity, the identity is a separate choice with its own sentence:
+turn it on to replace this device's key with the one in the backup, or leave it off to keep this
+device's current key. If this device has no key, leaving it off makes a new one. Two live devices with
+one identity can conflict in sync, so turn it on only for the device you are moving to. A restore
+restarts the host.
 
 On Suite Desk the pre-restore file is written beside the data root as
-`suite-pre-restore-<timestamp>.suitebackup`. On Suite Go it is written to the app's documents directory
-and named in the notice. If a Go restore fails partway, Suite Go puts the previous data back; if that
-also fails, choose the pre-restore file from **Settings → Backup → Choose a backup…** and restore it
-with the same passphrase.
+`suite-pre-restore-<timestamp>.suitebackup`, with its key as the matching `.key` file. On Suite Go both
+files are written to the app's documents directory and named in the notice. If a Go restore fails
+partway, Suite Go puts the previous data back; if that also fails, choose the pre-restore file from
+**Settings → Backup → Choose a backup…** and enter the passphrase from its `.key` file.
 
 ## Per-app copies
 

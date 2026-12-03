@@ -1464,7 +1464,7 @@ export function App() {
             const sentence =
               result.preRestoreBackup === null
                 ? "Backup restored. Suite Go will reload."
-                : `Backup restored. The previous data was saved as ${result.preRestoreBackup}. Suite Go will reload.`;
+                : `Backup restored. The previous data was saved as ${result.preRestoreBackup} with its key beside it as ${result.preRestoreKey ?? `${result.preRestoreBackup}.key`}. Suite Go will reload.`;
             setBackupNotice(sentence);
             setNotice(sentence);
             setTimeout(() => window.location.reload(), 1200);

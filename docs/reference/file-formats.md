@@ -148,6 +148,7 @@ in manifest order:
 {
   "format": "suite.backup.payload",
   "version": 1,
+  "host": "desk",
   "createdAt": 1764800000000,
   "entries": [
     { "kind": "document", "path": "documents/suite/planner/notes", "size": 1422, "sha256": "…" }
@@ -155,30 +156,46 @@ in manifest order:
 }
 ```
 
+`host` is `desk` or `go`. The two hosts use different paths and stores, so a bundle moves between
+machines of the same host only; `openBackup` refuses the other host's bundle before returning an entry.
+Cross-host portability is #575 and depends on the portable identity in S2.8.
+
 Entries are sorted by `path`, then `kind`, so two backups of the same content have the same table
 order. Four kinds exist:
 
-| Kind | Path the desktop host uses |
+| Kind | Path |
 | --- | --- |
 | `document` | `documents/**` |
 | `pack-file` | `files/**` on Desk and `pack-files/**` on Go |
-| `state` | `trust/**`, `screens/**`, `theme.json`, `recents.json`, `reminders.json`, `spaces.loro`, the Screen index, and the installed-app metadata |
+| `state` | `trust/**`, `screens/**`, `theme.json`, `recents.json`, `reminders.json`, `spaces.loro`, the Screen index, the installed-app metadata, and Go's `state/local-storage.json` and `state/documents.json` |
 | `identity` | `identity/**` (the device key) |
 
 Every entry's length and SHA-256 are checked after decryption. One mismatch refuses the whole bundle,
-so a restore never writes half a set. A wrong passphrase, a changed ciphertext byte, a cut file and an
-unknown format each refuse with their own sentence, and nothing is written.
+so a restore never writes half a set. The read path also re-applies the inclusion rule: a manifest
+path that does not match its kind, or that leaves the root, is refused before a byte is written.
+
+A wrong passphrase and a changed ciphertext byte share one sentence, because GCM cannot tell them
+apart without becoming a passphrase oracle. A cut file, an unknown format version, a bad entry hash, an
+oversized bundle and the other host's bundle each have their own sentence, and nothing is written.
+
+The read has a budget. The container is capped before decrypt (default 512 MiB, Suite Go 256 MiB).
+After decrypt, the manifest length, entry count, per-entry size and total entry bytes are capped again;
+Suite Go uses 8 MiB, 20,000 entries, 64 MiB per entry and 256 MiB total. A bundle over a cap is
+refused before the caller sees an entry.
 
 Caches, downloaded pack archives, the installed pack code, relay state, logs, development packs, lock
 files, temporary files and `*.corrupt-*` or quarantine copies are excluded. The installed-app list is
-recorded instead, so the catalogue can reinstall the code.
+recorded instead. It is a record for the person; Suite does not reinstall the code automatically, and a
+Desk restore removes the installed pack code with the root.
 
-A restore decrypts in memory, writes the entries to an owner-only staging directory, and verifies
-their lengths there. It then writes a pre-restore backup of the existing root with the same passphrase
-and format, moves the old root aside, renames the staged tree into place, and only then removes the old
-tree. A failure before the rename leaves the old data untouched; a failure during it puts the old root
-back. A bundle that carries the device identity is refused unless the person opts in, because the
-restored key replaces this device's key.
+A restore decrypts in memory, writes the entries to a 0700 staging directory beside the data root on
+the same filesystem, and fsyncs the files before the swap. It writes a pre-restore backup of the
+existing root with its own random key (saved beside it as a 0600 `.key` file), writes a recovery marker,
+moves the old root aside, renames the staged tree into place, and only then removes the old tree. A
+failure before the rename leaves the old data untouched; a failure during it puts the old root back,
+and the marker lets the next start put a replaced tree back after a crash between the two renames. The
+device identity may replace this device's key, but declining keeps the current key; a bundle with no
+identity also leaves the current key alone.
 
 The sync relay store is not in a bundle. Frames and signed role records stay on the relay.
 

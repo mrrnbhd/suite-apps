@@ -4,6 +4,7 @@ import { basename, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { type CommandOutcome, isMenuSlotAction, parseMenuSlots } from "@suite/contracts";
 import { desktopCsp, isTrustedSender, resolveProtocolAsset } from "@suite/desktop";
+import { DEFAULT_BACKUP_LIMITS } from "@suite/host-policy/backup";
 import { isPublisherKeyTrusted, type PackDocument, SUITE_PUBLISHER_ID } from "@suite/pack";
 import { isPackCapability, type PackCapability } from "@suite/pack/capabilities";
 import { SCREEN_FILE_EXTENSION, SCREEN_FILE_MAX_BYTES, SUITE_SCREEN_VERSION } from "@suite/screens";
@@ -27,6 +28,7 @@ import {
   exportBackup,
   type InstalledPackMetadata,
   inspectBackup,
+  recoverInterruptedRestore,
   restoreBackup,
   writeBackupFile,
 } from "./backup.js";
@@ -272,7 +274,7 @@ let relayBroker: RelayBroker | null = null;
 /** The one backup file chosen in the restore dialog, held behind an opaque token. */
 let selectedBackup: { token: string; path: string; name: string } | null = null;
 /** The largest file this host will read as a backup. */
-const MAX_BACKUP_BYTES = 2 * 1024 * 1024 * 1024;
+const MAX_BACKUP_BYTES = DEFAULT_BACKUP_LIMITS.maxContainerBytes;
 /** The quit hook prevents the first `before-quit`, stops the relay, then quits again. */
 let shuttingDown = false;
 
@@ -351,6 +353,15 @@ async function bootstrap(): Promise<void> {
   app.setAppUserModelId("run.suite.desk");
 
   const dataRoot = dataRootFor();
+  // A crash between the two restore renames leaves a marker and the replaced
+  // tree beside the root. Put the old tree back before `mkdir` hides the state;
+  // a recovery that cannot finish stops the launch rather than opening empty.
+  try {
+    await recoverInterruptedRestore(dataRoot);
+  } catch (error) {
+    console.error("[desk] an interrupted restore could not be recovered", error);
+    throw error;
+  }
   await mkdir(dataRoot, { recursive: true });
   // The theme is profile state, like the device key: one answer for every pack this host
   // opens, including a pack installed after the choice was made.
@@ -1868,7 +1879,7 @@ async function restoreSelectedBackup(request: unknown): Promise<BackupRestoreRes
       message:
         result.preRestoreBackup === null
           ? "Backup restored. Suite will restart."
-          : `Backup restored. The previous data was saved as ${basename(result.preRestoreBackup)}. Suite will restart.`,
+          : `Backup restored. The previous data was saved as ${basename(result.preRestoreBackup)} with its key beside it as ${basename(result.preRestoreKey ?? `${result.preRestoreBackup}.key`)}. Suite will restart.`,
       preRestoreBackup: result.preRestoreBackup,
     };
   } catch (error) {

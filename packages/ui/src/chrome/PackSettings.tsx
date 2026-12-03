@@ -145,6 +145,54 @@ function backupDate(createdAt: number): string {
   return Number.isNaN(date.getTime()) ? "an unknown date" : date.toLocaleString();
 }
 
+function SecretField({
+  id,
+  label,
+  value,
+  onChange,
+  disabled,
+  show,
+  onToggle,
+  autoComplete,
+}: {
+  readonly id: string;
+  readonly label: string;
+  readonly value: string;
+  readonly onChange: (value: string) => void;
+  readonly disabled: boolean;
+  readonly show: boolean;
+  readonly onToggle: () => void;
+  readonly autoComplete: "new-password" | "off";
+}) {
+  return (
+    <div className="settings-secret">
+      <label htmlFor={id}>{label}</label>
+      <div className="settings-secret-row">
+        <input
+          id={id}
+          className="field"
+          type={show ? "text" : "password"}
+          autoComplete={autoComplete}
+          spellCheck={false}
+          value={value}
+          disabled={disabled}
+          onChange={(event) => onChange(event.target.value)}
+        />
+        <button
+          type="button"
+          className="action settings-reveal"
+          aria-pressed={show}
+          aria-label={`${show ? "Hide" : "Show"} ${label.toLowerCase()}`}
+          disabled={disabled}
+          onClick={onToggle}
+        >
+          {show ? "Hide" : "Show"}
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function SettingsHomeRow({
   screen,
   onOpenScreen,
@@ -209,9 +257,11 @@ export function PackSettings({
   const [exportPassphrase, setExportPassphrase] = useState("");
   const [exportConfirm, setExportConfirm] = useState("");
   const [restorePassphrase, setRestorePassphrase] = useState("");
+  const [showExport, setShowExport] = useState(false);
+  const [showConfirm, setShowConfirm] = useState(false);
+  const [showRestore, setShowRestore] = useState(false);
   const [includeIdentity, setIncludeIdentity] = useState(false);
   const [replaceConfirmed, setReplaceConfirmed] = useState(false);
-  const [exportMismatch, setExportMismatch] = useState(false);
   const sections =
     data === undefined ? packSettingsSections.filter((id) => id !== "data") : packSettingsSections;
 
@@ -221,9 +271,11 @@ export function PackSettings({
     setExportPassphrase("");
     setExportConfirm("");
     setRestorePassphrase("");
+    setShowExport(false);
+    setShowConfirm(false);
+    setShowRestore(false);
     setIncludeIdentity(false);
     setReplaceConfirmed(false);
-    setExportMismatch(false);
   }, [open]);
 
   // A different chosen file starts a new restore, so the old passphrase and
@@ -234,7 +286,11 @@ export function PackSettings({
     setReplaceConfirmed(false);
   }, [data?.selected?.name]);
 
-  const canExport = exportPassphrase.length >= 8 && exportPassphrase === exportConfirm;
+  const exportMismatch =
+    exportPassphrase.length > 0 &&
+    exportConfirm.length > 0 &&
+    exportPassphrase !== exportConfirm;
+  const canExport = exportPassphrase.length >= 8 && !exportMismatch;
   const restoreSummary = data?.selected?.summary ?? null;
   const canInspect = restorePassphrase.length > 0 && restoreSummary === null;
   const canRestore =
@@ -423,39 +479,31 @@ export function PackSettings({
               sync membership; restoring it is a separate choice. Anyone with the file and its
               passphrase can read it.
             </p>
-            <div className="fields">
-              <label htmlFor="backup-export-passphrase">Export passphrase</label>
-              <input
+            <div className="settings-secrets">
+              <SecretField
                 id="backup-export-passphrase"
-                className="field"
-                type="password"
-                autoComplete="new-password"
-                spellCheck={false}
+                label="Export passphrase"
                 value={exportPassphrase}
+                onChange={setExportPassphrase}
                 disabled={data.busy}
-                onChange={(event) => {
-                  setExportPassphrase(event.target.value);
-                  setExportMismatch(false);
-                }}
-              />
-              <label htmlFor="backup-export-confirm">Confirm passphrase</label>
-              <input
-                id="backup-export-confirm"
-                className="field"
-                type="password"
+                show={showExport}
+                onToggle={() => setShowExport((value) => !value)}
                 autoComplete="new-password"
-                spellCheck={false}
+              />
+              <SecretField
+                id="backup-export-confirm"
+                label="Confirm passphrase"
                 value={exportConfirm}
+                onChange={setExportConfirm}
                 disabled={data.busy}
-                onChange={(event) => {
-                  setExportConfirm(event.target.value);
-                  setExportMismatch(false);
-                }}
+                show={showConfirm}
+                onToggle={() => setShowConfirm((value) => !value)}
+                autoComplete="new-password"
               />
             </div>
             <p className="settings-note">At least 8 characters. There is no recovery if it is lost.</p>
             {exportMismatch ? (
-              <p className="settings-note" role="status">
+              <p className="settings-note" role="alert">
                 The passphrases do not match.
               </p>
             ) : null}
@@ -465,10 +513,7 @@ export function PackSettings({
                 className="action action-primary"
                 disabled={data.busy || !canExport}
                 onClick={() => {
-                  if (exportPassphrase !== exportConfirm) {
-                    setExportMismatch(true);
-                    return;
-                  }
+                  if (!canExport) return;
                   data.onExport(exportPassphrase);
                   setExportPassphrase("");
                   setExportConfirm("");
@@ -505,23 +550,22 @@ export function PackSettings({
                 {restoreSummary === null ? null : (
                   <p className="settings-note">
                     {restoreSummary.installedPacks.length === 0
-                      ? "No installed apps are recorded; the catalogue can reinstall them."
-                      : `Installed apps: ${restoreSummary.installedPacks
+                      ? "No installed apps are recorded in this backup."
+                      : `Installed apps recorded: ${restoreSummary.installedPacks
                           .map((pack) => `${pack.id} ${pack.version}`)
-                          .join(", ")}.`}
+                          .join(", ")}. Reinstall them from the catalogue.`}
                   </p>
                 )}
-                <div className="fields">
-                  <label htmlFor="backup-restore-passphrase">Restore passphrase</label>
-                  <input
+                <div className="settings-secrets">
+                  <SecretField
                     id="backup-restore-passphrase"
-                    className="field"
-                    type="password"
-                    autoComplete="off"
-                    spellCheck={false}
+                    label="Restore passphrase"
                     value={restorePassphrase}
+                    onChange={setRestorePassphrase}
                     disabled={data.busy}
-                    onChange={(event) => setRestorePassphrase(event.target.value)}
+                    show={showRestore}
+                    onToggle={() => setShowRestore((value) => !value)}
+                    autoComplete="off"
                   />
                 </div>
                 {restoreSummary === null ? (
@@ -546,8 +590,9 @@ export function PackSettings({
                           onChange={(event) => setIncludeIdentity(event.target.checked)}
                         />
                         <span>
-                          Include this device's identity. Restoring it replaces the key this device
-                          uses, and two live devices with one identity can conflict in sync.
+                          Replace this device's identity with the one in the backup. Leave it off
+                          to keep this device's current key; if this device has none, it makes a
+                          new one. Two live devices with one identity can conflict in sync.
                         </span>
                       </label>
                     ) : null}

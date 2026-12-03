@@ -134,27 +134,30 @@ function hex(bytesIn: Uint8Array): string {
   return [...bytesIn].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
+interface TestManifest {
+  entries: { kind: string; path: string; size: number; sha256: string }[];
+}
+
 /**
- * Re-encrypt a bundle with one manifest entry's hash changed.
+ * Re-encrypt a bundle with a mutated manifest.
  *
- * The public API cannot make a bundle that fails its own checksum, which is the
- * point, so this test decrypts with the salt and KDF the header records, edits
- * the row and seals it again. A restore must still refuse it.
+ * The public API cannot create a bundle that fails its own checks, which is the
+ * point, so the read-side tests decrypt with the salt and KDF the header records,
+ * change the manifest and seal it again with a new size and AAD.
  */
-async function withTamperedEntryHash(bundle: Uint8Array, passphrase: string): Promise<Uint8Array> {
-  const { headerJson, header, headerLength, ciphertext } = parse(bundle);
+async function withManifest(
+  bundle: Uint8Array,
+  passphrase: string,
+  mutate: (manifest: TestManifest, data: Uint8Array) => void,
+): Promise<Uint8Array> {
+  const { header, ciphertext, headerJson } = parse(bundle);
   const key = await keyFor(header, passphrase);
   const iv = Uint8Array.from(
     (header.iv as string).match(/.{2}/gu)?.map((pair) => Number.parseInt(pair, 16)) ?? [],
   );
   const plaintext = new Uint8Array(
     await testCrypto().subtle.decrypt(
-      {
-        name: "AES-GCM",
-        iv,
-        additionalData: bytes(headerJson),
-        tagLength: 128,
-      },
+      { name: "AES-GCM", iv, additionalData: bytes(headerJson), tagLength: 128 },
       key,
       ciphertext,
     ),
@@ -164,40 +167,53 @@ async function withTamperedEntryHash(bundle: Uint8Array, passphrase: string): Pr
     ((plaintext[1] ?? 0) << 16) +
     ((plaintext[2] ?? 0) << 8) +
     (plaintext[3] ?? 0);
-  const manifest = JSON.parse(text(plaintext.subarray(4, 4 + manifestLength))) as {
-    entries: { sha256: string }[];
-  };
-  const first = manifest.entries[0];
-  if (first === undefined) throw new Error("the test bundle has no entries");
-  first.sha256 = `${first.sha256.slice(0, -1)}${first.sha256.endsWith("0") ? "1" : "0"}`;
+  const manifest = JSON.parse(text(plaintext.subarray(4, 4 + manifestLength))) as TestManifest;
+  const data = plaintext.subarray(4 + manifestLength);
+  mutate(manifest, data);
+
   const manifestBytes = bytes(JSON.stringify(manifest));
   const lengthBytes = new Uint8Array(4);
   lengthBytes[0] = (manifestBytes.byteLength >>> 24) & 0xff;
   lengthBytes[1] = (manifestBytes.byteLength >>> 16) & 0xff;
   lengthBytes[2] = (manifestBytes.byteLength >>> 8) & 0xff;
   lengthBytes[3] = manifestBytes.byteLength & 0xff;
-  const body = new Uint8Array(
-    4 + manifestBytes.byteLength + (plaintext.byteLength - 4 - manifestLength),
-  );
+  const body = new Uint8Array(4 + manifestBytes.byteLength + data.byteLength);
   body.set(lengthBytes, 0);
   body.set(manifestBytes, 4);
-  body.set(plaintext.subarray(4 + manifestLength), 4 + manifestBytes.byteLength);
+  body.set(data, 4 + manifestBytes.byteLength);
+
+  const nextHeader = { ...header, size: body.byteLength + 16 };
+  const nextHeaderBytes = bytes(JSON.stringify(nextHeader));
   const sealed = new Uint8Array(
     await testCrypto().subtle.encrypt(
-      { name: "AES-GCM", iv, additionalData: bytes(headerJson), tagLength: 128 },
+      { name: "AES-GCM", iv, additionalData: nextHeaderBytes, tagLength: 128 },
       key,
       body,
     ),
   );
-  const rebuilt = new Uint8Array(14 + headerLength + sealed.byteLength);
-  rebuilt.set(bundle.subarray(0, 14 + headerLength), 0);
-  rebuilt.set(sealed, 14 + headerLength);
+  const rebuilt = new Uint8Array(14 + nextHeaderBytes.byteLength + sealed.byteLength);
+  rebuilt.set(bundle.subarray(0, 10), 0);
+  rebuilt[10] = (nextHeaderBytes.byteLength >>> 24) & 0xff;
+  rebuilt[11] = (nextHeaderBytes.byteLength >>> 16) & 0xff;
+  rebuilt[12] = (nextHeaderBytes.byteLength >>> 8) & 0xff;
+  rebuilt[13] = nextHeaderBytes.byteLength & 0xff;
+  rebuilt.set(nextHeaderBytes, 14);
+  rebuilt.set(sealed, 14 + nextHeaderBytes.byteLength);
   return rebuilt;
+}
+
+async function withTamperedEntryHash(bundle: Uint8Array, passphrase: string): Promise<Uint8Array> {
+  return withManifest(bundle, passphrase, (manifest) => {
+    const first = manifest.entries[0];
+    if (first === undefined) throw new Error("the test bundle has no entries");
+    first.sha256 = `${first.sha256.slice(0, -1)}${first.sha256.endsWith("0") ? "1" : "0"}`;
+  });
 }
 
 describe("backup codec", () => {
   it("round-trips documents, pack files, identity and state", async () => {
     const bundle = await createBackup(entries(), "correct horse battery staple", {
+      host: "desk",
       kdf: FAST_KDF,
       createdAt: 1_700_000_000_000,
     });
@@ -210,7 +226,7 @@ describe("backup codec", () => {
   });
 
   it("orders the entry table deterministically", async () => {
-    const bundle = await createBackup(entries(), "passphrase", { kdf: FAST_KDF });
+    const bundle = await createBackup(entries(), "passphrase", { host: "desk", kdf: FAST_KDF });
     const opened = await openBackup(bundle, "passphrase");
     expect(opened.manifest.entries.map((entry) => entry.path)).toEqual([
       "documents/suite/planner/notes",
@@ -220,6 +236,7 @@ describe("backup codec", () => {
     ]);
 
     const again = await createBackup([...entries()].reverse(), "passphrase", {
+      host: "desk",
       kdf: FAST_KDF,
       createdAt: 42,
       salt: new Uint8Array(16),
@@ -232,14 +249,14 @@ describe("backup codec", () => {
   });
 
   it("refuses the wrong passphrase", async () => {
-    const bundle = await createBackup(entries(), "right", { kdf: FAST_KDF });
+    const bundle = await createBackup(entries(), "right", { host: "desk", kdf: FAST_KDF });
     await expect(openBackup(bundle, "wrong")).rejects.toMatchObject({
       code: "wrong-passphrase",
     });
   });
 
   it("refuses one changed ciphertext byte", async () => {
-    const bundle = await createBackup(entries(), "passphrase", { kdf: FAST_KDF });
+    const bundle = await createBackup(entries(), "passphrase", { host: "desk", kdf: FAST_KDF });
     const tampered = new Uint8Array(bundle);
     const last = tampered.byteLength - 1;
     tampered[last] = (tampered[last] ?? 0) ^ 0xff;
@@ -250,13 +267,13 @@ describe("backup codec", () => {
   });
 
   it("refuses one changed entry hash even when the ciphertext authenticates", async () => {
-    const bundle = await createBackup(entries(), "passphrase", { kdf: FAST_KDF });
+    const bundle = await createBackup(entries(), "passphrase", { host: "desk", kdf: FAST_KDF });
     const tampered = await withTamperedEntryHash(bundle, "passphrase");
     await expect(openBackup(tampered, "passphrase")).rejects.toMatchObject({ code: "damaged" });
   });
 
   it("refuses a truncated file", async () => {
-    const bundle = await createBackup(entries(), "passphrase", { kdf: FAST_KDF });
+    const bundle = await createBackup(entries(), "passphrase", { host: "desk", kdf: FAST_KDF });
     await expect(
       openBackup(bundle.subarray(0, bundle.byteLength - 5), "passphrase"),
     ).rejects.toMatchObject({
@@ -265,7 +282,7 @@ describe("backup codec", () => {
   });
 
   it("refuses an unknown format version", async () => {
-    const bundle = await createBackup(entries(), "passphrase", { kdf: FAST_KDF });
+    const bundle = await createBackup(entries(), "passphrase", { host: "desk", kdf: FAST_KDF });
     const future = new Uint8Array(bundle);
     future[8] = 0;
     future[9] = 2;
@@ -280,8 +297,89 @@ describe("backup codec", () => {
     });
   });
 
+  it("records the host and refuses the other host's bundle before returning entries", async () => {
+    const bundle = await createBackup(entries(), "passphrase", {
+      host: "desk",
+      kdf: FAST_KDF,
+    });
+    const opened = await openBackup(bundle, "passphrase", { expectedHost: "desk" });
+    expect(opened.manifest.host).toBe("desk");
+    await expect(openBackup(bundle, "passphrase", { expectedHost: "go" })).rejects.toMatchObject({
+      code: "wrong-host",
+    });
+  });
+
+  it("enforces the container, entry-count, per-entry and total budgets", async () => {
+    const bundle = await createBackup(entries(), "passphrase", {
+      host: "desk",
+      kdf: FAST_KDF,
+    });
+    await expect(
+      openBackup(bundle, "passphrase", {
+        limits: { maxContainerBytes: bundle.byteLength - 1 },
+      }),
+    ).rejects.toMatchObject({ code: "too-large" });
+    await expect(
+      openBackup(bundle, "passphrase", { limits: { maxEntries: 1 } }),
+    ).rejects.toMatchObject({ code: "too-large" });
+    await expect(
+      openBackup(bundle, "passphrase", { limits: { maxEntryBytes: 1 } }),
+    ).rejects.toMatchObject({ code: "too-large" });
+    await expect(
+      openBackup(bundle, "passphrase", { limits: { maxTotalBytes: 1 } }),
+    ).rejects.toMatchObject({ code: "too-large" });
+  });
+
+  it("refuses an escaped manifest path and a kind that does not match it", async () => {
+    const bundle = await createBackup(entries(), "passphrase", {
+      host: "desk",
+      kdf: FAST_KDF,
+    });
+    const escaped = await withManifest(bundle, "passphrase", (manifest) => {
+      const first = manifest.entries[0];
+      if (first === undefined) throw new Error("the test bundle has no entries");
+      first.path = "../escape";
+    });
+    await expect(openBackup(escaped, "passphrase")).rejects.toMatchObject({
+      code: "invalid-entry",
+    });
+
+    const mismatched = await withManifest(bundle, "passphrase", (manifest) => {
+      const first = manifest.entries[0];
+      if (first === undefined) throw new Error("the test bundle has no entries");
+      first.kind = "identity";
+    });
+    await expect(openBackup(mismatched, "passphrase")).rejects.toMatchObject({
+      code: "invalid-entry",
+    });
+  });
+
+  it("refuses a changed header byte and a changed entry size", async () => {
+    const bundle = await createBackup(entries(), "passphrase", {
+      host: "desk",
+      kdf: FAST_KDF,
+    });
+    const { header } = parse(bundle);
+    const salt = header.salt as string;
+    const changedHeader = replaceHeader(bundle, {
+      ...header,
+      salt: `${salt.slice(0, -1)}${salt.endsWith("0") ? "1" : "0"}`,
+    });
+    await expect(openBackup(changedHeader, "passphrase")).rejects.toMatchObject({
+      code: "wrong-passphrase",
+    });
+
+    const resized = await withManifest(bundle, "passphrase", (manifest) => {
+      const first = manifest.entries[0];
+      if (first === undefined) throw new Error("the test bundle has no entries");
+      first.size += 1;
+    });
+    await expect(openBackup(resized, "passphrase")).rejects.toMatchObject({ code: "damaged" });
+  });
+
   it("accepts the documented KDF ceiling and refuses a header above it", async () => {
     const bundle = await createBackup(entries(), "passphrase", {
+      host: "desk",
       kdf: { ...DEFAULT_BACKUP_KDF, N: 2 ** 16 },
     });
     await expect(openBackup(bundle, "passphrase")).resolves.toBeDefined();
@@ -300,6 +398,7 @@ describe("backup codec", () => {
   it("refuses to write a bundle above the KDF ceiling", async () => {
     await expect(
       createBackup(entries(), "passphrase", {
+        host: "desk",
         kdf: { ...DEFAULT_BACKUP_KDF, N: 2 ** 18 },
       }),
     ).rejects.toMatchObject({ code: "invalid-kdf" });
@@ -332,13 +431,13 @@ describe("backup codec", () => {
       createBackup(
         [{ kind: "document", path: "identity/device.json", bytes: new Uint8Array() }],
         "passphrase",
-        { kdf: FAST_KDF },
+        { host: "desk", kdf: FAST_KDF },
       ),
     ).rejects.toMatchObject({ code: "invalid-entry" });
   });
 
   it("keeps the header readable without exposing an entry path", async () => {
-    const bundle = await createBackup(entries(), "passphrase", { kdf: FAST_KDF });
+    const bundle = await createBackup(entries(), "passphrase", { host: "desk", kdf: FAST_KDF });
     const header = text(bundle.subarray(0, bundle.byteLength)).slice(0, 600);
     expect(header).toContain("AES-256-GCM");
     expect(header).toContain("scrypt");
