@@ -150,6 +150,63 @@ export function createDocumentStore(): DocumentStore {
 }
 
 /**
+ * How long the first-run upgrade probe waits for IndexedDB to answer.
+ *
+ * A blocked open must not leave the shell on its opening splash. The probe needs
+ * one bit about the profile, so three seconds is generous for a count and short
+ * enough that a wedged store becomes a Retry instead of an endless wait.
+ */
+export const DOCUMENT_PROBE_TIMEOUT_MS = 3_000;
+
+/** How many documents exist, without materialising a single payload byte. */
+async function countDocuments(): Promise<number> {
+  const handle = await openDatabase();
+  try {
+    const transaction = handle.transaction(STORE, "readonly");
+    return await requestOf<number>(transaction.objectStore(STORE).count());
+  } finally {
+    // A probe connection never needs to outlive its count; close waits for the
+    // read transaction to finish, and a later version bump is not blocked by it.
+    handle.close();
+  }
+}
+
+/**
+ * Whether this profile holds any document, bounded by `timeoutMs`.
+ *
+ * The first-run upgrade check asks only whether a saved document proves the phone
+ * was set up before the wizard existed. It counts rows rather than reading them:
+ * `count()` never loads a payload, so a large store costs no more than an empty
+ * one. A store that never answers rejects at the bound, which the shell renders as
+ * a retryable screen rather than a permanent "Opening Suite…".
+ */
+export async function documentsPresent(
+  options: {
+    readonly timeoutMs?: number;
+    /** Test seam: what "has this profile any rows" reads. */
+    readonly count?: () => Promise<number>;
+  } = {},
+): Promise<boolean> {
+  const timeoutMs = options.timeoutMs ?? DOCUMENT_PROBE_TIMEOUT_MS;
+  const count = options.count ?? countDocuments;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const total = await Promise.race([
+      count(),
+      new Promise<never>((_resolve, reject) => {
+        timer = setTimeout(
+          () => reject(new Error(`The document store did not answer within ${timeoutMs} ms.`)),
+          timeoutMs,
+        );
+      }),
+    ]);
+    return total > 0;
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
+  }
+}
+
+/**
  * The backup view of the same document store.
  *
  * A backup copies every record exactly as stored — id, pack id, name, title,

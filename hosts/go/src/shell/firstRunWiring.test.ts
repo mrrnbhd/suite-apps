@@ -29,8 +29,21 @@ describe("Suite Go first-run wiring", () => {
   it("treats a profile with documents, a theme or packs as already set up", () => {
     expect(app).toContain("firstRunDecision(");
     expect(app).toContain("hasStoredThemeChoice()");
-    expect(app).toContain("documents.list()");
+    expect(app).toContain("documentsPresent()");
     expect(app).toContain("hasPacks: installed.length > 0");
+  });
+
+  it("bounds the upgrade probe and offers a retry instead of an endless splash", () => {
+    expect(app).not.toContain("documents.list()");
+    expect(app).toContain("setProbeFailed(true)");
+    expect(app).toContain("setProbeAttempt(");
+    expect(app).toContain("Continue to setup");
+  });
+
+  it("names the pinned key fingerprint the installer will check", () => {
+    expect(app).toContain("PACK_PUBLIC_KEY");
+    expect(app).toContain("publisherFingerprint");
+    expect(app).toContain("publisherFingerprints.get(pack.id)");
   });
 
   it("feeds it the verified catalogue and the host profile's theme", () => {
