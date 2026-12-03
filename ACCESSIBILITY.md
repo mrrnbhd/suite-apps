@@ -12,14 +12,14 @@ that map supports.
 
 ## What is checked
 
-- `@suite/ui` runs axe as a test over every story in `packages/ui/.storybook`: 245 stories today.
+- `@suite/ui` runs axe as a test over every story in `packages/ui/.storybook`: 258 stories today.
   A new violation fails the story.
+- The shared workbench renders a real surface for each pack, opened through that pack's own document
+  layer and the in-memory pack bridge: Planner's day, Budget's plan, Canvas's board of portal cards,
+  and Help's explorer and handbook. Each runs at the phone, tablet and desktop presets where the
+  surface is responsive.
 - The `@suite/theme` palette test checks text at 4.5:1 and focus and boundaries at 3:1 for every
-  preset and mode. It is not in a gate row yet, so a palette regression would not fail the build.
-- The shared workbench covers `@suite/ui`. Canvas keeps one pack story surface in its workbench
-  theme matrix; the other Canvas stories retired with its shell, and the shared workbench's axe gate
-  does not cover that pack story. Budget's, Help's, Planner's and Canvas's shells and their
-  Storybook content are retired; only their packs' headless tests run.
+  preset and mode. It runs in the gate prelude, so a palette regression fails the build.
 - Sync has no axe run against its loopback console.
 
 ## Statements
@@ -34,8 +34,10 @@ not keep a separate accessibility page.
 ## Manual checks
 
 Painted contrast, focus order, reflow, motion and screen-reader output are manual steps in
-[Manual accessibility testing](docs/design/accessibility/manual-testing.md). No full manual pass
-has been recorded for any app or host. A green machine check is not coverage of the interface.
+[Manual accessibility testing](docs/design/accessibility/manual-testing.md). The four pack windows,
+the release-archive install and the Go phone/tablet + TalkBack pass are the concrete, unticked
+checklist from [#358](https://github.com/mrrnbhd/suite-apps/issues/358). No full manual pass has been
+recorded for any app or host. A green machine check is not coverage of the interface.
 
 ## Known gaps
 
@@ -49,6 +51,9 @@ than proven broken.
 - **Canvas (2.1.1 and 2.5.7):** the board has no complete keyboard model for moving between cards,
   and three drag actions lack a non-drag path: arbitrary section resize, section link endpoints and
   connector bend handles. Status messages use the right markup but are not announced.
+- **Canvas (4.1.2):** a portal card with its fold control nests a button inside the card's button
+  role. axe reports `nested-interactive` when the fold is shown, so the workbench story renders the
+  card without the fold until the card is restructured.
 - **Planner (4.1.3):** whether a screen reader hears a `Toast` confirmation has not been tested.
 - **Budget (4.1.3):** no screen-reader pass; nested controls in a register row, split child rows and
   the reconciliation blocks need a reader's judgment; zoom and reflow are unmeasured.
