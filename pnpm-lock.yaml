@@ -1310,6 +1310,9 @@ importers:
 
   site:
     dependencies:
+      '@suite/theme':
+        specifier: workspace:*
+        version: link:../packages/theme
       marked:
         specifier: 18.3.0
         version: 18.3.0

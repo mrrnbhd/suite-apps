@@ -3,10 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Suite — apps for your life, with your files still yours</title>
-  <meta name="description" content="Suite runs mini-apps on your computer and phone — boards, plans, budgets and more. Every document is a file you own, and you choose who to share it with. No account, no ads and no telemetry.">
+  <title>Suite — a superapp for the everyday</title>
+  <meta name="description" content="Suite is a superapp: one home for Canvas, Planner, Budget and Help on Suite Desk and Suite Go. Local-first, MIT licensed.">
   <link rel="icon" href="docs/assets/suite-icon.png">
-  <link rel="stylesheet" href="style.css">
+  <link rel="preload" href="fonts/bitter/bitter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="landing.css">
   <script>
     // The docs host is the same Pages artifact. Its root belongs in docs/, not
     // on the landing page; links within the docs stay under /docs/ afterwards.
@@ -20,152 +21,327 @@
       location.replace("/docs" + path + location.search + location.hash);
     }
   </script>
+  <script src="theme-data.js"></script>
+  <script src="landing.js"></script>
 </head>
 <body>
 <a class="skip-link" href="#main">Skip to content</a>
 
-<header class="site-header">
-  <a class="brand" href="https://suite.run/">
-    <img src="docs/assets/suite-icon.png" alt="" width="32" height="32">
-    <span>Suite</span>
-  </a>
-  <nav class="site-nav" aria-label="Suite">
-    <a href="#what">What it is</a>
-    <a href="#hosts">Desktop &amp; phone</a>
-    <a href="#install">Install</a>
-    <a href="https://docs.suite.run/">Docs</a>
-    <a href="https://github.com/mrrnbhd/suite-apps">GitHub</a>
-  </nav>
+<header class="site-head">
+  <div class="wrap head-inner">
+    <a class="brand" href="#top" aria-label="Suite, back to the top">
+      <img src="docs/assets/suite-icon.png" alt="" width="30" height="30">
+      <span>Suite</span>
+    </a>
+    <nav class="site-nav" aria-label="Suite">
+      <a href="#apps">Mini-apps</a>
+      <a href="#why">Trust</a>
+      <a href="#hosts">Desk &amp; Go</a>
+      <a href="#install">Install</a>
+      <a href="https://docs.suite.run/docs/handbook/">Docs</a>
+    </nav>
+    <div class="head-tools">
+      <div class="lamp" role="group" aria-label="Lamp, the page theme">
+        <span class="lamp-label">Lamp</span>
+        <div class="theme-options" role="radiogroup" aria-label="Preset">
+          <button class="preset-option" type="button" data-preset-option="suite" role="radio" aria-checked="true" aria-label="Suite preset">
+            <span class="swatch" aria-hidden="true"></span><span class="preset-name">Suite</span>
+          </button>
+          <button class="preset-option" type="button" data-preset-option="warm" role="radio" aria-checked="false" aria-label="Warm preset">
+            <span class="swatch" aria-hidden="true"></span><span class="preset-name">Warm</span>
+          </button>
+          <button class="preset-option" type="button" data-preset-option="solarized" role="radio" aria-checked="false" aria-label="Solarized preset">
+            <span class="swatch" aria-hidden="true"></span><span class="preset-name">Solarized</span>
+          </button>
+          <button class="preset-option" type="button" data-preset-option="catppuccin" role="radio" aria-checked="false" aria-label="Catppuccin preset">
+            <span class="swatch" aria-hidden="true"></span><span class="preset-name">Catppuccin</span>
+          </button>
+        </div>
+        <button class="mode-toggle" type="button" data-mode-toggle aria-label="Theme mode: Auto, following the system. Change to Day">
+          <span class="mode-icon mode-icon-auto" data-mode-icon="auto" aria-hidden="true">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="10" cy="10" r="6"></circle><path d="M10 4v12"></path><path d="M10 4a6 6 0 0 1 0 12z" fill="currentColor" stroke="none"></path></svg>
+          </span>
+          <span class="mode-icon mode-icon-light" data-mode-icon="light" aria-hidden="true">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="10" cy="10" r="3.4"></circle><path d="M10 2.2v1.6M10 16.2v1.6M2.2 10h1.6M16.2 10h1.6M4.5 4.5l1.1 1.1M14.4 14.4l1.1 1.1M15.5 4.5l-1.1 1.1M5.6 14.4l-1.1 1.1"></path></svg>
+          </span>
+          <span class="mode-icon mode-icon-dark" data-mode-icon="dark" aria-hidden="true">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M16 12.4A6.4 6.4 0 0 1 7.6 4a6.6 6.6 0 1 0 8.4 8.4Z"></path></svg>
+          </span>
+          <span class="mode-text" data-mode-text>Auto</span>
+        </button>
+      </div>
+      <a class="head-install" href="#install">Install
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M4 10h11M11 5l5 5-5 5"></path></svg>
+      </a>
+    </div>
+  </div>
 </header>
 
 <main id="main">
-  <section class="hero">
-    <img class="hero-mark" src="docs/assets/suite-icon.png" alt="" width="96" height="96">
-    <p class="eyebrow">Cross-platform · Local-first · Collaborative · Super-app</p>
-    <h1>Apps for your life, with your files still yours.</h1>
-    <p class="lede">
-      Suite runs mini-apps — boards, plans, budgets and more — on your computer and phone.
-      Every document is a file you own, and you choose who to share it with. There is no account,
-      no ads and no server standing between you and your stuff.
-    </p>
-    <div class="actions">
-      <a class="button button-primary" href="#install">Install Suite</a>
-      <a class="button" href="https://docs.suite.run/">Read the docs</a>
-    </div>
-    <p class="note">
-      <strong>Alpha.</strong> Suite Desk is alpha and Suite Go is v0. Linux x86_64 and Android
-      arm64 are the only published targets. Keep documents somewhere you back up.
-    </p>
-  </section>
-
-  <section id="what" aria-labelledby="what-title">
-    <h2 id="what-title">What Suite is</h2>
-    <div class="card-grid">
-      <article class="card">
-        <h3>Your files stay yours</h3>
-        <p>
-          Boards, plans and budgets are ordinary files on your computer or phone. Copy them, back
-          them up, open them offline. No account, no hosted copy, no one else holding the original.
-        </p>
-      </article>
-      <article class="card">
-        <h3>One home for mini-apps</h3>
-        <p>
-          Canvas for boards, Planner for days, Budget for money, Help for the handbook: small apps
-          that live in one place, with more on the way. Each one does its job and shares the same
-          home.
-        </p>
-      </article>
-      <article class="card">
-        <h3>Made to share</h3>
-        <p>
-          Share a board or a plan with the people you choose. It stays your file, and you decide
-          who gets to work on it.
-        </p>
-      </article>
-      <article class="card">
-        <h3>The same on every screen</h3>
-        <p>
-          Suite Desk runs on your computer and Suite Go on your phone, and both are built for the
-          same mini-apps. What you learn on one feels familiar on the other.
-        </p>
-      </article>
-      <article class="card">
-        <h3>Free and open</h3>
-        <p>
-          Suite is MIT-licensed. Read the code, change it, keep it. Nothing here is locked to us,
-          and there is no paid tier waiting behind the door.
-        </p>
-      </article>
-    </div>
-  </section>
-
-  <section id="hosts" aria-labelledby="hosts-title">
-    <h2 id="hosts-title">Desktop and phone</h2>
-    <div class="host-grid">
-      <article class="host">
-        <div class="host-heading">
-          <h3>Suite Desk</h3>
-          <span class="tag">Alpha</span>
+  <section class="hero" id="top">
+    <div class="wrap hero-grid">
+      <div class="hero-copy">
+        <h1><span class="h1-line">Suite is a</span> <span class="h1-line">superapp.</span></h1>
+        <p class="lede">One home for Canvas, Planner, Budget and Help — on your computer and your phone.</p>
+        <p class="hero-body">Suite Desk is the home: a tab for each mini-app, a Home screen, and a catalogue for the ones you add. Canvas for boards, Planner for days, Budget for money, Help for the handbook. The same four mini-apps run on Suite Go, so the home fits in your pocket.</p>
+        <div class="actions">
+          <a class="button button-primary" href="#install">Install Suite Desk</a>
+          <a class="button button-quiet" href="#apps">See the mini-apps</a>
         </div>
-        <p>
-          The desktop side of Suite: one window, a tab for each mini-app, a Home screen and a
-          catalogue to install more. It installs and updates from the signed Flatpak remote on
-          Linux.
-        </p>
-      </article>
-      <article class="host">
-        <div class="host-heading">
-          <h3>Suite Go</h3>
-          <span class="tag">v0</span>
+        <p class="alpha-note"><strong>Alpha.</strong> Suite Desk is alpha and Suite Go is pre-alpha. Linux x86_64, Android arm64 and an unsigned Windows x64 build are the published targets. Keep documents somewhere you back up.</p>
+      </div>
+
+      <figure class="desk-stage" data-shot="desk" data-shot-label="Suite Desk" data-shot-src="assets/shots/{preset}/{mode}/{id}.png">
+        <div class="desk-hero-surface">
+          <div class="desk-hero-sill">
+            <span class="desk-hero-label">The Desk</span>
+            <span class="desk-hero-script">one home, four mini-apps</span>
+          </div>
+          <div class="desk-hero-frame">
+            <div data-mini-slot data-mini="desk" aria-hidden="true"></div>
+          </div>
         </div>
-        <p>
-          The phone side: one home for your mini-apps, with the same rule that documents are files
-          you own. It ships as an Android APK.
-        </p>
+        <figcaption class="sr-only">The Suite Desk workspace in <span data-shot-caption>Suite · light</span>.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="why" id="why">
+    <div class="wrap why-grid">
+      <div class="why-intro">
+        <h2>The home is<br>trustworthy.</h2>
+        <p class="why-script">Local-first is why the home is safe to keep your work in.</p>
+      </div>
+      <div class="why-body">
+        <p class="why-lede">The copy on your device is the primary copy. The mini-apps open and work offline, and there is no account, no ads, no telemetry and no server this project runs.</p>
+        <dl class="why-list">
+          <div>
+            <dt>Local-first</dt>
+            <dd>The work opens offline. A document is an ordinary file you can copy, back up or hand to someone else.</dd>
+          </div>
+          <div>
+            <dt>No account</dt>
+            <dd>There is no profile to lose or cancel, and nothing to sign into before you can work.</dd>
+          </div>
+          <div>
+            <dt>Open source</dt>
+            <dd>Suite is MIT licensed. Read the code, change it, keep it.</dd>
+          </div>
+        </dl>
+        <p class="why-note">A file you own is how the work stays portable. Document files are not encrypted yet, so keep them on a disk you trust and somewhere you back up. Some parts are still partial; <a href="https://docs.suite.run/docs/start/local-first.html">the local-first scorecard</a> says exactly which.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="apps" id="apps">
+    <div class="wrap">
+      <div class="section-head">
+        <h2>The mini-apps</h2>
+        <p>Four mini-apps, each with one job. They share the Suite Desk home and a theme.</p>
+      </div>
+
+      <article class="app-row" id="canvas">
+        <div class="app-copy">
+          <span class="app-hue app-hue-blue" aria-hidden="true"></span>
+          <h3>Canvas</h3>
+          <p class="app-line">A board for the thinking before the plan.</p>
+          <p>Notes, a free surface and room to rearrange until the shape is right. Leave an idea there until it is ready to become a task.</p>
+          <a class="app-link" href="https://docs.suite.run/docs/handbook/">Canvas in the handbook <span aria-hidden="true">→</span></a>
+        </div>
+        <figure class="shot app-shot" data-shot="canvas" data-shot-label="Canvas" data-shot-src="assets/shots/{preset}/{mode}/{id}.png">
+          <div class="shot-frame">
+            <div data-mini-slot aria-hidden="true"></div>
+          </div>
+          <figcaption class="shot-caption"><span class="shot-name">Canvas preview</span><span class="shot-meta">Preview · <span data-shot-caption>Suite · light</span></span></figcaption>
+        </figure>
+      </article>
+
+      <article class="app-row" id="planner">
+        <div class="app-copy">
+          <span class="app-hue app-hue-green" aria-hidden="true"></span>
+          <h3>Planner</h3>
+          <p class="app-line">A planner for the week you actually have.</p>
+          <p>Day pages, tasks and reminders that fire even when the app is closed. The week stays in view without turning into a dashboard.</p>
+          <a class="app-link" href="https://docs.suite.run/docs/handbook/">Planner in the handbook <span aria-hidden="true">→</span></a>
+        </div>
+        <figure class="shot app-shot" data-shot="planner" data-shot-label="Planner" data-shot-src="assets/shots/{preset}/{mode}/{id}.png">
+          <div class="shot-frame">
+            <div data-mini-slot aria-hidden="true"></div>
+          </div>
+          <figcaption class="shot-caption"><span class="shot-name">Planner preview</span><span class="shot-meta">Preview · <span data-shot-caption>Suite · light</span></span></figcaption>
+        </figure>
+      </article>
+
+      <article class="app-row" id="budget">
+        <div class="app-copy">
+          <span class="app-hue app-hue-amber" aria-hidden="true"></span>
+          <h3>Budget</h3>
+          <p class="app-line">An envelope budget with a real register.</p>
+          <p>Give every amount a job, import a CSV, reconcile the rows. The ledger is a file you can open, copy and keep; there is no bank connection and no network client.</p>
+          <a class="app-link" href="https://docs.suite.run/docs/handbook/">Budget in the handbook <span aria-hidden="true">→</span></a>
+        </div>
+        <figure class="shot app-shot" data-shot="budget" data-shot-label="Budget" data-shot-src="assets/shots/{preset}/{mode}/{id}.png">
+          <div class="shot-frame">
+            <div data-mini-slot aria-hidden="true"></div>
+          </div>
+          <figcaption class="shot-caption"><span class="shot-name">Budget preview</span><span class="shot-meta">Preview · <span data-shot-caption>Suite · light</span></span></figcaption>
+        </figure>
+      </article>
+
+      <article class="app-row" id="help">
+        <div class="app-copy">
+          <span class="app-hue app-hue-violet" aria-hidden="true"></span>
+          <h3>Help</h3>
+          <p class="app-line">The handbook, offline.</p>
+          <p>The same pages the repository keeps, indexed for reading in the app. No account, no network call, no tab to lose.</p>
+          <a class="app-link" href="https://docs.suite.run/docs/handbook/">Help in the handbook <span aria-hidden="true">→</span></a>
+        </div>
+        <figure class="shot app-shot" data-shot="help" data-shot-label="Help" data-shot-src="assets/shots/{preset}/{mode}/{id}.png">
+          <div class="shot-frame">
+            <div data-mini-slot aria-hidden="true"></div>
+          </div>
+          <figcaption class="shot-caption"><span class="shot-name">Help preview</span><span class="shot-meta">Preview · <span data-shot-caption>Suite · light</span></span></figcaption>
+        </figure>
       </article>
     </div>
   </section>
 
-  <section id="install" aria-labelledby="install-title">
-    <h2 id="install-title">Install</h2>
-    <p>
-      Install Suite Desk on Linux or Suite Go on Android. Both are early, so keep your documents
-      somewhere you back up.
-    </p>
-    <ul class="link-list">
-      <li><a href="https://github.com/mrrnbhd/suite-apps#release">Release channel</a> — the stable Suite Desk and Suite Go builds.</li>
-      <li><a href="https://github.com/mrrnbhd/suite-apps#pre-release">Pre-release channels</a> — preview, nightly and slop, installed beside the stable one.</li>
-      <li><a href="https://docs.suite.run/docs/operate/channels.html">Channels</a> — what each channel promises.</li>
-    </ul>
-    <p class="note">
-      Suite Desk updates from its signed remote; the rolling
-      <a href="https://github.com/mrrnbhd/suite-apps/releases/latest">GitHub release</a> is the
-      mirror.
-    </p>
+  <section class="hosts" id="hosts">
+    <div class="wrap">
+      <div class="section-head">
+        <h2>Suite Desk &amp; Go</h2>
+        <p>The same superapp on your computer and your phone. What you learn on one feels familiar on the other.</p>
+      </div>
+      <div class="host-pair">
+        <figure class="host host-desk" data-shot="desk" data-shot-label="Suite Desk" data-shot-src="assets/shots/{preset}/{mode}/{id}.png">
+          <div class="host-media">
+            <div class="desk-frame">
+              <div class="desk-bar"><span class="desk-dots" aria-hidden="true"><i></i><i></i><i></i></span><span>Suite Desk</span><span class="desk-bar-end">Home</span></div>
+              <div class="shot-frame host-shot host-shot-desk">
+                <div data-mini-slot data-mini="desk" aria-hidden="true"></div>
+              </div>
+            </div>
+          </div>
+          <figcaption class="host-caption">
+            <h3>Suite Desk</h3>
+            <p>One window, a tab for each mini-app, a Home screen and the pack catalogue. Installs and updates from the signed Flatpak remote on Linux.</p>
+            <span class="host-meta">Linux x86_64 · stable channel · alpha · <span data-shot-caption>Suite · light</span></span>
+          </figcaption>
+        </figure>
+        <figure class="host host-go" data-shot="go" data-shot-label="Suite Go" data-shot-src="assets/shots/{preset}/{mode}/{id}.png">
+          <div class="host-media">
+            <div class="phone">
+              <div class="phone-speaker" aria-hidden="true"></div>
+              <div class="shot-frame host-shot host-shot-go">
+                <div data-mini-slot data-mini="go" aria-hidden="true"></div>
+              </div>
+            </div>
+          </div>
+          <figcaption class="host-caption">
+            <h3>Suite Go</h3>
+            <p>The same mini-apps on Android. v0 has quick capture, the home screen and the document handoff; Canvas is still a placeholder.</p>
+            <span class="host-meta">Android arm64 · stable channel · pre-alpha · <span data-shot-caption>Suite · light</span></span>
+          </figcaption>
+        </figure>
+      </div>
+    </div>
   </section>
 
-  <section id="docs" aria-labelledby="docs-title">
-    <h2 id="docs-title">Documentation</h2>
-    <p>
-      Start with the handbook if you are using Suite, or the developer documentation if you are
-      building on it or changing it. Both read from the same pages the repository keeps.
-    </p>
-    <div class="actions">
-      <a class="button" href="https://docs.suite.run/docs/handbook/">User Handbook</a>
-      <a class="button" href="https://docs.suite.run/docs/developer/">Developer Documentation</a>
-      <a class="button" href="https://github.com/mrrnbhd/suite-apps">GitHub</a>
+  <section class="install" id="install">
+    <div class="wrap">
+      <div class="section-head">
+        <h2>Install Suite</h2>
+        <p>Start with Suite Desk, the home for the mini-apps. The stable channel is always the latest stable release.</p>
+      </div>
+
+      <div class="install-table-wrap">
+        <table class="stable-table">
+          <caption>Stable channel · resolves to the latest stable release</caption>
+          <thead>
+            <tr><th scope="col">Where</th><th scope="col">What you get</th><th scope="col">Install</th></tr>
+          </thead>
+          <tbody>
+            <tr><th scope="row">Linux x86_64</th><td data-label="What you get">Suite Desk · Flatpak</td><td data-label="Install"><code>flatpak install --user suite run.suite.desk</code></td></tr>
+            <tr><th scope="row">Android arm64</th><td data-label="What you get">Suite Go · APK</td><td data-label="Install"><a href="https://github.com/mrrnbhd/suite-apps/releases/latest/download/suite-go.apk">suite-go.apk</a></td></tr>
+            <tr><th scope="row">Windows x64</th><td data-label="What you get">Suite Desk · installer</td><td data-label="Install"><a href="https://github.com/mrrnbhd/suite-apps/releases/latest/download/Suite-Desk-Setup.exe">Suite-Desk-Setup.exe</a></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="install-grid">
+        <article class="install-block">
+          <h3>On Linux</h3>
+          <p>Add the signed Flatpak remote once. Then install the host.</p>
+          <div class="command">
+            <pre><code id="remote-cmd">flatpak remote-add --user --if-not-exists --from suite https://flatpak.suite.run/suite.flatpakrepo</code></pre>
+            <button class="copy" type="button" data-copy="#remote-cmd" aria-label="Copy the remote command">Copy</button>
+          </div>
+          <div class="command">
+            <pre><code id="desk-cmd">flatpak install --user suite run.suite.desk</code></pre>
+            <button class="copy" type="button" data-copy="#desk-cmd" aria-label="Copy the Suite Desk install command">Copy</button>
+          </div>
+          <p class="fine">Updates arrive with <code>flatpak update --user</code>. Install Canvas, Planner, Budget and Help from <strong>Settings → Packs</strong>.</p>
+        </article>
+
+        <article class="install-block">
+          <h3>On Android</h3>
+          <p>Suite Go is the same superapp on Android, sideloaded with adb. The file name is the stable alias; the release page carries the version and checksum.</p>
+          <a class="button" href="https://github.com/mrrnbhd/suite-apps/releases/latest/download/suite-go.apk">Download suite-go.apk</a>
+          <div class="command">
+            <pre><code id="go-cmd">adb install -r -t suite-go.apk</code></pre>
+            <button class="copy" type="button" data-copy="#go-cmd" aria-label="Copy the Suite Go install command">Copy</button>
+          </div>
+        </article>
+
+        <article class="install-block">
+          <h3>On Windows</h3>
+          <p>Suite Desk also ships an unsigned Windows x64 installer. It installs per user, opens the same tools and keeps its own data root.</p>
+          <a class="button button-quiet" href="https://github.com/mrrnbhd/suite-apps/releases/latest/download/Suite-Desk-Setup.exe">Download Suite-Desk-Setup.exe</a>
+          <p class="fine">No auto-update. SmartScreen warns the first time: choose <strong>More info → Run anyway</strong> only after checking the digest on the release page.</p>
+        </article>
+      </div>
+
+      <p class="install-foot">The stable channel is a channel, not a promise of maturity: Desk is alpha and Go is pre-alpha. <a href="https://github.com/mrrnbhd/suite-apps#release">Stable channel</a> · <a href="https://github.com/mrrnbhd/suite-apps#pre-release">Pre-release channels</a> · <a href="https://docs.suite.run/docs/operate/channels.html">What each channel promises</a> · <a href="https://github.com/mrrnbhd/suite-apps/releases/latest">Latest release</a></p>
+    </div>
+  </section>
+
+  <section class="docs" id="docs">
+    <div class="wrap">
+      <div class="section-head">
+        <h2>Documentation</h2>
+        <p>The handbook for using Suite, and the developer docs for building on it. Both read from the same repository.</p>
+      </div>
+      <div class="docs-links">
+        <a class="docs-link" href="https://docs.suite.run/docs/handbook/">
+          <span class="docs-kicker">For using Suite</span>
+          <strong>The user handbook</strong>
+          <span>Install, open a first document, back it up, meet a second device.</span>
+        </a>
+        <a class="docs-link" href="https://docs.suite.run/docs/developer/">
+          <span class="docs-kicker">For building on it</span>
+          <strong>The developer documentation</strong>
+          <span>The host, the pack contract, the document layer and the gate.</span>
+        </a>
+        <a class="docs-link" href="https://github.com/mrrnbhd/suite-apps">
+          <span class="docs-kicker">For reading the code</span>
+          <strong>GitHub</strong>
+          <span>MIT licensed. Read it, change it, keep it.</span>
+        </a>
+      </div>
     </div>
   </section>
 </main>
 
-<footer class="site-footer">
-  <p><img src="docs/assets/suite-icon.png" alt="" width="20" height="20"> Suite is free and open source, and your files stay yours.</p>
-  <nav aria-label="Elsewhere">
-    <a href="https://docs.suite.run/">docs.suite.run</a>
-    <a href="https://github.com/mrrnbhd/suite-apps">GitHub</a>
-    <a href="https://github.com/mrrnbhd/suite-apps/blob/main/LICENSE">Licence</a>
-  </nav>
+<footer class="site-foot">
+  <div class="wrap foot-inner">
+    <p><img src="docs/assets/suite-icon.png" alt="" width="20" height="20"> Suite is a superapp. Local-first. MIT licensed.</p>
+    <nav aria-label="Elsewhere">
+      <a href="https://docs.suite.run/">docs.suite.run</a>
+      <a href="https://github.com/mrrnbhd/suite-apps">GitHub</a>
+      <a href="https://github.com/mrrnbhd/suite-apps/blob/main/LICENSE">Licence</a>
+      <a href="https://docs.suite.run/docs/operate/status.html">Status</a>
+    </nav>
+  </div>
 </footer>
 </body>
 </html>
