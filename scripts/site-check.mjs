@@ -45,6 +45,33 @@ const RELEASE_TAG =
 const RELEASE_LIST = /releases\/latest|RELEASES\.md/u;
 /** The docs page that owns what a channel promises, in Markdown or built HTML. */
 const CHANNELS_PAGE = /(?:\]\(|href=")[^")]*channels\.(?:md|html)(?:#[^")]*)?(?:\)|")/u;
+/** The stable install surfaces the landing page keeps, always free of a version. */
+const STABLE_INSTALL = [
+  {
+    pattern: /https:\/\/flatpak\.suite\.run\/suite\.flatpakrepo/u,
+    name: "the signed Flatpak remote",
+  },
+  {
+    pattern: /run\.suite\.desk/u,
+    name: "the run.suite.desk stable ref",
+  },
+  {
+    pattern: /https:\/\/github\.com\/mrrnbhd\/suite-apps\/releases\/latest\/download\/suite-go\.apk/u,
+    name: "the suite-go.apk alias",
+  },
+  {
+    pattern:
+      /https:\/\/github\.com\/mrrnbhd\/suite-apps\/releases\/latest\/download\/Suite-Desk-Setup\.exe/u,
+    name: "the Suite-Desk-Setup.exe alias",
+  },
+];
+/** Every asset download on the landing page must be the latest stable alias. */
+const DOWNLOAD_LINK =
+  /https:\/\/github\.com\/mrrnbhd\/suite-apps\/releases\/(?:latest|download)\/[^"')\s]+/gu;
+const STABLE_DOWNLOAD_ALIASES = new Set([
+  "https://github.com/mrrnbhd/suite-apps/releases/latest/download/suite-go.apk",
+  "https://github.com/mrrnbhd/suite-apps/releases/latest/download/Suite-Desk-Setup.exe",
+]);
 
 function channelOfTag(tag) {
   return CHANNEL_ORDER.find((channel) => isChannelTag(tag, channel)) ?? null;
@@ -117,6 +144,22 @@ export function siteProblems({ releases, pages }) {
     for (const anchor of ["#release", "#pre-release"]) {
       if (!text.includes(anchor)) {
         problems.push(`${file}: no ${anchor} link to the README channel tables`);
+      }
+    }
+
+    for (const install of STABLE_INSTALL) {
+      if (!install.pattern.test(text)) {
+        problems.push(
+          `${file}: missing ${install.name}; the install section must point at the latest stable`,
+        );
+      }
+    }
+
+    for (const match of text.matchAll(DOWNLOAD_LINK)) {
+      if (!STABLE_DOWNLOAD_ALIASES.has(match[0])) {
+        problems.push(
+          `${file}: ${match[0]} is not a latest stable alias; the install links stay version-free`,
+        );
       }
     }
   }

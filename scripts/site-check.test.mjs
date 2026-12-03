@@ -56,6 +56,32 @@ describe("site release links", () => {
     assert.deepEqual(siteProblems({ releases, pages }), []);
   });
 
+  it("fails a landing page that drops a stable install alias", () => {
+    const pages = sourcePages();
+    pages.landing = pages.landing.replaceAll(
+      "https://github.com/mrrnbhd/suite-apps/releases/latest/download/suite-go.apk",
+      "https://example.com/suite-go.apk",
+    );
+    const problems = siteProblems({ releases, pages });
+    assert.ok(
+      problems.some((problem) => /suite-go\.apk alias/u.test(problem)),
+      problems.join("\n"),
+    );
+  });
+
+  it("fails a landing page that names a versioned asset instead of the stable alias", () => {
+    const pages = sourcePages();
+    pages.landing = pages.landing.replace(
+      "https://github.com/mrrnbhd/suite-apps/releases/latest/download/suite-go.apk",
+      "https://github.com/mrrnbhd/suite-apps/releases/download/suite-2026.11.25/suite-go.apk",
+    );
+    const problems = siteProblems({ releases, pages });
+    assert.ok(
+      problems.some((problem) => /version-free/u.test(problem)),
+      problems.join("\n"),
+    );
+  });
+
   it("fails a channel with no published page", () => {
     const problems = siteProblems({
       releases: releases.filter((row) => !row.tagName.startsWith("suite-nightly-")),
