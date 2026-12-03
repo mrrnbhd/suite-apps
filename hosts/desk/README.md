@@ -117,6 +117,24 @@ stays a convenience of an unpackaged build. The Flatpak's desktop entry claims
 `x-scheme-handler/suite`, and the app claims the scheme at runtime, so a `suite://` link reaches the
 host.
 
+## Install on Windows
+
+The rolling release carries an unsigned x64 NSIS installer, `Suite-Desk-Setup-<version>.exe`. It
+installs per user, creates Start-menu and desktop shortcuts, and opens the same host and packs as the
+Flatpak. Its data root is Electron's `%APPDATA%\Suite Desk\desk`.
+
+It is not Authenticode-signed, so Windows SmartScreen warns on first run: choose **More info → Run
+anyway** only after checking the SHA-256 in the release manifest. There is no auto-update; install a
+newer build over the old one.
+
+Each channel is its own install and data root: stable is `run.suite.desk` / `Suite Desk`, and a
+pre-release is `run.suite.nightly.desk` / `Suite Desk Nightly` (and the same for `slop` and
+`preview`). Build one from a Windows checkout with:
+
+```sh
+node hosts/desk/scripts/package-windows.mjs --channel stable
+```
+
 ## Installing, updating and removing a pack
 
 The catalogue has two sources, and the Apps widget names the one in use. The local directory is

@@ -65,11 +65,27 @@ electronFuses:
   onlyLoadAppFromAsar: true
   grantFileProtocolExtraPrivileges: false
 
-# A zip, not NSIS: the Windows build is an unsigned test artifact, and an
-# installer would imply a signing and update story this tree does not have yet.
+# The Windows release is an unsigned, per-user NSIS installer over the same
+# packaged tree the zip carries. There is no Authenticode certificate and no
+# auto-update yet, so the installer is honest about both: Windows warns on the
+# first run, and a new version is installed over the old one by hand. The
+# platform matrix still asks for `--win zip` explicitly for its launch test.
 win:
   target:
-    - zip
+    - nsis
+  icon: build/icon.png
+
+nsis:
+  oneClick: false
+  perMachine: false
+  allowElevation: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: Suite Desk
+  uninstallDisplayName: Suite Desk
+  deleteAppDataOnUninstall: false
+  artifactName: Suite-Desk-Setup-${version}.${ext}
 
 linux:
   target:

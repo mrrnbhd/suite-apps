@@ -11,9 +11,9 @@ gate and the publishing paths.
 ## What a release is
 
 A desktop release is a Flatpak deployment on the signed OSTree remote, built from a commit the gate
-has proven, with a changelog section for the version in the app's `CHANGELOG.md`. Suite Go's release
-is a release-signed APK attached to the rolling Suite release, on the stable or a pre-release
-channel. The relay is retired as a shipped app; the signed remote keeps its last ref and no new build is
+has proven, with a changelog section for the version in the app's `CHANGELOG.md`. Windows ships an
+unsigned per-user installer attached to the same rolling release. Suite Go's release is a
+release-signed APK attached to the rolling Suite release, on the stable or a pre-release channel. The relay is retired as a shipped app; the signed remote keeps its last ref and no new build is
 published.
 
 There is no app update feed, AppImage, Arch package or second copy to roll back to. For the desktop
@@ -288,6 +288,31 @@ not enabled immutable releases. An unknown immutability state is refused rather 
 build path (`--publish` without `--upload`) still builds and uploads in one step for a workstation,
 and re-hashes the staged APK immediately before the upload so the bytes sent are the bytes it
 checked.
+
+## Suite Desk (Windows)
+
+The Windows artifact is an unsigned NSIS installer for x64, built from the same commit and channel
+as the Flatpak. It is its own application identity, so channels install side by side:
+`run.suite.desk` on stable, `run.suite.<channel>.desk` on `slop`, `nightly` and `preview`. The
+identity also names Electron's data root, the Start-menu entry and the installer file
+(`Suite-Desk-Setup-<version>.exe`, or `Suite-Desk-<Channel>-Setup-<version>-<channel>.exe`).
+
+Build it on Windows (or the Windows runner) after the shared libraries:
+
+```sh
+node hosts/desk/scripts/package-windows.mjs --channel stable
+```
+
+`.github/workflows/release.yml` runs the same command in its `windows` job for every channel. That
+job installs the NSIS package silently, launches the installed app for ten seconds, writes the
+installer's `.sha256`, attests the bytes and uploads them for the publish job. The publish job adds
+the digest to `release-manifest.json` with `--windows`, attaches the installer and the checksum to
+the draft before publication, and the notes name the file.
+
+There is no Authenticode certificate yet, so Windows SmartScreen warns on first run and there is no
+auto-update. The release notes, the artifact README and
+[Platforms](../spec/platforms.md#4-build-and-deploy) say both. The local `release-suite.mjs` command
+stays the Linux/APK workstation flow; Windows is built and published by the release workflow.
 
 ## The relay
 

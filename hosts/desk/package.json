@@ -11,6 +11,7 @@
     "clean": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\"",
     "build": "pnpm clean && tsc -p tsconfig.build.json && pnpm build:chrome && pnpm build:overlay && node scripts/stage.mjs",
     "package:dir": "pnpm build:all && electron-builder --dir",
+    "package:windows": "node scripts/package-windows.mjs",
     "start": "electron .",
     "dev": "SUITE_DESK_DEV_PACKS=1 pnpm build:all && SUITE_DESK_DEV_PACKS=1 pnpm start",
     "typecheck": "tsc --noEmit -p tsconfig.json",

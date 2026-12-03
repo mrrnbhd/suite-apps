@@ -26,6 +26,7 @@
  *     --flatpak-commit-file .dev/release/suite-desk-preview.commit \
  *     --apk hosts/go/.dev/release/suite-go-preview-0.1.0.apk \
  *     --apk-id run.suite.preview.go \
+ *     --windows .dev/release/Suite-Desk-Nightly-Setup-0.7.0-nightly.exe \
  *     --commit "$GITHUB_SHA" \
  *     --out .dev/release/release-manifest.json
  *
@@ -66,6 +67,19 @@ export function apkIdentityFor(config, channel) {
   };
 }
 
+/**
+ * The Windows app id one channel installs.
+ *
+ * The installer and the Flatpak/APK channels do not share a data root: stable is
+ * `run.suite.desk`, a pre-release is `run.suite.<channel>.desk`, matching the
+ * `--channel` identity the host already uses elsewhere.
+ */
+export function windowsAppId(channel) {
+  const problem = channelProblem(channel);
+  if (problem !== null) throw new Error(problem);
+  return channel === "stable" ? "run.suite.desk" : `run.suite.${channel}.desk`;
+}
+
 export function sha256File(path) {
   return createHash("sha256").update(readFileSync(path)).digest("hex");
 }
@@ -99,6 +113,7 @@ function main(argv) {
     flatpakCommitFile: null,
     apk: null,
     apkId: null,
+    windows: null,
     out: null,
     commit: null,
   };
@@ -125,6 +140,9 @@ function main(argv) {
       index += 1;
     } else if (arg === "--apk-id") {
       options.apkId = takeValue(argv, index, arg);
+      index += 1;
+    } else if (arg === "--windows") {
+      options.windows = takeValue(argv, index, arg);
       index += 1;
     } else if (arg === "--out") {
       options.out = takeValue(argv, index, arg);
@@ -198,6 +216,18 @@ function main(argv) {
         sha256: sha256File(options.apk),
         size: statSync(options.apk).size,
       },
+      ...(options.windows === null
+        ? []
+        : [
+            {
+              kind: "windows",
+              id: windowsAppId(options.channel),
+              platform: "win32-x64",
+              file: relative(ROOT, options.windows),
+              sha256: sha256File(options.windows),
+              size: statSync(options.windows).size,
+            },
+          ]),
     ],
     signers: {
       flatpak: process.env.SUITE_STORE_KEY_ID?.trim() || null,
