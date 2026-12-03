@@ -115,8 +115,10 @@ function CanvasBoardSurface({ boards }: { boards: readonly CanvasBoard[] }) {
       className="mx-auto h-[680px] w-full max-w-[860px] overflow-auto rounded-lg border border-[var(--line)] bg-[var(--canvas)] p-6"
     >
       <header className="mb-4 flex items-baseline justify-between gap-4">
-        <h1 className="text-lg font-semibold text-[var(--ink)]">Workspace · boards</h1>
-        <p role="status" className="text-xs text-[var(--ink-muted)]">
+        <h1 className="text-[length:var(--text-title,15px)] font-semibold text-[var(--ink)]">
+          Workspace · boards
+        </h1>
+        <p role="status" className="text-[length:var(--text-label,12px)] text-[var(--ink-muted)]">
           {opened}
         </p>
       </header>

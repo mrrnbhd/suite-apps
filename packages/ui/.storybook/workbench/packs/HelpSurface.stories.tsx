@@ -156,9 +156,9 @@ function HelpSurface() {
                 key={view}
                 type="button"
                 aria-pressed={view === "browser"}
-                className={`rounded-md px-1.5 py-1.5 text-[11px] font-medium capitalize ${
+                className={`rounded-md px-1.5 py-1.5 text-[length:var(--text-caption,11px)] font-medium capitalize ${
                   view === "browser"
-                    ? "bg-[var(--fd-background)] text-[var(--fd-foreground)] shadow-sm"
+                    ? "bg-[var(--fd-background)] text-[var(--fd-foreground)]"
                     : "text-[var(--fd-muted-foreground)]"
                 }`}
               >
@@ -174,14 +174,16 @@ function HelpSurface() {
               onChange={(event) => setQuery(event.target.value)}
               placeholder="Search files, symbols and tours…"
               spellCheck={false}
-              className="min-w-0 flex-1 bg-transparent text-xs outline-none placeholder:text-[var(--fd-muted-foreground)]"
+              className="min-w-0 flex-1 bg-transparent text-[length:var(--text-label,12px)] outline-none placeholder:text-[var(--fd-muted-foreground)]"
             />
           </label>
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto">
           {query ? (
             results.length === 0 ? (
-              <p className="p-4 text-xs text-[var(--fd-muted-foreground)]">No matches.</p>
+              <p className="p-4 text-[length:var(--text-label,12px)] text-[var(--fd-muted-foreground)]">
+                No matches.
+              </p>
             ) : (
               <ListView
                 label="Search results"
@@ -189,8 +191,10 @@ function HelpSurface() {
                   id: entry.id,
                   content: (
                     <span className="block min-w-0">
-                      <span className="block truncate text-xs">{entry.label}</span>
-                      <span className="block truncate font-mono text-[10px] text-[var(--fd-muted-foreground)]">
+                      <span className="block truncate text-[length:var(--text-label,12px)]">
+                        {entry.label}
+                      </span>
+                      <span className="block truncate font-mono text-[length:var(--text-caption,11px)] text-[var(--fd-muted-foreground)]">
                         {entry.path}
                       </span>
                     </span>
@@ -219,11 +223,13 @@ function HelpSurface() {
         tabIndex={0}
         className="min-w-0 flex-1 overflow-y-auto px-5 py-6 sm:px-8"
       >
-        <p className="text-[11px] uppercase tracking-wide text-[var(--fd-muted-foreground)]">
+        <p className="text-[length:var(--text-caption,11px)] uppercase tracking-wide text-[var(--fd-muted-foreground)]">
           Handbook · Getting started
         </p>
-        <h1 className="mt-1 text-xl font-semibold text-[var(--fd-foreground)]">Keep the file</h1>
-        <p className="mt-1 text-xs text-[var(--fd-muted-foreground)]">
+        <h1 className="mt-1 text-[length:var(--text-title,15px)] font-semibold text-[var(--fd-foreground)]">
+          Keep the file
+        </h1>
+        <p className="mt-1 text-[length:var(--text-label,12px)] text-[var(--fd-muted-foreground)]">
           Why the document stays on this machine, and what moving it means.
         </p>
         <article className="mt-5">
