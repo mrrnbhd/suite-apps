@@ -13,8 +13,7 @@ that map supports.
 ## What is checked
 
 - `@suite/ui` runs axe as a test over every story in the shared workbench, including the pack-owned
-  stories under `packs/*/pack/src/renderer/workbench`: 270 stories today. A new violation fails the
-  story.
+  workbench stories: 270 stories today. A new violation fails the story.
 - The shared workbench renders a real surface for each pack. Planner, Budget and Canvas open a
   document through that pack's own layer and the in-memory pack bridge; Canvas mounts its real
   read-only portal card from the board document, not the React Flow board. Help mounts the pack's

@@ -81,6 +81,13 @@ describe("Help as a pack", () => {
     expect(await screen.findByText("The first file.")).toBeTruthy();
   });
 
+  it("names its search field rather than the slash shortcut hint", async () => {
+    renderPack();
+    await screen.findByText(baseData.tours[0]?.intro ?? "");
+
+    expect(screen.getByRole("textbox", { name: "Search the handbook" })).toBeTruthy();
+  });
+
   it("switches to Modules and opens a module from the same index", async () => {
     renderPack();
     await screen.findByText(baseData.tours[0]?.intro ?? "");

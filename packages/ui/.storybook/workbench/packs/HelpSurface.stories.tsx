@@ -17,11 +17,12 @@ import type {
  * Help's explorer sidebar and handbook note, mounted from the pack's own components.
  *
  * `ExplorerSidebar` owns the view switch, search and tree; `Note` renders the page
- * body. The tree and search entries are a slice of the generated handbook index.
- * Help declares no capabilities and has no document layer, so unlike the other
- * pack stories this one cannot cross the in-memory pack bridge. The two-pane
- * frame and the page header are story markup; the sidebar and the note are the
- * pack's own.
+ * body. The tree and search entries are fixture data shaped like the generated
+ * handbook index; that index is gitignored and is not imported here. Help
+ * declares no capabilities and has no document layer, so unlike the other pack
+ * stories this one cannot cross the in-memory pack bridge. The two-pane frame
+ * and the page header are story markup; the sidebar and the note are the pack's
+ * own.
  */
 const DEFAULT_PAGE = "packages/ui/src/AppShell.tsx#AppShell";
 
@@ -31,20 +32,25 @@ interface Page {
   readonly body: string;
 }
 
+const APP_SHELL_BODY = `## The shared frame
+
+Every pack draws its screen inside the same shell. The shell owns the frame, the rail
+column and the content region; the pack owns the views that fill it.
+
+- The rail is the shared navigation column.
+- The content region takes the rest of the window.
+- The pack's views read the host's tokens, so a preset reaches them without a copy.`;
+
 const PAGES: Record<string, Page> = {
   "packages/ui/src/AppShell.tsx#AppShell": {
     title: "AppShell",
     summary: "The shared frame every pack draws its screen inside.",
-    body: `## Keep the file
-
-Suite stores this plan in a file you choose. It is not uploaded to an account, and the app does
-not need a connection to open it.
-
-- **Local first.** The file is the source of truth.
-- **Share on purpose.** A relay only carries sealed frames between devices you invite.
-- **Export any time.** A portable copy stays readable without Suite.
-
-\`Suite\` keeps the whole workspace in one file.`,
+    body: APP_SHELL_BODY,
+  },
+  "packages/ui/src/AppShell.tsx": {
+    title: "AppShell.tsx",
+    summary: "The file that composes the shared frame.",
+    body: APP_SHELL_BODY,
   },
   "packages/ui/src/ListView.tsx": {
     title: "ListView",
@@ -289,10 +295,7 @@ function HelpSurface() {
           </p>
         ) : (
           <>
-            <p className="text-[length:var(--text-caption,11px)] uppercase tracking-wide text-[var(--fd-muted-foreground)]">
-              Handbook · Getting started
-            </p>
-            <h1 className="mt-1 text-[length:var(--text-title,15px)] font-semibold text-[var(--fd-foreground)]">
+            <h1 className="text-[length:var(--text-title,15px)] font-semibold text-[var(--fd-foreground)]">
               {page.title}
             </h1>
             <p className="mt-1 text-[length:var(--text-label,12px)] text-[var(--fd-muted-foreground)]">
@@ -324,7 +327,7 @@ const play: Story["play"] = async ({ canvasElement }) => {
     canvas.getByRole("heading", { name: "AppShell", level: 1 }),
   ).toBeInTheDocument();
   await expect(canvas.getByRole("navigation", { name: "Help explorer" })).toBeInTheDocument();
-  const searchbox = canvas.getByPlaceholderText(/Search/u);
+  const searchbox = canvas.getByRole("textbox", { name: "Search the handbook" });
   await userEvent.type(searchbox, "Button");
   await userEvent.click(canvas.getByRole("option", { name: /Button/u }));
   await expect(canvas.getByRole("heading", { name: "Button", level: 1 })).toBeInTheDocument();

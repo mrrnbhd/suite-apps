@@ -117,29 +117,29 @@ record the result on the issue rather than ticking this page.
 For each app, open the installed pack, use the screen named, close it, and reopen it. A reopen that
 loses the document is a failure even if the screen looked right.
 
-- [ ] **Budget** — open a budget sheet, add a transaction, export, and re-import the export. The
-      re-import must open the same budget with the transaction present.
-- [ ] **Planner** — create a task, open a day page, open a note, export, and re-import. The task,
-      the day's plan and the note must survive the round trip.
-- [ ] **Canvas** — open a board, edit a card, attach an image, export, and re-import. The card edit
-      and the attachment must survive.
-- [ ] **Help** — browse the handbook and a code walkthrough offline, then reload with no network.
-      Every page opened before the reload must still open.
+- **Budget** — open a budget sheet, add a transaction, export, and re-import the export. The
+  re-import must open the same budget with the transaction present.
+- **Planner** — create a task, open a day page, open a note, export, and re-import. The task,
+  the day's plan and the note must survive the round trip.
+- **Canvas** — open a board, edit a card, attach an image, export, and re-import. The card edit
+  and the attachment must survive.
+- **Help** — browse the handbook and a code walkthrough offline, then reload with no network.
+  Every page opened before the reload must still open.
 
 ### Release archive
 
-- [ ] Install each of the four packs from the published release archive through the catalogue,
-      not from a local build, once the index carries them; the catalogue and signed-index work is
-      tracked in [#302](https://github.com/mrrnbhd/suite-apps/issues/302). Name the release in the
-      record on #358.
+- Install each of the four packs from the published release archive through the catalogue,
+  not from a local build, once the index carries them; the catalogue and signed-index work is
+  tracked in [#302](https://github.com/mrrnbhd/suite-apps/issues/302). Name the release in the
+  record on #358.
 
 ### Go device pass
 
-- [ ] Install a pack from the signed index on a phone.
-- [ ] With TalkBack on, hear the catalogue list, complete an install, and reach the pack's first
-      screen. Write down what TalkBack said, not "seemed fine".
-- [ ] Confirm the relay/sync path is absent rather than silently broken: the pack reads local-only,
-      and the sync control refuses in a sentence instead of failing without a message.
+- Install a pack from the signed index on a phone.
+- With TalkBack on, hear the catalogue list, complete an install, and reach the pack's first
+  screen. Write down what TalkBack said, not "seemed fine".
+- Confirm the relay/sync path is absent rather than silently broken: the pack reads local-only,
+  and the sync control refuses in a sentence instead of failing without a message.
 
 ### Recording the pass
 

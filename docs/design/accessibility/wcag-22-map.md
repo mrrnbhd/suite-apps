@@ -32,11 +32,11 @@ removes as obsolete. Levels: 31 A, 24 AA, 31 AAA.
 | Canvas | Shared workbench axe over `Packs/Canvas/Portal card` at phone, tablet and desktop; `@suite/theme` contrast in the prelude | Running-window contrast, focus order and screen-reader output; the fold control is not rendered while the card is read-only ([#579](https://github.com/mrrnbhd/suite-apps/issues/579)) |
 | Planner | Shared workbench axe over `Packs/Planner/Day` at phone, tablet and desktop; `@suite/theme` contrast in the prelude | No manual pass recorded; live-region verification |
 | Budget | Shared workbench axe over `Packs/Budget/Plan` at phone, tablet and desktop; `@suite/theme` contrast in the prelude | No manual pass recorded; screen-reader and reflow judgment |
-| Help | Shared workbench axe over `Packs/Help/Explorer and handbook` and the `Packs/Help/Handbook note` matrix at phone, tablet and desktop; `@suite/theme` contrast in the prelude | The explorer page header is story markup, not pack chrome; no manual pass recorded; release-archive install |
+| Help | Shared workbench axe over `Packs/Help/Explorer and handbook` at phone, tablet and desktop, plus the `Packs/Help/Handbook note` theme and density matrix; `@suite/theme` contrast in the prelude | The explorer page header is story markup, not pack chrome; no manual pass recorded; release-archive install |
 | Sync | — | No desktop app UI. The relay serves a loopback console page: no axe, no manual pass, and it reloads every five seconds |
 
 The shared workbench stories open a real document through Planner's, Budget's and Canvas's own
-layers and the in-memory pack bridge, then render each pack's screen. Help declares no document
+layers and the in-memory pack bridge, then render each pack's surface. Help declares no document
 capability, so its story mounts the pack's own `ExplorerSidebar` and `Note` without the bridge; the
 page header is story markup. The stories run in `packages/ui/.storybook/workbench/packs/` as part of
 `mise exec -- pnpm --filter @suite/ui test:stories`, where every story is an axe test. The
