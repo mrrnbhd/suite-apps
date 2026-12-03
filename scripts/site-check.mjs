@@ -61,8 +61,8 @@ const STABLE_INSTALL = [
   },
   {
     pattern:
-      /https:\/\/github\.com\/mrrnbhd\/suite-apps\/releases\/latest\/download\/Suite-Desk-Setup\.exe/u,
-    name: "the Suite-Desk-Setup.exe alias",
+      /https:\/\/github\.com\/mrrnbhd\/suite-apps\/releases\/(?:latest\/download\/Suite-Desk-Setup\.exe|latest)"[^>]*>\s*(?:Download )?Suite-Desk-Setup\.exe/u,
+    name: "the Suite-Desk-Setup.exe link (the Latest page until the stable alias exists)",
   },
 ];
 /** Every asset download on the landing page must be the latest stable alias. */

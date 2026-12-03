@@ -97,11 +97,12 @@ No other face ships.
 ### Install links
 
 The install section always points at the latest stable: the signed Flatpak remote at
-`https://flatpak.suite.run/suite.flatpakrepo`, the stable ref `run.suite.desk`, the Android alias
-`releases/latest/download/suite-go.apk`, and the Windows alias
-`releases/latest/download/Suite-Desk-Setup.exe`. Keep the links version-free; `scripts/site-check.mjs`
-fails a versioned download or a missing stable alias. Mini-apps install from **Settings → Packs**,
-not as separate Flatpaks.
+`https://flatpak.suite.run/suite.flatpakrepo`, the stable ref `run.suite.desk`, and the Android alias
+`releases/latest/download/suite-go.apk`. The Windows link goes to the **latest release page** until
+that release carries the version-free `Suite-Desk-Setup.exe` alias; once it does, the link can use
+`releases/latest/download/Suite-Desk-Setup.exe` again. Keep the links version-free;
+`scripts/site-check.mjs` accepts either Windows form and fails a versioned download. Mini-apps
+install from **Settings → Packs**, not as separate Flatpaks.
 
 ## Documentation renderer
 
