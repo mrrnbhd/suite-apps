@@ -217,8 +217,9 @@ pack's own names. A second pack MUST NOT silently replace an existing associatio
 ## 6. Documents and blobs
 
 **S6.1** The host document service owns an **envelope**: magic, envelope version, publisher, pack id,
-document id, schema version, payload length and checksum. The host reads the envelope header only. It
-MUST NOT interpret the payload.
+document id, schema version, payload length and checksum. Envelope version 1 carries a plaintext
+payload; envelope version 2 carries an encrypted payload under S6.10. The host reads the envelope
+header only. It MUST NOT interpret the payload.
 
 **S6.2** The host owns the atomic write, lock, backup, crash recovery and quarantine. It writes a
 temporary file, flushes, renames and keeps a previous copy. A corrupt envelope is quarantined, never
@@ -251,6 +252,18 @@ native format; assets export as original bytes with a SHA-256 and a manifest ent
 **S6.9** Unknown fields inside the payload are the pack's. The host preserves the payload bytes when
 it rewrites the envelope. Unknown fields in host-owned documents (Screen, Space) are preserved and
 shown as unknown, not dropped.
+
+**S6.10** Envelope version 2 is the **encrypted document envelope**. It keeps the v1 prefix (magic,
+version, header length), carries a canonical JSON header, and follows it with one AES-256-GCM
+ciphertext. The header names the cipher, ciphertext length, document identity, payload IV, scrypt
+parameters and salt, workspace id, key id, a passphrase-wrapped workspace key, a recovery-wrapped
+workspace key, and the plaintext payload length and checksum. The header's immutable core — every
+field except the KDF, salt and the two wraps — is the payload's additional authenticated data; the
+rewritable key material carries its own wrap AAD, so a passphrase change does not re-encrypt the
+payload. [encryption.md](encryption.md) owns the byte layout, key hierarchy, unlock rules, migration,
+error classes and test vectors. A host MUST read v1 and v2, MUST
+write v2 once its workspace is encrypted, and MUST refuse a v1 document in an encrypted workspace
+rather than open it as plaintext.
 
 ## 7. Sync, sharing and cloud peers
 
@@ -469,9 +482,12 @@ denied.
 membership secrets are never exposed to a pack. A relay MUST verify frame and role signatures in the
 shipped configuration. A relay that cannot verify MUST say so and MUST NOT be presented as secure.
 
-**S13.5** Sync is end-to-end encrypted. The relay sees metadata, not content. Local files rely on OS
-encryption; the spec does not claim at-rest encryption. No telemetry by default; diagnostics are
-local and opt-in.
+**S13.5** Sync is end-to-end encrypted. The relay sees metadata, not content. An encrypted workspace
+(S13.8) protects the documents it covers against a lost or stolen device, a copied file and a cloud
+folder without the key; it does not protect an unlocked session, malware or a compromised OS, and it
+does not hide file names, sizes, timestamps or the fact that a document is encrypted. A host that
+does not offer it MUST say that local files rely on OS encryption and MUST NOT claim at-rest
+encryption. No telemetry by default; diagnostics are local and opt-in.
 
 **S13.6** A pack update shows the capability diff, publisher fingerprint and review state. A signature
 that does not verify is a refusal, not a warning. An SBOM or reproducibility attestation is evidence,
@@ -479,6 +495,36 @@ not a substitute for the signature.
 
 **S13.7** A local audit log MAY record installs, consent, updates and removals. It is bounded, local,
 opt-in and never uploaded. A support bundle MUST NOT contain document payloads or keys.
+
+**S13.8** An **encrypted workspace** is opt-in per installation and covers documents only in this
+version. When it is on, every host document envelope is version 2 (S6.10) and holds ciphertext at
+rest. Pack files, caches, logs, recents, reminders, consent, publisher trust, Screens, the Space
+document, installed pack code and sync state stay outside the promise; the host MUST name them where
+a person would otherwise assume they are covered. A host MUST NOT enable encryption by default, and
+MUST NOT claim it for a path it does not encrypt. Default-on is a later decision.
+
+**S13.9** The workspace key is 32 random bytes. It is wrapped by a key derived from the passphrase
+with scrypt and, separately, by a random recovery key in a one-time **recovery kit**. The host MUST
+NOT store the passphrase, the unwrapped key on disk, or an escrow copy. Losing both the passphrase
+and the kit makes the documents in that workspace unrecoverable, and the UI MUST say so before
+enabling; a plaintext export or a copy made earlier is outside that promise. Changing the passphrase
+or replacing the kit re-wraps the workspace key and MUST NOT re-encrypt payloads. Replacing the
+workspace key itself is a rekey and a later clause.
+
+**S13.10** The workspace unlocks once per session. The host keeps the workspace key in host-process
+memory only: the Electron main process on Desk, the shell context on Go. It MUST NOT reach a pack
+renderer, a pack frame, a document, a backup or a log. It MUST lock on an explicit lock, on host
+quit, and after an idle interval it records (default fifteen minutes). On `host.mobile`, while
+the process lives, a background and resume cycle keeps the key until that interval elapses; process
+death always locks, and the lock screen MUST appear before a pack draws. A locked workspace refuses
+with a sentence and writes nothing.
+
+**S13.11** Enabling encryption is an explicit migration. The host writes the recovery kit first, then
+converts each document to v2 with an encrypted pre-migration copy, verifies the ciphertext, removes
+the plaintext original and records a resumable marker. A crash resumes the migration; it never opens
+a partly converted workspace as if it were complete. A corrupt document or an unknown plaintext copy
+is named and refused, never replaced by a fresh document. The host MUST NOT claim secure erasure:
+unlinking a file is not overwriting it. Turning encryption off is not offered in this version.
 
 ## 14. Longevity, compatibility and recovery
 
@@ -496,11 +542,21 @@ overwritten as if it were damaged.
 changelog. A host SHOULD warn; it MUST NOT silently remove a working pack.
 
 **S14.5** Key recovery is explicit. A device key can be regenerated; a workspace root kit is the
-recovery path; a document key can be re-wrapped by a holder. There is no account recovery and no
-server escrow. The UI MUST state what is lost when a key is lost.
+recovery path; a document key can be re-wrapped by a holder. An encrypted workspace's recovery kit is
+a one-time offline copy of the random recovery key: the passphrase and the kit each unwrap the
+workspace key, and losing both loses the documents. There is no account recovery and no server escrow.
+The UI MUST state what is lost when each key is lost.
 
 **S14.6** Backup and crash recovery are guaranteed by the document envelope: atomic write, previous
 copy, quarantine, restore. A backup is not a substitute for export; the UI MUST distinguish them.
+
+**S14.7** A `.suitebackup` of an encrypted workspace carries the v2 envelopes unchanged and stays
+encrypted under the backup passphrase. Restoring it needs that passphrase and then the workspace
+passphrase or recovery kit; neither substitutes for the other, and the restore UI MUST ask for both in
+that order. Export is plaintext unless it is the encrypted backup, and the UI MUST say so. Sync frames
+are already end-to-end encrypted: the relay and the frame format are unchanged, the at-rest key is
+local to the device, and a document is plaintext only in memory while it is open. Pack files are not
+encrypted in this version.
 
 ## 15. Cross-cutting requirements
 

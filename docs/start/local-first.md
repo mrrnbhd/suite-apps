@@ -20,7 +20,7 @@ slogan.
 | **3. The network is optional** | Met. The apps open and edit offline. Budget has no network client at all. |
 | **4. Seamless collaboration** | Partial. Canvas has live presence and collaborative editing. Collaboration is a foreground session; a device may be signalled, but it is never woken to accept document data or a write. |
 | **5. The Long Now** | Met. Files are user-owned and exportable, the licence is MIT, and the project operates no document, sync, identity, telemetry or account service. The signed Flatpak store is distribution only. An older file opens and is migrated; a newer one is refused by name instead of being corrupted ([the policy](../reference/file-formats.md#opening-a-file-another-version-wrote)). |
-| **6. Security and privacy by default** | Partial. There is no account, no telemetry and no project-operated document, sync or identity service. Document files are not encrypted, and the sync relay's TLS is a pinned self-signed certificate, so the relay itself still sees its metadata. |
+| **6. Security and privacy by default** | Partial. There is no account, no telemetry and no project-operated document, sync or identity service. Document files are not encrypted at rest yet: an opt-in encrypted workspace is specified in [the encrypted-workspace spec](../spec/encryption.md) and marked absent in the [ledger](../spec/ledger.md), and the encrypted `.suitebackup` is the only encrypted copy of a document Suite writes today. The sync relay's TLS is a pinned self-signed certificate, so the relay still sees its metadata. |
 | **7. Ownership and control** | Met. A document is a file the user owns and can copy, back up or export. Apps install and uninstall without an account. |
 
 ## What "partial" means in practice
@@ -43,8 +43,13 @@ The limits are deliberate and recorded, not marketing gaps:
   off loopback, serves TLS with a self-signed certificate the app pins; it still binds to loopback by
   default and sees the metadata the threat model accepts.
   See `docs/host/sync/decisions.md`.
-- **Files rely on disk encryption.** A `.canvas`, `.planner` or `.budget` file is readable by anyone
-  who has it. The apps do not add a passphrase.
+- **Files are not encrypted at rest yet.** A `.canvas`, `.planner` or `.budget` file is readable by
+  anyone who has it. The design is an opt-in encrypted workspace: a passphrase, a one-time recovery
+  kit, and documents written as AES-256-GCM ciphertext ([the spec](../spec/encryption.md)). When it
+  ships it will protect a document on a lost or stolen device, a copied file and a cloud folder
+  without the key; it will not protect an unlocked session, malware or a compromised computer, and it
+  will not hide file names, sizes or timestamps. The [ledger](../spec/ledger.md) marks it absent, and
+  the encrypted `.suitebackup` is the only encrypted document copy available today.
 - **Longevity is a property of the format, not a promise about future versions.** Each file carries a
   format and schema version. Opening a newer file in an older app is not supported.
 
