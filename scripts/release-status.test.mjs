@@ -38,6 +38,10 @@ import {
   flatpakrepoUrl,
   goApkName,
   goApkUrl,
+  windowsInstallerName,
+  windowsInstallerUrl,
+  windowsSection,
+  artifactsSection,
   INDEX_RELEASE_FILE,
   installCell,
   installCommand,
@@ -1949,5 +1953,63 @@ describe("the slop publication", () => {
     assert.equal(writeModeProblem("slop", "publish"), null);
     assert.match(writeModeProblem("slop", "write"), /stable mirror/u);
     assert.match(writeModeProblem("nightly", "write"), /overwrite the stable page/u);
+  });
+});
+
+describe("Windows installer", () => {
+  const version = "0.7.0";
+  const manifest = {
+    format: 1,
+    channel: "stable",
+    commit: "a".repeat(40),
+    lockfile: { path: "pnpm-lock.yaml", sha256: "b".repeat(64) },
+    artifacts: [
+      {
+        kind: "windows",
+        id: "run.suite.desk",
+        platform: "win32-x64",
+        file: "release/Suite-Desk-Setup-0.7.0.exe",
+        sha256: "c".repeat(64),
+        size: 42,
+      },
+    ],
+    signers: {},
+  };
+
+  it("names the installer per channel", () => {
+    assert.equal(windowsInstallerName(version), "Suite-Desk-Setup-0.7.0.exe");
+    assert.equal(
+      windowsInstallerName(version, "nightly"),
+      "Suite-Desk-Nightly-Setup-0.7.0-nightly.exe",
+    );
+    assert.equal(
+      windowsInstallerName(version, "preview"),
+      "Suite-Desk-Preview-Setup-0.7.0-preview.exe",
+    );
+    assert.match(
+      windowsInstallerUrl("suite-nightly-2026.12.03", version, "nightly"),
+      /Suite-Desk-Nightly-Setup-0\.7\.0-nightly\.exe$/u,
+    );
+  });
+
+  it("says the installer is unsigned and has no auto-update", () => {
+    const lines = windowsSection(manifest, {
+      tag: "suite-2026.12.03",
+      channel: "stable",
+      draft: true,
+    }).join("\n");
+    assert.match(lines, /unsigned Windows x64 installer/u);
+    assert.match(lines, /Suite-Desk-Setup-0\.7\.0\.exe/u);
+    assert.match(lines, /SmartScreen/u);
+    assert.match(lines, /there is no\s+auto-update/u);
+    assert.match(lines, /attached to this draft before publication/u);
+    assert.deepEqual(windowsSection({ artifacts: [] }), []);
+  });
+
+  it("adds the installer digest and a Windows check to the Artifacts section", () => {
+    const lines = artifactsSection(manifest, { tag: "suite-2026.12.03" }).join("\n");
+    assert.match(lines, /Windows installer `Suite-Desk-Setup-0\.7\.0\.exe`/u);
+    assert.match(lines, /Get-FileHash \.\\Suite-Desk-Setup-0\.7\.0\.exe/u);
+    assert.match(lines, /c{64}/u);
   });
 });

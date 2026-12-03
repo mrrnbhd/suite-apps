@@ -115,6 +115,10 @@ are packs: they do not get a channel of their own, because their installed form 
 signed version. A pack update is a version update, not a channel move.
 
 - **Suite Desk** is the desktop superapp and the host that opens packs.
+- **Suite Desk on Windows** carries the same channel as the Flatpak, with its own identity and data
+  root: `run.suite.desk` on stable and `run.suite.<channel>.desk` on a pre-release. The installer is
+  unsigned and has no auto-update, so SmartScreen warns and a channel is changed by installing that
+  channel's installer.
 - **Suite Go** is the mobile superapp and the container that opens domains as packs.
 - **Packs** carry a signed version, a contract version and a hash-pinned file set. They do not carry a
   channel.

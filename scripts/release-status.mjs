@@ -755,6 +755,26 @@ export function goApkUrl(tag, version, channel = "stable", revision = null) {
 }
 
 /**
+ * The Windows installer a Desk version attaches to the rolling release.
+ *
+ * Stable is `Suite-Desk-Setup-0.7.0.exe`. A pre-release names its channel the
+ * same way the APK does, so a nightly installer cannot replace a stable one:
+ * `Suite-Desk-Nightly-Setup-0.7.0-nightly.exe`. The identity comes from
+ * `hosts/desk/scripts/package-windows.mjs`; the two names are asserted against
+ * each other in the script tests.
+ */
+export function windowsInstallerName(version, channel = "stable") {
+  if (channel === "stable") return `Suite-Desk-Setup-${version}.exe`;
+  const capital = `${channel[0].toUpperCase()}${channel.slice(1)}`;
+  return `Suite-Desk-${capital}-Setup-${version}-${channel}.exe`;
+}
+
+/** The Windows installer's download URL on the aggregate release. */
+export function windowsInstallerUrl(tag, version, channel = "stable") {
+  return releaseAssetUrl(tag, windowsInstallerName(version, channel));
+}
+
+/**
  * The table cell that says how one row is installed.
  *
  * One cell per row, whatever the artifact. `apkLive` is whether the release
@@ -1293,6 +1313,43 @@ function goInstallNote(
 }
 
 /**
+ * The Windows paragraph, or an empty list when this release carries no installer.
+ *
+ * The installer is evidence from the manifest the Windows job built, not a
+ * promise from the tree: a local `--write` run has no manifest and omits the
+ * section rather than linking a file that was never built. The caveats are part
+ * of the contract — the bytes are unsigned and there is no auto-update — so a
+ * reader does not meet SmartScreen without a sentence that explains it.
+ */
+export function windowsSection(manifest, { tag = null, draft = false, channel = "stable" } = {}) {
+  const windows = manifestArtifact(manifest, "windows");
+  if (windows === null) return [];
+  const name = artifactFileName(windows);
+  const link =
+    name === null
+      ? "The installer is attached to this release."
+      : tag === null
+        ? `Its file is \`${name}\`.`
+        : `[${name}](${releaseAssetUrl(tag, name)}) is the installer.`;
+  return [
+    "## Suite Desk (Windows)",
+    "",
+    `Suite Desk also ships an unsigned Windows x64 installer on the ${channel} channel. ${link}`,
+    "It installs per user, opens the same packs and keeps its own data root; there is no",
+    "auto-update. Windows SmartScreen warns the first time it runs: choose **More info → Run",
+    "anyway** only after checking the digest below.",
+    "",
+    ...(draft
+      ? [
+          "The installer is attached to this draft before publication, so the link is live once",
+          "`--publish` flips the draft.",
+          "",
+        ]
+      : []),
+  ];
+}
+
+/**
  * The release manifest at `path`, or null when the file does not exist.
  *
  * The manifest is read, never recomputed: its digests describe the bytes the
@@ -1474,7 +1531,8 @@ function artifactFileName(artifact) {
 export function artifactsSection(manifest, { tag = null, draft = false, channel = "stable" } = {}) {
   const flatpak = manifestArtifact(manifest, "flatpak");
   const apk = manifestArtifact(manifest, "apk");
-  if (flatpak === null && apk === null) return [];
+  const windows = manifestArtifact(manifest, "windows");
+  if (flatpak === null && apk === null && windows === null) return [];
 
   const lines = [
     "## Artifacts",
@@ -1500,6 +1558,14 @@ export function artifactsSection(manifest, { tag = null, draft = false, channel 
     );
   }
 
+  const windowsFile = artifactFileName(windows);
+  if (windows !== null) {
+    lines.push(
+      `- Windows installer${windowsFile === null ? "" : ` \`${windowsFile}\``} ` +
+        `(unsigned): SHA-256 ${codeOrDash(windows.sha256)}.`,
+    );
+  }
+
   lines.push(
     "",
     tag === null
@@ -1516,8 +1582,8 @@ export function artifactsSection(manifest, { tag = null, draft = false, channel 
     );
   }
 
-  const commands = [];
-  if (apkFile !== null) commands.push(`sha256sum -c ${apkFile}.sha256`);
+  const posixCommands = [];
+  if (apkFile !== null) posixCommands.push(`sha256sum -c ${apkFile}.sha256`);
   if (flatpak !== null && typeof flatpak.id === "string" && flatpak.id.length > 0) {
     // A pre-release carries the channel in its id and its branch, so the ref
     // needs both: `run.suite.nightly.desk//nightly`. Stable is the default
@@ -1527,17 +1593,27 @@ export function artifactsSection(manifest, { tag = null, draft = false, channel 
         ? flatpak.branch
         : branchFor(channel);
     const branch = channel === "stable" ? "" : `//${artifactBranch}`;
-    commands.push(
+    posixCommands.push(
       `flatpak install --user ${REMOTE_NAME} ${flatpak.id}${branch}`,
       `flatpak info ${flatpak.id}${branch}`,
     );
   }
-  if (commands.length > 0) {
+  if (posixCommands.length > 0) {
     lines.push(
-      "Download the files beside their `.sha256`, then check them:",
+      "On Linux, download the files beside their `.sha256`, then check them:",
       "",
       "```sh",
-      ...commands,
+      ...posixCommands,
+      "```",
+      "",
+    );
+  }
+  if (windowsFile !== null) {
+    lines.push(
+      "On Windows, check the installer before running it:",
+      "",
+      "```powershell",
+      `Get-FileHash .\\${windowsFile} -Algorithm SHA256`,
       "```",
       "",
     );
@@ -1733,6 +1809,7 @@ export function aggregateReleaseBody(
     "",
     ...(go === null ? [] : [...releaseLabels(go.app, channel), ""]),
     ...goInstallNote(superapps, { tag, apkLive, draft, channel, revision }),
+    ...windowsSection(manifest, { tag, draft, channel }),
     "## Current versions",
     "",
     ...aggregateTable(superapps, { tag, apkLive, draft, channel, revision }),
@@ -1808,7 +1885,14 @@ export function rerenderBody(
  */
 export function releasesPage(
   entries,
-  { date, tag, aggregatePublished = false, apkLive = false, channel = "stable" },
+  {
+    date,
+    tag,
+    aggregatePublished = false,
+    apkLive = false,
+    channel = "stable",
+    manifest = null,
+  },
 ) {
   const superapps = superappEntries(entries);
   const latest = aggregatePublished
@@ -1866,6 +1950,7 @@ export function releasesPage(
     }),
     "",
     ...goInstallNote(superapps, { tag, apkLive, channel }),
+    ...windowsSection(manifest, { tag, channel }),
     "## Update",
     "",
     "Once the remote is added, the desktop apps update with:",
@@ -2456,6 +2541,7 @@ function mainPublish({
   channel,
   revision,
   prerelease,
+  manifest,
 }) {
   if (releases === null) {
     throw new Error("gh release list failed; refusing to publish into a repository it cannot read");
@@ -2482,7 +2568,7 @@ function mainPublish({
   if (channel === "stable") {
     writeReleasesPage(
       "publish",
-      releasesPage(entries, { date, tag, aggregatePublished: true, apkLive }),
+      releasesPage(entries, { date, tag, aggregatePublished: true, apkLive, manifest }),
     );
     process.stdout.write(`\nwrote ${RELEASES_FILE}\n`);
   } else {
@@ -2852,6 +2938,7 @@ async function main(argv) {
     aggregatePublished,
     apkLive,
     channel,
+    manifest,
   });
   const notes = [{ path: join(NOTES_DIR, `${tag}.md`), body }];
 
@@ -2916,6 +3003,7 @@ async function main(argv) {
       channel,
       revision,
       prerelease,
+      manifest,
     });
     return;
   }

@@ -153,13 +153,95 @@ jobs:
       - name: Approved
         run: echo "The ${{ inputs.channel }} publication was approved."
 
+
+  # The Windows installer is the third shipped form. It is unsigned (no
+  # Authenticode certificate yet), so it runs in parallel with the approval and
+  # the Linux publish rather than inside the key-holding job. Everything it
+  # needs is public: the tree, pnpm and the Windows runner. The publish job
+  # downloads the exact bytes it attested and attaches them to the draft.
+  windows:
+    name: windows-installer-${{ inputs.channel }}
+    runs-on: windows-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    env:
+      CHANNEL: ${{ inputs.channel }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 12.17.0
+      - name: Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install
+        run: pnpm install --frozen-lockfile
+      - name: Build the shared libraries and Desk
+        run: pnpm --filter @suite/desk build:all
+      - name: Package the unsigned installer
+        run: node hosts/desk/scripts/package-windows.mjs --channel $env:CHANNEL
+      # P5.1: install the package silently, start the installed binary and prove
+      # it is still running after ten seconds. The artifact is the installer
+      # this job already built, not a second one.
+      - name: Install and launch smoke
+        id: installer
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $installer = Get-ChildItem "hosts/desk/release" -Filter *Setup*.exe | Select-Object -First 1
+          if (-not $installer) { throw "no NSIS installer was packaged" }
+          $dest = Join-Path $env:RUNNER_TEMP "installed"
+          if (Test-Path $dest) { Remove-Item $dest -Recurse -Force }
+          Write-Output "install: $($installer.Name) -> $dest"
+          $install = Start-Process -FilePath $installer.FullName -ArgumentList "/S", "/D=$dest" -Wait -PassThru
+          if ($install.ExitCode -ne 0) { throw "the installer exited $($install.ExitCode)" }
+          $exe = Get-ChildItem $dest -Recurse -Filter suite.exe | Select-Object -First 1
+          if (-not $exe) { throw "no suite.exe under $dest after install" }
+          $app = Start-Process -FilePath $exe.FullName -WorkingDirectory $exe.DirectoryName -PassThru
+          Start-Sleep -Seconds 10
+          if ($app.HasExited) { throw "the installed app exited within 10s with code $($app.ExitCode)" }
+          Write-Output "install smoke: still running after 10s (pid $($app.Id))"
+          Stop-Process -Id $app.Id -Force -ErrorAction SilentlyContinue
+          $sha = (Get-FileHash -Path $installer.FullName -Algorithm SHA256).Hash.ToLower()
+          "$sha  $($installer.Name)" | Set-Content -Path "$($installer.FullName).sha256" -Encoding ascii
+          "path=$($installer.FullName)" >> $env:GITHUB_OUTPUT
+          "name=$($installer.Name)" >> $env:GITHUB_OUTPUT
+      - name: SBOM
+        run: pnpm sbom --sbom-format spdx --out suite-desk-windows-x64.spdx.json
+      - name: Attest provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: hosts/desk/release/*Setup*.exe
+      - name: Attest the SBOM
+        uses: actions/attest-sbom@c604332985a26aa8cf1bdc465b92731239ec6b9e # v4.1.0
+        with:
+          sbom-path: suite-desk-windows-x64.spdx.json
+          subject-path: hosts/desk/release/*Setup*.exe
+      - name: Upload the installer for the publish job
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: suite-desk-windows
+          path: |
+            hosts/desk/release/*Setup*.exe
+            hosts/desk/release/*Setup*.exe.sha256
+            suite-desk-windows-x64.spdx.json
+          retention-days: 7
+          if-no-files-found: error
+
   publish:
     name: publish-${{ inputs.channel }}
-    needs: approval
+    needs: [approval, windows]
     # `!cancelled()`, not `always()`: this job holds the signing keys, so a
     # cancelled run must not start it after the operator stopped. A nightly has
     # no approval job, so the channel check is what admits it.
-    if: (!cancelled()) && (inputs.channel == 'nightly' || needs.approval.result == 'success')
+    if: (!cancelled()) && needs.windows.result == 'success' && (inputs.channel == 'nightly' || needs.approval.result == 'success')
     runs-on: ubuntu-latest
     timeout-minutes: 120
     environment: release
@@ -190,6 +272,12 @@ jobs:
         with:
           node-version: 22
           cache: pnpm
+
+      - name: Download the Windows installer
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: suite-desk-windows
+          path: .dev/release/windows
 
       - name: Java
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
@@ -390,6 +478,11 @@ jobs:
             branch="${CHANNEL}"
             apk_id="run.suite.${CHANNEL}.go"
           fi
+          windows="$(find .dev/release/windows -maxdepth 1 -name '*Setup*.exe' -print -quit)"
+          if [ -z "${windows}" ]; then
+            echo "the windows job attached no installer" >&2
+            exit 1
+          fi
           node scripts/release-manifest.mjs \
             --channel "${CHANNEL}" \
             --flatpak ".dev/release/suite-desk-${CHANNEL}.flatpak" \
@@ -398,6 +491,7 @@ jobs:
             --flatpak-commit-file ".dev/release/suite-desk-${CHANNEL}.commit" \
             --apk "${APK}" \
             --apk-id "${apk_id}" \
+            --windows "${windows}" \
             --out .dev/release/release-manifest.json
 
       # A pack is a release artifact only when a --build line below names one.
@@ -489,6 +583,23 @@ jobs:
           if [ -f .dev/release/index-release.json ]; then
             gh release upload "${tag}" .dev/release/index-release.json --clobber
           fi
+
+      # The installer is built and attested by the windows job; this attaches
+      # the same bytes, never a second build.
+      - name: Attach the Windows installer to the draft
+        if: inputs.publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CHANNEL: ${{ inputs.channel }}
+        run: |
+          set -euo pipefail
+          tag="$(node --input-type=module \
+            -e "import('./scripts/release-status.mjs').then((m) => console.log(m.currentAggregateTag({ channel: process.env.CHANNEL })))")"
+          test -n "${tag}"
+          windows="$(find .dev/release/windows -maxdepth 1 -name '*Setup*.exe' -print -quit)"
+          test -n "${windows}"
+          test -f "${windows}.sha256"
+          gh release upload "${tag}" "${windows}" "${windows}.sha256" --clobber
 
       - name: Upload the exact APK into the draft
         if: inputs.publish

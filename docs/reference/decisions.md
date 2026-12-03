@@ -557,6 +557,23 @@ deliberately. It stays in [Ideas](../operate/ideas.md), not in this contract.
   slop 1, nightly 2, preview 3). It increases within a channel as the base does. Each package id grows
   on its own sequence: promotion installs a second app rather than updating a shared pre-release id,
   and a lower code on one id is refused rather than made legal by an uninstall.
+### Windows ships an unsigned installer (2026-12-03)
+
+- Windows becomes a shipped row: an unsigned x64 NSIS installer, attached to the rolling release
+  beside the Flatpak and the APK. [Platforms](../spec/platforms.md) moves it from a Tier 2 zip to a
+  Tier 1 installer.
+- The installer carries the superapp's channel identity: `run.suite.desk` on stable and
+  `run.suite.<channel>.desk` on a pre-release. The product name, Electron data root, Start-menu entry
+  and file name carry the channel too, so all four installs can sit side by side.
+- `hosts/desk/scripts/package-windows.mjs` builds it on the Windows runner. The release job
+  silent-installs it, launches the installed app for ten seconds, writes the checksum, attests the
+  bytes and uploads them for the publish job, which attaches them to the draft before publication
+  and records the digest in `release-manifest.json`.
+- There is no Authenticode certificate and no auto-update. SmartScreen warns on first run, and the
+  release notes, the artifact README and the installer section say so. Authenticode is a later
+  decision, not a gap hidden behind a signature claim. The local `release-suite.mjs` flow stays the
+  Linux/APK workstation path.
+
 - Canvas has run the checklist: its shell is gone and its signed pack is the app. Its last published
   artifact stays installable, and no new pre-release channel is published for it. Planner, Budget
   and Help are the same. Sync is retired rather than frozen: it is not on a channel and it is not a

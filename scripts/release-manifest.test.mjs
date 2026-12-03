@@ -10,7 +10,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
 import { describe, it } from "node:test";
-import { apkIdentityFor, buildManifest, sha256File } from "./release-manifest.mjs";
+import { apkIdentityFor, buildManifest, sha256File, windowsAppId } from "./release-manifest.mjs";
 
 const ROOT = new URL("..", import.meta.url).pathname;
 
@@ -47,10 +47,12 @@ describe("release manifest", () => {
     const flatpak = join(dir, "suite-desk-preview.flatpak");
     const commitFile = join(dir, "suite-desk-preview.commit");
     const apk = join(dir, "suite-go-preview-0.1.0.apk");
+    const windows = join(dir, "Suite-Desk-Preview-Setup-0.1.0-preview.exe");
     const out = join(dir, "release-manifest.json");
     writeFileSync(flatpak, "flatpak bytes");
     writeFileSync(commitFile, `${"f".repeat(64)}\n`);
     writeFileSync(apk, "apk bytes");
+    writeFileSync(windows, "installer bytes");
 
     const result = spawnSync(
       process.execPath,
@@ -70,6 +72,8 @@ describe("release manifest", () => {
         apk,
         "--apk-id",
         "run.suite.preview.go",
+        "--windows",
+        windows,
         "--commit",
         SOURCE_COMMIT,
         "--out",
@@ -81,10 +85,20 @@ describe("release manifest", () => {
     assert.equal(result.status, 0, result.stderr);
     const manifest = JSON.parse(readFileSync(out, "utf8"));
     assert.equal(manifest.channel, "preview");
-    assert.equal(manifest.artifacts.length, 2);
+    assert.equal(manifest.artifacts.length, 3);
     assert.equal(manifest.artifacts[0].commit, "f".repeat(64));
+    const installer = manifest.artifacts.find((entry) => entry.kind === "windows");
+    assert.equal(installer.id, "run.suite.preview.desk");
+    assert.equal(installer.platform, "win32-x64");
+    assert.match(installer.sha256, /^[0-9a-f]{64}$/u);
     assert.match(manifest.commit, /^[0-9a-f]{40}$/u);
     assert.match(manifest.lockfile.sha256, /^[0-9a-f]{64}$/u);
+  });
+
+  it("names the Windows identity per channel", () => {
+    assert.equal(windowsAppId("stable"), "run.suite.desk");
+    assert.equal(windowsAppId("nightly"), "run.suite.nightly.desk");
+    assert.throws(() => windowsAppId("beta"), /unknown channel/u);
   });
 
   it("refuses a commit file that is not one checksum", () => {

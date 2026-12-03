@@ -145,6 +145,16 @@ Suite Go's APK and relinks it. Without `--publish` it prints every step and chan
 individual commands and the gate-proof rule are in [Package and
 release](release.md#release-suite-desk-the-host).
 
+The Windows installer is a Windows build, not a cross-build:
+
+```sh
+mise exec -- node hosts/desk/scripts/package-windows.mjs --channel stable
+```
+
+It writes `Suite-Desk-Setup-<version>.exe` under `hosts/desk/release`; a pre-release adds its
+channel to the identity and the file name. The release workflow runs it on the Windows runner and
+attaches the installer to the draft; the local `release-suite.mjs` flow stays Linux and Android.
+
 Slop is the exception: `.github/workflows/slop.yml` publishes on every code push to `main`, and a
 manual rehearsal is `gh workflow run slop.yml -f publish=false`. It publishes
 `run.suite.slop.desk//slop` and `suite-go-slop-<version>-<sha7>.apk` on the page
