@@ -146,5 +146,17 @@ A `.suitebackup` file is encrypted with AES-256-GCM and a key derived from your 
 names are inside the ciphertext. A wrong passphrase and a changed file both refuse the whole bundle,
 and nothing is written.
 
-An app's own `.canvas`, `.planner` or `.budget` file is not encrypted. Anyone with it can read it. Use
-OS disk encryption, and treat a copy in a cloud folder as readable by that provider.
+An app's own `.canvas`, `.planner` or `.budget` file is not encrypted yet. Anyone with it can read it.
+An opt-in encrypted workspace is specified in [the encrypted-workspace spec](../spec/encryption.md)
+and marked absent in the [ledger](../spec/ledger.md); until it ships, use OS disk encryption and treat
+a copy in a cloud folder as readable by that provider.
+
+When that workspace ships, a backup will need **two passphrases**, and they will not be
+interchangeable. The backup passphrase opens the `.suitebackup` file; the workspace passphrase or its
+one-time recovery kit opens the documents inside it. A restore on a new device will ask for the backup
+passphrase first and the workspace passphrase second. The bundle carries the encrypted documents
+unchanged, so the bundle and its passphrase without the workspace passphrase are not a readable
+backup. A document exported from an app, or saved as `.canvas`, `.planner` or `.budget`, is plaintext,
+and the export surface will say so.
+
+The encrypted backup is the only encrypted document copy Suite writes today.

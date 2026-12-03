@@ -316,6 +316,89 @@ The absent portable identity (S2.8) is unchanged: this backs up the host's exist
 new user-held root. It moves the installation; it does not make the key portable across independent
 roots or across hosts.
 
+## Encryption at rest
+
+### An opt-in encrypted workspace (#593)
+
+Recorded 2026-12-03. Owner-approved.
+
+Document files and records are readable by anyone who has the device or a copy today. Delegating
+at-rest protection to the operating system is honest, but it is a caveat rather than a product
+promise. This decision makes documents at
+rest a feature with a key and a recovery path. It is a target: the ledger stays `Absent` until the
+codec, the hosts and the device pass exist.
+
+- **The threat model is small and stated.** A lost or stolen device, a copied document and a cloud
+  folder without the key are covered. An unlocked session, malware, a keylogger and a compromised
+  operating system are not. Swap, hibernation, crash dumps and filesystem snapshots are not covered;
+  OS full-disk encryption stays recommended. The copy says this on the enabling surface, not only in
+  the spec.
+- **Opt-in, documents first.** A person enables it per installation. Default-on for new installs is a
+  later decision after migration and recovery are proven. The first slice covers host document
+  envelopes — today Canvas, Planner and Budget; Help declares no document — and every host-written
+  copy of one. Pack files, caches, logs, recents, reminders, consent, publisher trust, Screens, the
+  Space document, installed code and sync state stay outside the promise and are named in the UI.
+- **Envelope v2 is self-contained.** The payload is AES-256-GCM under a random workspace key; the
+  header carries the cipher, KDF parameters, salt, IVs, workspace and key ids and two wrapped copies
+  of the workspace key. The header's immutable core is the payload's additional authenticated data;
+  the KDF and salt sit in the passphrase wrap's own context, the recovery wrap has its own, and
+  changing a passphrase never re-encrypts a payload. A single document plus the passphrase or the
+  kit opens on a new installation that does not hold another workspace, which is what makes a copied
+  file and a restored installation work. Packs do not change: the host hands plaintext through the
+  existing document handle.
+- **Two ways to unwrap one key.** A random 32-byte workspace key is wrapped by a scrypt-derived
+  passphrase key and, separately, by a random recovery key in a one-time kit. The passphrase is never
+  stored; the unwrapped key lives in host-process memory (the Electron main process on Desk, the shell
+  on Go) while the workspace is unlocked. The kit, then the migration marker, is written before the
+  first document converts, because converting first would leave the only key in a process that can
+  crash. Losing both the passphrase and the kit loses the documents, and the UI says
+  so before enabling. There is no account, escrow or server copy.
+- **Rewrap is not rekey.** Changing the passphrase or replacing a lost kit rewrites header wraps and
+  leaves payloads alone. It also rewrites every host-owned copy with a readable v2 header — the
+  `.bak`, the pre-migration copy and a readable quarantine copy; a quarantine copy it cannot rewrap
+  is outside the guarantee and must be deleted before the change is called complete, and the person
+  may keep it only with the warning that the old secret still opens it. Replacing the workspace key
+  itself re-encrypts every payload and is a later clause, together with per-document keys, key
+  rotation on member removal and an OS keychain unlock.
+  One workspace key means one leaked document plus the secret exposes the workspace; the spec says
+  that plainly instead of implying per-file isolation.
+- **Unlock once, lock deliberately.** Unlock is once per session per workspace. Lock clears the key on
+  an explicit action, on quit or the last window, after a recorded idle interval (default fifteen
+  minutes) and on process death. Go keeps the key across a quick background and resume while the
+  process lives, measures idle across background time, and shows the lock screen before the first pack
+  frame when the interval elapsed; process death always locks. The threat model does not promise
+  anything about an unlocked session, so the rule is stated rather than left to Android's scheduler.
+- **The recovery experience is part of the design.**
+  [The recovery UX brief](../design/encryption-recovery.md) owns the screens and copy for enabling,
+  the kit, unlock, migration and errors, in the person's words: protect, lock, unlock, passphrase,
+  recovery kit. The technical terms stay in the spec. The implementation and review slices load
+  `impeccable` before UI work, and a change to what is protected or lost goes back to S13.5/S13.9
+  first.
+- **Migration leaves no plaintext document behind.** Enabling writes the kit, records the migration
+  marker, then converts each document to an encrypted temporary file, verifies it, writes an
+  encrypted pre-migration copy, converts the `.bak`, renames over the plaintext and resumes from the
+  marker after a crash. The marker is written before the first document is touched. A corrupt
+  document stops the flow by name; nothing is replaced by a fresh document.
+  Renaming is not erasure, so the copy does not claim secure erasure and recommends full-disk
+  encryption for the transition. A plaintext copy the person made earlier cannot be recalled.
+- **Two passphrases, one plaintext export.** The `.suitebackup` bundle stays encrypted under its own
+  passphrase and carries the v2 bytes unchanged; restoring needs the bundle passphrase and then the
+  workspace passphrase or kit, and neither substitutes for the other. A pack export, a save-as and
+  Canvas's exact backup are plaintext and the export surface says so. The encrypted backup is the only
+  encrypted copy of a document Suite writes.
+- **Sync is untouched.** Frames are already end-to-end encrypted; the relay, frame format and keys do
+  not change. The at-rest key is local, so two devices may hold different keys for one logical
+  document. While locked, a pack is not running and background refresh may store sealed frames but
+  must not apply them. External transports — a Syncthing/Nextcloud folder, an S3-compatible store —
+  are [#594](https://github.com/mrrnbhd/suite-apps/issues/594) and out of scope; a transport sees
+  sealed frames and metadata only.
+- **The spec and the ledger move together.** S6.1 gains envelope v2 and S6.10 owns it; S13.5 becomes
+  the promise and its limits; S13.8–S13.11 own the boundary, keys, unlock and migration; S14.5 gains
+  the real kit and S14.7 owns the backup, export and sync interactions.
+  [encryption.md](../spec/encryption.md) owns the bytes, error classes and vectors. The ledger marks
+  every one `Absent` until a host passes the device proof, and the start pages say that only
+  `.suitebackup` is encrypted today.
+
 ## Packs
 
 - `identity.pack` is a per-pack key derived from the host's device key, never the device key itself

@@ -13,12 +13,14 @@ match the code, and do not mark a clause implemented without a test or a named g
 1. [README.md](README.md) — one page of orientation.
 2. [superapp.md](superapp.md) — the clause you are touching, not the whole file. Clause IDs are
    `S<major>.<minor>` (`S4.2`).
-3. [ledger.md](ledger.md) — the status and evidence for that clause.
-4. Delivery work: [delivery.md](delivery.md), [ci.md](ci.md), [platforms.md](platforms.md),
+3. [encryption.md](encryption.md) — the encrypted-workspace format, key hierarchy, unlock, migration
+   and vectors behind S6.10 and S13.8–S13.11. Open it when the task names encryption.
+4. [ledger.md](ledger.md) — the status and evidence for that clause.
+5. Delivery work: [delivery.md](delivery.md), [ci.md](ci.md), [platforms.md](platforms.md),
    [repo-structure.md](repo-structure.md). Read only the section you are changing.
-5. [manifest.schema.json](manifest.schema.json) and [fixtures.json](fixtures.json) for a manifest
+6. [manifest.schema.json](manifest.schema.json) and [fixtures.json](fixtures.json) for a manifest
    change.
-6. The owning app's `AGENTS.md` and gate for implementation.
+7. The owning app's `AGENTS.md` and gate for implementation.
 
 ## Rules
 
