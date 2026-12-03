@@ -11,10 +11,15 @@
       `connect-src 'self'` rather than 'none' because wasm-bindgen fetches Loro's `.wasm`
       same-origin. `img-src` and `media-src` keep `blob:` because a pasted image is a Blob in this
       session; `style-src` keeps the inline allowance the theme writes before first paint.
+
+      `frame-ancestors 'self'`, not 'none': Suite Go mounts a pack in a same-origin iframe, so
+      'none' would refuse the only ancestor this pack is meant to have. The desktop host mounts
+      Canvas in a WebContentsView, which this directive does not govern, so the desktop behavior
+      is unchanged.
     -->
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self' data:; connect-src 'self'; worker-src 'self' blob:; form-action 'none'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'"
+      content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self' data:; connect-src 'self'; worker-src 'self' blob:; form-action 'none'; base-uri 'none'; object-src 'none'; frame-ancestors 'self'"
     />
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
     <title>Suite Canvas</title>

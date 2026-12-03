@@ -22,6 +22,7 @@ import { fileURLToPath } from "node:url";
 import { KEYS, pinnedPublic, readKey } from "./lib/keys.mjs";
 import { writePackCard } from "./lib/packCard.mjs";
 import { bundlePack, platformsSummary, publicKeyOfSigningKey } from "./pack.mjs";
+import { frameAncestorsValues } from "./pack-shape.mjs";
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 const PACK_ROOT = join(ROOT, "packs", "canvas");
@@ -78,6 +79,17 @@ export function checkEntry(html) {
   }
   if (!/<script\b(?=[^>]*\btype="module")[^>]*\bsrc="[^"]+"/iu.test(html)) {
     throw new Error("The built pack entry has no module script; the app would never start.");
+  }
+  // Suite Go mounts the entry in a same-origin iframe. A built page that refuses every ancestor
+  // cannot render on the phone even though Desk's WebContentsView would not notice.
+  const refusesEveryAncestor = frameAncestorsValues(html).some((value) =>
+    value.split(/\s+/u).some((token) => token.toLowerCase() === "'none'"),
+  );
+  if (refusesEveryAncestor) {
+    throw new Error(
+      "The built pack entry's frame-ancestors is 'none'; the phone host mounts it in a " +
+        "same-origin frame, so use frame-ancestors 'self' or omit the directive.",
+    );
   }
   return html;
 }

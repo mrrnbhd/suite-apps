@@ -2,10 +2,11 @@ import {
   buildWorkspaceFile,
   type ParsedWorkspaceFile,
   tryReadWorkspaceFile,
-  type WorkspaceDocument,
+  WorkspaceDocument,
   type WorkspaceFileAttachmentInputs,
   type WorkspaceFileManifest,
 } from "@suite/graph";
+import { LoroDoc } from "loro-crdt";
 import type {
   FilesService,
   ImportedFolder,
@@ -395,10 +396,27 @@ export function createCanvasPack(options: CanvasPackOptions): CanvasPack {
     const id = await resolveDocumentId();
     if (id === null) return null;
     const record = await runtime.documents().open(id);
-    // A document the host made and never filled is not an open document; the launcher is the
-    // honest surface for it, and nothing has been lost.
-    if (record === null || record.bytes.byteLength === 0) return null;
-    const parsed = parseEnvelope(record.bytes);
+    if (record === null) return null;
+    let parsed: ParsedWorkspaceFile;
+    if (record.bytes.byteLength === 0) {
+      // A host document made by an interrupted first write has no envelope. Adopt
+      // it in place as an empty workspace instead of leaving it orphaned and
+      // making a second document on the next boot.
+      const empty = new WorkspaceDocument(new LoroDoc());
+      const bytes = new TextEncoder().encode(
+        JSON.stringify(
+          buildWorkspaceFile({
+            workspaceId: id,
+            snapshot: new Uint8Array(empty.exportSnapshot()),
+            manifest: counts(empty),
+          }),
+        ),
+      );
+      await runtime.documents().save(id, bytes);
+      parsed = parseEnvelope(bytes);
+    } else {
+      parsed = parseEnvelope(record.bytes);
+    }
     const snapshot = new Uint8Array(parsed.workspace.exportSnapshot());
     adopt(id, parsed, snapshot);
     recordChanges(pending);

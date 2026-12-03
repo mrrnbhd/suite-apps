@@ -20,6 +20,9 @@
  *   5. Every declared `platforms` kind that this tree has a host for can actually
  *      run the pack: the host's served capabilities cover its required list. A
  *      kind no host declares is left alone, because the vocabulary is open (S3.5).
+ *   6. A `mobile` pack's entry does not ship `frame-ancestors 'none'`. Suite Go
+ *      mounts a pack in a same-origin iframe, so the directive either allows
+ *      `'self'` or is absent.
  *
  * A pack is declared by its app, not inferred from a directory: `package.json`
  * carries `"suite": { "pack": true }`. The declaration is what lets the rule
@@ -250,6 +253,48 @@ export function platformsSummary(manifest) {
 }
 
 /**
+ * Every `frame-ancestors` value a pack entry declares.
+ *
+ * The entry may carry more than one CSP meta and each policy may repeat a
+ * directive; all of them are returned so a `'none'` in any one is seen.
+ */
+export function frameAncestorsValues(html) {
+  const values = [];
+  for (const meta of html.matchAll(/<meta\b[^>]*>/giu)) {
+    if (!/http-equiv\s*=\s*["']?content-security-policy["']?/iu.test(meta[0])) continue;
+    const content = /content\s*=\s*("([^"]*)"|'([^']*)')/iu.exec(meta[0]);
+    if (content === null) continue;
+    const policy = content[2] ?? content[3] ?? "";
+    for (const part of policy.split(";")) {
+      const [name, ...parts] = part.trim().split(/\s+/u);
+      if (name?.toLowerCase() !== "frame-ancestors") continue;
+      const value = parts.join(" ");
+      if (value.length > 0) values.push(value);
+    }
+  }
+  return values;
+}
+
+/**
+ * `frame-ancestors 'none'` refuses the same-origin frame a phone host mounts a pack in.
+ *
+ * Desk mounts a pack in a `WebContentsView`, so the directive never governs its window. A pack
+ * that declares `mobile` is mounted in Suite Go's iframe, and a policy that refuses every
+ * ancestor is the one shape that cannot render there. Absent is fine: the host has no policy to
+ * contradict. The message names the pack and the directive because a person reads the failure on
+ * the pack, not on this file.
+ */
+export function frameAncestorsProblems(app, html) {
+  return frameAncestorsValues(html)
+    .filter((value) => value.split(/\s+/u).some((token) => token.toLowerCase() === "'none'"))
+    .map(
+      (value) =>
+        `${app} declares mobile, but frame-ancestors ${JSON.stringify(value)} refuses the host's ` +
+        "same-origin frame; use frame-ancestors 'self' or omit the directive",
+    );
+}
+
+/**
  * Check every packable app under `root`.
  *
  * Returns `{ ok, packs, skipped, problems }`. `packs` is the apps checked and
@@ -339,6 +384,20 @@ export function checkPackShape({
     }
     for (const problem of platformProblems(manifest)) {
       problems.push(`${relative(root, manifestPath)}: ${problem}`);
+    }
+
+    // A phone host mounts the entry in a same-origin iframe. Check the page the manifest names,
+    // not only index.html, so a pack that moves its entry is still covered.
+    const mobile = Array.isArray(manifest.platforms) && manifest.platforms.includes("mobile");
+    const entryFile =
+      typeof manifest.entry === "string" ? manifest.entry.replace(/^\/+/u, "") : null;
+    if (mobile && entryFile !== null) {
+      const entryPath = join(packDir, entryFile);
+      if (isFile(entryPath)) {
+        for (const problem of frameAncestorsProblems(app, readFileSync(entryPath, "utf8"))) {
+          problems.push(`${relative(root, entryPath)}: ${problem}`);
+        }
+      }
     }
   }
 
