@@ -9,6 +9,8 @@ import { type PackStatus } from "./PackCard.js";
  */
 export type FirstRunStep = "apps" | "appearance" | "install";
 export type FirstRunMode = ThemeMode | "system";
+/** What the host knows about the verified catalogue when the wizard paints. */
+export type FirstRunCatalogueState = "loading" | "ready" | "error";
 export interface FirstRunPack {
     readonly id: string;
     readonly name: string;
@@ -43,10 +45,19 @@ export interface FirstRunProps {
     readonly onInstall: (id: string) => Promise<FirstRunInstall>;
     /** Leave the wizard. The host shows the empty Home only after this returns. */
     readonly onComplete: () => void | Promise<void>;
+    /**
+     * The catalogue's state. `loading` and `error` replace the picker, and an unknown
+     * catalogue cannot be completed: the host would be recording a setup nobody reviewed.
+     */
+    readonly catalogueState?: FirstRunCatalogueState;
+    /** The catalogue's own refusal sentence, shown verbatim in the error state. */
+    readonly catalogueError?: string | null;
+    /** Read the catalogue again from the apps step. */
+    readonly onRefreshCatalogue?: () => void;
     /** Story and resumed-flow seams; the host omits both on a fresh install. */
     readonly initialStep?: FirstRunStep;
     readonly initialSelected?: readonly string[];
     readonly initialRows?: readonly FirstRunRow[];
 }
-export declare function FirstRun({ packs, theme, onThemeChange, onInstall, onComplete, initialStep, initialSelected, initialRows, }: FirstRunProps): import("react").JSX.Element;
+export declare function FirstRun({ packs, theme, onThemeChange, onInstall, onComplete, catalogueState, catalogueError, onRefreshCatalogue, initialStep, initialSelected, initialRows, }: FirstRunProps): import("react").JSX.Element;
 //# sourceMappingURL=FirstRun.d.ts.map

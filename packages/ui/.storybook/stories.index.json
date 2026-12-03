@@ -57,6 +57,19 @@
       ]
     },
     {
+      "id": "chrome-firstrun--offline",
+      "title": "Chrome/FirstRun",
+      "root": "Chrome",
+      "name": "Offline",
+      "importPath": "src/chrome/FirstRun.stories.tsx",
+      "module": "packages/ui/src/chrome/FirstRun.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:host",
+        "status:ready"
+      ]
+    },
+    {
       "id": "chrome-firstrun--phone",
       "title": "Chrome/FirstRun",
       "root": "Chrome",

@@ -3,6 +3,7 @@ import { useState } from "react";
 import { expect, userEvent, within } from "storybook/test";
 import {
   FirstRun,
+  type FirstRunCatalogueState,
   type FirstRunInstall,
   type FirstRunPack,
   type FirstRunTheme,
@@ -34,9 +35,15 @@ const PACKS: readonly FirstRunPack[] = [
   },
 ];
 
-const THEME: FirstRunTheme = { preset: "suite", mode: "system", density: "cozy" };
+const THEME: FirstRunTheme = { preset: "suite", mode: "system", density: "comfortable" };
 
-function StoryFirstRun() {
+function StoryFirstRun({
+  catalogueState = "ready",
+  catalogueError = null,
+}: {
+  readonly catalogueState?: FirstRunCatalogueState;
+  readonly catalogueError?: string | null;
+}) {
   const [theme, setTheme] = useState<FirstRunTheme>(THEME);
   const [done, setDone] = useState(false);
 
@@ -61,6 +68,9 @@ function StoryFirstRun() {
       onThemeChange={setTheme}
       onInstall={install}
       onComplete={() => setDone(true)}
+      catalogueState={catalogueState}
+      catalogueError={catalogueError}
+      onRefreshCatalogue={() => undefined}
     />
   );
 }
@@ -75,9 +85,9 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** Phone: one column, the header wraps, and every control clears the touch floor. */
+/** Phone: one column, the header wraps, and the controls follow Go's comfortable density. */
 export const Phone: Story = {
-  globals: { viewport: { value: "phone" } },
+  globals: { viewport: { value: "phone" }, density: "comfortable" },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole("button", { name: /^Planner/u }));
@@ -91,12 +101,25 @@ export const Phone: Story = {
   },
 };
 
-/** Tablet: the appearance step keeps its review beside the choices. */
+/** Tablet: Go's tablet legibility layer and comfortable density, with the review beside the choices. */
 export const Tablet: Story = {
-  globals: { viewport: { value: "tablet" } },
+  globals: {
+    viewport: { value: "tablet" },
+    legibility: "tablet",
+    density: "comfortable",
+  },
 };
 
-/** Desktop: the wizard at its full 1240px frame. */
+/** Desktop: the wizard at its full 1240px frame and Go's comfortable density. */
 export const Desktop: Story = {
-  globals: { viewport: { value: "desktop" } },
+  globals: { viewport: { value: "desktop" }, density: "comfortable" },
+};
+
+/** Offline: the real catalogue sentence and a Refresh, with completion held. */
+export const Offline: Story = {
+  globals: { viewport: { value: "phone" }, density: "comfortable" },
+  args: {
+    catalogueState: "error",
+    catalogueError: "The published catalogue could not be fetched: this phone is offline.",
+  },
 };

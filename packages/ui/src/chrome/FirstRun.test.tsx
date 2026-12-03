@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { FirstRun, type FirstRunPack, type FirstRunTheme } from "./FirstRun.js";
+import { FirstRun, type FirstRunInstall, type FirstRunPack, type FirstRunTheme } from "./FirstRun.js";
 
 const theme: FirstRunTheme = { preset: "suite", mode: "light", density: "cozy" };
 const canvas: FirstRunPack = { id: "canvas", name: "Canvas" };
@@ -24,17 +24,18 @@ describe("FirstRun", () => {
     cleanup();
   });
 
-  it("selects every app, including one the catalogue answers after the first paint", () => {
+  it("selects every available app, including one the catalogue answers after the first paint", () => {
     const { rerender } = render(
       <FirstRun
         packs={[]}
+        catalogueState="loading"
         theme={theme}
         onThemeChange={vi.fn()}
         onInstall={vi.fn()}
         onComplete={vi.fn()}
       />,
     );
-    expect(screen.getByText("No apps selected")).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("Reading the app catalogue");
 
     rerender(
       <FirstRun
@@ -57,13 +58,25 @@ describe("FirstRun", () => {
     expect(screen.getByText("2 selected")).toBeInTheDocument();
   });
 
-  it("does not preselect an app the host already reports as installed", () => {
-    renderFirstRun({ packs: [canvas, { ...planner, status: "installed" }] });
+  it("does not preselect an installed, update or unavailable app", () => {
+    renderFirstRun({
+      packs: [
+        canvas,
+        { ...planner, status: "installed" },
+        { id: "budget", name: "Budget", status: "update" },
+        { id: "help", name: "Help", status: "unavailable" },
+      ],
+    });
 
     expect(screen.getByRole("button", { name: /^Planner/u })).toHaveAttribute(
       "aria-pressed",
       "false",
     );
+    expect(screen.getByRole("button", { name: /^Budget/u })).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
+    expect(screen.getByRole("button", { name: /^Help/u })).toHaveAttribute("aria-pressed", "false");
     expect(screen.getByText("1 selected")).toBeInTheDocument();
   });
 
@@ -97,6 +110,57 @@ describe("FirstRun", () => {
     expect(props.onInstall).not.toHaveBeenCalled();
   });
 
+  it("shows the catalogue's own sentence and never completes while it is unknown", () => {
+    const onComplete = vi.fn();
+    const onRefreshCatalogue = vi.fn();
+    renderFirstRun({
+      packs: [],
+      catalogueState: "error",
+      catalogueError: "The published catalogue could not be fetched: offline.",
+      onRefreshCatalogue,
+      onComplete,
+    });
+
+    expect(screen.getByRole("alert")).toHaveTextContent("offline");
+    expect(screen.getByRole("button", { name: "Continue" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
+    expect(onRefreshCatalogue).toHaveBeenCalledTimes(1);
+    expect(onComplete).not.toHaveBeenCalled();
+  });
+
+  it("shows a loading line instead of an empty picker", () => {
+    renderFirstRun({ packs: [], catalogueState: "loading" });
+
+    expect(screen.getByRole("status")).toHaveTextContent("Reading the app catalogue");
+    expect(screen.queryByText(/no apps for this phone/u)).not.toBeInTheDocument();
+  });
+
+  it("offers Refresh when the catalogue is ready but empty", () => {
+    const onRefreshCatalogue = vi.fn();
+    renderFirstRun({ packs: [], onRefreshCatalogue });
+
+    expect(screen.getByText(/no apps for this phone/u)).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
+    expect(onRefreshCatalogue).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("button", { name: "Continue" })).toBeEnabled();
+  });
+
+  it("does not finish from the appearance step while the catalogue is unknown", () => {
+    const onComplete = vi.fn();
+    renderFirstRun({
+      packs: [],
+      catalogueState: "error",
+      catalogueError: "offline",
+      initialStep: "appearance",
+      onComplete,
+    });
+
+    const home = screen.getByRole("button", { name: "Continue to Home" });
+    expect(home).toBeDisabled();
+    fireEvent.click(home);
+    expect(onComplete).not.toHaveBeenCalled();
+  });
+
   it("shows a refused install and retries only the failed app", async () => {
     const onInstall = vi.fn(async (id: string) =>
       id === "planner"
@@ -109,11 +173,57 @@ describe("FirstRun", () => {
     fireEvent.click(screen.getByRole("button", { name: "Install 2 apps" }));
 
     await screen.findByText("Signature refused");
+    expect(screen.getByRole("heading", { name: "Planner didn’t install." })).toBeVisible();
+    expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
     expect(onInstall).toHaveBeenCalledTimes(2);
 
     fireEvent.click(screen.getByRole("button", { name: "Retry failed" }));
     await waitFor(() => expect(onInstall).toHaveBeenCalledTimes(3));
     expect(onInstall).toHaveBeenLastCalledWith("planner");
+  });
+
+  it("does not draw a fake progressbar while an install is in flight", async () => {
+    let finish: (value: FirstRunInstall) => void = () => undefined;
+    const onInstall = vi.fn(
+      () =>
+        new Promise<FirstRunInstall>((resolve) => {
+          finish = resolve;
+        }),
+    );
+    renderFirstRun({ packs: [canvas], onInstall });
+
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    fireEvent.click(screen.getByRole("button", { name: "Install 1 app" }));
+
+    expect(await screen.findByText("Installing…")).toBeVisible();
+    expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
+
+    finish({ id: "canvas", ok: true, detail: "Installed" });
+    expect(await screen.findByText("You’re set.")).toBeVisible();
+  });
+
+  it("reviews the app in plain words, not the catalogue's spec sheet", () => {
+    renderFirstRun({
+      packs: [
+        {
+          ...canvas,
+          description: "Boards and cards",
+          publisher: "suite.run · key 9f2c 41a0",
+          capabilities: ["documents", "identity.pack"],
+        },
+        { ...planner, capabilities: [] },
+      ],
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+
+    expect(screen.getByText("Boards and cards")).toBeVisible();
+    expect(screen.getByText(/Published by suite.run\./u)).toBeVisible();
+    expect(screen.getAllByText(/Verified against the signed catalogue/u)).toHaveLength(2);
+    expect(screen.getByText("Keeps its own documents on this device")).toBeVisible();
+    expect(screen.getByText("Uses a key derived for this app")).toBeVisible();
+    expect(screen.queryByText("identity.pack")).not.toBeInTheDocument();
+    expect(screen.queryByText("no capabilities")).not.toBeInTheDocument();
+    expect(screen.queryByText("canvas")).not.toBeInTheDocument();
   });
 
   it("uses the install tiles and the real action as the theme preview", () => {

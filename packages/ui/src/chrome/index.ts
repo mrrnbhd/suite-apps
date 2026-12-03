@@ -20,6 +20,7 @@ export {
 } from "./CommandSurface.js";
 export {
   FirstRun,
+  type FirstRunCatalogueState,
   type FirstRunInstall,
   type FirstRunPack,
   type FirstRunProps,
