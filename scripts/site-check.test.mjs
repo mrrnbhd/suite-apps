@@ -51,6 +51,29 @@ function pagesWithWindowsAlias() {
   return pages;
 }
 
+describe("landing copy", () => {
+  const landing = () => sourcePages().landing;
+
+  it("uses the exact Mini-Apps and Local-First nav labels", () => {
+    assert.match(landing(), /<a href="#apps">Mini-Apps<\/a>/u);
+    assert.match(landing(), /<a href="#local-first">Local-First<\/a>/u);
+    assert.match(landing(), /id="local-first"/u);
+    assert.doesNotMatch(landing(), /id="why"/u);
+    assert.doesNotMatch(landing(), /trustworthy/iu);
+  });
+
+  it("keeps Help out of the hero and drops the fixed four", () => {
+    const hero = landing().match(/<section class="hero"[\s\S]*?<\/section>/u)?.[0] ?? "";
+    assert.ok(hero.length > 0, "the landing page has a hero section");
+    assert.doesNotMatch(hero, /Help/u);
+    assert.doesNotMatch(hero, /\bfour\b/iu);
+  });
+
+  it("does not use em dashes in the landing prose", () => {
+    assert.doesNotMatch(landing(), /—/u);
+  });
+});
+
 describe("site release links", () => {
   it("accepts the current README, landing page and docs index", () => {
     assert.deepEqual(siteProblems({ releases, pages: sourcePages() }), []);
