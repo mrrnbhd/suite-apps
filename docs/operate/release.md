@@ -331,6 +331,18 @@ running](../operate/relay.md#building-the-last-artifact) has the local build det
 The build is not published; the host seam that takes the relay over is
 [decided in Decisions](../reference/decisions.md#retiring-the-sync-tray-app-315).
 
+## The pack catalogue
+
+The release lane builds every pack from the tree, then `scripts/release-index.mjs` signs one
+catalogue index from the archives it built. A pack version names its archive bytes, because the
+catalogue URL is cached as immutable. When the lane rebuilds a version that is already published and
+the fresh digest matches the published digest, the pack is unchanged: the lane reuses the published
+entry and uploads neither the archive nor its card, so an indexed-source change that leaves Help's
+archive identical does not force a version bump ([#535](https://github.com/mrrnbhd/suite-apps/issues/535)).
+A fresh digest that differs for that version is still refused; bump the pack version so the new
+bytes get a new URL. The index itself is still re-signed with a new sequence and expiry, even when
+every pack was reused.
+
 ## What a publish refuses
 
 The publish paths stop before copying or building when any of these is true, and print every reason

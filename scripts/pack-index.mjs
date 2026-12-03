@@ -86,7 +86,7 @@ export function seedBase64(text) {
 }
 
 /** The entry for one built archive, after its manifest and every file hash verify. */
-async function entryFor(path, urlBase) {
+export async function archiveEntry(path, urlBase) {
   const bytes = new Uint8Array(readFileSync(path));
   const archive = await readPackArchive(bytes);
   const parsed = parsePackManifestJson(new TextDecoder().decode(archive.manifestBytes));
@@ -144,7 +144,8 @@ async function entryFor(path, urlBase) {
  * owns its paths.
  */
 export async function buildPackIndex({
-  archives,
+  archives = [],
+  entries: givenEntries,
   urlBase,
   sequence,
   generatedAt,
@@ -154,8 +155,9 @@ export async function buildPackIndex({
   privateKeys,
   outPath,
 }) {
-  if (!Array.isArray(archives) || archives.length === 0) {
-    throw new Error("At least one built .suitepack archive is required.");
+  const entries = Array.isArray(givenEntries) ? [...givenEntries] : [];
+  if (entries.length === 0 && (!Array.isArray(archives) || archives.length === 0)) {
+    throw new Error("At least one built .suitepack archive or a reused entry is required.");
   }
   if (typeof urlBase !== "string" || urlBase.length === 0) {
     throw new Error("A --url-base is required, so the index carries a stable archive URL.");
@@ -164,9 +166,13 @@ export async function buildPackIndex({
     throw new Error("At least one operator signing key is required.");
   }
 
-  const entries = [];
-  for (const archive of archives) {
-    entries.push(await entryFor(archive, urlBase));
+  if (givenEntries === undefined) {
+    if (!Array.isArray(archives) || archives.length === 0) {
+      throw new Error("At least one built .suitepack archive is required.");
+    }
+    for (const archive of archives) {
+      entries.push(await archiveEntry(archive, urlBase));
+    }
   }
   entries.sort(comparePackIndexEntries);
 
