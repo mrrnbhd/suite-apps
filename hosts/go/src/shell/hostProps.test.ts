@@ -5,7 +5,14 @@ import type { CatalogueEntry } from "../host/catalogue.js";
 import type { InstalledPack } from "../host/packs.js";
 import { GO_APPS_WIDGET } from "../host/screens.js";
 import { packTab, screenTab } from "../host/tabs.js";
-import { colorFor, screenDetail, toCatalogueRows, toHostTabs, toPackRows } from "./hostProps.js";
+import {
+  colorFor,
+  screenDetail,
+  toCatalogueRows,
+  toFirstRunPacks,
+  toHostTabs,
+  toPackRows,
+} from "./hostProps.js";
 
 function pack(id: string, name: string, version = "1.0.0"): InstalledPack {
   return {
@@ -55,6 +62,38 @@ function catalogueEntry(id: string, name: string): CatalogueEntry {
 }
 
 describe("mapping the host into shared chrome props", () => {
+  it("offers the verified catalogue to the first-run wizard with its install state", () => {
+    const available = catalogueEntry("canvas", "Canvas");
+    const installed = {
+      ...catalogueEntry("help", "Help"),
+      installedVersion: "1.0.0",
+      action: "current",
+    } as CatalogueEntry;
+    const update = {
+      ...catalogueEntry("planner", "Planner"),
+      installedVersion: "0.9.0",
+      action: "update",
+    } as CatalogueEntry;
+    const unavailable = {
+      ...catalogueEntry("budget", "Budget"),
+      platform: { state: "unavailable", reason: "not built for this phone" },
+    } as CatalogueEntry;
+
+    const rows = toFirstRunPacks([available, installed, update, unavailable]);
+
+    expect(rows.map((row) => [row.id, row.status])).toEqual([
+      ["canvas", "available"],
+      ["help", "installed"],
+      ["planner", "update"],
+      ["budget", "unavailable"],
+    ]);
+    expect(rows[0]).toMatchObject({
+      description: "A pack",
+      publisher: "suite",
+      capabilities: ["documents"],
+    });
+  });
+
   it("names a tab by its surface and marks a first-party pack with its own art", () => {
     const tabs = toHostTabs([packTab("canvas", "Canvas"), screenTab("home", "Home")]);
     expect(tabs.map((tab) => tab.kind)).toEqual(["pack", "screen"]);

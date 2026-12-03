@@ -14,6 +14,7 @@ import {
 import {
   type CataloguePackRow,
   type ChromeTab,
+  type FirstRunPack,
   type HostTab,
   hasPackMark,
   type PackDenial,
@@ -164,6 +165,37 @@ export function toCatalogueRows(
       platform: { state: entry.platform.state, reason: entry.platform.reason },
       sizeBytes: entry.sizeBytes,
     }));
+}
+
+/**
+ * The verified catalogue as the shared first-run surface draws it.
+ *
+ * Only the index as a whole reaching this list means a row is trusted, so the
+ * wizard never offers a row the library would refuse. The publisher is the
+ * index's own id: the index carries no key here, and Go does not invent a
+ * fingerprint. An installed row keeps its state so a resumed profile does not
+ * preselect an app that is already on the phone.
+ */
+export function toFirstRunPacks(catalogue: readonly CatalogueEntry[]): readonly FirstRunPack[] {
+  return catalogue.map((entry) => {
+    const status =
+      entry.platform.state === "unavailable"
+        ? "unavailable"
+        : entry.installedVersion === null
+          ? "available"
+          : entry.action === "update"
+            ? "update"
+            : "installed";
+    return {
+      id: entry.id,
+      name: entry.name,
+      ...(entry.description === null ? {} : { description: entry.description }),
+      version: entry.version,
+      status,
+      ...(entry.publisher.length === 0 ? {} : { publisher: entry.publisher }),
+      capabilities: entry.capabilities,
+    };
+  });
 }
 
 /** The sentence a refused catalogue row's disabled action carries. */

@@ -32,13 +32,31 @@ module, hand it a document handle, and nothing else.
 | Area                 | State                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `@suite/go` contract | Module declarations, capability routing, capture intents, host services, teardown isolation, the per-pack identity derivation and its sign guard                                                                                                                                                                                                                                                                                   |
-| Shell                | Open-app tabs that persist and restore, Home with a suite mark and the verified catalogue's shadow shelf, Settings → Apps and Backup, a capture bar, pinned apps and recents; honest empty states                                                                                                                                                                                                                                  |
+| Shell                | Open-app tabs that persist and restore, Home with a suite mark and the verified catalogue's shadow shelf, a first-run wizard on a fresh profile or after Reset, Settings → Apps and Backup, a capture bar, pinned apps and recents; honest empty states                                                                                                                                                                            |
 | Domain modules       | Scratch proves mount, document handoff, capture and teardown in development builds; no built-in domain ships in a release build                                                                                                                                                                                                                                                                                                    |
 | Packs                | A signed pack installs from a file; **Browse apps** lists, installs, updates, reinstalls and removes from the operator-signed catalogue; a pack declaring `files` gets its own scoped store and the platform picker/share sheet; `identity.pack` is derived per `(publisher, pack)`; consent is remembered per version and capability; [Planner's state](../../docs/host/go/planner.md) records where the first real domain stands |
 | Document bridge      | Document bytes cross the pack frame as `Uint8Array` (structured clone and a bounded transfer), not base64; file payloads keep their own format                                                                                                                                                                                                                                                                                     |
 | Android              | Debug APK installs and launches on a physical device over USB; the adaptive launcher icon keeps the suite mark inside the safe zone                                                                                                                                                                                                                                                                                                |
 | iOS                  | Parked: wired by convention but built nowhere, so there is no simulator artifact until the build returns                                                                                                                                                                                                                                                                                                                           |
 | Sync                 | Seam designed, no transport. `ModuleHost` is where it will arrive                                                                                                                                                                                                                                                                                                                                                                  |
+
+## First run
+
+A fresh profile opens the shared first-run wizard before the chrome. The apps step reads the
+verified catalogue first: while it is loading it says so, and a refusal shows the catalogue's own
+sentence with **Refresh** instead of an empty picker. It selects every **available** app (an
+installed, update or unavailable row is left unchecked). The appearance step names each chosen app
+with its description, publisher and verification in plain words, and only the access it can use;
+it omits the access list when there is nothing to say. **Install** runs the same verified catalogue
+installer and consent record the library uses, concurrently, and **Continue to Home** reveals Home.
+
+The record is one key in the shell's profile, `suite-go:shell:first-run`: `started` once the wizard
+is first shown, `done` when it finishes. A relaunch in the middle of setup keeps the wizard at the
+apps step, even after a theme choice or the tabs and Screens the previous launch wrote. A keyless
+profile is either fresh or an upgrade from before the wizard: documents, a chosen theme or
+installed apps mark it `done` without asking again. The wizard cannot complete while the catalogue
+is unknown. Reset Suite removes the key with the rest of the `suite-go:` profile, so the next
+launch is a first run again.
 
 ## Backup
 
@@ -61,11 +79,11 @@ conflict in sync. The shell reloads after a successful restore.
 
 **Settings → Backup → Reset Suite** clears the same stores and reloads. It releases every mounted
 pack first, then cancels the OS-scheduled reminders and removes the `suite-go:` key-value entries
-(tabs, theme, density, recents, Screens and consent), the IndexedDB documents, `pack-files/`, the
-installed pack directories under `packs/` and `identity/device.json`. The app code stays. Suite Go
-has no first-run wizard, so the reload lands on its empty start state; "first run" there means no
-`suite-go:` key, no document and no installed pack. The adapter is `src/host/reset.ts`, and a failure
-returns a sentence while Settings stays usable.
+(tabs, theme, density, recents, Screens, consent and the first-run flag), the IndexedDB documents,
+`pack-files/`, the installed pack directories under `packs/` and `identity/device.json`. The app
+code stays. The reload shows the first-run wizard again, gated by
+`suite-go:shell:first-run`; see [First run](#first-run). The adapter is `src/host/reset.ts`, and a
+failure returns a sentence while Settings stays usable.
 
 ## Run it
 

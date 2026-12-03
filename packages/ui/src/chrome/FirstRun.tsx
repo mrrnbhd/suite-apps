@@ -13,6 +13,8 @@ import { PackCard, type PackStatus } from "./PackCard.js";
  */
 export type FirstRunStep = "apps" | "appearance" | "install";
 export type FirstRunMode = ThemeMode | "system";
+/** What the host knows about the verified catalogue when the wizard paints. */
+export type FirstRunCatalogueState = "loading" | "ready" | "error";
 
 export interface FirstRunPack {
   readonly id: string;
@@ -52,6 +54,15 @@ export interface FirstRunProps {
   readonly onInstall: (id: string) => Promise<FirstRunInstall>;
   /** Leave the wizard. The host shows the empty Home only after this returns. */
   readonly onComplete: () => void | Promise<void>;
+  /**
+   * The catalogue's state. `loading` and `error` replace the picker, and an unknown
+   * catalogue cannot be completed: the host would be recording a setup nobody reviewed.
+   */
+  readonly catalogueState?: FirstRunCatalogueState;
+  /** The catalogue's own refusal sentence, shown verbatim in the error state. */
+  readonly catalogueError?: string | null;
+  /** Read the catalogue again from the apps step. */
+  readonly onRefreshCatalogue?: () => void;
   /** Story and resumed-flow seams; the host omits both on a fresh install. */
   readonly initialStep?: FirstRunStep;
   readonly initialSelected?: readonly string[];
@@ -93,6 +104,7 @@ function StepRail({ step }: { readonly step: FirstRunStep }) {
               {index + 1}
             </span>
             <span
+              aria-current={active ? "step" : undefined}
               className={cx(
                 "text-[length:var(--text-label,12px)]",
                 active ? "text-[var(--ink)]" : "text-[var(--ink-muted)]",
@@ -127,7 +139,7 @@ function Choice({
       aria-pressed={selected}
       onClick={onClick}
       className={cx(
-        "inline-flex h-[var(--control-height-sm)] items-center rounded-md border px-[var(--control-padding-x-sm)] text-[length:var(--text-label,12px)]",
+        "inline-flex min-h-[var(--control-height)] items-center rounded-md border px-[var(--control-padding-x-sm)] text-[length:var(--text-label,12px)]",
         selected
           ? "border-[var(--accent)] bg-[var(--surface-strong)] text-[var(--ink)]"
           : "border-[var(--hairline)] bg-[var(--surface)] text-[var(--ink-muted)]",
@@ -199,6 +211,27 @@ function Appearance({
   );
 }
 
+/** The access a capability means, in the words the review uses. */
+const ACCESS_COPY: Readonly<Record<string, string>> = {
+  documents: "Keeps its own documents on this device",
+  files: "Reads and writes files in its own folder",
+  network: "Connects to the sites it declares",
+  "identity.pack": "Uses a key derived for this app",
+  recents: "Reads your recent files",
+  notifications: "Can show reminders",
+};
+
+function accessCopy(capability: string): string {
+  return ACCESS_COPY[capability] ?? capability.replace(/[._]/gu, " ");
+}
+
+/** The publisher's name from a host string that may also carry its key fingerprint. */
+function publisherName(publisher: string | undefined): string | null {
+  if (publisher === undefined) return null;
+  const [name = ""] = publisher.split(" · ");
+  return name.length > 0 ? name : null;
+}
+
 function InstallReview({ packs }: { readonly packs: readonly FirstRunPack[] }) {
   return (
     <aside aria-label="What this installs" className="flex flex-col gap-[var(--control-gap)]">
@@ -212,49 +245,63 @@ function InstallReview({ packs }: { readonly packs: readonly FirstRunPack[] }) {
           </p>
         ) : (
           <ul className="m-0 flex list-none flex-col gap-[var(--control-gap)] p-0">
-            {packs.map((pack) => (
-              <li
-                key={pack.id}
-                className="rounded-lg border border-[var(--hairline)] bg-[var(--surface-sunk)] p-[var(--control-padding-x)]"
-              >
-                <div className="flex items-center gap-[var(--control-gap)]">
-                  <span
-                    aria-hidden="true"
-                    className="flex h-[var(--control-height-sm)] w-[var(--control-height-sm)] shrink-0 items-center justify-center rounded-md border border-[var(--hairline)] bg-[var(--surface)] text-[length:var(--text-label,12px)] text-[var(--accent)]"
-                  >
-                    {pack.name.trim().slice(0, 1).toUpperCase()}
-                  </span>
-                  <span className="min-w-0 flex-1 text-[length:var(--text-title,15px)] text-[var(--ink)]">
-                    {pack.name}
-                  </span>
-                  {pack.version === undefined ? null : (
-                    <span className="text-[length:var(--text-caption,11px)] text-[var(--ink-faint)]">
-                      v{pack.version}
+            {packs.map((pack) => {
+              const publisher = publisherName(pack.publisher);
+              const access = [...new Set((pack.capabilities ?? []).map(accessCopy))];
+              return (
+                <li
+                  key={pack.id}
+                  className="rounded-lg border border-[var(--hairline)] bg-[var(--surface-sunk)] p-[var(--control-padding-x)]"
+                >
+                  <div className="flex items-start gap-[var(--control-gap)]">
+                    <span
+                      aria-hidden="true"
+                      className="flex h-[var(--control-height-sm)] w-[var(--control-height-sm)] shrink-0 items-center justify-center rounded-md border border-[var(--hairline)] bg-[var(--surface)] text-[length:var(--text-label,12px)] text-[var(--accent)]"
+                    >
+                      {pack.name.trim().slice(0, 1).toUpperCase()}
                     </span>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-baseline gap-2">
+                        <span className="min-w-0 flex-1 text-[length:var(--text-title,15px)] text-[var(--ink)]">
+                          {pack.name}
+                        </span>
+                        {pack.version === undefined ? null : (
+                          <span className="shrink-0 text-[length:var(--text-caption,11px)] text-[var(--ink-faint)]">
+                            v{pack.version}
+                          </span>
+                        )}
+                      </div>
+                      {pack.description === undefined ? null : (
+                        <p className="mt-1 text-[length:var(--text-label,12px)] leading-relaxed text-[var(--ink-muted)]">
+                          {pack.description}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                  <p className="mt-2 text-[length:var(--text-label,12px)] text-[var(--ink-muted)]">
+                    {publisher === null ? "Publisher not listed." : `Published by ${publisher}.`}{" "}
+                    Verified against the signed catalogue.
+                  </p>
+                  {access.length === 0 ? null : (
+                    <div className="mt-2">
+                      <p className="text-[length:var(--text-label,12px)] font-semibold text-[var(--ink-muted)]">
+                        Access
+                      </p>
+                      <ul className="m-0 mt-1 flex list-disc flex-col gap-1 pl-4">
+                        {access.map((line) => (
+                          <li
+                            key={line}
+                            className="text-[length:var(--text-label,12px)] text-[var(--ink-muted)]"
+                          >
+                            {line}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
                   )}
-                </div>
-                <p className="mt-2 text-[length:var(--text-caption,11px)] text-[var(--ink-muted)]">
-                  {pack.id}
-                  {pack.publisher === undefined ? "" : ` · ${pack.publisher}`}
-                </p>
-                <div className="mt-2 flex flex-wrap gap-[var(--control-gap-sm)]">
-                  {(pack.capabilities ?? []).length === 0 ? (
-                    <span className="rounded-full border border-[var(--hairline)] px-[var(--control-padding-x-sm)] py-0.5 text-[length:var(--text-caption,11px)] text-[var(--ink-faint)]">
-                      no capabilities
-                    </span>
-                  ) : (
-                    (pack.capabilities ?? []).map((capability) => (
-                      <span
-                        key={capability}
-                        className="rounded-full border border-[var(--hairline)] px-[var(--control-padding-x-sm)] py-0.5 text-[length:var(--text-caption,11px)] text-[var(--ink-muted)]"
-                      >
-                        {capability}
-                      </span>
-                    ))
-                  )}
-                </div>
-              </li>
-            ))}
+                </li>
+              );
+            })}
           </ul>
         )}
       </div>
@@ -273,7 +320,6 @@ function InstallList({
     <ul className="m-0 flex list-none flex-col gap-2 p-0">
       {rows.map((row) => {
         const pack = packs.find((candidate) => candidate.id === row.id);
-        const percent = row.state === "installed" ? 100 : row.state === "installing" ? 62 : 0;
         return (
           <li
             key={row.id}
@@ -292,21 +338,6 @@ function InstallList({
               <span className="mt-0.5 block text-[length:var(--text-caption,11px)] text-[var(--ink-muted)]">
                 {row.detail}
               </span>
-              {row.state === "installing" ? (
-                <span
-                  role="progressbar"
-                  aria-label={`Installing ${pack?.name ?? row.id}`}
-                  aria-valuemin={0}
-                  aria-valuemax={100}
-                  aria-valuenow={percent}
-                  className="mt-2 block h-1.5 overflow-hidden rounded-full bg-[var(--surface-sunk)]"
-                >
-                  <span
-                    className="block h-full rounded-full bg-[var(--accent)]"
-                    style={{ width: `${percent}%` }}
-                  />
-                </span>
-              ) : null}
             </span>
             <span
               className={cx(
@@ -329,6 +360,9 @@ export function FirstRun({
   onThemeChange,
   onInstall,
   onComplete,
+  catalogueState = "ready",
+  catalogueError,
+  onRefreshCatalogue,
   initialStep = "apps",
   initialSelected,
   initialRows,
@@ -339,17 +373,25 @@ export function FirstRun({
   );
   /**
    * The host can mount the wizard before its catalogue scan answers, so the pack list may
-   * arrive on a later paint. Until the person touches the selection, every pack that appears
-   * is chosen; a card they clicked stays their answer.
+   * arrive on a later paint. Until the person touches the selection, every available pack that
+   * appears is chosen; an installed, update or unavailable row is not a choice for a new
+   * profile. A card they clicked stays their answer.
    */
   const [followPacks, setFollowPacks] = useState(initialSelected === undefined);
   const [rows, setRows] = useState<readonly FirstRunRow[]>(initialRows ?? []);
   const [busy, setBusy] = useState(false);
   const [completeError, setCompleteError] = useState<string | null>(null);
+  const catalogueKnown = catalogueState === "ready";
 
   useEffect(() => {
     if (!followPacks) return;
-    setSelected(new Set(packs.filter((pack) => pack.status !== "installed").map((pack) => pack.id)));
+    setSelected(
+      new Set(
+        packs
+          .filter((pack) => (pack.status ?? "available") === "available")
+          .map((pack) => pack.id),
+      ),
+    );
   }, [followPacks, packs]);
 
   const chosen = packs.filter((pack) => selected.has(pack.id));
@@ -403,6 +445,12 @@ export function FirstRun({
   }
 
   async function finish() {
+    if (!catalogueKnown) {
+      setCompleteError(
+        catalogueError ?? "The app catalogue has not loaded yet. Refresh and try again.",
+      );
+      return;
+    }
     setBusy(true);
     setCompleteError(null);
     try {
@@ -417,6 +465,12 @@ export function FirstRun({
   }
 
   function startInstall() {
+    if (!catalogueKnown) {
+      setCompleteError(
+        catalogueError ?? "The app catalogue has not loaded yet. Refresh and try again.",
+      );
+      return;
+    }
     if (chosen.length === 0) {
       void finish();
       return;
@@ -427,11 +481,32 @@ export function FirstRun({
     void install(ids);
   }
 
+  const failedRows = rows.filter((row) => row.state === "failed");
+  const failedNames = failedRows.map(
+    (row) => packs.find((candidate) => candidate.id === row.id)?.name ?? row.id,
+  );
+  const installing = rows.some((row) => row.state === "installing" || row.state === "queued");
   const finished = rows.length > 0 && rows.every((row) => row.state === "installed");
 
+  const installTitle =
+    failedNames.length === 0
+      ? finished
+        ? "You’re set."
+        : "Installing your apps."
+      : failedNames.length === 1
+        ? `${failedNames[0]} didn’t install.`
+        : `${failedNames.length} apps didn’t install.`;
+
+  const installCopy =
+    failedNames.length > 0
+      ? "The other apps are unchanged. Retry the failed app, or continue to Home and add it later."
+      : finished
+        ? "Your apps are installed. Continue to Home to start."
+        : "Suite verifies each signed archive before it is used. A refusal names the app and leaves the rest of the setup alone.";
+
   return (
-    <div className="mx-auto flex h-[720px] w-full max-w-[1240px] flex-col overflow-hidden rounded-xl border border-[var(--hairline)] bg-[var(--canvas)] text-[var(--ink)] shadow-[var(--shadow-xl)]">
-      <div className="flex items-center justify-between border-b border-[var(--hairline)] px-6 py-4">
+    <div className="mx-auto flex h-[720px] max-h-full w-full max-w-[1240px] flex-col overflow-hidden rounded-xl border border-[var(--hairline)] bg-[var(--canvas)] text-[var(--ink)] shadow-[var(--shadow-xl)]">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--hairline)] px-4 py-3 sm:px-6 sm:py-4">
         <div className="flex items-center gap-3">
           <span
             aria-hidden="true"
@@ -444,7 +519,7 @@ export function FirstRun({
         <StepRail step={step} />
       </div>
 
-      <main className="min-h-0 flex-1 overflow-auto px-8 py-8">
+      <main className="min-h-0 flex-1 overflow-auto px-4 py-6 sm:px-8 sm:py-8">
         {step === "apps" ? (
           <div className="mx-auto max-w-[760px]">
             <h1 className="text-[length:var(--text-display,34px)]">Welcome to Suite.</h1>
@@ -452,25 +527,78 @@ export function FirstRun({
               Suite is a home for small apps that keep their files on your device. Choose the ones
               you want now; you can add or remove them later.
             </p>
-            <div className="mt-6 grid gap-2 sm:grid-cols-2">
-              {packs.map((pack) => (
-                <PackCard
-                  key={pack.id}
-                  name={pack.name}
-                  {...(pack.description === undefined ? {} : { description: pack.description })}
-                  status={pack.status ?? "available"}
-                  {...(pack.version === undefined ? {} : { version: pack.version })}
-                  selected={selected.has(pack.id)}
-                  onSelect={() => toggle(pack.id)}
-                />
-              ))}
+            <div className="mt-6">
+              {catalogueState === "loading" ? (
+                <div className="rounded-lg border border-[var(--hairline)] bg-[var(--surface)] p-6">
+                  <p
+                    role="status"
+                    className="text-[length:var(--text-body,13px)] text-[var(--ink-muted)]"
+                  >
+                    Reading the app catalogue…
+                  </p>
+                </div>
+              ) : catalogueState === "error" ? (
+                <div className="rounded-lg border border-[var(--hairline)] bg-[var(--surface)] p-6">
+                  <p
+                    role="alert"
+                    className="text-[length:var(--text-body,13px)] leading-relaxed text-[var(--ink)]"
+                  >
+                    {catalogueError ?? "The app catalogue could not be read."}
+                  </p>
+                  <p className="mt-2 text-[length:var(--text-label,12px)] text-[var(--ink-muted)]">
+                    {onRefreshCatalogue === undefined
+                      ? "Setup stays open."
+                      : "Check this phone's connection, then refresh. Setup stays open."}
+                  </p>
+                  {onRefreshCatalogue === undefined ? null : (
+                    <Button variant="secondary" className="mt-4" onClick={onRefreshCatalogue}>
+                      Refresh
+                    </Button>
+                  )}
+                </div>
+              ) : packs.length === 0 ? (
+                <div className="rounded-lg border border-dashed border-[var(--border-strong)] p-6">
+                  <p className="text-[length:var(--text-body,13px)] text-[var(--ink)]">
+                    The signed catalogue has no apps for this phone right now.
+                  </p>
+                  <p className="mt-2 text-[length:var(--text-label,12px)] text-[var(--ink-muted)]">
+                    {onRefreshCatalogue === undefined
+                      ? "You can continue and add apps later from Home."
+                      : "Refresh to check again, or continue and add apps later from Home."}
+                  </p>
+                  {onRefreshCatalogue === undefined ? null : (
+                    <Button variant="secondary" className="mt-4" onClick={onRefreshCatalogue}>
+                      Refresh
+                    </Button>
+                  )}
+                </div>
+              ) : (
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {packs.map((pack) => (
+                    <PackCard
+                      key={pack.id}
+                      name={pack.name}
+                      {...(pack.description === undefined ? {} : { description: pack.description })}
+                      status={pack.status ?? "available"}
+                      {...(pack.version === undefined ? {} : { version: pack.version })}
+                      selected={selected.has(pack.id)}
+                      onSelect={() => toggle(pack.id)}
+                    />
+                  ))}
+                </div>
+              )}
             </div>
             <div className="mt-6 flex flex-wrap items-center gap-2">
-              <Button variant="primary" onClick={() => setStep("appearance")}>
+              <Button
+                variant="primary"
+                onClick={() => setStep("appearance")}
+                disabled={!catalogueKnown}
+              >
                 Continue
               </Button>
               <Button
                 variant="ghost"
+                disabled={!catalogueKnown}
                 onClick={() => {
                   setFollowPacks(false);
                   setSelected(new Set());
@@ -479,9 +607,11 @@ export function FirstRun({
               >
                 Skip choosing for now
               </Button>
-              <span className="text-[length:var(--text-caption,11px)] text-[var(--ink-faint)]">
-                {chosen.length === 0 ? "No apps selected" : `${chosen.length} selected`}
-              </span>
+              {catalogueKnown ? (
+                <span className="text-[length:var(--text-caption,11px)] text-[var(--ink-faint)]">
+                  {chosen.length === 0 ? "No apps selected" : `${chosen.length} selected`}
+                </span>
+              ) : null}
             </div>
           </div>
         ) : null}
@@ -503,7 +633,11 @@ export function FirstRun({
                 <InstallReview packs={chosen} />
               </div>
               <div className="flex flex-wrap gap-2 md:col-start-1 md:row-start-2">
-                <Button variant="primary" onClick={startInstall} disabled={busy}>
+                <Button
+                  variant="primary"
+                  onClick={startInstall}
+                  disabled={busy || !catalogueKnown}
+                >
                   {chosen.length === 0
                     ? "Continue to Home"
                     : `Install ${chosen.length === 1 ? "1 app" : `${chosen.length} apps`}`}
@@ -518,12 +652,9 @@ export function FirstRun({
 
         {step === "install" ? (
           <div className="mx-auto max-w-[620px]">
-            <h1 className="text-[length:var(--text-display,34px)]">
-              {finished ? "You’re set." : "Installing your apps."}
-            </h1>
+            <h1 className="text-[length:var(--text-display,34px)]">{installTitle}</h1>
             <p className="mt-3 text-[length:var(--text-body,13px)] leading-relaxed text-[var(--ink-muted)]">
-              Suite verifies each signed archive before it is used. A refusal names the app and
-              leaves the rest of the setup alone.
+              {installCopy}
             </p>
             <div className="mt-6">
               <InstallList packs={packs} rows={rows} />
@@ -532,14 +663,14 @@ export function FirstRun({
               <Button
                 variant="primary"
                 onClick={() => void finish()}
-                disabled={busy || rows.some((row) => row.state === "installing" || row.state === "queued")}
+                disabled={busy || installing || !catalogueKnown}
               >
                 Continue to Home
               </Button>
               {rows.some((row) => row.state === "failed") ? (
                 <Button
                   variant="secondary"
-                  onClick={() => void install(rows.filter((row) => row.state === "failed").map((row) => row.id))}
+                  onClick={() => void install(failedRows.map((row) => row.id))}
                 >
                   Retry failed
                 </Button>
@@ -549,7 +680,10 @@ export function FirstRun({
         ) : null}
 
         {completeError === null ? null : (
-          <p role="alert" className="mx-8 mt-4 text-[length:var(--text-label,12px)] text-[var(--danger)]">
+          <p
+            role="alert"
+            className="mx-4 mt-4 text-[length:var(--text-label,12px)] text-[var(--danger)] sm:mx-8"
+          >
             {completeError}
           </p>
         )}

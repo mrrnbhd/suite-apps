@@ -16,6 +16,10 @@ import {
   type CommandRow,
   CommandSurface,
   type CommandSurfaceSource,
+  FirstRun,
+  type FirstRunCatalogueState,
+  type FirstRunInstall,
+  type FirstRunTheme,
   HostMenuBar,
   type HostMenuBarActions,
   type HostMenuBarPickerData,
@@ -47,6 +51,12 @@ import { CAPABILITY_REASONS, type ConsentRecord, openConsentRecord } from "../ho
 import { createDocumentStore } from "../host/documents.js";
 import { createFileService, mimeFor } from "../host/files.js";
 import { createNotifications } from "../host/notifications.js";
+import {
+  completeFirstRun,
+  firstRunDecision,
+  firstRunRecord,
+  markFirstRunStarted,
+} from "../host/onboarding.js";
 import { createPackFiles, packFilesScopeOf } from "../host/packFiles.js";
 import {
   createFilesystemIdentityStorage,
@@ -89,6 +99,7 @@ import {
   currentLegibility,
   DENSITIES,
   type GoThemeChoice,
+  hasStoredThemeChoice,
   paintTheme,
   readDensity,
   readThemeChoice,
@@ -107,6 +118,7 @@ import {
   screenDetail,
   shellWidgetRegistry,
   toCatalogueRows,
+  toFirstRunPacks,
   toHostTabs,
   toPackRows,
   toScreenPacks,
@@ -242,12 +254,27 @@ interface PackConsentIdentity {
 
 export function App() {
   const [tabs, setTabs] = useState<TabState>(EMPTY_TABS);
+  /**
+   * The wizard covers the chrome until the profile records its one completion.
+   *
+   * `null` is the one moment the host does not know: a keyless profile may be a
+   * fresh install, or an upgrade from before the wizard. It inspects documents,
+   * theme and installed apps before showing either surface.
+   */
+  const [firstRun, setFirstRun] = useState<boolean | null>(() => {
+    const decision = firstRunDecision(firstRunRecord(), null);
+    if (decision === "chrome") return false;
+    if (decision === "wizard") return true;
+    return null;
+  });
   const [mounted, setMounted] = useState<readonly string[]>([]);
   const [restored, setRestored] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [installed, setInstalled] = useState<readonly InstalledPack[]>([]);
   const [catalogueEntries, setCatalogueEntries] = useState<readonly CatalogueEntry[]>([]);
   const [catalogueNotice, setCatalogueNotice] = useState<string | null>(null);
+  const [catalogueLoading, setCatalogueLoading] = useState(true);
+  const [catalogueLoaded, setCatalogueLoaded] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [recent, setRecent] = useState<readonly RecentEntry[]>([]);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -333,9 +360,17 @@ export function App() {
   }, []);
 
   const refresh = useCallback(async () => {
-    await refreshRecents();
-    setInstalled(await packs.discover());
-    setLoaded(true);
+    try {
+      await refreshRecents();
+      setInstalled(await packs.discover());
+    } catch (error) {
+      console.error("Suite Go: the installed apps could not be read", error);
+      setNotice("The installed apps could not be read. Their files were left alone.");
+    } finally {
+      // The onboarding decision and the tab restore both wait for this; a failed
+      // discovery must not leave the shell on its opening state forever.
+      setLoaded(true);
+    }
   }, [refreshRecents]);
 
   const reloadPacks = useCallback(async () => {
@@ -376,6 +411,7 @@ export function App() {
   }, []);
 
   const refreshCatalogue = useCallback(async () => {
+    setCatalogueLoading(true);
     try {
       const result = await catalogue.load();
       if (!result.ok) {
@@ -384,18 +420,29 @@ export function App() {
       }
       setCatalogueEntries(result.entries);
       setCatalogueNotice(null);
+      setCatalogueLoaded(true);
     } catch (error) {
       setCatalogueNotice(error instanceof Error ? error.message : String(error));
+    } finally {
+      setCatalogueLoading(false);
     }
   }, []);
 
-  const installFromCatalogue = useCallback(
-    async (id: string, version: string) => {
+  /**
+   * Install one verified catalogue row and record its install-tier consent.
+   *
+   * The catalogue row is the review: the person has seen the publisher, version and
+   * capabilities before choosing it, so this is the same verified installer the
+   * library calls and no second per-app dialog. The library shows the sentence as a
+   * notice; the first-run wizard carries it as the row's detail.
+   */
+  const installCataloguePack = useCallback(
+    async (id: string, version: string): Promise<{ ok: boolean; message: string }> => {
       setCatalogueNotice(null);
       const result = await catalogue.install(id, version);
       if (!result.ok) {
         setCatalogueNotice(result.message);
-        return;
+        return { ok: false, message: result.message };
       }
       await reloadPacks();
       await refreshCatalogue();
@@ -412,9 +459,18 @@ export function App() {
           : result.action === "update"
             ? "updated"
             : "reinstalled";
-      setCatalogueNotice(`${manifest.name} ${manifest.version} ${verb}.`);
+      const message = `${manifest.name} ${manifest.version} ${verb}.`;
+      setCatalogueNotice(message);
+      return { ok: true, message };
     },
     [consent, refreshCatalogue, reloadPacks],
+  );
+
+  const installFromCatalogue = useCallback(
+    async (id: string, version: string) => {
+      await installCataloguePack(id, version);
+    },
+    [installCataloguePack],
   );
 
   const installFromFile = useCallback(async () => {
@@ -449,6 +505,38 @@ export function App() {
   useEffect(() => {
     void refresh();
   }, [refresh]);
+
+  // A keyless profile is either a fresh install or a phone set up before the wizard
+  // existed. Documents, a chosen theme or installed apps prove the latter; the density
+  // key does not, because the shell paints it on every launch.
+  useEffect(() => {
+    if (firstRun !== null || !loaded) return;
+    let cancelled = false;
+    void (async () => {
+      let documentCount = 0;
+      try {
+        documentCount = (await documents.list()).length;
+      } catch {
+        // An unreadable store is not evidence of a profile; the other two signals decide.
+      }
+      if (cancelled) return;
+      const decision = firstRunDecision("new", {
+        hasDocuments: documentCount > 0,
+        hasTheme: hasStoredThemeChoice(),
+        hasPacks: installed.length > 0,
+      });
+      if (decision === "chrome") {
+        completeFirstRun();
+        setFirstRun(false);
+      } else {
+        markFirstRunStarted();
+        setFirstRun(true);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [firstRun, installed, loaded]);
 
   // The library and Settings read the verified index, so it is fetched at launch.
   useEffect(() => {
@@ -576,6 +664,66 @@ export function App() {
     setCommandOpen(false);
     setSettingsOpen(false);
   }, []);
+
+  /**
+   * The first-run wizard's inputs, all from the host's own stores.
+   *
+   * The catalogue is the verified index, the theme is the host profile's choice and
+   * density, and an install is the same verified catalogue path the library uses.
+   * Nothing here reads a document or introduces a second installer.
+   */
+  const firstRunPacks = useMemo(() => toFirstRunPacks(catalogueEntries), [catalogueEntries]);
+
+  /**
+   * The catalogue is only ready after a successful verified read. A failure or a read
+   * still in flight keeps the wizard open: completion records a setup nobody reviewed.
+   */
+  const firstRunCatalogueState: FirstRunCatalogueState = catalogueLoaded
+    ? "ready"
+    : catalogueLoading
+      ? "loading"
+      : "error";
+
+  const firstRunTheme = useMemo<FirstRunTheme>(
+    () => ({ preset: themeChoice.preset, mode: themeChoice.mode, density }),
+    [themeChoice, density],
+  );
+
+  const changeFirstRunTheme = useCallback(
+    (next: FirstRunTheme) => {
+      if (next.preset !== themeChoice.preset || next.mode !== themeChoice.mode) {
+        changeTheme({ preset: next.preset, mode: next.mode });
+      }
+      if (next.density !== density && DENSITIES.includes(next.density as ThemeDensity)) {
+        changeDensity(next.density as ThemeDensity);
+      }
+    },
+    [changeTheme, changeDensity, density, themeChoice],
+  );
+
+  const installFromFirstRun = useCallback(
+    async (id: string): Promise<FirstRunInstall> => {
+      const entry = catalogueEntries.find((candidate) => candidate.id === id);
+      if (entry === undefined) {
+        return { id, ok: false, detail: "This app is not in the catalogue this phone verified." };
+      }
+      const result = await installCataloguePack(entry.id, entry.version);
+      return { id, ok: result.ok, detail: result.message };
+    },
+    [catalogueEntries, installCataloguePack],
+  );
+
+  const finishFirstRun = useCallback(() => {
+    if (!catalogueLoaded) {
+      throw new Error(
+        catalogueNotice ?? "The app catalogue has not loaded yet. Refresh and try again.",
+      );
+    }
+    completeFirstRun();
+    setFirstRun(false);
+    // The completion paint reveals Home, not the launcher that was never shown.
+    showHomeTab();
+  }, [catalogueLoaded, catalogueNotice, showHomeTab]);
 
   const flushModule = useCallback(async (moduleId: string) => {
     try {
@@ -1536,6 +1684,36 @@ export function App() {
 
   const surface = surfaceOf(tabs);
   const shownNotices: string | null = notice ?? catalogueNotice;
+
+  // The wizard covers the whole shell, the way Desk hides its chrome for it. The
+  // packs are already discovered behind it, so Home is ready when `onComplete` runs.
+  if (firstRun === null) {
+    return (
+      <div
+        role="status"
+        className="flex flex-1 items-center justify-center p-8 text-[length:var(--text-body,13px)] text-[var(--ink-muted)]"
+      >
+        Opening Suite…
+      </div>
+    );
+  }
+
+  if (firstRun) {
+    return (
+      <div className="flex min-h-0 flex-1 flex-col overflow-auto p-3 sm:p-4">
+        <FirstRun
+          packs={firstRunPacks}
+          theme={firstRunTheme}
+          onThemeChange={changeFirstRunTheme}
+          onInstall={installFromFirstRun}
+          onComplete={finishFirstRun}
+          catalogueState={firstRunCatalogueState}
+          catalogueError={catalogueNotice}
+          onRefreshCatalogue={() => void refreshCatalogue()}
+        />
+      </div>
+    );
+  }
 
   return (
     <>
