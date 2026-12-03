@@ -15,8 +15,9 @@ Versions here are Budget's own, tagged `budget-v<version>`. The rules are in
   library with an empty state and the existing New budget dialog, so the first budget is chosen
   rather than invented. The launcher waits for the launch context, so a document Desk opens still
   goes straight to the register without a library flash; Show budgets now returns to the library
-  instead of a blank frame. The first save adopts the document id the host assigns, so Go's UUID
-  store opens the budget it just made.
+  instead of a blank frame. A create launch still opens the dialog over the library, so cancelling
+  lands on the library. The first save adopts the document id the host assigns, so Go's UUID store
+  opens the budget it just made.
 
 ## [0.4.5] - 2026-12-01
 

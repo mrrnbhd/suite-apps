@@ -36,7 +36,8 @@ describe("Budget on a fresh pack host", () => {
     const { container } = render(<App />);
 
     expect(await screen.findByTestId("budget-launcher")).toBeInTheDocument();
-    expect(screen.getByTestId("budget-empty")).toBeInTheDocument();
+    // The launcher settles its list after the deferred `listBudgets` resolves.
+    expect(await screen.findByTestId("budget-empty")).toBeInTheDocument();
     expect(container.innerHTML.length).toBeGreaterThan(0);
     // An empty library is a choice, not a document invented behind the reader.
     expect(documents.files.size).toBe(0);
