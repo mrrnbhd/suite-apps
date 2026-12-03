@@ -567,6 +567,27 @@ sits.
 - Collaboration is shared context, not remote control. Follow is a local action; a collaborator
   cannot move another person's windows or launch apps.
 
+## Reset Suite
+
+- **Settings → Backup → Reset Suite is destructive data removal and is deliberately gated.** It
+  removes documents, pack files, publisher trust and consent, Screens, the theme and settings,
+  recents, reminders, installed apps and the device identity, then relaunches into first run. The
+  app code and the host binary stay. It is a testing and repair path, not a way to tidy a profile.
+- The confirmation names what is removed. A separate acknowledgement gates the destructive button;
+  opening the confirmation puts focus on the acknowledgement, never on the button.
+- The Desk adapter moves the data root to `<dataRoot>.reset-<timestamp>` and creates a fresh empty
+  root, in the same conservative order as restore. A failure before the new root exists puts the old
+  tree back; a crash between the two steps is undone from `.suite-reset-pending.json` on the next
+  start. A failed reset returns a sentence and leaves Settings usable, unless the old tree cannot be
+  put back: then the host closes so no store can recreate the root, and the next start restores it.
+- An old tree whose cleanup delete fails keeps its marker, so the next start retries instead of
+  silently leaving the previous documents and identity beside the fresh root.
+- Suite Go has no first-run wizard. Reset empties its stores, cancels OS-scheduled reminders and
+  reloads to its empty start state; "first run" there means no `suite-go:` key, no document and no
+  installed pack.
+- Reset does not change the backup format or restore semantics. Exporting a backup first is the
+  same action the Backup section already offers.
+
 ## What this spike deliberately leaves out
 
 - app-widget capture delivery (app widgets render; captures are not sent);

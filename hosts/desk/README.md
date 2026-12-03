@@ -463,6 +463,22 @@ conflict in sync. The adapter is `src/backup.ts`; the codec and the inclusion ru
 `@suite/host-policy/backup`. The Settings controls are the shared `PackSettings` surface, in both the
 inline page and the overlay above a pack.
 
+### Reset Suite
+
+**Settings → Backup → Reset Suite** returns the installation to its first-run state. It closes pack
+views and stops the relay first, then moves `<dataRoot>` to `<dataRoot>.reset-<timestamp>` and creates
+a fresh empty root, so the previous tree is still on disk until the new one exists. The fresh root
+removes documents, pack files, publisher trust and consent, Screens, theme and settings, recents,
+reminders, installed apps and the device key; the app code stays. The host then relaunches into the
+first-run wizard.
+
+The confirmation names the data it removes and a separate acknowledgement gates the destructive
+button. A failure returns a sentence and leaves Settings usable; the adapter (`src/reset.ts`) follows
+the restore's conservative order, and `.suite-reset-pending.json` undoes a crash between the two
+steps on the next start. If the old tree cannot be put back, the host closes rather than let a store
+flush recreate the root, and the next start restores the old tree. Export a backup first from the
+same section when the data matters.
+
 ## Command Surface
 
 One host-owned input opens over any surface with `Ctrl/Cmd+K` or the **Commands** button. It draws in

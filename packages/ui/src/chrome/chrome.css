@@ -1081,6 +1081,12 @@
     line-height: var(--leading-label, 16px);
   }
 
+  .settings-danger {
+    margin-top: 18px;
+    padding-top: 12px;
+    border-top: 1px solid var(--hairline);
+  }
+
   .settings-check input {
     margin: 0;
     accent-color: var(--accent);

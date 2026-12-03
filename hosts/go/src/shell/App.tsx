@@ -56,6 +56,7 @@ import {
 } from "../host/packIdentity.js";
 import { createPackStore, type InstalledPack, PACK_PUBLIC_KEY } from "../host/packs.js";
 import { createRecents, type RecentEntry } from "../host/recents.js";
+import { createGoResetSuite } from "../host/reset.js";
 import {
   GO_APPS_WIDGET,
   GO_HOST_APP_NAME,
@@ -136,6 +137,9 @@ const tabStore = createTabStore(shellStorage);
 const screenStorage = createKeyValueStore("screens");
 const identityStorage = createFilesystemIdentityStorage();
 const backupStore = createGoBackupStore({ identity: identityStorage });
+const resetAdapter = createGoResetSuite({
+  cancelReminders: () => notifications.cancelAll(),
+});
 
 /**
  * Dev handles, for `pnpm android:eval`.
@@ -250,6 +254,8 @@ export function App() {
   const [settingsSection, setSettingsSection] = useState<PackSettingsSection>("appearance");
   const [backupBusy, setBackupBusy] = useState(false);
   const [backupNotice, setBackupNotice] = useState<string | null>(null);
+  const [resetBusy, setResetBusy] = useState(false);
+  const [resetNotice, setResetNotice] = useState<string | null>(null);
   const [backupSelection, setBackupSelection] = useState<{
     readonly name: string;
     readonly summary: BackupSummaryView | null;
@@ -1485,8 +1491,30 @@ export function App() {
         setBackupSelection(null);
         setBackupNotice(null);
       },
+      resetBusy,
+      resetNotice,
+      onReset: () => {
+        setResetBusy(true);
+        setResetNotice(null);
+        void (async () => {
+          // Release every mounted pack first: its cleanup flushes the document and
+          // removes the frame, so no live writer recreates what the wipe clears.
+          for (const moduleId of [...cleanups.current.keys()]) {
+            await releaseModule(moduleId);
+          }
+          await resetAdapter.run();
+          // Stay busy until the reload: a theme or tab write in this window would
+          // put state back into the stores the reset just cleared.
+          window.setTimeout(() => window.location.reload(), 900);
+        })().catch((error: unknown) => {
+          setResetBusy(false);
+          const sentence = failure(error, "The Suite data could not be cleared.");
+          setResetNotice(sentence);
+          setNotice(sentence);
+        });
+      },
     };
-  }, [backupBusy, backupNotice, backupSelection, installed]);
+  }, [backupBusy, backupNotice, backupSelection, installed, releaseModule, resetBusy, resetNotice]);
 
   const onSetTheme = useCallback(
     (choice: ThemeChoice) => {

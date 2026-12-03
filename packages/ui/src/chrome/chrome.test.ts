@@ -98,6 +98,7 @@ const VOCABULARY = [
   "section-head",
   "settings-box",
   "settings-choices",
+  "settings-danger",
   "settings-head",
   "settings-nav",
   "settings-note",

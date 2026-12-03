@@ -68,6 +68,29 @@ both the data root and the replaced tree are missing, Suite restores the pre-res
 automatically; if that also fails, it shows the bundle and key paths and stops instead of opening an
 empty installation. Keep those files: they are the copy to restore.
 
+## Reset an installation
+
+**Settings → Backup → Reset Suite** returns a host to its first-run state. It is for testing the
+start wizard and for repairing a profile, not for tidying up: it removes this device's documents,
+app files, consent and publisher trust, Screens, theme and settings, recents, reminders, installed
+apps and the device identity. The app code stays installed. Nothing is uploaded, and there is no
+recovery unless you exported a backup first.
+
+Export a backup from the same section before resetting if the data matters. Then open **Reset
+Suite**, read the list, tick the acknowledgement and choose **Reset Suite**. The destructive button
+stays disabled until the acknowledgement is ticked, and **Cancel** returns to Settings without
+changing anything. If the wipe fails, Suite shows the sentence in place and Settings stays usable;
+in the rare case the previous data cannot be put back, Suite closes and restores it on the next
+start.
+
+On Suite Desk the data root is moved aside to `<dataRoot>.reset-<timestamp>` and a fresh empty root
+is created before the old tree is removed, so a failed reset leaves the previous data reachable. A
+crash between the two steps is undone on the next start. Suite Desk then relaunches into the wizard.
+
+Suite Go clears its `suite-go:` state, documents, pack files, installed apps, OS-scheduled reminders
+and device key, then reloads. It has no first-run wizard today, so the reload lands on its empty
+start state: no installed apps, no documents and no theme choice.
+
 ## Per-app copies
 
 These still work and need no passphrase.

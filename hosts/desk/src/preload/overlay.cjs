@@ -19,6 +19,7 @@ contextBridge.exposeInMainWorld("suiteOverlay", {
   backupInspect: (token, passphrase) =>
     ipcRenderer.invoke("suite:overlay:backup-inspect", token, passphrase),
   backupRestore: (request) => ipcRenderer.invoke("suite:overlay:backup-restore", request),
+  reset: () => ipcRenderer.invoke("suite:overlay:reset"),
   onShow: (listener) => {
     ipcRenderer.on("suite:overlay:show", (_event, descriptor) => listener(descriptor));
   },

@@ -252,6 +252,8 @@ function SettingsSurface({
   const [query, setQuery] = useState("");
   const [backupBusy, setBackupBusy] = useState(false);
   const [backupNotice, setBackupNotice] = useState<string | null>(null);
+  const [resetBusy, setResetBusy] = useState(false);
+  const [resetNotice, setResetNotice] = useState<string | null>(null);
   const [backupSelection, setBackupSelection] = useState<{
     readonly token: string;
     readonly name: string;
@@ -390,6 +392,23 @@ function SettingsSurface({
     onCancelRestore: () => {
       setBackupSelection(null);
       setBackupNotice(null);
+    },
+    resetBusy,
+    resetNotice,
+    onReset: () => {
+      setResetBusy(true);
+      setResetNotice(null);
+      void api
+        .reset()
+        .then((result) => {
+          if (result.ok) return;
+          setResetBusy(false);
+          setResetNotice(result.message);
+        })
+        .catch((error: unknown) => {
+          setResetBusy(false);
+          setResetNotice(failure(error, "The Suite data could not be cleared."));
+        });
     },
   };
 

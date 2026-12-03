@@ -59,6 +59,14 @@ device identity is a separate choice: turning it on replaces this device's key, 
 restoring a bundle with no identity) keeps the current key. Two live devices with one identity can
 conflict in sync. The shell reloads after a successful restore.
 
+**Settings → Backup → Reset Suite** clears the same stores and reloads. It releases every mounted
+pack first, then cancels the OS-scheduled reminders and removes the `suite-go:` key-value entries
+(tabs, theme, density, recents, Screens and consent), the IndexedDB documents, `pack-files/`, the
+installed pack directories under `packs/` and `identity/device.json`. The app code stays. Suite Go
+has no first-run wizard, so the reload lands on its empty start state; "first run" there means no
+`suite-go:` key, no document and no installed pack. The adapter is `src/host/reset.ts`, and a failure
+returns a sentence while Settings stays usable.
+
 ## Run it
 
 ```sh
