@@ -29,12 +29,13 @@
  *   node scripts/gate.mjs --dry
  *   node scripts/gate.mjs --json
  */
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { basename, delimiter, dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { pruneGateExports } from "./lib/gateExports.mjs";
 import { discoverScriptTests } from "./lib/gateTests.mjs";
+import { discoverLibrarySuites } from "./lib/librarySuites.mjs";
 import { PIPELINE } from "./lib/pipeline.mjs";
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
@@ -177,6 +178,41 @@ if (!json) {
   );
 }
 
+// The tracked `dist` check runs before the libraries build on purpose. Five
+// packages commit their build output, and a source change can update the
+// tracked index while the module it imports stays ignored. The build below
+// recreates that module, which would hide the broken commit; reading the
+// tracked modules first keeps the failure visible in both a warm checkout and a
+// fresh export.
+const dist =
+  dry
+    ? { ok: true, detail: "dry run" }
+    : (() => {
+        if (!json) process.stdout.write("\n▶ tracked dist\n");
+        const result = run(
+          "node",
+          [
+            "scripts/dist-tracked.mjs",
+            "--root",
+            workdir,
+            "--repo",
+            ROOT,
+            ...(fresh ? ["--rev", "HEAD"] : []),
+          ],
+          workdir,
+        );
+        return {
+          ok: result.status === 0,
+          detail: result.status === 0 ? "complete" : `exit ${result.status}`,
+        };
+      })();
+
+if (!json) process.stdout.write(`${dist.ok ? "ok  " : "FAIL"}  tracked dist  ${dist.detail}\n`);
+
+if (!dist.ok) {
+  results.push({ repo: "tracked dist", package: "packages/*/dist", ok: false, detail: dist.detail });
+}
+
 // The library packages publish `dist/`, and their consumers resolve through
 // that output rather than through source. Turbo used to express this as
 // `typecheck: dependsOn ["^build"]`; one build up front is the monorepo
@@ -213,19 +249,67 @@ if (!build.ok) {
 }
 
 // The shared libraries are built above, but no app row owns their suites: a
-// library test runs only where a row happens to name it. The prelude runs
-// `@suite/host-policy` beside the build, so a trunk push proves the consent
-// policy Desk and Go share against its own store, not just through a host that
-// imports the suite.
+// library test runs only where a row happens to name it. The prelude runs every
+// `packages/*` project with a `test` script except a package that is its own
+// row (today `@suite/ui`), so a trunk push proves the shared code against its
+// own store instead of relying on whichever host imports it. Two suites run at
+// once: the same width as the libraries build, and enough to name the package
+// that failed without turning the prelude into a serial fan-out.
+const LIBRARY_CONCURRENCY = 2;
+
+function runAsync(command, args, cwd) {
+  return new Promise((resolvePromise) => {
+    const child = spawn(command, args, {
+      cwd,
+      stdio: dry ? "ignore" : "inherit",
+      env: process.env,
+    });
+    child.once("error", () => resolvePromise({ status: 1 }));
+    child.once("close", (status) => resolvePromise({ status: status ?? 1 }));
+  });
+}
+
+async function runLibrarySuites(suites) {
+  const failed = [];
+  let next = 0;
+  async function worker() {
+    while (next < suites.length) {
+      const suite = suites[next];
+      next += 1;
+      const result = await runAsync("pnpm", ["--filter", suite.package, "test"], workdir);
+      if (result.status !== 0) failed.push(suite.package);
+    }
+  }
+  await Promise.all(
+    Array.from({ length: Math.min(LIBRARY_CONCURRENCY, suites.length) }, () => worker()),
+  );
+  return failed;
+}
+
+const rowDirs = PIPELINE.map((entry) => entry.dir);
+const librarySuites =
+  dry || !build.ok
+    ? []
+    : discoverLibrarySuites(workdir, { skipDirs: rowDirs });
 const libraryTests =
   dry || !build.ok
-    ? { ok: build.ok, detail: build.ok ? "dry run" : "not run: libraries failed" }
-    : (() => {
+    ? {
+        ok: build.ok,
+        detail: build.ok ? "dry run" : "not run: libraries failed",
+        suites: [],
+      }
+    : await (async () => {
         if (!json) process.stdout.write("\n▶ library tests\n");
-        const result = run("pnpm", ["--filter", "@suite/host-policy", "test"], workdir);
+        const failed = await runLibrarySuites(librarySuites);
+        const named = librarySuites.map((suite) => suite.package);
         return {
-          ok: result.status === 0,
-          detail: result.status === 0 ? "host-policy" : `exit ${result.status}`,
+          ok: failed.length === 0,
+          detail:
+            failed.length === 0
+              ? named.join(", ")
+              : failed.map((name) => `${name} failed`).join("; "),
+          suites: named,
+          failed,
         };
       })();
 
@@ -238,7 +322,10 @@ if (!json) {
 if (!libraryTests.ok) {
   results.push({
     repo: "library tests",
-    package: "@suite/host-policy",
+    package:
+      libraryTests.failed !== undefined && libraryTests.failed.length > 0
+        ? libraryTests.failed.join(", ")
+        : "library suites",
     ok: false,
     detail: libraryTests.detail,
   });
@@ -352,6 +439,7 @@ const status = {
   fresh,
   commit: gitSha(),
   at: new Date().toISOString(),
+  dist,
   build,
   libraryTests,
   scripts,
