@@ -154,6 +154,16 @@ describe("the generated Canvas entry", () => {
     );
   });
 
+  it("refuses a built page whose ancestors are 'none', because Go mounts a same-origin frame", () => {
+    assert.throws(
+      () =>
+        checkEntry(
+          '<meta http-equiv="Content-Security-Policy" content="default-src \'self\'; connect-src \'self\'; frame-ancestors \'none\';"><script type="module" src="./app.js"></script>',
+        ),
+      /frame-ancestors is 'none'/u,
+    );
+  });
+
   it("records the requested version without mutating the source", () => {
     const source = { id: "canvas", version: "0.1.12" };
     assert.equal(manifestFor(source, "9.9.9").version, "9.9.9");

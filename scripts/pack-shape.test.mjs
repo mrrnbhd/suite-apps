@@ -49,6 +49,11 @@ function workspace({ pack = true, manifest = {}, packageJson = {} } = {}) {
   write(join(packDir, "vite.config.ts"), "export default {};\n");
   write(join(packDir, "src", "prelude.ts"), "export {};\n");
   write(join(packDir, "src", "prelude.test.ts"), "// test\n");
+  write(
+    join(packDir, "index.html"),
+    '<!doctype html><meta http-equiv="Content-Security-Policy" ' +
+      'content="default-src \'self\'; connect-src \'self\'; frame-ancestors \'self\'" />',
+  );
   return { root, packDir };
 }
 
@@ -203,6 +208,51 @@ describe("the pack shape check", () => {
     const result = check(root);
     assert.deepEqual(result.problems, []);
     assert.equal(result.ok, true);
+  });
+
+  it("refuses a mobile pack whose entry forbids every ancestor, naming the pack and directive", () => {
+    const { root, packDir } = workspace({ manifest: { platforms: ["mobile"] } });
+    write(
+      join(packDir, "index.html"),
+      '<meta http-equiv="Content-Security-Policy" ' +
+        'content="default-src \'self\'; connect-src \'self\'; frame-ancestors \'none\'" />',
+    );
+
+    const result = check(root);
+    assert.equal(result.ok, false);
+    assert.ok(
+      result.problems.some(
+        (problem) =>
+          problem.includes("budget declares mobile") &&
+          problem.includes("frame-ancestors") &&
+          problem.includes("'none'"),
+      ),
+      result.problems.join("\n"),
+    );
+  });
+
+  it("accepts a mobile pack that allows its own origin or omits the directive", () => {
+    const self = workspace({ manifest: { platforms: ["mobile"] } });
+    assert.deepEqual(check(self.root).problems, []);
+
+    const absent = workspace({ manifest: { platforms: ["mobile"] } });
+    write(
+      join(absent.packDir, "index.html"),
+      '<meta http-equiv="Content-Security-Policy" ' +
+        'content="default-src \'self\'; connect-src \'self\'" />',
+    );
+    assert.deepEqual(check(absent.root).problems, []);
+  });
+
+  it("leaves a desktop pack's ancestors alone, because no iframe mounts it", () => {
+    const { root, packDir } = workspace({ manifest: { platforms: ["desktop"] } });
+    write(
+      join(packDir, "index.html"),
+      '<meta http-equiv="Content-Security-Policy" ' +
+        'content="default-src \'self\'; connect-src \'self\'; frame-ancestors \'none\'" />',
+    );
+
+    assert.deepEqual(check(root).problems, []);
   });
 
   it("reports an undeclared pack instead of enforcing it", () => {

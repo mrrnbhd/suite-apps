@@ -8,6 +8,17 @@ a release is tagged `canvas-v<version>`. See
 
 No changes yet.
 
+## [0.2.1] - 2026-12-03
+
+### Fixed
+
+- **Canvas no longer refuses Suite Go's frame.** The entry's Content-Security-Policy named
+  `frame-ancestors 'none'`, which refuses every ancestor. Go mounts a pack in a same-origin
+  iframe, so the directive now allows `'self'`, the one ancestor the pack is meant to have. Desk
+  mounts Canvas in a `WebContentsView`, which the directive does not govern, so the desktop
+  behavior is unchanged. The pack shape check now refuses a `mobile` pack that ships
+  `frame-ancestors 'none'`.
+
 ## [0.2.0] - 2026-12-01
 
 ### Added
