@@ -1,0 +1,20 @@
+/*
+ * Canvas's legacy stylesheet still names `.command-bar` and `.command-bar__key`.
+ *
+ * In a pack's own document those names never meet the shared host bar; in this
+ * workbench the pack stylesheet and the host frame share one document. Canvas's
+ * `.command-bar` repaints the bar with `--segmented-bg` and its `.command-bar__key`
+ * sets `opacity: 0.85`, which fades the shortcut hint below the 4.5:1 floor axe
+ * measures. Re-assert the host bar's own roles here, scoped and with more
+ * specificity than the pack's single-class rules. This is a workbench collision,
+ * not a packed behaviour: the Desk and Go hosts isolate pack CSS in another
+ * document.
+ */
+.app-bar .command-bar {
+  background: var(--surface-sunk);
+  color: var(--ink-muted);
+}
+
+.app-bar .command-bar__key {
+  opacity: 1;
+}

@@ -2455,6 +2455,90 @@
       ]
     },
     {
+      "id": "packs-budget-host-parity--desk-desktop",
+      "title": "Packs/Budget/Host parity",
+      "root": "Packs",
+      "name": "Desk Desktop",
+      "importPath": ".storybook/workbench/packs/BudgetParity.stories.tsx",
+      "module": "packages/ui/.storybook/workbench/packs/BudgetParity.stories.tsx",
+      "tags": [
+        "pack:budget",
+        "layer:surface",
+        "status:experimental",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "packs-budget-host-parity--desk-phone",
+      "title": "Packs/Budget/Host parity",
+      "root": "Packs",
+      "name": "Desk Phone",
+      "importPath": ".storybook/workbench/packs/BudgetParity.stories.tsx",
+      "module": "packages/ui/.storybook/workbench/packs/BudgetParity.stories.tsx",
+      "tags": [
+        "pack:budget",
+        "layer:surface",
+        "status:experimental",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "packs-budget-host-parity--desk-tablet",
+      "title": "Packs/Budget/Host parity",
+      "root": "Packs",
+      "name": "Desk Tablet",
+      "importPath": ".storybook/workbench/packs/BudgetParity.stories.tsx",
+      "module": "packages/ui/.storybook/workbench/packs/BudgetParity.stories.tsx",
+      "tags": [
+        "pack:budget",
+        "layer:surface",
+        "status:experimental",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "packs-budget-host-parity--go-desktop",
+      "title": "Packs/Budget/Host parity",
+      "root": "Packs",
+      "name": "Go Desktop",
+      "importPath": ".storybook/workbench/packs/BudgetParity.stories.tsx",
+      "module": "packages/ui/.storybook/workbench/packs/BudgetParity.stories.tsx",
+      "tags": [
+        "pack:budget",
+        "layer:surface",
+        "status:experimental",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "packs-budget-host-parity--go-phone",
+      "title": "Packs/Budget/Host parity",
+      "root": "Packs",
+      "name": "Go Phone",
+      "importPath": ".storybook/workbench/packs/BudgetParity.stories.tsx",
+      "module": "packages/ui/.storybook/workbench/packs/BudgetParity.stories.tsx",
+      "tags": [
+        "pack:budget",
+        "layer:surface",
+        "status:experimental",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "packs-budget-host-parity--go-tablet",
+      "title": "Packs/Budget/Host parity",
+      "root": "Packs",
+      "name": "Go Tablet",
+      "importPath": ".storybook/workbench/packs/BudgetParity.stories.tsx",
+      "module": "packages/ui/.storybook/workbench/packs/BudgetParity.stories.tsx",
+      "tags": [
+        "pack:budget",
+        "layer:surface",
+        "status:experimental",
+        "play-fn"
+      ]
+    },
+    {
       "id": "packs-budget-month-header--catppuccin-dark",
       "title": "Packs/Budget/Month header",
       "root": "Packs",
@@ -2767,6 +2851,90 @@
       ]
     },
     {
+      "id": "packs-canvas-host-parity--desk-desktop",
+      "title": "Packs/Canvas/Host parity",
+      "root": "Packs",
+      "name": "Desk Desktop",
+      "importPath": ".storybook/workbench/packs/CanvasParity.stories.tsx",
+      "module": "packages/ui/.storybook/workbench/packs/CanvasParity.stories.tsx",
+      "tags": [
+        "pack:canvas",
+        "layer:surface",
+        "status:experimental",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "packs-canvas-host-parity--desk-phone",
+      "title": "Packs/Canvas/Host parity",
+      "root": "Packs",
+      "name": "Desk Phone",
+      "importPath": ".storybook/workbench/packs/CanvasParity.stories.tsx",
+      "module": "packages/ui/.storybook/workbench/packs/CanvasParity.stories.tsx",
+      "tags": [
+        "pack:canvas",
+        "layer:surface",
+        "status:experimental",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "packs-canvas-host-parity--desk-tablet",
+      "title": "Packs/Canvas/Host parity",
+      "root": "Packs",
+      "name": "Desk Tablet",
+      "importPath": ".storybook/workbench/packs/CanvasParity.stories.tsx",
+      "module": "packages/ui/.storybook/workbench/packs/CanvasParity.stories.tsx",
+      "tags": [
+        "pack:canvas",
+        "layer:surface",
+        "status:experimental",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "packs-canvas-host-parity--go-desktop",
+      "title": "Packs/Canvas/Host parity",
+      "root": "Packs",
+      "name": "Go Desktop",
+      "importPath": ".storybook/workbench/packs/CanvasParity.stories.tsx",
+      "module": "packages/ui/.storybook/workbench/packs/CanvasParity.stories.tsx",
+      "tags": [
+        "pack:canvas",
+        "layer:surface",
+        "status:experimental",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "packs-canvas-host-parity--go-phone",
+      "title": "Packs/Canvas/Host parity",
+      "root": "Packs",
+      "name": "Go Phone",
+      "importPath": ".storybook/workbench/packs/CanvasParity.stories.tsx",
+      "module": "packages/ui/.storybook/workbench/packs/CanvasParity.stories.tsx",
+      "tags": [
+        "pack:canvas",
+        "layer:surface",
+        "status:experimental",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "packs-canvas-host-parity--go-tablet",
+      "title": "Packs/Canvas/Host parity",
+      "root": "Packs",
+      "name": "Go Tablet",
+      "importPath": ".storybook/workbench/packs/CanvasParity.stories.tsx",
+      "module": "packages/ui/.storybook/workbench/packs/CanvasParity.stories.tsx",
+      "tags": [
+        "pack:canvas",
+        "layer:surface",
+        "status:experimental",
+        "play-fn"
+      ]
+    },
+    {
       "id": "packs-help-handbook-note--catppuccin-dark",
       "title": "Packs/Help/Handbook note",
       "root": "Packs",
@@ -3076,6 +3244,90 @@
         "pack:planner",
         "layer:surface",
         "status:experimental"
+      ]
+    },
+    {
+      "id": "packs-planner-host-parity--desk-desktop",
+      "title": "Packs/Planner/Host parity",
+      "root": "Packs",
+      "name": "Desk Desktop",
+      "importPath": ".storybook/workbench/packs/PlannerParity.stories.tsx",
+      "module": "packages/ui/.storybook/workbench/packs/PlannerParity.stories.tsx",
+      "tags": [
+        "pack:planner",
+        "layer:surface",
+        "status:experimental",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "packs-planner-host-parity--desk-phone",
+      "title": "Packs/Planner/Host parity",
+      "root": "Packs",
+      "name": "Desk Phone",
+      "importPath": ".storybook/workbench/packs/PlannerParity.stories.tsx",
+      "module": "packages/ui/.storybook/workbench/packs/PlannerParity.stories.tsx",
+      "tags": [
+        "pack:planner",
+        "layer:surface",
+        "status:experimental",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "packs-planner-host-parity--desk-tablet",
+      "title": "Packs/Planner/Host parity",
+      "root": "Packs",
+      "name": "Desk Tablet",
+      "importPath": ".storybook/workbench/packs/PlannerParity.stories.tsx",
+      "module": "packages/ui/.storybook/workbench/packs/PlannerParity.stories.tsx",
+      "tags": [
+        "pack:planner",
+        "layer:surface",
+        "status:experimental",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "packs-planner-host-parity--go-desktop",
+      "title": "Packs/Planner/Host parity",
+      "root": "Packs",
+      "name": "Go Desktop",
+      "importPath": ".storybook/workbench/packs/PlannerParity.stories.tsx",
+      "module": "packages/ui/.storybook/workbench/packs/PlannerParity.stories.tsx",
+      "tags": [
+        "pack:planner",
+        "layer:surface",
+        "status:experimental",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "packs-planner-host-parity--go-phone",
+      "title": "Packs/Planner/Host parity",
+      "root": "Packs",
+      "name": "Go Phone",
+      "importPath": ".storybook/workbench/packs/PlannerParity.stories.tsx",
+      "module": "packages/ui/.storybook/workbench/packs/PlannerParity.stories.tsx",
+      "tags": [
+        "pack:planner",
+        "layer:surface",
+        "status:experimental",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "packs-planner-host-parity--go-tablet",
+      "title": "Packs/Planner/Host parity",
+      "root": "Packs",
+      "name": "Go Tablet",
+      "importPath": ".storybook/workbench/packs/PlannerParity.stories.tsx",
+      "module": "packages/ui/.storybook/workbench/packs/PlannerParity.stories.tsx",
+      "tags": [
+        "pack:planner",
+        "layer:surface",
+        "status:experimental",
+        "play-fn"
       ]
     },
     {

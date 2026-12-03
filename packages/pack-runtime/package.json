@@ -37,10 +37,10 @@
       "default": "./dist/menuBar.js"
     },
     "./testing": {
-      "types": "./dist/testing/fakeHost.d.ts",
-      "development": "./src/testing/fakeHost.ts",
-      "import": "./dist/testing/fakeHost.js",
-      "default": "./dist/testing/fakeHost.js"
+      "types": "./dist/testing/index.d.ts",
+      "development": "./src/testing/index.ts",
+      "import": "./dist/testing/index.js",
+      "default": "./dist/testing/index.js"
     }
   },
   "files": [
