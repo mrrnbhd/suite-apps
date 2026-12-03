@@ -1,7 +1,7 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { SuiteMark } from "./SuiteMark.js";
-import { SUITE_MARK_PATH } from "./suiteMark.js";
+import { SUITE_MARK_PATH } from "./suiteMarkData.js";
 
 afterEach(cleanup);
 
