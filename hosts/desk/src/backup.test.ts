@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createBackup, openBackup } from "@suite/host-policy/backup";
@@ -420,6 +420,7 @@ describe("desk backup adapter", () => {
       dataRoot: target,
       replacedFrom: replaced,
       staging: join(parent, ".suite-restore-orphan"),
+      phase: "old-moved",
       preRestoreBackup: null,
       preRestoreKey: null,
       startedAt: 1_700_000_000_000,
@@ -429,6 +430,67 @@ describe("desk backup adapter", () => {
     expect(await readFile(join(target, "documents/old"), "utf8")).toBe("old data");
     await expect(stat(join(parent, ".suite-restore-pending.json"))).rejects.toThrow();
     await expect(stat(replaced)).rejects.toThrow();
+  });
+
+  it("puts the old root back over a recreated root after a failed rollback", async () => {
+    const source = await temporaryRoot();
+    await populate(source);
+    const bundle = await exportBackup({
+      dataRoot: source,
+      passphrase: PASSPHRASE,
+      installedPacks: PACKS,
+    });
+    const parent = await temporaryRoot();
+    const target = join(parent, "desk");
+    await write(target, "documents/old", "old data");
+    const replaced = `${target}.replaced-1700000000000`;
+
+    await expect(
+      restoreBackup({
+        dataRoot: target,
+        bytes: bundle,
+        passphrase: PASSPHRASE,
+        includeIdentity: true,
+        confirmReplace: true,
+        now: () => 1_700_000_000_000,
+        swapRename: async (from, to) => {
+          if (to === target && from.startsWith(`${target}.replaced-`)) {
+            throw new Error("rollback failed");
+          }
+          if (to === target && from.includes(".suite-restore-")) {
+            throw new Error("new rename failed");
+          }
+          await rename(from, to);
+        },
+      }),
+    ).rejects.toMatchObject({ code: "swap-failed" });
+
+    // A host store recreating the root is exactly the window the phase protects.
+    await write(target, "documents/recreated", "recreated");
+    expect(await recoverInterruptedRestore(target)).toBe(true);
+    expect(await readFile(join(target, "documents/old"), "utf8")).toBe("old data");
+    await expect(stat(join(target, "documents/recreated"))).rejects.toThrow();
+    await expect(stat(replaced)).rejects.toThrow();
+    await expect(stat(join(parent, ".suite-restore-pending.json"))).rejects.toThrow();
+  });
+
+  it("refuses a marker whose paths leave the data root's parent", async () => {
+    const parent = await temporaryRoot();
+    const target = join(parent, "desk");
+    await writeFile(
+      join(parent, ".suite-restore-pending.json"),
+      JSON.stringify({
+        version: 1,
+        dataRoot: target,
+        replacedFrom: target,
+        staging: join(parent, ".suite-restore-ok"),
+        phase: "old-moved",
+        preRestoreBackup: null,
+        preRestoreKey: null,
+        startedAt: 1_700_000_000_000,
+      }),
+    );
+    await expect(recoverInterruptedRestore(target)).rejects.toThrow(/not valid|refusing to touch/u);
   });
 
   it("restores an identity that derives the same pack keys", async () => {

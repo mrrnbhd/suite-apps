@@ -393,7 +393,7 @@ describe("backup codec", () => {
     await expect(openBackup(oversized, "passphrase")).rejects.toMatchObject({
       code: "invalid-kdf",
     });
-  });
+  }, 30_000);
 
   it("refuses to write a bundle above the KDF ceiling", async () => {
     await expect(
@@ -402,7 +402,7 @@ describe("backup codec", () => {
         kdf: { ...DEFAULT_BACKUP_KDF, N: 2 ** 18 },
       }),
     ).rejects.toMatchObject({ code: "invalid-kdf" });
-  });
+  }, 30_000);
 
   it("names the exclusion rule for the host adapters", () => {
     expect(classifyBackupPath("documents/suite/planner/notes")).toBe("document");

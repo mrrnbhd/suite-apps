@@ -244,6 +244,7 @@ describe("the Backup section", () => {
     fireEvent.change(view.getByLabelText("Export passphrase"), {
       target: { value: "longenough" },
     });
+    expect(button).toBeDisabled();
     fireEvent.change(view.getByLabelText("Confirm passphrase"), {
       target: { value: "different" },
     });

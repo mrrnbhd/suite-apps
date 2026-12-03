@@ -311,7 +311,11 @@ if (!gotLock) {
     .then(bootstrap)
     .catch((error: unknown) => {
       console.error("Suite failed to start", error);
-      app.quit();
+      dialog.showErrorBox(
+        "Suite could not start",
+        error instanceof Error ? error.message : String(error),
+      );
+      app.exit(1);
     });
 
   app.on("window-all-closed", () => app.quit());
@@ -1883,6 +1887,13 @@ async function restoreSelectedBackup(request: unknown): Promise<BackupRestoreRes
       preRestoreBackup: result.preRestoreBackup,
     };
   } catch (error) {
+    if (error instanceof BackupRestoreError && error.code === "swap-failed") {
+      // The old root is at `.replaced-*` and the new root did not take its place.
+      // Do not keep running: a host store would recreate the data root and the
+      // next start would mistake it for a completed swap.
+      dialog.showErrorBox("Suite could not finish restoring", error.message);
+      app.exit(1);
+    }
     return {
       ok: false,
       message: backupFailure(error, "The backup could not be restored."),

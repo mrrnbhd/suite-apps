@@ -76,10 +76,8 @@ export function PackSettings({ open, section, theme, themeChoices, screens, libr
         setIncludeIdentity(false);
         setReplaceConfirmed(false);
     }, [data?.selected?.name]);
-    const exportMismatch = exportPassphrase.length > 0 &&
-        exportConfirm.length > 0 &&
-        exportPassphrase !== exportConfirm;
-    const canExport = exportPassphrase.length >= 8 && !exportMismatch;
+    const exportMismatch = exportConfirm.length > 0 && exportConfirm !== exportPassphrase;
+    const canExport = exportPassphrase.length >= 8 && exportConfirm.length >= 8 && !exportMismatch;
     const restoreSummary = data?.selected?.summary ?? null;
     const canInspect = restorePassphrase.length > 0 && restoreSummary === null;
     const canRestore = restoreSummary !== null && restorePassphrase.length > 0 && replaceConfirmed;

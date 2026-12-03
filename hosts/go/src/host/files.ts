@@ -93,9 +93,14 @@ async function writeToDocuments(input: WriteFileInput): Promise<{ ok: true; uri:
   return { ok: true, uri: result.uri };
 }
 
-export function createFileService(): PersonFileService {
+/** The host's file service, plus a size cap the backup restore uses. */
+export interface HostFileService extends PersonFileService {
+  pickOpen(filters: readonly FileFilter[], maxBytes?: number): Promise<PickedFile | null>;
+}
+
+export function createFileService(): HostFileService {
   return {
-    async pickOpen(filters): Promise<PickedFile | null> {
+    async pickOpen(filters, maxBytes?: number): Promise<PickedFile | null> {
       const input = document.createElement("input");
       input.type = "file";
       input.accept = acceptAttribute(filters);
@@ -128,6 +133,9 @@ export function createFileService(): PersonFileService {
 
       input.remove();
       if (!chosen) return null;
+      if (maxBytes !== undefined && chosen.size > maxBytes) {
+        throw new Error("This file is larger than this phone will restore.");
+      }
 
       return {
         name: chosen.name,

@@ -47,8 +47,10 @@ the bundle and shows what it holds and when it was written before changing anyth
 
 A restore replaces the Suite data on this device. Suite requires a separate confirmation for that, and
 writes a pre-restore backup of the current data first. That copy has its own random key, saved beside
-it as a `.key` file; the passphrase you typed for the incoming bundle does not open it. If the new data
-cannot be put in place, the old data stays where it was.
+it as a `.key` file; the passphrase you typed for the incoming bundle does not open it. A failure
+before the swap leaves the old data in place. If the swap cannot finish, Suite closes and the old data
+is left at its replaced path; the next start puts it back. If that cannot finish either, restore the
+pre-restore bundle with the passphrase from its `.key` file.
 
 If the bundle carries the device identity, the identity is a separate choice with its own sentence:
 turn it on to replace this device's key with the one in the backup, or leave it off to keep this
@@ -60,7 +62,10 @@ On Suite Desk the pre-restore file is written beside the data root as
 `suite-pre-restore-<timestamp>.suitebackup`, with its key as the matching `.key` file. On Suite Go both
 files are written to the app's documents directory and named in the notice. If a Go restore fails
 partway, Suite Go puts the previous data back; if that also fails, choose the pre-restore file from
-**Settings → Backup → Choose a backup…** and enter the passphrase from its `.key` file.
+**Settings → Backup → Choose a backup…** and enter the passphrase from its `.key` file. On Desk, if a
+failed swap leaves the old root at its replaced path, start Suite again so it restores that tree; if
+that cannot finish, choose the pre-restore bundle from **Settings → Backup → Choose a backup…** and
+enter the passphrase from its `.key` file.
 
 ## Per-app copies
 

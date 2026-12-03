@@ -292,9 +292,11 @@ conservative restore; sync transport, a cloud service, merge restore and pack ar
   fsynced before the swap. A pre-restore backup of the existing root is written with its own random
   key; that key is saved beside it as a 0600 `.key` file, so the incoming bundle's passphrase never
   opens this device's previous data. Only then is the old root moved aside and the staged tree renamed
-  into place. A recovery marker is written before the first rename; on the next start, a missing root
-  with a replaced tree is put back. A failure before the rename leaves the old data untouched; a
-  failure during it puts the old root back. The host restarts after a success.
+  into place. A recovery marker is written with the exact phase before each rename; on the next start, a
+  missing root with a replaced tree is put back, and a recreated root beside an `old-moved` marker is
+  not trusted. A failure before the rename leaves the old data untouched; a failure during it puts the
+  old root back; if that rollback also fails, the host stops so the next start can restore the replaced
+  tree instead of continuing with a missing root. The host restarts after a success.
 - **Go rolls back.** The phone has no atomic rename across `localStorage`, IndexedDB and Capacitor's
   filesystem. It keeps the previous stores in memory and puts them back if a later write fails; if even
   that fails, the pre-restore bundle and its key in Documents are the recovery path, and the refusal

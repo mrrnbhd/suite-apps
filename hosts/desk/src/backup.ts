@@ -1,6 +1,6 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { chmod, mkdir, mkdtemp, open, readdir, readFile, rename, rm, stat } from "node:fs/promises";
-import { dirname, join, relative, sep } from "node:path";
+import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import {
   BACKUP_EXTENSION,
   type BackupEntryKind,
@@ -52,7 +52,11 @@ export interface BackupSummary {
   readonly installedPacks: readonly InstalledPackMetadata[];
 }
 
-export type BackupRestoreErrorCode = "confirm-replace" | "invalid-bundle" | "write-failed";
+export type BackupRestoreErrorCode =
+  | "confirm-replace"
+  | "invalid-bundle"
+  | "write-failed"
+  | "swap-failed";
 
 export class BackupRestoreError extends Error {
   readonly code: BackupRestoreErrorCode;
@@ -84,6 +88,8 @@ export interface RestoreOptions {
   readonly now?: () => number;
   /** A test hook: stage under another directory. Production stages beside the root. */
   readonly temporaryRoot?: string;
+  /** A test hook: the two swap renames. Production uses `fs.rename`. */
+  readonly swapRename?: (from: string, to: string) => Promise<void>;
 }
 
 /** A file name the save dialog can offer. */
@@ -112,6 +118,8 @@ interface RecoveryMarker {
   readonly dataRoot: string;
   readonly replacedFrom: string;
   readonly staging: string;
+  /** `staging` before the old rename, `old-moved` after it, `new-placed` after the new rename. */
+  readonly phase: "staging" | "old-moved" | "new-placed";
   readonly preRestoreBackup: string | null;
   readonly preRestoreKey: string | null;
   readonly startedAt: number;
@@ -133,67 +141,142 @@ async function writeRecoveryMarker(marker: RecoveryMarker): Promise<void> {
 }
 
 async function readRecoveryMarker(dataRoot: string): Promise<RecoveryMarker | null> {
+  let text: string;
   try {
-    const value = JSON.parse(
-      new TextDecoder().decode(await readFile(recoveryMarkerPath(dataRoot))),
-    ) as unknown;
-    if (typeof value !== "object" || value === null) return null;
-    const record = value as Record<string, unknown>;
-    if (
-      record.version !== 1 ||
-      typeof record.dataRoot !== "string" ||
-      typeof record.replacedFrom !== "string" ||
-      typeof record.staging !== "string" ||
-      typeof record.startedAt !== "number"
-    ) {
-      return null;
-    }
-    return {
-      version: 1,
-      dataRoot: record.dataRoot,
-      replacedFrom: record.replacedFrom,
-      staging: record.staging,
-      preRestoreBackup:
-        typeof record.preRestoreBackup === "string" ? record.preRestoreBackup : null,
-      preRestoreKey: typeof record.preRestoreKey === "string" ? record.preRestoreKey : null,
-      startedAt: record.startedAt,
-    };
-  } catch {
-    return null;
+    text = await readFile(recoveryMarkerPath(dataRoot), "utf8");
+  } catch (error) {
+    if ((error as { readonly code?: string }).code === "ENOENT") return null;
+    throw new Error("the restore marker could not be read; refusing to touch the data root", {
+      cause: error,
+    });
   }
+
+  let value: unknown;
+  try {
+    value = JSON.parse(text);
+  } catch (error) {
+    throw new Error("the restore marker is not valid JSON; refusing to touch the data root", {
+      cause: error,
+    });
+  }
+  if (typeof value !== "object" || value === null) {
+    throw new Error("the restore marker is not an object; refusing to touch the data root");
+  }
+  const record = value as Record<string, unknown>;
+  if (
+    record.version !== 1 ||
+    record.dataRoot !== dataRoot ||
+    typeof record.replacedFrom !== "string" ||
+    typeof record.staging !== "string" ||
+    (record.phase !== "staging" && record.phase !== "old-moved" && record.phase !== "new-placed") ||
+    typeof record.startedAt !== "number" ||
+    !validMarkerPaths(dataRoot, record.replacedFrom, record.staging)
+  ) {
+    throw new Error("the restore marker is not valid; refusing to touch the data root");
+  }
+  return {
+    version: 1,
+    dataRoot,
+    replacedFrom: record.replacedFrom,
+    staging: record.staging,
+    phase: record.phase,
+    preRestoreBackup: typeof record.preRestoreBackup === "string" ? record.preRestoreBackup : null,
+    preRestoreKey: typeof record.preRestoreKey === "string" ? record.preRestoreKey : null,
+    startedAt: record.startedAt,
+  };
+}
+
+/** A marker may only name this root's sibling replaced tree and staging directory. */
+function validMarkerPaths(dataRoot: string, replacedFrom: string, staging: string): boolean {
+  const parent = dirname(dataRoot);
+  const root = resolve(dataRoot);
+  const replaced = resolve(replacedFrom);
+  const staged = resolve(staging);
+  if (replaced === root || staged === root) return false;
+  if (dirname(replaced) !== resolve(parent)) return false;
+  if (!basename(replaced).startsWith(`${basename(dataRoot)}.replaced-`)) return false;
+  if (dirname(staged) !== resolve(parent)) return false;
+  if (!basename(staged).startsWith(".suite-restore-")) return false;
+  return true;
+}
+
+function missingRootError(marker: RecoveryMarker): Error {
+  const backup = marker.preRestoreBackup ?? "the pre-restore backup";
+  const key = marker.preRestoreKey ?? "its .key file";
+  return new Error(
+    `The interrupted restore has no data root and no replaced tree. Restore ${backup} and enter the passphrase from ${key}.`,
+  );
 }
 
 /**
- * Finish or undo a restore that a crash interrupted between the two renames.
+ * Finish or undo a restore that a crash interrupted.
  *
- * If the data root is missing and the replaced tree exists, the tree is put
- * back. If the data root exists, the swap had completed (or had not started),
- * so the leftover tree and marker are removed. Orphan staging directories older
- * than a day are swept in the same pass.
+ * The marker records the phase. `staging` means the old root was not moved yet;
+ * `old-moved` means the replaced tree is the only complete copy until the staged
+ * rename succeeds, so a staging directory that still exists is proof the new
+ * rename did not complete and the old tree is put back. `new-placed` means the
+ * staged tree is the data root and the replaced tree is disposable. A recreated
+ * data root beside an `old-moved` marker is not trusted. If neither root exists,
+ * the launch stops with the pre-restore path instead of opening an empty root.
  */
 export async function recoverInterruptedRestore(dataRoot: string): Promise<boolean> {
   const marker = await readRecoveryMarker(dataRoot);
   const parent = dirname(dataRoot);
   if (marker !== null) {
+    const hasRoot = await pathExists(dataRoot);
+    const hasReplaced = await pathExists(marker.replacedFrom);
+    const hasStaging = await pathExists(marker.staging);
     try {
-      if (await pathExists(dataRoot)) {
-        if (await pathExists(marker.replacedFrom)) {
-          await rm(marker.replacedFrom, { recursive: true, force: true });
+      if (marker.phase === "new-placed") {
+        if (!hasRoot) {
+          if (!hasReplaced) throw missingRootError(marker);
+          await rename(marker.replacedFrom, dataRoot);
+          await rm(marker.staging, { recursive: true, force: true }).catch(() => undefined);
+          await rm(recoveryMarkerPath(dataRoot), { force: true });
+          return true;
         }
-        if (marker.staging !== dataRoot) {
-          await rm(marker.staging, { recursive: true, force: true });
-        }
+        if (hasReplaced) await rm(marker.replacedFrom, { recursive: true, force: true });
+        await rm(marker.staging, { recursive: true, force: true }).catch(() => undefined);
         await rm(recoveryMarkerPath(dataRoot), { force: true });
         return false;
       }
-      if (await pathExists(marker.replacedFrom)) {
+
+      if (marker.phase === "staging") {
+        if (!hasRoot) {
+          if (!hasReplaced) throw missingRootError(marker);
+          await rename(marker.replacedFrom, dataRoot);
+          await rm(marker.staging, { recursive: true, force: true }).catch(() => undefined);
+          await rm(recoveryMarkerPath(dataRoot), { force: true });
+          return true;
+        }
+        // The old root is still in place; the staging tree is unfinished.
+        await rm(marker.staging, { recursive: true, force: true }).catch(() => undefined);
+        await rm(recoveryMarkerPath(dataRoot), { force: true });
+        return false;
+      }
+
+      // old-moved: the staging directory still existing means the new rename did
+      // not happen. A root that appeared since is a store writing into the gap,
+      // not the restored tree.
+      if (hasStaging) {
+        if (!hasReplaced) throw missingRootError(marker);
+        if (hasRoot) await rm(dataRoot, { recursive: true, force: true });
         await rename(marker.replacedFrom, dataRoot);
         await rm(marker.staging, { recursive: true, force: true }).catch(() => undefined);
         await rm(recoveryMarkerPath(dataRoot), { force: true });
         return true;
       }
-      await rm(marker.staging, { recursive: true, force: true }).catch(() => undefined);
-      await rm(recoveryMarkerPath(dataRoot), { force: true });
+      if (hasRoot) {
+        if (hasReplaced) await rm(marker.replacedFrom, { recursive: true, force: true });
+        await rm(recoveryMarkerPath(dataRoot), { force: true });
+        return false;
+      }
+      if (hasReplaced) {
+        await rename(marker.replacedFrom, dataRoot);
+        await rm(recoveryMarkerPath(dataRoot), { force: true });
+        return true;
+      }
+      throw missingRootError(marker);
     } catch (error) {
       // Keep the marker: the next start tries again rather than hiding the state.
       throw new Error("an interrupted restore could not be recovered", { cause: error });
@@ -559,7 +642,9 @@ export async function restoreBackup(options: RestoreOptions): Promise<RestoreRes
       ? stagingTemplate(options.dataRoot)
       : join(temporaryRoot, "suite-restore-");
   const markerPath = recoveryMarkerPath(options.dataRoot);
+  const swapRename = options.swapRename ?? rename;
   let staging: string | null = null;
+  let keepStaging = false;
   let replacedFrom: string | null = existing ? `${options.dataRoot}.replaced-${timestamp}` : null;
   try {
     staging = await mkdtemp(template);
@@ -576,42 +661,90 @@ export async function restoreBackup(options: RestoreOptions): Promise<RestoreRes
     }
 
     if (replacedFrom !== null) {
-      // The marker is the startup's proof that a rename may have half-happened.
+      // The marker and its phase are fsynced before each rename, so a crash can
+      // tell "old root not moved", "old root only", and "new root in place" apart.
       await writeRecoveryMarker({
         version: 1,
         dataRoot: options.dataRoot,
         replacedFrom,
         staging,
+        phase: "staging",
         preRestoreBackup,
         preRestoreKey,
         startedAt: timestamp,
       });
-      await rename(options.dataRoot, replacedFrom);
+      await swapRename(options.dataRoot, replacedFrom);
+      await writeRecoveryMarker({
+        version: 1,
+        dataRoot: options.dataRoot,
+        replacedFrom,
+        staging,
+        phase: "old-moved",
+        preRestoreBackup,
+        preRestoreKey,
+        startedAt: timestamp,
+      });
     }
+
+    let newPlaced = false;
+    const stagedPath = staging;
     try {
-      await rename(staging, options.dataRoot);
+      await swapRename(staging, options.dataRoot);
+      newPlaced = true;
       staging = null;
-    } catch (error) {
       if (replacedFrom !== null) {
-        const restored = await rename(replacedFrom, options.dataRoot)
+        await writeRecoveryMarker({
+          version: 1,
+          dataRoot: options.dataRoot,
+          replacedFrom,
+          staging: stagedPath,
+          phase: "new-placed",
+          preRestoreBackup,
+          preRestoreKey,
+          startedAt: timestamp,
+        });
+      }
+    } catch (error) {
+      if (newPlaced) {
+        throw new BackupRestoreError(
+          "swap-failed",
+          "The restored data is in place but Suite could not record that the swap finished. Suite will close; start it again to verify the data.",
+          { cause: error },
+        );
+      }
+      if (replacedFrom !== null) {
+        const restored = await swapRename(replacedFrom, options.dataRoot)
           .then(() => true)
           .catch(() => false);
         if (restored) {
           replacedFrom = null;
           await rm(markerPath, { force: true }).catch(() => undefined);
+          throw new BackupRestoreError(
+            "write-failed",
+            "The restored data could not be put in place. The previous data was put back.",
+            { cause: error },
+          );
         }
-      } else {
-        await rm(markerPath, { force: true }).catch(() => undefined);
+        // Keep the staging tree: the marker's `old-moved` + existing staging is
+        // how the next start knows the old tree is the only complete copy.
+        keepStaging = true;
+        throw new BackupRestoreError(
+          "swap-failed",
+          `The restored data could not be put in place and the rollback failed. This device's previous data is at ${basename(replacedFrom)}. Suite will close; start it again to recover.`,
+          { cause: error },
+        );
       }
+      await rm(markerPath, { force: true }).catch(() => undefined);
       throw new BackupRestoreError(
         "write-failed",
-        "The restored data could not be put in place. The previous data was left alone.",
+        "The restored data could not be put in place. There was no previous data to keep.",
         { cause: error },
       );
     }
   } finally {
-    if (staging !== null)
+    if (staging !== null && !keepStaging) {
       await rm(staging, { recursive: true, force: true }).catch(() => undefined);
+    }
   }
 
   if (replacedFrom !== null) {

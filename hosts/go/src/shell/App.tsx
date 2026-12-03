@@ -37,6 +37,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   backupFileName,
   exportGoBackup,
+  GO_BACKUP_LIMITS,
   inspectGoBackup,
   restoreGoBackup,
 } from "../host/backup.js";
@@ -1420,7 +1421,10 @@ export function App() {
         setBackupNotice(null);
         setBackupBusy(true);
         void files
-          .pickOpen([{ name: "Suite backup", extensions: ["suitebackup"] }])
+          .pickOpen(
+            [{ name: "Suite backup", extensions: ["suitebackup"] }],
+            GO_BACKUP_LIMITS.maxContainerBytes,
+          )
           .then((picked) => {
             setBackupBusy(false);
             if (picked === null) return;

@@ -190,12 +190,14 @@ Desk restore removes the installed pack code with the root.
 
 A restore decrypts in memory, writes the entries to a 0700 staging directory beside the data root on
 the same filesystem, and fsyncs the files before the swap. It writes a pre-restore backup of the
-existing root with its own random key (saved beside it as a 0600 `.key` file), writes a recovery marker,
-moves the old root aside, renames the staged tree into place, and only then removes the old tree. A
-failure before the rename leaves the old data untouched; a failure during it puts the old root back,
-and the marker lets the next start put a replaced tree back after a crash between the two renames. The
-device identity may replace this device's key, but declining keeps the current key; a bundle with no
-identity also leaves the current key alone.
+existing root with its own random key (saved beside it as a 0600 `.key` file), writes a recovery marker
+with the exact phase, moves the old root aside, renames the staged tree into place, and only then
+removes the old tree. A failure before the rename leaves the old data untouched; a failure during it
+puts the old root back; if that rollback also fails, the host stops so the next start can restore the
+replaced tree. The marker lets the next start put a replaced tree back after a crash between the two
+renames, and a recreated root beside an `old-moved` marker is not trusted. The device identity may
+replace this device's key, but declining keeps the current key; a bundle with no identity also leaves
+the current key alone.
 
 The sync relay store is not in a bundle. Frames and signed role records stay on the relay.
 
