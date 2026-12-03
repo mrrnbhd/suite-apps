@@ -321,10 +321,13 @@ checked.
 ## Suite Desk (Windows)
 
 The Windows artifact is an unsigned NSIS installer for x64, built from the same commit and channel
-as the Flatpak. It is its own application identity, so channels install side by side:
-`run.suite.desk` on stable, `run.suite.<channel>.desk` on `slop`, `nightly` and `preview`. The
-identity also names Electron's data root, the Start-menu entry and the installer file
-(`Suite-Desk-Setup-<version>.exe`, or `Suite-Desk-<Channel>-Setup-<version>-<channel>.exe`).
+as the Flatpak. It has a channel-scoped application identity, Start-menu entry and installer file
+name: `run.suite.desk` and `Suite-Desk-Setup-<version>.exe` on stable, or
+`run.suite.<channel>.desk` and `Suite-Desk-<Channel>-Setup-<version>-<channel>.exe` on `slop`,
+`nightly` and `preview`. The installers and shortcuts therefore sit side by side. Electron's runtime
+data root is not channel-scoped yet: `hosts/desk/src/main.ts` still names the app `Suite Desk` for
+every channel, so two Windows channels installed on one machine share one data root until the split
+follow-up (#609).
 
 Build it on Windows (or the Windows runner) after the shared libraries:
 

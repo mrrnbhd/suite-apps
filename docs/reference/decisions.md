@@ -712,8 +712,10 @@ deliberately. It stays in [Ideas](../operate/ideas.md), not in this contract.
   beside the Flatpak and the APK. [Platforms](../spec/platforms.md) moves it from a Tier 2 zip to a
   Tier 1 installer.
 - The installer carries the superapp's channel identity: `run.suite.desk` on stable and
-  `run.suite.<channel>.desk` on a pre-release. The product name, Electron data root, Start-menu entry
-  and file name carry the channel too, so all four installs can sit side by side.
+  `run.suite.<channel>.desk` on a pre-release. The app id, product name, Start-menu entry and file
+  name carry the channel, so the installers and shortcuts sit side by side. Electron's runtime data
+  root does not: `hosts/desk/src/main.ts` still names the app `Suite Desk` for every channel, so the
+  channels share one data root until the split follow-up (#609).
 - `hosts/desk/scripts/package-windows.mjs` builds it on the Windows runner. The release job
   silent-installs it, launches the installed app for ten seconds, writes the checksum, attests the
   bytes and uploads them for the publish job, which attaches them to the draft before publication

@@ -76,10 +76,11 @@ Slop is the one channel that publishes itself. Every code push to `main` publish
 the channel is always today's work rather than a build someone remembered to promote. The pipeline is
 [`.github/workflows/slop.yml`](../../.github/workflows/slop.yml).
 
-The page is one build, tagged `suite-slop-<YYYY.MM.DD>-<sha7>` and marked *pre-release*. Its title,
-body and assets name the commit: the APK is `suite-go-slop-<version>-<sha7>.apk` and the Windows
-installer is `Suite-Desk-Slop-Setup-<version>-slop.exe`. A second run for the same commit is a no-op,
-not a moved tag. A burst of pushes builds only the tip.
+The page is one build, tagged `suite-slop-<YYYY.MM.DD>-<sha7>` and marked *pre-release*. Its title
+and body name the commit, and so does the Suite Go APK's file name
+(`suite-go-slop-<version>-<sha7>.apk`). The Windows installer is named by channel and version only
+(`Suite-Desk-Slop-Setup-<version>-slop.exe`); the page, not the file name, carries the commit. A
+second run for the same commit is a no-op, not a moved tag. A burst of pushes builds only the tip.
 
 The proof boundary is written on the page, because it is narrower than the next boundary up:
 
@@ -115,10 +116,13 @@ are packs: they do not get a channel of their own, because their installed form 
 signed version. A pack update is a version update, not a channel move.
 
 - **Suite Desk** is the desktop superapp and the host that opens packs.
-- **Suite Desk on Windows** carries the same channel as the Flatpak, with its own identity and data
-  root: `run.suite.desk` on stable and `run.suite.<channel>.desk` on a pre-release. Every channel,
-  slop included, has a Windows installer; the installer is unsigned and has no auto-update, so
-  SmartScreen warns and a channel is changed by installing that channel's installer.
+- **Suite Desk on Windows** carries the same channel as the Flatpak, with a channel-scoped app id,
+  product name, Start-menu entry and installer file: `run.suite.desk` on stable and
+  `run.suite.<channel>.desk` on a pre-release. Every channel, slop included, has a Windows installer;
+  the installer is unsigned and has no auto-update, so SmartScreen warns and a channel is changed by
+  installing that channel's installer. The runtime data root is not channel-scoped yet: every channel
+  still uses the `Suite Desk` app name, so two Windows channels share one data root until the split
+  follow-up (#609), even though their installers and shortcuts sit side by side.
 - **Suite Go** is the mobile superapp and the container that opens domains as packs.
 - **Packs** carry a signed version, a contract version and a hash-pinned file set. They do not carry a
   channel.
