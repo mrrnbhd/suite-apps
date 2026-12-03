@@ -15,6 +15,7 @@ import {
   NO_PACKS_MESSAGE,
   prepareIndex,
   publishPrepared,
+  splitCommandLine,
 } from "./release-index.mjs";
 import { bundlePack } from "./pack.mjs";
 import { CARD_FORMAT, CARD_VERSION, PACK_CARD_META } from "./lib/packCard.mjs";
@@ -111,6 +112,37 @@ async function fixturePack(
 
 const GENERATED_AT = new Date("2026-01-01T00:00:00.000Z");
 const NOW = new Date("2026-01-15T00:00:00.000Z");
+
+describe("a --build value", () => {
+  it("is a program and an argument list, never shell syntax", () => {
+    assert.deepEqual(splitCommandLine("pnpm budget:pack --out dir/a.suitepack"), [
+      "pnpm",
+      "budget:pack",
+      "--out",
+      "dir/a.suitepack",
+    ]);
+    // Shell operators are ordinary arguments now; nothing here opens a pipe or
+    // runs a second command.
+    assert.deepEqual(splitCommandLine("node build.mjs | tee log"), [
+      "node",
+      "build.mjs",
+      "|",
+      "tee",
+      "log",
+    ]);
+  });
+
+  it("keeps a quoted argument whole and refuses an unbalanced quote", () => {
+    assert.deepEqual(splitCommandLine(`node build.mjs --out "a path/x.suitepack"`), [
+      "node",
+      "build.mjs",
+      "--out",
+      "a path/x.suitepack",
+    ]);
+    assert.throws(() => splitCommandLine(`node build.mjs "unfinished`), /unbalanced quote/u);
+    assert.throws(() => splitCommandLine("  "), /empty/u);
+  });
+});
 
 describe("release catalogue index", () => {
   // spec: S12.2

@@ -20,9 +20,22 @@ export function encodeBase64(bytes) {
     }
     return encoded;
 }
+/**
+ * Drop trailing `=` padding with an index scan.
+ *
+ * A regex such as `/=+$/` backtracks over a long run of padding, which is a
+ * polynomial ReDoS on attacker-supplied input. Padding carries no data, so a
+ * backwards walk is both linear and exactly the same strip.
+ */
+function stripPadding(value) {
+    let end = value.length;
+    while (end > 0 && value.charCodeAt(end - 1) === 61 /* "=" */)
+        end -= 1;
+    return end === value.length ? value : value.slice(0, end);
+}
 /** Decode base64, or null when a character is outside the alphabet. */
 export function decodeBase64(value) {
-    const trimmed = value.replace(/=+$/u, "");
+    const trimmed = stripPadding(value);
     const bytes = [];
     let buffer = 0;
     let bits = 0;
@@ -47,7 +60,7 @@ export function decodeBase64(value) {
  * padding is dropped for the same reason; `decodeBase64Url` puts it back.
  */
 export function encodeBase64Url(bytes) {
-    return encodeBase64(bytes).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/u, "");
+    return stripPadding(encodeBase64(bytes).replaceAll("+", "-").replaceAll("/", "_"));
 }
 /**
  * Decode URL-safe base64, or null when the text is not the canonical encoding.

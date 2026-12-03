@@ -25,6 +25,19 @@ describe("base64", () => {
     expect(decodeBase64("not base64!")).toBeNull();
     expect(decodeBase64("AB=CD")).toBeNull();
   });
+
+  it("strips a very long run of padding without backtracking", () => {
+    // A polynomial trailing-padding regex would blow up on this input; the
+    // index scan in `stripPadding` is linear and must produce the same bytes.
+    const padding = "=".repeat(200_000);
+    expect(Array.from(decodeBase64(`Zg${padding}`) ?? [])).toEqual([0x66]);
+
+    // The pure-padding case is linear even for `/=+$/`: every start position
+    // consumes to the end and succeeds. A non-`=` after the run forces each
+    // start to backtrack the whole run before failing, which is quadratic; the
+    // decoder itself must still return null for the stray `=` characters.
+    expect(decodeBase64(`Zg${padding}A`)).toBeNull();
+  });
 });
 
 describe("base64url", () => {
