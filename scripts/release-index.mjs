@@ -10,6 +10,9 @@
  *   node scripts/release-index.mjs [--build "<command>"]… [options]
  *   node scripts/release-index.mjs --publish
  *
+ * Each `--build` value is a program and its arguments, run directly rather than
+ * through a shell; quote an argument that contains spaces.
+ *
  * With no `--build`, nothing is staged and the step says so:
  *
  *   no packs to index; index not published
@@ -116,9 +119,62 @@ function commandValue(argv, flag) {
   return undefined;
 }
 
-/** Run one pack build command through the shell, exactly as a person pastes it. */
-function runShell(build) {
-  const result = spawnSync("sh", ["-c", build], { stdio: "inherit", cwd: ROOT });
+/**
+ * Split one `--build` value into a program and its argument list.
+ *
+ * The value is not a shell command line: there is no expansion, pipeline,
+ * redirect or `&&`. A person may still quote an argument that contains spaces,
+ * which is all the release workflow needs. Running the program directly keeps
+ * an injected value from becoming shell syntax.
+ */
+export function splitCommandLine(command) {
+  const args = [];
+  let current = "";
+  let quote = null;
+  let escaped = false;
+
+  for (const char of command) {
+    if (escaped) {
+      current += char;
+      escaped = false;
+      continue;
+    }
+    if (char === "\\" && quote !== "'") {
+      escaped = true;
+      continue;
+    }
+    if (quote !== null) {
+      if (char === quote) quote = null;
+      else current += char;
+      continue;
+    }
+    if (char === "'" || char === '"') {
+      quote = char;
+      continue;
+    }
+    if (/\s/u.test(char)) {
+      if (current.length > 0) {
+        args.push(current);
+        current = "";
+      }
+      continue;
+    }
+    current += char;
+  }
+
+  if (escaped) current += "\\";
+  if (quote !== null) {
+    throw new Error(`a --build value has an unbalanced quote: ${JSON.stringify(command)}`);
+  }
+  if (current.length > 0) args.push(current);
+  if (args.length === 0) throw new Error("a --build value is empty");
+  return args;
+}
+
+/** Run one pack build as a program and argument list, never through a shell. */
+function runBuild(build) {
+  const [command, ...args] = splitCommandLine(build);
+  const result = spawnSync(command, args, { stdio: "inherit", cwd: ROOT });
   if (result.error !== undefined) throw result.error;
   if (result.status !== 0) {
     throw new Error(
@@ -258,7 +314,7 @@ export async function prepareIndex({
   expiresDays = DEFAULT_EXPIRES_DAYS,
   urlBase = DEFAULT_PUBLIC_URL,
   threshold,
-  run = runShell,
+  run = runBuild,
   log = write,
 }) {
   if (!Array.isArray(builds) || builds.length === 0) {
@@ -487,7 +543,9 @@ function usage() {
   node scripts/release-index.mjs --publish
 
   --build <command>       build one pack and write its .suitepack into
-                          ${PACKS_DIR}; repeatable, all four packs today
+                          ${PACKS_DIR}; repeatable, all four packs today. The
+                          value is a program and arguments, not shell syntax:
+                          quote an argument that contains spaces.
   --publish               upload the staged index and archives
   --packs-dir <dir>       where the build commands write archives
   --out-dir <dir>         where index.json, index.json.sig and metadata go
