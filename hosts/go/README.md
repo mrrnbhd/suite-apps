@@ -32,13 +32,32 @@ module, hand it a document handle, and nothing else.
 | Area                 | State                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `@suite/go` contract | Module declarations, capability routing, capture intents, host services, teardown isolation, the per-pack identity derivation and its sign guard                                                                                                                                                                                                                                                                                   |
-| Shell                | Open-app tabs that persist and restore, Home with a suite mark and the verified catalogue's shadow shelf, Settings → Apps, a capture bar, pinned apps and recents; honest empty states                                                                                                                                                                                                                                             |
+| Shell                | Open-app tabs that persist and restore, Home with a suite mark and the verified catalogue's shadow shelf, Settings → Apps and Backup, a capture bar, pinned apps and recents; honest empty states                                                                                                                                                                                                                                  |
 | Domain modules       | Scratch proves mount, document handoff, capture and teardown in development builds; no built-in domain ships in a release build                                                                                                                                                                                                                                                                                                    |
 | Packs                | A signed pack installs from a file; **Browse apps** lists, installs, updates, reinstalls and removes from the operator-signed catalogue; a pack declaring `files` gets its own scoped store and the platform picker/share sheet; `identity.pack` is derived per `(publisher, pack)`; consent is remembered per version and capability; [Planner's state](../../docs/host/go/planner.md) records where the first real domain stands |
 | Document bridge      | Document bytes cross the pack frame as `Uint8Array` (structured clone and a bounded transfer), not base64; file payloads keep their own format                                                                                                                                                                                                                                                                                     |
 | Android              | Debug APK installs and launches on a physical device over USB; the adaptive launcher icon keeps the suite mark inside the safe zone                                                                                                                                                                                                                                                                                                |
 | iOS                  | Parked: wired by convention but built nowhere, so there is no simulator artifact until the build returns                                                                                                                                                                                                                                                                                                                           |
 | Sync                 | Seam designed, no transport. `ModuleHost` is where it will arrive                                                                                                                                                                                                                                                                                                                                                                  |
+
+## Backup
+
+**Settings → Backup** writes one encrypted `.suitebackup` file through the share sheet. The adapter
+(`src/host/backup.ts`) joins the shell's `suite-go:` key-value state, the documents in IndexedDB, the
+pack files under `pack-files/` and the device key under `identity/`, then uses the shared container,
+KDF and inclusion rule (`@suite/host-policy/backup`). The manifest records `host: "go"` and a Desk
+bundle is refused before any store is touched; cross-host portability is #575 and S2.8. Installed apps
+are recorded as `{id, publisher, version, capabilities}`; pack archives are not copied and nothing
+reinstalls them automatically.
+
+Restore uses the system file picker, decrypts and verifies in memory, shows the contents and date, and
+requires an explicit replace confirmation. It saves a pre-restore bundle with its own random key; the
+key is written as the matching `.key` file in the app's documents directory. If a later write fails,
+Suite Go puts the previous keys, documents, pack files and identity back; if even that rollback fails,
+restore the named pre-restore file and its key from **Settings → Backup → Choose a backup…**. The
+device identity is a separate choice: turning it on replaces this device's key, and turning it off (or
+restoring a bundle with no identity) keeps the current key. Two live devices with one identity can
+conflict in sync. The shell reloads after a successful restore.
 
 ## Run it
 

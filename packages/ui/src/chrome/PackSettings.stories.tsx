@@ -1,7 +1,12 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
 import { expect, userEvent, within } from "storybook/test";
-import { PackSettings, type PackSettingsProps } from "./PackSettings.js";
+import {
+  type BackupSummaryView,
+  PackSettings,
+  type PackSettingsDataProps,
+  type PackSettingsProps,
+} from "./PackSettings.js";
 import {
   libraryAppearance,
   screenSummaries,
@@ -89,5 +94,64 @@ export const Packs: Story = {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole("searchbox", { name: "Search packs" })).toBeInTheDocument();
     await expect(canvas.getByRole("button", { name: "Add pack…" })).toBeInTheDocument();
+  },
+};
+
+const backupSummary: BackupSummaryView = {
+  createdAt: 1_764_800_000_000,
+  bytes: 4096,
+  documents: 2,
+  packFiles: 1,
+  state: 5,
+  identity: 1,
+  installedPacks: [
+    { id: "planner", publisher: "suite", version: "1.0.0", capabilities: ["documents"] },
+  ],
+};
+
+const backupSettings: PackSettingsDataProps = {
+  busy: false,
+  notice: null,
+  selected: { name: "suite-backup-2026-12-03.suitebackup", summary: backupSummary },
+  onExport: () => {},
+  onChooseRestore: () => {},
+  onInspect: () => {},
+  onRestore: () => {},
+  onCancelRestore: () => {},
+};
+
+/** Backup on a phone: what the file holds, the identity choice and the replace confirmation. */
+export const Backup: Story = {
+  args: { section: "data", data: backupSettings },
+  globals: { viewport: { value: "phone" } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText(/Installed apps recorded: planner 1\.0\.0/u)).toBeInTheDocument();
+    const restore = canvas.getByRole("button", { name: "Restore this backup" });
+    await expect(restore).toBeDisabled();
+    await userEvent.type(canvas.getByLabelText("Restore passphrase"), "passphrase");
+    await userEvent.click(canvas.getByLabelText(/I understand this replaces/u));
+    await userEvent.click(canvas.getByLabelText(/Replace this device's identity/u));
+    await expect(restore).toBeEnabled();
+  },
+};
+
+const backupExportSettings: PackSettingsDataProps = {
+  ...backupSettings,
+  selected: null,
+};
+
+/** The export fields, with the reveal control and the mismatch sentence. */
+export const BackupExport: Story = {
+  args: { section: "data", data: backupExportSettings },
+  globals: { viewport: { value: "phone" } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const passphrase = canvas.getByLabelText("Export passphrase");
+    await userEvent.type(passphrase, "correct horse battery staple");
+    await userEvent.type(canvas.getByLabelText("Confirm passphrase"), "different");
+    await expect(canvas.getByText("The passphrases do not match.")).toBeInTheDocument();
+    await userEvent.click(canvas.getByRole("button", { name: "Show export passphrase" }));
+    await expect(passphrase).toHaveAttribute("type", "text");
   },
 };

@@ -94,12 +94,12 @@ The spec is the target. This page is the evidence. Status is `implemented`, `par
 | S13.5 | Privacy | Partial | E2E sync and no telemetry; local files are not encrypted at rest |
 | S13.6 | Update proof | Partial | Signature refusal exists; capability diff is absent |
 | S13.7 | Audit log | Absent | No local install/consent/update log |
-| S14.1 | Longevity | Partial | Per-app export exists; all-servers-off is not a test |
+| S14.1 | Longevity | Partial | Per-app export and a same-host encrypted host bundle exist; all-servers-off is not a test |
 | S14.2 | Artifact archive | Partial | Flatpak/APK artifacts are archived; pack publisher fingerprint is absent |
 | S14.3 | Migration/dual read | Partial | Per-app backups and refusals exist; no common dual-read rule |
 | S14.4 | Deprecation | Absent | No manifest fields or warning |
-| S14.5 | Key recovery | Absent | No device, workspace or document recovery story |
-| S14.6 | Backup/crash recovery | Partial | App backups and quarantine exist; the host envelope does not |
+| S14.5 | Key recovery | Absent | The host bundle carries the existing device key; no user-held portable identity or account recovery |
+| S14.6 | Backup/crash recovery | Partial | App backups, document quarantine and the encrypted host bundle exist; cross-host portability is #575 and S2.8 |
 | S15.1 | Accessibility | Partial | App work exists; no host/pack WCAG target or axe gate |
 | S15.2 | Internationalization | Absent | `en-US` only; no locale negotiation or RTL |
 | S15.3 | Resource limits | Partial | Archive caps exist; document, blob, frame and widget caps are partial |
@@ -126,6 +126,6 @@ claim.
 | S4.3–S4.5 | Both hosts share one consent record, but neither exports it; no host applies an exact-origin allowlist at request time (Go refuses an empty list at install and load only), and deep links and file extensions are not namespaced or consented | Desk, Go |
 | S7.2–S7.6 | No per-document key, relay verification, header index or gap recovery | Sync |
 | S9.2–S9.4 | No code-widget sandbox, fallback or data scope | Desk |
-| S14.1, S14.5 | Export and key recovery are absent, so the longevity test fails | Desk, Sync |
+| S14.1, S14.5 | Per-app export and a same-host bundle now exist, but key recovery and the all-servers-off test are absent, so the longevity test still fails | Desk, Sync |
 | S4.1, S6.8 | Resolved for the file and library surface. Canvas can now reveal a document where the host keeps it, list the host's recents and forget a row without deleting the document, learn which documents changed while it was closed and which change while it is open, and import a folder through the host's bounded copy. The remaining S6.8 gap is declared export-entry binding, not the file surface; the sync relay is no longer a host gap (S7.1) | Desk |
 | S7.1 | Canvas's pack now syncs through the host relay; Suite Go does not serve `relay` yet, so collaboration there is unavailable rather than duplicated in the pack | Go, sync |

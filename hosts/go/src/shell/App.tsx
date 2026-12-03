@@ -12,6 +12,7 @@ import { FIRST_PARTY_PUBLISHER_ID, isPackCapability } from "@suite/go";
 import { publisherKeyFingerprint } from "@suite/pack";
 import { SCREEN_FILE_MEDIA_TYPE } from "@suite/screens";
 import {
+  type BackupSummaryView,
   type CommandRow,
   CommandSurface,
   type CommandSurfaceSource,
@@ -23,6 +24,7 @@ import {
   type PackHomeGridProps,
   type PackLibraryProps,
   PackSettings,
+  type PackSettingsDataProps,
   type PackSettingsSection,
   packSettingsSections,
   type ScreenSummary,
@@ -32,6 +34,14 @@ import {
   type ThemeChoice,
 } from "@suite/ui/chrome";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  backupFileName,
+  exportGoBackup,
+  GO_BACKUP_LIMITS,
+  inspectGoBackup,
+  restoreGoBackup,
+} from "../host/backup.js";
+import { createGoBackupStore } from "../host/backupStore.js";
 import { type CatalogueEntry, createCatalogue } from "../host/catalogue.js";
 import { CAPABILITY_REASONS, type ConsentRecord, openConsentRecord } from "../host/consent.js";
 import { createDocumentStore } from "../host/documents.js";
@@ -125,6 +135,7 @@ const notifications = createNotifications();
 const tabStore = createTabStore(shellStorage);
 const screenStorage = createKeyValueStore("screens");
 const identityStorage = createFilesystemIdentityStorage();
+const backupStore = createGoBackupStore({ identity: identityStorage });
 
 /**
  * Dev handles, for `pnpm android:eval`.
@@ -237,6 +248,13 @@ export function App() {
   const [recent, setRecent] = useState<readonly RecentEntry[]>([]);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsSection, setSettingsSection] = useState<PackSettingsSection>("appearance");
+  const [backupBusy, setBackupBusy] = useState(false);
+  const [backupNotice, setBackupNotice] = useState<string | null>(null);
+  const [backupSelection, setBackupSelection] = useState<{
+    readonly name: string;
+    readonly summary: BackupSummaryView | null;
+  } | null>(null);
+  const backupBytes = useRef<Uint8Array | null>(null);
   const [commandOpen, setCommandOpen] = useState(false);
   const [openPicker, setOpenPicker] = useState(0);
   const [compose, setCompose] = useState(0);
@@ -1358,6 +1376,118 @@ export function App() {
     [],
   );
 
+  const backupData = useMemo<PackSettingsDataProps>(() => {
+    const failure = (error: unknown, fallback: string): string =>
+      error instanceof Error ? error.message : fallback;
+    const installedPacks = installed.map((pack) => ({
+      id: pack.manifest.id,
+      publisher: pack.manifest.publisher?.id ?? FIRST_PARTY_PUBLISHER_ID,
+      version: pack.manifest.version,
+      capabilities: pack.manifest.capabilities,
+    }));
+    return {
+      busy: backupBusy,
+      notice: backupNotice,
+      selected: backupSelection,
+      onExport: (passphrase) => {
+        setBackupBusy(true);
+        setBackupNotice(null);
+        void exportGoBackup({ store: backupStore, passphrase, installedPacks })
+          .then(async (bytes) => {
+            const outcome = await files.share({
+              name: backupFileName(),
+              mimeType: "application/octet-stream",
+              bytes,
+            });
+            setBackupBusy(false);
+            if (outcome.ok) {
+              setBackupNotice("Backup ready to save from the share sheet.");
+              setNotice("Backup ready to save from the share sheet.");
+            } else if (outcome.reason === "cancelled") setBackupNotice(null);
+            else {
+              const sentence = outcome.message ?? "The backup could not be shared.";
+              setBackupNotice(sentence);
+              setNotice(sentence);
+            }
+          })
+          .catch((error: unknown) => {
+            setBackupBusy(false);
+            const sentence = failure(error, "The backup could not be written.");
+            setBackupNotice(sentence);
+            setNotice(sentence);
+          });
+      },
+      onChooseRestore: () => {
+        setBackupNotice(null);
+        setBackupBusy(true);
+        void files
+          .pickOpen(
+            [{ name: "Suite backup", extensions: ["suitebackup"] }],
+            GO_BACKUP_LIMITS.maxContainerBytes,
+          )
+          .then((picked) => {
+            setBackupBusy(false);
+            if (picked === null) return;
+            backupBytes.current = picked.bytes;
+            setBackupSelection({ name: picked.name, summary: null });
+          })
+          .catch((error: unknown) => {
+            setBackupBusy(false);
+            setBackupNotice(failure(error, "The backup file could not be opened."));
+          });
+      },
+      onInspect: (passphrase) => {
+        const bytes = backupBytes.current;
+        if (bytes === null) return;
+        setBackupBusy(true);
+        setBackupNotice(null);
+        void inspectGoBackup(bytes, passphrase)
+          .then((summary) => {
+            setBackupBusy(false);
+            setBackupSelection((current) => (current === null ? null : { ...current, summary }));
+          })
+          .catch((error: unknown) => {
+            setBackupBusy(false);
+            setBackupNotice(failure(error, "The backup could not be opened."));
+          });
+      },
+      onRestore: ({ passphrase, includeIdentity, confirmReplace }) => {
+        const bytes = backupBytes.current;
+        if (bytes === null) return;
+        setBackupBusy(true);
+        setBackupNotice(null);
+        void restoreGoBackup({
+          store: backupStore,
+          bytes,
+          passphrase,
+          includeIdentity,
+          confirmReplace,
+        })
+          .then((result) => {
+            setBackupBusy(false);
+            const sentence =
+              result.preRestoreBackup === null
+                ? "Backup restored. Suite Go will reload."
+                : `Backup restored. The previous data was saved as ${result.preRestoreBackup} with its key beside it as ${result.preRestoreKey ?? `${result.preRestoreBackup}.key`}. Suite Go will reload.`;
+            setBackupNotice(sentence);
+            setNotice(sentence);
+            setTimeout(() => window.location.reload(), 1200);
+          })
+          .catch((error: unknown) => {
+            setBackupBusy(false);
+            const sentence = failure(error, "The backup could not be restored.");
+            setBackupNotice(sentence);
+            setNotice(sentence);
+          });
+      },
+      onCancelRestore: () => {
+        backupBytes.current = null;
+        setBackupSelection(null);
+        setBackupNotice(null);
+      },
+    };
+  }, [backupBusy, backupNotice, backupSelection, installed]);
+
   const onSetTheme = useCallback(
     (choice: ThemeChoice) => {
       changeTheme({ preset: choice.preset, mode: choice.mode });
@@ -1463,6 +1593,7 @@ export function App() {
         themeChoices={themeChoices}
         screens={screenList}
         library={library}
+        data={backupData}
         onSection={setSettingsSection}
         onClose={() => setSettingsOpen(false)}
         returnFocusTo={settingsTrigger.current}

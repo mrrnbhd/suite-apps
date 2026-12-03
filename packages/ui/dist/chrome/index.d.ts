@@ -22,7 +22,7 @@ export { PackCard, type PackCardProps, type PackStatus, } from "./PackCard.js";
 export { hasPackMark, PACK_MARK_ARTWORK, PackMark, type PackMarkArtwork, type PackMarkProps, type PackMarkSize, } from "./PackMark.js";
 export { PackHomeGrid, type PackHomeGridProps } from "./PackHomeGrid.js";
 export { PackRail, type PackRailAction, type PackRailDetail, type PackRailPack, type PackRailProps, type PackRailScreenshot, } from "./PackRail.js";
-export { PackSettings, type PackSettingsProps, type PackSettingsSection, packSettingsSections, } from "./PackSettings.js";
+export { PackSettings, type BackupInstalledPackView, type BackupSummaryView, type PackSettingsDataProps, type PackSettingsProps, type PackSettingsSection, packSettingsSections, } from "./PackSettings.js";
 export { SuiteMark, type SuiteMarkProps, type SuiteMarkSize } from "./SuiteMark.js";
 export { ScreensPanel, ScreensSurface, WidgetTile, type ScreensActions, type ScreensSurfaceProps, type ScreensSurfaceView, type WidgetContext, } from "./ScreensSurface.js";
 export type { CataloguePackRow, ChromeSurface, ChromeTab, ChromeTheme, CommandAppRow, CommandInvokeResult, CommandListingView, CommandMode, CommandRow, CommandScopeView, CommandSearchHit, CommandSearchView, PackDenial, PackPublisher, PackRow, ScreenChoice, ScreenDetail, ScreenEntry, ScreenPack, ScreenRow, ScreenRowItem, ScreenSummary, ScreenWidget, ScreenWidgetField, ScreenWidgetSetting, ThemeChoice, ThemeChoiceRow, } from "./types.js";

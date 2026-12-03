@@ -1109,6 +1109,34 @@
       ]
     },
     {
+      "id": "chrome-packsettings--backup",
+      "title": "Chrome/PackSettings",
+      "root": "Chrome",
+      "name": "Backup",
+      "importPath": "src/chrome/PackSettings.stories.tsx",
+      "module": "packages/ui/src/chrome/PackSettings.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:host",
+        "status:experimental",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "chrome-packsettings--backup-export",
+      "title": "Chrome/PackSettings",
+      "root": "Chrome",
+      "name": "Backup Export",
+      "importPath": "src/chrome/PackSettings.stories.tsx",
+      "module": "packages/ui/src/chrome/PackSettings.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:host",
+        "status:experimental",
+        "play-fn"
+      ]
+    },
+    {
       "id": "chrome-packsettings--desktop",
       "title": "Chrome/PackSettings",
       "root": "Chrome",

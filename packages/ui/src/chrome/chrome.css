@@ -1071,6 +1071,54 @@
     line-height: var(--leading-label, 16px);
   }
 
+  .settings-check {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: max(44px, var(--control-height, 44px));
+    color: var(--ink-muted);
+    font-size: var(--text-label, 12px);
+    line-height: var(--leading-label, 16px);
+  }
+
+  .settings-check input {
+    margin: 0;
+    accent-color: var(--accent);
+  }
+
+  .settings-secrets {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .settings-secret {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .settings-secret-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .settings-secret-row input {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .settings-reveal {
+    flex: none;
+  }
+
+  /* The Settings surface keeps the 44px touch floor on every density. */
+  .settings-section .action,
+  .settings-section input.field {
+    min-height: max(44px, var(--control-height, 44px));
+  }
+
   .settings-screens {
     display: grid;
     gap: 8px;

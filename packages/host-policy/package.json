@@ -18,6 +18,12 @@
       "import": "./dist/consent.js",
       "default": "./dist/consent.js"
     },
+    "./backup": {
+      "types": "./dist/backup.d.ts",
+      "development": "./src/backup.ts",
+      "import": "./dist/backup.js",
+      "default": "./dist/backup.js"
+    },
     "./testing": {
       "development": "./src/testing.ts",
       "default": "./src/testing.ts"
@@ -36,6 +42,7 @@
     "check": "node ../../scripts/lint.mjs && tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
+    "@noble/hashes": "^2.4.0",
     "@suite/pack": "workspace:*"
   },
   "devDependencies": {

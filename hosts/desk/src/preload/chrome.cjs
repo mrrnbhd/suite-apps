@@ -72,6 +72,11 @@ contextBridge.exposeInMainWorld("suiteShell", {
   commandSearch: (query, scope) => ipcRenderer.invoke("suite:shell:command-search", query, scope),
   commandOpenLink: (link) => ipcRenderer.invoke("suite:shell:command-open-link", link),
   commandClearRecents: () => ipcRenderer.invoke("suite:shell:command-clear-recents"),
+  backupExport: (passphrase) => ipcRenderer.invoke("suite:shell:backup-export", passphrase),
+  backupChoose: () => ipcRenderer.invoke("suite:shell:backup-choose"),
+  backupInspect: (token, passphrase) =>
+    ipcRenderer.invoke("suite:shell:backup-inspect", token, passphrase),
+  backupRestore: (request) => ipcRenderer.invoke("suite:shell:backup-restore", request),
   onState: (listener) => {
     ipcRenderer.on("suite:shell:state-changed", (_event, state) => listener(state));
   },

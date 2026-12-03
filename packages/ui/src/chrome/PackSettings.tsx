@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { PackLibrary, type PackLibraryProps } from "./PackLibrary.js";
 import type {
   ChromeTheme,
@@ -7,8 +7,48 @@ import type {
   ThemeChoiceRow,
 } from "./types.js";
 
-export const packSettingsSections = ["appearance", "home", "packs"] as const;
+export const packSettingsSections = ["appearance", "home", "packs", "data"] as const;
 export type PackSettingsSection = (typeof packSettingsSections)[number];
+
+/** One installed pack a backup records, so the catalogue can reinstall it. */
+export interface BackupInstalledPackView {
+  readonly id: string;
+  readonly publisher: string;
+  readonly version: string;
+  readonly capabilities: readonly string[];
+}
+
+/** What a decrypted backup contains. The host decrypts; this surface only draws it. */
+export interface BackupSummaryView {
+  readonly createdAt: number;
+  readonly bytes: number;
+  readonly documents: number;
+  readonly packFiles: number;
+  readonly state: number;
+  readonly identity: number;
+  readonly installedPacks: readonly BackupInstalledPackView[];
+}
+
+/** The Backup section's data and actions. Absent means the host does not serve it. */
+export interface PackSettingsDataProps {
+  readonly busy: boolean;
+  /** A host sentence from the last backup action. It never carries a passphrase. */
+  readonly notice: string | null;
+  /** The chosen file, before (`summary: null`) and after it is decrypted. */
+  readonly selected: {
+    readonly name: string;
+    readonly summary: BackupSummaryView | null;
+  } | null;
+  readonly onExport: (passphrase: string) => void;
+  readonly onChooseRestore: () => void;
+  readonly onInspect: (passphrase: string) => void;
+  readonly onRestore: (options: {
+    readonly passphrase: string;
+    readonly includeIdentity: boolean;
+    readonly confirmReplace: boolean;
+  }) => void;
+  readonly onCancelRestore: () => void;
+}
 
 const MODES = [
   ["light", "Light"],
@@ -32,6 +72,8 @@ export interface PackSettingsProps {
   readonly screens: readonly ScreenSummary[];
   /** The same library a Screen can hold; the host owns its data and actions. */
   readonly library: PackLibraryProps;
+  /** The encrypted backup section, or absent when this host does not serve one. */
+  readonly data?: PackSettingsDataProps;
   readonly onSection: (section: PackSettingsSection) => void;
   readonly onClose: () => void;
   /**
@@ -98,6 +140,59 @@ function ActionButton({
   );
 }
 
+function backupDate(createdAt: number): string {
+  const date = new Date(createdAt);
+  return Number.isNaN(date.getTime()) ? "an unknown date" : date.toLocaleString();
+}
+
+function SecretField({
+  id,
+  label,
+  value,
+  onChange,
+  disabled,
+  show,
+  onToggle,
+  autoComplete,
+}: {
+  readonly id: string;
+  readonly label: string;
+  readonly value: string;
+  readonly onChange: (value: string) => void;
+  readonly disabled: boolean;
+  readonly show: boolean;
+  readonly onToggle: () => void;
+  readonly autoComplete: "new-password" | "off";
+}) {
+  return (
+    <div className="settings-secret">
+      <label htmlFor={id}>{label}</label>
+      <div className="settings-secret-row">
+        <input
+          id={id}
+          className="field"
+          type={show ? "text" : "password"}
+          autoComplete={autoComplete}
+          spellCheck={false}
+          value={value}
+          disabled={disabled}
+          onChange={(event) => onChange(event.target.value)}
+        />
+        <button
+          type="button"
+          className="action settings-reveal"
+          aria-pressed={show}
+          aria-label={`${show ? "Hide" : "Show"} ${label.toLowerCase()}`}
+          disabled={disabled}
+          onClick={onToggle}
+        >
+          {show ? "Hide" : "Show"}
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function SettingsHomeRow({
   screen,
   onOpenScreen,
@@ -146,6 +241,7 @@ export function PackSettings({
   themeChoices,
   screens,
   library,
+  data,
   onSection,
   onClose,
   returnFocusTo,
@@ -158,6 +254,46 @@ export function PackSettings({
   const nav = useRef(new Map<PackSettingsSection, HTMLButtonElement>());
   const wasOpen = useRef(false);
   const restoreTo = useRef<HTMLElement | null>(null);
+  const [exportPassphrase, setExportPassphrase] = useState("");
+  const [exportConfirm, setExportConfirm] = useState("");
+  const [restorePassphrase, setRestorePassphrase] = useState("");
+  const [showExport, setShowExport] = useState(false);
+  const [showConfirm, setShowConfirm] = useState(false);
+  const [showRestore, setShowRestore] = useState(false);
+  const [includeIdentity, setIncludeIdentity] = useState(false);
+  const [replaceConfirmed, setReplaceConfirmed] = useState(false);
+  const sections =
+    data === undefined ? packSettingsSections.filter((id) => id !== "data") : packSettingsSections;
+
+  /** Closing the surface forgets every secret it held. */
+  useEffect(() => {
+    if (open) return;
+    setExportPassphrase("");
+    setExportConfirm("");
+    setRestorePassphrase("");
+    setShowExport(false);
+    setShowConfirm(false);
+    setShowRestore(false);
+    setIncludeIdentity(false);
+    setReplaceConfirmed(false);
+  }, [open]);
+
+  // A different chosen file starts a new restore, so the old passphrase and
+  // confirmations cannot carry over to it.
+  useEffect(() => {
+    setRestorePassphrase("");
+    setIncludeIdentity(false);
+    setReplaceConfirmed(false);
+  }, [data?.selected?.name]);
+
+  const exportMismatch =
+    exportConfirm.length > 0 && exportConfirm !== exportPassphrase;
+  const canExport =
+    exportPassphrase.length >= 8 && exportConfirm.length >= 8 && !exportMismatch;
+  const restoreSummary = data?.selected?.summary ?? null;
+  const canInspect = restorePassphrase.length > 0 && restoreSummary === null;
+  const canRestore =
+    restoreSummary !== null && restorePassphrase.length > 0 && replaceConfirmed;
 
   // Opening Settings puts the keyboard on the active section, as the vanilla page did.
   useEffect(() => {
@@ -224,7 +360,7 @@ export function PackSettings({
         </header>
 
         <nav id="settings-nav" className="settings-nav" aria-label="Settings sections">
-          {packSettingsSections.map((id) => (
+          {sections.map((id) => (
             <button
               key={id}
               type="button"
@@ -236,7 +372,13 @@ export function PackSettings({
               }}
               onClick={() => onSection(id)}
             >
-              {id === "appearance" ? "Appearance" : id === "home" ? "Home" : "Packs"}
+              {id === "appearance"
+                ? "Appearance"
+                : id === "home"
+                  ? "Home"
+                  : id === "packs"
+                    ? "Packs"
+                    : "Backup"}
             </button>
           ))}
         </nav>
@@ -321,6 +463,187 @@ export function PackSettings({
             <PackLibrary {...library} />
           </div>
         </section>
+
+        {data === undefined ? null : (
+          <section
+            id="settings-data"
+            className="settings-section"
+            aria-label="Backup"
+            hidden={section !== "data"}
+          >
+            <h2>Export a backup</h2>
+            <p className="settings-note">
+              One encrypted file carries this installation's documents, app files, Screens, grants,
+              theme and settings, and the device identity. The identity keeps app identities and
+              sync membership; restoring it is a separate choice. Anyone with the file and its
+              passphrase can read it.
+            </p>
+            <div className="settings-secrets">
+              <SecretField
+                id="backup-export-passphrase"
+                label="Export passphrase"
+                value={exportPassphrase}
+                onChange={setExportPassphrase}
+                disabled={data.busy}
+                show={showExport}
+                onToggle={() => setShowExport((value) => !value)}
+                autoComplete="new-password"
+              />
+              <SecretField
+                id="backup-export-confirm"
+                label="Confirm passphrase"
+                value={exportConfirm}
+                onChange={setExportConfirm}
+                disabled={data.busy}
+                show={showConfirm}
+                onToggle={() => setShowConfirm((value) => !value)}
+                autoComplete="new-password"
+              />
+            </div>
+            <p className="settings-note">At least 8 characters. There is no recovery if it is lost.</p>
+            {exportMismatch ? (
+              <p className="settings-note" role="alert">
+                The passphrases do not match.
+              </p>
+            ) : null}
+            <div className="settings-choices">
+              <button
+                type="button"
+                className="action action-primary"
+                disabled={data.busy || !canExport}
+                onClick={() => {
+                  if (!canExport) return;
+                  data.onExport(exportPassphrase);
+                  setExportPassphrase("");
+                  setExportConfirm("");
+                }}
+              >
+                {data.busy ? "Working…" : "Export a backup"}
+              </button>
+            </div>
+
+            <h2>Restore a backup</h2>
+            <p className="settings-note">
+              Restoring replaces the Suite data on this device. A backup of what is here is written
+              first, and Suite restarts when the restore finishes.
+            </p>
+            {data.selected === null ? (
+              <div className="settings-choices">
+                <button
+                  type="button"
+                  className="action"
+                  disabled={data.busy}
+                  onClick={data.onChooseRestore}
+                >
+                  Choose a backup…
+                </button>
+              </div>
+            ) : (
+              <>
+                <p className="settings-note">
+                  {data.selected.name}
+                  {restoreSummary === null
+                    ? ""
+                    : ` · ${backupDate(restoreSummary.createdAt)} · ${restoreSummary.documents} documents · ${restoreSummary.packFiles} app files · ${restoreSummary.state} settings · ${restoreSummary.identity} identity`}
+                </p>
+                {restoreSummary === null ? null : (
+                  <p className="settings-note">
+                    {restoreSummary.installedPacks.length === 0
+                      ? "No installed apps are recorded in this backup."
+                      : `Installed apps recorded: ${restoreSummary.installedPacks
+                          .map((pack) => `${pack.id} ${pack.version}`)
+                          .join(", ")}. Reinstall them from the catalogue.`}
+                  </p>
+                )}
+                <div className="settings-secrets">
+                  <SecretField
+                    id="backup-restore-passphrase"
+                    label="Restore passphrase"
+                    value={restorePassphrase}
+                    onChange={setRestorePassphrase}
+                    disabled={data.busy}
+                    show={showRestore}
+                    onToggle={() => setShowRestore((value) => !value)}
+                    autoComplete="off"
+                  />
+                </div>
+                {restoreSummary === null ? (
+                  <div className="settings-choices">
+                    <button
+                      type="button"
+                      className="action"
+                      disabled={data.busy || !canInspect}
+                      onClick={() => data.onInspect(restorePassphrase)}
+                    >
+                      Open this backup
+                    </button>
+                  </div>
+                ) : (
+                  <>
+                    {restoreSummary.identity > 0 ? (
+                      <label className="settings-check">
+                        <input
+                          type="checkbox"
+                          checked={includeIdentity}
+                          disabled={data.busy}
+                          onChange={(event) => setIncludeIdentity(event.target.checked)}
+                        />
+                        <span>
+                          Replace this device's identity with the one in the backup. Leave it off
+                          to keep this device's current key; if this device has none, it makes a
+                          new one. Two live devices with one identity can conflict in sync.
+                        </span>
+                      </label>
+                    ) : null}
+                    <label className="settings-check">
+                      <input
+                        type="checkbox"
+                        checked={replaceConfirmed}
+                        disabled={data.busy}
+                        onChange={(event) => setReplaceConfirmed(event.target.checked)}
+                      />
+                      <span>I understand this replaces the Suite data on this device.</span>
+                    </label>
+                    <div className="settings-choices">
+                      <button
+                        type="button"
+                        className="action action-confirm"
+                        disabled={data.busy || !canRestore}
+                        onClick={() =>
+                          data.onRestore({
+                            passphrase: restorePassphrase,
+                            includeIdentity,
+                            confirmReplace: replaceConfirmed,
+                          })
+                        }
+                      >
+                        {data.busy ? "Restoring…" : "Restore this backup"}
+                      </button>
+                      <button
+                        type="button"
+                        className="action"
+                        disabled={data.busy}
+                        onClick={() => {
+                          data.onCancelRestore();
+                          setRestorePassphrase("");
+                          setIncludeIdentity(false);
+                          setReplaceConfirmed(false);
+                        }}
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </>
+                )}
+              </>
+            )}
+            {data.notice === null ? null : (
+              <p className="settings-note" role="status">
+                {data.notice}
+              </p>
+            )}
+          </section>
+        )}
       </div>
     </section>
   );

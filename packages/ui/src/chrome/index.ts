@@ -88,6 +88,9 @@ export {
 } from "./PackRail.js";
 export {
   PackSettings,
+  type BackupInstalledPackView,
+  type BackupSummaryView,
+  type PackSettingsDataProps,
   type PackSettingsProps,
   type PackSettingsSection,
   packSettingsSections,

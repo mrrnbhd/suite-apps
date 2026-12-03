@@ -472,6 +472,9 @@ importers:
 
   packages/host-policy:
     dependencies:
+      '@noble/hashes':
+        specifier: ^2.4.0
+        version: 2.4.0
       '@suite/pack':
         specifier: workspace:*
         version: link:../pack

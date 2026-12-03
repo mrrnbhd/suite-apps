@@ -250,6 +250,72 @@ Recorded 2026-11-25.
   omission would strand a person's assets, so the bundle records the omission instead. The choice is
   tested in `hosts/desk/src/exportBundle.test.ts`.
 
+## Backup
+
+### One encrypted bundle for the installation
+
+Recorded 2026-12-03. Owner-approved.
+
+A person moves a Suite installation with one `.suitebackup` file. This slice is the file and the
+conservative restore; sync transport, a cloud service, merge restore and pack archives are not in it.
+
+- **The container carries its parameters.** A readable header records the format version, cipher
+  (`AES-256-GCM`), scrypt `N`, `r`, `p` and `dkLen`, a salt, an IV and the ciphertext length. The whole
+  header is the GCM additional authenticated data, so a changed parameter fails instead of deriving a
+  different key. The defaults are scrypt `N = 2^15`, `r = 8`, `p = 1`, `dkLen = 32`; a later change
+  raises them and still opens an older file with the parameters that file wrote. The accepted read
+  bound is `N <= 2^16`, `r <= 8`, `p <= 2` (about 64 MiB) with a 128 MiB scrypt `maxmem`, so a
+  hostile header cannot force an unbounded allocation on a phone.
+- **The manifest names its host.** The encrypted table records `host: "desk" | "go"`. The two hosts
+  store the same kinds under different paths (Desk `files/**`, Go `pack-files/**`; Go documents need
+  `state/documents.json`; Go keeps shell state in one `localStorage` map), so a bundle is not
+  interchangeable. A restore passes its own host to `openBackup` and refuses the other host's bundle
+  before any write. Cross-host portability is #575, built on the portable identity in S2.8; it is not
+  claimed here.
+- **Names stay inside the ciphertext.** The entry table `{kind, path, size, sha256}` is encrypted with
+  the bytes, ordered by path then kind. Four kinds are `document`, `pack-file`, `state` and `identity`.
+  Every hash is verified after decryption; one mismatch refuses the whole bundle. The read path
+  re-applies the inclusion rule, so a bundle cannot name an escaped path or a kind that does not match
+  it.
+- **The read has a budget.** Before decrypt, the container is capped (default 512 MiB, Go 256 MiB).
+  After decrypt, the manifest length, entry count, per-entry size and total entry bytes are capped
+  again. A bundle over any cap is refused with its own sentence before the caller sees a byte.
+- **The set is the installation, not the caches.** Documents, pack files, the publisher trust store,
+  consent, revocations, Screens and the Screen index, the device key, the theme choice, recents,
+  reminders, the space document and the installed-app metadata are included. Caches, downloaded pack
+  archives, the installed pack code, relay state, logs, development packs, locks, temporary files and
+  `*.corrupt-*` or quarantine copies are excluded. The installed-app list is a record for the person;
+  the catalogue does not reinstall automatically, and a Desk restore removes the installed pack code
+  because it replaces the whole root.
+- **Restore is conservative.** The bundle is decrypted and verified in memory. The entries go to an
+  owner-only staging directory beside the data root, on the same filesystem, and the staged files are
+  fsynced before the swap. A pre-restore backup of the existing root is written with its own random
+  key; that key is saved beside it as a 0600 `.key` file, so the incoming bundle's passphrase never
+  opens this device's previous data. Only then is the old root moved aside and the staged tree renamed
+  into place. A recovery marker is written with the exact phase before each rename; on the next start, a
+  missing root with a replaced tree is put back, and a recreated root beside an `old-moved` marker is
+  not trusted. A failure before the rename leaves the old data untouched; a failure during it puts the
+  old root back; if that rollback also fails, the host stops so the next start can restore the replaced
+  tree instead of continuing with a missing root. If both roots are missing, the next start restores
+  the pre-restore bundle automatically; if that fails, the native start error names the bundle and its
+  key and the host stops rather than opening an empty installation. The host restarts after a success.
+- **Go rolls back.** The phone has no atomic rename across `localStorage`, IndexedDB and Capacitor's
+  filesystem. It keeps the previous stores in memory and puts them back if a later write fails; if even
+  that fails, the pre-restore bundle and its key in Documents are the recovery path, and the refusal
+  names both. An absent `state/local-storage.json` clears the shell state rather than merging it.
+- **The identity choice is real.** A bundle that carries the device key may replace this device's key,
+  but declining is allowed and keeps the current key. A bundle with no identity also leaves the current
+  key alone; a device that has none creates a new one on next start. Two live devices with one identity
+  can conflict in sync, so the choice is explained in the surface. A restored identity derives the same
+  pack keys; the derivation test proves the same public key.
+- **One format, two adapters.** `@suite/host-policy/backup` owns the container, the KDF, the entry
+  table, the inclusion rule and the host marker. Suite Desk and Suite Go adapters only enumerate their
+  own stores, so a format change happens once and a restore cannot read the other host's data.
+
+The absent portable identity (S2.8) is unchanged: this backs up the host's existing device key, not a
+new user-held root. It moves the installation; it does not make the key portable across independent
+roots or across hosts.
+
 ## Packs
 
 - `identity.pack` is a per-pack key derived from the host's device key, never the device key itself
