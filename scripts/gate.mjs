@@ -255,6 +255,14 @@ if (!build.ok) {
 // own store instead of relying on whichever host imports it. Two suites run at
 // once: the same width as the libraries build, and enough to name the package
 // that failed without turning the prelude into a serial fan-out.
+//
+// `@suite/theme` is one of those discovered suites. Its test is the palette
+// contrast check, so the report keeps a descriptive name for it: the theme
+// suite runs in the same stage as every other shared package, not in a second
+// stage of its own.
+const LIBRARY_SUITE_LABELS = new Map([
+  ["@suite/theme", "theme (palette contrast, every preset and mode)"],
+]);
 const LIBRARY_CONCURRENCY = 2;
 
 function runAsync(command, args, cwd) {
@@ -302,11 +310,12 @@ const libraryTests =
         if (!json) process.stdout.write("\n▶ library tests\n");
         const failed = await runLibrarySuites(librarySuites);
         const named = librarySuites.map((suite) => suite.package);
+        const labelled = named.map((name) => LIBRARY_SUITE_LABELS.get(name) ?? name);
         return {
           ok: failed.length === 0,
           detail:
             failed.length === 0
-              ? named.join(", ")
+              ? labelled.join(", ")
               : failed.map((name) => `${name} failed`).join("; "),
           suites: named,
           failed,
