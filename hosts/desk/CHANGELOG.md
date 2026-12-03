@@ -3,14 +3,36 @@
 Written for people, not commits. This app is a spike; its version is its own until it becomes the
 shipped host.
 
-## [Unreleased]
+## [0.7.0] - 2026-12-03
+
+### Release
+
+- **Host surfaces sit above the pack.** Settings, the sync panel and the Command Surface open in a
+  transparent overlay page over the live pack instead of hiding it, so a search, a settings change or
+  a sync check no longer takes the document away. The overlay is a typed protocol and falls back to
+  the old hide-the-pack path when the page cannot be created.
+- **Home is one shelf.** The Home Screen draws a store-style app grid with every app's official mark,
+  its one-line description and its state on the bottom edge, so a row of unequal descriptions still
+  reads as one shelf.
+- **Suite Desk runs on Windows.** An unsigned, per-user installer carries the same Electron host and
+  the same packs as the Flatpak. Windows warns on first run and there is no auto-update; the release
+  page names the checksum and the build provenance.
+- **The bar wears the product's mark.** The host bar's Suite mark is the window icon's own artwork,
+  so the thing someone clicks to start the app and the thing the app draws about itself are one mark.
 
 ### Changed
 
-- **The chrome's styles live in the package.** `@suite/ui/chrome.css` now defines the card, library,
+- **The chrome's styles live in the package.** `@suite/ui/chrome.css` defines the card, library,
   Settings, Command Surface, Screens and pack-rail rules once; Desk imports it and keeps only the
   page frame, the Home grid's desktop geometry and its own surface treatment in `shell.css`. The
   workbench loads the same sheet, so a story no longer depends on Desk being the host that opened it.
+- **The overlay owns the open surface.** Settings, sync and commands share one overlay document and
+  one focus-return path; closing the Command Surface with Mod+K returns to the pack.
+
+### Fixed
+
+- **A short description no longer leaves the state line floating.** An app card fills its grid cell
+  and keeps "Installed" on the bottom edge, so a row of cards with different copy lines up.
 
 ## [0.6.0] - 2026-12-01
 
