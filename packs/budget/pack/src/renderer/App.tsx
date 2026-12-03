@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Shell } from "./app/Shell";
 import { Toast } from "./app/Toast";
 import { Modal } from "./components/Modal";
+import { BudgetLauncher } from "./launcher/BudgetLauncher";
 import { NewBudgetDialog } from "./launcher/NewBudgetDialog";
 import { getBridge } from "./platform/bridge";
 import { bootDocument, type DocumentReplica, WorkspaceContext } from "./store/snapshotStore";
@@ -47,6 +48,8 @@ export function App() {
         } else if (context.kind === "create") {
           useUiStore.getState().setNewBudgetOpen(true);
         }
+        // A launcher launch leaves the library visible: a pack host with no
+        // window to hand a file to has to offer the first budget itself.
       })
       .catch((cause: unknown) => {
         setError(cause instanceof Error ? cause.message : String(cause));
@@ -186,7 +189,14 @@ export function App() {
 
   return (
     <>
-      {openInfo && replica ? (
+      {openInfo === null ? (
+        <BudgetLauncher
+          onOpen={(id) => void openBudget(id)}
+          onCreate={() => useUiStore.getState().setNewBudgetOpen(true)}
+          onImport={() => void importBudget()}
+          busy={busy}
+        />
+      ) : replica === null ? null : (
         <WorkspaceContext.Provider value={replica}>
           <Shell
             onCloseBudget={() => void closeBudget()}
@@ -194,7 +204,7 @@ export function App() {
             onExportRecords={(format) => void exportRecords(format)}
           />
         </WorkspaceContext.Provider>
-      ) : null}
+      )}
 
       <NewBudgetDialog
         open={newBudgetOpen}
