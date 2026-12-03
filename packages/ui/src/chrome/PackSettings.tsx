@@ -419,15 +419,16 @@ export function PackSettings({
             <h2>Export a backup</h2>
             <p className="settings-note">
               One encrypted file carries this installation's documents, app files, Screens, grants,
-              theme and settings. The device identity is included so app identities and sync
-              membership survive. Anyone with the file and its passphrase can read it.
+              theme and settings, and the device identity. The identity keeps app identities and
+              sync membership; restoring it is a separate choice. Anyone with the file and its
+              passphrase can read it.
             </p>
-            <label className="field">
-              <span className="field-label">Passphrase</span>
+            <div className="fields">
+              <label htmlFor="backup-export-passphrase">Export passphrase</label>
               <input
+                id="backup-export-passphrase"
                 className="field"
                 type="password"
-                aria-label="Export passphrase"
                 autoComplete="new-password"
                 spellCheck={false}
                 value={exportPassphrase}
@@ -437,13 +438,11 @@ export function PackSettings({
                   setExportMismatch(false);
                 }}
               />
-            </label>
-            <label className="field">
-              <span className="field-label">Confirm passphrase</span>
+              <label htmlFor="backup-export-confirm">Confirm passphrase</label>
               <input
+                id="backup-export-confirm"
                 className="field"
                 type="password"
-                aria-label="Export passphrase confirmation"
                 autoComplete="new-password"
                 spellCheck={false}
                 value={exportConfirm}
@@ -453,7 +452,7 @@ export function PackSettings({
                   setExportMismatch(false);
                 }}
               />
-            </label>
+            </div>
             <p className="settings-note">At least 8 characters. There is no recovery if it is lost.</p>
             {exportMismatch ? (
               <p className="settings-note" role="status">
@@ -512,19 +511,19 @@ export function PackSettings({
                           .join(", ")}.`}
                   </p>
                 )}
-                <label className="field">
-                  <span className="field-label">Passphrase</span>
+                <div className="fields">
+                  <label htmlFor="backup-restore-passphrase">Restore passphrase</label>
                   <input
+                    id="backup-restore-passphrase"
                     className="field"
                     type="password"
-                    aria-label="Restore passphrase"
                     autoComplete="off"
                     spellCheck={false}
                     value={restorePassphrase}
                     disabled={data.busy}
                     onChange={(event) => setRestorePassphrase(event.target.value)}
                   />
-                </label>
+                </div>
                 {restoreSummary === null ? (
                   <div className="settings-choices">
                     <button
@@ -539,29 +538,27 @@ export function PackSettings({
                 ) : (
                   <>
                     {restoreSummary.identity > 0 ? (
-                      <label className="field">
+                      <label className="settings-check">
                         <input
                           type="checkbox"
                           checked={includeIdentity}
                           disabled={data.busy}
                           onChange={(event) => setIncludeIdentity(event.target.checked)}
                         />
-                        <span className="field-label">
+                        <span>
                           Include this device's identity. Restoring it replaces the key this device
                           uses, and two live devices with one identity can conflict in sync.
                         </span>
                       </label>
                     ) : null}
-                    <label className="field">
+                    <label className="settings-check">
                       <input
                         type="checkbox"
                         checked={replaceConfirmed}
                         disabled={data.busy}
                         onChange={(event) => setReplaceConfirmed(event.target.checked)}
                       />
-                      <span className="field-label">
-                        I understand this replaces the Suite data on this device.
-                      </span>
+                      <span>I understand this replaces the Suite data on this device.</span>
                     </label>
                     <div className="settings-choices">
                       <button

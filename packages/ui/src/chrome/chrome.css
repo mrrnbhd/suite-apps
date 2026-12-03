@@ -1071,6 +1071,20 @@
     line-height: var(--leading-label, 16px);
   }
 
+  .settings-check {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    color: var(--ink-muted);
+    font-size: var(--text-label, 12px);
+    line-height: var(--leading-label, 16px);
+  }
+
+  .settings-check input {
+    margin: 2px 0 0;
+    accent-color: var(--accent);
+  }
+
   .settings-screens {
     display: grid;
     gap: 8px;
