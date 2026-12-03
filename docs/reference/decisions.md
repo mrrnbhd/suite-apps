@@ -296,7 +296,9 @@ conservative restore; sync transport, a cloud service, merge restore and pack ar
   missing root with a replaced tree is put back, and a recreated root beside an `old-moved` marker is
   not trusted. A failure before the rename leaves the old data untouched; a failure during it puts the
   old root back; if that rollback also fails, the host stops so the next start can restore the replaced
-  tree instead of continuing with a missing root. The host restarts after a success.
+  tree instead of continuing with a missing root. If both roots are missing, the next start restores
+  the pre-restore bundle automatically; if that fails, the native start error names the bundle and its
+  key and the host stops rather than opening an empty installation. The host restarts after a success.
 - **Go rolls back.** The phone has no atomic rename across `localStorage`, IndexedDB and Capacitor's
   filesystem. It keeps the previous stores in memory and puts them back if a later write fails; if even
   that fails, the pre-restore bundle and its key in Documents are the recovery path, and the refusal

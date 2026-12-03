@@ -63,9 +63,10 @@ On Suite Desk the pre-restore file is written beside the data root as
 files are written to the app's documents directory and named in the notice. If a Go restore fails
 partway, Suite Go puts the previous data back; if that also fails, choose the pre-restore file from
 **Settings → Backup → Choose a backup…** and enter the passphrase from its `.key` file. On Desk, if a
-failed swap leaves the old root at its replaced path, start Suite again so it restores that tree; if
-that cannot finish, choose the pre-restore bundle from **Settings → Backup → Choose a backup…** and
-enter the passphrase from its `.key` file.
+failed swap leaves the old root at its replaced path, start Suite again so it restores that tree. If
+both the data root and the replaced tree are missing, Suite restores the pre-restore bundle
+automatically; if that also fails, it shows the bundle and key paths and stops instead of opening an
+empty installation. Keep those files: they are the copy to restore.
 
 ## Per-app copies
 

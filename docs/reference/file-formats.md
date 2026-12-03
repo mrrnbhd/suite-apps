@@ -195,9 +195,11 @@ with the exact phase, moves the old root aside, renames the staged tree into pla
 removes the old tree. A failure before the rename leaves the old data untouched; a failure during it
 puts the old root back; if that rollback also fails, the host stops so the next start can restore the
 replaced tree. The marker lets the next start put a replaced tree back after a crash between the two
-renames, and a recreated root beside an `old-moved` marker is not trusted. The device identity may
-replace this device's key, but declining keeps the current key; a bundle with no identity also leaves
-the current key alone.
+renames, and a recreated root beside an `old-moved` marker is not trusted. If both roots are missing,
+the next start restores the pre-restore bundle automatically; if that fails, the start error names the
+bundle and its `.key` and the host stops rather than opening empty. The device identity may replace
+this device's key, but declining keeps the current key; a bundle with no identity also leaves the
+current key alone.
 
 The sync relay store is not in a bundle. Frames and signed role records stay on the relay.
 

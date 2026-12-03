@@ -108,7 +108,7 @@ export function defaultBackupName(date: Date = new Date()): string {
  * A cross-device rename would throw EXDEV after the old root was moved aside.
  */
 export function stagingTemplate(dataRoot: string): string {
-  return join(dirname(dataRoot), ".suite-restore-");
+  return join(dirname(dataRoot), ".suite-restore-tmp-");
 }
 
 const RECOVERY_MARKER = ".suite-restore-pending.json";
@@ -196,16 +196,63 @@ function validMarkerPaths(dataRoot: string, replacedFrom: string, staging: strin
   if (dirname(replaced) !== resolve(parent)) return false;
   if (!basename(replaced).startsWith(`${basename(dataRoot)}.replaced-`)) return false;
   if (dirname(staged) !== resolve(parent)) return false;
-  if (!basename(staged).startsWith(".suite-restore-")) return false;
+  if (!basename(staged).startsWith(".suite-restore-tmp-")) return false;
   return true;
 }
 
-function missingRootError(marker: RecoveryMarker): Error {
+class MissingRestoreRootError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "MissingRestoreRootError";
+  }
+}
+
+function missingRootError(marker: RecoveryMarker): MissingRestoreRootError {
   const backup = marker.preRestoreBackup ?? "the pre-restore backup";
   const key = marker.preRestoreKey ?? "its .key file";
-  return new Error(
+  return new MissingRestoreRootError(
     `The interrupted restore has no data root and no replaced tree. Restore ${backup} and enter the passphrase from ${key}.`,
   );
+}
+
+function validPreRestorePaths(marker: RecoveryMarker): boolean {
+  if (marker.preRestoreBackup === null || marker.preRestoreKey === null) return false;
+  const parent = resolve(dirname(marker.dataRoot));
+  const backup = resolve(marker.preRestoreBackup);
+  const key = resolve(marker.preRestoreKey);
+  if (dirname(backup) !== parent || dirname(key) !== parent) return false;
+  const name = basename(backup);
+  return name.startsWith("suite-pre-restore-") && key === `${backup}.key`;
+}
+
+/**
+ * Last resort: put the pre-restore bundle back when both the data root and the
+ * replaced tree are gone. This is the document's Settings path made reachable
+ * without starting the app; a failure names both files in the native dialog.
+ */
+async function autoRestoreOrThrow(marker: RecoveryMarker): Promise<true> {
+  if (!validPreRestorePaths(marker)) throw missingRootError(marker);
+  const backup = marker.preRestoreBackup as string;
+  const keyFile = marker.preRestoreKey as string;
+  try {
+    const passphrase = (await readFile(keyFile, "utf8")).trim();
+    const bytes = new Uint8Array(await readFile(backup));
+    await restoreBackup({
+      dataRoot: marker.dataRoot,
+      bytes,
+      passphrase,
+      includeIdentity: true,
+      confirmReplace: true,
+    });
+    await rm(marker.staging, { recursive: true, force: true }).catch(() => undefined);
+    await rm(recoveryMarkerPath(marker.dataRoot), { force: true });
+    return true;
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error);
+    throw new MissingRestoreRootError(
+      `The interrupted restore has no data root and no replaced tree, and the pre-restore bundle could not be put back automatically. Restore ${backup} and enter the passphrase from ${keyFile}. ${detail}`,
+    );
+  }
 }
 
 /**
@@ -229,7 +276,7 @@ export async function recoverInterruptedRestore(dataRoot: string): Promise<boole
     try {
       if (marker.phase === "new-placed") {
         if (!hasRoot) {
-          if (!hasReplaced) throw missingRootError(marker);
+          if (!hasReplaced) return autoRestoreOrThrow(marker);
           await rename(marker.replacedFrom, dataRoot);
           await rm(marker.staging, { recursive: true, force: true }).catch(() => undefined);
           await rm(recoveryMarkerPath(dataRoot), { force: true });
@@ -242,13 +289,18 @@ export async function recoverInterruptedRestore(dataRoot: string): Promise<boole
       }
 
       if (marker.phase === "staging") {
-        if (!hasRoot) {
-          if (!hasReplaced) throw missingRootError(marker);
+        // The old rename happens before the old-moved write. A replaced tree
+        // proves the old root moved even when the marker still says staging, so
+        // a root that appeared since is a store writing into the gap, not the
+        // restored tree. Keep the old tree.
+        if (hasReplaced) {
+          if (hasRoot) await rm(dataRoot, { recursive: true, force: true });
           await rename(marker.replacedFrom, dataRoot);
           await rm(marker.staging, { recursive: true, force: true }).catch(() => undefined);
           await rm(recoveryMarkerPath(dataRoot), { force: true });
           return true;
         }
+        if (!hasRoot) return autoRestoreOrThrow(marker);
         // The old root is still in place; the staging tree is unfinished.
         await rm(marker.staging, { recursive: true, force: true }).catch(() => undefined);
         await rm(recoveryMarkerPath(dataRoot), { force: true });
@@ -259,7 +311,7 @@ export async function recoverInterruptedRestore(dataRoot: string): Promise<boole
       // not happen. A root that appeared since is a store writing into the gap,
       // not the restored tree.
       if (hasStaging) {
-        if (!hasReplaced) throw missingRootError(marker);
+        if (!hasReplaced) return autoRestoreOrThrow(marker);
         if (hasRoot) await rm(dataRoot, { recursive: true, force: true });
         await rename(marker.replacedFrom, dataRoot);
         await rm(marker.staging, { recursive: true, force: true }).catch(() => undefined);
@@ -276,9 +328,10 @@ export async function recoverInterruptedRestore(dataRoot: string): Promise<boole
         await rm(recoveryMarkerPath(dataRoot), { force: true });
         return true;
       }
-      throw missingRootError(marker);
+      return autoRestoreOrThrow(marker);
     } catch (error) {
       // Keep the marker: the next start tries again rather than hiding the state.
+      if (error instanceof MissingRestoreRootError) throw error;
       throw new Error("an interrupted restore could not be recovered", { cause: error });
     }
   }
@@ -300,7 +353,6 @@ export async function recoverInterruptedRestore(dataRoot: string): Promise<boole
   }
   return false;
 }
-
 /** One file collected from the data root. */
 interface CollectedEntry extends BackupInputEntry {
   readonly absolutePath: string;
@@ -556,6 +608,13 @@ export async function writeBackupFile(destination: string, bytes: Uint8Array): P
     await handle.close();
     handle = null;
     await rename(temporary, destination);
+    // Make the rename itself durable; the marker's phase must not be stale after
+    // a crash that the file fsync alone would not cover.
+    const directory = await open(dirname(destination), "r").catch(() => null);
+    if (directory !== null) {
+      await directory.sync().catch(() => undefined);
+      await directory.close().catch(() => undefined);
+    }
   } catch (error) {
     if (handle !== null) await handle.close().catch(() => undefined);
     await rm(temporary, { force: true }).catch(() => undefined);
@@ -673,17 +732,37 @@ export async function restoreBackup(options: RestoreOptions): Promise<RestoreRes
         preRestoreKey,
         startedAt: timestamp,
       });
-      await swapRename(options.dataRoot, replacedFrom);
-      await writeRecoveryMarker({
-        version: 1,
-        dataRoot: options.dataRoot,
-        replacedFrom,
-        staging,
-        phase: "old-moved",
-        preRestoreBackup,
-        preRestoreKey,
-        startedAt: timestamp,
-      });
+      try {
+        await swapRename(options.dataRoot, replacedFrom);
+      } catch (error) {
+        await rm(markerPath, { force: true }).catch(() => undefined);
+        throw new BackupRestoreError(
+          "write-failed",
+          "The restored data could not be put in place. The previous data is still in place.",
+          { cause: error },
+        );
+      }
+      try {
+        await writeRecoveryMarker({
+          version: 1,
+          dataRoot: options.dataRoot,
+          replacedFrom,
+          staging,
+          phase: "old-moved",
+          preRestoreBackup,
+          preRestoreKey,
+          startedAt: timestamp,
+        });
+      } catch (error) {
+        // The old root is at `.replaced-*` and the marker cannot record that. Do
+        // not keep running with a missing root; the next start restores it.
+        keepStaging = true;
+        throw new BackupRestoreError(
+          "swap-failed",
+          `The old data was moved to ${basename(replacedFrom)} but Suite could not record the restore. Suite will close; start it again to recover.`,
+          { cause: error },
+        );
+      }
     }
 
     let newPlaced = false;

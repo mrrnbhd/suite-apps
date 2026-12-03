@@ -149,7 +149,7 @@ describe("desk backup adapter", () => {
 
   it("stages on the data root's own filesystem, never in the system temp", async () => {
     expect(stagingTemplate("/home/person/.config/Suite/desk")).toBe(
-      "/home/person/.config/Suite/.suite-restore-",
+      "/home/person/.config/Suite/.suite-restore-tmp-",
     );
 
     const source = await temporaryRoot();
@@ -419,7 +419,7 @@ describe("desk backup adapter", () => {
       version: 1,
       dataRoot: target,
       replacedFrom: replaced,
-      staging: join(parent, ".suite-restore-orphan"),
+      staging: join(parent, ".suite-restore-tmp-orphan"),
       phase: "old-moved",
       preRestoreBackup: null,
       preRestoreKey: null,
@@ -483,7 +483,7 @@ describe("desk backup adapter", () => {
         version: 1,
         dataRoot: target,
         replacedFrom: target,
-        staging: join(parent, ".suite-restore-ok"),
+        staging: join(parent, ".suite-restore-tmp-ok"),
         phase: "old-moved",
         preRestoreBackup: null,
         preRestoreKey: null,
@@ -491,6 +491,90 @@ describe("desk backup adapter", () => {
       }),
     );
     await expect(recoverInterruptedRestore(target)).rejects.toThrow(/not valid|refusing to touch/u);
+  });
+
+  it("treats a stale staging phase with a replaced tree as old-moved", async () => {
+    const parent = await temporaryRoot();
+    const target = join(parent, "desk");
+    const replaced = `${target}.replaced-1700000000000`;
+    const staging = join(parent, ".suite-restore-tmp-stale");
+    await write(replaced, "documents/old", "old data");
+    await write(target, "documents/recreated", "recreated");
+    await mkdir(staging, { recursive: true });
+    await writeFile(
+      join(parent, ".suite-restore-pending.json"),
+      JSON.stringify({
+        version: 1,
+        dataRoot: target,
+        replacedFrom: replaced,
+        staging,
+        phase: "staging",
+        preRestoreBackup: null,
+        preRestoreKey: null,
+        startedAt: 1_700_000_000_000,
+      }),
+    );
+    expect(await recoverInterruptedRestore(target)).toBe(true);
+    expect(await readFile(join(target, "documents/old"), "utf8")).toBe("old data");
+    await expect(stat(join(target, "documents/recreated"))).rejects.toThrow();
+    await expect(stat(staging)).rejects.toThrow();
+    await expect(stat(join(parent, ".suite-restore-pending.json"))).rejects.toThrow();
+  });
+
+  it("auto-restores the pre-restore bundle when both roots are missing", async () => {
+    const source = await temporaryRoot();
+    await write(source, "documents/old", "old data");
+    const parent = await temporaryRoot();
+    const target = join(parent, "desk");
+    const backup = join(parent, "suite-pre-restore-1700000000000.suitebackup");
+    const key = `${backup}.key`;
+    const bundle = await exportBackup({
+      dataRoot: source,
+      passphrase: "pre-restore-key",
+      installedPacks: PACKS,
+    });
+    await writeFile(backup, bundle);
+    await writeFile(key, "pre-restore-key\n");
+    await writeFile(
+      join(parent, ".suite-restore-pending.json"),
+      JSON.stringify({
+        version: 1,
+        dataRoot: target,
+        replacedFrom: `${target}.replaced-1700000000000`,
+        staging: join(parent, ".suite-restore-tmp-missing"),
+        phase: "old-moved",
+        preRestoreBackup: backup,
+        preRestoreKey: key,
+        startedAt: 1_700_000_000_000,
+      }),
+    );
+    expect(await recoverInterruptedRestore(target)).toBe(true);
+    expect(await readFile(join(target, "documents/old"), "utf8")).toBe("old data");
+    await expect(stat(join(parent, ".suite-restore-pending.json"))).rejects.toThrow();
+  });
+
+  it("names the pre-restore files when both roots are missing and it cannot restore", async () => {
+    const parent = await temporaryRoot();
+    const target = join(parent, "desk");
+    const backup = join(parent, "suite-pre-restore-1700000000000.suitebackup");
+    const key = `${backup}.key`;
+    await writeFile(
+      join(parent, ".suite-restore-pending.json"),
+      JSON.stringify({
+        version: 1,
+        dataRoot: target,
+        replacedFrom: `${target}.replaced-1700000000000`,
+        staging: join(parent, ".suite-restore-tmp-missing"),
+        phase: "old-moved",
+        preRestoreBackup: backup,
+        preRestoreKey: key,
+        startedAt: 1_700_000_000_000,
+      }),
+    );
+    const failure = await recoverInterruptedRestore(target).catch((error: unknown) => error);
+    expect(failure).toBeInstanceOf(Error);
+    expect((failure as Error).message).toContain(backup);
+    expect((failure as Error).message).toContain(key);
   });
 
   it("restores an identity that derives the same pack keys", async () => {
