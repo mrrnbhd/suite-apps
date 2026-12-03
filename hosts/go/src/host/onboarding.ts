@@ -80,6 +80,23 @@ export function firstRunDecision(
   return isExistingProfile(evidence) ? "chrome" : "wizard";
 }
 
+/** What a failed document probe leaves: an existing profile goes to chrome, a bare one stays open. */
+export type FailedProbeDecision = "chrome" | "inspect";
+
+/**
+ * The upgrade decision when the document store did not answer.
+ *
+ * Documents are only one of the three signals. A chosen theme or an installed
+ * pack already proves the phone was set up, so a blocked store must not push an
+ * existing profile into setup. Only a profile with no other evidence is left
+ * undecided, and the shell shows a retryable screen for it.
+ */
+export function probeFailureDecision(
+  evidence: Pick<ProfileEvidence, "hasTheme" | "hasPacks">,
+): FailedProbeDecision {
+  return evidence.hasTheme || evidence.hasPacks ? "chrome" : "inspect";
+}
+
 /** Record that the wizard is on screen, without claiming it finished. */
 export function markFirstRunStarted(target: StorageLike | undefined = storage()): void {
   if (firstRunRecord(target) === "done") return;

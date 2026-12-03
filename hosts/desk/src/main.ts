@@ -67,6 +67,7 @@ import { DocumentMigrations, findDocument } from "./documentMigrations.js";
 import { DocumentStore, declaredDocumentSchemaVersion } from "./documents.js";
 import { type ExternalDialog, ExternalFilesService } from "./external.js";
 import { type FilesScope, filesScope, PackFilesService } from "./files.js";
+import { reviewedArchiveChange, reviewedCatalogueRow } from "./firstRunInstall.js";
 import { migrateHome } from "./home.js";
 import { catalogueIndexUrlFor, loadCatalogueIndex } from "./indexTrust.js";
 import {
@@ -1340,13 +1341,23 @@ function registerIpc(): void {
     if (!isHostThemeChoice(choice)) return;
     await chooseTheme(choice);
   });
-  onChrome(CHROME_IPC.installFirstRunPack, async (id) => {
-    if (typeof id !== "string") return { ok: false, detail: "No app was named." };
+  onChrome(CHROME_IPC.installFirstRunPack, async (id, version) => {
+    if (typeof id !== "string" || typeof version !== "string") {
+      return { ok: false, detail: "No app and version were named." };
+    }
     if (!firstRun) return { ok: false, detail: "The first-run wizard is closed." };
-    return installFirstRunPack(id);
+    return installFirstRunPack(id, version);
   });
   onChrome(CHROME_IPC.completeFirstRun, async () => {
     await completeFirstRun();
+  });
+  onChrome(CHROME_IPC.refreshCatalogue, async () => {
+    // One request, one response: re-run the same read startup uses, then answer the
+    // rows and sentence the chrome would have drawn. A failure falls back to the local
+    // directory exactly as the launch path does, and its sentence says so.
+    await refreshCatalogue();
+    publishPackData();
+    return { catalogue: catalogueView(), catalogueSource };
   });
   onChrome(CHROME_IPC.reaskConsent, async (id, capability) => {
     if (typeof id !== "string" || !isPackCapability(capability)) return;
@@ -2509,13 +2520,13 @@ async function installPackFromCatalogue(id: string, version: string): Promise<vo
  * the app, so the host verifies and installs without a second per-app dialog. The archive is
  * still re-read and re-verified by the installer, and only a trusted catalogue entry is named.
  */
-async function installFirstRunPack(id: string): Promise<FirstRunInstallResult> {
-  const entry = catalogue.find((candidate) => candidate.id === id && candidate.trusted);
+async function installFirstRunPack(id: string, version: string): Promise<FirstRunInstallResult> {
+  const entry = reviewedCatalogueRow(catalogue, id, version);
   if (entry === undefined) {
-    return { ok: false, detail: `No trusted ${id} is in the catalogue.` };
+    return { ok: false, detail: `No trusted ${id} ${version} is in the catalogue.` };
   }
   if (entry.publisher === null) {
-    return { ok: false, detail: `No publisher was resolved for ${id}.` };
+    return { ok: false, detail: `No publisher was resolved for ${id} ${version}.` };
   }
   const previous = packs.find((pack) => pack.id === id) ?? null;
   if (previous !== null && previous.version === entry.version) {
@@ -2529,9 +2540,12 @@ async function installFirstRunPack(id: string): Promise<FirstRunInstallResult> {
       packTrustOptions(),
       { replace: action === "reinstall" },
     );
-    // The review showed the catalogue's capability list. A file swapped between the scan and
-    // this read may declare more, so remove it rather than record consent for a list nobody saw.
-    if (!sameCapabilities(installed.capabilities, entry.capabilities)) {
+    // The review showed the catalogue's capability list and publisher key. A file
+    // swapped between the scan and this read may declare more or be signed by
+    // another trusted key, so remove it rather than record consent for a review
+    // nobody saw.
+    const changed = reviewedArchiveChange(entry, installed);
+    if (changed !== null) {
       const removed = await uninstallPackVersion(
         join(dataRootFor(), "packs"),
         installed.id,
@@ -2541,11 +2555,12 @@ async function installFirstRunPack(id: string): Promise<FirstRunInstallResult> {
         .catch(() => false);
       await refreshPacks();
       publishPackData();
+      const label = changed === "capabilities" ? "capabilities" : "publisher key";
       return {
         ok: false,
         detail: removed
-          ? "The archive's capabilities changed after the review; it was removed."
-          : "The archive's capabilities changed after the review and could not be removed. Remove it from the catalogue.",
+          ? `The archive's ${label} changed after the review; it was removed.`
+          : `The archive's ${label} changed after the review and could not be removed. Remove it from the catalogue.`,
       };
     }
     await recordInstallConsent(installed);
@@ -2555,10 +2570,6 @@ async function installFirstRunPack(id: string): Promise<FirstRunInstallResult> {
   } catch (error) {
     return { ok: false, detail: installRefusal(error) };
   }
-}
-
-function sameCapabilities(left: readonly string[], right: readonly string[]): boolean {
-  return [...left].sort().join("\u0000") === [...right].sort().join("\u0000");
 }
 
 /** Record that the person finished the first-run wizard and show the chrome. */

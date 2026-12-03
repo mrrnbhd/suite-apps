@@ -19,6 +19,8 @@ export interface FirstRunPack {
     readonly status?: PackStatus;
     /** What the catalogue showed: who signed it and which capabilities it declares. */
     readonly publisher?: string;
+    /** The publisher key fingerprint the catalogue showed, when the host has one. */
+    readonly publisherFingerprint?: string;
     readonly capabilities?: readonly string[];
 }
 export interface FirstRunTheme {

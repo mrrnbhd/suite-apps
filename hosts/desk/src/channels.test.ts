@@ -36,6 +36,12 @@ describe("the chrome bridge", () => {
     expect(pack).not.toContain("suite:shell:uninstall-pack");
   });
 
+  it("re-reads the catalogue on one host channel, never from a pack", () => {
+    expect(chrome).toContain("refreshCatalogue: () =>");
+    expect(chrome).toContain(`"${CHROME_IPC.refreshCatalogue}"`);
+    expect(pack).not.toContain(CHROME_IPC.refreshCatalogue);
+  });
+
   it("listens on the channel the main process broadcasts to", () => {
     expect(chrome).toContain(`"${CHROME_STATE}"`);
   });

@@ -97,7 +97,18 @@ export const CHROME_IPC = {
   backupInspect: "suite:shell:backup-inspect",
   backupRestore: "suite:shell:backup-restore",
   reset: "suite:shell:reset",
+  /**
+   * Re-read the catalogue index. The first-run wizard's Retry names this one
+   * request; it returns the same rows and source sentence the host pushes.
+   */
+  refreshCatalogue: "suite:shell:refresh-catalogue",
 } as const;
+
+/** What one catalogue retry answers: the rows and the sentence naming their source. */
+export interface CatalogueRefreshView {
+  readonly catalogue: readonly CatalogueEntry[];
+  readonly catalogueSource: string;
+}
 
 /** Pushed, not invoked: the chrome redraws from the last state it received. */
 export const CHROME_STATE = "suite:shell:state-changed";

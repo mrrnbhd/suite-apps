@@ -1,0 +1,41 @@
+import type { CataloguePack } from "./catalogue.js";
+import type { InstalledPackInfo } from "./installedPacks.js";
+
+/**
+ * The exact catalogue row the first-run review showed.
+ *
+ * The wizard collapses the catalogue to one row per app id: the highest version
+ * under `compareVersions`. The install therefore names that version instead of
+ * letting the main process take whichever row happens to come first in the
+ * catalogue's own sort order.
+ */
+export function reviewedCatalogueRow(
+  catalogue: readonly CataloguePack[],
+  id: string,
+  version: string,
+): CataloguePack | undefined {
+  return catalogue.find((entry) => entry.id === id && entry.version === version && entry.trusted);
+}
+
+/** What changed between the reviewed row and the archive that actually installed. */
+export type ReviewedArchiveChange = "capabilities" | "publisher";
+
+/**
+ * Compare the archive the installer verified with the row the person reviewed.
+ *
+ * A local-directory row has no index digest, so a file swapped between the scan
+ * and the install can carry a different capability list or be signed by another
+ * trusted key. Either one is a consent the person did not give.
+ */
+export function reviewedArchiveChange(
+  reviewed: Pick<CataloguePack, "capabilities" | "publisher">,
+  installed: Pick<InstalledPackInfo, "capabilities" | "publisher">,
+): ReviewedArchiveChange | null {
+  if (!sameCapabilities(reviewed.capabilities, installed.capabilities)) return "capabilities";
+  if (reviewed.publisher?.fingerprint !== installed.publisher.fingerprint) return "publisher";
+  return null;
+}
+
+function sameCapabilities(left: readonly string[], right: readonly string[]): boolean {
+  return [...left].sort().join("\u0000") === [...right].sort().join("\u0000");
+}

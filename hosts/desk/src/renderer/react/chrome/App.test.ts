@@ -1,6 +1,14 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { CatalogueEntry, InstalledVersionView, ShellState } from "../../../shared.js";
-import { firstRunPacks, firstRunTheme } from "./App.js";
+import {
+  applyCatalogueRefresh,
+  catalogueFetchFailed,
+  deskCatalogueState,
+  firstRunPacks,
+  firstRunTheme,
+  requestCatalogueRefresh,
+  reviewedFirstRunPack,
+} from "./App.js";
 
 const entry = (overrides: Partial<CatalogueEntry> = {}): CatalogueEntry => ({
   id: "canvas",
@@ -82,6 +90,29 @@ describe("the first-run wizard's catalogue", () => {
     ]);
   });
 
+  it("installs the exact reviewed row when two versions and keys exist", () => {
+    const packs = firstRunPacks(
+      state({
+        catalogue: [
+          entry({
+            id: "planner",
+            version: "0.4.1",
+            publisher: { id: "suite", fingerprint: "key-b" },
+          }),
+          entry({
+            id: "planner",
+            version: "0.5.2",
+            publisher: { id: "suite", fingerprint: "key-a" },
+          }),
+        ],
+      }),
+    );
+
+    expect(packs).toHaveLength(1);
+    expect(packs[0]).toMatchObject({ version: "0.5.2", publisherFingerprint: "key-a" });
+    expect(reviewedFirstRunPack(packs, "planner")).toBe(packs[0]);
+  });
+
   it("skips an untrusted entry and one with no publisher", () => {
     const packs = firstRunPacks(
       state({
@@ -94,9 +125,10 @@ describe("the first-run wizard's catalogue", () => {
     expect(packs).toEqual([]);
   });
 
-  it("names the publisher and key, and defaults the capability list", () => {
+  it("names the publisher and its key fingerprint separately", () => {
     const [pack] = firstRunPacks(state({ catalogue: [entry()] }));
-    expect(pack?.publisher).toBe("suite · key aa:bb");
+    expect(pack?.publisher).toBe("suite");
+    expect(pack?.publisherFingerprint).toBe("aa:bb");
     expect(pack?.capabilities).toEqual(["documents"]);
     expect(pack?.description).toBe("Draw things.");
   });
@@ -144,5 +176,89 @@ describe("the first-run wizard's theme", () => {
       }),
     );
     expect(theme).toEqual({ preset: "slate", mode: "light", density: "compact" });
+  });
+});
+
+const READY_SOURCE = "The published catalogue index is in use (sequence 41).";
+const LOCAL_ONLY_SOURCE =
+  "The local catalogue directory is in use; no catalogue index is configured.";
+const REFUSED_SOURCE =
+  "The local catalogue directory is in use; the published index was refused. The index is not signed.";
+
+describe("the first-run wizard's catalogue fetch", () => {
+  it("is unknown before the first state, never an empty success", () => {
+    expect(
+      deskCatalogueState({ source: "", received: false, retrying: false, failure: null }),
+    ).toBe("unknown");
+    expect(catalogueFetchFailed("")).toBe(false);
+  });
+
+  it("shows a failed index fetch and returns to ready after Retry", async () => {
+    const failed = { catalogue: [], catalogueSource: REFUSED_SOURCE };
+    expect(catalogueFetchFailed(REFUSED_SOURCE)).toBe(true);
+    expect(
+      deskCatalogueState({
+        source: failed.catalogueSource,
+        received: true,
+        retrying: false,
+        failure: null,
+      }),
+    ).toBe("failed");
+    // The Retry request is in flight: the wizard says it is reading, not that it is empty.
+    expect(
+      deskCatalogueState({
+        source: failed.catalogueSource,
+        received: true,
+        retrying: true,
+        failure: null,
+      }),
+    ).toBe("loading");
+    let applied = failed;
+    await requestCatalogueRefresh(
+      {
+        refreshCatalogue: async () => ({
+          catalogue: [],
+          catalogueSource: READY_SOURCE,
+        }),
+      },
+      (next) => {
+        applied = applyCatalogueRefresh(applied, next);
+      },
+    );
+    expect(
+      deskCatalogueState({
+        source: applied.catalogueSource,
+        received: true,
+        retrying: false,
+        failure: null,
+      }),
+    ).toBe("ready");
+  });
+
+  it("sends exactly one refresh request and applies its answer", async () => {
+    const refreshCatalogue = vi.fn(async () => ({
+      catalogue: [entry()],
+      catalogueSource: READY_SOURCE,
+    }));
+    const apply = vi.fn();
+    await requestCatalogueRefresh({ refreshCatalogue }, apply);
+    expect(refreshCatalogue).toHaveBeenCalledTimes(1);
+    expect(apply).toHaveBeenCalledWith({ catalogue: [entry()], catalogueSource: READY_SOURCE });
+  });
+
+  it("treats an empty successful catalogue as ready, not failed", () => {
+    expect(catalogueFetchFailed(READY_SOURCE)).toBe(false);
+    expect(
+      deskCatalogueState({
+        source: READY_SOURCE,
+        received: true,
+        retrying: false,
+        failure: null,
+      }),
+    ).toBe("ready");
+  });
+
+  it("keeps the deliberate local-only source ready", () => {
+    expect(catalogueFetchFailed(LOCAL_ONLY_SOURCE)).toBe(false);
   });
 });

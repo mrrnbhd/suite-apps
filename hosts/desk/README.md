@@ -352,9 +352,12 @@ the new-tab picker, the View menu's **Settings…** item, or from a tab's menu.
 
 The first-run wizard is host chrome from `@suite/ui/chrome`. It selects every trusted catalogue app
 by default, chooses palette, brightness and density, and installs the selection concurrently through
-the same verified installer the catalogue uses. Before **Install**, the appearance step lists every
-chosen app's publisher id, key fingerprint, pack id, version and capabilities, so the selection is
-informed consent and the host does not ask once per app. Completion is recorded at
+the same verified installer the catalogue uses. Before **Install**, the appearance step names every
+chosen app's publisher and its key fingerprint under **Signed by …**, describes its capabilities in
+plain words, and shows its version, so the selection is informed consent and the host does not ask
+once per app. The apps step reads the signed catalogue before it offers anything: a failed index read
+keeps setup open with the host's sentence and **Retry**, and an empty verified catalogue offers a
+refresh rather than claiming the catalogue has no apps. Completion is recorded at
 `<dataRoot>/onboarding.json`; a missing, unreadable or older record repeats the wizard. A root that
 already has a space document or a Screen is an upgrade, not a first run. **Skip choosing for now**
 leaves every app unselected and continues to the look step.

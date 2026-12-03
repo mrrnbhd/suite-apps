@@ -106,6 +106,20 @@ export interface PublisherViews {
   readonly of: (packId: string) => PackPublisher | null;
 }
 
+/**
+ * The fingerprint every installed app's row shows.
+ *
+ * Go verifies every archive against the build's pinned key, and never compares
+ * the manifest's `publisher.key` with that pin. An installed row must therefore
+ * name the key that actually signed the pack: one pin answers for every app.
+ */
+export function installedPublisherFingerprints(
+  packs: readonly InstalledPack[],
+  pinnedFingerprint: string,
+): ReadonlyMap<string, string> {
+  return new Map(packs.map((pack) => [pack.manifest.id, pinnedFingerprint]));
+}
+
 /** One installed pack, with the update, older versions and denials the library draws. */
 export function toPackRows(
   packs: readonly InstalledPack[],

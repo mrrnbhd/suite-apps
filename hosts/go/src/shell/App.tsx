@@ -48,7 +48,7 @@ import {
 import { createGoBackupStore } from "../host/backupStore.js";
 import { type CatalogueEntry, createCatalogue } from "../host/catalogue.js";
 import { CAPABILITY_REASONS, type ConsentRecord, openConsentRecord } from "../host/consent.js";
-import { createDocumentStore } from "../host/documents.js";
+import { createDocumentStore, documentsPresent } from "../host/documents.js";
 import { createFileService, mimeFor } from "../host/files.js";
 import { createNotifications } from "../host/notifications.js";
 import {
@@ -56,6 +56,7 @@ import {
   firstRunDecision,
   firstRunRecord,
   markFirstRunStarted,
+  probeFailureDecision,
 } from "../host/onboarding.js";
 import { createPackFiles, packFilesScopeOf } from "../host/packFiles.js";
 import {
@@ -112,6 +113,7 @@ import { scratchModule } from "../modules/scratch/index.js";
 import { ConsentSheet } from "./ConsentSheet.js";
 import {
   consentLabel,
+  installedPublisherFingerprints,
   type PublisherViews,
   preferredWidgetSize,
   refusalActionLabel,
@@ -267,6 +269,10 @@ export function App() {
     if (decision === "wizard") return true;
     return null;
   });
+  /** The bounded upgrade probe could not read the document store. */
+  const [probeFailed, setProbeFailed] = useState(false);
+  /** Bumped by the probe screen's Retry, so the effect runs again. */
+  const [probeAttempt, setProbeAttempt] = useState(0);
   const [mounted, setMounted] = useState<readonly string[]>([]);
   const [restored, setRestored] = useState(false);
   const [loaded, setLoaded] = useState(false);
@@ -304,6 +310,8 @@ export function App() {
   const [publisherFingerprints, setPublisherFingerprints] = useState<ReadonlyMap<string, string>>(
     new Map(),
   );
+  /** The fingerprint of the key this build pins; every catalogue install is checked against it. */
+  const [pinnedPublisherFingerprint, setPinnedPublisherFingerprint] = useState<string | null>(null);
   const [screensVersion, setScreensVersion] = useState(0);
   const [viewportWidth, setViewportWidth] = useState(() =>
     typeof window === "undefined" ? 1024 : window.innerWidth,
@@ -508,20 +516,39 @@ export function App() {
 
   // A keyless profile is either a fresh install or a phone set up before the wizard
   // existed. Documents, a chosen theme or installed apps prove the latter; the density
-  // key does not, because the shell paints it on every launch.
+  // key does not, because the shell paints it on every launch. The document check is a
+  // bounded row count: a store that never answers becomes a Retry, not a splash.
   useEffect(() => {
     if (firstRun !== null || !loaded) return;
+    // The retry counter is the signal; the probe reads nothing from it.
+    void probeAttempt;
     let cancelled = false;
+    setProbeFailed(false);
     void (async () => {
-      let documentCount = 0;
+      let hasDocuments = false;
       try {
-        documentCount = (await documents.list()).length;
-      } catch {
-        // An unreadable store is not evidence of a profile; the other two signals decide.
+        hasDocuments = await documentsPresent();
+      } catch (error) {
+        console.warn("Suite Go: the document store did not answer the upgrade check", error);
+        if (cancelled) return;
+        // The store is only one of the three upgrade signals. A chosen theme or an
+        // installed pack still proves the profile was set up, so a blocked store
+        // must not push an existing profile into setup.
+        const failure = probeFailureDecision({
+          hasTheme: hasStoredThemeChoice(),
+          hasPacks: installed.length > 0,
+        });
+        if (failure === "chrome") {
+          completeFirstRun();
+          setFirstRun(false);
+        } else {
+          setProbeFailed(true);
+        }
+        return;
       }
       if (cancelled) return;
       const decision = firstRunDecision("new", {
-        hasDocuments: documentCount > 0,
+        hasDocuments,
         hasTheme: hasStoredThemeChoice(),
         hasPacks: installed.length > 0,
       });
@@ -536,7 +563,7 @@ export function App() {
     return () => {
       cancelled = true;
     };
-  }, [firstRun, installed, loaded]);
+  }, [firstRun, installed, loaded, probeAttempt]);
 
   // The library and Settings read the verified index, so it is fetched at launch.
   useEffect(() => {
@@ -564,19 +591,20 @@ export function App() {
     })();
   }, [consent, installed, loaded]);
 
-  // The publisher fingerprint is a SHA-256 of the key, so it is computed once per
-  // installed version rather than in every render of the library.
+  // The pinned fingerprint is computed once and reused for every installed row.
+  // Go verifies archives against this key, not the manifest's declared publisher
+  // key, so the row must name the key that actually signed the pack.
   useEffect(() => {
     let cancelled = false;
-    void (async () => {
-      const found = new Map<string, string>();
-      for (const pack of installed) {
-        const key = pack.manifest.publisher?.key ?? PACK_PUBLIC_KEY;
-        if (key.length === 0) continue;
-        found.set(pack.manifest.id, await publisherKeyFingerprint(key));
-      }
-      if (!cancelled) setPublisherFingerprints(found);
-    })();
+    void publisherKeyFingerprint(PACK_PUBLIC_KEY)
+      .then((fingerprint) => {
+        if (cancelled) return;
+        setPinnedPublisherFingerprint(fingerprint);
+        setPublisherFingerprints(installedPublisherFingerprints(installed, fingerprint));
+      })
+      .catch((error: unknown) => {
+        console.warn("Suite Go: the pinned publisher fingerprint could not be computed", error);
+      });
     return () => {
       cancelled = true;
     };
@@ -670,9 +698,18 @@ export function App() {
    *
    * The catalogue is the verified index, the theme is the host profile's choice and
    * density, and an install is the same verified catalogue path the library uses.
-   * Nothing here reads a document or introduces a second installer.
+   * Nothing here reads a document or introduces a second installer. The review's
+   * fingerprint is the key this build pins, which is what the installer checks; an
+   * installed row keeps the fingerprint already computed for it.
    */
-  const firstRunPacks = useMemo(() => toFirstRunPacks(catalogueEntries), [catalogueEntries]);
+  const firstRunPacks = useMemo(
+    () =>
+      toFirstRunPacks(catalogueEntries).map((pack) => {
+        const fingerprint = publisherFingerprints.get(pack.id) ?? pinnedPublisherFingerprint;
+        return fingerprint === null ? pack : { ...pack, publisherFingerprint: fingerprint };
+      }),
+    [catalogueEntries, pinnedPublisherFingerprint, publisherFingerprints],
+  );
 
   /**
    * The catalogue is only ready after a successful verified read. A failure or a read
@@ -1688,6 +1725,42 @@ export function App() {
   // The wizard covers the whole shell, the way Desk hides its chrome for it. The
   // packs are already discovered behind it, so Home is ready when `onComplete` runs.
   if (firstRun === null) {
+    if (probeFailed) {
+      return (
+        <main className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 p-8 text-center">
+          <h1 className="text-[length:var(--text-title,15px)] font-semibold text-[var(--ink)]">
+            Suite couldn’t check its files.
+          </h1>
+          <p className="max-w-[46ch] text-[length:var(--text-body,13px)] leading-relaxed text-[var(--ink-muted)]">
+            The document store didn’t answer. Your documents and apps are untouched. Retry, or open
+            Suite anyway and add apps from Home.
+          </p>
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            <button
+              type="button"
+              className="min-h-[var(--control-height)] rounded-md bg-[var(--accent)] px-[var(--control-padding-x)] text-[length:var(--text-label,12px)] text-[var(--on-accent)]"
+              onClick={() => setProbeAttempt((value) => value + 1)}
+            >
+              Retry
+            </button>
+            <button
+              type="button"
+              className="min-h-[var(--control-height)] rounded-md border border-[var(--hairline)] bg-[var(--surface)] px-[var(--control-padding-x)] text-[length:var(--text-label,12px)] text-[var(--ink)]"
+              onClick={() => {
+                // Opening the chrome does not record completion or start setup: the
+                // keyless profile is probed again on the next launch.
+                setNotice(
+                  "Suite couldn’t check for existing documents. Your apps and files are still on this device.",
+                );
+                setFirstRun(false);
+              }}
+            >
+              Open Suite anyway
+            </button>
+          </div>
+        </main>
+      );
+    }
     return (
       <div
         role="status"
