@@ -1564,15 +1564,15 @@ export function desktopWindowsNote({
       : installer;
   const checksum =
     checksumName === null
-      ? "the checksum published beside the installer on the release page"
+      ? "the checksum published on the release page"
       : draft || tag === null
-        ? `\`${checksumName}.sha256\` beside the installer on the release page`
+        ? `\`${checksumName}.sha256\` on the release page`
         : `[\`${checksumName}.sha256\`](${releaseAssetUrl(tag, `${checksumName}.sha256`)})`;
   return [
     `Suite Desk on Windows is an unsigned x64 installer on the ${channel} channel. It installs`,
     "per user, opens the same packs and keeps its own data root; there is no auto-update.",
     "Windows SmartScreen warns the first time it runs: choose **More info → Run anyway** only",
-    `after checking ${checksum} beside the installer.`,
+    `after checking ${checksum}.`,
     "",
     ...(draft
       ? [
@@ -2234,7 +2234,7 @@ export function releasesPage(
     ...(hasWindowsRow(desktopEntries) && channel !== "slop"
       ? desktopWindowsNote({
           channel,
-          tag,
+          tag: aggregatePublished ? tag : null,
           version: windowsRow?.version ?? null,
           aliasLive: windowsAliasLive,
         })

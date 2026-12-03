@@ -307,6 +307,7 @@ jobs:
           cp "$windows" .dev/release/Suite-Desk-Setup.exe
           cmp "$windows" .dev/release/Suite-Desk-Setup.exe
           sha="$(awk '{print $1}' "${windows}.sha256")"
+          test -n "${sha}"
           printf '%s  %s\n' "$sha" "Suite-Desk-Setup.exe" > .dev/release/Suite-Desk-Setup.exe.sha256
 
       - name: Playwright chromium

@@ -43,7 +43,7 @@ build can still be `alpha`.
 Suite Desk on Windows is an unsigned x64 installer on the stable channel. It installs
 per user, opens the same packs and keeps its own data root; there is no auto-update.
 Windows SmartScreen warns the first time it runs: choose **More info → Run anyway** only
-after checking [`Suite-Desk-Setup-0.7.0.exe.sha256`](https://github.com/mrrnbhd/suite-apps/releases/download/suite-2026.12.03/Suite-Desk-Setup-0.7.0.exe.sha256) beside the installer.
+after checking [`Suite-Desk-Setup-0.7.0.exe.sha256`](https://github.com/mrrnbhd/suite-apps/releases/download/suite-2026.12.03/Suite-Desk-Setup-0.7.0.exe.sha256).
 
 ## Mobile
 

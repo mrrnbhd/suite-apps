@@ -2205,11 +2205,20 @@ describe("Windows installer", () => {
   });
 
   it("says the installer is unsigned and has no auto-update", () => {
-    const lines = desktopWindowsNote({ channel: "stable", draft: true }).join("\n");
+    const lines = desktopWindowsNote({
+      channel: "stable",
+      draft: true,
+      version: "0.2.0",
+    }).join("\n");
     assert.match(lines, /unsigned x64 installer/u);
     assert.match(lines, /SmartScreen/u);
     assert.match(lines, /there is no\s+auto-update/u);
     assert.match(lines, /attached to this draft before publication/u);
+    assert.match(
+      lines,
+      /after checking `Suite-Desk-Setup-0\.2\.0\.exe\.sha256` on the release page\./u,
+    );
+    assert.doesNotMatch(lines, /beside the installer beside/u);
 
     const page = releasesPage(entries, {
       date: "2026-12-03",
@@ -2219,6 +2228,21 @@ describe("Windows installer", () => {
     });
     assert.match(page, /Suite-Desk-Setup-0\.2\.0\.exe/u, "a missing asset is named, not linked");
     assert.doesNotMatch(page, /releases\/latest\/download\/Suite-Desk-Setup\.exe/u);
+
+    const unpublished = releasesPage(entries, {
+      date: "2026-12-03",
+      tag: "suite-2026.12.03",
+      aggregatePublished: false,
+    });
+    assert.doesNotMatch(
+      unpublished,
+      /releases\/download\/suite-2026\.12\.03\/Suite-Desk-Setup-0\.2\.0\.exe\.sha256/u,
+      "an unpublished page does not link a checksum at a tag",
+    );
+    assert.match(
+      unpublished,
+      /after checking `Suite-Desk-Setup-0\.2\.0\.exe\.sha256` on the release page\./u,
+    );
   });
 
   it("adds the installer digest and a Windows check to the Artifacts section", () => {
@@ -2254,6 +2278,7 @@ describe("the release workflow publishes the tables and the alias", () => {
     assert.match(workflow, /cp "\$windows" \.dev\/release\/Suite-Desk-Setup\.exe/u);
     assert.match(workflow, /\.dev\/release\/Suite-Desk-Setup\.exe/u);
     assert.match(workflow, /Suite-Desk-Setup\.exe\.sha256/u);
+    assert.match(workflow, /test -n "\$\{sha\}"/u);
     assert.match(workflow, /gh release upload "\$\{tag\}"[^\n]*Suite-Desk-Setup\.exe/u);
   });
 });
