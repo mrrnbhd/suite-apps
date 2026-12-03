@@ -341,11 +341,11 @@ codec, the hosts and the device pass exist.
 - **Envelope v2 is self-contained.** The payload is AES-256-GCM under a random workspace key; the
   header carries the cipher, KDF parameters, salt, IVs, workspace and key ids and two wrapped copies
   of the workspace key. The header's immutable core is the payload's additional authenticated data;
-  the KDF, salt and wraps are rewritable and carry their own wrap AAD, so changing a passphrase
-  never re-encrypts a payload. A single document plus the passphrase or the kit opens on a new
-  installation that does not hold another workspace, which is what makes a copied file and a
-  restored installation work. Packs do not change: the host hands plaintext through the existing
-  document handle.
+  the KDF and salt sit in the passphrase wrap's own context, the recovery wrap has its own, and
+  changing a passphrase never re-encrypts a payload. A single document plus the passphrase or the
+  kit opens on a new installation that does not hold another workspace, which is what makes a copied
+  file and a restored installation work. Packs do not change: the host hands plaintext through the
+  existing document handle.
 - **Two ways to unwrap one key.** A random 32-byte workspace key is wrapped by a scrypt-derived
   passphrase key and, separately, by a random recovery key in a one-time kit. The passphrase is never
   stored; the unwrapped key lives in host-process memory (the Electron main process on Desk, the shell
