@@ -15,6 +15,8 @@ export function App() {
   const [replica, setReplica] = useState<DocumentReplica | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** False until the host has said whether it opened an existing budget. */
+  const [launchReady, setLaunchReady] = useState(false);
   const newBudgetOpen = useUiStore((state) => state.newBudgetOpen);
 
   const replicaRef = useRef<DocumentReplica | null>(null);
@@ -40,20 +42,34 @@ export function App() {
         }>;
       }
     ).__suiteBudgetLaunch;
-    if (launch === undefined) return;
+    if (launch === undefined) {
+      // No launch context means no host is asking for a document; the library
+      // is the only screen this page can offer.
+      setLaunchReady(true);
+      return;
+    }
+    let live = true;
     void launch
-      .then((context) => {
+      .then(async (context) => {
         if (context.kind === "document" && typeof context.documentId === "string") {
-          void openBudget(context.documentId);
+          // Wait for the open before revealing anything: the library must not
+          // flash (or read every budget) while a document is on its way.
+          await openBudget(context.documentId);
         } else if (context.kind === "create") {
           useUiStore.getState().setNewBudgetOpen(true);
         }
         // A launcher launch leaves the library visible: a pack host with no
         // window to hand a file to has to offer the first budget itself.
+        if (live) setLaunchReady(true);
       })
       .catch((cause: unknown) => {
+        if (!live) return;
         setError(cause instanceof Error ? cause.message : String(cause));
+        setLaunchReady(true);
       });
+    return () => {
+      live = false;
+    };
   }, [openBudget]);
 
   useEffect(() => {
@@ -186,6 +202,10 @@ export function App() {
       offCommand();
     };
   }, [closeBudget, exportBudget, exportRecords, importBudget]);
+
+  // The document launch owns this frame until it has opened; the launcher is
+  // only for a host that has no budget to hand over.
+  if (!launchReady) return null;
 
   return (
     <>

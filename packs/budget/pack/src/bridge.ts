@@ -45,8 +45,8 @@ import {
  * `@suite/pack-runtime`; this file supplies Budget's library, its file codec and
  * its snapshot policy.
  *
- * Nothing here is desktop-only: no Node, no Electron, no absolute path. The
- * document id is the pack's file name and the only identity a caller may pass;
+ * Nothing here is desktop-only: no Node, no Electron, no absolute path. The host
+ * owns the storage id; a library entry names the id the host returned, and
  * `LibraryEntry.path` is a display value with the same value, never a path.
  */
 
