@@ -132,14 +132,14 @@ describe("FirstRun", () => {
     renderFirstRun({ packs: [], catalogueState: "loading" });
 
     expect(screen.getByRole("status")).toHaveTextContent("Reading the app catalogue");
-    expect(screen.queryByText(/no apps for this phone/u)).not.toBeInTheDocument();
+    expect(screen.queryByText(/no apps for this device/u)).not.toBeInTheDocument();
   });
 
   it("offers Refresh when the catalogue is ready but empty", () => {
     const onRefreshCatalogue = vi.fn();
     renderFirstRun({ packs: [], onRefreshCatalogue });
 
-    expect(screen.getByText(/no apps for this phone/u)).toBeVisible();
+    expect(screen.getByText(/no apps for this device/u)).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
     expect(onRefreshCatalogue).toHaveBeenCalledTimes(1);
     expect(screen.getByRole("button", { name: "Continue" })).toBeEnabled();
@@ -208,7 +208,8 @@ describe("FirstRun", () => {
         {
           ...canvas,
           description: "Boards and cards",
-          publisher: "suite.run · key 9f2c 41a0",
+          publisher: "suite.run",
+          publisherFingerprint: "9f2c 41a0",
           capabilities: ["documents", "identity.pack"],
         },
         { ...planner, capabilities: [] },
@@ -217,13 +218,23 @@ describe("FirstRun", () => {
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
 
     expect(screen.getByText("Boards and cards")).toBeVisible();
-    expect(screen.getByText(/Published by suite.run\./u)).toBeVisible();
+    expect(screen.getByText(/Signed by suite\.run\./u)).toBeVisible();
+    expect(screen.getByText(/Key fingerprint 9f2c 41a0/u)).toBeVisible();
+    expect(screen.getAllByText(/Key fingerprint/u)).toHaveLength(1);
     expect(screen.getAllByText(/Verified against the signed catalogue/u)).toHaveLength(2);
     expect(screen.getByText("Keeps its own documents on this device")).toBeVisible();
     expect(screen.getByText("Uses a key derived for this app")).toBeVisible();
     expect(screen.queryByText("identity.pack")).not.toBeInTheDocument();
     expect(screen.queryByText("no capabilities")).not.toBeInTheDocument();
     expect(screen.queryByText("canvas")).not.toBeInTheDocument();
+  });
+
+  it("shows the publisher without inventing a fingerprint the host did not supply", () => {
+    renderFirstRun({ packs: [{ ...canvas, publisher: "suite.run" }] });
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+
+    expect(screen.getByText(/Signed by suite\.run\./u)).toBeVisible();
+    expect(screen.queryByText(/Key fingerprint/u)).not.toBeInTheDocument();
   });
 
   it("uses the install tiles and the real action as the theme preview", () => {

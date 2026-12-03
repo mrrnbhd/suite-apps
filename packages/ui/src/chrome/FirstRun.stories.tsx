@@ -23,6 +23,7 @@ const PACKS: readonly FirstRunPack[] = [
     description: "Boards, cards and the book reader",
     version: "0.1.13",
     publisher: "suite.run",
+    publisherFingerprint: "9f2c 41a0 77be 5d18 3ac6 0f92 6e41 b7d5",
     capabilities: ["documents", "files", "network", "identity.pack"],
   },
   {
@@ -31,6 +32,7 @@ const PACKS: readonly FirstRunPack[] = [
     description: "Plans, tasks and reminders",
     version: "0.5.2",
     publisher: "suite.run",
+    publisherFingerprint: "9f2c 41a0 77be 5d18 3ac6 0f92 6e41 b7d5",
     capabilities: ["documents", "network", "notifications"],
   },
 ];
@@ -94,6 +96,8 @@ export const Phone: Story = {
     await expect(canvas.getByText("1 selected")).toBeVisible();
     await userEvent.click(canvas.getByRole("button", { name: "Continue" }));
     await expect(canvas.getByRole("heading", { name: "Make it yours." })).toBeVisible();
+    await expect(canvas.getAllByText(/Signed by suite\.run\./u)).toHaveLength(1);
+    await expect(canvas.getAllByText(/Key fingerprint/u)).toHaveLength(1);
     await userEvent.click(canvas.getByRole("button", { name: "Install 1 app" }));
     await expect(await canvas.findByText(/You.re set/u)).toBeVisible();
     await userEvent.click(canvas.getByRole("button", { name: "Continue to Home" }));

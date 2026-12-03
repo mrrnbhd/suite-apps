@@ -24,6 +24,8 @@ export interface FirstRunPack {
   readonly status?: PackStatus;
   /** What the catalogue showed: who signed it and which capabilities it declares. */
   readonly publisher?: string;
+  /** The publisher key fingerprint the catalogue showed, when the host has one. */
+  readonly publisherFingerprint?: string;
   readonly capabilities?: readonly string[];
 }
 
@@ -247,6 +249,7 @@ function InstallReview({ packs }: { readonly packs: readonly FirstRunPack[] }) {
           <ul className="m-0 flex list-none flex-col gap-[var(--control-gap)] p-0">
             {packs.map((pack) => {
               const publisher = publisherName(pack.publisher);
+              const fingerprint = pack.publisherFingerprint?.trim();
               const access = [...new Set((pack.capabilities ?? []).map(accessCopy))];
               return (
                 <li
@@ -279,9 +282,14 @@ function InstallReview({ packs }: { readonly packs: readonly FirstRunPack[] }) {
                     </div>
                   </div>
                   <p className="mt-2 text-[length:var(--text-label,12px)] text-[var(--ink-muted)]">
-                    {publisher === null ? "Publisher not listed." : `Published by ${publisher}.`}{" "}
+                    {publisher === null ? "Publisher not listed." : `Signed by ${publisher}.`}{" "}
                     Verified against the signed catalogue.
                   </p>
+                  {fingerprint === undefined || fingerprint.length === 0 ? null : (
+                    <p className="mt-1 break-all font-mono text-[length:var(--text-caption,11px)] text-[var(--ink-faint)]">
+                      Key fingerprint {fingerprint}
+                    </p>
+                  )}
                   {access.length === 0 ? null : (
                     <div className="mt-2">
                       <p className="text-[length:var(--text-label,12px)] font-semibold text-[var(--ink-muted)]">
@@ -548,7 +556,7 @@ export function FirstRun({
                   <p className="mt-2 text-[length:var(--text-label,12px)] text-[var(--ink-muted)]">
                     {onRefreshCatalogue === undefined
                       ? "Setup stays open."
-                      : "Check this phone's connection, then refresh. Setup stays open."}
+                      : "Refresh to read it again. Setup stays open."}
                   </p>
                   {onRefreshCatalogue === undefined ? null : (
                     <Button variant="secondary" className="mt-4" onClick={onRefreshCatalogue}>
@@ -559,7 +567,7 @@ export function FirstRun({
               ) : packs.length === 0 ? (
                 <div className="rounded-lg border border-dashed border-[var(--border-strong)] p-6">
                   <p className="text-[length:var(--text-body,13px)] text-[var(--ink)]">
-                    The signed catalogue has no apps for this phone right now.
+                    The signed catalogue has no apps for this device right now.
                   </p>
                   <p className="mt-2 text-[length:var(--text-label,12px)] text-[var(--ink-muted)]">
                     {onRefreshCatalogue === undefined
