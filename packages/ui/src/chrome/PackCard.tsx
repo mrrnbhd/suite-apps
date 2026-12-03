@@ -58,7 +58,7 @@ export function PackCard({
   return (
     <div
       className={cx(
-        "group relative flex w-full min-w-0 flex-col rounded-lg border",
+        "group relative flex h-full w-full min-w-0 flex-col rounded-lg border",
         selected
           ? "border-[var(--accent)] bg-[var(--surface-strong)]"
           : cx(EDGE.hairline, SURFACE.base),
@@ -70,7 +70,7 @@ export function PackCard({
         aria-pressed={selected}
         onClick={onSelect}
         className={cx(
-          "flex w-full items-start gap-3 rounded-lg p-3 text-left",
+          "flex w-full flex-1 items-start gap-3 rounded-lg p-3 text-left",
           "hover:bg-[var(--surface-sunk)]",
           MOTION,
           FOCUS_RING,
@@ -96,7 +96,7 @@ export function PackCard({
             )}
           </span>
         )}
-        <span className="min-w-0 flex-1">
+        <span className="flex min-w-0 flex-1 flex-col self-stretch">
           <span className="flex items-baseline gap-2 pr-6">
             <span
               className={cx(
@@ -124,7 +124,7 @@ export function PackCard({
           )}
           <span
             className={cx(
-              "mt-2 block text-[length:var(--text-caption,11px)]",
+              "mt-auto block pt-2 text-[length:var(--text-caption,11px)]",
               status === "installed" ? INK.muted : INK.faint,
               status === "update" ? "text-[var(--accent)]" : undefined,
             )}

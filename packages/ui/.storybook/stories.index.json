@@ -474,6 +474,19 @@
       ]
     },
     {
+      "id": "chrome-packcard--uneven-descriptions",
+      "title": "Chrome/PackCard",
+      "root": "Chrome",
+      "name": "Uneven Descriptions",
+      "importPath": "src/chrome/PackCard.stories.tsx",
+      "module": "packages/ui/src/chrome/PackCard.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:host",
+        "status:experimental"
+      ]
+    },
+    {
       "id": "chrome-packcard--update-available",
       "title": "Chrome/PackCard",
       "root": "Chrome",

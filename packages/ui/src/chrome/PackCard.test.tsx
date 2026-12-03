@@ -49,4 +49,14 @@ describe("PackCard", () => {
 
     expect(screen.getByText("N")).toBeInTheDocument();
   });
+
+  it("fills its cell and keeps the state line on the bottom edge", () => {
+    const { container } = render(<PackCard name="Budget" status="installed" onSelect={() => {}} />);
+
+    const card = container.firstElementChild;
+    const state = screen.getByText("Installed");
+
+    expect(card?.className).toContain("h-full");
+    expect(state.className).toContain("mt-auto");
+  });
 });
