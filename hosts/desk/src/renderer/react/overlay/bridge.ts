@@ -8,6 +8,7 @@ import type {
   OverlayClosedMessage,
   OverlayCommandRequest,
   OverlayDescriptor,
+  ResetSuiteResult,
 } from "../../../shared.js";
 
 /**
@@ -33,6 +34,7 @@ export interface OverlayApi {
   backupChoose(): Promise<BackupSelectionView | null>;
   backupInspect(token: string, passphrase: string): Promise<BackupInspectResult>;
   backupRestore(request: BackupRestoreRequest): Promise<BackupRestoreResult>;
+  reset(): Promise<ResetSuiteResult>;
   onShow(listener: (descriptor: OverlayDescriptor) => void): void;
   onHide(listener: () => void): void;
 }

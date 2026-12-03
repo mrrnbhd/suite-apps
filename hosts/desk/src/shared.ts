@@ -96,6 +96,7 @@ export const CHROME_IPC = {
   backupChoose: "suite:shell:backup-choose",
   backupInspect: "suite:shell:backup-inspect",
   backupRestore: "suite:shell:backup-restore",
+  reset: "suite:shell:reset",
 } as const;
 
 /** Pushed, not invoked: the chrome redraws from the last state it received. */
@@ -137,6 +138,7 @@ export const OVERLAY_IPC = {
   backupChoose: "suite:overlay:backup-choose",
   backupInspect: "suite:overlay:backup-inspect",
   backupRestore: "suite:overlay:backup-restore",
+  reset: "suite:overlay:reset",
 } as const;
 
 /** Pushed, not invoked: main tells the chrome its overlay closed, so focus returns. */
@@ -458,7 +460,7 @@ function isFoldRow(value: unknown): value is OverlayFoldRow {
 }
 
 function isSettingsSection(value: unknown): value is PackSettingsSection {
-  return value === "appearance" || value === "home" || value === "packs";
+  return value === "appearance" || value === "home" || value === "packs" || value === "data";
 }
 
 function isThemeChoice(value: unknown): value is ThemeChoice {
@@ -1120,6 +1122,12 @@ export interface BackupRestoreResult {
   readonly ok: boolean;
   readonly message: string;
   readonly preRestoreBackup: string | null;
+}
+
+/** What a Reset Suite call reports. A success restarts the host. */
+export interface ResetSuiteResult {
+  readonly ok: boolean;
+  readonly message: string;
 }
 
 export interface ShellState {

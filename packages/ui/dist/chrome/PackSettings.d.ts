@@ -38,6 +38,12 @@ export interface PackSettingsDataProps {
         readonly confirmReplace: boolean;
     }) => void;
     readonly onCancelRestore: () => void;
+    /** A wipe is in flight; the confirm control and the entry point are disabled. */
+    readonly resetBusy: boolean;
+    /** A host sentence about a failed reset. A success restarts the host instead. */
+    readonly resetNotice: string | null;
+    /** Remove this installation's data. The host relaunches into first run. */
+    readonly onReset: () => void;
 }
 export interface PackSettingsProps {
     readonly open: boolean;

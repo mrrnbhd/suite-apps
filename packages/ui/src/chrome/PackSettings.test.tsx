@@ -89,6 +89,9 @@ function backupProps(overrides: Partial<PackSettingsDataProps> = {}): PackSettin
     onInspect: vi.fn(),
     onRestore: vi.fn(),
     onCancelRestore: vi.fn(),
+    resetBusy: false,
+    resetNotice: null,
+    onReset: vi.fn(),
     ...overrides,
   };
 }
@@ -368,6 +371,80 @@ describe("the Backup section", () => {
       data: backupProps({ notice: "Wrote suite-backup-2026-12-03.suitebackup." }),
     });
     expect(html).toContain("Wrote suite-backup-2026-12-03.suitebackup.");
+  });
+});
+
+describe("the Reset Suite block", () => {
+  it("names what a reset removes and what stays", () => {
+    const html = markup({ section: "data", data: backupProps() });
+    expect(html).toContain("Reset Suite");
+    for (const word of [
+      "documents",
+      "app files",
+      "consent and publisher trust",
+      "Screens",
+      "theme and settings",
+      "recents",
+      "reminders",
+      "installed apps",
+      "device identity",
+    ]) {
+      expect(html).toContain(word);
+    }
+    expect(html).toContain("The app code stays.");
+    expect(html).toContain("Export a backup first");
+  });
+
+  it("requires the confirmation before the destructive action", () => {
+    const onReset = vi.fn();
+    render(
+      <PackSettings
+        {...settingsProps({ section: "data", data: backupProps({ onReset }) })}
+      />,
+    );
+    fireEvent.click(view.getByRole("button", { name: "Reset Suite…" }));
+
+    const reset = view.getByRole("button", { name: "Reset Suite" });
+    const checkbox = view.getByLabelText(/I understand Reset Suite removes/u);
+    expect(reset).toBeDisabled();
+    expect(checkbox).toHaveFocus();
+    fireEvent.click(checkbox);
+    expect(reset).toBeEnabled();
+    fireEvent.click(reset);
+    expect(onReset).toHaveBeenCalledTimes(1);
+  });
+
+  it("cancels back to the entry point and keeps the change undone", () => {
+    const onReset = vi.fn();
+    render(
+      <PackSettings
+        {...settingsProps({ section: "data", data: backupProps({ onReset }) })}
+      />,
+    );
+    const entry = view.getByRole("button", { name: "Reset Suite…" });
+    fireEvent.click(entry);
+    fireEvent.click(view.getByRole("button", { name: "Cancel" }));
+
+    expect(onReset).not.toHaveBeenCalled();
+    expect(view.getByRole("button", { name: "Reset Suite…" })).toHaveFocus();
+    expect(view.queryByRole("button", { name: "Reset Suite" })).not.toBeInTheDocument();
+  });
+
+  it("shows a failure sentence in place and stays usable", () => {
+    render(
+      <PackSettings
+        {...settingsProps({
+          section: "data",
+          data: backupProps({
+            resetNotice: "The data could not be cleared. Nothing was changed.",
+          }),
+        })}
+      />,
+    );
+    expect(view.getByRole("alert")).toHaveTextContent(
+      "The data could not be cleared. Nothing was changed.",
+    );
+    expect(view.getByRole("button", { name: "Reset Suite…" })).toBeEnabled();
   });
 });
 

@@ -118,6 +118,9 @@ const backupSettings: PackSettingsDataProps = {
   onInspect: () => {},
   onRestore: () => {},
   onCancelRestore: () => {},
+  resetBusy: false,
+  resetNotice: null,
+  onReset: () => {},
 };
 
 /** Backup on a phone: what the file holds, the identity choice and the replace confirmation. */
@@ -153,5 +156,26 @@ export const BackupExport: Story = {
     await expect(canvas.getByText("The passphrases do not match.")).toBeInTheDocument();
     await userEvent.click(canvas.getByRole("button", { name: "Show export passphrase" }));
     await expect(passphrase).toHaveAttribute("type", "text");
+  },
+};
+
+/** Reset Suite on a phone: the acknowledgement gates the destructive action. */
+export const Reset: Story = {
+  args: { section: "data", data: backupExportSettings },
+  globals: { viewport: { value: "phone" } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const entry = canvas.getByRole("button", { name: "Reset Suite…" });
+    await userEvent.click(entry);
+
+    const acknowledgement = canvas.getByLabelText(/I understand Reset Suite removes/u);
+    const reset = canvas.getByRole("button", { name: "Reset Suite" });
+    await expect(acknowledgement).toHaveFocus();
+    await expect(reset).toBeDisabled();
+    await userEvent.click(acknowledgement);
+    await expect(reset).toBeEnabled();
+    await userEvent.click(canvas.getByRole("button", { name: "Cancel" }));
+    await expect(canvas.getByRole("button", { name: "Reset Suite…" })).toHaveFocus();
+    await expect(canvas.queryByRole("button", { name: "Reset Suite" })).not.toBeInTheDocument();
   },
 };

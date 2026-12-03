@@ -151,6 +151,8 @@ export function ChromeApp({ api }: ChromeAppProps) {
   const [settingsSection, setSettingsSection] = useState<PackSettingsSection>("appearance");
   const [backupBusy, setBackupBusy] = useState(false);
   const [backupNotice, setBackupNotice] = useState<string | null>(null);
+  const [resetBusy, setResetBusy] = useState(false);
+  const [resetNotice, setResetNotice] = useState<string | null>(null);
   const [backupSelection, setBackupSelection] = useState<{
     readonly token: string;
     readonly name: string;
@@ -323,8 +325,28 @@ export function ChromeApp({ api }: ChromeAppProps) {
         setBackupSelection(null);
         setBackupNotice(null);
       },
+      resetBusy,
+      resetNotice,
+      onReset: () => {
+        setResetBusy(true);
+        setResetNotice(null);
+        void api
+          .reset()
+          .then((result) => {
+            setResetBusy(false);
+            if (result.ok) return;
+            setResetNotice(result.message);
+            notify(result.message);
+          })
+          .catch((error: unknown) => {
+            setResetBusy(false);
+            const sentence = message(error, "The Suite data could not be cleared.");
+            setResetNotice(sentence);
+            notify(sentence);
+          });
+      },
     }),
-    [api, backupBusy, backupNotice, backupSelection, notify],
+    [api, backupBusy, backupNotice, backupSelection, notify, resetBusy, resetNotice],
   );
 
   const openHomeTab = useCallback(() => {

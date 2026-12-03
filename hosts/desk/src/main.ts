@@ -141,6 +141,7 @@ import {
   ReminderQueue,
   ReminderScheduler,
 } from "./reminders.js";
+import { ResetSuiteError, recoverInterruptedReset, resetSuite } from "./reset.js";
 import { SCREENS_INDEX_FILENAME, ScreenSet, writeScreenFile } from "./screens.js";
 import { type PackSender, packSender, packSenderForPack } from "./senders.js";
 import {
@@ -172,6 +173,7 @@ import {
   type PackLaunchContext,
   type RelayLifecycle,
   type RelayView,
+  type ResetSuiteResult,
   type ThemeView,
 } from "./shared.js";
 import { SpaceStore } from "./spaces.js";
@@ -357,6 +359,14 @@ async function bootstrap(): Promise<void> {
   app.setAppUserModelId("run.suite.desk");
 
   const dataRoot = dataRootFor();
+  // A crash between a reset's two steps leaves the previous tree beside the
+  // root. Put it back, or finish the reset, before `mkdir` opens an empty root.
+  try {
+    await recoverInterruptedReset(dataRoot);
+  } catch (error) {
+    console.error("[desk] an interrupted reset could not be recovered", error);
+    throw error;
+  }
   // A crash between the two restore renames leaves a marker and the replaced
   // tree beside the root. Put the old tree back before `mkdir` hides the state;
   // a recovery that cannot finish stops the launch rather than opening empty.
@@ -1478,9 +1488,10 @@ function registerIpc(): void {
     inspectSelectedBackup(token, passphrase),
   );
   onChrome(CHROME_IPC.backupRestore, (request) => restoreSelectedBackup(request));
+  onChrome(CHROME_IPC.reset, () => resetSuiteFromSettings());
 
   // The overlay is the Settings surface above a pack, so it needs the same
-  // four calls. Its channels stay separate so the chrome bridge cannot invoke
+  // calls. Its channels stay separate so the chrome bridge cannot invoke
   // an overlay action and the overlay cannot pretend to be the chrome.
   onOverlay(OVERLAY_IPC.backupExport, (passphrase) => exportBackupFromDialog(passphrase));
   onOverlay(OVERLAY_IPC.backupChoose, () => chooseBackupFile());
@@ -1488,6 +1499,7 @@ function registerIpc(): void {
     inspectSelectedBackup(token, passphrase),
   );
   onOverlay(OVERLAY_IPC.backupRestore, (request) => restoreSelectedBackup(request));
+  onOverlay(OVERLAY_IPC.reset, () => resetSuiteFromSettings());
 
   onPack(PACK_IPC.launch, (sender): PackLaunchContext => {
     return window?.launchFor(sender.tabId) ?? LAUNCHER_CONTEXT;
@@ -1900,6 +1912,41 @@ async function restoreSelectedBackup(request: unknown): Promise<BackupRestoreRes
       preRestoreBackup: null,
     };
   }
+}
+
+/**
+ * Clear the installation and restart into first run.
+ *
+ * Pack views close and the relay stops before the root moves, so no live writer
+ * can recreate the old data. The adapter keeps the previous tree beside the
+ * root until the fresh one exists; a failure returns a sentence and Settings
+ * stays usable. A success is followed by the same delayed relaunch a restore uses.
+ */
+async function resetSuiteFromSettings(): Promise<ResetSuiteResult> {
+  try {
+    reminderScheduler?.stop();
+    relayBroker?.closeAll();
+    await relaySupervisor?.stop().catch((error: unknown) => {
+      console.warn("[desk] the relay worker could not be stopped before reset", error);
+    });
+    await window?.closeAllPackViews();
+    await resetSuite({ dataRoot: dataRootFor() });
+  } catch (error) {
+    console.warn("[desk] the Suite data could not be cleared", error);
+    return {
+      ok: false,
+      message:
+        error instanceof ResetSuiteError
+          ? error.message
+          : "The Suite data could not be cleared. Nothing was changed.",
+    };
+  }
+
+  setTimeout(() => {
+    app.relaunch();
+    app.exit(0);
+  }, 1200);
+  return { ok: true, message: "Suite data was cleared. Suite will restart." };
 }
 
 function externalDialog(): ExternalDialog {

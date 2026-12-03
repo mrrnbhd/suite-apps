@@ -48,6 +48,12 @@ export interface PackSettingsDataProps {
     readonly confirmReplace: boolean;
   }) => void;
   readonly onCancelRestore: () => void;
+  /** A wipe is in flight; the confirm control and the entry point are disabled. */
+  readonly resetBusy: boolean;
+  /** A host sentence about a failed reset. A success restarts the host instead. */
+  readonly resetNotice: string | null;
+  /** Remove this installation's data. The host relaunches into first run. */
+  readonly onReset: () => void;
 }
 
 const MODES = [
@@ -262,6 +268,11 @@ export function PackSettings({
   const [showRestore, setShowRestore] = useState(false);
   const [includeIdentity, setIncludeIdentity] = useState(false);
   const [replaceConfirmed, setReplaceConfirmed] = useState(false);
+  const [resetOpen, setResetOpen] = useState(false);
+  const [resetConfirmed, setResetConfirmed] = useState(false);
+  const resetTrigger = useRef<HTMLButtonElement | null>(null);
+  const resetCheckbox = useRef<HTMLInputElement | null>(null);
+  const returnResetFocus = useRef(false);
   const sections =
     data === undefined ? packSettingsSections.filter((id) => id !== "data") : packSettingsSections;
 
@@ -276,7 +287,29 @@ export function PackSettings({
     setShowRestore(false);
     setIncludeIdentity(false);
     setReplaceConfirmed(false);
+    setResetOpen(false);
+    setResetConfirmed(false);
   }, [open]);
+
+  // Opening the reset confirmation lands on the acknowledgement, never on the
+  // destructive button. Cancel moves the keyboard back to the entry point.
+  useEffect(() => {
+    if (!resetOpen) return;
+    resetCheckbox.current?.focus();
+  }, [resetOpen]);
+
+  // Cancel returns the keyboard to the entry point once it is back in the tree.
+  useEffect(() => {
+    if (resetOpen || !returnResetFocus.current) return;
+    returnResetFocus.current = false;
+    resetTrigger.current?.focus();
+  }, [resetOpen]);
+
+  const cancelReset = (): void => {
+    returnResetFocus.current = true;
+    setResetOpen(false);
+    setResetConfirmed(false);
+  };
 
   // A different chosen file starts a new restore, so the old passphrase and
   // confirmations cannot carry over to it.
@@ -468,7 +501,7 @@ export function PackSettings({
           <section
             id="settings-data"
             className="settings-section"
-            aria-label="Backup"
+            aria-label="Backup and reset"
             hidden={section !== "data"}
           >
             <h2>Export a backup</h2>
@@ -642,6 +675,79 @@ export function PackSettings({
                 {data.notice}
               </p>
             )}
+
+            <div className="settings-danger">
+              <h2>Reset Suite</h2>
+              <p className="settings-note">
+                Reset returns this installation to its first-run state. It removes this device's
+                documents, app files, consent and publisher trust, Screens, theme and settings,
+                recents, reminders, installed apps and the device identity. The app code stays. This
+                cannot be undone.
+              </p>
+              <div className="settings-choices">
+                <button
+                  type="button"
+                  className="action"
+                  disabled={data.busy || data.resetBusy}
+                  onClick={() => {
+                    document.getElementById("backup-export-passphrase")?.focus();
+                  }}
+                >
+                  Export a backup first
+                </button>
+              </div>
+              {resetOpen ? (
+                <>
+                  <label className="settings-check">
+                    <input
+                      ref={resetCheckbox}
+                      type="checkbox"
+                      checked={resetConfirmed}
+                      disabled={data.resetBusy}
+                      onChange={(event) => setResetConfirmed(event.target.checked)}
+                    />
+                    <span>
+                      I understand Reset Suite removes the data listed above and cannot be undone.
+                    </span>
+                  </label>
+                  <div className="settings-choices">
+                    <button
+                      type="button"
+                      className="action action-confirm"
+                      disabled={data.resetBusy || !resetConfirmed}
+                      onClick={() => data.onReset()}
+                    >
+                      {data.resetBusy ? "Resetting…" : "Reset Suite"}
+                    </button>
+                    <button
+                      type="button"
+                      className="action"
+                      disabled={data.resetBusy}
+                      onClick={cancelReset}
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <div className="settings-choices">
+                  <button
+                    ref={resetTrigger}
+                    type="button"
+                    className="action"
+                    disabled={data.busy || data.resetBusy}
+                    onClick={() => setResetOpen(true)}
+                  >
+                    Reset Suite…
+                  </button>
+                </div>
+              )}
+              {data.resetNotice === null ? null : (
+                <p className="settings-note" role="alert">
+                  {data.resetNotice}
+                </p>
+              )}
+            </div>
           </section>
         )}
       </div>

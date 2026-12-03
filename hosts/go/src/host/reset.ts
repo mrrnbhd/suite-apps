@@ -1,0 +1,100 @@
+import { Directory, Filesystem } from "@capacitor/filesystem";
+import { createDocumentBackup } from "./documents.js";
+
+/**
+ * Suite Go's Reset Suite adapter.
+ *
+ * The phone keeps no data root to rename, so reset clears each store the shell
+ * owns: the `suite-go:` key-value entries (tabs, theme, density, recents,
+ * Screens and consent), the IndexedDB documents, the pack file store, installed
+ * pack directories and the device key. Every value is host storage, never a
+ * document: the adapter copies nothing out and reads no payload.
+ *
+ * Suite Go has no first-run wizard. Its first-run state is an empty shell: no
+ * `suite-go:` key, no document and no installed pack. Clearing those is what
+ * makes the next launch the start state, and `isGoFirstRun` states the test.
+ */
+
+const LOCAL_PREFIX = "suite-go:";
+const PACK_FILES_ROOT = "pack-files";
+const PACKS_ROOT = "packs";
+const IDENTITY_PATH = "identity/device.json";
+
+export interface ResetSuiteStores {
+  /** Every localStorage key on the page, so the adapter can filter its own. */
+  readonly keys: readonly string[];
+  readonly removeKey: (key: string) => void;
+  readonly clearDocuments: () => Promise<void>;
+  readonly removePackFiles: () => Promise<void>;
+  readonly removeIdentity: () => Promise<void>;
+  readonly removePacks: () => Promise<void>;
+}
+
+export interface ResetSuiteOutcome {
+  readonly removedKeys: number;
+}
+
+/** A shell with no `suite-go:` key left is Suite Go's first-run state. */
+export function isGoFirstRun(keys: readonly string[]): boolean {
+  return !keys.some((key) => key.startsWith(LOCAL_PREFIX));
+}
+
+/**
+ * Clear every store in order and report how many keys went.
+ *
+ * A later step failing still leaves the earlier stores cleared, which is why the
+ * caller reports the sentence and leaves Settings usable. Nothing here deletes a
+ * document the person owns outside the app sandbox; pack files and documents are
+ * the host's own copies.
+ */
+export async function resetGoSuite(stores: ResetSuiteStores): Promise<ResetSuiteOutcome> {
+  const suiteKeys = stores.keys.filter((key) => key.startsWith(LOCAL_PREFIX));
+  for (const key of suiteKeys) stores.removeKey(key);
+  await stores.clearDocuments();
+  await stores.removePackFiles();
+  await stores.removeIdentity();
+  await stores.removePacks();
+  return { removedKeys: suiteKeys.length };
+}
+
+function isNotFound(error: unknown): boolean {
+  const candidate = error as { code?: unknown; message?: unknown } | undefined;
+  if (typeof candidate?.code === "string" && /NOT_FOUND|ENOENT/i.test(candidate.code)) return true;
+  const message = error instanceof Error ? error.message : String(error);
+  return /not exist|not found|no such|ENOENT/i.test(message);
+}
+
+async function removeDirectory(path: string): Promise<void> {
+  await Filesystem.rmdir({ path, directory: Directory.Data, recursive: true }).catch(
+    (error: unknown) => {
+      if (!isNotFound(error)) throw error;
+    },
+  );
+}
+
+/** The production adapter over Capacitor Filesystem, IndexedDB and localStorage. */
+export function createGoResetSuite(): { run(): Promise<ResetSuiteOutcome> } {
+  const documents = createDocumentBackup();
+  return {
+    async run() {
+      const keys: string[] = [];
+      for (let index = 0; index < localStorage.length; index += 1) {
+        const key = localStorage.key(index);
+        if (key !== null) keys.push(key);
+      }
+      return resetGoSuite({
+        keys,
+        removeKey: (key) => localStorage.removeItem(key),
+        clearDocuments: () => documents.replace([]),
+        removePackFiles: () => removeDirectory(PACK_FILES_ROOT),
+        removeIdentity: () =>
+          Filesystem.deleteFile({ path: IDENTITY_PATH, directory: Directory.Data }).catch(
+            (error: unknown) => {
+              if (!isNotFound(error)) throw error;
+            },
+          ),
+        removePacks: () => removeDirectory(PACKS_ROOT),
+      });
+    },
+  };
+}

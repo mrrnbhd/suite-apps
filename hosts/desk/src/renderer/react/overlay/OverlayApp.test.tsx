@@ -72,6 +72,9 @@ function fakeApi(
     backupRestore() {
       return Promise.resolve({ ok: false, message: "not in this test", preRestoreBackup: null });
     },
+    reset() {
+      return Promise.resolve({ ok: false, message: "not in this test" });
+    },
     show(descriptor) {
       show?.(descriptor);
     },

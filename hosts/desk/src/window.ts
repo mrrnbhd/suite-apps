@@ -715,6 +715,19 @@ export class ShellWindow {
     }
   }
 
+  /**
+   * Close every open pack view before a reset.
+   *
+   * A pack view is a native layer with its own web contents; closing it releases the
+   * tab's file locks and stops a late write from racing the wipe. The fresh root is
+   * created only after this resolves.
+   */
+  async closeAllPackViews(): Promise<void> {
+    for (const tabId of [...this.#views.keys()]) {
+      await this.closeTab(tabId);
+    }
+  }
+
   async newTab(): Promise<void> {
     this.pick();
   }

@@ -1,0 +1,91 @@
+import { describe, expect, it } from "vitest";
+import { isGoFirstRun, resetGoSuite } from "./reset.js";
+
+interface MemoryStore {
+  readonly keys: Map<string, string>;
+  readonly files: Map<string, Uint8Array>;
+  readonly documents: { id: string; moduleId: string }[];
+  readonly packs: string[];
+  identity: string | null;
+}
+
+function memory(): MemoryStore {
+  return {
+    keys: new Map([
+      ["suite-go:shell:tabs", "tabs"],
+      ["suite-go:shell:theme", '{"preset":"suite"}'],
+      ["suite-go:shell:density", "cozy"],
+      ["suite-go:screens:index", "home"],
+      ["suite-go:recents:list", "[]"],
+      ["unrelated", "kept"],
+    ]),
+    files: new Map([["pack-files/suite/canvas/a.png", Uint8Array.of(1, 2, 3)]]),
+    documents: [{ id: "doc-1", moduleId: "planner" }],
+    packs: ["planner", "budget"],
+    identity: '{"secretKey":"secret"}',
+  };
+}
+
+function stores(store: MemoryStore, overrides: Partial<Parameters<typeof resetGoSuite>[0]> = {}) {
+  return {
+    keys: [...store.keys.keys()],
+    removeKey: (key: string) => {
+      store.keys.delete(key);
+    },
+    clearDocuments: async () => {
+      store.documents.splice(0, store.documents.length);
+    },
+    removePackFiles: async () => {
+      store.files.clear();
+    },
+    removeIdentity: async () => {
+      store.identity = null;
+    },
+    removePacks: async () => {
+      store.packs.splice(0, store.packs.length);
+    },
+    ...overrides,
+  };
+}
+
+describe("the Suite Go Reset Suite adapter", () => {
+  it("empties every store the shell owns", async () => {
+    const store = memory();
+    const result = await resetGoSuite(stores(store));
+
+    expect(result.removedKeys).toBe(5);
+    expect([...store.keys.keys()]).toEqual(["unrelated"]);
+    expect(store.documents).toEqual([]);
+    expect(store.files.size).toBe(0);
+    expect(store.packs).toEqual([]);
+  });
+
+  it("removes the device identity and lands in the first-run state", async () => {
+    const store = memory();
+    await resetGoSuite(stores(store));
+
+    expect(store.identity).toBeNull();
+    expect(isGoFirstRun([...store.keys.keys()])).toBe(true);
+  });
+
+  it("keeps a key that is not the shell's", async () => {
+    const store = memory();
+    await resetGoSuite(stores(store));
+
+    expect(store.keys.get("unrelated")).toBe("kept");
+  });
+
+  it("reports a failure instead of claiming the wipe finished", async () => {
+    const store = memory();
+    await expect(
+      resetGoSuite(
+        stores(store, {
+          removeIdentity: async () => {
+            throw new Error("the identity file is busy");
+          },
+        }),
+      ),
+    ).rejects.toThrow("the identity file is busy");
+    expect(store.identity).not.toBeNull();
+  });
+});

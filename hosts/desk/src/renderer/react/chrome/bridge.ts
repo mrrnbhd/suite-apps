@@ -12,6 +12,7 @@ import type {
   OverlayDescriptor,
   PickerData,
   RelayView,
+  ResetSuiteResult,
   ShellState,
   ThemeView,
 } from "../../../shared.js";
@@ -95,6 +96,7 @@ export interface ChromeApi {
   backupChoose(): Promise<BackupSelectionView | null>;
   backupInspect(token: string, passphrase: string): Promise<BackupInspectResult>;
   backupRestore(request: BackupRestoreRequest): Promise<BackupRestoreResult>;
+  reset(): Promise<ResetSuiteResult>;
   onState(listener: (state: ShellState) => void): void;
   onPick(listener: () => void): void;
   onOpenSettings(listener: (section?: string) => void): void;
