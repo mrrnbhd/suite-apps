@@ -362,12 +362,15 @@ const scripts =
         if (!json) process.stdout.write("\n▶ scripts\n");
         const tests = run("node", ["--test", ...discoverScriptTests(workdir)], workdir);
         const shape = run("node", ["scripts/pack-shape.mjs"], workdir);
-        const ok = tests.status === 0 && shape.status === 0;
+        // The release page and README carry generated tables. Check them in the
+        // same row as the script tests so a stale table cannot pass a gate.
+        const tables = run("node", ["scripts/release-status.mjs", "--check-readme"], workdir);
+        const ok = tests.status === 0 && shape.status === 0 && tables.status === 0;
         return {
           ok,
           detail: ok
-            ? "pack shape, pack, readiness, channel, affected, release, spec and gate tests"
-            : `tests exit ${tests.status}, pack shape exit ${shape.status}`,
+            ? "pack shape, release tables, pack, readiness, channel, affected, release, spec and gate tests"
+            : `tests exit ${tests.status}, pack shape exit ${shape.status}, release tables exit ${tables.status}`,
         };
       })();
 

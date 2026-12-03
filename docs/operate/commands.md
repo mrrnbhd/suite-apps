@@ -152,7 +152,9 @@ mise exec -- node hosts/desk/scripts/package-windows.mjs --channel stable
 
 It writes `Suite-Desk-Setup-<version>.exe` under `hosts/desk/release`; a pre-release adds its
 channel to the identity and the file name. The release workflow runs it on the Windows runner and
-attaches the installer to the draft; the local `release-suite.mjs` flow stays Linux and Android.
+attaches the installer to the draft; stable also attaches the same bytes as `Suite-Desk-Setup.exe`,
+the version-free alias the release table links through `releases/latest`. The local
+`release-suite.mjs` flow stays Linux and Android.
 
 Slop is the exception: `.github/workflows/slop.yml` publishes on every code push to `main`, and a
 manual rehearsal is `gh workflow run slop.yml -f publish=false`. It publishes
