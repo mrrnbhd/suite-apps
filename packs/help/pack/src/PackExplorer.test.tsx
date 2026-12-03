@@ -109,7 +109,7 @@ describe("Help as a pack", () => {
 
     expect(await screen.findByRole("button", { name: /example\.ts/u })).toBeTruthy();
     for (const url of vi.mocked(fetch).mock.calls.map(([input]) => String(input))) {
-      expect(url.startsWith("/data/")).toBe(true);
+      expect(new URL(url, window.location.href).pathname.startsWith("/data/")).toBe(true);
     }
   });
 });

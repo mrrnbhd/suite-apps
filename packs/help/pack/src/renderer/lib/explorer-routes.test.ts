@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { DataFetch } from "./explorer-data";
-import { loadBaseData } from "./explorer-data";
+import { dataUrl } from "./data-url";
+import { BASE_DATA_FILES, type DataFetch, loadBaseData } from "./explorer-data";
 import { docsPageUrl, readExplorerUrl } from "./explorer-routes";
 
 const tree = {
@@ -28,14 +28,7 @@ describe("loadBaseData", () => {
       seen.push(url);
       return mockFetch(url);
     });
-    expect(seen).toEqual([
-      "/data/tree.json",
-      "/data/modules.json",
-      "/data/search.json",
-      "/data/tours.json",
-      "/data/tour-membership.json",
-      "/data/docs.json",
-    ]);
+    expect(seen).toEqual(BASE_DATA_FILES.map((file) => dataUrl(file)));
     expect(data.tree).toEqual(tree);
     expect(data.modules).toEqual([]);
     expect(data.membership).toEqual({});
