@@ -14,6 +14,11 @@ contextBridge.exposeInMainWorld("suiteOverlay", {
   action: (action) => ipcRenderer.invoke("suite:overlay:action", action),
   closed: (reason) => ipcRenderer.invoke("suite:overlay:closed", { reason }),
   command: (request) => ipcRenderer.invoke("suite:overlay:command", request),
+  backupExport: (passphrase) => ipcRenderer.invoke("suite:overlay:backup-export", passphrase),
+  backupChoose: () => ipcRenderer.invoke("suite:overlay:backup-choose"),
+  backupInspect: (token, passphrase) =>
+    ipcRenderer.invoke("suite:overlay:backup-inspect", token, passphrase),
+  backupRestore: (request) => ipcRenderer.invoke("suite:overlay:backup-restore", request),
   onShow: (listener) => {
     ipcRenderer.on("suite:overlay:show", (_event, descriptor) => listener(descriptor));
   },

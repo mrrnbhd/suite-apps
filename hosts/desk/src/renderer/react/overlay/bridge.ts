@@ -1,4 +1,9 @@
 import type {
+  BackupActionResult,
+  BackupInspectResult,
+  BackupRestoreRequest,
+  BackupRestoreResult,
+  BackupSelectionView,
   OverlayAction,
   OverlayClosedMessage,
   OverlayCommandRequest,
@@ -24,6 +29,10 @@ export interface OverlayApi {
    * and every provider call. A rejected call is the surface's own message.
    */
   command(request: OverlayCommandRequest): Promise<unknown>;
+  backupExport(passphrase: string): Promise<BackupActionResult>;
+  backupChoose(): Promise<BackupSelectionView | null>;
+  backupInspect(token: string, passphrase: string): Promise<BackupInspectResult>;
+  backupRestore(request: BackupRestoreRequest): Promise<BackupRestoreResult>;
   onShow(listener: (descriptor: OverlayDescriptor) => void): void;
   onHide(listener: () => void): void;
 }

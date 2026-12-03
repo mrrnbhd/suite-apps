@@ -1,5 +1,6 @@
 import type { CommandOutcome } from "@suite/contracts";
 import {
+  type BackupSummaryView,
   type ChromeTheme,
   type CommandInvokeResult,
   type CommandListingView,
@@ -13,6 +14,7 @@ import {
   type NewTabScreen,
   type PackLibraryProps,
   PackSettings,
+  type PackSettingsDataProps,
   type PackSettingsSection,
   type ThemeChoice,
 } from "@suite/ui/chrome";
@@ -248,6 +250,13 @@ function SettingsSurface({
   const [section, setSection] = useState<PackSettingsSection>(payload.section);
   const [theme, setTheme] = useState<ChromeTheme>(payload.theme);
   const [query, setQuery] = useState("");
+  const [backupBusy, setBackupBusy] = useState(false);
+  const [backupNotice, setBackupNotice] = useState<string | null>(null);
+  const [backupSelection, setBackupSelection] = useState<{
+    readonly token: string;
+    readonly name: string;
+    readonly summary: BackupSummaryView | null;
+  } | null>(null);
 
   useEffect(() => setSection(payload.section), [payload.section]);
   useEffect(() => setTheme(payload.theme), [payload.theme]);
@@ -296,6 +305,94 @@ function SettingsSurface({
     onAddRevocation: () => api.action({ type: "settings-import-revocation" }),
   };
 
+  const failure = (error: unknown, fallback: string): string =>
+    error instanceof Error ? error.message : fallback;
+
+  const backupData: PackSettingsDataProps = {
+    busy: backupBusy,
+    notice: backupNotice,
+    selected:
+      backupSelection === null
+        ? null
+        : { name: backupSelection.name, summary: backupSelection.summary },
+    onExport: (passphrase) => {
+      setBackupBusy(true);
+      setBackupNotice(null);
+      void api
+        .backupExport(passphrase)
+        .then((result) => {
+          setBackupBusy(false);
+          if (result.message !== null) setBackupNotice(result.message);
+        })
+        .catch((error: unknown) => {
+          setBackupBusy(false);
+          setBackupNotice(failure(error, "The backup could not be written."));
+        });
+    },
+    onChooseRestore: () => {
+      setBackupNotice(null);
+      setBackupBusy(true);
+      void api
+        .backupChoose()
+        .then((selection) => {
+          setBackupBusy(false);
+          if (selection === null) return;
+          setBackupSelection({ token: selection.token, name: selection.name, summary: null });
+        })
+        .catch((error: unknown) => {
+          setBackupBusy(false);
+          setBackupNotice(failure(error, "The backup file could not be chosen."));
+        });
+    },
+    onInspect: (passphrase) => {
+      const selection = backupSelection;
+      if (selection === null) return;
+      setBackupBusy(true);
+      setBackupNotice(null);
+      void api
+        .backupInspect(selection.token, passphrase)
+        .then((result) => {
+          setBackupBusy(false);
+          if (!result.ok) {
+            setBackupNotice(result.message);
+            return;
+          }
+          setBackupSelection((current) =>
+            current === null ? null : { ...current, summary: result.summary },
+          );
+        })
+        .catch((error: unknown) => {
+          setBackupBusy(false);
+          setBackupNotice(failure(error, "The backup could not be opened."));
+        });
+    },
+    onRestore: ({ passphrase, includeIdentity, confirmReplace }) => {
+      const selection = backupSelection;
+      if (selection === null) return;
+      setBackupBusy(true);
+      setBackupNotice(null);
+      void api
+        .backupRestore({
+          token: selection.token,
+          passphrase,
+          includeIdentity,
+          confirmReplace,
+        })
+        .then((result) => {
+          setBackupBusy(false);
+          setBackupNotice(result.message);
+        })
+        .catch((error: unknown) => {
+          setBackupBusy(false);
+          setBackupNotice(failure(error, "The backup could not be restored."));
+        });
+    },
+    onCancelRestore: () => {
+      setBackupSelection(null);
+      setBackupNotice(null);
+    },
+  };
+
   return (
     <div
       ref={panel}
@@ -314,6 +411,7 @@ function SettingsSurface({
         themeChoices={payload.themeChoices}
         screens={payload.screens}
         library={library}
+        data={backupData}
         onSection={chooseSection}
         onClose={() => close("close")}
         onSetTheme={chooseTheme}

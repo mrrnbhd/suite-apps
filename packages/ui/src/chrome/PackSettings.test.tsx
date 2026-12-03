@@ -3,7 +3,13 @@ import { fireEvent, render, screen as view } from "@testing-library/react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import type { PackLibraryProps } from "./PackLibrary.js";
-import { PackSettings, type PackSettingsProps, packSettingsSections } from "./PackSettings.js";
+import {
+  type BackupSummaryView,
+  PackSettings,
+  type PackSettingsDataProps,
+  type PackSettingsProps,
+  packSettingsSections,
+} from "./PackSettings.js";
 import type { ChromeTheme, ScreenSummary } from "./types.js";
 
 const theme: ChromeTheme = {
@@ -61,6 +67,32 @@ function markup(overrides: Partial<PackSettingsProps> = {}): string {
   return renderToStaticMarkup(createElement(PackSettings, settingsProps(overrides)));
 }
 
+const backupSummary: BackupSummaryView = {
+  createdAt: 1_700_000_000_000,
+  bytes: 4096,
+  documents: 2,
+  packFiles: 1,
+  state: 5,
+  identity: 1,
+  installedPacks: [
+    { id: "planner", publisher: "suite", version: "1.0.0", capabilities: ["documents"] },
+  ],
+};
+
+function backupProps(overrides: Partial<PackSettingsDataProps> = {}): PackSettingsDataProps {
+  return {
+    busy: false,
+    notice: null,
+    selected: null,
+    onExport: vi.fn(),
+    onChooseRestore: vi.fn(),
+    onInspect: vi.fn(),
+    onRestore: vi.fn(),
+    onCancelRestore: vi.fn(),
+    ...overrides,
+  };
+}
+
 describe("the Settings surface", () => {
   it("keeps the dialog's ids, roles and labels", () => {
     const html = markup();
@@ -84,7 +116,7 @@ describe("the Settings surface", () => {
     ]) {
       expect(html).toContain(fragment);
     }
-    expect(packSettingsSections).toEqual(["appearance", "home", "packs"]);
+    expect(packSettingsSections).toEqual(["appearance", "home", "packs", "data"]);
   });
 
   it("draws the three appearance choice groups from the resolved theme", () => {
@@ -191,6 +223,139 @@ function SettingsHost() {
     </>
   );
 }
+
+describe("the Backup section", () => {
+  it("appears only when the host provides it", () => {
+    expect(markup()).not.toContain('data-section="data"');
+    const html = markup({ section: "data", data: backupProps() });
+    expect(html).toContain('data-section="data"');
+    expect(html).toContain("Backup");
+    expect(html).toContain('id="settings-data"');
+    expect(html).not.toMatch(/id="settings-data"[^>]*hidden/u);
+  });
+
+  it("requires a matching passphrase before export", () => {
+    const onExport = vi.fn();
+    render(
+      <PackSettings {...settingsProps({ section: "data", data: backupProps({ onExport }) })} />,
+    );
+    const button = view.getByRole("button", { name: "Export a backup" });
+    expect(button).toBeDisabled();
+    fireEvent.change(view.getByLabelText("Export passphrase"), {
+      target: { value: "longenough" },
+    });
+    fireEvent.change(view.getByLabelText("Export passphrase confirmation"), {
+      target: { value: "different" },
+    });
+    expect(button).toBeDisabled();
+    fireEvent.change(view.getByLabelText("Export passphrase confirmation"), {
+      target: { value: "longenough" },
+    });
+    expect(button).toBeEnabled();
+    fireEvent.click(button);
+    expect(onExport).toHaveBeenCalledWith("longenough");
+  });
+
+  it("shows the bundle summary and requires the replace confirmation", () => {
+    const onRestore = vi.fn();
+    render(
+      <PackSettings
+        {...settingsProps({
+          section: "data",
+          data: backupProps({
+            selected: { name: "suite-backup.suitebackup", summary: backupSummary },
+            onRestore,
+          }),
+        })}
+      />,
+    );
+    expect(view.getByText(/2 documents/u)).toBeInTheDocument();
+    expect(view.getByText(/Installed apps: planner 1\.0\.0/u)).toBeInTheDocument();
+    const restore = view.getByRole("button", { name: "Restore this backup" });
+    expect(restore).toBeDisabled();
+    fireEvent.change(view.getByLabelText("Restore passphrase"), {
+      target: { value: "passphrase" },
+    });
+    expect(restore).toBeDisabled();
+    fireEvent.click(view.getByLabelText(/I understand this replaces/u));
+    expect(restore).toBeEnabled();
+    fireEvent.click(view.getByLabelText(/Include this device's identity/u));
+    fireEvent.click(restore);
+    expect(onRestore).toHaveBeenCalledWith({
+      passphrase: "passphrase",
+      includeIdentity: true,
+      confirmReplace: true,
+    });
+  });
+
+  it("asks the host to choose and inspect a file before restoring", () => {
+    const onChooseRestore = vi.fn();
+    const onInspect = vi.fn();
+    const { rerender } = render(
+      <PackSettings
+        {...settingsProps({
+          section: "data",
+          data: backupProps({ onChooseRestore, onInspect }),
+        })}
+      />,
+    );
+    fireEvent.click(view.getByRole("button", { name: "Choose a backup…" }));
+    expect(onChooseRestore).toHaveBeenCalled();
+
+    rerender(
+      <PackSettings
+        {...settingsProps({
+          section: "data",
+          data: backupProps({
+            selected: { name: "backup.suitebackup", summary: null },
+            onInspect,
+          }),
+        })}
+      />,
+    );
+    fireEvent.change(view.getByLabelText("Restore passphrase"), {
+      target: { value: "passphrase" },
+    });
+    fireEvent.click(view.getByRole("button", { name: "Open this backup" }));
+    expect(onInspect).toHaveBeenCalledWith("passphrase");
+  });
+
+  it("clears the passphrase when the surface closes", () => {
+    function BackupHost() {
+      const [open, setOpen] = useState(true);
+      return (
+        <>
+          <button type="button" onClick={() => setOpen(false)}>
+            Close
+          </button>
+          <button type="button" onClick={() => setOpen(true)}>
+            Reopen
+          </button>
+          <PackSettings
+            {...settingsProps({ section: "data", open, data: backupProps() })}
+            onClose={() => setOpen(false)}
+          />
+        </>
+      );
+    }
+    render(<BackupHost />);
+    fireEvent.change(view.getByLabelText("Export passphrase"), {
+      target: { value: "secret-passphrase" },
+    });
+    expect(view.getByLabelText("Export passphrase")).toHaveValue("secret-passphrase");
+    fireEvent.click(view.getByRole("button", { name: "Close" }));
+    fireEvent.click(view.getByRole("button", { name: "Reopen" }));
+    expect(view.getByLabelText("Export passphrase")).toHaveValue("");
+  });
+
+  it("shows a host notice without exposing a passphrase", () => {
+    const html = markup({
+      section: "data",
+      data: backupProps({ notice: "Wrote suite-backup-2026-12-03.suitebackup." }),
+    });
+    expect(html).toContain("Wrote suite-backup-2026-12-03.suitebackup.");
+  });
+});
 
 describe("closing Settings", () => {
   it("returns focus to the control that opened it", () => {

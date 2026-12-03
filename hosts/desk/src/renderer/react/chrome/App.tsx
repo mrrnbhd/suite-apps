@@ -1,4 +1,5 @@
 import {
+  type BackupSummaryView,
   CommandSurface,
   type CommandSurfaceSource,
   FirstRun,
@@ -11,6 +12,7 @@ import {
   type PackHomeGridProps,
   type PackLibraryProps,
   PackSettings,
+  type PackSettingsDataProps,
   type PackSettingsSection,
   packMenuZones,
   packSettingsSections,
@@ -147,6 +149,13 @@ export function ChromeApp({ api }: ChromeAppProps) {
   const [commandOpen, setCommandOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsSection, setSettingsSection] = useState<PackSettingsSection>("appearance");
+  const [backupBusy, setBackupBusy] = useState(false);
+  const [backupNotice, setBackupNotice] = useState<string | null>(null);
+  const [backupSelection, setBackupSelection] = useState<{
+    readonly token: string;
+    readonly name: string;
+    readonly summary: BackupSummaryView | null;
+  } | null>(null);
   const [query, setQuery] = useState("");
   const [searchFocus, setSearchFocus] = useState(0);
   const [compose, setCompose] = useState(0);
@@ -220,6 +229,102 @@ export function ChromeApp({ api }: ChromeAppProps) {
   const actions = useMemo<ChromeActions>(
     () => ({ api, run, runAction, runRelay, notify }),
     [api, run, runAction, runRelay, notify],
+  );
+
+  const backupData = useMemo<PackSettingsDataProps>(
+    () => ({
+      busy: backupBusy,
+      notice: backupNotice,
+      selected:
+        backupSelection === null
+          ? null
+          : { name: backupSelection.name, summary: backupSelection.summary },
+      onExport: (passphrase) => {
+        setBackupBusy(true);
+        setBackupNotice(null);
+        void api
+          .backupExport(passphrase)
+          .then((result) => {
+            setBackupBusy(false);
+            if (result.message !== null) {
+              setBackupNotice(result.message);
+              notify(result.message);
+            }
+          })
+          .catch((error: unknown) => {
+            setBackupBusy(false);
+            const sentence = message(error, "The backup could not be written.");
+            setBackupNotice(sentence);
+            notify(sentence);
+          });
+      },
+      onChooseRestore: () => {
+        setBackupNotice(null);
+        setBackupBusy(true);
+        void api
+          .backupChoose()
+          .then((selection) => {
+            setBackupBusy(false);
+            if (selection === null) return;
+            setBackupSelection({ token: selection.token, name: selection.name, summary: null });
+          })
+          .catch((error: unknown) => {
+            setBackupBusy(false);
+            setBackupNotice(message(error, "The backup file could not be chosen."));
+          });
+      },
+      onInspect: (passphrase) => {
+        const selection = backupSelection;
+        if (selection === null) return;
+        setBackupBusy(true);
+        setBackupNotice(null);
+        void api
+          .backupInspect(selection.token, passphrase)
+          .then((result) => {
+            setBackupBusy(false);
+            if (!result.ok) {
+              setBackupNotice(result.message);
+              return;
+            }
+            setBackupSelection((current) =>
+              current === null ? null : { ...current, summary: result.summary },
+            );
+          })
+          .catch((error: unknown) => {
+            setBackupBusy(false);
+            setBackupNotice(message(error, "The backup could not be opened."));
+          });
+      },
+      onRestore: ({ passphrase, includeIdentity, confirmReplace }) => {
+        const selection = backupSelection;
+        if (selection === null) return;
+        setBackupBusy(true);
+        setBackupNotice(null);
+        void api
+          .backupRestore({
+            token: selection.token,
+            passphrase,
+            includeIdentity,
+            confirmReplace,
+          })
+          .then((result) => {
+            setBackupBusy(false);
+            setBackupNotice(result.message);
+            notify(result.message);
+          })
+          .catch((error: unknown) => {
+            setBackupBusy(false);
+            const sentence = message(error, "The backup could not be restored.");
+            setBackupNotice(sentence);
+            notify(sentence);
+          });
+      },
+      onCancelRestore: () => {
+        setBackupSelection(null);
+        setBackupNotice(null);
+      },
+    }),
+    [api, backupBusy, backupNotice, backupSelection, notify],
   );
 
   const openHomeTab = useCallback(() => {
@@ -806,6 +911,7 @@ export function ChromeApp({ api }: ChromeAppProps) {
         themeChoices={state.themeChoices}
         screens={state.screenList}
         library={library}
+        data={backupData}
         onSection={setSettingsSection}
         onClose={() => setSettingsOpen(false)}
         returnFocusTo={settingsTrigger.current}

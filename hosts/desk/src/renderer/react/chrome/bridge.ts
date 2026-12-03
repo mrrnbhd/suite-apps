@@ -1,6 +1,11 @@
 import type { CommandOutcome, CommandScope, MenuSlotAction } from "@suite/contracts";
 import type { CommandListing, ScopeView, SearchView } from "../../../commandBroker.js";
 import type {
+  BackupActionResult,
+  BackupInspectResult,
+  BackupRestoreRequest,
+  BackupRestoreResult,
+  BackupSelectionView,
   FirstRunInstallResult,
   OverlayAction,
   OverlayClosedMessage,
@@ -86,6 +91,10 @@ export interface ChromeApi {
   commandSearch(query: string, scope: string): Promise<SearchView | undefined>;
   commandOpenLink(link: string): Promise<unknown>;
   commandClearRecents(): Promise<CommandListing | undefined>;
+  backupExport(passphrase: string): Promise<BackupActionResult>;
+  backupChoose(): Promise<BackupSelectionView | null>;
+  backupInspect(token: string, passphrase: string): Promise<BackupInspectResult>;
+  backupRestore(request: BackupRestoreRequest): Promise<BackupRestoreResult>;
   onState(listener: (state: ShellState) => void): void;
   onPick(listener: () => void): void;
   onOpenSettings(listener: (section?: string) => void): void;

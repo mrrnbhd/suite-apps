@@ -1,5 +1,6 @@
+import { randomUUID } from "node:crypto";
 import { mkdir, readFile, stat } from "node:fs/promises";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { type CommandOutcome, isMenuSlotAction, parseMenuSlots } from "@suite/contracts";
 import { desktopCsp, isTrustedSender, resolveProtocolAsset } from "@suite/desktop";
@@ -19,6 +20,16 @@ import {
   protocol,
   webContents,
 } from "electron";
+import {
+  BackupError,
+  BackupRestoreError,
+  defaultBackupName,
+  exportBackup,
+  type InstalledPackMetadata,
+  inspectBackup,
+  restoreBackup,
+  writeBackupFile,
+} from "./backup.js";
 import {
   type CataloguePack,
   catalogueEntry,
@@ -131,6 +142,11 @@ import {
 import { SCREENS_INDEX_FILENAME, ScreenSet, writeScreenFile } from "./screens.js";
 import { type PackSender, packSender, packSenderForPack } from "./senders.js";
 import {
+  type BackupActionResult,
+  type BackupInspectResult,
+  type BackupRestoreRequest,
+  type BackupRestoreResult,
+  type BackupSelectionView,
   type CatalogueEntry,
   CHROME_HOST,
   CHROME_IPC,
@@ -253,6 +269,10 @@ let libraryWatch: LibraryWatch | null = null;
 /** The supervised relay worker and the pack-facing broker over its socket. */
 let relaySupervisor: RelaySupervisor | null = null;
 let relayBroker: RelayBroker | null = null;
+/** The one backup file chosen in the restore dialog, held behind an opaque token. */
+let selectedBackup: { token: string; path: string; name: string } | null = null;
+/** The largest file this host will read as a backup. */
+const MAX_BACKUP_BYTES = 2 * 1024 * 1024 * 1024;
 /** The quit hook prevents the first `before-quit`, stops the relay, then quits again. */
 let shuttingDown = false;
 
@@ -1437,6 +1457,23 @@ function registerIpc(): void {
   });
   onChrome(CHROME_IPC.commandClearRecents, () => commandClearRecents());
 
+  onChrome(CHROME_IPC.backupExport, (passphrase) => exportBackupFromDialog(passphrase));
+  onChrome(CHROME_IPC.backupChoose, () => chooseBackupFile());
+  onChrome(CHROME_IPC.backupInspect, (token, passphrase) =>
+    inspectSelectedBackup(token, passphrase),
+  );
+  onChrome(CHROME_IPC.backupRestore, (request) => restoreSelectedBackup(request));
+
+  // The overlay is the Settings surface above a pack, so it needs the same
+  // four calls. Its channels stay separate so the chrome bridge cannot invoke
+  // an overlay action and the overlay cannot pretend to be the chrome.
+  onOverlay(OVERLAY_IPC.backupExport, (passphrase) => exportBackupFromDialog(passphrase));
+  onOverlay(OVERLAY_IPC.backupChoose, () => chooseBackupFile());
+  onOverlay(OVERLAY_IPC.backupInspect, (token, passphrase) =>
+    inspectSelectedBackup(token, passphrase),
+  );
+  onOverlay(OVERLAY_IPC.backupRestore, (request) => restoreSelectedBackup(request));
+
   onPack(PACK_IPC.launch, (sender): PackLaunchContext => {
     return window?.launchFor(sender.tabId) ?? LAUNCHER_CONTEXT;
   });
@@ -1692,6 +1729,157 @@ function registerIpc(): void {
  * main process only. `external.ts` immediately turns that into a token; a pack
  * never sees this value or the picker itself.
  */
+function backupInstalledPacks(): readonly InstalledPackMetadata[] {
+  return packs.map((pack) => ({
+    id: pack.id,
+    publisher: pack.publisher?.id ?? "suite",
+    version: pack.version,
+    capabilities: [...pack.capabilities],
+  }));
+}
+
+function isBackupRestoreRequest(value: unknown): value is BackupRestoreRequest {
+  if (typeof value !== "object" || value === null) return false;
+  const record = value as Record<string, unknown>;
+  return (
+    typeof record.token === "string" &&
+    typeof record.passphrase === "string" &&
+    typeof record.includeIdentity === "boolean" &&
+    typeof record.confirmReplace === "boolean"
+  );
+}
+
+async function readSelectedBackup(
+  token: string,
+): Promise<{ readonly path: string; readonly bytes: Uint8Array } | string> {
+  const selected = selectedBackup;
+  if (selected === null || selected.token !== token) return "Choose a backup file again.";
+  try {
+    const metadata = await stat(selected.path);
+    if (!metadata.isFile()) return "That is not a backup file.";
+    if (metadata.size > MAX_BACKUP_BYTES) return "That file is too large to be a Suite backup.";
+    return { path: selected.path, bytes: new Uint8Array(await readFile(selected.path)) };
+  } catch {
+    return "The backup file could not be read.";
+  }
+}
+
+function backupFailure(error: unknown, fallback: string): string {
+  if (error instanceof BackupError || error instanceof BackupRestoreError) return error.message;
+  return fallback;
+}
+
+/** Write one encrypted backup to a person-chosen path. The passphrase never lands anywhere. */
+async function exportBackupFromDialog(passphrase: unknown): Promise<BackupActionResult> {
+  if (typeof passphrase !== "string" || passphrase.length < 8) {
+    return { ok: false, message: "Use a passphrase of at least 8 characters." };
+  }
+  if (window === null) return { ok: false, message: "The Suite window is not ready." };
+
+  const selection = await dialog.showSaveDialog(window.window, {
+    title: "Export a Suite backup",
+    buttonLabel: "Export",
+    defaultPath: defaultBackupName(),
+    properties: ["createDirectory", "showOverwriteConfirmation"],
+    filters: [{ name: "Suite backup", extensions: ["suitebackup"] }],
+  });
+  if (selection.canceled) return { ok: false, message: null };
+  const chosen = selection.filePath;
+  if (chosen === undefined) return { ok: false, message: null };
+  const destination = chosen.endsWith(".suitebackup") ? chosen : `${chosen}.suitebackup`;
+
+  try {
+    const bytes = await exportBackup({
+      dataRoot: dataRootFor(),
+      passphrase,
+      installedPacks: backupInstalledPacks(),
+    });
+    await writeBackupFile(destination, bytes);
+    return { ok: true, message: `Wrote ${basename(destination)}.` };
+  } catch (error) {
+    console.warn("[desk] the encrypted backup could not be written", error);
+    return { ok: false, message: backupFailure(error, "The backup could not be written there.") };
+  }
+}
+
+/** Choose one backup file and keep its absolute path in the main process. */
+async function chooseBackupFile(): Promise<BackupSelectionView | null> {
+  if (window === null) return null;
+  const selection = await dialog.showOpenDialog(window.window, {
+    title: "Restore a Suite backup",
+    buttonLabel: "Choose",
+    properties: ["openFile"],
+    filters: [{ name: "Suite backup", extensions: ["suitebackup"] }],
+  });
+  if (selection.canceled) return null;
+  const file = selection.filePaths[0];
+  if (file === undefined) return null;
+  const token = randomUUID();
+  selectedBackup = { token, path: file, name: basename(file) };
+  return { token, name: basename(file) };
+}
+
+async function inspectSelectedBackup(
+  token: unknown,
+  passphrase: unknown,
+): Promise<BackupInspectResult> {
+  if (typeof token !== "string" || typeof passphrase !== "string") {
+    return { ok: false, message: "Choose a backup file first." };
+  }
+  const selected = await readSelectedBackup(token);
+  if (typeof selected === "string") return { ok: false, message: selected };
+  try {
+    const summary = await inspectBackup(selected.bytes, passphrase);
+    return { ok: true, summary };
+  } catch (error) {
+    return { ok: false, message: backupFailure(error, "The backup could not be opened.") };
+  }
+}
+
+/**
+ * Replace the data root with the chosen bundle.
+ *
+ * The adapter writes a pre-restore backup first and swaps a fully staged tree
+ * into place. The app restarts after a success so no in-memory store writes the
+ * old state back over the restored files.
+ */
+async function restoreSelectedBackup(request: unknown): Promise<BackupRestoreResult> {
+  if (!isBackupRestoreRequest(request)) {
+    return { ok: false, message: "Choose a backup file again.", preRestoreBackup: null };
+  }
+  const selected = await readSelectedBackup(request.token);
+  if (typeof selected === "string") {
+    return { ok: false, message: selected, preRestoreBackup: null };
+  }
+  try {
+    const result = await restoreBackup({
+      dataRoot: dataRootFor(),
+      bytes: selected.bytes,
+      passphrase: request.passphrase,
+      includeIdentity: request.includeIdentity,
+      confirmReplace: request.confirmReplace,
+    });
+    setTimeout(() => {
+      app.relaunch();
+      app.exit(0);
+    }, 1500);
+    return {
+      ok: true,
+      message:
+        result.preRestoreBackup === null
+          ? "Backup restored. Suite will restart."
+          : `Backup restored. The previous data was saved as ${basename(result.preRestoreBackup)}. Suite will restart.`,
+      preRestoreBackup: result.preRestoreBackup,
+    };
+  } catch (error) {
+    return {
+      ok: false,
+      message: backupFailure(error, "The backup could not be restored."),
+      preRestoreBackup: null,
+    };
+  }
+}
+
 function externalDialog(): ExternalDialog {
   return {
     async pickOpen(filters) {

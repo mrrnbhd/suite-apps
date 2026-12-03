@@ -60,6 +60,18 @@ function fakeApi(
       requests.push(request);
       return Promise.resolve(answer(request));
     },
+    backupExport() {
+      return Promise.resolve({ ok: true, message: null });
+    },
+    backupChoose() {
+      return Promise.resolve(null);
+    },
+    backupInspect() {
+      return Promise.resolve({ ok: false, message: "not in this test" });
+    },
+    backupRestore() {
+      return Promise.resolve({ ok: false, message: "not in this test", preRestoreBackup: null });
+    },
     show(descriptor) {
       show?.(descriptor);
     },

@@ -1,0 +1,309 @@
+import { scrypt } from "@noble/hashes/scrypt.js";
+import { describe, expect, it } from "vitest";
+import {
+  BACKUP_MAGIC,
+  BackupError,
+  type BackupInputEntry,
+  type BackupKdfParameters,
+  classifyBackupPath,
+  createBackup,
+  DEFAULT_BACKUP_KDF,
+  openBackup,
+} from "./backup.js";
+
+const FAST_KDF: BackupKdfParameters = { ...DEFAULT_BACKUP_KDF, N: 2 ** 10 };
+
+/** ASCII bytes are enough for the JSON, hashes and prose these tests use. */
+function bytes(text: string): Uint8Array {
+  return Uint8Array.from(text, (char) => char.charCodeAt(0) & 0xff);
+}
+
+function text(bytesIn: Uint8Array): string {
+  return String.fromCharCode(...bytesIn);
+}
+
+interface TestKey {
+  readonly type: string;
+}
+
+interface TestSubtle {
+  importKey(
+    format: "raw",
+    keyData: Uint8Array,
+    algorithm: string | { readonly name: string },
+    extractable: boolean,
+    keyUsages: readonly string[],
+  ): Promise<TestKey>;
+  encrypt(
+    algorithm: {
+      readonly name: string;
+      readonly iv: Uint8Array;
+      readonly additionalData?: Uint8Array;
+      readonly tagLength?: number;
+    },
+    key: TestKey,
+    data: Uint8Array,
+  ): Promise<ArrayBuffer>;
+  decrypt(
+    algorithm: {
+      readonly name: string;
+      readonly iv: Uint8Array;
+      readonly additionalData?: Uint8Array;
+      readonly tagLength?: number;
+    },
+    key: TestKey,
+    data: Uint8Array,
+  ): Promise<ArrayBuffer>;
+}
+
+function testCrypto(): { readonly subtle: TestSubtle } {
+  return (globalThis as unknown as { readonly crypto: { readonly subtle: TestSubtle } }).crypto;
+}
+
+function entries(): readonly BackupInputEntry[] {
+  return [
+    { kind: "state", path: "state/theme.json", bytes: bytes('{"preset":"suite"}') },
+    { kind: "document", path: "documents/suite/planner/notes", bytes: bytes("SUITEDOC planner") },
+    {
+      kind: "pack-file",
+      path: "files/suite/canvas/assets/a.png",
+      bytes: Uint8Array.of(0, 1, 2, 3),
+    },
+    {
+      kind: "identity",
+      path: "identity/device.json",
+      bytes: bytes('{"version":1,"secretKey":"AA==","publicKey":"AA=="}'),
+    },
+  ];
+}
+
+function parse(bytesIn: Uint8Array): {
+  headerJson: string;
+  header: Record<string, unknown>;
+  headerLength: number;
+  ciphertext: Uint8Array;
+} {
+  const headerLength =
+    ((bytesIn[10] ?? 0) * 2 ** 24 +
+      ((bytesIn[11] ?? 0) << 16) +
+      ((bytesIn[12] ?? 0) << 8) +
+      (bytesIn[13] ?? 0)) >>>
+    0;
+  const headerBytes = bytesIn.subarray(14, 14 + headerLength);
+  return {
+    headerJson: text(headerBytes),
+    header: JSON.parse(text(headerBytes)) as Record<string, unknown>,
+    headerLength,
+    ciphertext: bytesIn.subarray(14 + headerLength),
+  };
+}
+
+async function keyFor(header: Record<string, unknown>, passphrase: string): Promise<TestKey> {
+  const kdf = header.kdf as BackupKdfParameters;
+  const salt = Uint8Array.from(
+    (header.salt as string).match(/.{2}/gu)?.map((pair) => Number.parseInt(pair, 16)) ?? [],
+  );
+  const raw = scrypt(bytes(passphrase), salt, {
+    N: kdf.N,
+    r: kdf.r,
+    p: kdf.p,
+    dkLen: kdf.dkLen,
+  });
+  return testCrypto().subtle.importKey("raw", raw, { name: "AES-GCM" }, false, [
+    "encrypt",
+    "decrypt",
+  ]);
+}
+
+function hex(bytesIn: Uint8Array): string {
+  return [...bytesIn].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+/**
+ * Re-encrypt a bundle with one manifest entry's hash changed.
+ *
+ * The public API cannot make a bundle that fails its own checksum, which is the
+ * point, so this test decrypts with the salt and KDF the header records, edits
+ * the row and seals it again. A restore must still refuse it.
+ */
+async function withTamperedEntryHash(bundle: Uint8Array, passphrase: string): Promise<Uint8Array> {
+  const { headerJson, header, headerLength, ciphertext } = parse(bundle);
+  const key = await keyFor(header, passphrase);
+  const iv = Uint8Array.from(
+    (header.iv as string).match(/.{2}/gu)?.map((pair) => Number.parseInt(pair, 16)) ?? [],
+  );
+  const plaintext = new Uint8Array(
+    await testCrypto().subtle.decrypt(
+      {
+        name: "AES-GCM",
+        iv,
+        additionalData: bytes(headerJson),
+        tagLength: 128,
+      },
+      key,
+      ciphertext,
+    ),
+  );
+  const manifestLength =
+    (plaintext[0] ?? 0) * 2 ** 24 +
+    ((plaintext[1] ?? 0) << 16) +
+    ((plaintext[2] ?? 0) << 8) +
+    (plaintext[3] ?? 0);
+  const manifest = JSON.parse(text(plaintext.subarray(4, 4 + manifestLength))) as {
+    entries: { sha256: string }[];
+  };
+  const first = manifest.entries[0];
+  if (first === undefined) throw new Error("the test bundle has no entries");
+  first.sha256 = `${first.sha256.slice(0, -1)}${first.sha256.endsWith("0") ? "1" : "0"}`;
+  const manifestBytes = bytes(JSON.stringify(manifest));
+  const lengthBytes = new Uint8Array(4);
+  lengthBytes[0] = (manifestBytes.byteLength >>> 24) & 0xff;
+  lengthBytes[1] = (manifestBytes.byteLength >>> 16) & 0xff;
+  lengthBytes[2] = (manifestBytes.byteLength >>> 8) & 0xff;
+  lengthBytes[3] = manifestBytes.byteLength & 0xff;
+  const body = new Uint8Array(
+    4 + manifestBytes.byteLength + (plaintext.byteLength - 4 - manifestLength),
+  );
+  body.set(lengthBytes, 0);
+  body.set(manifestBytes, 4);
+  body.set(plaintext.subarray(4 + manifestLength), 4 + manifestBytes.byteLength);
+  const sealed = new Uint8Array(
+    await testCrypto().subtle.encrypt(
+      { name: "AES-GCM", iv, additionalData: bytes(headerJson), tagLength: 128 },
+      key,
+      body,
+    ),
+  );
+  const rebuilt = new Uint8Array(14 + headerLength + sealed.byteLength);
+  rebuilt.set(bundle.subarray(0, 14 + headerLength), 0);
+  rebuilt.set(sealed, 14 + headerLength);
+  return rebuilt;
+}
+
+describe("backup codec", () => {
+  it("round-trips documents, pack files, identity and state", async () => {
+    const bundle = await createBackup(entries(), "correct horse battery staple", {
+      kdf: FAST_KDF,
+      createdAt: 1_700_000_000_000,
+    });
+    const opened = await openBackup(bundle, "correct horse battery staple");
+    expect(opened.manifest.createdAt).toBe(1_700_000_000_000);
+    expect(opened.entries).toHaveLength(4);
+    expect(text(opened.entries[0]?.bytes ?? new Uint8Array())).toBe("SUITEDOC planner");
+    expect(text(opened.entries[3]?.bytes ?? new Uint8Array())).toBe('{"preset":"suite"}');
+    expect([...(opened.entries[1]?.bytes ?? [])]).toEqual([0, 1, 2, 3]);
+  });
+
+  it("orders the entry table deterministically", async () => {
+    const bundle = await createBackup(entries(), "passphrase", { kdf: FAST_KDF });
+    const opened = await openBackup(bundle, "passphrase");
+    expect(opened.manifest.entries.map((entry) => entry.path)).toEqual([
+      "documents/suite/planner/notes",
+      "files/suite/canvas/assets/a.png",
+      "identity/device.json",
+      "state/theme.json",
+    ]);
+
+    const again = await createBackup([...entries()].reverse(), "passphrase", {
+      kdf: FAST_KDF,
+      createdAt: 42,
+      salt: new Uint8Array(16),
+      iv: new Uint8Array(12),
+    });
+    const shuffled = await openBackup(again, "passphrase");
+    expect(shuffled.manifest.entries.map((entry) => entry.path)).toEqual(
+      opened.manifest.entries.map((entry) => entry.path),
+    );
+  });
+
+  it("refuses the wrong passphrase", async () => {
+    const bundle = await createBackup(entries(), "right", { kdf: FAST_KDF });
+    await expect(openBackup(bundle, "wrong")).rejects.toMatchObject({
+      code: "wrong-passphrase",
+    });
+  });
+
+  it("refuses one changed ciphertext byte", async () => {
+    const bundle = await createBackup(entries(), "passphrase", { kdf: FAST_KDF });
+    const tampered = new Uint8Array(bundle);
+    const last = tampered.byteLength - 1;
+    tampered[last] = (tampered[last] ?? 0) ^ 0xff;
+    await expect(openBackup(tampered, "passphrase")).rejects.toBeInstanceOf(BackupError);
+    await expect(openBackup(tampered, "passphrase")).rejects.not.toMatchObject({
+      code: "damaged",
+    });
+  });
+
+  it("refuses one changed entry hash even when the ciphertext authenticates", async () => {
+    const bundle = await createBackup(entries(), "passphrase", { kdf: FAST_KDF });
+    const tampered = await withTamperedEntryHash(bundle, "passphrase");
+    await expect(openBackup(tampered, "passphrase")).rejects.toMatchObject({ code: "damaged" });
+  });
+
+  it("refuses a truncated file", async () => {
+    const bundle = await createBackup(entries(), "passphrase", { kdf: FAST_KDF });
+    await expect(
+      openBackup(bundle.subarray(0, bundle.byteLength - 5), "passphrase"),
+    ).rejects.toMatchObject({
+      code: "incomplete",
+    });
+  });
+
+  it("refuses an unknown format version", async () => {
+    const bundle = await createBackup(entries(), "passphrase", { kdf: FAST_KDF });
+    const future = new Uint8Array(bundle);
+    future[8] = 0;
+    future[9] = 2;
+    await expect(openBackup(future, "passphrase")).rejects.toMatchObject({
+      code: "unsupported-version",
+    });
+  });
+
+  it("refuses a file that is not a backup", async () => {
+    await expect(openBackup(bytes("not a backup at all"), "passphrase")).rejects.toMatchObject({
+      code: "not-a-backup",
+    });
+  });
+
+  it("names the exclusion rule for the host adapters", () => {
+    expect(classifyBackupPath("documents/suite/planner/notes")).toBe("document");
+    expect(classifyBackupPath("documents/suite/packs/notes")).toBe("document");
+    expect(classifyBackupPath("documents/suite/cache/notes")).toBe("document");
+    expect(classifyBackupPath("files/suite/canvas/a.png")).toBe("pack-file");
+    expect(classifyBackupPath("pack-files/suite/canvas/a.png")).toBe("pack-file");
+    expect(classifyBackupPath("identity/device.json")).toBe("identity");
+    expect(classifyBackupPath("theme.json")).toBe("state");
+    expect(classifyBackupPath("trust/publishers.json")).toBe("state");
+    expect(classifyBackupPath("cache/blob")).toBeNull();
+    expect(classifyBackupPath("packs/suite/planner/1.0.0/index.html")).toBeNull();
+    expect(classifyBackupPath("catalogue/pack.suitepack")).toBeNull();
+    expect(classifyBackupPath("relay/frames.jsonl")).toBeNull();
+    expect(classifyBackupPath("documents/suite/planner/.dev/note")).toBeNull();
+    expect(classifyBackupPath("documents/suite/node_modules/note")).toBeNull();
+    expect(classifyBackupPath("documents/suite/planner/notes.lock")).toBeNull();
+    expect(classifyBackupPath("documents/suite/planner/notes.tmp-123")).toBeNull();
+    expect(classifyBackupPath("documents/suite/planner/notes.corrupt-123")).toBeNull();
+    expect(classifyBackupPath("../escape")).toBeNull();
+    expect(classifyBackupPath("/etc/passwd")).toBeNull();
+  });
+
+  it("refuses an entry whose kind does not match its path", async () => {
+    await expect(
+      createBackup(
+        [{ kind: "document", path: "identity/device.json", bytes: new Uint8Array() }],
+        "passphrase",
+        { kdf: FAST_KDF },
+      ),
+    ).rejects.toMatchObject({ code: "invalid-entry" });
+  });
+
+  it("keeps the header readable without exposing an entry path", async () => {
+    const bundle = await createBackup(entries(), "passphrase", { kdf: FAST_KDF });
+    const header = text(bundle.subarray(0, bundle.byteLength)).slice(0, 600);
+    expect(header).toContain("AES-256-GCM");
+    expect(header).toContain("scrypt");
+    expect(header).not.toContain("planner");
+    expect(header).not.toContain("device.json");
+    expect(hex(bundle.subarray(0, 8))).toBe(hex(bytes(BACKUP_MAGIC)));
+  });
+});

@@ -92,6 +92,10 @@ export const CHROME_IPC = {
   commandSearch: "suite:shell:command-search",
   commandOpenLink: "suite:shell:command-open-link",
   commandClearRecents: "suite:shell:command-clear-recents",
+  backupExport: "suite:shell:backup-export",
+  backupChoose: "suite:shell:backup-choose",
+  backupInspect: "suite:shell:backup-inspect",
+  backupRestore: "suite:shell:backup-restore",
 } as const;
 
 /** Pushed, not invoked: the chrome redraws from the last state it received. */
@@ -129,6 +133,10 @@ export const OVERLAY_IPC = {
    * display rows it already drew, and main validates it before calling a service.
    */
   command: "suite:overlay:command",
+  backupExport: "suite:overlay:backup-export",
+  backupChoose: "suite:overlay:backup-choose",
+  backupInspect: "suite:overlay:backup-inspect",
+  backupRestore: "suite:overlay:backup-restore",
 } as const;
 
 /** Pushed, not invoked: main tells the chrome its overlay closed, so focus returns. */
@@ -1064,6 +1072,54 @@ export interface RelayView {
   readonly restartCount: number;
   /** A crash sentence, kept after a successful restart so a crash is not silent. */
   readonly lastError: string | null;
+}
+
+/** One installed pack the bundle records so the catalogue can reinstall it. */
+export interface BackupInstalledPackView {
+  readonly id: string;
+  readonly publisher: string;
+  readonly version: string;
+  readonly capabilities: readonly string[];
+}
+
+/** What a backup contains, after it has been decrypted in the main process. */
+export interface BackupSummaryView {
+  readonly createdAt: number;
+  readonly bytes: number;
+  readonly documents: number;
+  readonly packFiles: number;
+  readonly state: number;
+  readonly identity: number;
+  readonly installedPacks: readonly BackupInstalledPackView[];
+}
+
+/** A chosen backup file, held in the main process behind an opaque token. */
+export interface BackupSelectionView {
+  readonly token: string;
+  readonly name: string;
+}
+
+/** A completed export or an explanation; a cancelled dialog has a null message. */
+export interface BackupActionResult {
+  readonly ok: boolean;
+  readonly message: string | null;
+}
+
+export type BackupInspectResult =
+  | { readonly ok: true; readonly summary: BackupSummaryView }
+  | { readonly ok: false; readonly message: string };
+
+export interface BackupRestoreRequest {
+  readonly token: string;
+  readonly passphrase: string;
+  readonly includeIdentity: boolean;
+  readonly confirmReplace: boolean;
+}
+
+export interface BackupRestoreResult {
+  readonly ok: boolean;
+  readonly message: string;
+  readonly preRestoreBackup: string | null;
 }
 
 export interface ShellState {
