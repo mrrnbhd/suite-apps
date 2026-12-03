@@ -121,15 +121,19 @@ desktop-entry rule.
 ## GitHub releases
 
 GitHub shows one "Latest" release per repository, so this repository has one rolling Suite release
-tagged `suite-YYYY.MM.DD` and marked Latest. It names the two superapps, each with its current
+tagged `suite-YYYY.MM.DD` and marked Latest. It names the superapp rows, each with its current
 version, channel, maturity and install: a `flatpak install` command for Suite Desk on Linux, the
 unsigned installer for Suite Desk on Windows, and the APK asset for Suite Go. The body puts the two
 Desktop rows in one **Desktop** table and Go in a **Mobile** table; the SmartScreen and no-auto-update
 caveat is a note under the Desktop table. A pack carries a signed version and has no release page,
 and per-app releases are retired.
 
-On stable, the Windows table links `releases/latest/download/Suite-Desk-Setup.exe`, a copy of the
-versioned installer with the same bytes. A pre-release names its versioned installer on its own page
+On stable, the Desktop table's Windows row links
+`releases/latest/download/Suite-Desk-Setup.exe` once the release carries the alias. Until then it
+links the versioned installer, so the current Latest page never advertises a dead alias URL; the next
+publication adds the alias and the next generated table switches to it automatically. The README's
+stable Windows cell follows the same rule, but links the Latest release page until the alias exists
+because the README restates no version. A pre-release names its versioned installer on its own page
 (`Suite-Desk-<Channel>-Setup-<version>-<channel>.exe`) and has no stable alias. Slop builds no
 installer, so its Desktop table keeps only the Linux row.
 
@@ -142,8 +146,9 @@ The rolling body also carries an **Artifacts** section when `.dev/release/releas
 exists. It names the Flatpak's OSTree commit, its id and branch, the bundle's SHA-256, the APK's
 SHA-256, the Windows installer's SHA-256, a link to the manifest asset on the release page, and a
 paste-able block to check a download: `sha256sum -c <apk>.sha256`, then `flatpak install --user suite
-<id>` and `flatpak info <id>`; on Windows, `Get-FileHash .\Suite-Desk-Setup-<version>.exe -Algorithm
-SHA256`. The numbers are read from the manifest, never re-hashed here. They are final in a draft: the
+<id>` and `flatpak info <id>`; on Windows, `Get-FileHash .\Suite-Desk-Setup.exe -Algorithm SHA256`
+when the release carries the stable alias, or the versioned file name until it does. The numbers are
+read from the manifest, never re-hashed here. They are final in a draft: the
 bytes are built and attached before publication, and `--publish` only locks them. A local `--write`
 run has no manifest, so it omits the section instead of inventing digests; `--manifest <path>` names
 a manifest somewhere else.
@@ -211,15 +216,19 @@ rerun must pass `--date`.
 A missing tag is created at HEAD, the commit the body describes; an existing tag is never moved.
 
 [`RELEASES.md`](../../RELEASES.md) is the human mirror of the Latest release. `--write` and
-`--publish` write it; `--draft` does not. It lists the two superapps and carries no per-app release
+`--publish` write it; `--draft` does not. It lists the superapp rows and carries no per-app release
 links or **pending** rows. `--write` needs no tag plan, so it succeeds on a checkout where no per-app
-tag exists. The same run also refreshes the README's generated Release and Pre-Release tables, so the
-two human pages come from one read of the tree.
+tag exists. It does need an authenticated `gh`: it reads `gh release list` and the release's assets
+to link what is actually published, and it refuses rather than write a page that says the APK or
+installer is not uploaded yet. The same run also refreshes the README's generated Release and
+Pre-Release tables, so the two human pages come from one read of the tree.
 
 `node scripts/release-status.mjs --check-readme` fails when either page's generated tables differ
 from what `--write` would render: the README block, and the channel, Desktop and Mobile tables in
-`RELEASES.md`. It runs in the gate's scripts row and the pull-request `fast` job, and
-`.github/workflows/release.yml` runs it before `--draft`, so a stale table cannot reach a release.
+`RELEASES.md`. It reads the published assets when `gh` is available, so it requires the alias exactly
+once the release carries it; without `gh` it accepts either the alias or the versioned fallback. It
+runs in the gate's scripts row and the pull-request `fast` job, and `.github/workflows/release.yml`
+runs it before `--draft`, so a stale table cannot reach a release.
 
 The signed Flatpak remote above remains the update path. GitHub Packages is not used for the
 Flatpaks.
@@ -328,10 +337,11 @@ the digest to `release-manifest.json` with `--windows`, attaches the installer a
 the draft before publication, and the notes name the file.
 
 A stable publication also copies the same bytes to `Suite-Desk-Setup.exe` on the draft, the
-version-free alias the Desktop table links through `releases/latest`. The versioned file stays the
-published name and keeps its `.sha256` beside it; the alias exists only on stable, so a pre-release
-download cannot be mistaken for it. The alias is a copy, not a second build: it is never hashed into
-the manifest or attested separately.
+version-free alias the Desktop table links through `releases/latest`. It writes
+`Suite-Desk-Setup.exe.sha256` beside the alias, so the checksum names the file the table links. The
+versioned file stays the published name and keeps its own `.sha256`; the alias exists only on stable,
+so a pre-release download cannot be mistaken for it. The alias is a copy, not a second build: it is
+never hashed into the manifest or attested separately.
 
 There is no Authenticode certificate yet, so Windows SmartScreen warns on first run and there is no
 auto-update. The release notes, the artifact README and

@@ -29,10 +29,14 @@ Suite Go is not a Flatpak: download `suite-go.apk` from the stable release page 
 `adb install -r -t suite-go.apk`. The Flatpak remote is the update path (`flatpak update --user`);
 [Channels](docs/operate/channels.md) says what each channel promises.
 
+On Windows, download the installer from the stable row below. It is unsigned, so SmartScreen warns
+on the first run, and it has no auto-update.
+
 The tables below are generated from the channel model. They name the install command and the page
 shape, not a version or a live pre-release tag: `package.json` owns the version (D6.4) and pruning
 removes old pre-release pages. Run `node scripts/release-status.mjs --write` after a channel change;
-`--check-readme` fails when the tables drift.
+it reads `gh release list` and the release's assets and rewrites both this block and `RELEASES.md`,
+and `--check-readme` fails when either drifts.
 
 <!-- BEGIN generated:channels (scripts/release-status.mjs; do not edit by hand) -->
 
@@ -40,7 +44,7 @@ removes old pre-release pages. Run `node scripts/release-status.mjs --write` aft
 
 | Channel | Suite Desk (Linux) | Suite Desk (Windows) | Suite Go | Page |
 | --- | --- | --- | --- | --- |
-| `stable` | `flatpak install --user suite run.suite.desk` | [Suite-Desk-Setup.exe](https://github.com/mrrnbhd/suite-apps/releases/latest/download/Suite-Desk-Setup.exe) | [`suite-go.apk`](https://github.com/mrrnbhd/suite-apps/releases/latest/download/suite-go.apk) | [`suite-<date>`](https://github.com/mrrnbhd/suite-apps/releases/latest) |
+| `stable` | `flatpak install --user suite run.suite.desk` | [Suite-Desk-Setup.exe](https://github.com/mrrnbhd/suite-apps/releases/latest) | [`suite-go.apk`](https://github.com/mrrnbhd/suite-apps/releases/latest/download/suite-go.apk) | [`suite-<date>`](https://github.com/mrrnbhd/suite-apps/releases/latest) |
 
 ### Pre-Release
 

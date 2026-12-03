@@ -814,7 +814,7 @@ describe("channels and maturity", () => {
     );
   });
 
-  it("shows channel, maturity and install for the two superapps", () => {
+  it("shows channel, maturity and install for the superapp rows", () => {
     const body = aggregateReleaseBody(entries, { date: "2026-11-22" });
     assert.match(body, /desktop superapp; \*\*Suite Go\*\* is the mobile superapp/u);
     assert.match(body, /\*\*Channel:\*\* stable/u);
@@ -825,7 +825,7 @@ describe("channels and maturity", () => {
     assert.doesNotMatch(body, /frozen/u);
   });
 
-  it("renders the two superapp rows in RELEASES.md with no Release column", () => {
+  it("renders the superapp rows in RELEASES.md with no Release column", () => {
     const page = releasesPage(entries, {
       date: "2026-11-22",
       tag: "suite-2026.11.22",
@@ -1488,11 +1488,21 @@ describe("channel releases", () => {
       block,
       new RegExp(
         `\\[${WINDOWS_INSTALLER_ALIAS.replaceAll(".", "\\.")}\\]` +
+          "\\(https://github\\.com/mrrnbhd/suite-apps/releases/latest\\)",
+        "u",
+      ),
+      "without the alias, the stable Windows cell links the Latest release page",
+    );
+    const aliased = channelsBlock({ windowsAliasLive: true });
+    assert.match(
+      aliased,
+      new RegExp(
+        `\\[${WINDOWS_INSTALLER_ALIAS.replaceAll(".", "\\.")}\\]` +
           `\\(https://github\\.com/mrrnbhd/suite-apps/releases/latest/download/` +
           `${WINDOWS_INSTALLER_ALIAS.replaceAll(".", "\\.")}\\)`,
         "u",
       ),
-      "the stable Windows cell is the version-free alias",
+      "the alias replaces the page link once the release carries it",
     );
     assert.match(block, /Suite-Desk-Preview-Setup-<version>-preview\.exe/u);
     assert.match(block, /Suite-Desk-Nightly-Setup-<version>-nightly\.exe/u);
@@ -1508,10 +1518,23 @@ describe("channel releases", () => {
     assert.equal(readmeChannelsDrift(readme), null);
     assert.match(readme, /BEGIN generated:channels/u);
     assert.match(readme, /END generated:channels/u);
+    assert.match(readme, /On Windows, download the installer from the stable row/u);
+    assert.match(readme, /unsigned, so SmartScreen warns/u);
+    assert.match(readme, /no auto-update/u);
     const start = readme.indexOf("<!-- BEGIN generated:channels");
     const end = readme.indexOf("<!-- END generated:channels -->");
     const block = readme.slice(start, end);
     assert.doesNotMatch(block, /\d+\.\d+\.\d+/u, "no version may reappear in the README block");
+    const fullBlock = readme.slice(start, end + "<!-- END generated:channels -->".length);
+    const fallback = readme.replace(fullBlock, channelsBlock({ windowsAliasLive: false }));
+    const aliased = readme.replace(fullBlock, channelsBlock({ windowsAliasLive: true }));
+    assert.equal(readmeChannelsDrift(fallback, { windowsAliasLive: false }), null);
+    assert.equal(readmeChannelsDrift(aliased, { windowsAliasLive: true }), null);
+    assert.match(
+      readmeChannelsDrift(fallback, { windowsAliasLive: true }),
+      /out of date/u,
+      "a known alias makes the Latest-page fallback stale",
+    );
     const edited = readme.replace(
       "run.suite.nightly.desk//nightly",
       "run.suite.nightly.shell//nightly",
@@ -1531,6 +1554,21 @@ describe("channel releases", () => {
     assert.equal(releaseTagFromPage(page), "suite-2026.11.22");
     assert.ok(releasesTablesRange(page)?.startsWith("## Channels and maturity"));
     assert.equal(releasesTablesDrift(page, { entries }), null);
+
+    const aliased = releasesPage(entries, {
+      date: "2026-11-22",
+      tag: "suite-2026.11.22",
+      aggregatePublished: true,
+      apkLive: true,
+      windowsLive: true,
+      windowsAliasLive: true,
+    });
+    assert.equal(releasesTablesDrift(aliased, { entries, windowsAliasLive: true }), null);
+    assert.match(
+      releasesTablesDrift(page, { entries, windowsAliasLive: true }),
+      /generated tables are out of date/u,
+      "a known alias makes the versioned fallback stale",
+    );
 
     const staleRow = page.replace("0.2.0", "0.1.9");
     assert.match(releasesTablesDrift(staleRow, { entries }), /generated tables are out of date/u);
@@ -2105,9 +2143,15 @@ describe("Windows installer", () => {
     assert.match(desktop, /\| \[Suite Desk\]\([^)]*\) \| stable \| alpha \| 0\.2\.0 \|/u);
     assert.match(
       desktop,
-      /\| \[Suite Desk \(Windows\)\]\([^)]*\) \| stable \| alpha \| 0\.2\.0 \| \[Suite-Desk-Setup\.exe\]/u,
+      /\| \[Suite Desk \(Windows\)\]\([^)]*\) \| stable \| alpha \| 0\.2\.0 \| \[Suite-Desk-Setup-0\.2\.0\.exe\]/u,
     );
-    assert.match(desktop, /releases\/latest\/download\/Suite-Desk-Setup\.exe/u);
+    assert.match(
+      desktop,
+      /releases\/download\/suite-2026\.12\.03\/Suite-Desk-Setup-0\.2\.0\.exe/u,
+      "without the alias, stable links the versioned installer",
+    );
+    assert.doesNotMatch(desktop, /releases\/latest\/download\/Suite-Desk-Setup\.exe/u);
+    assert.match(desktop, /Suite-Desk-Setup-0\.2\.0\.exe\.sha256/u);
     assert.match(desktop, /unsigned x64 installer/u);
     assert.match(desktop, /SmartScreen/u);
     assert.doesNotMatch(page, /## Suite Desk \(Windows\)/u);
@@ -2116,11 +2160,27 @@ describe("Windows installer", () => {
     assert.match(mobile, /\| \[Suite Go\]/u);
     assert.doesNotMatch(mobile, /Suite Desk/u);
 
+    const aliased = releasesPage(entries, {
+      date: "2026-12-03",
+      tag: "suite-2026.12.03",
+      aggregatePublished: true,
+      apkLive: true,
+      windowsLive: true,
+      windowsAliasLive: true,
+    });
+    assert.match(
+      aliased,
+      /\[Suite-Desk-Setup\.exe\]\(https:\/\/github\.com\/mrrnbhd\/suite-apps\/releases\/latest\/download\/Suite-Desk-Setup\.exe\)/u,
+    );
+    assert.match(aliased, /Suite-Desk-Setup\.exe\.sha256/u);
+    assert.doesNotMatch(aliased, /[Ss]uite-Desk-Setup-0\.2\.0\.exe\.sha256/u);
+
     const body = aggregateReleaseBody(entries, {
       date: "2026-12-03",
       tag: "suite-2026.12.03",
       apkLive: true,
       windowsLive: true,
+      windowsAliasLive: true,
     });
     assert.match(body, /## Desktop/u);
     assert.match(body, /\[Suite-Desk-Setup\.exe\]\([^)]*releases\/latest\/download\/Suite-Desk-Setup\.exe\)/u);
@@ -2166,6 +2226,12 @@ describe("Windows installer", () => {
     assert.match(lines, /Windows installer `Suite-Desk-Setup-0\.7\.0\.exe`/u);
     assert.match(lines, /Get-FileHash \.\\Suite-Desk-Setup-0\.7\.0\.exe/u);
     assert.match(lines, /c{64}/u);
+    const aliased = artifactsSection(manifest, {
+      tag: "suite-2026.12.03",
+      aliasLive: true,
+    }).join("\n");
+    assert.match(aliased, /Get-FileHash \.\\Suite-Desk-Setup\.exe/u);
+    assert.doesNotMatch(aliased, /Get-FileHash \.\\Suite-Desk-Setup-0\.7\.0\.exe/u);
   });
 });
 
@@ -2180,8 +2246,14 @@ describe("the release workflow publishes the tables and the alias", () => {
   });
 
   it("stages and attaches the stable version-free alias", () => {
+    assert.match(
+      workflow,
+      /- name: Stage the stable Windows alias\n\s+if: inputs\.publish && inputs\.channel == 'stable'/u,
+      "the alias is staged only for a stable publication",
+    );
     assert.match(workflow, /cp "\$windows" \.dev\/release\/Suite-Desk-Setup\.exe/u);
     assert.match(workflow, /\.dev\/release\/Suite-Desk-Setup\.exe/u);
+    assert.match(workflow, /Suite-Desk-Setup\.exe\.sha256/u);
     assert.match(workflow, /gh release upload "\$\{tag\}"[^\n]*Suite-Desk-Setup\.exe/u);
   });
 });

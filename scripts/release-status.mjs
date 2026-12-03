@@ -6,11 +6,11 @@
  * the rolling Suite release, tagged `suite-YYYY.MM.DD` and marked Latest, plus
  * the pre-release channel pages `suite-<channel>-<date>`. A slop page also names
  * its commit (`suite-slop-<date>-<sha7>`), because every code push to `main`
- * publishes one. The body names the two
- * superapps and how each is installed: a Flatpak command for Suite Desk, or the
- * release-signed Suite Go APK attached to this same release. Each names its
- * release channel and product maturity. Per-app releases are retired; a pack
- * carries a signed version and has no release page. When
+ * publishes one. The body names the superapp rows and how each is installed: a
+ * Flatpak command for Suite Desk on Linux, an installer for Suite Desk on
+ * Windows, or the release-signed Suite Go APK attached to this same release.
+ * Each names its release channel and product maturity. Per-app releases are
+ * retired; a pack carries a signed version and has no release page. When
  * `.dev/release/release-manifest.json` exists, the body also carries the
  * artifact digests and the commands that verify a download (D6.2).
  *
@@ -212,15 +212,17 @@ function goChannelCell(
  * The Windows cell one channel row carries in the README, or `null` when the
  * table has no Windows column.
  *
- * Stable points at the version-free alias, because that is the name
- * `releases/latest` always serves. A pre-release names its versioned installer
- * on its own page; slop builds none, so its cell is an em dash rather than an
- * asset that does not exist.
+ * Stable links the alias once the release carries it. Until then it links the
+ * Latest release page, where the versioned installer is listed: the README
+ * restates no version, and a page link cannot 404 while the alias is absent. A
+ * pre-release names its versioned installer on its own page; slop builds none,
+ * so its cell is an em dash rather than an asset that does not exist.
  */
-function readmeWindowsCell(name, windowsApp) {
+function readmeWindowsCell(name, windowsApp, { windowsAliasLive = false } = {}) {
   if (windowsApp === null) return null;
   if (name === STABLE_CHANNEL) {
-    return `[${WINDOWS_INSTALLER_ALIAS}](${windowsInstallerAliasUrl()})`;
+    const url = windowsAliasLive ? windowsInstallerAliasUrl() : latestReleaseUrl();
+    return `[${WINDOWS_INSTALLER_ALIAS}](${url})`;
   }
   if (!WINDOWS_INSTALLER_CHANNELS.includes(name)) return "—";
   const capital = `${name[0].toUpperCase()}${name.slice(1)}`;
@@ -248,6 +250,7 @@ export function channelRow(
     pages = {},
     shellApp = null,
     windowsApp = null,
+    windowsAliasLive = false,
     goApp = null,
     goVersion = null,
     apkLive = false,
@@ -274,7 +277,7 @@ export function channelRow(
             ? "not published yet"
             : `[\`${page}\`](${releaseUrl(page)})`;
   const desk = shellApp === null ? "—" : `\`${installCommand(shellApp, name)}\``;
-  const windows = readmeWindowsCell(name, windowsApp);
+  const windows = readmeWindowsCell(name, windowsApp, { windowsAliasLive });
   const go = goChannelCell(name, {
     channel,
     tag,
@@ -302,6 +305,7 @@ export function channelTable({
   pages = {},
   shellApp = null,
   windowsApp = null,
+  windowsAliasLive = false,
   goApp = null,
   goVersion = null,
   apkLive = false,
@@ -325,6 +329,7 @@ export function channelTable({
       pages,
       shellApp,
       windowsApp,
+      windowsAliasLive,
       goApp,
       goVersion,
       apkLive,
@@ -345,7 +350,7 @@ export function channelTable({
  * the Go asset and the page shape. The stable row links the Latest page; a
  * pre-release row names the tag pattern, never a tag that pruning will delete.
  */
-export function readmeTables() {
+export function readmeTables({ windowsAliasLive = false } = {}) {
   const deskApp = APPS.find((app) => app.id === "desk") ?? null;
   const windowsApp = APPS.find((app) => app.id === "desk-windows") ?? null;
   const goApp = APPS.find((app) => app.id === "go") ?? null;
@@ -359,6 +364,7 @@ export function readmeTables() {
       latestPage: true,
       shellApp: deskApp,
       windowsApp,
+      windowsAliasLive,
       goApp,
     }),
     "",
@@ -370,14 +376,21 @@ export function readmeTables() {
       order: README_PRE_RELEASE_ORDER,
       shellApp: deskApp,
       windowsApp,
+      windowsAliasLive,
       goApp,
     }),
   ];
 }
 
 /** The README block between its generated markers. */
-export function channelsBlock() {
-  return [CHANNELS_BLOCK_START, "", ...readmeTables(), "", CHANNELS_BLOCK_END].join("\n");
+export function channelsBlock({ windowsAliasLive = false } = {}) {
+  return [
+    CHANNELS_BLOCK_START,
+    "",
+    ...readmeTables({ windowsAliasLive }),
+    "",
+    CHANNELS_BLOCK_END,
+  ].join("\n");
 }
 
 /** `text` with the generated channels block replaced. */
@@ -397,16 +410,23 @@ export function withChannelsBlock(text, block = channelsBlock()) {
  * is the page a person installs from. `--check-readme` runs this, so a channel
  * rename or a new channel cannot leave the README telling someone to run a
  * command that installs nothing. The block restates no version (D6.4) and names
- * no live pre-release tag, so this check needs no tree and no release list.
+ * no live pre-release tag, so this check needs no tree and no release list. The
+ * stable Windows cell depends on whether the alias asset exists; when that is
+ * unknown (`windowsAliasLive === null`) either the alias or the Latest-page
+ * fallback is accepted, so an offline checkout can still prove the rest.
  */
-export function readmeChannelsDrift(text) {
+export function readmeChannelsDrift(text, { windowsAliasLive = null } = {}) {
   const start = text.indexOf(CHANNELS_BLOCK_START);
   const end = text.indexOf(CHANNELS_BLOCK_END);
   if (start < 0 || end < start) {
     return `${README_FILE} has no generated channels block; restore ${CHANNELS_BLOCK_START}`;
   }
   const current = text.slice(start, end + CHANNELS_BLOCK_END.length);
-  if (current === channelsBlock()) return null;
+  const variants =
+    windowsAliasLive === null ? [false, true] : [windowsAliasLive === true];
+  if (variants.some((variant) => current === channelsBlock({ windowsAliasLive: variant }))) {
+    return null;
+  }
   return (
     `${README_FILE}'s Release and Pre-Release tables are out of date; run ` +
     "`node scripts/release-status.mjs --write` and commit the result"
@@ -441,8 +461,16 @@ export function releaseTagFromPage(text) {
  * fails. The status sentence above the tables is not part of the region: it
  * changes at publication, while the tables must be current in every pull
  * request that bumps a version.
+ *
+ * `windowsAliasLive` is the stable alias's presence on the release. When it is
+ * unknown (`null`), either the alias or the versioned-installer fallback is
+ * accepted, so a check with no `gh` does not refuse a page that `--write` wrote
+ * from a release list.
  */
-export function releasesTablesDrift(text, { entries, manifest = null } = {}) {
+export function releasesTablesDrift(
+  text,
+  { entries, manifest = null, windowsAliasLive = null } = {},
+) {
   const current = releasesTablesRange(text);
   if (current === null) {
     return (
@@ -452,18 +480,23 @@ export function releasesTablesDrift(text, { entries, manifest = null } = {}) {
   }
   const { snapshotDate, tagDate } = releaseDates(entries, { channel: STABLE_CHANNEL });
   const tag = releaseTagFromPage(text) ?? aggregateTag(tagDate, STABLE_CHANNEL);
-  const expected = releasesTablesRange(
-    releasesPage(entries, {
-      date: snapshotDate,
-      tag,
-      aggregatePublished: true,
-      apkLive: true,
-      windowsLive: true,
-      channel: STABLE_CHANNEL,
-      manifest,
-    }),
-  );
-  if (current === expected) return null;
+  const variants =
+    windowsAliasLive === null ? [false, true] : [windowsAliasLive === true];
+  for (const aliasLive of variants) {
+    const expected = releasesTablesRange(
+      releasesPage(entries, {
+        date: snapshotDate,
+        tag,
+        aggregatePublished: true,
+        apkLive: true,
+        windowsLive: true,
+        windowsAliasLive: aliasLive,
+        channel: STABLE_CHANNEL,
+        manifest,
+      }),
+    );
+    if (current === expected) return null;
+  }
   return (
     `${RELEASES_FILE}'s generated tables are out of date; run ` +
     "`node scripts/release-status.mjs --write` and commit the result"
@@ -486,7 +519,7 @@ export function channelInstallTable({ order = CHANNEL_ORDER, pages = null } = {}
 
 /**
  * Every app whose version and date the aggregate reads. Each section keeps this
- * order, and only the two superapps are rendered on a release page.
+ * order, and only the superapp rows are rendered on a release page.
  *
  * `kind` says where the installed bytes come from, and `installCell` is the one
  * place that turns it into a cell:
@@ -557,7 +590,7 @@ const USAGE = `usage: node scripts/release-status.mjs [options]
   --dry-run            print every command and body; the default
   --draft              create or update the rolling release as a draft
   --publish            publish the existing draft, then write ${RELEASES_FILE}
-  --write              write ${RELEASES_FILE} and stop short of GitHub
+  --write              write ${RELEASES_FILE} and the README tables, and stop short of GitHub
   --body --tag <tag>   print the body for an existing release from this tree and the
                        release list, for \`gh release edit <tag> --notes-file -\`; needs
                        --channel when the tag is not stable
@@ -579,6 +612,10 @@ const USAGE = `usage: node scripts/release-status.mjs [options]
 Pass one of --draft, --publish, --write, --body and --dry-run, or
 --check-published or --check-readme. --body, the two checks and --dry-run write
 nothing to GitHub.
+
+--write reads gh release list and the release's assets to link what is actually
+published. Without an authenticated gh it refuses rather than write a page that
+says the APK or installer is not uploaded yet.
 
 A release is created as a draft, its assets are attached while it is a draft, and
 --publish flips it. A published release's tag and assets are immutable; its title
@@ -741,6 +778,11 @@ export function currentAggregateTag({
 /** A release's page on GitHub. */
 export function releaseUrl(tag) {
   return `https://github.com/${RELEASE_REPO}/releases/tag/${tag}`;
+}
+
+/** The page GitHub serves as the repository's Latest release. */
+export function latestReleaseUrl() {
+  return `https://github.com/${RELEASE_REPO}/releases/latest`;
 }
 
 /** How many published pages a channel keeps when `--keep` names no number. */
@@ -917,10 +959,12 @@ export function windowsInstallerUrl(tag, version, channel = "stable", { alias = 
  * One cell per row, whatever the artifact. `apkLive` is whether the release
  * already carries the APK; until it does the cell names the file instead of
  * linking a download that would 404. `windowsLive` is the same fact for the
- * Windows installer. `draft` says that cell is written into a release that is
- * still a draft, where the artifact is attached before publication, so the
- * wording does not read as a promise the run cannot keep. `channel` is the
- * release's channel, so a pre-release row names the superapp's
+ * Windows installer, and `windowsAliasLive` says the stable alias asset is
+ * present: stable links the versioned installer until it is, so a current
+ * release never advertises a dead alias URL. `draft` says that cell is written
+ * into a release that is still a draft, where the artifact is attached before
+ * publication, so the wording does not read as a promise the run cannot keep.
+ * `channel` is the release's channel, so a pre-release row names the superapp's
  * `run.suite.<channel>.<app>` ref on that branch rather than the stable one.
  */
 export function installCell(
@@ -930,6 +974,7 @@ export function installCell(
     tag = null,
     apkLive = false,
     windowsLive = false,
+    windowsAliasLive = false,
     draft = false,
     channel = "stable",
     revision = null,
@@ -941,9 +986,10 @@ export function installCell(
     const name =
       version === null ? WINDOWS_INSTALLER_ALIAS : windowsInstallerName(version, channel);
     if (windowsLive && tag !== null && version !== null) {
-      return channel === STABLE_CHANNEL
-        ? `[${WINDOWS_INSTALLER_ALIAS}](${windowsInstallerAliasUrl()})`
-        : `[${name}](${windowsInstallerUrl(tag, version, channel)})`;
+      if (channel === STABLE_CHANNEL && windowsAliasLive) {
+        return `[${WINDOWS_INSTALLER_ALIAS}](${windowsInstallerAliasUrl()})`;
+      }
+      return `[${name}](${windowsInstallerUrl(tag, version, channel)})`;
     }
     if (draft) return `\`${name}\` (attached to this draft before publication)`;
     return `\`${name}\` (not uploaded yet)`;
@@ -1370,7 +1416,7 @@ export function superappEntries(entries) {
 /**
  * The shared table rows, used by the aggregate body and by RELEASES.md.
  *
- * The table names the two superapps and how each is installed. Per-app releases
+ * The table names the superapp rows and how each is installed. Per-app releases
  * are retired, so there is no Release column and no pending row: a page that
  * names a release which will never exist is the thing this shape avoids.
  *
@@ -1385,6 +1431,7 @@ export function aggregateRows(
     tag = null,
     apkLive = false,
     windowsLive = false,
+    windowsAliasLive = false,
     draft = false,
     channel = "stable",
     revision = null,
@@ -1397,6 +1444,7 @@ export function aggregateRows(
       tag,
       apkLive,
       windowsLive,
+      windowsAliasLive,
       draft,
       channel,
       revision,
@@ -1501,12 +1549,30 @@ function goInstallNote(
  * instead. The bytes are unsigned and there is no auto-update, so a reader does
  * not meet SmartScreen without a sentence that explains it.
  */
-export function desktopWindowsNote({ channel = "stable", draft = false } = {}) {
+export function desktopWindowsNote({
+  channel = "stable",
+  draft = false,
+  tag = null,
+  version = null,
+  aliasLive = false,
+} = {}) {
+  const installer =
+    version === null ? null : windowsInstallerName(version, channel);
+  const checksumName =
+    channel === STABLE_CHANNEL && aliasLive
+      ? WINDOWS_INSTALLER_ALIAS
+      : installer;
+  const checksum =
+    checksumName === null
+      ? "the checksum published beside the installer on the release page"
+      : draft || tag === null
+        ? `\`${checksumName}.sha256\` beside the installer on the release page`
+        : `[\`${checksumName}.sha256\`](${releaseAssetUrl(tag, `${checksumName}.sha256`)})`;
   return [
     `Suite Desk on Windows is an unsigned x64 installer on the ${channel} channel. It installs`,
     "per user, opens the same packs and keeps its own data root; there is no auto-update.",
     "Windows SmartScreen warns the first time it runs: choose **More info → Run anyway** only",
-    "after checking the installer's published checksum.",
+    `after checking ${checksum} beside the installer.`,
     "",
     ...(draft
       ? [
@@ -1710,7 +1776,10 @@ export function windowsLiveFromAssets(assets, version, channel = "stable") {
  * own Flatpak id and channel branch — `run.suite.nightly.desk//nightly` on a
  * pre-release — and the APK's `.sha256` file is the one uploaded beside the APK.
  */
-export function artifactsSection(manifest, { tag = null, draft = false, channel = "stable" } = {}) {
+export function artifactsSection(
+  manifest,
+  { tag = null, draft = false, channel = "stable", aliasLive = false } = {},
+) {
   const flatpak = manifestArtifact(manifest, "flatpak");
   const apk = manifestArtifact(manifest, "apk");
   const windows = manifestArtifact(manifest, "windows");
@@ -1791,11 +1860,16 @@ export function artifactsSection(manifest, { tag = null, draft = false, channel 
     );
   }
   if (windowsFile !== null) {
+    // Stable links the alias once the release carries it, so the check names
+    // the file the reader downloaded. Until then both name the versioned file;
+    // the digest is the same bytes either way.
+    const windowsCheck =
+      channel === STABLE_CHANNEL && aliasLive ? WINDOWS_INSTALLER_ALIAS : windowsFile;
     lines.push(
       "On Windows, check the installer before running it:",
       "",
       "```powershell",
-      `Get-FileHash .\\${windowsFile} -Algorithm SHA256`,
+      `Get-FileHash .\\${windowsCheck} -Algorithm SHA256`,
       "```",
       "",
     );
@@ -1903,11 +1977,11 @@ export function pageLinks() {
 }
 
 /**
- * The aggregate release body: the two superapps and how they install.
+ * The aggregate release body: the superapp rows and how they install.
  *
  * The rolling release is the snapshot, so the title says which day it is and
- * the current-versions table restates the two versions a reader installs. The
- * remote is added before the table, because every `flatpak install` cell needs
+ * the Desktop and Mobile tables restate the versions a reader installs. The
+ * remote is added before the tables, because every `flatpak install` cell needs
  * it and a reader who starts at the table would run a command that cannot work
  * yet. A pack carries a signed version and has no release page, so no pack row
  * is invented.
@@ -1925,6 +1999,7 @@ export function aggregateReleaseBody(
     tag = null,
     apkLive = false,
     windowsLive = null,
+    windowsAliasLive = false,
     draft = false,
     channel = "stable",
     revision = null,
@@ -1938,6 +2013,7 @@ export function aggregateReleaseBody(
   const go = superapps.find((entry) => entry.app.id === "go") ?? null;
   const desktopEntries = desktopEntriesFor(superapps, channel);
   const mobileEntries = entriesForSection(superapps, "mobile");
+  const windowsRow = desktopEntries.find((entry) => entry.app.kind === "windows") ?? null;
   // The Desk install block is always present, even on a tree whose Desk row
   // could not be collected, so it reads its id from the app table.
   const deskApp = APPS.find((app) => app.id === "desk");
@@ -1956,6 +2032,7 @@ export function aggregateReleaseBody(
     goVersion: go?.version ?? null,
     apkLive,
     windowsLive: windowsBuilt,
+    windowsAliasLive,
     draft,
     revision,
   };
@@ -1966,7 +2043,8 @@ export function aggregateReleaseBody(
       (channel === "stable"
         ? `This is the ${date} build.`
         : `This is the ${date} snapshot, published on the **${channel}** channel on ${tagDate}.`),
-    "Only the two superapps have a release page; a pack carries a signed version and no page.",
+    "Only the superapp rows have a release page; Desk appears once per platform, and a pack",
+    "carries a signed version and no page.",
     "",
     ...(channel === "slop" && isRevision(revision) ? slopProofLines(revision) : []),
     ...channelCallout(channel),
@@ -1999,7 +2077,13 @@ export function aggregateReleaseBody(
     ...aggregateSection("Desktop", desktopEntries, tableOptions),
     "",
     ...(hasWindowsRow(desktopEntries) && channel !== "slop"
-      ? desktopWindowsNote({ channel, draft })
+      ? desktopWindowsNote({
+          channel,
+          draft,
+          tag,
+          version: windowsRow?.version ?? null,
+          aliasLive: windowsAliasLive,
+        })
       : []),
     ...aggregateSection("Mobile", mobileEntries, tableOptions),
     "",
@@ -2007,7 +2091,7 @@ export function aggregateReleaseBody(
     "",
     ...(go === null ? [] : [...releaseLabels(go.app, channel), ""]),
     ...goInstallNote(superapps, { tag, apkLive, draft, channel, revision }),
-    ...artifactsSection(manifest, { tag, draft, channel }),
+    ...artifactsSection(manifest, { tag, draft, channel, aliasLive: windowsAliasLive }),
     ...(index === null || channel === "slop" ? [] : indexReleaseSection(index)),
     "## Update",
     "",
@@ -2037,6 +2121,7 @@ export function rerenderBody(
     releases = [],
     apkLive = false,
     windowsLive = null,
+    windowsAliasLive = false,
     draft = false,
     manifest = null,
     index = null,
@@ -2057,6 +2142,7 @@ export function rerenderBody(
     tag,
     apkLive,
     windowsLive,
+    windowsAliasLive,
     draft,
     channel,
     revision,
@@ -2073,7 +2159,7 @@ export function rerenderBody(
  * file restates it because it is a mirror, and a mirror that is typed by hand
  * drifts.
  *
- * The page names the two superapps and no per-app release, so it never has a
+ * The page names the superapp rows and no per-app release, so it never has a
  * **pending** row for a page that will never exist. Before publication it says
  * the rolling release is not published yet. `--write` writes it from the tree;
  * `--publish` rewrites it once the release is public. `--draft` never writes it.
@@ -2086,6 +2172,7 @@ export function releasesPage(
     aggregatePublished = false,
     apkLive = false,
     windowsLive = false,
+    windowsAliasLive = false,
     channel = "stable",
     manifest = null,
   },
@@ -2093,12 +2180,13 @@ export function releasesPage(
   const superapps = superappEntries(entries);
   const desktopEntries = desktopEntriesFor(superapps, channel);
   const mobileEntries = entriesForSection(superapps, "mobile");
+  const windowsRow = desktopEntries.find((entry) => entry.app.kind === "windows") ?? null;
   const latest = aggregatePublished
     ? [
         "The signed Flatpak remote is the update path. This page is the human mirror of the",
         `[rolling Suite Desk + Suite Go ${date} release](${releaseUrl(tag)}), which is the repository's`,
-        "\"Latest\" release on GitHub. Only the two superapps have a release page; a pack carries",
-        "a signed version.",
+        "\"Latest\" release on GitHub. Only the superapp rows have a release page; Desk appears once",
+        "per platform, and a pack carries a signed version.",
       ]
     : [
         "The signed Flatpak remote is the update path. This page is the human mirror of the",
@@ -2139,16 +2227,23 @@ export function releasesPage(
       tag,
       apkLive,
       windowsLive,
+      windowsAliasLive,
       channel,
     }),
     "",
     ...(hasWindowsRow(desktopEntries) && channel !== "slop"
-      ? desktopWindowsNote({ channel })
+      ? desktopWindowsNote({
+          channel,
+          tag,
+          version: windowsRow?.version ?? null,
+          aliasLive: windowsAliasLive,
+        })
       : []),
     ...aggregateSection("Mobile", mobileEntries, {
       tag,
       apkLive,
       windowsLive,
+      windowsAliasLive,
       channel,
     }),
     "",
@@ -2292,13 +2387,13 @@ export function writesReleasesPage(mode) {
  * The guard is the invariant, not a comment: `--draft` and `--dry-run` can
  * never reach the file, whatever a future branch does.
  */
-function writeReadmeChannels(mode) {
+function writeReadmeChannels(mode, { windowsAliasLive = false } = {}) {
   if (!writesReleasesPage(mode)) {
     throw new Error(`${mode} must not write ${README_FILE}`);
   }
   const path = join(ROOT, README_FILE);
   const text = readFileSync(path, "utf8");
-  writeFileSync(path, withChannelsBlock(text));
+  writeFileSync(path, withChannelsBlock(text, channelsBlock({ windowsAliasLive })));
 }
 
 function writeReleasesPage(mode, content) {
@@ -2741,6 +2836,7 @@ function mainPublish({
   notes,
   apkLive,
   windowsLive,
+  windowsAliasLive,
   channel,
   revision,
   prerelease,
@@ -2771,7 +2867,15 @@ function mainPublish({
   if (channel === "stable") {
     writeReleasesPage(
       "publish",
-      releasesPage(entries, { date, tag, aggregatePublished: true, apkLive, windowsLive, manifest }),
+      releasesPage(entries, {
+        date,
+        tag,
+        aggregatePublished: true,
+        apkLive,
+        windowsLive,
+        windowsAliasLive,
+        manifest,
+      }),
     );
     process.stdout.write(`\nwrote ${RELEASES_FILE}\n`);
   } else {
@@ -2894,16 +2998,30 @@ async function main(argv) {
   }
 
   if (options.checkReadme) {
-    const readmeDrift = readmeChannelsDrift(readFileSync(join(ROOT, README_FILE), "utf8"));
+    const readme = readFileSync(join(ROOT, README_FILE), "utf8");
+    const releasesText = readFileSync(join(ROOT, RELEASES_FILE), "utf8");
+    const { problems, entries } = collectReleases();
+    if (problems.length > 0) throw new Error(problems.join("\n\n"));
+
+    // The stable Windows cell names the alias only when the release already
+    // carries it. Reading the assets keeps the check exact when gh is
+    // available; without it, both the alias and the fallback are accepted.
+    let windowsAliasLive = null;
+    const tag = releaseTagFromPage(releasesText);
+    const releases = existingReleases();
+    if (releases !== null && tag !== null) {
+      const assets = releaseAssets(tag);
+      if (assets !== null) {
+        windowsAliasLive = assets.some((asset) => asset?.name === WINDOWS_INSTALLER_ALIAS);
+      }
+    }
+
+    const readmeDrift = readmeChannelsDrift(readme, { windowsAliasLive });
     if (readmeDrift !== null) {
       process.stderr.write(`${readmeDrift}\n`);
       process.exit(1);
     }
-    const { problems, entries } = collectReleases();
-    if (problems.length > 0) throw new Error(problems.join("\n\n"));
-    const pageDrift = releasesTablesDrift(readFileSync(join(ROOT, RELEASES_FILE), "utf8"), {
-      entries,
-    });
+    const pageDrift = releasesTablesDrift(releasesText, { entries, windowsAliasLive });
     if (pageDrift !== null) {
       process.stderr.write(`${pageDrift}\n`);
       process.exit(1);
@@ -2976,6 +3094,10 @@ async function main(argv) {
       windowsEntry?.version ?? null,
       channel,
     );
+    const windowsAliasLive =
+      channel === STABLE_CHANNEL &&
+      assets !== null &&
+      assets.some((asset) => asset?.name === WINDOWS_INSTALLER_ALIAS);
 
     const body = rerenderBody(entries, {
       tag: options.tag,
@@ -2983,6 +3105,7 @@ async function main(argv) {
       releases,
       apkLive,
       windowsLive,
+      windowsAliasLive,
       draft: row.isDraft === true,
       manifest,
       index,
@@ -3072,6 +3195,14 @@ async function main(argv) {
   const { problems, entries } = collectReleases();
   const knownReleases = releases ?? [];
 
+  if (mode === "write" && releases === null) {
+    throw new Error(
+      "--write reads gh release list and the release's assets to link what is actually " +
+        "published; without them it would write a page that says the APK and installer are " +
+        "not uploaded yet. Authenticate gh and run it again, or use --check-readme.",
+    );
+  }
+
   const fatalProblems = [];
   const skipped = [];
 
@@ -3131,6 +3262,12 @@ async function main(argv) {
   const goEntry = entries.find((entry) => entry.app.kind === "apk") ?? null;
   const goAsset = goEntry === null ? null : goApkName(goEntry.version, channel, revision);
   const aggregateAssets = aggregateExists ? releaseAssets(tag) : null;
+  if (mode === "write" && aggregateExists && aggregateAssets === null) {
+    throw new Error(
+      `--write could not read ${tag}'s assets, so it cannot tell whether the APK or Windows ` +
+        "installer is published. Refusing to write a page with dead or missing links.",
+    );
+  }
   const apkLive =
     goAsset !== null &&
     aggregateAssets !== null &&
@@ -3141,6 +3278,10 @@ async function main(argv) {
     windowsEntry?.version ?? null,
     channel,
   );
+  const windowsAliasLive =
+    channel === STABLE_CHANNEL &&
+    aggregateAssets !== null &&
+    aggregateAssets.some((asset) => asset?.name === WINDOWS_INSTALLER_ALIAS);
   if (mode === "publish" && aggregateIsDraft && goAsset !== null && !apkLive) {
     warnMissingApk({ tag, goAsset });
   }
@@ -3154,6 +3295,7 @@ async function main(argv) {
     tag,
     apkLive,
     windowsLive,
+    windowsAliasLive,
     draft: draftBodies,
     channel,
     revision,
@@ -3167,6 +3309,7 @@ async function main(argv) {
     aggregatePublished,
     apkLive,
     windowsLive,
+    windowsAliasLive,
     channel,
     manifest,
   });
@@ -3231,6 +3374,7 @@ async function main(argv) {
       notes,
       apkLive,
       windowsLive,
+      windowsAliasLive,
       channel,
       revision,
       prerelease,
@@ -3259,7 +3403,7 @@ async function main(argv) {
   if (mode === "write") {
     writeReleasesPage("write", page);
     process.stdout.write(`\nwrote ${RELEASES_FILE}\n`);
-    writeReadmeChannels("write");
+    writeReadmeChannels("write", { windowsAliasLive });
     process.stdout.write(`wrote the ${README_FILE} Release and Pre-Release tables\n`);
     return;
   }

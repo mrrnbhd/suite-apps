@@ -302,9 +302,12 @@ jobs:
           test -n "${windows}"
           # The alias is a copy, not a second build: the stable table links
           # releases/latest/download/Suite-Desk-Setup.exe, and these are the
-          # same bytes the manifest and attestation already name.
+          # same bytes the manifest and attestation already name. Its checksum
+          # names the alias too, so the download and the check line agree.
           cp "$windows" .dev/release/Suite-Desk-Setup.exe
           cmp "$windows" .dev/release/Suite-Desk-Setup.exe
+          sha="$(awk '{print $1}' "${windows}.sha256")"
+          printf '%s  %s\n' "$sha" "Suite-Desk-Setup.exe" > .dev/release/Suite-Desk-Setup.exe.sha256
 
       - name: Playwright chromium
         # The UI row runs the story suite in a real browser, and this job has no
@@ -629,7 +632,8 @@ jobs:
           # its checksum stay the published names.
           if [ "${CHANNEL}" = "stable" ]; then
             test -f .dev/release/Suite-Desk-Setup.exe
-            gh release upload "${tag}" "${windows}" "${windows}.sha256" .dev/release/Suite-Desk-Setup.exe --clobber
+            test -f .dev/release/Suite-Desk-Setup.exe.sha256
+            gh release upload "${tag}" "${windows}" "${windows}.sha256" .dev/release/Suite-Desk-Setup.exe .dev/release/Suite-Desk-Setup.exe.sha256 --clobber
           else
             gh release upload "${tag}" "${windows}" "${windows}.sha256" --clobber
           fi
