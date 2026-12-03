@@ -213,6 +213,114 @@ describe("release catalogue index", () => {
     assert.equal(next.index.previous, await packIndexDigest(parsed.value));
   });
 
+  // spec: S12.2 — a rebuild of an unchanged version reuses the published bytes.
+  it("reuses a published pack when the rebuilt digest matches", async () => {
+    const root = workspace();
+    const fixture = await fixturePack(root);
+    const operator = await generatePackKeyPair();
+    const fingerprint = await publisherKeyFingerprint(operator.publicKeyBase64);
+    const outDir = join(root, "out");
+    await prepareIndex({
+      builds: [fixture.build],
+      packsDir: fixture.packsDir,
+      outDir,
+      privateKey: operator.secretKeyBase64,
+      expectedFingerprint: fingerprint,
+      now: GENERATED_AT,
+      log: () => {},
+    });
+
+    const messages = [];
+    const nextDir = join(root, "next");
+    const next = await prepareIndex({
+      builds: [fixture.build],
+      packsDir: fixture.packsDir,
+      outDir: nextDir,
+      privateKey: operator.secretKeyBase64,
+      expectedFingerprint: fingerprint,
+      priorIndex: readFileSync(join(outDir, "index.json"), "utf8"),
+      now: new Date("2026-06-02T00:00:00.000Z"),
+      log: (line) => messages.push(line),
+    });
+
+    assert.equal(next.prepared, true);
+    assert.deepEqual(next.reused, ["demo-0.1.0.suitepack"]);
+    assert.equal(next.index.entries.length, 1);
+    assert.equal(next.index.entries[0]?.id, "demo");
+    assert.match(messages.join(""), /reusing published demo 0\.1\.0/u);
+
+    // The archive and card are already on the remote; only the mutable index
+    // names are sent again.
+    const metadata = JSON.parse(readFileSync(join(nextDir, "index-release.json"), "utf8"));
+    assert.deepEqual(metadata.packPaths, []);
+    assert.deepEqual(metadata.cards, []);
+    assert.deepEqual(metadata.reusedPacks, ["demo-0.1.0.suitepack"]);
+
+    const calls = [];
+    publishPrepared({
+      outDir: nextDir,
+      bucket: "suite-store",
+      distribution: "DISTRIBUTION",
+      run: (command, args) => calls.push([command, ...args]),
+      log: () => {},
+    });
+    const uploadTargets = calls
+      .filter((call) => call[1] === "s3" && call[2] === "cp")
+      .map((call) => call[4]);
+    assert.deepEqual(uploadTargets, [
+      "s3://suite-store/index.json.sig",
+      "s3://suite-store/index.json",
+    ]);
+  });
+
+  // spec: S12.2 — one changed pack does not re-upload the unchanged ones.
+  it("uploads only the packs that changed", async () => {
+    const root = workspace();
+    const first = await fixturePack(root, { id: "demo", version: "0.1.0" });
+    const second = await fixturePack(root, { id: "other", version: "0.1.0" });
+    const operator = await generatePackKeyPair();
+    const fingerprint = await publisherKeyFingerprint(operator.publicKeyBase64);
+    const outDir = join(root, "out");
+    await prepareIndex({
+      builds: [first.build, second.build],
+      packsDir: first.packsDir,
+      outDir,
+      privateKey: operator.secretKeyBase64,
+      expectedFingerprint: fingerprint,
+      now: GENERATED_AT,
+      log: () => {},
+    });
+
+    // The same demo bytes plus a changed `other` at the same version would be a
+    // refusal, so bump it: that is a new entry and must upload.
+    const changed = await fixturePack(root, {
+      id: "other",
+      version: "0.2.0",
+      description: "The second build.",
+    });
+    const nextDir = join(root, "next");
+    const next = await prepareIndex({
+      builds: [first.build, changed.build],
+      packsDir: first.packsDir,
+      outDir: nextDir,
+      privateKey: operator.secretKeyBase64,
+      expectedFingerprint: fingerprint,
+      priorIndex: readFileSync(join(outDir, "index.json"), "utf8"),
+      now: new Date("2026-06-02T00:00:00.000Z"),
+      log: () => {},
+    });
+
+    assert.deepEqual(next.reused, ["demo-0.1.0.suitepack"]);
+    const metadata = JSON.parse(readFileSync(join(nextDir, "index-release.json"), "utf8"));
+    assert.deepEqual(metadata.packs.sort(), [
+      "demo-0.1.0.suitepack",
+      "other-0.2.0.suitepack",
+    ]);
+    assert.equal(metadata.packPaths.length, 1);
+    assert.match(metadata.packPaths[0], /other-0\.2\.0\.suitepack$/u);
+    assert.deepEqual(next.index.entries.map((entry) => entry.id), ["demo", "other"]);
+  });
+
   // spec: S12.2
   it("stages all four mobile packs with cards and keeps the strict index parseable", async () => {
     const root = workspace();

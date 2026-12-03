@@ -70,7 +70,7 @@ import {
   nextIndexState,
   packUrlBase,
 } from "./lib/releaseIndex.mjs";
-import { buildPackIndex, seedBase64 } from "./pack-index.mjs";
+import { buildPackIndex, seedBase64, archiveEntry } from "./pack-index.mjs";
 import { ROOT } from "./lib/keys.mjs";
 import { cardPathForArchive } from "./lib/packCard.mjs";
 
@@ -243,11 +243,9 @@ async function priorState(text, publicKey) {
   return {
     sequence: parsed.value.sequence,
     digest: await packIndexDigest(parsed.value),
-    entries: parsed.value.entries.map((entry) => ({
-      id: entry.id,
-      version: entry.version,
-      sha256: entry.archive.sha256,
-    })),
+    // The full verified entries are reusable verbatim when a rebuild produces
+    // the same bytes for a version that is already published.
+    entries: parsed.value.entries,
   };
 }
 
@@ -286,10 +284,10 @@ export function packVersionProblems(priorEntries, nextEntries) {
       );
       continue;
     }
-    if (order === 0 && next.archive.sha256 !== before.sha256) {
+    if (order === 0 && next.archive.sha256 !== before.archive.sha256) {
       problems.push(
         `${next.id} ${next.version} is already published with different bytes ` +
-          `(${before.sha256.slice(0, 12)} -> ${next.archive.sha256.slice(0, 12)}); ` +
+          `(${before.archive.sha256.slice(0, 12)} -> ${next.archive.sha256.slice(0, 12)}); ` +
           "bump the pack version before publishing",
       );
     }
@@ -363,19 +361,52 @@ export async function prepareIndex({
         "refusing to publish an index that describes nothing.",
     );
   }
-  const cards = cardsForArchives(archives);
 
   const prior =
     priorIndex === null || priorIndex === undefined
       ? null
       : await priorState(priorIndex, publicKey);
+
+  // A pack version names its bytes. When a rebuild of a version that is already
+  // published produces the same digest, the pack is unchanged and the lane
+  // reuses the published entry instead of uploading the same bytes again. A
+  // different digest is still a refusal: the immutable URL cannot serve two
+  // meanings for one version.
+  const published = new Map((prior?.entries ?? []).map((entry) => [entry.id, entry]));
+  const archiveBase = packUrlBase(urlBase);
+  const freshArchives = [];
+  const entries = [];
+  const reused = [];
+  for (const archive of archives) {
+    const entry = await archiveEntry(archive, archiveBase);
+    const before = published.get(entry.id);
+    if (
+      before !== undefined &&
+      comparePackVersions(entry.version, before.version) === 0 &&
+      entry.archive.sha256 === before.archive.sha256
+    ) {
+      reused.push({ archive: basename(archive), entry: before });
+      entries.push(before);
+      continue;
+    }
+    freshArchives.push(archive);
+    entries.push(entry);
+  }
+  const cards = cardsForArchives(freshArchives);
+  for (const pack of reused) {
+    log(
+      `reusing published ${pack.entry.id} ${pack.entry.version} ` +
+        `(${pack.entry.archive.sha256.slice(0, 12)}): ${pack.archive} is unchanged\n`,
+    );
+  }
+
   const state = nextIndexState(prior, { now, expiresDays });
 
   mkdirSync(outDir, { recursive: true });
   const indexPath = join(outDir, INDEX_FILE);
   const built = await buildPackIndex({
-    archives,
-    urlBase: packUrlBase(urlBase),
+    entries,
+    urlBase: archiveBase,
     sequence: state.sequence,
     generatedAt: state.generatedAt,
     expires: state.expires,
@@ -419,7 +450,8 @@ export async function prepareIndex({
         fingerprint,
         digest: built.digest,
         packs: archives.map((path) => basename(path)),
-        packPaths: archives.map((path) => relative(ROOT, path)),
+        packPaths: freshArchives.map((path) => relative(ROOT, path)),
+        reusedPacks: reused.map((pack) => pack.archive),
         cards: cards.map((path) => basename(path)),
         cardPaths: cards.map((path) => relative(ROOT, path)),
       },
@@ -447,6 +479,7 @@ export async function prepareIndex({
     metadataPath,
     archives,
     cards,
+    reused: reused.map((pack) => pack.archive),
   };
 }
 

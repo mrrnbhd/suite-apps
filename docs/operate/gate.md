@@ -41,6 +41,17 @@ A docs-only change selects no app; a shared-package change selects every app tha
 path the map does not understand selects every row. Run it before pushing to see what the pull request
 will run.
 
+## Shared packages
+
+Before any row, the gate builds the workspace libraries and then runs every `packages/*` project that
+declares a `test` script, two at a time. `@suite/ui` is the one exception: its own `ui` row runs the
+suite. A shared suite that fails names its package and stops the script checks and the app rows, so
+`main`'s prelude proves the shared code without waiting for a host import.
+
+The gate also checks the tracked `dist` output before that build. Five packages commit their built
+output; the check fails when a tracked module imports a local file the commit does not carry. The
+build would recreate that file and hide the failure, which is why the check runs first.
+
 ## Prove the commit, not the working tree
 
 `--fresh` exports `HEAD` with `git archive`, installs from the lockfile, and runs the same order in

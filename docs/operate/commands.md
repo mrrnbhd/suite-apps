@@ -23,14 +23,13 @@ mise exec -- node scripts/gate.mjs --no-e2e        # skip a row marked with an e
 mise exec -- node scripts/affected.mjs --base origin/main  # rows a diff selects
 ```
 
-The gate builds the workspace libraries (`packages/*`, `hosts/*/packages/*`
-and `services/*/packages/*`) once, runs the shared package suite no app row owns
-(`@suite/host-policy`), runs the root
-scripts' `node --test` checks (pack, affected, channel, release and spec), then runs each
-app's own `check:full` in dependency order. It writes `.dev/gate-status.json`. `--fresh` exports
-`HEAD` with `git archive`, installs from the lockfile, and runs the same order in that clean tree. A
-row marked with a Playwright suite would run it after the checks, under `xvfb-run` when there is no
-display; no row marks one after Start's retirement.
+The gate checks the tracked `dist` output, builds the workspace libraries (`packages/*`,
+`hosts/*/packages/*` and `services/*/packages/*`) once, runs every shared package suite two at a time
+(`packages/*` with a `test` script; `@suite/ui` runs in its own row), runs the root scripts' `node --test`
+checks (pack, affected, channel, release and spec), then runs each app's own `check:full` in dependency
+order. It writes `.dev/gate-status.json`. `--fresh` exports `HEAD` with `git archive`, installs from the
+lockfile, and runs the same order in that clean tree. A row marked with a Playwright suite would run it
+after the checks, under `xvfb-run` when there is no display; no row marks one after Start's retirement.
 
 `--prelude` runs only that build, the library tests and the script tests, with no app row, and
 records `prelude: true`
@@ -220,6 +219,32 @@ use `docs:index`, `docs:index:check`, `docs:coverage` and `docs:build` for the h
 Help opens to the three-mode explorer, and the Handbook is the `#/handbook` route; its source paths
 stay under `docs/`. The pack is served from `suite-pack://<container>.help/index.html` with hash
 routing, so a reload stays on the same view; there is no `next start` and no loopback HTTP server.
+
+## Merge queue
+
+The queue proves the merge-group SHA. A green run is normally enough: enqueue once, leave the entry
+alone, and the queue merges it after its batch window. Some entries have stayed at `AWAITING_CHECKS`
+or `MERGEABLE` after a green run, and every recorded stall had been dequeued, re-enqueued or merged
+while queued, which resets the entry and its timer
+([#542](https://github.com/mrrnbhd/suite-apps/issues/542)).
+
+1. Enqueue once. Do not dequeue, re-enqueue, or merge while the entry is queued.
+2. Wait past the queue's roughly five-minute batch window, and up to about fifteen minutes.
+3. If the entry still has not advanced, capture the queue entry's state with GraphQL before changing
+   anything; the state is the evidence.
+4. Safe recovery, only when the merge-group run for the entry is green: merge the pull request
+   through the API with `merge_method=merge` and pin its head, then confirm the merge commit is the
+   queue-tested SHA. Do not use this when the run is red or still running.
+
+```sh
+head="$(gh pr view <n> --json headRefOid --jq .headRefOid)"
+gh api -X PUT "repos/mrrnbhd/suite-apps/pulls/<n>/merge" \
+  -f merge_method=merge -f sha="$head"
+gh pr view <n> --json mergeCommit --jq .mergeCommit.oid   # must equal the queue-tested SHA
+```
+
+The queue configuration and branch protection stay as they are; this is a recovery, not a second
+merge path. The recorded incidents are #532, #539, #541 and #561.
 
 ## CI is the proof
 
