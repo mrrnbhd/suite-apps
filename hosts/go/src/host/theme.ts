@@ -119,6 +119,18 @@ export function writeThemeChoice(
   target?.setItem(THEME_KEY, JSON.stringify(choice));
 }
 
+/**
+ * Whether a theme was ever chosen.
+ *
+ * The shell paints density on every launch, so that key says nothing about a previous
+ * profile; this one is written only by a deliberate choice. The first-run migration
+ * counts it as evidence that the phone was already set up.
+ */
+export function hasStoredThemeChoice(target: StorageLike | undefined = storage()): boolean {
+  const stored = target?.getItem(THEME_KEY);
+  return stored !== null && stored !== undefined;
+}
+
 /** The one mode a choice resolves to. `system` is a choice, never a value on the page. */
 export function resolveMode(choice: GoThemeChoice, prefersDark: boolean): "light" | "dark" {
   if (choice.mode === "system") return prefersDark ? "dark" : "light";

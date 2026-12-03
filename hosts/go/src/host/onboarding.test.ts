@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { completeFirstRun, FIRST_RUN_KEY, readFirstRun } from "./onboarding.js";
+import {
+  completeFirstRun,
+  FIRST_RUN_KEY,
+  firstRunDecision,
+  firstRunRecord,
+  isExistingProfile,
+  markFirstRunStarted,
+  readFirstRun,
+} from "./onboarding.js";
 import { resetGoSuite } from "./reset.js";
 
 /** The two methods this module uses, over a Map so a test never touches a browser. */
@@ -14,29 +22,86 @@ function memory(entries: readonly (readonly [string, string])[] = []) {
   };
 }
 
-describe("Suite Go's first-run flag", () => {
-  it("is true on a fresh install with no key", () => {
+describe("Suite Go's first-run record", () => {
+  it("is new on a fresh install with no key", () => {
+    expect(firstRunRecord(memory())).toBe("new");
     expect(readFirstRun(memory())).toBe(true);
   });
 
-  it("stays true while setup is in progress, so a relaunch starts at the apps step", () => {
+  it("stays started while setup is in progress, so a relaunch keeps the wizard", () => {
     const store = memory();
-    // Steps and selections live in the component, not the profile, so a partial run
-    // writes nothing. Only completion changes the flag.
+    markFirstRunStarted(store);
+    expect(firstRunRecord(store)).toBe("started");
     expect(readFirstRun(store)).toBe(true);
-    expect(store.values.size).toBe(0);
-    expect(readFirstRun(store)).toBe(true);
+    // A relaunch reads the same value before any profile evidence is considered.
+    expect(firstRunRecord(store)).toBe("started");
   });
 
-  it("is false after the wizard completes", () => {
+  it("is done after the wizard completes", () => {
     const store = memory();
     completeFirstRun(store);
     expect(store.values.get(FIRST_RUN_KEY)).toBe("done");
+    expect(firstRunRecord(store)).toBe("done");
     expect(readFirstRun(store)).toBe(false);
   });
 
-  it("treats an unexpected stored value as unfinished", () => {
-    expect(readFirstRun(memory([[FIRST_RUN_KEY, "maybe"]]))).toBe(true);
+  it("never downgrades a completed profile back to started", () => {
+    const store = memory();
+    completeFirstRun(store);
+    markFirstRunStarted(store);
+    expect(firstRunRecord(store)).toBe("done");
+  });
+
+  it("treats an unexpected stored value as new", () => {
+    expect(firstRunRecord(memory([[FIRST_RUN_KEY, "maybe"]]))).toBe("new");
+  });
+});
+
+describe("the first-run upgrade migration", () => {
+  it("keeps the wizard for a genuinely fresh profile", () => {
+    expect(isExistingProfile({ hasDocuments: false, hasTheme: false, hasPacks: false })).toBe(
+      false,
+    );
+  });
+
+  it.each([
+    ["documents", { hasDocuments: true, hasTheme: false, hasPacks: false }],
+    ["a theme choice", { hasDocuments: false, hasTheme: true, hasPacks: false }],
+    ["installed apps", { hasDocuments: false, hasTheme: false, hasPacks: true }],
+  ])("treats an existing profile with %s as already set up", (_label, evidence) => {
+    expect(isExistingProfile(evidence)).toBe(true);
+  });
+
+  it("migrates a keyless profile with documents, theme or packs to the chrome", () => {
+    expect(firstRunDecision("new", { hasDocuments: true, hasTheme: false, hasPacks: false })).toBe(
+      "chrome",
+    );
+    expect(firstRunDecision("new", { hasDocuments: false, hasTheme: true, hasPacks: false })).toBe(
+      "chrome",
+    );
+    expect(firstRunDecision("new", { hasDocuments: false, hasTheme: false, hasPacks: true })).toBe(
+      "chrome",
+    );
+  });
+
+  it("shows the wizard to a keyless profile with no history", () => {
+    expect(firstRunDecision("new", { hasDocuments: false, hasTheme: false, hasPacks: false })).toBe(
+      "wizard",
+    );
+    expect(firstRunDecision("new", null)).toBe("inspect");
+  });
+
+  it("keeps a started profile on the wizard even after setup evidence appears", () => {
+    expect(
+      firstRunDecision("started", { hasDocuments: false, hasTheme: true, hasPacks: false }),
+    ).toBe("wizard");
+    expect(
+      firstRunDecision("started", { hasDocuments: true, hasTheme: true, hasPacks: true }),
+    ).toBe("wizard");
+  });
+
+  it("sends a done profile to the chrome", () => {
+    expect(firstRunDecision("done", null)).toBe("chrome");
   });
 
   it("returns to the wizard after Reset Suite clears the shell's keys", async () => {
@@ -60,6 +125,7 @@ describe("Suite Go's first-run flag", () => {
     });
 
     expect(store.values.has(FIRST_RUN_KEY)).toBe(false);
+    expect(firstRunRecord(store)).toBe("new");
     expect(readFirstRun(store)).toBe(true);
     expect(store.values.get("unrelated")).toBe("kept");
   });

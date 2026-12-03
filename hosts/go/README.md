@@ -42,17 +42,21 @@ module, hand it a document handle, and nothing else.
 
 ## First run
 
-A fresh profile opens the shared first-run wizard before the chrome. It lists the verified
-catalogue with each app's publisher and capabilities, selects every app that is not already
-installed, and chooses palette, brightness and density from the host profile. **Install** runs
-the same verified catalogue installer and consent record the library uses, concurrently, and
-then **Continue to Home** reveals Home.
+A fresh profile opens the shared first-run wizard before the chrome. The apps step reads the
+verified catalogue first: while it is loading it says so, and a refusal shows the catalogue's own
+sentence with **Refresh** instead of an empty picker. It selects every **available** app (an
+installed, update or unavailable row is left unchecked). The appearance step names each chosen app
+with its description, publisher and verification in plain words, and only the access it can use;
+it omits the access list when there is nothing to say. **Install** runs the same verified catalogue
+installer and consent record the library uses, concurrently, and **Continue to Home** reveals Home.
 
-The flag is one key in the shell's profile, `suite-go:shell:first-run`, written as `done`
-only when the wizard finishes. A relaunch in the middle of setup starts at the apps step again:
-the step and selection are component state, and nothing is written until completion. Reset
-Suite removes the key with the rest of the `suite-go:` profile, so the next launch is a first
-run again.
+The record is one key in the shell's profile, `suite-go:shell:first-run`: `started` once the wizard
+is first shown, `done` when it finishes. A relaunch in the middle of setup keeps the wizard at the
+apps step, even after a theme choice or the tabs and Screens the previous launch wrote. A keyless
+profile is either fresh or an upgrade from before the wizard: documents, a chosen theme or
+installed apps mark it `done` without asking again. The wizard cannot complete while the catalogue
+is unknown. Reset Suite removes the key with the rest of the `suite-go:` profile, so the next
+launch is a first run again.
 
 ## Backup
 

@@ -582,11 +582,12 @@ sits.
   put back: then the host closes so no store can recreate the root, and the next start restores it.
 - An old tree whose cleanup delete fails keeps its marker, so the next start retries instead of
   silently leaving the previous documents and identity beside the fresh root.
-- Suite Go shows the same shared first-run wizard on a profile whose
-  `suite-go:shell:first-run` key is absent, and on the reload after Reset. The key is written
-  only when the wizard finishes, so a relaunch mid-setup asks again from the apps step. Reset
-  empties the stores, cancels OS-scheduled reminders and removes the flag with the rest of the
-  `suite-go:` profile.
+- Suite Go shows the same shared first-run wizard on a fresh profile and on the reload after
+  Reset. The key `suite-go:shell:first-run` records `started` when the wizard is first shown and
+  `done` only when it finishes, so a relaunch mid-setup keeps the wizard; a keyless profile with
+  documents, a chosen theme or installed packs is an upgrade and is marked done without asking.
+  The wizard holds completion while the verified catalogue is unknown, and Reset removes the key
+  with the rest of the `suite-go:` profile.
 - Reset does not change the backup format or restore semantics. Exporting a backup first is the
   same action the Backup section already offers.
 
