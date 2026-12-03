@@ -1,8 +1,12 @@
+/// <reference path="../../../../../packs/budget/pack/src/renderer/platform/window.d.ts" />
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, within } from "storybook/test";
-import { BudgetDocument, type MonthState, monthState } from "@suite/budget-core";
+import { BudgetDocument } from "@suite/budget-core";
 import { createMemoryPackHost, memoryDocuments } from "@suite/pack-runtime/testing";
-import { MonthHeader } from "../../../../../packs/budget/pack/src/renderer/plan/MonthHeader";
+import { useEffect, useMemo } from "react";
+import { PlanView } from "../../../../../packs/budget/pack/src/renderer/plan/PlanView";
+import { DocumentReplica, WorkspaceContext } from "../../../../../packs/budget/pack/src/renderer/store/snapshotStore";
+import { useUiStore } from "../../../../../packs/budget/pack/src/renderer/store/uiStore";
 import "../../../../../packs/budget/pack/src/renderer/theme/styles.css";
 import type { HostFrameParameters } from "../../hostFrame.js";
 import { PackDocument } from "./packDocument.js";
@@ -12,13 +16,20 @@ import { PackDocument } from "./packDocument.js";
  *
  * The document is built by Budget's own document layer with the starter template
  * and a starting balance, stored as a Budget snapshot, then read back through
- * the mock's documents service. The header's numbers come from `monthState`, the
- * same function the plan view uses, so the fixture is a document and not a shape
- * of props written for the story.
+ * the mock's documents service. The plan view renders that replica: the month
+ * header, every envelope row and the assignment inputs a person edits. The
+ * numbers come from `monthState`, the same function the plan view uses, so the
+ * fixture is a document rather than a shape of props written for the story.
  */
 const DOCUMENT_ID = "household";
 const MONTH = "2026-11";
 const NOW = new Date("2026-11-01T00:00:00.000Z");
+
+// The plan view saves assignments through the host bridge. A story has no host
+// process, so the fixture accepts a commit and keeps the change in the replica.
+Object.assign(window, {
+  suiteBudget: { commit: async () => undefined },
+});
 
 function fixtureBytes(): Uint8Array {
   const document = BudgetDocument.create({
@@ -40,16 +51,9 @@ function fixtureBytes(): Uint8Array {
   return document.snapshot();
 }
 
-interface BudgetFixture {
-  readonly name: string;
-  readonly state: MonthState;
-}
-
-/** Read the stored snapshot with Budget's own document layer, then state its month. */
-function decodeBudget(bytes: Uint8Array): BudgetFixture {
-  const document = BudgetDocument.fromSnapshot(bytes);
-  const snapshot = document.getSnapshot();
-  return { name: snapshot.meta.name, state: monthState(snapshot, MONTH) };
+/** Read the stored snapshot with Budget's own document layer. */
+function decodeBudget(bytes: Uint8Array): BudgetDocument {
+  return BudgetDocument.fromSnapshot(bytes);
 }
 
 const host = createMemoryPackHost({
@@ -57,40 +61,32 @@ const host = createMemoryPackHost({
   documents: memoryDocuments({ [DOCUMENT_ID]: fixtureBytes() }),
 });
 
-const noop = () => {};
+function BudgetPlan({ document }: { document: BudgetDocument }) {
+  const replica = useMemo(() => new DocumentReplica(document), [document]);
 
-function BudgetParity() {
+  useEffect(() => {
+    useUiStore.setState({
+      month: MONTH,
+      notice: null,
+      targetCategoryId: null,
+      moveMoneyOpen: false,
+    });
+    return () => replica.dispose();
+  }, [replica]);
+
   return (
-    <PackDocument host={host} documentId={DOCUMENT_ID} decode={decodeBudget}>
-      {(fixture) => (
-        <section aria-label="Budget month" className="mx-auto w-full max-w-[720px]">
-          <p
-            data-testid="budget-fixture"
-            className="px-4 pt-4 text-[length:var(--text-label,12px)] text-[var(--ink-muted)] md:px-6"
-          >
-            {fixture.name} · {fixture.state.groups.length} groups
-          </p>
-          <MonthHeader
-            state={fixture.state}
-            currency="USD"
-            scale={2}
-            onPrevious={noop}
-            onNext={noop}
-            onToday={noop}
-            onAutoAssign={noop}
-            onMoveMoney={noop}
-            onAddGroup={noop}
-          />
-        </section>
-      )}
-    </PackDocument>
+    <WorkspaceContext.Provider value={replica}>
+      <div className="mx-auto h-[680px] w-full max-w-[960px] overflow-y-auto rounded-lg border border-[var(--line)] bg-[var(--canvas)]">
+        <PlanView />
+      </div>
+    </WorkspaceContext.Provider>
   );
 }
 
 const hostFrame: HostFrameParameters = { app: "budget", document: "Household budget" };
 
 const meta = {
-  title: "Packs/Budget/Host parity",
+  title: "Packs/Budget/Plan",
   component: BudgetParity,
   tags: ["pack:budget", "layer:surface", "status:experimental"],
   parameters: {
@@ -109,10 +105,16 @@ const play: Story["play"] = async ({ canvasElement }) => {
     await canvas.findByRole("heading", { name: "November 2026" }),
   ).toBeInTheDocument();
   await expect(canvas.getByText("Ready to Assign")).toBeInTheDocument();
-  await expect(canvas.getByTestId("budget-fixture")).toHaveTextContent(
-    /Household budget · \d+ groups/u,
-  );
+  await expect(canvas.getByLabelText("Assigned to Groceries")).toBeInTheDocument();
 };
+
+function BudgetParity() {
+  return (
+    <PackDocument host={host} documentId={DOCUMENT_ID} decode={decodeBudget}>
+      {(document) => <BudgetPlan document={document} />}
+    </PackDocument>
+  );
+}
 
 export const DeskPhone: Story = {
   globals: { host: "desk", viewport: { value: "phone" } },
