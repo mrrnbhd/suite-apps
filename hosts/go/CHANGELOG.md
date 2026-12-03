@@ -7,6 +7,23 @@ the Android build reads; `package.json` and Gradle repeat it because the build n
 release is tagged `go-v<version>`; the APK itself is attached to the rolling Suite release. The rules
 are in [Version ownership](../../docs/operate/release.md#version-ownership).
 
+## [0.6.0] - 2026-12-03
+
+### Release
+
+- **Home is the same shelf as Desk.** One store-style app grid with every app's official mark, its
+  description and its state on the bottom edge, drawn by the shared card the desktop mounts.
+- **Settings from the host bar.** The bar's Settings control opens the host Settings surface and
+  returns focus to the control when it closes.
+- **The chrome's styles come from the package.** `@suite/ui/chrome.css` defines the card, library,
+  Settings, Screen and pack-rail rules; Go imports it and keeps its own notch, safe-area and module
+  frames.
+
+### Fixed
+
+- **A short description no longer leaves the state line floating.** An app card fills its grid cell
+  and keeps its state on the bottom edge, so a row of cards with different copy lines up.
+
 ## [0.5.0] - 2026-12-01
 
 ### Release
