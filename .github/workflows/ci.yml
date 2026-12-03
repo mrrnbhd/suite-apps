@@ -101,6 +101,10 @@ jobs:
         run: pnpm docs:index
       - name: Docs index check
         run: pnpm docs:index:check
+      - name: Release tables
+        # The release page and README are generated; a hand-edited or stale
+        # table must not land. This also runs in the gate's scripts row.
+        run: node scripts/release-status.mjs --check-readme
       - name: Scripts without a build
         run: >-
           node --test

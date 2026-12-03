@@ -5,8 +5,8 @@
 
 The signed Flatpak remote is the update path. This page is the human mirror of the
 [rolling Suite Desk + Suite Go 2026-12-03 release](https://github.com/mrrnbhd/suite-apps/releases/tag/suite-2026.12.03), which is the repository's
-"Latest" release on GitHub. Only the two superapps have a release page; a pack carries
-a signed version.
+"Latest" release on GitHub. Only the superapp rows have a release page; Desk appears once
+per platform, and a pack carries a signed version.
 
 ## Install
 
@@ -38,6 +38,12 @@ build can still be `alpha`.
 | App | Channel | Maturity | Version | Install |
 | --- | --- | --- | --- | --- |
 | [Suite Desk](https://github.com/mrrnbhd/suite-apps/blob/main/hosts/desk/CHANGELOG.md) | stable | alpha | 0.7.0 | `flatpak install --user suite run.suite.desk` |
+| [Suite Desk (Windows)](https://github.com/mrrnbhd/suite-apps/blob/main/hosts/desk/CHANGELOG.md) | stable | alpha | 0.7.0 | [Suite-Desk-Setup-0.7.0.exe](https://github.com/mrrnbhd/suite-apps/releases/download/suite-2026.12.03/Suite-Desk-Setup-0.7.0.exe) |
+
+Suite Desk on Windows is an unsigned x64 installer on the stable channel. It installs
+per user, opens the same packs and keeps its own data root; there is no auto-update.
+Windows SmartScreen warns the first time it runs: choose **More info → Run anyway** only
+after checking [`Suite-Desk-Setup-0.7.0.exe.sha256`](https://github.com/mrrnbhd/suite-apps/releases/download/suite-2026.12.03/Suite-Desk-Setup-0.7.0.exe.sha256).
 
 ## Mobile
 
@@ -47,13 +53,6 @@ build can still be `alpha`.
 
 Suite Go is not a Flatpak. This release carries its release-signed APK, [suite-go-0.6.0.apk](https://github.com/mrrnbhd/suite-apps/releases/download/suite-2026.12.03/suite-go-0.6.0.apk),
 with a SHA-256 checksum beside it; sideload it with `adb install -r -t`.
-
-## Suite Desk (Windows)
-
-Suite Desk also ships an unsigned Windows x64 installer on the stable channel. [Suite-Desk-Setup-0.7.0.exe](https://github.com/mrrnbhd/suite-apps/releases/download/suite-2026.12.03/Suite-Desk-Setup-0.7.0.exe) is the installer.
-It installs per user, opens the same packs and keeps its own data root; there is no
-auto-update. Windows SmartScreen warns the first time it runs: choose **More info → Run
-anyway** only after checking the digest below.
 
 ## Update
 

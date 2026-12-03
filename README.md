@@ -12,13 +12,13 @@ contract.
 
 <!-- The brand asset is the Suite Desk app icon, promoted in #411. -->
 
-> **Alpha.** Suite Desk is alpha and Suite Go is v0. Linux x86_64 and Android arm64 are the only
-> published targets. Keep documents somewhere you back up.
+> **Alpha.** Suite Desk is alpha and Suite Go is v0. Linux x86_64, Windows x64 and Android arm64 are
+> the published targets. Keep documents somewhere you back up.
 
 ## Install
 
-Install Suite Desk on Linux or Suite Go on Android. Add the signed Flatpak remote once, then install
-the stable release:
+Install Suite Desk on Linux or Windows, or Suite Go on Android. Add the signed Flatpak remote once,
+then install the stable release:
 
 ```sh
 flatpak remote-add --user --if-not-exists --from suite https://flatpak.suite.run/suite.flatpakrepo
@@ -29,26 +29,30 @@ Suite Go is not a Flatpak: download `suite-go.apk` from the stable release page 
 `adb install -r -t suite-go.apk`. The Flatpak remote is the update path (`flatpak update --user`);
 [Channels](docs/operate/channels.md) says what each channel promises.
 
+On Windows, download the installer from the stable row below. It is unsigned, so SmartScreen warns
+on the first run, and it has no auto-update.
+
 The tables below are generated from the channel model. They name the install command and the page
 shape, not a version or a live pre-release tag: `package.json` owns the version (D6.4) and pruning
 removes old pre-release pages. Run `node scripts/release-status.mjs --write` after a channel change;
-`--check-readme` fails when the tables drift.
+it reads `gh release list` and the release's assets and rewrites both this block and `RELEASES.md`,
+and `--check-readme` fails when either drifts.
 
 <!-- BEGIN generated:channels (scripts/release-status.mjs; do not edit by hand) -->
 
 ### Release
 
-| Channel | Suite Desk | Suite Go | Page |
-| --- | --- | --- | --- |
-| `stable` | `flatpak install --user suite run.suite.desk` | [`suite-go.apk`](https://github.com/mrrnbhd/suite-apps/releases/latest/download/suite-go.apk) | [`suite-<date>`](https://github.com/mrrnbhd/suite-apps/releases/latest) |
+| Channel | Suite Desk (Linux) | Suite Desk (Windows) | Suite Go | Page |
+| --- | --- | --- | --- | --- |
+| `stable` | `flatpak install --user suite run.suite.desk` | [Suite-Desk-Setup.exe](https://github.com/mrrnbhd/suite-apps/releases/latest) | [`suite-go.apk`](https://github.com/mrrnbhd/suite-apps/releases/latest/download/suite-go.apk) | [`suite-<date>`](https://github.com/mrrnbhd/suite-apps/releases/latest) |
 
 ### Pre-Release
 
-| Channel | Suite Desk | Suite Go | Page |
-| --- | --- | --- | --- |
-| `preview` | `flatpak install --user suite run.suite.preview.desk//preview` | `suite-go-preview-<version>.apk` on that page | `suite-preview-<date>` |
-| `nightly` | `flatpak install --user suite run.suite.nightly.desk//nightly` | `suite-go-nightly-<version>.apk` on that page | `suite-nightly-<date>` |
-| `slop` | `flatpak install --user suite run.suite.slop.desk//slop` | `suite-go-slop-<version>.apk` on that page | `suite-slop-<date>-<revision>` |
+| Channel | Suite Desk (Linux) | Suite Desk (Windows) | Suite Go | Page |
+| --- | --- | --- | --- | --- |
+| `preview` | `flatpak install --user suite run.suite.preview.desk//preview` | `Suite-Desk-Preview-Setup-<version>-preview.exe` on that page | `suite-go-preview-<version>.apk` on that page | `suite-preview-<date>` |
+| `nightly` | `flatpak install --user suite run.suite.nightly.desk//nightly` | `Suite-Desk-Nightly-Setup-<version>-nightly.exe` on that page | `suite-go-nightly-<version>.apk` on that page | `suite-nightly-<date>` |
+| `slop` | `flatpak install --user suite run.suite.slop.desk//slop` | — | `suite-go-slop-<version>.apk` on that page | `suite-slop-<date>-<revision>` |
 
 <!-- END generated:channels -->
 

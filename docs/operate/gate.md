@@ -61,6 +61,14 @@ every gate invocation: a full gate, each `--only` row, the merge queue, the nigh
 CI runs `--only` once per affected matrix row, so an affected pull request can run the palette suite
 several times; each invocation still runs it exactly once.
 
+## Release tables
+
+The scripts row also runs `node scripts/release-status.mjs --check-readme`. It fails when the README's
+generated Release and Pre-Release tables, or `RELEASES.md`'s channel, Desktop and Mobile tables,
+differ from what `--write` would render. The pull-request `fast` job runs the same command, and
+`.github/workflows/release.yml` runs it before it drafts a release, so a hand-edited or stale table
+cannot land. [Package and release](release.md#github-releases) owns how the tables are generated.
+
 ## Prove the commit, not the working tree
 
 `--fresh` exports `HEAD` with `git archive`, installs from the lockfile, and runs the same order in
