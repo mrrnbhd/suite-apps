@@ -6,6 +6,15 @@ underneath enough to matter.
 Versions here are Suite Help's own. It ships through Flatpak, so the deployment version follows
 this file and there is no AppImage release tag.
 
+## [0.1.10] - 2026-12-03
+
+### Fixed
+
+- **Help's handbook and explorer find their data on Suite Go.** The pack asked for
+  `/data/docs.json` and `/data/handbook-search.json`, which on Go resolved to the host root and
+  404'd. Every generated data file now resolves beside the pack entry, so the same archive reads
+  the handbook index, the search index and the explorer tree on Desk and Go.
+
 ## [0.1.9] - 2026-12-01
 
 ### Changed

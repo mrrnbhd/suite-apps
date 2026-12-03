@@ -10,6 +10,7 @@ import { Link, useLocation, useNavigate } from "react-router";
 import { DetailPane } from "@/explorer/detail";
 import { Note } from "@/explorer/note";
 import { ExplorerSidebar } from "@/explorer/sidebar";
+import { dataUrl } from "@/lib/data-url";
 import { loadBaseData } from "@/lib/explorer-data";
 import { docsPageUrl, readExplorerUrl } from "@/lib/explorer-routes";
 import { useHostedMenuBar } from "../hosted";
@@ -306,7 +307,7 @@ export function Explorer() {
     const summary = moduleById.get(activeModuleId);
     if (!summary) return;
     requestedModules.current.add(activeModuleId);
-    fetch(`/data/modules/${summary.slug}.json`)
+    fetch(dataUrl(`modules/${summary.slug}.json`))
       .then((response) => {
         if (!response.ok) throw new Error(`module ${activeModuleId} is missing`);
         return response.json();

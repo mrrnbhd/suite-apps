@@ -27,6 +27,7 @@ import {
   SECTION_TITLES,
   urlsForAudience,
 } from "@/lib/handbook-pages";
+import { dataUrl } from "@/lib/data-url";
 import { filterHandbookSearch, type HandbookSearchEntry } from "@/lib/handbook-search";
 import { sources } from "@/lib/source";
 import { SectionSwitch } from "@/sections";
@@ -367,9 +368,10 @@ function useDocsPages(): { pages: readonly DocsPage[] | null; error: string | nu
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     let cancelled = false;
-    fetch("/data/docs.json")
+    const url = dataUrl("docs.json");
+    fetch(url)
       .then((response) => {
-        if (!response.ok) throw new Error(`/data/docs.json returned ${response.status}`);
+        if (!response.ok) throw new Error(`${url} returned ${response.status}`);
         return response.json() as Promise<{ pages?: DocsPage[] }>;
       })
       .then((body) => {
@@ -392,7 +394,7 @@ function useHandbookSearch(): readonly HandbookSearchEntry[] {
   const [index, setIndex] = useState<readonly HandbookSearchEntry[]>([]);
   useEffect(() => {
     let cancelled = false;
-    fetch("/data/handbook-search.json")
+    fetch(dataUrl("handbook-search.json"))
       .then((response) => (response.ok ? (response.json() as Promise<HandbookSearchEntry[]>) : []))
       .then((entries) => {
         if (!cancelled) setIndex(entries);

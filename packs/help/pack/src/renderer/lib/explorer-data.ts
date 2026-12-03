@@ -6,6 +6,7 @@ import type {
   Tour,
   TourMembership,
 } from "./explorer-types";
+import { dataUrl } from "./data-url";
 import type { DocsPage } from "./handbook-pages";
 
 /** The six generated files the explorer opens with. */
@@ -41,12 +42,12 @@ export async function readJson<T>(fetcher: DataFetch, url: string): Promise<T> {
  */
 export async function loadBaseData(fetcher: DataFetch): Promise<BaseData> {
   const [tree, modules, search, tours, membership, docs] = await Promise.all([
-    readJson<FolderNode>(fetcher, "/data/tree.json"),
-    readJson<ModuleSummary[]>(fetcher, "/data/modules.json"),
-    readJson<SearchEntry[]>(fetcher, "/data/search.json"),
-    readJson<Tour[]>(fetcher, "/data/tours.json"),
-    readJson<TourMembership>(fetcher, "/data/tour-membership.json"),
-    readJson<{ pages?: DocsPage[] } | DocsPage[]>(fetcher, "/data/docs.json"),
+    readJson<FolderNode>(fetcher, dataUrl("tree.json")),
+    readJson<ModuleSummary[]>(fetcher, dataUrl("modules.json")),
+    readJson<SearchEntry[]>(fetcher, dataUrl("search.json")),
+    readJson<Tour[]>(fetcher, dataUrl("tours.json")),
+    readJson<TourMembership>(fetcher, dataUrl("tour-membership.json")),
+    readJson<{ pages?: DocsPage[] } | DocsPage[]>(fetcher, dataUrl("docs.json")),
   ]);
   return {
     tree,
