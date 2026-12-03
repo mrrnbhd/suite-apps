@@ -90,6 +90,31 @@ describe("the budget library", () => {
     expect(entries[0]?.lastOpenedAt).toBe(new Date(1_002).toISOString());
   });
 
+  it("opens under the id the host mints, not the name it was asked for", async () => {
+    const { pack, documents } = setup();
+    active = pack;
+
+    // Suite Go mints a UUID for the storage id; Desk uses the name. The pack
+    // must take the host's answer for both the save and the open id.
+    documents.create = async (name) => {
+      const id = `host-${documents.files.size + 1}`;
+      documents.files.set(id, new Uint8Array());
+      return { id, name, size: 0, updatedAt: 1_000 };
+    };
+    const save = documents.save.bind(documents);
+    documents.save = async (id, bytes) => {
+      if (!documents.files.has(id)) throw new Error(`no document ${id}`);
+      return save(id, bytes);
+    };
+
+    const opened = await pack.bridge.createBudget(baseInput);
+
+    expect(opened.entry.id).toMatch(/^host-/u);
+    expect(documents.files.has(opened.entry.id)).toBe(true);
+    expect(documents.files.size).toBe(1);
+    expect(pack.documentId()).toBe(opened.entry.id);
+  });
+
   it("creates a starter template and starting account when asked", async () => {
     const { pack } = setup();
     active = pack;
