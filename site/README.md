@@ -34,7 +34,7 @@ on the README, landing page and docs index, where the release list is available.
 ## Landing page
 
 The landing page is The Desk: a sticky header with the Lamp, a Suite Desk workspace in the
-hero, the local-first proof second, four mini-app rows, the Desk and Go pair, the stable install
+hero, the Mini-Apps and Local-First nav, the Local-First section second, four mini-app rows, the Desk and Go pair, the stable install
 table, and the documentation links. `index.html` links only `landing.css` and `landing.js`; the docs
 pages keep `style.css` and their current chrome.
 
