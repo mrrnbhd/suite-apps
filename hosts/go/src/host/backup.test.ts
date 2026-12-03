@@ -358,6 +358,30 @@ describe("go backup adapter", () => {
     expect(message).toContain("Settings → Backup → Choose a backup");
   });
 
+  it("clears shell keys when the bundle has no local-storage entry", async () => {
+    const bundle = await createBackup(
+      [
+        {
+          kind: "state",
+          path: "state/installed-packs.json",
+          bytes: text('{"version":1,"packs":[]}'),
+        },
+      ],
+      PASSPHRASE,
+      { host: "go", kdf: { algorithm: "scrypt", N: 2 ** 10, r: 8, p: 1, dkLen: 32 } },
+    );
+    const target = memoryStore(false);
+    await target.store.replaceKeys([["suite-go:shell:tabs", "old"]]);
+    await restoreGoBackup({
+      store: target.store,
+      bytes: bundle,
+      passphrase: PASSPHRASE,
+      includeIdentity: true,
+      confirmReplace: true,
+    });
+    expect(target.keys.size).toBe(0);
+  });
+
   it("never puts the passphrase in a refusal", async () => {
     const source = memoryStore();
     const bundle = await exportGoBackup({
