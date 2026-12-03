@@ -1,0 +1,263 @@
+import { derivePackKey, generateDeviceKey } from "@suite/go";
+import { openBackup } from "@suite/host-policy/backup";
+import { describe, expect, it } from "vitest";
+import {
+  backupFileName,
+  exportGoBackup,
+  type GoBackupDocument,
+  type GoBackupStore,
+  inspectGoBackup,
+  GoBackupRestoreError as RestoreError,
+  restoreGoBackup,
+} from "./backup.js";
+
+const PASSPHRASE = "correct horse battery staple";
+const PACKS = [
+  { id: "planner", publisher: "suite", version: "1.2.0", capabilities: ["documents"] },
+  { id: "budget", publisher: "suite", version: "3.0.0", capabilities: ["documents"] },
+];
+
+function text(value: string): Uint8Array {
+  return new TextEncoder().encode(value);
+}
+
+function memoryStore(seed = true): {
+  readonly store: GoBackupStore;
+  readonly saved: { name: string; bytes: Uint8Array }[];
+  readonly keys: Map<string, string>;
+  readonly files: Map<string, Uint8Array>;
+  readonly documents: GoBackupDocument[];
+  identity: string | null;
+} {
+  const keys = new Map<string, string>();
+  const files = new Map<string, Uint8Array>();
+  const documents: GoBackupDocument[] = [];
+  const saved: { name: string; bytes: Uint8Array }[] = [];
+  let identity: string | null = null;
+  if (seed) {
+    keys.set("suite-go:shell:tabs", "tabs");
+    keys.set("suite-go:shell:theme", '{"preset":"suite"}');
+    keys.set("suite-go:screens:index", "home");
+    files.set("pack-files/suite/canvas/assets/a.png", Uint8Array.of(0, 1, 2, 3));
+    files.set("pack-files/beta~planner/note.txt", text("beta"));
+    documents.push({
+      id: "doc-1",
+      moduleId: "planner",
+      name: "workspace.planner",
+      title: "Plan",
+      bytes: text("SUITEDOC planner"),
+      savedAt: 1_700_000_000_000,
+    });
+    identity = '{"version":1,"secretKey":"AA==","publicKey":"AA=="}\n';
+  }
+  const store: GoBackupStore = {
+    async keys() {
+      return [...keys.entries()];
+    },
+    async replaceKeys(entries) {
+      keys.clear();
+      for (const [key, value] of entries) keys.set(key, value);
+    },
+    async files() {
+      return [...files.entries()].map(([path, bytes]) => ({ path, bytes }));
+    },
+    async replaceFiles(entries) {
+      files.clear();
+      for (const file of entries) files.set(file.path, file.bytes);
+    },
+    async documents() {
+      return documents.map((record) => ({ ...record, bytes: new Uint8Array(record.bytes) }));
+    },
+    async replaceDocuments(records) {
+      documents.splice(0, documents.length, ...records);
+    },
+    async readIdentity() {
+      return identity;
+    },
+    async writeIdentity(value) {
+      identity = value;
+    },
+    async savePreRestore(name, bytes) {
+      saved.push({ name, bytes });
+      return name;
+    },
+  };
+  return {
+    store,
+    saved,
+    keys,
+    files,
+    documents,
+    get identity() {
+      return identity;
+    },
+    set identity(value: string | null) {
+      identity = value;
+    },
+  };
+}
+
+describe("go backup adapter", () => {
+  it("round-trips documents, pack files, state and identity", async () => {
+    const source = memoryStore();
+    const bundle = await exportGoBackup({
+      store: source.store,
+      passphrase: PASSPHRASE,
+      installedPacks: PACKS,
+      now: () => 1_700_000_000_000,
+    });
+    const opened = await openBackup(bundle, PASSPHRASE);
+    expect(opened.manifest.entries.map((entry) => entry.path)).toEqual([
+      "documents/planner/doc-1",
+      "identity/device.json",
+      "pack-files/beta~planner/note.txt",
+      "pack-files/suite/canvas/assets/a.png",
+      "state/documents.json",
+      "state/installed-packs.json",
+      "state/local-storage.json",
+    ]);
+
+    const target = memoryStore(false);
+    const result = await restoreGoBackup({
+      store: target.store,
+      bytes: bundle,
+      passphrase: PASSPHRASE,
+      includeIdentity: true,
+      confirmReplace: true,
+    });
+    expect(result.replaced).toBe(false);
+    expect(target.keys.get("suite-go:shell:tabs")).toBe("tabs");
+    expect([...(target.files.get("pack-files/suite/canvas/assets/a.png") ?? [])]).toEqual([
+      0, 1, 2, 3,
+    ]);
+    expect(target.documents[0]?.title).toBe("Plan");
+    expect(target.identity).toContain("secretKey");
+    expect(result.summary.installedPacks).toHaveLength(2);
+  });
+
+  it("inspects a bundle and counts each kind", async () => {
+    const source = memoryStore();
+    const bundle = await exportGoBackup({
+      store: source.store,
+      passphrase: PASSPHRASE,
+      installedPacks: PACKS,
+    });
+    const summary = await inspectGoBackup(bundle, PASSPHRASE);
+    expect(summary.documents).toBe(1);
+    expect(summary.packFiles).toBe(2);
+    expect(summary.state).toBe(3);
+    expect(summary.identity).toBe(1);
+    expect(summary.installedPacks.map((pack) => pack.id)).toEqual(["budget", "planner"]);
+  });
+
+  it("refuses an identity unless the opt-in is explicit", async () => {
+    const source = memoryStore();
+    const bundle = await exportGoBackup({
+      store: source.store,
+      passphrase: PASSPHRASE,
+      installedPacks: PACKS,
+    });
+    const target = memoryStore(false);
+    await expect(
+      restoreGoBackup({ store: target.store, bytes: bundle, passphrase: PASSPHRASE }),
+    ).rejects.toMatchObject({ code: "identity-opt-in" });
+    expect(target.keys.size).toBe(0);
+  });
+
+  it("refuses a non-empty store without a replace confirmation", async () => {
+    const source = memoryStore();
+    const bundle = await exportGoBackup({
+      store: source.store,
+      passphrase: PASSPHRASE,
+      installedPacks: PACKS,
+    });
+    const target = memoryStore(false);
+    await target.store.replaceKeys([["suite-go:shell:tabs", "keep me"]]);
+    await expect(
+      restoreGoBackup({
+        store: target.store,
+        bytes: bundle,
+        passphrase: PASSPHRASE,
+        includeIdentity: true,
+      }),
+    ).rejects.toMatchObject({ code: "confirm-replace" });
+    expect(target.keys.get("suite-go:shell:tabs")).toBe("keep me");
+  });
+
+  it("saves a pre-restore bundle before replacing the stores", async () => {
+    const source = memoryStore();
+    const bundle = await exportGoBackup({
+      store: source.store,
+      passphrase: PASSPHRASE,
+      installedPacks: PACKS,
+    });
+    const target = memoryStore(false);
+    await target.store.replaceKeys([["suite-go:shell:tabs", "old"]]);
+    const result = await restoreGoBackup({
+      store: target.store,
+      bytes: bundle,
+      passphrase: PASSPHRASE,
+      includeIdentity: true,
+      confirmReplace: true,
+    });
+    expect(result.replaced).toBe(true);
+    expect(result.preRestoreBackup).toMatch(/^suite-pre-restore-\d+\.suitebackup$/u);
+    expect(target.saved).toHaveLength(1);
+    const previous = await openBackup(target.saved[0]?.bytes ?? new Uint8Array(), PASSPHRASE);
+    expect(previous.manifest.entries.map((entry) => entry.path)).toContain(
+      "state/local-storage.json",
+    );
+  });
+
+  it("never puts the passphrase in a refusal", async () => {
+    const source = memoryStore();
+    const bundle = await exportGoBackup({
+      store: source.store,
+      passphrase: PASSPHRASE,
+      installedPacks: PACKS,
+    });
+    const error = await restoreGoBackup({
+      store: memoryStore(false).store,
+      bytes: bundle,
+      passphrase: "another passphrase",
+      includeIdentity: true,
+    }).catch((failure: unknown) => failure);
+    expect(error).toBeInstanceOf(Error);
+    expect((error as Error).message).not.toContain("another passphrase");
+    expect((error as Error).message).not.toContain(PASSPHRASE);
+  });
+
+  it("keeps the dated file name", () => {
+    expect(backupFileName(new Date(2026, 11, 3))).toBe("suite-backup-2026-12-03.suitebackup");
+  });
+
+  it("exposes its own refusal class", () => {
+    const error = new RestoreError("identity-opt-in", "sentence");
+    expect(error.code).toBe("identity-opt-in");
+    expect(error.name).toBe("GoBackupRestoreError");
+  });
+
+  it("restores an identity that derives the same pack keys", async () => {
+    const source = memoryStore(false);
+    const original = generateDeviceKey();
+    source.identity = `${JSON.stringify(original)}\n`;
+    const bundle = await exportGoBackup({
+      store: source.store,
+      passphrase: PASSPHRASE,
+      installedPacks: PACKS,
+    });
+    const target = memoryStore(false);
+    await restoreGoBackup({
+      store: target.store,
+      bytes: bundle,
+      passphrase: PASSPHRASE,
+      includeIdentity: true,
+      confirmReplace: true,
+    });
+    const restored = JSON.parse(target.identity ?? "{}") as ReturnType<typeof generateDeviceKey>;
+    expect(restored).toEqual(original);
+    expect(derivePackKey(restored, "suite", "planner").publicKey).toBe(
+      derivePackKey(original, "suite", "planner").publicKey,
+    );
+  });
+});

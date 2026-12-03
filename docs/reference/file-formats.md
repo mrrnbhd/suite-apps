@@ -111,6 +111,77 @@ and the backup stays beside it. A projection runs only when the schema is curren
 Migrating an app's own document remains the app's job; this is the host's declared-entry path, not a
 replacement for Canvas, Planner or Budget's migration code.
 
+## `.suitebackup`
+
+The host backup is one encrypted container for a whole installation. It is written by the `Backup`
+section in Settings and opened by the same surface. It is not a pack document and no pack parses it.
+
+```
+offset 0    8 bytes   magic, the ASCII text "SUITEBKP"
+offset 8    2 bytes   container version, big-endian (1 today)
+offset 10   4 bytes   header length, big-endian
+offset 14   n bytes   header: canonical UTF-8 JSON —
+                      cipher, format, iv, kdf, salt, size, version
+offset 14+n           AES-256-GCM ciphertext, including the tag
+```
+
+The header records everything decryption needs and nothing about the contents:
+
+| Field | Meaning |
+| --- | --- |
+| `format` | `suite.backup`. |
+| `version` | The container version; an unknown version is refused, not guessed. |
+| `cipher` | `AES-256-GCM`. |
+| `kdf` | `scrypt` with explicit `N`, `r`, `p` and `dkLen`; the defaults are `2^15`, `8`, `1`, `32`. |
+| `salt` | 16–64 random bytes, hex. |
+| `iv` | 12 random bytes, hex. |
+| `size` | The ciphertext length including the tag, so a cut file is visible before decryption. |
+
+The whole header is the GCM additional authenticated data, so changing a KDF parameter, the salt, the
+IV or the size fails authentication rather than deriving a different key silently. The header carries
+no document or file name.
+
+The plaintext is a four-byte big-endian manifest length, the manifest JSON, then every entry's bytes
+in manifest order:
+
+```json
+{
+  "format": "suite.backup.payload",
+  "version": 1,
+  "createdAt": 1764800000000,
+  "entries": [
+    { "kind": "document", "path": "documents/suite/planner/notes", "size": 1422, "sha256": "…" }
+  ]
+}
+```
+
+Entries are sorted by `path`, then `kind`, so two backups of the same content have the same table
+order. Four kinds exist:
+
+| Kind | Path the desktop host uses |
+| --- | --- |
+| `document` | `documents/**` |
+| `pack-file` | `files/**` on Desk and `pack-files/**` on Go |
+| `state` | `trust/**`, `screens/**`, `theme.json`, `recents.json`, `reminders.json`, `spaces.loro`, the Screen index, and the installed-app metadata |
+| `identity` | `identity/**` (the device key) |
+
+Every entry's length and SHA-256 are checked after decryption. One mismatch refuses the whole bundle,
+so a restore never writes half a set. A wrong passphrase, a changed ciphertext byte, a cut file and an
+unknown format each refuse with their own sentence, and nothing is written.
+
+Caches, downloaded pack archives, the installed pack code, relay state, logs, development packs, lock
+files, temporary files and `*.corrupt-*` or quarantine copies are excluded. The installed-app list is
+recorded instead, so the catalogue can reinstall the code.
+
+A restore decrypts in memory, writes the entries to an owner-only staging directory, and verifies
+their lengths there. It then writes a pre-restore backup of the existing root with the same passphrase
+and format, moves the old root aside, renames the staged tree into place, and only then removes the old
+tree. A failure before the rename leaves the old data untouched; a failure during it puts the old root
+back. A bundle that carries the device identity is refused unless the person opts in, because the
+restored key replaces this device's key.
+
+The sync relay store is not in a bundle. Frames and signed role records stay on the relay.
+
 ## `.canvas`
 
 Canvas writes a JSON envelope whose `kind` is `suite.canvas` and whose `version` is 3 (a `.suite`
@@ -190,10 +261,11 @@ bytes untouched until the pack schema work supplies a migration.
 
 ## Encryption and backups
 
-The apps do not encrypt their files. Anyone with a `.canvas`, `.planner` or `.budget` file can read
-it; use OS disk encryption. Backups are the app's rolling copies plus whatever the person keeps
-elsewhere. The sync relay stores sealed frames and binds to loopback by default; off loopback it
-serves `wss://` with a self-signed certificate the app pins, so the header and the signed records
-beside the frames are visible to the relay but not to a passive network attacker.
+A `.suitebackup` bundle is encrypted and is the whole-installation backup: see [`.suitebackup`](#suitebackup).
+The apps' own `.canvas`, `.planner` and `.budget` files are not encrypted; anyone with one can read
+it. Use OS disk encryption for those, and keep the per-app rolling copies as the fallback. The sync
+relay stores sealed frames and binds to loopback by default; off loopback it serves `wss://` with a
+self-signed certificate the app pins, so the header and the signed records beside the frames are
+visible to the relay but not to a passive network attacker.
 
 The Canvas, Planner and Budget module notes describe each app's records and write path.

@@ -250,6 +250,48 @@ Recorded 2026-11-25.
   omission would strand a person's assets, so the bundle records the omission instead. The choice is
   tested in `hosts/desk/src/exportBundle.test.ts`.
 
+## Backup
+
+### One encrypted bundle for the installation
+
+Recorded 2026-12-03. Owner-approved.
+
+A person moves a Suite installation with one `.suitebackup` file. This slice is the file and the
+conservative restore; sync transport, a cloud service, merge restore and pack archives are not in it.
+
+- **The container carries its parameters.** A readable header records the format version, cipher
+  (`AES-256-GCM`), scrypt `N`, `r`, `p` and `dkLen`, a salt, an IV and the ciphertext length. The whole
+  header is the GCM additional authenticated data, so a changed parameter fails instead of deriving a
+  different key. The defaults are scrypt `N = 2^15`, `r = 8`, `p = 1`, `dkLen = 32`; a later change
+  raises them and still opens an older file with the parameters that file wrote.
+- **Names stay inside the ciphertext.** The entry table `{kind, path, size, sha256}` is encrypted with
+  the bytes, ordered by path then kind. Four kinds are `document`, `pack-file`, `state` and `identity`.
+  Every hash is verified after decryption; one mismatch refuses the whole bundle.
+- **The set is the installation, not the caches.** Documents, pack files, the publisher trust store,
+  consent, revocations, Screens and the Screen index, the device key, the theme choice, recents,
+  reminders, the space document and the installed-app metadata are included. Caches, downloaded pack
+  archives, the installed pack code, relay state, logs, development packs, locks, temporary files and
+  `*.corrupt-*` or quarantine copies are excluded. The installed-app list lets the catalogue reinstall
+  the code; pack archives are not copied.
+- **Restore is conservative.** The bundle is decrypted and verified in memory. The entries go to an
+  owner-only staging directory, a pre-restore backup of the existing root is written with the same
+  passphrase and format, and only then is the old root moved aside and the staged tree renamed into
+  place. A failure before the rename leaves the old data untouched; a failure during it puts the old
+  root back. The host restarts after a success. Suite Go has no atomic rename across `localStorage`,
+  IndexedDB and Capacitor's filesystem, so its pre-restore bundle is the recovery copy if a later write
+  fails.
+- **The identity is opt-in.** A bundle that carries the device key is refused unless the person
+  explicitly includes it after a sentence: the restored key replaces this device's key, and two live
+  devices with one identity can conflict in sync. A restored identity derives the same pack keys; the
+  codec re-hashes the decrypted key material and the derivation test proves the same public key.
+- **One format, two adapters.** `@suite/host-policy/backup` owns the container, the KDF, the entry
+  table and the inclusion rule. Suite Desk and Suite Go adapters only enumerate their own stores, so a
+  phone and a desktop read each other's bundle and a format change happens once.
+
+The absent portable identity (S2.8) is unchanged: this backs up the host's existing device key, not a
+new user-held root. It moves the installation; it does not make the key portable across independent
+roots.
+
 ## Packs
 
 - `identity.pack` is a per-pack key derived from the host's device key, never the device key itself

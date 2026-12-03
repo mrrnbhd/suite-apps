@@ -29,6 +29,22 @@ interface StoredDocument {
   readonly savedAt: number;
 }
 
+/** One document as a backup reads and writes it. Bytes are the pack's opaque payload. */
+export interface BackupDocumentRecord {
+  readonly id: string;
+  readonly moduleId: string;
+  readonly name: string;
+  readonly title: string;
+  readonly bytes: Uint8Array;
+  readonly savedAt: number;
+}
+
+/** The document half of a host backup. */
+export interface DocumentBackupStore {
+  list(): Promise<readonly BackupDocumentRecord[]>;
+  replace(records: readonly BackupDocumentRecord[]): Promise<void>;
+}
+
 function requestOf<T>(request: IDBRequest<T>): Promise<T> {
   return new Promise((resolve, reject) => {
     request.onsuccess = () => resolve(request.result);
@@ -129,6 +145,45 @@ export function createDocumentStore(): DocumentStore {
       const handle = await db();
       const transaction = handle.transaction(STORE, "readwrite");
       await requestOf(transaction.objectStore(STORE).delete(id));
+    },
+  };
+}
+
+/**
+ * The backup view of the same document store.
+ *
+ * A backup copies every record exactly as stored — id, pack id, name, title,
+ * saved time and the opaque bytes — and a restore replaces the store with the
+ * records it verified. The container never parses a payload; it carries bytes.
+ */
+export function createDocumentBackup(): DocumentBackupStore {
+  return {
+    async list() {
+      const handle = await openDatabase();
+      const transaction = handle.transaction(STORE, "readonly");
+      const all = await requestOf<BackupDocumentRecord[]>(transaction.objectStore(STORE).getAll());
+      return all.map((record) => ({
+        id: record.id,
+        moduleId: record.moduleId,
+        name: record.name,
+        title: record.title,
+        bytes: new Uint8Array(record.bytes),
+        savedAt: record.savedAt,
+      }));
+    },
+
+    async replace(records) {
+      const handle = await openDatabase();
+      const transaction = handle.transaction(STORE, "readwrite");
+      const store = transaction.objectStore(STORE);
+      await requestOf(store.clear());
+      for (const record of records) {
+        await requestOf(store.put(record));
+      }
+      await new Promise<void>((resolve, reject) => {
+        transaction.oncomplete = () => resolve();
+        transaction.onerror = () => reject(transaction.error ?? new Error("transaction failed"));
+      });
     },
   };
 }
