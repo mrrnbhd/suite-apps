@@ -37,6 +37,11 @@ jobs:
           cache: pnpm
       - name: Install
         run: pnpm install --frozen-lockfile
+      - name: Playwright chromium
+        # The UI row runs the story suite in a real browser, and this job has no
+        # cached browser from `ci.yml`. Install it before the gate so a scheduled
+        # release does not fail on a missing executable.
+        run: pnpm --filter @suite/ui exec playwright install --with-deps chromium
       - name: Xvfb
         run: sudo apt-get update && sudo apt-get install -y xvfb
       - name: Fresh gate with e2e
