@@ -24,6 +24,9 @@ const newest = {
   slop: "suite-slop-2026.11.25-b1dfc56",
 };
 
+const WINDOWS_ALIAS =
+  "https://github.com/mrrnbhd/suite-apps/releases/latest/download/Suite-Desk-Setup.exe";
+
 /** The source surfaces, without a `site/dist` build, so the test is deterministic. */
 function sourcePages() {
   return {
@@ -33,9 +36,50 @@ function sourcePages() {
   };
 }
 
+/** The source pages with both Windows links rewritten to the version-free alias. */
+function pagesWithWindowsAlias() {
+  const pages = sourcePages();
+  pages.landing = pages.landing
+    .replace(
+      'href="https://github.com/mrrnbhd/suite-apps/releases/latest">Suite-Desk-Setup.exe',
+      `href="${WINDOWS_ALIAS}">Suite-Desk-Setup.exe`,
+    )
+    .replace(
+      'href="https://github.com/mrrnbhd/suite-apps/releases/latest">Download Suite-Desk-Setup.exe',
+      `href="${WINDOWS_ALIAS}">Download Suite-Desk-Setup.exe`,
+    );
+  return pages;
+}
+
 describe("site release links", () => {
   it("accepts the current README, landing page and docs index", () => {
     assert.deepEqual(siteProblems({ releases, pages: sourcePages() }), []);
+  });
+
+  it("accepts the Latest release page while the Windows alias is not published", () => {
+    assert.deepEqual(
+      siteProblems({ releases, pages: sourcePages(), windowsAliasPublished: false }),
+      [],
+    );
+  });
+
+  it("fails the Windows alias while it is not published", () => {
+    const problems = siteProblems({
+      releases,
+      pages: pagesWithWindowsAlias(),
+      windowsAliasPublished: false,
+    });
+    assert.ok(
+      problems.some((problem) => /Windows alias is not published/u.test(problem)),
+      problems.join("\n"),
+    );
+  });
+
+  it("accepts the Windows alias once it is published", () => {
+    assert.deepEqual(
+      siteProblems({ releases, pages: pagesWithWindowsAlias(), windowsAliasPublished: true }),
+      [],
+    );
   });
 
   it("fails a stale concrete tag with the channel and the expected page", () => {
@@ -54,6 +98,32 @@ describe("site release links", () => {
     pages.landing +=
       '\n<a href="https://github.com/mrrnbhd/suite-apps/releases/tag/suite-preview-2026.11.25">new preview</a>\n';
     assert.deepEqual(siteProblems({ releases, pages }), []);
+  });
+
+  it("fails a landing page that drops a stable install alias", () => {
+    const pages = sourcePages();
+    pages.landing = pages.landing.replaceAll(
+      "https://github.com/mrrnbhd/suite-apps/releases/latest/download/suite-go.apk",
+      "https://example.com/suite-go.apk",
+    );
+    const problems = siteProblems({ releases, pages });
+    assert.ok(
+      problems.some((problem) => /suite-go\.apk alias/u.test(problem)),
+      problems.join("\n"),
+    );
+  });
+
+  it("fails a landing page that names a versioned asset instead of the stable alias", () => {
+    const pages = sourcePages();
+    pages.landing = pages.landing.replace(
+      "https://github.com/mrrnbhd/suite-apps/releases/latest/download/suite-go.apk",
+      "https://github.com/mrrnbhd/suite-apps/releases/download/suite-2026.11.25/suite-go.apk",
+    );
+    const problems = siteProblems({ releases, pages });
+    assert.ok(
+      problems.some((problem) => /version-free/u.test(problem)),
+      problems.join("\n"),
+    );
   });
 
   it("fails a channel with no published page", () => {

@@ -10,21 +10,100 @@ pnpm install
 pnpm site:build        # writes site/dist
 ```
 
-`pnpm site:build` is the only render command. The output is a pure function of `docs/`, `site/src/`
-and `docs/assets/suite-icon.png`. `scripts/site-check.mjs` runs on `main` from
-`.github/workflows/site-check.yml`; it checks the newest release links on the README, landing page
-and docs index, where the release list is available.
+`pnpm site:build` is the only render command. The output is a pure function of `docs/`, `site/src/`,
+`packages/theme/` and `docs/assets/suite-icon.png`. `scripts/site-check.mjs` runs on `main` from
+`.github/workflows/site-check.yml`; it checks the newest release links and the stable install aliases
+on the README, landing page and docs index, where the release list is available.
 
 ## Layout
 
 | Path | What it is |
 | --- | --- |
-| `site/src/index.html` | The one landing page. |
+| `site/src/index.html` | The one landing page, Direction A — The Desk. |
+| `site/src/landing.css` | The landing page stylesheet; the docs renderer does not load it. |
+| `site/src/landing.js` | The Lamp runtime, the capture swap and the authored mini views. |
+| `site/src/fonts/` | Self-hosted Bitter (upright and italic) plus its OFL licence. |
+| `site/src/assets/shots/` | Real captures, when the owner supplies them; absent means placeholders. |
 | `site/src/404.html` | The not-found page, and the docs.suite.run redirect for deep links. |
-| `site/src/style.css` | The shared stylesheet. |
-| `site/build.mjs` | The docs renderer and link checker. |
+| `site/src/style.css` | The docs renderer stylesheet; unchanged by the landing page. |
+| `site/dist/theme-data.js` | Generated from `@suite/theme`; never edited by hand. |
+| `site/build.mjs` | The docs renderer, the landing asset copier and link checker. |
 | `site/unclassified.txt` | Pages with no `audience:`; empty since #417 classified every page. |
 | `site/dist/` | Ignored build output; the Pages artifact. |
+
+## Landing page
+
+The landing page is The Desk: a sticky header with the Lamp, a Suite Desk workspace in the
+hero, the local-first proof second, four mini-app rows, the Desk and Go pair, the stable install
+table, and the documentation links. `index.html` links only `landing.css` and `landing.js`; the docs
+pages keep `style.css` and their current chrome.
+
+### Theme, one source
+
+`@suite/theme` is a workspace dependency of `@suite/site`. `site/build.mjs` imports `PRESETS`,
+`cssVariables` and `scaleVariables` and writes `site/dist/theme-data.js`:
+
+- every colour role, in all four presets and both modes;
+- the shared scale at the comfortable density, so a control is 44px on the touch axis;
+- the capture manifest (below).
+
+`landing.js` paints the chosen preset and mode on `document.documentElement` before the body parses,
+so there is no flash of the wrong theme. A clean checkout that has not built the workspace libraries
+gets `pnpm --filter @suite/theme build` from the site build, then the import. Do not copy a palette
+into the site, and do not add a hex, radius or shadow to `landing.css`.
+
+The Lamp stores `{ preset, mode }` in `localStorage` under `suite-site-theme`. `mode` is `auto`,
+`light` or `dark`; `auto` follows `prefers-color-scheme` and keeps following it while the page is
+open. The preset radiogroup moves with arrow keys and Home/End. `?preset=warm&mode=dark` (or
+`mode=system`) previews a choice without overwriting the stored one.
+
+The app's five type roles top out at display 34/40, so the landing page defines three site-only fluid
+variables in `landing.css` — `--site-display`, `--site-lede` and `--site-title`. They are the one
+type exception; body, labels and captions still use the `@suite/theme` scale.
+
+### Screenshot contract
+
+Six ids, four presets, two modes: **48 captures**.
+
+| id | What it shows | Aspect |
+| --- | --- | --- |
+| `desk` | The Suite Desk workspace; the hero and the host frame share it | 16:9 |
+| `go` | The Suite Go home screen | 9:17 |
+| `canvas` | Canvas | 4:3 |
+| `planner` | Planner | 4:3 |
+| `budget` | Budget | 4:3 |
+| `help` | Help | 4:3 |
+
+Put a capture at `site/src/assets/shots/{preset}/{mode}/{id}.png`, where `preset` is
+`suite|warm|solarized|catppuccin`, `mode` is `light|dark`, and `id` is one of the six above. Capture
+at 2× the display size. `.webp` and `.avif` are accepted too; the build records the first extension
+it finds for each slot.
+
+`site/build.mjs` writes only the captures that exist into the manifest. `landing.js` requests a slot
+only when the manifest names it; a missing file keeps the authored mini view, so the page never shows
+a broken image and never asks the host for a 404. When a capture loads, its alt text is
+“Canvas in Warm dark mode” and the figure caption prints the current preset and mode. The authored
+mini views are drawn from the same roles, so changing the Lamp repaints them without a second asset
+set. Screenshots are product media; they never replace the heading, the body copy or the app names.
+
+The owner still supplies the 48 captures. Until then every slot shows its authored mini view.
+
+### Fonts
+
+Bitter (upright and italic, Latin and Latin Extended) is self-hosted from `site/src/fonts/`; the
+licence is `site/src/fonts/OFL.txt`. Body text is the system sans and commands use the system mono.
+No other face ships.
+
+### Install links
+
+The install section always points at the latest stable: the signed Flatpak remote at
+`https://flatpak.suite.run/suite.flatpakrepo`, the stable ref `run.suite.desk`, and the Android alias
+`releases/latest/download/suite-go.apk`. The Windows link goes to the **latest release page** until
+that release carries the version-free `Suite-Desk-Setup.exe` alias; once it does, the link can use
+`releases/latest/download/Suite-Desk-Setup.exe` again. Keep the links version-free;
+`scripts/site-check.mjs` reads the newest stable release's assets, rejects the alias while that
+release does not carry it, and accepts the Latest page in the meantime. It also fails a versioned
+download. Mini-apps install from **Settings → Packs**, not as separate Flatpaks.
 
 ## Documentation renderer
 

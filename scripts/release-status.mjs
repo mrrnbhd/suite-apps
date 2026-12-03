@@ -2530,7 +2530,7 @@ function draftReleaseState(tag) {
 }
 
 /** The assets on an existing release, or null when the read failed. */
-function releaseAssets(tag) {
+export function releaseAssets(tag) {
   const result = spawnSync("gh", ["release", "view", tag, "--json", "assets"], {
     cwd: ROOT,
     encoding: "utf8",

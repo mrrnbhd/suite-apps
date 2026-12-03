@@ -8,6 +8,7 @@
     "build": "node build.mjs"
   },
   "dependencies": {
+    "@suite/theme": "workspace:*",
     "marked": "18.3.0"
   },
   "engines": {
