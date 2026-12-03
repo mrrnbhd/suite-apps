@@ -226,6 +226,11 @@ Recorded 2026-11-25.
   `hosts/desk/build/icons/` are Start's own artwork, recovered from the commit before Start's
   retirement (#314), and Go's launcher icons are generated from the same bytes. The name differs
   between the hosts; the logo does not.
+- **The in-app brand wears that same mark.** `SuiteMark` draws Start's own monogram on the icon's
+  `#16161a` tile with its white ink, and the shared `HostMenuBar` uses it as its default `mark` in
+  both hosts. The pair is published as `--suite-mark-tile` and `--suite-mark-ink` in every preset,
+  not read from `--accent`: the icon in the dock cannot follow a theme, so the mark inside the
+  window may not either. A preset that recoloured it would give the app a second identity.
 
 ## Blobs and export
 

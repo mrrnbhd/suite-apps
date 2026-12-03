@@ -1,15 +1,15 @@
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "react/jsx-runtime";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AppMark } from "../AppMark.js";
 import { IconButton } from "../IconButton.js";
 import { SyncPill } from "../menu/SyncPill.js";
 import { HostTabBar, overlayAnchorOf, } from "./HostTabBar.js";
 import { NewTabPicker, } from "./NewTabPicker.js";
+import { SuiteMark } from "./SuiteMark.js";
 const SEARCH_PLACEHOLDER = "Search or run a command";
 const SEARCH_SHORTCUT = typeof navigator !== "undefined" && /Mac|iPhone|iPad|iPod/u.test(navigator.platform)
     ? "Cmd K"
     : "Ctrl K";
-const DEFAULT_MARK = (_jsxs("span", { className: "flex items-center gap-2", children: [_jsx(AppMark, { viewBox: "0 0 24 24", paths: ["M12 2 22 12 12 22 2 12z"] }), _jsx("span", { children: "Suite" })] }));
+const DEFAULT_MARK = (_jsxs("span", { className: "flex items-center gap-2", children: [_jsx(SuiteMark, {}), _jsx("span", { children: "Suite" })] }));
 function pickerPacks(data) {
     return (data?.packs ?? []).map((pack) => ({
         id: pack.id,

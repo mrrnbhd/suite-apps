@@ -1193,6 +1193,58 @@
       ]
     },
     {
+      "id": "chrome-suitemark--large",
+      "title": "Chrome/SuiteMark",
+      "root": "Chrome",
+      "name": "Large",
+      "importPath": "src/chrome/SuiteMark.stories.tsx",
+      "module": "packages/ui/src/chrome/SuiteMark.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:host",
+        "status:ready"
+      ]
+    },
+    {
+      "id": "chrome-suitemark--medium",
+      "title": "Chrome/SuiteMark",
+      "root": "Chrome",
+      "name": "Medium",
+      "importPath": "src/chrome/SuiteMark.stories.tsx",
+      "module": "packages/ui/src/chrome/SuiteMark.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:host",
+        "status:ready"
+      ]
+    },
+    {
+      "id": "chrome-suitemark--named",
+      "title": "Chrome/SuiteMark",
+      "root": "Chrome",
+      "name": "Named",
+      "importPath": "src/chrome/SuiteMark.stories.tsx",
+      "module": "packages/ui/src/chrome/SuiteMark.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:host",
+        "status:ready"
+      ]
+    },
+    {
+      "id": "chrome-suitemark--small",
+      "title": "Chrome/SuiteMark",
+      "root": "Chrome",
+      "name": "Small",
+      "importPath": "src/chrome/SuiteMark.stories.tsx",
+      "module": "packages/ui/src/chrome/SuiteMark.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:host",
+        "status:ready"
+      ]
+    },
+    {
       "id": "components-appmark--large",
       "title": "Components/AppMark",
       "root": "Components",

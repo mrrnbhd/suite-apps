@@ -74,6 +74,11 @@ describe("the host menu bar's popovers", () => {
     cleanup();
   });
 
+  it("wears the window icon's mark by default", () => {
+    render(bar());
+    expect(screen.getByTestId("suite-mark")).toBeInTheDocument();
+  });
+
   it("reports the new-tab picker for as long as it is open", async () => {
     const onPopoverChange = vi.fn();
     render(bar({ onPopoverChange, openPicker: 1 }));

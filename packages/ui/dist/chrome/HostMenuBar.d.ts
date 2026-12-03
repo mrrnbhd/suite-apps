@@ -105,7 +105,7 @@ export interface HostMenuBarProps {
      * the prop rather than pointing at a Desk DOM id that is not on the page.
      */
     readonly syncPanelId?: string;
-    /** The suite mark; the shared default is the Suite diamond and wordmark. */
+    /** The suite mark; the shared default is the Suite icon and wordmark. */
     readonly mark?: ReactNode;
     readonly homeLabel?: string;
     /**
