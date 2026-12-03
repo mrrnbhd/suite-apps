@@ -12,8 +12,10 @@ may present it as a shipped feature.
 
 The promise is narrow and deliberate: an installation has at most one opt-in workspace, whose
 **documents** are ciphertext at rest under one passphrase and a one-time recovery kit. It is not a
-vault, not full-disk encryption and not a promise about a compromised operating system. An
-installation has at most one encrypted workspace in the first slice. A document from a different
+vault, not full-disk encryption and not a promise about a compromised operating system. This page's
+**workspace** is the at-rest key domain, not the sync workspace in S7; its `workspaceId` is not the
+sync workspace id and the two are independent. An installation has at most one encrypted workspace
+in the first slice. A document from a different
 workspace cannot be opened here until an import and re-encryption clause exists; it is refused with
 `wrong-workspace`, not silently adopted. Multiple workspaces per installation are a later clause.
 
@@ -21,7 +23,7 @@ workspace cannot be opened here until an import and re-encryption clause exists;
 
 | Path or thing | First slice | Why |
 | --- | --- | --- |
-| Host document envelopes under `documents/` | Encrypted (v2) | The user's Canvas, Planner and Budget documents. Help declares no document today |
+| Host document envelopes (Desk `documents/`, Go's document store) | Encrypted (v2) | The user's Canvas, Planner and Budget documents. Help declares no document today |
 | The document's labels inside its payload | Encrypted | A title or a name the pack stores in its payload is covered by the same ciphertext |
 | Host-written document copies (`.bak`, pre-migration, temporary, quarantine) | Encrypted (v2) | A plaintext host copy would defeat the promise |
 | Pack files under `files/` | Plaintext, later | A pack owns them and can put user content there; the gap is named in the UI |
