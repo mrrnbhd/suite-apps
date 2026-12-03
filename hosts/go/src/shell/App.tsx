@@ -16,6 +16,9 @@ import {
   type CommandRow,
   CommandSurface,
   type CommandSurfaceSource,
+  FirstRun,
+  type FirstRunInstall,
+  type FirstRunTheme,
   HostMenuBar,
   type HostMenuBarActions,
   type HostMenuBarPickerData,
@@ -47,6 +50,7 @@ import { CAPABILITY_REASONS, type ConsentRecord, openConsentRecord } from "../ho
 import { createDocumentStore } from "../host/documents.js";
 import { createFileService, mimeFor } from "../host/files.js";
 import { createNotifications } from "../host/notifications.js";
+import { completeFirstRun, readFirstRun } from "../host/onboarding.js";
 import { createPackFiles, packFilesScopeOf } from "../host/packFiles.js";
 import {
   createFilesystemIdentityStorage,
@@ -107,6 +111,7 @@ import {
   screenDetail,
   shellWidgetRegistry,
   toCatalogueRows,
+  toFirstRunPacks,
   toHostTabs,
   toPackRows,
   toScreenPacks,
@@ -242,6 +247,8 @@ interface PackConsentIdentity {
 
 export function App() {
   const [tabs, setTabs] = useState<TabState>(EMPTY_TABS);
+  /** The wizard covers the chrome until the profile records its one completion. */
+  const [firstRun, setFirstRun] = useState(() => readFirstRun());
   const [mounted, setMounted] = useState<readonly string[]>([]);
   const [restored, setRestored] = useState(false);
   const [loaded, setLoaded] = useState(false);
@@ -389,13 +396,21 @@ export function App() {
     }
   }, []);
 
-  const installFromCatalogue = useCallback(
-    async (id: string, version: string) => {
+  /**
+   * Install one verified catalogue row and record its install-tier consent.
+   *
+   * The catalogue row is the review: the person has seen the publisher, version and
+   * capabilities before choosing it, so this is the same verified installer the
+   * library calls and no second per-app dialog. The library shows the sentence as a
+   * notice; the first-run wizard carries it as the row's detail.
+   */
+  const installCataloguePack = useCallback(
+    async (id: string, version: string): Promise<{ ok: boolean; message: string }> => {
       setCatalogueNotice(null);
       const result = await catalogue.install(id, version);
       if (!result.ok) {
         setCatalogueNotice(result.message);
-        return;
+        return { ok: false, message: result.message };
       }
       await reloadPacks();
       await refreshCatalogue();
@@ -412,9 +427,18 @@ export function App() {
           : result.action === "update"
             ? "updated"
             : "reinstalled";
-      setCatalogueNotice(`${manifest.name} ${manifest.version} ${verb}.`);
+      const message = `${manifest.name} ${manifest.version} ${verb}.`;
+      setCatalogueNotice(message);
+      return { ok: true, message };
     },
     [consent, refreshCatalogue, reloadPacks],
+  );
+
+  const installFromCatalogue = useCallback(
+    async (id: string, version: string) => {
+      await installCataloguePack(id, version);
+    },
+    [installCataloguePack],
   );
 
   const installFromFile = useCallback(async () => {
@@ -576,6 +600,51 @@ export function App() {
     setCommandOpen(false);
     setSettingsOpen(false);
   }, []);
+
+  /**
+   * The first-run wizard's inputs, all from the host's own stores.
+   *
+   * The catalogue is the verified index, the theme is the host profile's choice and
+   * density, and an install is the same verified catalogue path the library uses.
+   * Nothing here reads a document or introduces a second installer.
+   */
+  const firstRunPacks = useMemo(() => toFirstRunPacks(catalogueEntries), [catalogueEntries]);
+
+  const firstRunTheme = useMemo<FirstRunTheme>(
+    () => ({ preset: themeChoice.preset, mode: themeChoice.mode, density }),
+    [themeChoice, density],
+  );
+
+  const changeFirstRunTheme = useCallback(
+    (next: FirstRunTheme) => {
+      if (next.preset !== themeChoice.preset || next.mode !== themeChoice.mode) {
+        changeTheme({ preset: next.preset, mode: next.mode });
+      }
+      if (next.density !== density && DENSITIES.includes(next.density as ThemeDensity)) {
+        changeDensity(next.density as ThemeDensity);
+      }
+    },
+    [changeTheme, changeDensity, density, themeChoice],
+  );
+
+  const installFromFirstRun = useCallback(
+    async (id: string): Promise<FirstRunInstall> => {
+      const entry = catalogueEntries.find((candidate) => candidate.id === id);
+      if (entry === undefined) {
+        return { id, ok: false, detail: "This app is not in the catalogue this phone verified." };
+      }
+      const result = await installCataloguePack(entry.id, entry.version);
+      return { id, ok: result.ok, detail: result.message };
+    },
+    [catalogueEntries, installCataloguePack],
+  );
+
+  const finishFirstRun = useCallback(() => {
+    completeFirstRun();
+    setFirstRun(false);
+    // The completion paint reveals Home, not the launcher that was never shown.
+    showHomeTab();
+  }, [showHomeTab]);
 
   const flushModule = useCallback(async (moduleId: string) => {
     try {
@@ -1536,6 +1605,22 @@ export function App() {
 
   const surface = surfaceOf(tabs);
   const shownNotices: string | null = notice ?? catalogueNotice;
+
+  // The wizard covers the whole shell, the way Desk hides its chrome for it. The
+  // packs are already discovered behind it, so Home is ready when `onComplete` runs.
+  if (firstRun) {
+    return (
+      <div className="flex min-h-0 flex-1 flex-col overflow-auto p-3 sm:p-4">
+        <FirstRun
+          packs={firstRunPacks}
+          theme={firstRunTheme}
+          onThemeChange={changeFirstRunTheme}
+          onInstall={installFromFirstRun}
+          onComplete={finishFirstRun}
+        />
+      </div>
+    );
+  }
 
   return (
     <>

@@ -12,9 +12,10 @@ import { createNotifications } from "./notifications.js";
  * reminders a pack asked for. Every value is host storage, never a document:
  * the adapter copies nothing out and reads no payload.
  *
- * Suite Go has no first-run wizard. Its first-run state is an empty shell: no
- * `suite-go:` key, no document and no installed pack. Clearing those is what
- * makes the next launch the start state, and `isGoFirstRun` states the test.
+ * The first-run flag is one of those `suite-go:` keys (`./onboarding.ts`), so a
+ * reset removes it with the rest and the next launch shows the wizard again.
+ * `isGoFirstRun` still names the older empty-shell test: a profile with no
+ * `suite-go:` key, no document and no installed pack.
  */
 
 const LOCAL_PREFIX = "suite-go:";
@@ -38,7 +39,7 @@ export interface ResetSuiteOutcome {
   readonly removedKeys: number;
 }
 
-/** A shell with no `suite-go:` key left is Suite Go's first-run state. */
+/** A shell with no `suite-go:` key left is empty; the wizard gate is `readFirstRun`. */
 export function isGoFirstRun(keys: readonly string[]): boolean {
   return !keys.some((key) => key.startsWith(LOCAL_PREFIX));
 }

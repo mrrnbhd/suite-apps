@@ -88,8 +88,8 @@ is created before the old tree is removed, so a failed reset leaves the previous
 crash between the two steps is undone on the next start. Suite Desk then relaunches into the wizard.
 
 Suite Go clears its `suite-go:` state, documents, pack files, installed apps, OS-scheduled reminders
-and device key, then reloads. It has no first-run wizard today, so the reload lands on its empty
-start state: no installed apps, no documents and no theme choice.
+and device key, then reloads. The first-run flag is part of that state, so the reload shows the
+first-run wizard: no installed apps, no documents and no theme choice until the person chooses them.
 
 ## Per-app copies
 

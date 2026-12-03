@@ -11,9 +11,12 @@ a file you own. There is no account, no telemetry and no server this project ope
 
 1. Install Suite Desk on Linux or Suite Go on Android. The current commands are in
    [Install, update and remove](install.md).
-2. Open a first document. [First document](first-document.md) walks through the pack launcher and a
+2. Choose apps and a look. A fresh install opens the first-run wizard: select apps from the
+   verified catalogue, choose palette, brightness and density, then install them. **Reset Suite**
+   brings the wizard back.
+3. Open a first document. [First document](first-document.md) walks through the pack launcher and a
    first file.
-3. Keep the file safe. [Back up and restore](back-up-and-restore.md) covers the folders and the
+4. Keep the file safe. [Back up and restore](back-up-and-restore.md) covers the folders and the
    export path.
 
 ## Use more than one device

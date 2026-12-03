@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { FIRST_RUN_KEY, readFirstRun } from "./onboarding.js";
 import { isGoFirstRun, resetGoSuite } from "./reset.js";
 
 interface MemoryStore {
@@ -15,6 +16,7 @@ function memory(): MemoryStore {
       ["suite-go:shell:tabs", "tabs"],
       ["suite-go:shell:theme", '{"preset":"suite"}'],
       ["suite-go:shell:density", "cozy"],
+      ["suite-go:shell:first-run", "done"],
       ["suite-go:screens:index", "home"],
       ["suite-go:recents:list", "[]"],
       ["unrelated", "kept"],
@@ -54,19 +56,28 @@ describe("the Suite Go Reset Suite adapter", () => {
     const store = memory();
     const result = await resetGoSuite(stores(store));
 
-    expect(result.removedKeys).toBe(5);
+    expect(result.removedKeys).toBe(6);
     expect([...store.keys.keys()]).toEqual(["unrelated"]);
     expect(store.documents).toEqual([]);
     expect(store.files.size).toBe(0);
     expect(store.packs).toEqual([]);
   });
 
-  it("removes the device identity and lands in the first-run state", async () => {
+  it("removes the device identity and the first-run flag, so the wizard returns", async () => {
     const store = memory();
     await resetGoSuite(stores(store));
 
     expect(store.identity).toBeNull();
+    expect(store.keys.has(FIRST_RUN_KEY)).toBe(false);
     expect(isGoFirstRun([...store.keys.keys()])).toBe(true);
+    expect(
+      readFirstRun({
+        getItem: (key) => store.keys.get(key) ?? null,
+        setItem: (key, value) => {
+          store.keys.set(key, value);
+        },
+      }),
+    ).toBe(true);
   });
 
   it("keeps a key that is not the shell's", async () => {
@@ -108,7 +119,7 @@ describe("the Suite Go Reset Suite adapter", () => {
       ),
     ).rejects.toThrow("the alarm service refused");
 
-    expect(store.keys.size).toBe(6);
+    expect(store.keys.size).toBe(7);
     expect(store.documents).toHaveLength(1);
     expect(store.packs).toHaveLength(2);
     expect(store.identity).not.toBeNull();
