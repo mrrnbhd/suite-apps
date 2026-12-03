@@ -31,9 +31,11 @@ mise exec -- node scripts/gate.mjs --no-e2e     # skip the row's e2e suite
 `sync`, `help`, `desk` or `ui`. `--fresh` proves the commit rather than the working tree.
 
 Conventional commits: `feat:`, `fix:`, `docs:`, `refactor:`, `test:`, `chore:`. Branch from
-`main`; do not commit a secret or a private path. The shared packages under `packages/*` commit
-their `dist/` output on purpose: rebuild the package and check `git diff --exit-code` before
-committing.
+`main`; do not commit a secret or a private path. Five shared packages commit their built output:
+`@suite/contracts`, `@suite/desktop`, `@suite/files`, `@suite/theme` and `@suite/ui`. If you change
+one of them, rebuild it and commit the `dist/` change with the source; the gate fails when a tracked
+module imports a local file the commit does not carry. The other packages do not track `dist/`; their
+consumers build it.
 
 ## Open a pull request
 

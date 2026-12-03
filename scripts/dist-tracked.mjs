@@ -16,6 +16,14 @@
  * should track its whole `dist/` or stop tracking it; it only says a tracked
  * entry that names a local module must have that module in the same commit.
  *
+ * Known limitations, kept as a follow-up rather than widened here:
+ * - Side-effect-only imports (`import "./x.js"`) are not read; only `from` and
+ *   `import("...")` specifiers are matched.
+ * - Only `.js` modules are scanned. `.d.ts`, CSS, `.wasm` and other non-JS
+ *   imports are not audited; a `.js` import of a `.json` file is resolved.
+ * - A package that tracks no `dist/` is out of scope by design; its consumers
+ *   build the output.
+ *
  * Usage:
  *   node scripts/dist-tracked.mjs
  *   node scripts/dist-tracked.mjs --root <dir> --repo <git-dir> --rev HEAD

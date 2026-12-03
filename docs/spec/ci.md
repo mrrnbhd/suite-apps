@@ -30,9 +30,9 @@ queue on `main`. No long-lived `slop`/`nightly`/`preview` branches; those are ar
 
 **C1.2** Fast on the change, proven by the queue. A pull request gets affected checks only; a merge
 queue entry gets affected checks plus affected e2e when a row marks one, and proves that exact SHA.
-`main` on push runs the prelude only — the `libraries` build, every shared package's suite, the
-`scripts` checks and the Budget pack round-trip, about 0.4 minutes — to confirm the merged SHA
-resolves and the declared project set is intact. The nightly keeps the full gate and matrix, and a
+`main` on push runs the prelude only — the `libraries` build, every shared package's suite two at a
+time, the `scripts` checks and the Budget pack round-trip — to confirm the merged SHA resolves and
+the declared project set is intact. The nightly keeps the full gate and matrix, and a
 full `--fresh` run stays available by dispatch. The cut is measured ([#407](https://github.com/mrrnbhd/suite-apps/issues/407),
 [#422](https://github.com/mrrnbhd/suite-apps/issues/422)): 88 of 94 trunk pushes were already
 queue-proven SHAs, the trunk's full-tree export had 0 true catches in 56 hours, and 15 of its reds
