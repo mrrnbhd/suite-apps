@@ -34,7 +34,8 @@ const PACKS: readonly FirstRunPack[] = [
     name: "Canvas",
     description: "Boards, cards and the book reader",
     version: "0.1.13",
-    publisher: "suite.run · key 9f2c 41a0 7d3e",
+    publisher: "suite.run",
+    publisherFingerprint: "9f2c 41a0 7d3e",
     capabilities: ["documents", "files", "network", "identity.pack"],
   },
   {
@@ -42,7 +43,8 @@ const PACKS: readonly FirstRunPack[] = [
     name: "Planner",
     description: "Plans, tasks and reminders",
     version: "0.5.2",
-    publisher: "suite.run · key 9f2c 41a0 7d3e",
+    publisher: "suite.run",
+    publisherFingerprint: "9f2c 41a0 7d3e",
     capabilities: ["documents", "network", "notifications"],
   },
   {
@@ -50,7 +52,8 @@ const PACKS: readonly FirstRunPack[] = [
     name: "Budget",
     description: "Envelopes, accounts and reports",
     version: "0.4.2",
-    publisher: "suite.run · key 9f2c 41a0 7d3e",
+    publisher: "suite.run",
+    publisherFingerprint: "9f2c 41a0 7d3e",
     capabilities: ["documents"],
   },
   {
@@ -58,7 +61,8 @@ const PACKS: readonly FirstRunPack[] = [
     name: "Help",
     description: "The user handbook and the developer docs",
     version: "0.1.3",
-    publisher: "suite.run · key 9f2c 41a0 7d3e",
+    publisher: "suite.run",
+    publisherFingerprint: "9f2c 41a0 7d3e",
     capabilities: ["documents", "files"],
   },
 ];
