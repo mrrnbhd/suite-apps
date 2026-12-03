@@ -13,7 +13,8 @@ Versions here are Budget's own, tagged `budget-v<version>`. The rules are in
 - **A fresh Suite Go install opens on the budget library instead of a blank frame.** A pack host
   mounts Budget with no open budget and no shell window to hand it a file. The pack now draws a
   library with an empty state and the existing New budget dialog, so the first budget is chosen
-  rather than invented. Desk's open path and an already-open budget are unchanged.
+  rather than invented. The first save adopts the document id the host assigns, so Go's UUID store
+  opens the budget it just made. Desk's open path and an already-open budget are unchanged.
 
 ## [0.4.5] - 2026-12-01
 

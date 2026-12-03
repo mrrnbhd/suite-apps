@@ -181,13 +181,16 @@ export function createBudgetPack(options: BudgetPackOptions): BudgetPack {
 
   async function writeNewDocument(id: string, bytes: Uint8Array): Promise<DocumentSummary> {
     const service = runtime.documents();
-    let created = false;
+    let hostId: string | null = null;
     try {
-      await service.create(id);
-      created = true;
-      return await service.save(id, bytes);
+      // The host owns the storage id. Desk uses the name it is given; Go mints
+      // its own UUID. Take the answer rather than assuming the two are the same,
+      // or the save and every later open name a document the host never made.
+      const created = await service.create(id);
+      hostId = created.id;
+      return await service.save(hostId, bytes);
     } catch (error) {
-      if (created) await service.remove(id).catch(() => undefined);
+      if (hostId !== null) await service.remove(hostId).catch(() => undefined);
       throw error;
     }
   }
@@ -262,17 +265,17 @@ export function createBudgetPack(options: BudgetPackOptions): BudgetPack {
     const id = documentIdOf(doc);
     const summary = await writeNewDocument(id, doc.snapshot());
     try {
-      await adopt(id, doc);
+      await adopt(summary.id, doc);
     } catch (error) {
       // The previous document could not be flushed, so this one never became
       // open; remove the file rather than leave a budget nothing points at.
       await runtime
         .documents()
-        .remove(id)
+        .remove(summary.id)
         .catch(() => undefined);
       throw error;
     }
-    return openInfo(id, doc, summaryOpenedAt(summary, now));
+    return openInfo(summary.id, doc, summaryOpenedAt(summary, now));
   }
 
   async function openBudget(id: string): Promise<OpenBudgetInfo> {
@@ -457,16 +460,19 @@ export function createBudgetPack(options: BudgetPackOptions): BudgetPack {
           const id = await freshDocumentId(doc);
           const summary = await writeNewDocument(id, doc.snapshot());
           try {
-            await adopt(id, doc);
+            await adopt(summary.id, doc);
           } catch (error) {
             await runtime
               .documents()
-              .remove(id)
+              .remove(summary.id)
               .catch(() => undefined);
             throw error;
           }
 
-          return { kind: "opened", info: openInfo(id, doc, summaryOpenedAt(summary, now)) };
+          return {
+            kind: "opened",
+            info: openInfo(summary.id, doc, summaryOpenedAt(summary, now)),
+          };
         },
       );
       if (picked === null || picked.kind === "too-large") return { canceled: true };
