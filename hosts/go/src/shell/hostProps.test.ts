@@ -7,6 +7,7 @@ import { GO_APPS_WIDGET } from "../host/screens.js";
 import { packTab, screenTab } from "../host/tabs.js";
 import {
   colorFor,
+  installedPublisherFingerprints,
   screenDetail,
   toCatalogueRows,
   toFirstRunPacks,
@@ -92,6 +93,20 @@ describe("mapping the host into shared chrome props", () => {
       publisher: "suite",
       capabilities: ["documents"],
     });
+  });
+
+  it("names the pinned key for an installed row, not the manifest's declared key", () => {
+    const base = pack("notes", "Notes");
+    const declared: InstalledPack = {
+      ...base,
+      manifest: {
+        ...base.manifest,
+        publisher: { id: "suite", key: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=" },
+      },
+    };
+    const map = installedPublisherFingerprints([declared], "AA:BB");
+    expect(map.get("notes")).toBe("AA:BB");
+    expect(declared.manifest.publisher?.key).not.toBe("AA:BB");
   });
 
   it("names a tab by its surface and marks a first-party pack with its own art", () => {

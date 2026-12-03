@@ -37,7 +37,15 @@ describe("Suite Go first-run wiring", () => {
     expect(app).not.toContain("documents.list()");
     expect(app).toContain("setProbeFailed(true)");
     expect(app).toContain("setProbeAttempt(");
-    expect(app).toContain("Continue to setup");
+    expect(app).toContain("Open Suite anyway");
+  });
+
+  it("keeps an existing profile out of setup when the probe fails", () => {
+    expect(app).toContain("probeFailureDecision(");
+    expect(app).toContain("hasTheme: hasStoredThemeChoice()");
+    expect(app).toContain("hasPacks: installed.length > 0");
+    // The failure screen opens the chrome; it never starts the wizard.
+    expect(app).not.toContain("Continue to setup");
   });
 
   it("names the pinned key fingerprint the installer will check", () => {

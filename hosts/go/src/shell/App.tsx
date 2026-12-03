@@ -56,6 +56,7 @@ import {
   firstRunDecision,
   firstRunRecord,
   markFirstRunStarted,
+  probeFailureDecision,
 } from "../host/onboarding.js";
 import { createPackFiles, packFilesScopeOf } from "../host/packFiles.js";
 import {
@@ -112,6 +113,7 @@ import { scratchModule } from "../modules/scratch/index.js";
 import { ConsentSheet } from "./ConsentSheet.js";
 import {
   consentLabel,
+  installedPublisherFingerprints,
   type PublisherViews,
   preferredWidgetSize,
   refusalActionLabel,
@@ -528,7 +530,20 @@ export function App() {
         hasDocuments = await documentsPresent();
       } catch (error) {
         console.warn("Suite Go: the document store did not answer the upgrade check", error);
-        if (!cancelled) setProbeFailed(true);
+        if (cancelled) return;
+        // The store is only one of the three upgrade signals. A chosen theme or an
+        // installed pack still proves the profile was set up, so a blocked store
+        // must not push an existing profile into setup.
+        const failure = probeFailureDecision({
+          hasTheme: hasStoredThemeChoice(),
+          hasPacks: installed.length > 0,
+        });
+        if (failure === "chrome") {
+          completeFirstRun();
+          setFirstRun(false);
+        } else {
+          setProbeFailed(true);
+        }
         return;
       }
       if (cancelled) return;
@@ -576,31 +591,16 @@ export function App() {
     })();
   }, [consent, installed, loaded]);
 
-  // The publisher fingerprint is a SHA-256 of the key, so it is computed once per
-  // installed version rather than in every render of the library.
-  useEffect(() => {
-    let cancelled = false;
-    void (async () => {
-      const found = new Map<string, string>();
-      for (const pack of installed) {
-        const key = pack.manifest.publisher?.key ?? PACK_PUBLIC_KEY;
-        if (key.length === 0) continue;
-        found.set(pack.manifest.id, await publisherKeyFingerprint(key));
-      }
-      if (!cancelled) setPublisherFingerprints(found);
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [installed]);
-
-  // Go pins one pack key, so the first-run review can name the key every catalogue
-  // install will be checked against before its archive is downloaded.
+  // The pinned fingerprint is computed once and reused for every installed row.
+  // Go verifies archives against this key, not the manifest's declared publisher
+  // key, so the row must name the key that actually signed the pack.
   useEffect(() => {
     let cancelled = false;
     void publisherKeyFingerprint(PACK_PUBLIC_KEY)
       .then((fingerprint) => {
-        if (!cancelled) setPinnedPublisherFingerprint(fingerprint);
+        if (cancelled) return;
+        setPinnedPublisherFingerprint(fingerprint);
+        setPublisherFingerprints(installedPublisherFingerprints(installed, fingerprint));
       })
       .catch((error: unknown) => {
         console.warn("Suite Go: the pinned publisher fingerprint could not be computed", error);
@@ -608,7 +608,7 @@ export function App() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [installed]);
 
   const modules = useMemo(() => {
     // Scratch is the reference module, not a shipping app. A release build has no
@@ -1732,8 +1732,8 @@ export function App() {
             Suite couldn’t check its files.
           </h1>
           <p className="max-w-[46ch] text-[length:var(--text-body,13px)] leading-relaxed text-[var(--ink-muted)]">
-            The document store didn’t answer. Nothing was changed. Retry, or continue to setup and
-            check again later.
+            The document store didn’t answer. Your documents and apps are untouched. Retry, or open
+            Suite anyway and add apps from Home.
           </p>
           <div className="flex flex-wrap items-center justify-center gap-2">
             <button
@@ -1747,11 +1747,15 @@ export function App() {
               type="button"
               className="min-h-[var(--control-height)] rounded-md border border-[var(--hairline)] bg-[var(--surface)] px-[var(--control-padding-x)] text-[length:var(--text-label,12px)] text-[var(--ink)]"
               onClick={() => {
-                markFirstRunStarted();
-                setFirstRun(true);
+                // Opening the chrome does not record completion or start setup: the
+                // keyless profile is probed again on the next launch.
+                setNotice(
+                  "Suite couldn’t check for existing documents. Your apps and files are still on this device.",
+                );
+                setFirstRun(false);
               }}
             >
-              Continue to setup
+              Open Suite anyway
             </button>
           </div>
         </main>

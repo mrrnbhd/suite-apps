@@ -6,6 +6,7 @@ import {
   firstRunRecord,
   isExistingProfile,
   markFirstRunStarted,
+  probeFailureDecision,
   readFirstRun,
 } from "./onboarding.js";
 import { resetGoSuite } from "./reset.js";
@@ -102,6 +103,15 @@ describe("the first-run upgrade migration", () => {
 
   it("sends a done profile to the chrome", () => {
     expect(firstRunDecision("done", null)).toBe("chrome");
+  });
+
+  it("keeps an existing profile out of setup when the document probe fails", () => {
+    expect(probeFailureDecision({ hasTheme: true, hasPacks: false })).toBe("chrome");
+    expect(probeFailureDecision({ hasTheme: false, hasPacks: true })).toBe("chrome");
+    expect(probeFailureDecision({ hasTheme: true, hasPacks: true })).toBe("chrome");
+    // With no other evidence the shell shows the retryable screen; it does not
+    // claim the profile is fresh and it does not write `started`.
+    expect(probeFailureDecision({ hasTheme: false, hasPacks: false })).toBe("inspect");
   });
 
   it("returns to the wizard after Reset Suite clears the shell's keys", async () => {
