@@ -484,9 +484,10 @@ jobs:
             branch="${CHANNEL}"
             apk_id="run.suite.${CHANNEL}.go"
           fi
-          windows="$(find .dev/release/windows -maxdepth 1 -name '*Setup*.exe' -print -quit)"
+          windows="$(find .dev/release/windows -name '*Setup*.exe' -print -quit)"
           if [ -z "${windows}" ]; then
-            echo "the windows job attached no installer" >&2
+            echo "the windows job attached no installer; the artifact contains:" >&2
+            find .dev/release/windows -type f -print >&2 || true
             exit 1
           fi
           node scripts/release-manifest.mjs \
@@ -602,7 +603,7 @@ jobs:
           tag="$(node --input-type=module \
             -e "import('./scripts/release-status.mjs').then((m) => console.log(m.currentAggregateTag({ channel: process.env.CHANNEL })))")"
           test -n "${tag}"
-          windows="$(find .dev/release/windows -maxdepth 1 -name '*Setup*.exe' -print -quit)"
+          windows="$(find .dev/release/windows -name '*Setup*.exe' -print -quit)"
           test -n "${windows}"
           test -f "${windows}.sha256"
           gh release upload "${tag}" "${windows}" "${windows}.sha256" --clobber
