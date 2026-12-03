@@ -446,9 +446,10 @@ installed apps. Caches, downloaded pack archives, pack code, relay state, logs, 
 locks, temporary files and `*.corrupt-*` copies are left out; the catalogue reinstalls the code.
 
 The passphrase is never stored or logged. Restore decrypts and verifies in memory, writes the entries
-to an owner-only staging directory, writes a pre-restore bundle beside the data root with the same
-passphrase, then swaps the staged tree in. A failure before the swap leaves the old root alone; a
-failure during it puts the old root back. The host restarts after a successful restore.
+to a 0700 staging directory beside the data root on the same filesystem, writes a pre-restore bundle
+beside the data root with the same passphrase, then swaps the staged tree in. A failure before the
+swap leaves the old root alone; a failure during it puts the old root back. The host restarts after a
+successful restore.
 
 The device identity is a separate opt-in: the restored key replaces this device's key, and two live
 devices with one identity can conflict in sync. The adapter is `src/backup.ts`; the codec and the

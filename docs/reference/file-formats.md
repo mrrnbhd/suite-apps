@@ -132,7 +132,7 @@ The header records everything decryption needs and nothing about the contents:
 | `format` | `suite.backup`. |
 | `version` | The container version; an unknown version is refused, not guessed. |
 | `cipher` | `AES-256-GCM`. |
-| `kdf` | `scrypt` with explicit `N`, `r`, `p` and `dkLen`; the defaults are `2^15`, `8`, `1`, `32`. |
+| `kdf` | `scrypt` with explicit `N`, `r`, `p` and `dkLen`; the defaults are `2^15`, `8`, `1`, `32`. The accepted read bound is `N <= 2^16`, `r <= 8`, `p <= 2` (about 64 MiB), so a hostile header cannot force a large allocation on a phone. |
 | `salt` | 16–64 random bytes, hex. |
 | `iv` | 12 random bytes, hex. |
 | `size` | The ciphertext length including the tag, so a cut file is visible before decryption. |

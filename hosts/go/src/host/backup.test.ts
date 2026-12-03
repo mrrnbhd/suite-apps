@@ -77,6 +77,9 @@ function memoryStore(seed = true): {
     async writeIdentity(value) {
       identity = value;
     },
+    async removeIdentity() {
+      identity = null;
+    },
     async savePreRestore(name, bytes) {
       saved.push({ name, bytes });
       return name;
@@ -207,6 +210,83 @@ describe("go backup adapter", () => {
     expect(previous.manifest.entries.map((entry) => entry.path)).toContain(
       "state/local-storage.json",
     );
+  });
+
+  it("puts the previous stores back when a later write fails", async () => {
+    const source = memoryStore();
+    const bundle = await exportGoBackup({
+      store: source.store,
+      passphrase: PASSPHRASE,
+      installedPacks: PACKS,
+    });
+    const target = memoryStore(false);
+    await target.store.replaceKeys([["suite-go:shell:tabs", "old tabs"]]);
+    await target.store.replaceDocuments([
+      {
+        id: "old-doc",
+        moduleId: "planner",
+        name: "old",
+        title: "Old",
+        bytes: text("old"),
+        savedAt: 1,
+      },
+    ]);
+    await target.store.replaceFiles([
+      { path: "pack-files/suite/planner/old.txt", bytes: text("old file") },
+    ]);
+    await target.store.writeIdentity('{"old":true}');
+
+    let failing = true;
+    const replaceDocuments = target.store.replaceDocuments.bind(target.store);
+    target.store.replaceDocuments = async (records) => {
+      if (failing) {
+        failing = false;
+        throw new Error("disk full");
+      }
+      await replaceDocuments(records);
+    };
+
+    await expect(
+      restoreGoBackup({
+        store: target.store,
+        bytes: bundle,
+        passphrase: PASSPHRASE,
+        includeIdentity: true,
+        confirmReplace: true,
+      }),
+    ).rejects.toThrow(/previous Suite data was put back/u);
+
+    expect(target.keys.get("suite-go:shell:tabs")).toBe("old tabs");
+    expect(target.documents[0]?.title).toBe("Old");
+    expect(target.files.get("pack-files/suite/planner/old.txt")).toBeDefined();
+    expect(target.identity).toBe('{"old":true}');
+  });
+
+  it("names the Documents recovery path when the rollback also fails", async () => {
+    const source = memoryStore();
+    const bundle = await exportGoBackup({
+      store: source.store,
+      passphrase: PASSPHRASE,
+      installedPacks: PACKS,
+    });
+    const target = memoryStore(false);
+    await target.store.replaceKeys([["suite-go:shell:tabs", "old tabs"]]);
+    target.store.replaceDocuments = async () => {
+      throw new Error("disk full");
+    };
+
+    const failure = await restoreGoBackup({
+      store: target.store,
+      bytes: bundle,
+      passphrase: PASSPHRASE,
+      includeIdentity: true,
+      confirmReplace: true,
+    }).catch((error: unknown) => error);
+
+    expect(failure).toBeInstanceOf(RestoreError);
+    const message = (failure as Error).message;
+    expect(message).toContain("suite-pre-restore-");
+    expect(message).toContain("Settings → Backup → Choose a backup");
   });
 
   it("never puts the passphrase in a refusal", async () => {

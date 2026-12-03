@@ -98,6 +98,21 @@ function parse(bytesIn: Uint8Array): {
   };
 }
 
+/** Replace the readable header and keep the ciphertext; parse checks run first. */
+function replaceHeader(bundle: Uint8Array, header: Record<string, unknown>): Uint8Array {
+  const headerBytes = bytes(JSON.stringify(header));
+  const { ciphertext } = parse(bundle);
+  const out = new Uint8Array(14 + headerBytes.byteLength + ciphertext.byteLength);
+  out.set(bundle.subarray(0, 10), 0);
+  out[10] = (headerBytes.byteLength >>> 24) & 0xff;
+  out[11] = (headerBytes.byteLength >>> 16) & 0xff;
+  out[12] = (headerBytes.byteLength >>> 8) & 0xff;
+  out[13] = headerBytes.byteLength & 0xff;
+  out.set(headerBytes, 14);
+  out.set(ciphertext, 14 + headerBytes.byteLength);
+  return out;
+}
+
 async function keyFor(header: Record<string, unknown>, passphrase: string): Promise<TestKey> {
   const kdf = header.kdf as BackupKdfParameters;
   const salt = Uint8Array.from(
@@ -263,6 +278,31 @@ describe("backup codec", () => {
     await expect(openBackup(bytes("not a backup at all"), "passphrase")).rejects.toMatchObject({
       code: "not-a-backup",
     });
+  });
+
+  it("accepts the documented KDF ceiling and refuses a header above it", async () => {
+    const bundle = await createBackup(entries(), "passphrase", {
+      kdf: { ...DEFAULT_BACKUP_KDF, N: 2 ** 16 },
+    });
+    await expect(openBackup(bundle, "passphrase")).resolves.toBeDefined();
+
+    const { header } = parse(bundle);
+    const kdf = header.kdf as Record<string, unknown>;
+    const oversized = replaceHeader(bundle, {
+      ...header,
+      kdf: { ...kdf, N: 2 ** 18 },
+    });
+    await expect(openBackup(oversized, "passphrase")).rejects.toMatchObject({
+      code: "invalid-kdf",
+    });
+  });
+
+  it("refuses to write a bundle above the KDF ceiling", async () => {
+    await expect(
+      createBackup(entries(), "passphrase", {
+        kdf: { ...DEFAULT_BACKUP_KDF, N: 2 ** 18 },
+      }),
+    ).rejects.toMatchObject({ code: "invalid-kdf" });
   });
 
   it("names the exclusion rule for the host adapters", () => {

@@ -148,6 +148,14 @@ export function createGoBackupStore(options: GoBackupStoreOptions): GoBackupStor
       await options.identity.write(IDENTITY_PATH, text);
     },
 
+    async removeIdentity() {
+      await Filesystem.deleteFile({ path: IDENTITY_PATH, directory: Directory.Data }).catch(
+        (error: unknown) => {
+          if (!isNotFound(error)) throw error;
+        },
+      );
+    },
+
     async savePreRestore(name, bytes) {
       await Filesystem.writeFile({
         path: name,

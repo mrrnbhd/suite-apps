@@ -11,7 +11,6 @@ import {
   stat,
   writeFile,
 } from "node:fs/promises";
-import { tmpdir } from "node:os";
 import { dirname, join, relative, sep } from "node:path";
 import {
   BACKUP_EXTENSION,
@@ -102,6 +101,17 @@ export function defaultBackupName(date: Date = new Date()): string {
   const month = `${date.getMonth() + 1}`.padStart(2, "0");
   const day = `${date.getDate()}`.padStart(2, "0");
   return `suite-backup-${year}-${month}-${day}.${BACKUP_EXTENSION}`;
+}
+
+/**
+ * Where a restore stages its entries.
+ *
+ * It must be on the data root's own filesystem: the final rename moves the tree
+ * onto the data root, and `/tmp` is a separate tmpfs on a normal Linux install.
+ * A cross-device rename would throw EXDEV after the old root was moved aside.
+ */
+export function stagingTemplate(dataRoot: string): string {
+  return join(dirname(dataRoot), ".suite-restore-");
 }
 
 /** One file collected from the data root. */
@@ -397,11 +407,15 @@ export async function restoreBackup(options: RestoreOptions): Promise<RestoreRes
     await writeBackupFile(preRestoreBackup, preBytes);
   }
 
-  const temporaryRoot = options.temporaryRoot ?? tmpdir();
+  const temporaryRoot = options.temporaryRoot;
+  const template =
+    temporaryRoot === undefined
+      ? stagingTemplate(options.dataRoot)
+      : join(temporaryRoot, "suite-restore-");
   let staging: string | null = null;
   let replacedFrom: string | null = null;
   try {
-    staging = await mkdtemp(join(temporaryRoot, "suite-restore-"));
+    staging = await mkdtemp(template);
     await chmod(staging, 0o700);
     await stageEntries(staging, entries);
     for (const entry of entries) {

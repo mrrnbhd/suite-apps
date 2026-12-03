@@ -52,7 +52,9 @@ keep its own identity. A restore restarts the host.
 
 On Suite Desk the pre-restore file is written beside the data root as
 `suite-pre-restore-<timestamp>.suitebackup`. On Suite Go it is written to the app's documents directory
-and named in the notice.
+and named in the notice. If a Go restore fails partway, Suite Go puts the previous data back; if that
+also fails, choose the pre-restore file from **Settings → Backup → Choose a backup…** and restore it
+with the same passphrase.
 
 ## Per-app copies
 

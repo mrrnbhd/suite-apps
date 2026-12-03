@@ -48,6 +48,8 @@ export const BACKUP_KDF_ALGORITHM = "scrypt";
  * `N = 2^15`, `r = 8`, `p = 1` costs about 32 MiB and a fraction of a second on
  * a phone or a laptop. It is recorded in every header, so a host can raise it
  * later and still open an older bundle with the parameters that bundle wrote.
+ * The accepted read bound is `N <= 2^16`, `r <= 8`, `p <= 2` (about 64 MiB), so
+ * a hostile header cannot force an unbounded allocation on a phone.
  */
 export const DEFAULT_BACKUP_KDF: BackupKdfParameters = {
   algorithm: BACKUP_KDF_ALGORITHM,
@@ -445,7 +447,7 @@ function normaliseKdf(value: BackupKdfParameters): BackupKdfParameters {
     value.algorithm !== BACKUP_KDF_ALGORITHM ||
     !Number.isSafeInteger(value.N) ||
     value.N < 2 ** 10 ||
-    value.N > 2 ** 18 ||
+    value.N > 2 ** 16 ||
     (value.N & (value.N - 1)) !== 0 ||
     !Number.isSafeInteger(value.r) ||
     value.r < 1 ||
@@ -574,7 +576,7 @@ function deriveKey(passphrase: string, salt: Uint8Array, kdf: BackupKdfParameter
       r: kdf.r,
       p: kdf.p,
       dkLen: kdf.dkLen,
-      maxmem: 1024 * 1024 * 1024,
+      maxmem: 128 * 1024 * 1024,
     });
   } catch (error) {
     throw new BackupError("invalid-kdf", SENTENCES["invalid-kdf"], { cause: error });

@@ -263,7 +263,9 @@ conservative restore; sync transport, a cloud service, merge restore and pack ar
   (`AES-256-GCM`), scrypt `N`, `r`, `p` and `dkLen`, a salt, an IV and the ciphertext length. The whole
   header is the GCM additional authenticated data, so a changed parameter fails instead of deriving a
   different key. The defaults are scrypt `N = 2^15`, `r = 8`, `p = 1`, `dkLen = 32`; a later change
-  raises them and still opens an older file with the parameters that file wrote.
+  raises them and still opens an older file with the parameters that file wrote. The accepted read
+  bound is `N <= 2^16`, `r <= 8`, `p <= 2` (about 64 MiB) with a 128 MiB scrypt `maxmem`, so a
+  hostile header cannot force an unbounded allocation on a phone.
 - **Names stay inside the ciphertext.** The entry table `{kind, path, size, sha256}` is encrypted with
   the bytes, ordered by path then kind. Four kinds are `document`, `pack-file`, `state` and `identity`.
   Every hash is verified after decryption; one mismatch refuses the whole bundle.

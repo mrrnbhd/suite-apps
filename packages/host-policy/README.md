@@ -88,7 +88,9 @@ classifyBackupPath(relativePath): BackupEntryKind | null;
 A bundle carries its KDF parameters, so raising the scrypt cost later does not strand an older file.
 The header is the GCM additional authenticated data, so changing a parameter, the salt, the IV or the
 size fails authentication. The entry names are inside the ciphertext; only the format metadata is
-readable. A restored identity is the same key, so the same derived pack keys come back.
+readable. The accepted read bound is `N <= 2^16`, `r <= 8`, `p <= 2` (about 64 MiB) with a 128 MiB
+`maxmem`, so a hostile header cannot force a large allocation. A restored identity is the same key, so
+the same derived pack keys come back.
 
 ## Consumers
 

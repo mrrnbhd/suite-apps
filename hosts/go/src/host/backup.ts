@@ -60,6 +60,7 @@ export interface GoBackupStore {
   replaceDocuments(records: readonly GoBackupDocument[]): Promise<void>;
   readIdentity(): Promise<string | null>;
   writeIdentity(text: string): Promise<void>;
+  removeIdentity(): Promise<void>;
   /** Save the pre-restore bundle where the person can reach it. */
   savePreRestore(name: string, bytes: Uint8Array): Promise<string | null>;
 }
@@ -320,6 +321,50 @@ function entryText(entries: readonly { path: string; bytes: Uint8Array }[], path
   return entry === undefined ? "" : decoder().decode(entry.bytes);
 }
 
+async function applyEntries(
+  store: GoBackupStore,
+  entries: readonly {
+    readonly kind: BackupEntryKind;
+    readonly path: string;
+    readonly bytes: Uint8Array;
+  }[],
+  options: { readonly removeMissingIdentity: boolean },
+): Promise<void> {
+  const identity = entries.find((entry) => entry.kind === "identity");
+  if (identity !== undefined) await store.writeIdentity(decoder().decode(identity.bytes));
+  else if (options.removeMissingIdentity) await store.removeIdentity();
+
+  const localText = entryText(entries, LOCAL_STORAGE);
+  if (localText.length > 0) {
+    const parsed = JSON.parse(localText) as unknown;
+    if (typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)) {
+      await store.replaceKeys(
+        Object.entries(parsed).filter(
+          (entry): entry is [string, string] =>
+            typeof entry[1] === "string" && entry[0].startsWith("suite-go:"),
+        ),
+      );
+    }
+  }
+
+  const index = entries.find((entry) => entry.path === DOCUMENT_INDEX);
+  const rows = index === undefined ? [] : parseDocumentIndex(index.bytes);
+  const records: GoBackupDocument[] = [];
+  for (const row of rows) {
+    const entry = entries.find(
+      (candidate) => candidate.path === `documents/${row.moduleId}/${row.id}`,
+    );
+    if (entry === undefined) continue;
+    records.push({ ...row, bytes: entry.bytes });
+  }
+  await store.replaceDocuments(records);
+
+  const files = entries
+    .filter((entry) => entry.kind === "pack-file")
+    .map((entry) => ({ path: entry.path, bytes: entry.bytes }));
+  await store.replaceFiles(files);
+}
+
 /**
  * Restore one bundle into this device's stores.
  *
@@ -370,51 +415,38 @@ export async function restoreGoBackup(options: {
 
   const now = options.now ?? Date.now;
   let preRestoreBackup: string | null = null;
+  let previousEntries: readonly BackupInputEntry[] | null = null;
   if (existing) {
-    const previous = await collectEntries(options.store, undefined);
-    const previousBytes = await createBackup(previous, options.passphrase, { createdAt: now() });
+    previousEntries = await collectEntries(options.store, undefined);
+    const previousBytes = await createBackup(previousEntries, options.passphrase, {
+      createdAt: now(),
+    });
     const name = `suite-pre-restore-${now()}.${BACKUP_EXTENSION}`;
     preRestoreBackup = await options.store.savePreRestore(name, previousBytes);
   }
 
   try {
-    const identity = opened.entries.find((entry) => entry.kind === "identity");
-    if (identity !== undefined) await options.store.writeIdentity(decoder().decode(identity.bytes));
-
-    const localText = entryText(opened.entries, LOCAL_STORAGE);
-    if (localText.length > 0) {
-      const parsed = JSON.parse(localText) as unknown;
-      if (typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)) {
-        await options.store.replaceKeys(
-          Object.entries(parsed).filter(
-            (entry): entry is [string, string] =>
-              typeof entry[1] === "string" && entry[0].startsWith("suite-go:"),
-          ),
-        );
-      }
-    }
-
-    const index = opened.entries.find((entry) => entry.path === DOCUMENT_INDEX);
-    const rows = index === undefined ? [] : parseDocumentIndex(index.bytes);
-    const records: GoBackupDocument[] = [];
-    for (const row of rows) {
-      const entry = opened.entries.find(
-        (candidate) => candidate.path === `documents/${row.moduleId}/${row.id}`,
-      );
-      if (entry === undefined) continue;
-      records.push({ ...row, bytes: entry.bytes });
-    }
-    await options.store.replaceDocuments(records);
-
-    const files = opened.entries
-      .filter((entry) => entry.kind === "pack-file")
-      .map((entry) => ({ path: entry.path, bytes: entry.bytes }));
-    await options.store.replaceFiles(files);
+    await applyEntries(options.store, opened.entries, { removeMissingIdentity: false });
   } catch (error) {
-    if (error instanceof GoBackupRestoreError) throw error;
+    if (previousEntries === null) {
+      throw new GoBackupRestoreError(
+        "write-failed",
+        "The restore did not finish. This device had no previous data, so there was nothing to put back.",
+        { cause: error },
+      );
+    }
+    try {
+      await applyEntries(options.store, previousEntries, { removeMissingIdentity: true });
+    } catch (rollbackError) {
+      throw new GoBackupRestoreError(
+        "write-failed",
+        `The restore did not finish and the previous data could not be put back automatically. Restore ${preRestoreBackup ?? "the pre-restore backup in Documents"} from Settings → Backup → Choose a backup… with the same passphrase.`,
+        { cause: rollbackError },
+      );
+    }
     throw new GoBackupRestoreError(
       "write-failed",
-      "The restored data could not be written completely. The pre-restore backup is the copy to recover from.",
+      "The restore did not finish; the previous Suite data was put back. Nothing else is required.",
       { cause: error },
     );
   }

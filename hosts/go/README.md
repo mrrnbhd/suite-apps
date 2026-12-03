@@ -51,11 +51,11 @@ the code.
 
 Restore uses the system file picker, decrypts and verifies in memory, shows the contents and date, and
 requires an explicit replace confirmation. It saves a pre-restore bundle to the app's documents
-directory before writing. The phone has no atomic rename across `localStorage`, IndexedDB and
-Capacitor's filesystem, so that pre-restore bundle is the recovery copy if a later write fails. The
-device identity is a separate opt-in with the same warning as the desktop: the restored key replaces
-this device's key, and two live devices with one identity can conflict in sync. The shell reloads after
-a successful restore.
+directory before writing. If a later write fails, Suite Go puts the previous keys, documents, pack
+files and identity back; if even that rollback fails, restore the named pre-restore file from
+**Settings → Backup → Choose a backup…** with the same passphrase. The device identity is a separate
+opt-in with the same warning as the desktop: the restored key replaces this device's key, and two live
+devices with one identity can conflict in sync. The shell reloads after a successful restore.
 
 ## Run it
 

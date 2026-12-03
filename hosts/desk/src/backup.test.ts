@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { openBackup } from "@suite/host-policy/backup";
@@ -11,6 +11,7 @@ import {
   listBackupEntries,
   restoreBackup,
   stageEntries,
+  stagingTemplate,
   writeBackupFile,
 } from "./backup.js";
 import { derivePackKey, openDeviceKey } from "./packIdentityKey.js";
@@ -144,6 +145,31 @@ describe("desk backup adapter", () => {
     );
     expect(await readFile(join(target, "identity/device.json"), "utf8")).toContain("secretKey");
     expect(new Set(await listBackupEntries(target)).size).toBe(12);
+  });
+
+  it("stages on the data root's own filesystem, never in the system temp", async () => {
+    expect(stagingTemplate("/home/person/.config/Suite/desk")).toBe(
+      "/home/person/.config/Suite/.suite-restore-",
+    );
+
+    const source = await temporaryRoot();
+    await populate(source);
+    const bundle = await exportBackup({
+      dataRoot: source,
+      passphrase: PASSPHRASE,
+      installedPacks: PACKS,
+    });
+    const parent = await temporaryRoot();
+    const target = join(parent, "desk");
+    await restoreBackup({
+      dataRoot: target,
+      bytes: bundle,
+      passphrase: PASSPHRASE,
+      includeIdentity: true,
+      confirmReplace: true,
+    });
+    const leftovers = (await readdir(parent)).filter((name) => name.startsWith(".suite-restore-"));
+    expect(leftovers).toEqual([]);
   });
 
   it("refuses a bundle with an identity unless the opt-in is explicit", async () => {
