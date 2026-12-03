@@ -13,6 +13,9 @@ tokens and rules are shared; the host owns the window chrome.
   Desk and Go import it and keep only their own page geometry and surface treatment.
 - [`tokens.md`](../reference/tokens.md) is generated from `@suite/theme`; do not edit it by hand.
 - [Menu bar](menu-bar.md) explains the shared top bar and when a pack takes it over.
+- [Document protection: recovery UX](encryption-recovery.md) is the screen and copy brief for enabling,
+  unlocking and recovering an encrypted workspace. The implementation and review slices load
+  `impeccable` before UI work.
 - [Accessibility](accessibility/README.md) maps WCAG 2.2, the manual tests and the mobile delta.
 - [`ACCESSIBILITY.md`](../../ACCESSIBILITY.md) states the target and the current gaps.
 

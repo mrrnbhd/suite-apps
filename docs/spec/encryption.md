@@ -404,6 +404,11 @@ refresh MAY fetch and store sealed frames, but it MUST NOT decrypt, apply or wri
 the workspace is unlocked. A synced document is plaintext only in memory while it is open; on disk it
 is v2 on both devices.
 
+External sync transports are out of scope here ([#594](https://github.com/mrrnbhd/suite-apps/issues/594)).
+A Syncthing or Nextcloud folder, or an S3-compatible object store, would be another adapter over the
+same sealed frames — not a second sync protocol and not document-file sync — and it sees sealed frames
+and metadata only. This design does not choose or build one.
+
 ### 7.4 Pack files are later
 
 `files/` remains plaintext in the first slice. The enabling surface and the start pages say so. A pack
@@ -563,3 +568,20 @@ On Desk and on Go, by hand, with a build from the slice:
 
 Until those pass, the ledger stays `Absent`, the spec's promise is a target, and no start page may
 say the feature is available.
+
+## 10. The person's experience
+
+The screen flow and copy are owned by [the recovery UX brief](../design/encryption-recovery.md). It
+covers enabling, the recovery kit, unlock, migration and the error states in the person's words; the
+technical terms in this page never reach the person. The implementation and review slices load
+`impeccable` before UI work, and the brief is the agreed starting point, not code.
+
+The user-facing name is **Document protection**. The spec keeps the technical name **encrypted
+workspace**; a surface MUST NOT use "workspace", "cipher", "AES" or "scrypt" in front of the person,
+and "key" only in "recovery key". The five parts are an offer with the promise and its limits, one
+passphrase with a confirm, the one-time kit with a test, the migration with real progress and the
+no-plaintext answer, and the unlock/recovery path with a truthful unrecoverable state.
+
+A change to a factual claim in the copy — what is protected, what is not, what is lost — is a change
+to S13.5, S13.8 or S13.9 first, and the copy follows. The error sentences in §3.4 are the source for
+the error states; the brief gives the next action, not the code.

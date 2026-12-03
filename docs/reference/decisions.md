@@ -364,6 +364,12 @@ codec, the hosts and the device pass exist.
   process lives, measures idle across background time, and shows the lock screen before the first pack
   frame when the interval elapsed; process death always locks. The threat model does not promise
   anything about an unlocked session, so the rule is stated rather than left to Android's scheduler.
+- **The recovery experience is part of the design.**
+  [The recovery UX brief](../design/encryption-recovery.md) owns the screens and copy for enabling,
+  the kit, unlock, migration and errors, in the person's words: protect, lock, unlock, passphrase,
+  recovery kit. The technical terms stay in the spec. The implementation and review slices load
+  `impeccable` before UI work, and a change to what is protected or lost goes back to S13.5/S13.9
+  first.
 - **Migration leaves no plaintext document behind.** Enabling writes the kit, marks the migration,
   converts each document to an encrypted temporary file, verifies it, writes an encrypted
   pre-migration copy, converts the `.bak`, renames over the plaintext and resumes from the marker
@@ -378,7 +384,9 @@ codec, the hosts and the device pass exist.
 - **Sync is untouched.** Frames are already end-to-end encrypted; the relay, frame format and keys do
   not change. The at-rest key is local, so two devices may hold different keys for one logical
   document. While locked, a pack is not running and background refresh may store sealed frames but
-  must not apply them.
+  must not apply them. External transports — a Syncthing/Nextcloud folder, an S3-compatible store —
+  are [#594](https://github.com/mrrnbhd/suite-apps/issues/594) and out of scope; a transport sees
+  sealed frames and metadata only.
 - **The spec and the ledger move together.** S6.1 gains envelope v2 and S6.10 owns it; S13.5 becomes
   the promise and its limits; S13.8–S13.11 own the boundary, keys, unlock and migration; S14.5 gains
   the real kit and S14.7 owns the backup, export and sync interactions.
