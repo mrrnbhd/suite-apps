@@ -127,7 +127,7 @@ function Choice({
       aria-pressed={selected}
       onClick={onClick}
       className={cx(
-        "inline-flex h-[var(--control-height-sm)] items-center rounded-md border px-[var(--control-padding-x-sm)] text-[length:var(--text-label,12px)]",
+        "inline-flex min-h-[44px] items-center rounded-md border px-[var(--control-padding-x-sm)] text-[length:var(--text-label,12px)]",
         selected
           ? "border-[var(--accent)] bg-[var(--surface-strong)] text-[var(--ink)]"
           : "border-[var(--hairline)] bg-[var(--surface)] text-[var(--ink-muted)]",
@@ -430,8 +430,8 @@ export function FirstRun({
   const finished = rows.length > 0 && rows.every((row) => row.state === "installed");
 
   return (
-    <div className="mx-auto flex h-[720px] w-full max-w-[1240px] flex-col overflow-hidden rounded-xl border border-[var(--hairline)] bg-[var(--canvas)] text-[var(--ink)] shadow-[var(--shadow-xl)]">
-      <div className="flex items-center justify-between border-b border-[var(--hairline)] px-6 py-4">
+    <div className="mx-auto flex h-[720px] max-h-full w-full max-w-[1240px] flex-col overflow-hidden rounded-xl border border-[var(--hairline)] bg-[var(--canvas)] text-[var(--ink)] shadow-[var(--shadow-xl)]">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--hairline)] px-4 py-3 sm:px-6 sm:py-4">
         <div className="flex items-center gap-3">
           <span
             aria-hidden="true"
@@ -444,7 +444,7 @@ export function FirstRun({
         <StepRail step={step} />
       </div>
 
-      <main className="min-h-0 flex-1 overflow-auto px-8 py-8">
+      <main className="min-h-0 flex-1 overflow-auto px-4 py-6 sm:px-8 sm:py-8">
         {step === "apps" ? (
           <div className="mx-auto max-w-[760px]">
             <h1 className="text-[length:var(--text-display,34px)]">Welcome to Suite.</h1>
@@ -466,11 +466,16 @@ export function FirstRun({
               ))}
             </div>
             <div className="mt-6 flex flex-wrap items-center gap-2">
-              <Button variant="primary" onClick={() => setStep("appearance")}>
+              <Button
+                variant="primary"
+                className="min-h-[44px]"
+                onClick={() => setStep("appearance")}
+              >
                 Continue
               </Button>
               <Button
                 variant="ghost"
+                className="min-h-[44px]"
                 onClick={() => {
                   setFollowPacks(false);
                   setSelected(new Set());
@@ -503,12 +508,17 @@ export function FirstRun({
                 <InstallReview packs={chosen} />
               </div>
               <div className="flex flex-wrap gap-2 md:col-start-1 md:row-start-2">
-                <Button variant="primary" onClick={startInstall} disabled={busy}>
+                <Button
+                  variant="primary"
+                  className="min-h-[44px]"
+                  onClick={startInstall}
+                  disabled={busy}
+                >
                   {chosen.length === 0
                     ? "Continue to Home"
                     : `Install ${chosen.length === 1 ? "1 app" : `${chosen.length} apps`}`}
                 </Button>
-                <Button variant="ghost" onClick={() => setStep("apps")}>
+                <Button variant="ghost" className="min-h-[44px]" onClick={() => setStep("apps")}>
                   Back
                 </Button>
               </div>
@@ -531,6 +541,7 @@ export function FirstRun({
             <div className="mt-6 flex flex-wrap gap-2">
               <Button
                 variant="primary"
+                className="min-h-[44px]"
                 onClick={() => void finish()}
                 disabled={busy || rows.some((row) => row.state === "installing" || row.state === "queued")}
               >
@@ -539,6 +550,7 @@ export function FirstRun({
               {rows.some((row) => row.state === "failed") ? (
                 <Button
                   variant="secondary"
+                  className="min-h-[44px]"
                   onClick={() => void install(rows.filter((row) => row.state === "failed").map((row) => row.id))}
                 >
                   Retry failed

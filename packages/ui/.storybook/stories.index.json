@@ -44,6 +44,46 @@
       ]
     },
     {
+      "id": "chrome-firstrun--desktop",
+      "title": "Chrome/FirstRun",
+      "root": "Chrome",
+      "name": "Desktop",
+      "importPath": "src/chrome/FirstRun.stories.tsx",
+      "module": "packages/ui/src/chrome/FirstRun.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:host",
+        "status:ready"
+      ]
+    },
+    {
+      "id": "chrome-firstrun--phone",
+      "title": "Chrome/FirstRun",
+      "root": "Chrome",
+      "name": "Phone",
+      "importPath": "src/chrome/FirstRun.stories.tsx",
+      "module": "packages/ui/src/chrome/FirstRun.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:host",
+        "status:ready",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "chrome-firstrun--tablet",
+      "title": "Chrome/FirstRun",
+      "root": "Chrome",
+      "name": "Tablet",
+      "importPath": "src/chrome/FirstRun.stories.tsx",
+      "module": "packages/ui/src/chrome/FirstRun.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:host",
+        "status:ready"
+      ]
+    },
+    {
       "id": "chrome-hostmenubar--desktop",
       "title": "Chrome/HostMenuBar",
       "root": "Chrome",
