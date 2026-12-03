@@ -349,13 +349,17 @@ codec, the hosts and the device pass exist.
 - **Two ways to unwrap one key.** A random 32-byte workspace key is wrapped by a scrypt-derived
   passphrase key and, separately, by a random recovery key in a one-time kit. The passphrase is never
   stored; the unwrapped key lives in host-process memory (the Electron main process on Desk, the shell
-  on Go) while the workspace is unlocked. The kit is
-  written before the first document converts, because converting first would leave the only key in a
-  process that can crash. Losing both the passphrase and the kit loses the documents, and the UI says
+  on Go) while the workspace is unlocked. The kit, then the migration marker, is written before the
+  first document converts, because converting first would leave the only key in a process that can
+  crash. Losing both the passphrase and the kit loses the documents, and the UI says
   so before enabling. There is no account, escrow or server copy.
 - **Rewrap is not rekey.** Changing the passphrase or replacing a lost kit rewrites header wraps and
-  leaves payloads alone. Replacing the workspace key itself re-encrypts every payload and is a later
-  clause, together with per-document keys, key rotation on member removal and an OS keychain unlock.
+  leaves payloads alone. It also rewrites every host-owned copy with a readable v2 header — the
+  `.bak`, the pre-migration copy and a readable quarantine copy; a quarantine copy it cannot rewrap
+  is outside the guarantee and must be deleted before the change is called complete, and the person
+  may keep it only with the warning that the old secret still opens it. Replacing the workspace key
+  itself re-encrypts every payload and is a later clause, together with per-document keys, key
+  rotation on member removal and an OS keychain unlock.
   One workspace key means one leaked document plus the secret exposes the workspace; the spec says
   that plainly instead of implying per-file isolation.
 - **Unlock once, lock deliberately.** Unlock is once per session per workspace. Lock clears the key on
@@ -370,10 +374,11 @@ codec, the hosts and the device pass exist.
   recovery kit. The technical terms stay in the spec. The implementation and review slices load
   `impeccable` before UI work, and a change to what is protected or lost goes back to S13.5/S13.9
   first.
-- **Migration leaves no plaintext document behind.** Enabling writes the kit, marks the migration,
-  converts each document to an encrypted temporary file, verifies it, writes an encrypted
-  pre-migration copy, converts the `.bak`, renames over the plaintext and resumes from the marker
-  after a crash. A corrupt document stops the flow by name; nothing is replaced by a fresh document.
+- **Migration leaves no plaintext document behind.** Enabling writes the kit, records the migration
+  marker, then converts each document to an encrypted temporary file, verifies it, writes an
+  encrypted pre-migration copy, converts the `.bak`, renames over the plaintext and resumes from the
+  marker after a crash. The marker is written before the first document is touched. A corrupt
+  document stops the flow by name; nothing is replaced by a fresh document.
   Renaming is not erasure, so the copy does not claim secure erasure and recommends full-disk
   encryption for the transition. A plaintext copy the person made earlier cannot be recalled.
 - **Two passphrases, one plaintext export.** The `.suitebackup` bundle stays encrypted under its own

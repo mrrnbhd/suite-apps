@@ -164,6 +164,13 @@ opens. `maxmem` is 128 MiB, so a hostile header cannot force an unbounded alloca
 10. Require the plaintext length and checksum to match the header, then hand the plaintext to the
     pack handle. Nothing is written on any refusal.
 
+An **open is read-only**. A v2 open that refuses MUST NOT write, rewrite, rename or quarantine the
+file; the file and its mtime stay as they were, and the refusal carries the relative `exportPath` so
+the person can copy the bytes out. S6.2's quarantine is a write or repair action: the host stages and
+verifies a replacement first, or asks the person to move the old file aside. The v1 read path still
+quarantines a truncated or checksum-failing envelope; that behaviour is v1-only, and a v1 file in an
+encrypted workspace is refused before it opens.
+
 A v1 file in an encrypted workspace never reaches the v1 path: the store refuses it as
 `plaintext-in-encrypted-workspace` and offers the migration. A v2 file in an installation with no
 encrypted workspace is self-describing: the host offers to unlock it with its passphrase or kit, then
@@ -173,30 +180,40 @@ and import is a later clause.
 
 ### 3.4 Refusal classes
 
-Each class has one stable code and one sentence; a caller MUST NOT parse the sentence (S15.5). The
-sentence never carries a path, a key, a passphrase or an entry name.
+Each class has one stable code, one sentence and, where the refusal is about the document's bytes,
+one relative `exportPath`. A caller MUST NOT parse the sentence (S15.5). The sentence never carries an
+absolute path, a key, a passphrase or an entry name; the host shows the relative path and offers
+**Export a copy**.
 
 | Code | When | Sentence |
 | --- | --- | --- |
-| `locked` | A v2 document and no session key | "This document is in an encrypted workspace. Unlock the workspace to open it." |
+| `locked` | A v2 document and no session key | "This document is locked. Unlock your documents to open it." |
 | `wrong-passphrase` | The passphrase wrap does not authenticate | "The passphrase is wrong, or the document was changed after it was written. Nothing was changed." |
 | `wrong-recovery-key` | The recovery wrap does not authenticate | "The recovery key is wrong, or the document was changed after it was written. Nothing was changed." |
-| `wrong-workspace` | Another workspace's key: the session `keyId` or the unlocked pair does not match the header | "This document belongs to a different encrypted workspace and cannot be opened here." |
-| `corrupt` | Payload tag, length or checksum fails, or a key id disagrees after unwrap | "This document is damaged or was changed after it was written. Nothing was changed." |
-| `mismatch` | The header names another document or pack | "This file is not the document that was requested. Nothing was changed." |
-| `not-canonical` | The header is parseable but not in the one canonical form | "This document header is not in the form Suite writes. Nothing was changed." |
-| `invalid-kdf` | KDF algorithm or parameters outside the bounds | "This document records key-derivation parameters this build cannot use." |
-| `unsupported-cipher` | A cipher other than `AES-256-GCM` | "This document uses a cipher this build does not support. Open it with a newer Suite build." |
-| `newer-envelope` | Envelope version above 2 | "This document uses a newer envelope than this build understands. Open it with a newer Suite build." |
-| `newer-schema` | Schema above the caller's ceiling | The v1 sentence names both versions and the export path |
-| `pre-envelope` | No `SUITEDOC` magic | The v1 refusal; the file is left alone |
-| `plaintext-in-encrypted-workspace` | A v1 document under an encrypted workspace | "This document is not encrypted. Encrypt it before opening it in this workspace." |
-| `migration-incomplete` | The migration marker exists | "Encryption did not finish on this device. Resume it before opening documents." |
-| `too-large` | A cap in §3.2 | "This document is larger than this host will open. Nothing was changed." |
+| `wrong-workspace` | Another workspace's key: the session `keyId` or the unlocked pair does not match the header | "This document belongs to a different Suite setup and cannot be opened here." |
+| `corrupt` | Payload tag, length or checksum fails, or a key id disagrees after unwrap | "This document is damaged or was changed after it was written. Export a copy, or restore it from a backup. The file has not been changed." |
+| `mismatch` | The header names another document or pack | "This file is not the document Suite was asked to open. Nothing was changed." |
+| `not-canonical` | The header is parseable but not in the one canonical form | "This document's protection details are not in the form Suite writes. Update Suite, or export a copy. The file has not been changed." |
+| `invalid-kdf` | KDF algorithm or parameters outside the bounds | "This document uses protection settings this version of Suite cannot read. Update Suite, or export a copy. The file has not been changed." |
+| `unsupported-cipher` | A cipher other than `AES-256-GCM` | "This document uses a protection format this version of Suite does not support. Update Suite, or export a copy. The file has not been changed." |
+| `newer-envelope` | Envelope version above 2 | "This document uses a newer protection format than this version of Suite understands. Update Suite, or export a copy. The file has not been changed." |
+| `newer-schema` | Schema above the caller's ceiling | "This document uses a newer document format (version <N>); this version of Suite understands up to <M>. Update Suite, or export a copy. The file has not been changed." |
+| `pre-envelope` | No `SUITEDOC` magic | "This document was written by an older Suite and cannot be opened here. Export a copy. The file has not been changed." |
+| `plaintext-in-encrypted-workspace` | A v1 document under an encrypted workspace | "This document is not protected yet. Protect it before opening it here." |
+| `migration-incomplete` | The migration marker exists | "Protection did not finish on this device. Continue it before opening documents." |
+| `too-large` | A cap in §3.2 | "This document is larger than Suite will open. Export a copy. The file has not been changed." |
 
 `newer-envelope`, `newer-schema`, `pre-envelope` and `too-large` already exist in the v1 store; the
 rest are new names for the v2 path. A failure to write (a full disk, a refused rename) is the store's
 existing write error, not a document refusal. A missing or extra header field is `not-canonical`.
+
+The **format refusals** are `newer-envelope`, `newer-schema`, `unsupported-cipher`, `invalid-kdf`,
+`not-canonical` and `pre-envelope`; `corrupt` and `too-large` join them on the read path. Each leaves
+the file in place and carries the same relative `exportPath`, and the host offers **Export a copy**
+alongside the specific next action. This is S6.4's export path for the v2 path. The v1 sentences
+embed the relative path in the sentence; the v2 path keeps it in the field so the sentence stays
+stable and no absolute path ever reaches a pack. The v1 store may also move a corrupt file to a
+`.corrupt-` name; the v2 open path never does (S6.2).
 
 ## 4. Key hierarchy
 
@@ -251,7 +268,7 @@ keyId = base64(SHA-256(W)[0..16])
 | Lost | Result | Recovery |
 | --- | --- | --- |
 | The passphrase, kit intact | Documents are sealed | Unlock with the kit, choose a new passphrase, rewrap every header |
-| The kit, passphrase intact | Documents open | Make a new kit; the old kit stops working |
+| The kit, passphrase intact | Documents open | Make a new kit; the old kit stops working on every rewritten copy |
 | Both | Documents in that workspace are unrecoverable | None. There is no account, escrow or server copy |
 | Both, but a plaintext export or an earlier copy exists | That copy opens | Export is outside the workspace; it was never encrypted |
 | One document | That document is lost | Other documents are unaffected |
@@ -267,17 +284,27 @@ say this plainly rather than imply per-file isolation.
 
 Changing the passphrase, replacing the kit, or recovering with the kit **rewraps**: it writes a new
 salt and/or a new recovery key into every document header and leaves the payload ciphertext alone.
-Replacing the kit generates a new R and rewrites every recovery wrap; the old kit then fails. A kit
-unlock is a normal unlock, and the host SHOULD offer a new passphrase at that point; when the person
-sets one, every passphrase wrap is rewritten.
+Replacing the kit generates a new R and rewrites every recovery wrap; the old kit then fails on every
+rewrapped copy. A kit unlock is a normal unlock, and the host SHOULD offer a new passphrase at that
+point; when the person sets one, every passphrase wrap is rewritten.
 
 A rewrap across documents is resumable. The host records a marker (`state/encryption-rewrap.json`
 or its platform equivalent) with the phase and the document list and rewrites each header atomically;
-it confirms the change only when every header carries the new wrap. W and `keyId` do not change, and the payload descriptor excludes `kdf`, `salt` and the
-wraps, so the payload tag stays valid and only the key material is written. A crash leaves a mixed
-set that still unlocks from any document with either the old or the new secret; the next unlock
-resumes the remaining headers. The host MUST NOT say the old secret no longer works before the
+it confirms the change only when every header carries the new wrap. W and `keyId` do not change, and
+the payload descriptor excludes `kdf`, `salt` and the wraps, so the payload tag stays valid and only
+the key material is written. A crash leaves a mixed set that still unlocks from any document with either
+the old or the new secret; the next unlock resumes the remaining headers. The host MUST NOT say the old secret no longer works before the
 marker is gone.
+
+**Copies.** A document is not one file. The host keeps `<name>.bak`, the pre-migration
+`<name>.pre-encryption` and, after a failed write, a `.corrupt-` quarantine copy. A rewrap MUST
+rewrite every copy with a readable v2 header in the same pass and list them in the marker. A
+quarantine copy whose header cannot be parsed cannot be rewrapped. It is outside the guarantee and
+must be deleted before the host says the old passphrase or kit is invalid. The host names it, says
+that the old secret still opens that one copy, and offers the deletion; the person may keep it only
+if they accept that warning. The host MUST NOT confirm a passphrase change or kit replacement while a
+readable copy still uses the old secret and the person has not chosen to keep it. A rekey follows the
+same rule.
 
 Replacing W itself is a **rekey**: every payload must be decrypted and re-encrypted. It is a later
 clause, together with per-document keys, key rotation on member removal and a keychain-held unlock.
@@ -323,7 +350,8 @@ not reversible in this version.
    it is saved. Conversion MUST NOT start before the kit is durable, because a crash after the first
    document is converted would otherwise need a key that exists only in memory.
 3. **Marker.** Write `state/encryption-migration.json` with the workspace id, key id, phase and the
-   document list, then fsync it. It contains no key and no payload.
+   document list before the first document is touched, then fsync it. It contains no key and no
+   payload.
 4. **Per document.** Read the v1 envelope and verify its checksum. Write a v2 envelope to a temporary
    file, flush and fsync it, decrypt it once and compare the plaintext checksum. Write the
    pre-migration copy as a v2 envelope at `<name>.pre-encryption`; convert an existing plaintext
@@ -338,8 +366,9 @@ not reversible in this version.
 
 The migration is resumable: each document is either v1 or v2, never a half file, and the marker makes
 the next start resume before any document opens. An active migration counts as activity for the idle
-timer; an explicit lock pauses it, and the next unlock resumes it from the marker. A crash between the rename and the marker update
-re-runs the remaining documents; a converted document is skipped by its version. A v2 document that
+timer; an explicit lock pauses it, and the next unlock resumes it from the marker. A crash between
+the rename and the marker update re-runs the remaining documents; a converted document is skipped by
+its version. A v2 document that
 names another workspace stops the flow rather than being adopted. While the marker exists, every
 document open is refused with `migration-incomplete`, so a pack cannot write into a partly converted
 set.
@@ -404,8 +433,9 @@ refresh MAY fetch and store sealed frames, but it MUST NOT decrypt, apply or wri
 the workspace is unlocked. A synced document is plaintext only in memory while it is open; on disk it
 is v2 on both devices.
 
-External sync transports are out of scope here ([#594](https://github.com/mrrnbhd/suite-apps/issues/594)).
-A Syncthing or Nextcloud folder, or an S3-compatible object store, would be another adapter over the
+External sync transports are out of scope here
+([#594](https://github.com/mrrnbhd/suite-apps/issues/594)). A Syncthing or Nextcloud folder, or an
+S3-compatible object store, would be another adapter over the
 same sealed frames — not a second sync protocol and not document-file sync — and it sees sealed frames
 and metadata only. This design does not choose or build one.
 
@@ -555,8 +585,10 @@ On Desk and on Go, by hand, with a build from the slice:
 - Copy one encrypted document to a second profile or device with no encrypted workspace; it opens
   with the passphrase alone, and with the kit alone; an installation that already has another
   workspace refuses it as `wrong-workspace`.
-- Recover with the kit, set a new passphrase, and prove the old passphrase now fails and the payload
-  bytes are unchanged.
+- Recover with the kit, set a new passphrase, and prove the old passphrase now fails on the live
+  document, its `.bak` and its `.pre-encryption` copy, and the payload bytes are unchanged. A
+  quarantine copy that cannot be rewrapped is named and either deleted by the person or left with the
+  warning that the old secret still opens it.
 - Restore a backup on a fresh install: the bundle passphrase is asked first, the workspace passphrase
   second, and skipping either refuses without writing.
 - Lock by idle, by the explicit action and by the Go background rule. The pack shows the locked state,

@@ -222,8 +222,13 @@ payload; envelope version 2 carries an encrypted payload under S6.10. The host r
 header only. It MUST NOT interpret the payload.
 
 **S6.2** The host owns the atomic write, lock, backup, crash recovery and quarantine. It writes a
-temporary file, flushes, renames and keeps a previous copy. A corrupt envelope is quarantined, never
-silently replaced by a fresh document.
+temporary file, flushes, renames and keeps a previous copy. A corrupt envelope is never silently
+replaced by a fresh document. On a write or repair, a file that cannot be verified is quarantined only
+after a verified replacement exists or the person chooses to move it aside; the quarantine is shown,
+and the host never deletes it while it is the only copy. A failed **open** of an encrypted (v2)
+document is read-only: it writes, renames and quarantines no document file, and leaves the file and
+its mtime unchanged. The v1 read path keeps
+its existing quarantine behaviour until v1 is retired.
 
 **S6.3** The pack owns its schema, migrations and projections. It declares them in the manifest:
 `documents: [{id, format, version, name?, mode, migrations?, projection?}]`. `name` is the display
@@ -508,8 +513,12 @@ with scrypt and, separately, by a random recovery key in a one-time **recovery k
 NOT store the passphrase, the unwrapped key on disk, or an escrow copy. Losing both the passphrase
 and the kit makes the documents in that workspace unrecoverable, and the UI MUST say so before
 enabling; a plaintext export or a copy made earlier is outside that promise. Changing the passphrase
-or replacing the kit re-wraps the workspace key and MUST NOT re-encrypt payloads. Replacing the
-workspace key itself is a rekey and a later clause.
+or replacing the kit re-wraps the workspace key and MUST NOT re-encrypt payloads. A rewrap MUST cover
+every host-owned copy with a readable v2 header — `.bak`, the pre-migration copy and any readable
+quarantine copy — or name a copy it cannot rewrap, say that the copy is outside the guarantee and
+must be deleted before the old secret is called invalid, and offer to delete it; the person may keep
+it only with the warning that the old secret still opens it. Replacing the workspace key itself is a
+rekey and a later clause.
 
 **S13.10** The workspace unlocks once per session. The host keeps the workspace key in host-process
 memory only: the Electron main process on Desk, the shell context on Go. It MUST NOT reach a pack
@@ -520,10 +529,10 @@ death always locks, and the lock screen MUST appear before a pack draws. A locke
 with a sentence and writes nothing.
 
 **S13.11** Enabling encryption is an explicit migration. The host writes the recovery kit first, then
-converts each document to v2 with an encrypted pre-migration copy, verifies the ciphertext, removes
-the plaintext original and records a resumable marker. A crash resumes the migration; it never opens
-a partly converted workspace as if it were complete. A corrupt document or an unknown plaintext copy
-is named and refused, never replaced by a fresh document. The host MUST NOT claim secure erasure:
+records a resumable marker, then converts each document to v2 with an encrypted pre-migration copy,
+verifies the ciphertext and removes the plaintext original. A crash resumes the migration; it never
+opens a partly converted workspace as if it were complete. A corrupt document or an unknown
+plaintext copy is named and refused, never replaced by a fresh document. The host MUST NOT claim secure erasure:
 unlinking a file is not overwriting it. Turning encryption off is not offered in this version.
 
 ## 14. Longevity, compatibility and recovery
