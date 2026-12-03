@@ -782,7 +782,7 @@ async function shotManifest(presets) {
         for (const extension of SHOT_EXTENSIONS) {
           const file = join(landingShotsSource, preset.id, mode, `${id}.${extension}`);
           if (!existsSync(file)) continue;
-          manifest[`${preset.id}/${mode}/${id}`] = extension;
+          manifest[`${preset.id}/${mode}/${id}`] = `assets/shots/${preset.id}/${mode}/${id}.${extension}`;
           break;
         }
       }

@@ -1,4 +1,4 @@
-/* The Long Table — the suite.run landing page.
+/* The Desk — the suite.run landing page.
  *
  * Only index.html links this stylesheet; the docs renderer keeps style.css.
  * Colour roles, radius, elevation, duration and the ease curve arrive at boot
@@ -561,11 +561,9 @@ html[data-mode-choice="dark"] .mode-icon-dark {
 
 @keyframes settle {
   from {
-    opacity: 0;
     transform: translateY(16px);
   }
   to {
-    opacity: 1;
     transform: translateY(0);
   }
 }
@@ -1273,9 +1271,9 @@ html[data-mode-choice="dark"] .mode-icon-dark {
   gap: 0.4em;
   min-width: 0;
   padding: 0.7em 0.75em;
-  border: 1px solid color-mix(in srgb, var(--note) 38%, var(--hairline));
+  border: 1px solid color-mix(in srgb, var(--note) 42%, var(--hairline));
   border-radius: var(--radius-sm);
-  background: color-mix(in srgb, var(--note) 20%, var(--surface-strong));
+  background: color-mix(in srgb, var(--note) 12%, var(--surface));
   color: var(--ink);
   font-size: 0.9em;
   line-height: 1.24;
@@ -1283,7 +1281,7 @@ html[data-mode-choice="dark"] .mode-icon-dark {
 }
 
 .mini-note span {
-  color: var(--ink-muted);
+  color: var(--ink);
   font-size: 0.78em;
 }
 
@@ -1380,9 +1378,9 @@ html[data-mode-choice="dark"] .mode-icon-dark {
 
 .mini-event {
   padding: 0.32em 0.38em;
-  border: 1px solid color-mix(in srgb, var(--event) 36%, var(--hairline));
+  border: 1px solid color-mix(in srgb, var(--event) 42%, var(--hairline));
   border-radius: var(--radius-sm);
-  background: color-mix(in srgb, var(--event) 18%, var(--surface));
+  background: color-mix(in srgb, var(--event) 12%, var(--surface));
   font-size: 0.78em;
   line-height: 1.2;
   overflow: hidden;
@@ -1497,7 +1495,7 @@ html[data-mode-choice="dark"] .mode-icon-dark {
   display: block;
   padding: 0.28em 0;
   border-top: 1px solid var(--hairline);
-  color: var(--ink-muted);
+  color: var(--ink-faint);
 }
 
 .mini-help-page {
@@ -1738,7 +1736,7 @@ html[data-mode-choice="dark"] .mode-icon-dark {
   border: 1px solid var(--hairline);
   border-radius: var(--radius-lg);
   background: var(--surface-strong);
-  color: var(--ink-muted);
+  color: var(--ink-faint);
   font-size: 0.7em;
   overflow: hidden;
 }
@@ -1780,7 +1778,9 @@ html[data-mode-choice="dark"] .mode-icon-dark {
   }
 
   .preset-option {
-    padding: 0.3rem 0.32rem;
+    min-width: var(--control-height);
+    justify-content: center;
+    padding: 0.3rem 0.28rem;
   }
 }
 

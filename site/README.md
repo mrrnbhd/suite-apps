@@ -19,7 +19,7 @@ on the README, landing page and docs index, where the release list is available.
 
 | Path | What it is |
 | --- | --- |
-| `site/src/index.html` | The one landing page, Direction A — The Long Table. |
+| `site/src/index.html` | The one landing page, Direction A — The Desk. |
 | `site/src/landing.css` | The landing page stylesheet; the docs renderer does not load it. |
 | `site/src/landing.js` | The Lamp runtime, the capture swap and the authored mini views. |
 | `site/src/fonts/` | Self-hosted Bitter (upright and italic) plus its OFL licence. |
@@ -33,7 +33,7 @@ on the README, landing page and docs index, where the release list is available.
 
 ## Landing page
 
-The landing page is the Long Table: a sticky header with the Lamp, a Suite Desk workspace in the
+The landing page is The Desk: a sticky header with the Lamp, a Suite Desk workspace in the
 hero, the local-first proof second, four mini-app rows, the Desk and Go pair, the stable install
 table, and the documentation links. `index.html` links only `landing.css` and `landing.js`; the docs
 pages keep `style.css` and their current chrome.
