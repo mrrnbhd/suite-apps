@@ -1,7 +1,8 @@
+import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { mkdir, readFile, stat } from "node:fs/promises";
-import { basename, join } from "node:path";
+import { basename, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import {
   type CommandOutcome,
@@ -24,12 +25,25 @@ import {
   Menu,
   type MenuItemConstructorOptions,
   Notification,
+  nativeImage,
   nativeTheme,
   net,
   protocol,
+  Tray,
   type WebContents,
   webContents,
 } from "electron";
+import {
+  checkForSlopUpdate,
+  loadUpdatePreferences,
+  prepareSlopUpdate,
+  saveUpdatePreferences,
+  silentInstallerArgs,
+  type UpdatePreferences,
+  updateFeedUrlFor,
+  updateMessage,
+  updatesEligible,
+} from "./appUpdater.js";
 import {
   BackupError,
   BackupRestoreError,
@@ -80,6 +94,7 @@ import { LAUNCHER_CONTEXT, suiteLinkFromArgv } from "./deepLink.js";
 import { DocumentMigrations, findDocument } from "./documentMigrations.js";
 import { DocumentStore, declaredDocumentSchemaVersion } from "./documents.js";
 import { type ExternalDialog, ExternalFilesService } from "./external.js";
+import { type AssociatedFile, associatedFileFromArgv } from "./fileOpen.js";
 import { type FilesScope, filesScope, PackFilesService } from "./files.js";
 import {
   installConsentInput,
@@ -208,22 +223,50 @@ import {
   saveThemeChoice,
   themeOptions,
 } from "./theme.js";
+import { type TrayItemId, trayMenuTemplate, trayTooltip } from "./tray.js";
+import type { InstalledBuild, SlopUpdateCandidate } from "./updateFeed.js";
 import { ShellWindow } from "./window.js";
 
 /**
- * The channel marker is written into the packaged app's own package metadata by
- * `scripts/package-windows.mjs` (`-c.extraMetadata.suiteChannel`). A checkout,
- * and every non-Windows build, has no marker and reads as stable.
+ * The build metadata written into the packaged app's own package.json.
+ *
+ * `scripts/package-windows.mjs` writes `suiteChannel` at build time and, on the
+ * slop channel, the short `suiteRevision` and `suiteBuiltAt`. A checkout, and
+ * every non-Windows build, has no marker and reads as stable with no revision.
+ * The marker is not a trust boundary: it selects the local profile and tells the
+ * updater what it is replacing.
  */
-function packagedSuiteChannel(): string | undefined {
-  if (process.platform !== "win32") return undefined;
+interface PackagedMetadata {
+  readonly channel: string | undefined;
+  readonly revision: string | undefined;
+  readonly builtAt: string | undefined;
+}
+
+function packagedMetadata(): PackagedMetadata {
+  if (process.platform !== "win32") {
+    return { channel: undefined, revision: undefined, builtAt: undefined };
+  }
   try {
     const metadata: unknown = JSON.parse(
       readFileSync(join(app.getAppPath(), "package.json"), "utf8"),
     );
-    return suiteChannelFromMetadata(metadata);
+    const record =
+      typeof metadata === "object" && metadata !== null
+        ? (metadata as Record<string, unknown>)
+        : {};
+    return {
+      channel: suiteChannelFromMetadata(metadata),
+      revision:
+        typeof record.suiteRevision === "string" && record.suiteRevision.length > 0
+          ? record.suiteRevision
+          : undefined,
+      builtAt:
+        typeof record.suiteBuiltAt === "string" && Number.isFinite(Date.parse(record.suiteBuiltAt))
+          ? record.suiteBuiltAt
+          : undefined,
+    };
   } catch {
-    return undefined;
+    return { channel: undefined, revision: undefined, builtAt: undefined };
   }
 }
 
@@ -243,7 +286,8 @@ function packagedSuiteChannel(): string | undefined {
  * and the name stays "Suite Desk". The About panel uses the same name. The Desk
  * rename is a fresh start: the old `Suite`/`shell` root is not read or migrated.
  */
-const suiteChannel = packagedSuiteChannel();
+const suiteMetadata = packagedMetadata();
+const suiteChannel = suiteMetadata.channel;
 const productName = runtimeProductName(process.platform, suiteChannel);
 app.setName(productName);
 app.setAboutPanelOptions({ applicationName: productName });
@@ -267,6 +311,16 @@ protocol.registerSchemesAsPrivileged([
 let window: ShellWindow | null = null;
 let spaceStore: SpaceStore | null = null;
 let screenStore: ScreenSet | null = null;
+/** The Windows tray, created once the host can answer; null on every other platform. */
+let tray: Tray | null = null;
+/** The slop update preference. Loaded before the first check, written by the menu. */
+let updatePreferences: UpdatePreferences = { version: 1, autoUpdate: true };
+/** A check already running, so the menu and the launch timer cannot overlap. */
+let updateCheckRunning = false;
+/** The launch timer and the six-hour timer, cleared on quit. */
+const updateTimers = new Set<NodeJS.Timeout>();
+/** A file association that arrived before the window existed. */
+let pendingFile: AssociatedFile | null = null;
 /**
  * The Command Surface (#225). Discovery reads the loaded packs; the broker owns
  * consent and the scoped channel. Recency and display-row cache are in-memory
@@ -335,10 +389,17 @@ if (!gotLock) {
 } else {
   registerSuiteProtocol();
 
-  // A second launch is how Linux and Windows deliver a `suite://` link. The lock
-  // keeps one host; this event focuses it and routes the argument it arrived with.
+  // A second launch is how Linux and Windows deliver a `suite://` link or an
+  // associated `.suitepack`/`.screen`. The lock keeps one host; this event
+  // focuses it and routes the argument it arrived with. A file association is a
+  // way to choose a file, not to skip the verification and confirmation path.
   app.on("second-instance", (_event, argv) => {
     window?.focus();
+    const file = associatedFileFromArgv(argv);
+    if (file !== null) {
+      void handleAssociatedFile(file);
+      return;
+    }
     const link = suiteLinkFromArgv(argv);
     if (link !== null) handleDeepLink(link);
   });
@@ -348,6 +409,14 @@ if (!gotLock) {
   app.on("open-url", (event, url) => {
     event.preventDefault();
     handleDeepLink(url);
+  });
+
+  // macOS delivers an associated file as an event too. The same argument rule
+  // recognizes the extension, so both paths share one validator.
+  app.on("open-file", (event, path) => {
+    event.preventDefault();
+    const file = associatedFileFromArgv([path]);
+    if (file !== null) void handleAssociatedFile(file);
   });
 
   app
@@ -362,13 +431,24 @@ if (!gotLock) {
       app.exit(1);
     });
 
-  app.on("window-all-closed", () => app.quit());
+  // Windows keeps the tray as the way back when the last window closes. Every
+  // other platform has no tray, so closing the window is still quitting.
+  app.on("window-all-closed", () => {
+    if (process.platform === "win32" && tray !== null) {
+      refreshTrayMenu();
+      return;
+    }
+    app.quit();
+  });
   app.on("activate", () => {
     if (window === null) {
       openWindow();
       const link = pendingDeepLink;
       pendingDeepLink = null;
       if (link !== null) handleDeepLink(link);
+      const file = pendingFile;
+      pendingFile = null;
+      if (file !== null) void handleAssociatedFile(file);
     } else {
       window.focus();
     }
@@ -380,8 +460,12 @@ if (!gotLock) {
     if (shuttingDown) return;
     shuttingDown = true;
     event.preventDefault();
+    for (const timer of updateTimers) clearInterval(timer);
+    updateTimers.clear();
     reminderScheduler?.stop();
     relayBroker?.closeAll();
+    tray?.destroy();
+    tray = null;
     void (async () => {
       await relaySupervisor?.stop().catch((error: unknown) => {
         console.warn("[desk] the relay worker could not be stopped", error);
@@ -422,6 +506,12 @@ async function bootstrap(): Promise<void> {
     throw error;
   }
   await mkdir(dataRoot, { recursive: true });
+  // The slop update preference is read before the menu is built, so the
+  // checkbox starts on the answer the file holds. A malformed file keeps the
+  // default but logs why; the menu then shows the answer in use.
+  const loadedUpdates = await loadUpdatePreferences(dataRoot);
+  updatePreferences = loadedUpdates.preferences;
+  if (loadedUpdates.problem !== null) console.warn(`[desk] ${loadedUpdates.problem}`);
   // The theme is profile state, like the device key: one answer for every pack this host
   // opens, including a pack installed after the choice was made.
   themeChoice = await loadThemeChoice(dataRoot);
@@ -536,11 +626,16 @@ async function bootstrap(): Promise<void> {
     window?.setTheme(themeView());
   });
   openWindow();
+  installTray();
   startReminderScheduler();
+  startUpdateWatch();
 
   const startupLink = pendingDeepLink ?? suiteLinkFromArgv(process.argv);
   pendingDeepLink = null;
   if (startupLink !== null) handleDeepLink(startupLink);
+  const startupFile = pendingFile ?? associatedFileFromArgv(process.argv);
+  pendingFile = null;
+  if (startupFile !== null) void handleAssociatedFile(startupFile);
 }
 
 function dataRootFor(): string {
@@ -639,6 +734,289 @@ function handleDeepLink(url: string): void {
     console.warn("[desk] could not open a Suite link", error);
     window?.setNotice("That Suite link could not be opened.");
   });
+}
+
+/**
+ * Route one associated file through the same verified path as the picker.
+ *
+ * A pack is still read, signature-checked and confirmed before anything is
+ * written; a Screen is validated before the store is touched. The OS chose the
+ * file, not the pack, so this is a host action like **Add from a file…**.
+ */
+async function handleAssociatedFile(file: AssociatedFile): Promise<void> {
+  const absolute = resolve(file.path);
+  let info: Awaited<ReturnType<typeof stat>>;
+  try {
+    info = await stat(absolute);
+  } catch {
+    window?.setNotice("That file could not be read.");
+    return;
+  }
+  if (!info.isFile()) {
+    window?.setNotice("That is not a file.");
+    return;
+  }
+  if (window === null) {
+    // Before bootstrap finishes there is no store to open a pack into; hold the
+    // request and let the drain after `openWindow` route it.
+    if (spaceStore === null || screenStore === null) {
+      pendingFile = { kind: file.kind, path: absolute };
+      return;
+    }
+    pendingFile = { kind: file.kind, path: absolute };
+    openWindow();
+    pendingFile = null;
+  }
+  if (file.kind === "pack") {
+    await installPackFromPath(absolute);
+    return;
+  }
+  await importScreenPath(absolute);
+}
+
+/** Whether this build is the one place an app update is offered. */
+function updateEligible(): boolean {
+  return updatesEligible({
+    platform: process.platform,
+    isPackaged: app.isPackaged,
+    channel: suiteChannel,
+  });
+}
+
+/** What the running build knows: the package version and the metadata packaging wrote. */
+function installedBuild(): InstalledBuild {
+  return {
+    version: app.getVersion(),
+    ...(suiteMetadata.revision === undefined ? {} : { revision: suiteMetadata.revision }),
+    ...(suiteMetadata.builtAt === undefined ? {} : { builtAt: suiteMetadata.builtAt }),
+  };
+}
+
+/**
+ * Check the slop channel after launch and every six hours.
+ *
+ * A checkout and every other channel never start this timer. The preference is
+ * the person's answer; turning it off cancels the next run, turning it on starts
+ * a fresh one. Nothing is downloaded until a release is newer.
+ */
+function startUpdateWatch(): void {
+  for (const timer of updateTimers) clearInterval(timer);
+  updateTimers.clear();
+  if (!updateEligible() || !updatePreferences.autoUpdate) return;
+  const first = setTimeout(() => {
+    updateTimers.delete(first);
+    void checkForUpdatesNow(false);
+  }, 45_000);
+  updateTimers.add(first);
+  const every = setInterval(() => void checkForUpdatesNow(false), 6 * 60 * 60 * 1000);
+  updateTimers.add(every);
+}
+
+/**
+ * One update check, shared by the launch timer, the menu and the tray.
+ *
+ * A person who asked sees every outcome; a background check logs a network
+ * failure instead of interrupting the work. The installer is downloaded and
+ * checksum-verified before the confirmation appears, so **Later** costs nothing
+ * but keeps a verified file in `<dataRoot>/updates`.
+ */
+async function checkForUpdatesNow(manual: boolean): Promise<void> {
+  if (!updateEligible()) {
+    if (manual) {
+      window?.setNotice("App updates are only available in the installed Windows Slop build.");
+    }
+    return;
+  }
+  const feedUrl = updateFeedUrlFor();
+  if (feedUrl === null) {
+    if (manual) window?.setNotice("The app update check is switched off.");
+    return;
+  }
+  if (updateCheckRunning) return;
+  updateCheckRunning = true;
+  try {
+    const check = await checkForSlopUpdate({ current: installedBuild(), feedUrl });
+    if (!check.ok) {
+      console.warn(`[desk] the update check failed: ${check.message}`);
+      if (manual) window?.setNotice(check.message);
+      return;
+    }
+    if (!check.decision.available) {
+      if (manual) window?.setNotice("Suite Desk Slop is up to date.");
+      return;
+    }
+    const prepared = await prepareSlopUpdate({
+      candidate: check.decision.candidate,
+      dataRoot: dataRootFor(),
+    });
+    if (!prepared.ok) {
+      console.warn(`[desk] the update could not be prepared: ${prepared.message}`);
+      if (manual) window?.setNotice(prepared.message);
+      return;
+    }
+    await confirmAndInstallUpdate(prepared.candidate, prepared.path);
+  } finally {
+    updateCheckRunning = false;
+  }
+}
+
+/**
+ * Ask before replacing the running app.
+ *
+ * The download is already verified; this is the restart decision, not a second
+ * trust decision. The installer runs silently and asks electron-builder's NSIS
+ * to relaunch the app (`--force-run`, `--updated`).
+ */
+async function confirmAndInstallUpdate(
+  candidate: SlopUpdateCandidate,
+  installerPath: string,
+): Promise<void> {
+  const options = {
+    type: "info" as const,
+    title: "Update Suite Desk Slop?",
+    message: updateMessage(candidate),
+    detail:
+      "The installer was downloaded from the slop release and its SHA-256 matched the published checksum. Suite Desk will close, install the update and reopen.",
+    buttons: ["Later", "Update and restart"],
+    defaultId: 0,
+    cancelId: 0,
+    noLink: true,
+  };
+  const answer =
+    window === null
+      ? await dialog.showMessageBox(options)
+      : await dialog.showMessageBox(window.window, options);
+  if (answer.response !== 1) {
+    window?.setNotice("The update was downloaded; it will be offered again next check.");
+    return;
+  }
+
+  // Let the app close its stores and exit before the installer starts, so the
+  // unsigned NSIS run never races a live `suite.exe` for the install directory.
+  // `will-quit` is the last point at which a detached child can be started.
+  app.once("will-quit", () => launchSilentInstaller(installerPath));
+  app.quit();
+}
+
+/** Start the verified installer detached; the parent is already on its way out. */
+function launchSilentInstaller(installerPath: string): void {
+  const child = spawn(installerPath, [...silentInstallerArgs()], {
+    detached: true,
+    stdio: "ignore",
+    windowsHide: true,
+  });
+  child.once("error", (error: unknown) => {
+    console.warn("[desk] the slop installer could not be started", error);
+  });
+  child.unref();
+}
+
+/** Turn the automatic check on or off and persist the answer. */
+async function toggleAutoUpdate(): Promise<void> {
+  const next: UpdatePreferences = {
+    version: updatePreferences.version,
+    autoUpdate: !updatePreferences.autoUpdate,
+  };
+  updatePreferences = next;
+  installApplicationMenu();
+  refreshTrayMenu();
+  startUpdateWatch();
+  try {
+    await saveUpdatePreferences(dataRootFor(), next);
+  } catch (error) {
+    console.warn("[desk] the update preference could not be saved", error);
+    window?.setNotice("The update preference could not be saved.");
+    return;
+  }
+  window?.setNotice(
+    next.autoUpdate ? "Suite Desk Slop will update automatically." : "Automatic updates are off.",
+  );
+  if (next.autoUpdate) void checkForUpdatesNow(false);
+}
+
+/** The icon a packaged build ships beside the asar; a checkout reads build/icon.png. */
+function packagedIconPath(): string | null {
+  const path = app.isPackaged
+    ? join(process.resourcesPath, "icon.png")
+    : join(app.getAppPath(), "build", "icon.png");
+  return existsSync(path) ? path : null;
+}
+
+/**
+ * Create the Windows tray once.
+ *
+ * The tray is a way back to the one host window, not a second chrome: no pack
+ * or document is named in it. Every other platform keeps the window as the only
+ * surface, matching the Linux Flatpak.
+ */
+function installTray(): void {
+  if (process.platform !== "win32" || tray !== null) return;
+  const path = packagedIconPath();
+  const image = path === null ? null : nativeImage.createFromPath(path);
+  if (image === null || image.isEmpty()) {
+    console.warn("[desk] the tray icon is missing; the window stays the only surface");
+    return;
+  }
+  tray = new Tray(image);
+  tray.setToolTip(trayTooltip(productName));
+  tray.on("double-click", () => showWindowFromTray());
+  refreshTrayMenu();
+}
+
+function showWindowFromTray(): void {
+  if (window === null) {
+    try {
+      openWindow();
+    } catch (error) {
+      console.warn("[desk] the window could not be reopened", error);
+    }
+  }
+  window?.focus();
+  refreshTrayMenu();
+}
+
+function refreshTrayMenu(): void {
+  if (tray === null) return;
+  const model = trayMenuTemplate({
+    updateEligible: updateEligible(),
+    autoUpdate: updatePreferences.autoUpdate,
+    hasWindow: window !== null,
+  });
+  const template: MenuItemConstructorOptions[] = model.map((item) => {
+    if (item.id === null || item.type === "separator") return { type: "separator" };
+    return {
+      ...(item.label === undefined ? {} : { label: item.label }),
+      type: item.type ?? "normal",
+      ...(item.type === "checkbox" ? { checked: item.checked === true } : {}),
+      click: () => trayAction(item.id as TrayItemId),
+    };
+  });
+  tray.setContextMenu(Menu.buildFromTemplate(template));
+}
+
+function trayAction(id: TrayItemId): void {
+  switch (id) {
+    case "tray.show":
+      showWindowFromTray();
+      return;
+    case "tray.new-tab":
+      showWindowFromTray();
+      void window?.newTab();
+      return;
+    case "tray.settings":
+      showWindowFromTray();
+      window?.openSettings("appearance");
+      return;
+    case "tray.check-updates":
+      void checkForUpdatesNow(true);
+      return;
+    case "tray.auto-update":
+      void toggleAutoUpdate();
+      return;
+    case "tray.quit":
+      app.quit();
+      return;
+  }
 }
 
 function packTrustOptions(): PackTrustOptions {
@@ -1029,6 +1407,27 @@ function installApplicationMenu(): void {
       ],
     },
     { role: "windowMenu" },
+    {
+      role: "help",
+      submenu: [
+        ...(updateEligible()
+          ? ([
+              {
+                label: "Check for Updates…",
+                click: () => void checkForUpdatesNow(true),
+              },
+              {
+                label: "Update Automatically",
+                type: "checkbox",
+                checked: updatePreferences.autoUpdate,
+                click: () => void toggleAutoUpdate(),
+              },
+              { type: "separator" },
+            ] as const)
+          : []),
+        { role: "about" },
+      ],
+    },
   ];
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
 }
@@ -1099,6 +1498,7 @@ function openWindow(): void {
     },
     onClosed: () => {
       if (window === created) window = null;
+      refreshTrayMenu();
     },
   });
   window = created;
@@ -1158,6 +1558,20 @@ function hostCommands(): readonly HostCommand[] {
         return { ok: true, message: "The install dialog closed." };
       },
     },
+    ...(updateEligible()
+      ? [
+          {
+            id: "desk.check-updates",
+            title: "Check for updates",
+            subtitle: "Suite Desk Slop",
+            keywords: ["update", "upgrade", "slop", "restart"],
+            run: async () => {
+              await checkForUpdatesNow(true);
+              return { ok: true, message: "The update check finished." };
+            },
+          },
+        ]
+      : []),
   ];
 }
 
@@ -2133,6 +2547,18 @@ async function importScreenFromFile(): Promise<void> {
   if (selection.canceled) return;
   const file = selection.filePaths[0];
   if (file === undefined) return;
+  await importScreenPath(file);
+}
+
+/**
+ * Import one Screen file the picker or the OS chose.
+ *
+ * The path is not a trust signal: the envelope, version and shape are checked
+ * before the store is touched, exactly as for the picker.
+ */
+async function importScreenPath(file: string): Promise<void> {
+  if (window === null || screenStore === null) return;
+  const current = window;
 
   let bytes: Uint8Array;
   try {
@@ -2185,6 +2611,19 @@ async function installPackFromFile(): Promise<void> {
   if (selection.canceled) return;
   const file = selection.filePaths[0];
   if (file === undefined) return;
+  await installPackFromPath(file);
+}
+
+/**
+ * Install one archive the picker or a file association chose.
+ *
+ * The path never skips a check. The archive is read and verified before a
+ * version directory exists, an unknown publisher is shown with its fingerprint,
+ * and the person still confirms the install. A file association is a shortcut
+ * to the picker, not to the installer.
+ */
+async function installPackFromPath(file: string): Promise<void> {
+  if (window === null) return;
 
   let bytes: Uint8Array;
   try {
@@ -2802,9 +3241,11 @@ function reminderPlatform(): ReminderPlatform {
   return {
     isSupported: () => Notification.isSupported(),
     create: (row) => {
+      const icon = packagedIconPath();
       const notification = new Notification({
         title: row.title,
         ...(row.body.length > 0 ? { body: row.body } : {}),
+        ...(icon === null ? {} : { icon }),
         urgency: "normal",
       });
       return {

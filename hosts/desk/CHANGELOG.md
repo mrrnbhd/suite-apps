@@ -5,6 +5,20 @@ shipped host.
 
 ## [Unreleased]
 
+### Added
+
+- **Windows behaves like the host it is.** The packaged build registers `suite://`, `.suitepack` and
+  `.screen` file associations, keeps a tray icon whose menu returns to the window, and uses the same
+  verified install/import path for a file the OS opens. Install, update, reinstall and uninstall
+  retry a Windows sharing violation with a short backoff instead of failing on a momentarily locked
+  directory.
+- **The slop channel updates itself, unsigned.** A packaged Windows slop build checks the newest
+  `suite-slop-*` release, orders a same-version build by its recorded commit and package time,
+  downloads the `Suite-Desk-Slop-Setup-*.exe` only after a newer release exists, verifies its
+  `.sha256`, asks for a restart, and installs silently. It is a local setting (Help → Update
+  Automatically), never runs in a checkout or another channel, and sends no telemetry. The installer
+  stays unsigned, so SmartScreen may still warn.
+
 ### Changed
 
 - **Settings → Packs is one ledger.** The old cards are now the same app card Home draws, in one list

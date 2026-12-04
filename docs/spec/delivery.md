@@ -254,6 +254,7 @@ boundary, and the page states that it is merge-queue-proven, not full-gate-prove
 
 - No official app store, no Play Store, no Flathub pre-release.
 - No public macOS/iOS release until signing and notarization exist; Windows ships as an unsigned Tier 1
-  installer, so SmartScreen warns and there is no auto-update.
+  installer, so SmartScreen warns. Only the slop channel has an app auto-update, and it stays
+  unsigned and user-confirmed.
 - No signing key in a pull-request workflow or a repository secret readable by writers.
 - No silent update or remote kill switch; an advisory is signed and user-visible.

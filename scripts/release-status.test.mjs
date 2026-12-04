@@ -2343,6 +2343,19 @@ describe("Windows installer", () => {
     );
   });
 
+  it("names the slop channel's own update path without claiming a signature", () => {
+    const lines = desktopWindowsNote({
+      channel: "slop",
+      version: "0.2.0",
+    }).join("\n");
+    assert.match(lines, /checks this release page for a newer slop build/u);
+    assert.match(lines, /installs one after a confirmation/u);
+    assert.match(lines, /stays unsigned/u);
+    assert.match(lines, /\.sha256` beside it/u);
+    assert.doesNotMatch(lines, /there is no\s+auto-update/u);
+    assert.doesNotMatch(lines, /Authenticode/u);
+  });
+
   it("adds the installer digest and a Windows check to the Artifacts section", () => {
     const lines = artifactsSection(manifest, { tag: "suite-2026.12.03" }).join("\n");
     assert.match(lines, /Windows installer `Suite-Desk-Setup-0\.7\.0\.exe`/u);

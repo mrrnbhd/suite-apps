@@ -119,9 +119,11 @@ signed version. A pack update is a version update, not a channel move.
 - **Suite Desk on Windows** carries the same channel as the Flatpak, with a channel-scoped app id,
   product name, Start-menu entry, installer file and runtime data root: `run.suite.desk` and
   `%APPDATA%\Suite Desk` on stable, `run.suite.<channel>.desk` and `%APPDATA%\Suite Desk <Channel>`
-  on a pre-release. Every channel, slop included, has a Windows installer; the installer is unsigned
-  and has no auto-update, so SmartScreen warns and a channel is changed by installing that channel's
-  installer. Stable and a pre-release install, run and keep their data side by side.
+  on a pre-release. Every channel, slop included, has a Windows installer; the installer is unsigned,
+  so SmartScreen warns and a channel is changed by installing that channel's installer. A packaged
+  slop build checks its own release page and updates itself after a checksum check and a
+  confirmation; stable, nightly and preview have no app auto-update. Stable and a pre-release install,
+  run and keep their data side by side.
 - **Suite Go** is the mobile superapp and the container that opens domains as packs.
 - **Packs** carry a signed version, a contract version and a hash-pinned file set. They do not carry a
   channel.
@@ -582,7 +584,10 @@ Every asset has a `.sha256` beside it. Stable also uploads the same bytes as `Su
 the version-free name the release tables link through `releases/latest`; the versioned file stays the
 published name. A pre-release has no stable alias, so a channel download cannot be mistaken for the
 stable one. `release.yml` builds stable, nightly and preview; `slop.yml` builds the slop installer.
-There is no Authenticode certificate and no auto-update, so SmartScreen warns on first run.
+There is no Authenticode certificate, so SmartScreen warns on first run. Stable, nightly and preview
+have no app auto-update; a packaged slop build checks its own release page for the newest
+`suite-slop-*` installer, verifies the `.sha256`, and installs it after a confirmation. The installer
+stays unsigned and the checksum proves the bytes, not their author.
 
 The runtime is channel-scoped too. `package-windows.mjs` writes the channel into the packaged app's
 own metadata (`suiteChannel`), and the host names itself before Electron resolves `userData`: "Suite

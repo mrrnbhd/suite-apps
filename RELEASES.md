@@ -41,8 +41,8 @@ build can still be `alpha`.
 | [Suite Desk (Windows)](https://github.com/mrrnbhd/suite-apps/blob/main/hosts/desk/CHANGELOG.md) | stable | alpha | 0.8.0 | `Suite-Desk-Setup-0.8.0.exe` (not uploaded yet) |
 
 Suite Desk on Windows is an unsigned x64 installer on the stable channel. It installs
-per user, opens the same packs and carries the channel's own application identity; there is no
-auto-update.
+per user, opens the same packs and carries the channel's own application identity;
+there is no auto-update.
 Windows SmartScreen warns the first time it runs: choose **More info → Run anyway** only
 after checking `Suite-Desk-Setup-0.8.0.exe.sha256` on the release page.
 

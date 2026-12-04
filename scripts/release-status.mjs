@@ -1570,8 +1570,9 @@ function goInstallNote(
  *
  * Windows is a row in the same table as the Linux Flatpak now, so the caveats
  * that used to sit under their own `## Suite Desk (Windows)` heading live here
- * instead. The bytes are unsigned and there is no auto-update, so a reader does
- * not meet SmartScreen without a sentence that explains it.
+ * instead. The bytes are unsigned; stable, nightly and preview have no app
+ * auto-update, while slop says how it checks its own page, so a reader does not
+ * meet SmartScreen without a sentence that explains it.
  */
 export function desktopWindowsNote({
   channel = "stable",
@@ -1580,12 +1581,9 @@ export function desktopWindowsNote({
   version = null,
   aliasLive = false,
 } = {}) {
-  const installer =
-    version === null ? null : windowsInstallerName(version, channel);
+  const installer = version === null ? null : windowsInstallerName(version, channel);
   const checksumName =
-    channel === STABLE_CHANNEL && aliasLive
-      ? WINDOWS_INSTALLER_ALIAS
-      : installer;
+    channel === STABLE_CHANNEL && aliasLive ? WINDOWS_INSTALLER_ALIAS : installer;
   const checksum =
     checksumName === null
       ? "the checksum published on the release page"
@@ -1594,8 +1592,13 @@ export function desktopWindowsNote({
         : `[\`${checksumName}.sha256\`](${releaseAssetUrl(tag, `${checksumName}.sha256`)})`;
   return [
     `Suite Desk on Windows is an unsigned x64 installer on the ${channel} channel. It installs`,
-    "per user, opens the same packs and carries the channel's own application identity; there is no",
-    "auto-update.",
+    "per user, opens the same packs and carries the channel's own application identity;",
+    ...(channel === "slop"
+      ? [
+          "it checks this release page for a newer slop build and installs one after a confirmation.",
+          "The installer stays unsigned, and a downloaded build is verified by the `.sha256` beside it.",
+        ]
+      : ["there is no auto-update."]),
     "Windows SmartScreen warns the first time it runs: choose **More info → Run anyway** only",
     `after checking ${checksum}.`,
     "",

@@ -9,7 +9,9 @@ installer are the public forms; macOS remains a build/test target until signing 
 `.github/workflows/platforms.yml` builds the Windows installer and zip, and unsigned macOS arm64
 zips of Suite Desk at 03:30 UTC and on dispatch, attests an SBOM and provenance for each, and keeps
 the macOS artifact as a 14-day test artifact. The Windows installer is the same file the rolling
-release attaches; it is unsigned, so SmartScreen warns, and it has no auto-update. The same run builds the iOS simulator app from the
+release attaches; it is unsigned, so SmartScreen warns, and stable, nightly and preview have no
+auto-update. A packaged slop build checks its own `suite-slop-*` release page and installs a newer
+unsigned installer after a checksum check and a confirmation. The same run builds the iOS simulator app from the
 committed `hosts/go/ios` project with Swift Package Manager and no signing identity; an iOS device
 build needs Apple signing and stays out of the matrix. The delivery contract is
 [delivery.md](delivery.md); the pipeline is [ci.md](ci.md).
@@ -83,8 +85,11 @@ Revyl runs the emulator smoke.
 NSIS installer with its own channel identity (`run.suite.desk`, or `run.suite.<channel>.desk` on a
 pre-release), a Start-menu entry and a checksum beside it. Every channel ships one: `release.yml`
 builds stable, nightly and preview, and `slop.yml` builds the slop installer. There is no Authenticode
-signing and no auto-update, so SmartScreen warns on first run and the release notes say so. The
-platform matrix also keeps an unsigned zip for its launch test. The installer is built in its own
+signing and no Authenticode, so SmartScreen warns on first run and the release notes say so. Stable,
+nightly and preview have no app auto-update. A packaged slop build checks its own release page for a
+newer `Suite-Desk-Slop-Setup-*.exe`, verifies the `.sha256` beside it, and installs it after a
+confirmation; the installer stays unsigned. The platform matrix also keeps an unsigned zip for its
+launch test. The installer is built in its own
 job, attested on the release channels, and attached to the rolling draft before publication; slop
 attaches it to its own page without an SBOM or attestation.
 
@@ -134,8 +139,8 @@ afterthoughts. A platform that cannot meet them is Tier 3 until it can.
 ## 7. Non-goals
 
 - No Apple Developer ID, notarization, App Store or TestFlight in v1.
-- No Windows Authenticode, MSIX or Store listing in v1; the installer is unsigned and has no
-  auto-update.
+- No Windows auto-update outside the slop channel, and no Authenticode, MSIX or Store listing in v1;
+  the installer is unsigned.
 - No public unsigned macOS download presented as stable.
 - No iOS device build without an Apple signing decision.
 - No Flathub pre-release or Play Store listing.

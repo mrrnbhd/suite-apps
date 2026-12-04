@@ -3,7 +3,8 @@
   "vcs": {
     "enabled": true,
     "clientKind": "git",
-    "useIgnoreFile": true
+    "useIgnoreFile": false,
+    "root": "../.."
   },
   "files": {
     "ignoreUnknown": true,
@@ -12,6 +13,10 @@
       "!**/dist",
       "!**/node_modules",
       "!**/release",
+      "!**/coverage",
+      "!**/*.tsbuildinfo",
+      "!**/*.log",
+      "!**/.DS_Store",
       "!**/test-results",
       "!**/playwright-report"
     ]

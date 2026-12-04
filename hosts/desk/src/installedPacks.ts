@@ -33,6 +33,7 @@ import {
   verifyPackSignature,
 } from "@suite/pack";
 import { readPackArchive } from "@suite/pack-host";
+import { retryFs } from "./fsRetry.js";
 import { isPackRevoked, type RevocationAdvisory } from "./packRevocation.js";
 import type { PackInfo } from "./packs.js";
 import type { PackCapability, PackPublisherView } from "./shared.js";
@@ -597,20 +598,21 @@ export async function installPackArchive(
       );
     }
     if (targetNow === null) {
-      await rename(temporary, target);
+      // A Windows scanner or a just-closed view can hold the directory briefly.
+      await retryFs(() => rename(temporary, target));
     } else {
       // A reinstall: move the old version aside, swap the verified one in, and put
       // the old one back if the swap fails. The temporary prefix keeps a leftover
       // backup out of the installed scan.
       const backup = join(idRoot, `${TEMPORARY_PREFIX}${randomUUID()}-previous`);
-      await rename(target, backup);
+      await retryFs(() => rename(target, backup));
       try {
-        await rename(temporary, target);
+        await retryFs(() => rename(temporary, target));
       } catch (error) {
-        await rename(backup, target).catch(() => undefined);
+        await retryFs(() => rename(backup, target)).catch(() => undefined);
         throw error;
       }
-      await rm(backup, { recursive: true, force: true }).catch(() => undefined);
+      await retryFs(() => rm(backup, { recursive: true, force: true })).catch(() => undefined);
     }
     if (identity === null || migrating || identity.key !== publisher.key) {
       await writeInstalledIdentity(idRoot, publisher);
@@ -700,7 +702,9 @@ export async function uninstallPackVersion(
   }
 
   try {
-    await rm(target, { recursive: true, force: false });
+    // On Windows the loaded pack's files can stay locked for a moment after its
+    // view closes. Retry the sharing violation; a real refusal still surfaces.
+    await retryFs(() => rm(target, { recursive: true, force: false }));
   } catch {
     throw refuse(`${id} ${version} could not be removed.`);
   }
@@ -925,7 +929,7 @@ async function writeInstalledIdentity(idRoot: string, publisher: ResolvedPublish
   };
   try {
     await writeFile(temporary, `${JSON.stringify(record, null, 2)}\n`);
-    await rename(temporary, join(idRoot, IDENTITY_NAME));
+    await retryFs(() => rename(temporary, join(idRoot, IDENTITY_NAME)));
   } catch {
     await rm(temporary, { force: true }).catch(() => undefined);
     throw new InstalledPackError({
