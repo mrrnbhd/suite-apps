@@ -154,8 +154,14 @@ export function describeConsentRecord(harness: ConsentHarness): void {
     });
 
     // spec: S4.2
-    it("does not write an install-tier row from ensure, and a refusal cannot be made there", async () => {
+    it("allows an install-tier capability recorded at install without asking", async () => {
       const handle = await harness.open();
+      await handle.record.recordInstall({
+        pack: { publisherId: "suite", packId: "canvas", version: "1.0.0" },
+        capabilities: ["documents"],
+        at: 900,
+      });
+
       let asked = 0;
       const ask = async (): Promise<boolean> => {
         asked += 1;
@@ -164,7 +170,66 @@ export function describeConsentRecord(harness: ConsentHarness): void {
 
       expect(await handle.record.ensure(request({ capability: "documents" }), ask)).toBe(true);
       expect(asked).toBe(0);
-      expect(handle.record.entryFor(request({ capability: "documents" }))).toBeNull();
+      expect(handle.record.entryFor(request({ capability: "documents" }))?.source).toBe("install");
+    });
+
+    // spec: S4.2
+    it("asks once for an unrecorded install-tier capability and remembers the grant", async () => {
+      const handle = await harness.open(null, { now: () => 1_000 });
+      const relay = request({ capability: "relay", reason: "use the relay" });
+      let asked = 0;
+      const ask = async (): Promise<boolean> => {
+        asked += 1;
+        return true;
+      };
+
+      expect(await handle.record.ensure(relay, ask)).toBe(true);
+      expect(asked).toBe(1);
+      expect(handle.record.entryFor(relay)).toMatchObject({
+        tier: "install",
+        answer: "granted",
+        source: "asked",
+        shownAt: 1_000,
+        answeredAt: 1_000,
+        expiresAt: null,
+      });
+
+      const reopened = await handle.reopen();
+      let askedAgain = 0;
+      expect(
+        await reopened.ensure(relay, async () => {
+          askedAgain += 1;
+          return false;
+        }),
+      ).toBe(true);
+      expect(askedAgain).toBe(0);
+    });
+
+    // spec: S4.2
+    it("remembers an install-tier denial and blocks every later use", async () => {
+      const handle = await harness.open();
+      const commands = request({ capability: "commands", reason: "run commands" });
+      let asked = 0;
+
+      expect(
+        await handle.record.ensure(commands, async () => {
+          asked += 1;
+          return false;
+        }),
+      ).toBe(false);
+      expect(asked).toBe(1);
+      expect(handle.record.state(commands)).toBe("denied");
+      expect(handle.record.entryFor(commands)?.tier).toBe("install");
+
+      const reopened = await handle.reopen();
+      let askedAgain = 0;
+      expect(
+        await reopened.ensure(commands, async () => {
+          askedAgain += 1;
+          return true;
+        }),
+      ).toBe(false);
+      expect(askedAgain).toBe(0);
     });
 
     // spec: S4.2
@@ -398,9 +463,15 @@ export function describeConsentRecord(harness: ConsentHarness): void {
 
       expect(await handle.quarantined()).toBe(true);
       expect(handle.record.entries()).toEqual([]);
+      let asked = 0;
       expect(
-        await handle.record.ensure(request({ capability: "documents" }), answers([false])),
-      ).toBe(true);
+        await handle.record.ensure(request({ capability: "documents" }), async () => {
+          asked += 1;
+          return false;
+        }),
+      ).toBe(false);
+      expect(asked).toBe(1);
+      expect(handle.record.state(request({ capability: "documents" }))).toBe("denied");
     });
   });
 }

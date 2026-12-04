@@ -7,6 +7,15 @@ the Android build reads; `package.json` and Gradle repeat it because the build n
 release is tagged `go-v<version>`; the APK itself is attached to the rolling Suite release. The rules
 are in [Version ownership](../../docs/operate/release.md#version-ownership).
 
+## [Unreleased]
+
+### Changed
+
+- **The first-run review fits the phone.** The shared wizard now keeps the chosen apps and the
+  install action in a margin on a wide window and in a fixed bottom bar on the phone; **Details**
+  opens as a sheet with Escape and focus return. The app row is its mark, name, version, one
+  sentence and **Details**; the publisher, pack id and access are no longer always on screen.
+
 ## [0.7.0] - 2026-12-04
 
 ### Release

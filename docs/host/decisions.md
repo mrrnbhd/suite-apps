@@ -208,9 +208,12 @@ sits.
   nag; the pack's card is the only deliberate re-ask.
 - Tiers are a property of the capability, not a caller's choice. `documents`, `files`, `network` and
   `identity.pack` are install-tier: the install confirmation or the first-run review showed them, so
-  they are recorded then and never asked per use. `recents` is first-use. `notifications` is a token,
-  re-asked when thirty days pass. Every-use is implemented for the media capabilities the spec names,
-  which this host does not serve yet.
+  they are recorded then and never asked per use. The install record covers the manifest's **required**
+  list; an optional `relay` or `commands` is not granted merely by installing, and an install-tier
+  capability with no recorded entry is asked the first time it is used. A denial is remembered and
+  blocks every later use. `recents` is first-use. `notifications` is a token, re-asked when thirty
+  days pass. Every-use is implemented for the media capabilities the spec names, which this host does
+  not serve yet.
 - Keying by version is deliberate: an update that adds a capability has no answer for the new
   version and pauses on a fresh consent, while a removed capability is no longer read because the
   pack no longer declares it. Removing a pack's last version clears its rows.
@@ -303,8 +306,9 @@ sits.
 - The first-run wizard is host chrome, not a pack and not a Screen. It lists the trusted catalogue,
   selects every app by default, chooses palette, brightness and density, and installs the selected
   apps concurrently. The appearance step names each chosen app's publisher id, key fingerprint, pack
-  id, version and capabilities before **Install**; that review is the install consent, so the host
-  calls the same verified installer without a second per-app dialog. Completion is recorded per data
+  id, version and required capability list before **Install**; optional services are not part of the
+  install consent and are asked on first use. That review is the install consent, so the host calls
+  the same verified installer without a second per-app dialog. Completion is recorded per data
   root at `<dataRoot>/onboarding.json`; a missing, unreadable or older record repeats the wizard, and
   only a completed record reveals the chrome. A root that already has a space document or a Screen is
   an upgrade, not a first run. While the wizard is showing, no pack view is painted, even for a

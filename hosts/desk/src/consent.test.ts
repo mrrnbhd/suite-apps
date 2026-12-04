@@ -2,8 +2,9 @@ import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type ConsentHarness, describeConsentRecord } from "@suite/host-policy/testing";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { CONSENT_FILE, openConsentRecord } from "./consent.js";
+import { installConsentInput } from "./firstRunInstall.js";
 
 /**
  * The shared consent rules against the desktop's file adapter.
@@ -63,5 +64,112 @@ describe("the desktop's install paths", () => {
     );
     expect(filePath).toContain("recordInstallConsent(installed)");
     expect(cataloguePath).toContain("recordInstallConsent(installed)");
+  });
+
+  // spec: S4.2
+  it("describes an unanswered install-tier ask as a first use, not the install", async () => {
+    const source = await readFile(new URL("./main.ts", import.meta.url), "utf8");
+    const detail = source.slice(
+      source.indexOf("function consentDetail"),
+      source.indexOf("async function ensurePackConsent"),
+    );
+    expect(detail).toContain("first time");
+    expect(detail).not.toContain("shown when the app was installed");
+  });
+});
+
+describe("the desktop's install consent record", () => {
+  beforeEach(async () => {
+    await harness.setUp();
+  });
+
+  afterEach(async () => {
+    await harness.tearDown();
+  });
+
+  // spec: S4.2, S2.5
+  it("records only the required list, so optional relay and commands are never granted by installing", async () => {
+    const handle = await harness.open();
+    const pack = {
+      id: "canvas",
+      version: "0.1.13",
+      publisher: { id: "suite" },
+      // A Canvas/Planner-shaped manifest: these are required; relay and commands are optional.
+      requiredCapabilities: ["documents", "files", "network", "identity.pack"],
+      capabilities: ["documents", "files", "network", "identity.pack", "relay", "commands"],
+    } as const;
+
+    await handle.record.recordInstall(installConsentInput(pack));
+
+    const base = {
+      publisherId: "suite",
+      packId: "canvas",
+      version: "0.1.13",
+      reason: "shown at install",
+    };
+    expect(handle.record.state({ ...base, capability: "documents" })).toBe("granted");
+    expect(handle.record.entryFor({ ...base, capability: "relay" })).toBeNull();
+    expect(handle.record.entryFor({ ...base, capability: "commands" })).toBeNull();
+
+    const written = JSON.parse((await handle.read()) ?? "{}") as {
+      entries: readonly { capability: string }[];
+    };
+    expect(written.entries.map((entry) => entry.capability).sort()).toEqual([
+      "documents",
+      "files",
+      "identity.pack",
+      "network",
+    ]);
+
+    let documentsAsked = 0;
+    expect(
+      await handle.record.ensure({ ...base, capability: "documents" }, async () => {
+        documentsAsked += 1;
+        return false;
+      }),
+    ).toBe(true);
+    expect(documentsAsked).toBe(0);
+
+    let relayAsked = 0;
+    const relay = { ...base, capability: "relay" as const, reason: "use the relay" };
+    expect(
+      await handle.record.ensure(relay, async () => {
+        relayAsked += 1;
+        return false;
+      }),
+    ).toBe(false);
+    expect(relayAsked).toBe(1);
+    expect(handle.record.entryFor(relay)).toMatchObject({
+      tier: "install",
+      answer: "denied",
+      source: "asked",
+    });
+
+    let commandsAsked = 0;
+    const commands = { ...base, capability: "commands" as const, reason: "run commands" };
+    expect(
+      await handle.record.ensure(commands, async () => {
+        commandsAsked += 1;
+        return true;
+      }),
+    ).toBe(true);
+    expect(commandsAsked).toBe(1);
+
+    const reopened = await handle.reopen();
+    let askedAgain = 0;
+    expect(
+      await reopened.ensure(relay, async () => {
+        askedAgain += 1;
+        return true;
+      }),
+    ).toBe(false);
+    expect(askedAgain).toBe(0);
+    expect(
+      await reopened.ensure(commands, async () => {
+        askedAgain += 1;
+        return false;
+      }),
+    ).toBe(true);
+    expect(askedAgain).toBe(0);
   });
 });

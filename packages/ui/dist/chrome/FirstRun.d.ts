@@ -1,12 +1,18 @@
 import type { PackInstallProgress as PackInstallProgressValue } from "@suite/contracts";
 import { type Density, type ThemeMode } from "@suite/theme";
-import { type PackStatus } from "./PackCard.js";
+import type { PackStatus } from "./PackCard.js";
 /**
  * First run.
  *
  * A host surface, not a pack and not a Screen: choose the apps, choose how Suite looks, watch
  * them install, then hand the person to an empty Home. The host owns the catalogue, the theme
  * and the installer; this component owns the question and its progress.
+ *
+ * The composition is the Margin direction: the working column is the step, the 400px margin
+ * carries the chosen apps and the action, and neither scrolls the other. At phone the margin
+ * becomes a section under the work on Look and the action moves to a fixed bar. Every app row
+ * shows only its mark, name, version and one catalogue sentence; the publisher, fingerprint,
+ * pack id and access live behind Details.
  */
 export type FirstRunStep = "apps" | "appearance" | "install";
 export type FirstRunMode = ThemeMode | "system";

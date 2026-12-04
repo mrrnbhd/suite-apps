@@ -80,7 +80,11 @@ import { DocumentMigrations, findDocument } from "./documentMigrations.js";
 import { DocumentStore, declaredDocumentSchemaVersion } from "./documents.js";
 import { type ExternalDialog, ExternalFilesService } from "./external.js";
 import { type FilesScope, filesScope, PackFilesService } from "./files.js";
-import { reviewedArchiveChange, reviewedCatalogueRow } from "./firstRunInstall.js";
+import {
+  installConsentInput,
+  reviewedArchiveChange,
+  reviewedCatalogueRow,
+} from "./firstRunInstall.js";
 import { migrateHome } from "./home.js";
 import { catalogueIndexUrlFor, loadCatalogueIndex } from "./indexTrust.js";
 import {
@@ -143,6 +147,7 @@ import {
 } from "./publisherTrust.js";
 import { type RecentsScope, RecentsStore } from "./recents.js";
 import { RelayBroker, type RelayScope as RelayBrokerScope } from "./relayAdapter.js";
+import { requireRelayConsent } from "./relayConsent.js";
 import { openPinnedRelaySocket } from "./relaySocket.js";
 import { RelaySupervisor, type RelaySupervisorStatus } from "./relaySupervisor.js";
 import { createReminderDelivery, type ReminderPlatform } from "./reminderDelivery.js";
@@ -787,7 +792,9 @@ async function askConsent(pack: PackInfo, capability: PackCapability): Promise<b
 }
 
 function consentDetail(tier: ReturnType<typeof consentTierFor>): string {
-  if (tier === "install") return "This was shown when the app was installed.";
+  if (tier === "install") {
+    return "This app is using this capability for the first time. Suite Desk asks once and remembers your answer, including a refusal.";
+  }
   if (tier === "every-use") return "Suite Desk asks every time this is used.";
   if (tier === "token") {
     return "Suite Desk asks once; this grant expires after thirty days and is asked again then.";
@@ -1402,7 +1409,8 @@ function registerIpc(): void {
     const pack = packs.find((candidate) => candidate.id === id);
     if (pack === undefined) return;
     // The person cleared the answer by choosing this on the card, so the next
-    // `ensure` asks. A pack has no path to this call.
+    // `ensure` asks. A pack has no path to this call. The answer is not a gate
+    // here; the card repaint shows it and the capability's next use decides.
     await consentService().forget(consentRequestFor(pack, capability));
     await ensurePackConsent(pack, capability);
     publishPackData();
@@ -1579,7 +1587,11 @@ function registerIpc(): void {
       throw new Error("the relay capability is not enabled for this pack");
     }
     if (relayBroker === null) throw new Error("the relay service is not ready");
-    await ensurePackConsent(sender.pack, "relay");
+    await requireRelayConsent(async () => {
+      const allowed = await ensurePackConsent(sender.pack, "relay");
+      publishPackData();
+      return allowed;
+    });
     return relayBroker.connect(relayScopeFor(sender), options);
   });
   onPack(PACK_IPC.relaySend, (sender, token, frame) => {
@@ -2242,10 +2254,7 @@ async function installPackFromFile(): Promise<void> {
 async function recordInstallConsent(pack: InstalledPackInfo): Promise<void> {
   if (consentRecord === null) return;
   try {
-    await consentRecord.recordInstall({
-      pack: { publisherId: pack.publisher.id, packId: pack.id, version: pack.version },
-      capabilities: pack.capabilities,
-    });
+    await consentRecord.recordInstall(installConsentInput(pack));
   } catch (error) {
     console.warn("[desk] the install consent could not be recorded", error);
   }

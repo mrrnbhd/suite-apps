@@ -48,6 +48,7 @@ export const CAPABILITY_DENIALS: Readonly<Partial<Record<PackCapability, string>
   recents: "Recent documents are off; this app may not read the host's recent list.",
   notifications: "Reminders are off: this app is not allowed to show notifications.",
   commands: "Commands are off for this app; the Command Surface will not call it.",
+  relay: "Sync relay is off for this app; it may not use the host's relay connection.",
 };
 
 const DESK_CONSENT_COPY: ConsentCopy = {

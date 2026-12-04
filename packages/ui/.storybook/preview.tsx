@@ -44,6 +44,9 @@ const withTokens: Decorator = (Story, context) => {
   // A host frame is a window, not a cell in a document: it owns the whole viewport, so the
   // token layer must not add the workbench's page padding around it.
   const framed = isFramedHost(context.globals.host);
+  // A host surface that owns its own frame (the first-run wizard) asks for the same
+  // full-viewport wrapper without drawing a host's chrome around it.
+  const ownFrame = context.parameters.ownFrame === true;
 
   useLayoutEffect(() => {
     const root = document.documentElement;
@@ -57,7 +60,7 @@ const withTokens: Decorator = (Story, context) => {
   return (
     <div
       className={
-        framed
+        framed || ownFrame
           ? "h-dvh overflow-hidden bg-[var(--canvas)] text-[var(--ink)]"
           : "min-h-screen bg-[var(--canvas)] p-8 text-[var(--ink)]"
       }
@@ -78,11 +81,12 @@ const withTokens: Decorator = (Story, context) => {
 const HOST_CHROME_CSS = `@scope (.host-chrome) {\n${chromeCss}\n}`;
 
 const withHostChrome: Decorator = (Story, context) => {
-  if (!context.title?.startsWith("Chrome/")) return <Story />;
+  const hostChrome = context.parameters.hostChrome === true;
+  if (!context.title?.startsWith("Chrome/") && !hostChrome) return <Story />;
   return (
     <>
       <style>{HOST_CHROME_CSS}</style>
-      <div className="host-chrome">
+      <div className="host-chrome h-full">
         <Story />
       </div>
     </>

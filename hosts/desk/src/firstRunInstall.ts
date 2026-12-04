@@ -1,3 +1,4 @@
+import type { PackCapability } from "@suite/pack";
 import type { CataloguePack } from "./catalogue.js";
 import type { InstalledPackInfo } from "./installedPacks.js";
 
@@ -43,4 +44,31 @@ export function reviewedArchiveChange(
 
 function sameCapabilities(left: readonly string[], right: readonly string[]): boolean {
   return [...left].sort().join("\u0000") === [...right].sort().join("\u0000");
+}
+
+/**
+ * The record the install confirmation may answer.
+ *
+ * The catalogue row and the first-run review show the manifest's required list; the
+ * installed record's `capabilities` is the effective list (required plus optional) and
+ * exists for display. Recording the effective list would grant an optional `relay` or
+ * `commands` merely by installing, so only `requiredCapabilities` crosses into consent.
+ */
+export function installConsentInput(pack: {
+  readonly id: string;
+  readonly version: string;
+  readonly publisher: { readonly id: string };
+  readonly requiredCapabilities: readonly PackCapability[];
+}): {
+  readonly pack: {
+    readonly publisherId: string;
+    readonly packId: string;
+    readonly version: string;
+  };
+  readonly capabilities: readonly PackCapability[];
+} {
+  return {
+    pack: { publisherId: pack.publisher.id, packId: pack.id, version: pack.version },
+    capabilities: pack.requiredCapabilities,
+  };
 }
