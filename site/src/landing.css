@@ -625,20 +625,6 @@ html[data-mode-choice="dark"] .mode-icon-dark {
   line-height: 1.6;
 }
 
-.why-note {
-  max-width: 50ch;
-  margin: 1.8rem 0 0;
-  padding-top: 1rem;
-  border-top: 1px solid var(--hairline);
-  color: var(--ink-faint);
-  font-size: 0.84rem;
-  line-height: 1.55;
-}
-
-.why-note a {
-  color: var(--ink-muted);
-}
-
 /* ---- Section heads ------------------------------------------------------ */
 
 .section-head {
