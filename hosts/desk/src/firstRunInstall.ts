@@ -24,14 +24,19 @@ export type ReviewedArchiveChange = "capabilities" | "publisher";
  * Compare the archive the installer verified with the row the person reviewed.
  *
  * A local-directory row has no index digest, so a file swapped between the scan
- * and the install can carry a different capability list or be signed by another
- * trusted key. Either one is a consent the person did not give.
+ * and the install can carry a different required capability list or be signed by
+ * another trusted key. Either one is a consent the person did not give. Optional
+ * capabilities are not part of the install decision, so they are compared
+ * separately: the catalogue row carries the required list, and the installed
+ * record carries the effective list (required plus optional) for display.
  */
 export function reviewedArchiveChange(
   reviewed: Pick<CataloguePack, "capabilities" | "publisher">,
-  installed: Pick<InstalledPackInfo, "capabilities" | "publisher">,
+  installed: Pick<InstalledPackInfo, "requiredCapabilities" | "publisher">,
 ): ReviewedArchiveChange | null {
-  if (!sameCapabilities(reviewed.capabilities, installed.capabilities)) return "capabilities";
+  if (!sameCapabilities(reviewed.capabilities, installed.requiredCapabilities)) {
+    return "capabilities";
+  }
   if (reviewed.publisher?.fingerprint !== installed.publisher.fingerprint) return "publisher";
   return null;
 }

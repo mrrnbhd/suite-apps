@@ -5,6 +5,7 @@ import { Button } from "../Button.js";
 import { cx } from "../cx.js";
 import { PackCard, type PackStatus } from "./PackCard.js";
 import { PackInstallProgress } from "./PackInstallProgress.js";
+import { hasPackMark, PackMark } from "./PackMark.js";
 
 /**
  * First run.
@@ -261,12 +262,16 @@ function InstallReview({ packs }: { readonly packs: readonly FirstRunPack[] }) {
                   className="rounded-lg border border-[var(--hairline)] bg-[var(--surface-sunk)] p-[var(--control-padding-x)]"
                 >
                   <div className="flex items-start gap-[var(--control-gap)]">
-                    <span
-                      aria-hidden="true"
-                      className="flex h-[var(--control-height-sm)] w-[var(--control-height-sm)] shrink-0 items-center justify-center rounded-md border border-[var(--hairline)] bg-[var(--surface)] text-[length:var(--text-label,12px)] text-[var(--accent)]"
-                    >
-                      {pack.name.trim().slice(0, 1).toUpperCase()}
-                    </span>
+                    {hasPackMark(pack.id) ? (
+                      <PackMark id={pack.id} size="md" />
+                    ) : (
+                      <span
+                        aria-hidden="true"
+                        className="flex h-[var(--control-height-sm)] w-[var(--control-height-sm)] shrink-0 items-center justify-center rounded-md border border-[var(--hairline)] bg-[var(--surface)] text-[length:var(--text-label,12px)] text-[var(--accent)]"
+                      >
+                        {pack.name.trim().slice(0, 1).toUpperCase()}
+                      </span>
+                    )}
                     <div className="min-w-0 flex-1">
                       <div className="flex items-baseline gap-2">
                         <span className="min-w-0 flex-1 text-[length:var(--text-title,15px)] text-[var(--ink)]">
@@ -600,6 +605,9 @@ export function FirstRun({
                     <PackCard
                       key={pack.id}
                       name={pack.name}
+                      {...(hasPackMark(pack.id)
+                        ? { mark: <PackMark id={pack.id} size="lg" /> }
+                        : {})}
                       {...(pack.description === undefined ? {} : { description: pack.description })}
                       status={pack.status ?? "available"}
                       {...(pack.version === undefined ? {} : { version: pack.version })}
