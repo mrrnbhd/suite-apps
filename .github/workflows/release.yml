@@ -366,7 +366,7 @@ jobs:
       - name: Flatpak runtimes
         run: |
           flatpak remote-add --user --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
-          flatpak install --user -y --noninteractive flathub \
+          flatpak install --user -y --noninteractive --no-static-deltas flathub \
             org.freedesktop.Platform//25.08 \
             org.freedesktop.Sdk//25.08 \
             org.electronjs.Electron2.BaseApp//25.08
