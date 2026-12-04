@@ -38,6 +38,7 @@ import {
   checkPackArchive,
   installPackArchive,
   loadInstalledPacks,
+  uninstallPackVersion,
 } from "../dist/installedPacks.js";
 import { HOST_CAPABILITIES, HOST_CONTRACT_VERSION, HOST_VERSION } from "../dist/packs.js";
 import { preinstalledTrustStore } from "../dist/publisherTrust.js";
@@ -105,6 +106,13 @@ async function proveInstallAndUpdate(root) {
   assert.equal(scan.packs[0]?.version, "0.2.0", "the newer version is selected");
   assert.equal(scan.versions.length, 2, "the old version stays on disk");
 
+  // A version-only removal is the last lifecycle step. The newer version and
+  // its id directory stay, so the pack remains loadable after the old one goes.
+  await uninstallPackVersion(packsRoot, "smoke-pack", "0.1.0");
+  const afterRemove = await loadInstalledPacks(packsRoot, trust);
+  assert.equal(afterRemove.versions.length, 1, "only the removed version left the disk");
+  assert.equal(afterRemove.packs[0]?.version, "0.2.0", "the newer version still loads");
+
   const installedView = catalogueEntry(
     {
       id: "smoke-pack",
@@ -127,7 +135,7 @@ async function proveInstallAndUpdate(root) {
     "0.1.0",
   );
   assert.equal(installedView.updateAvailable, true, "an older install sees an update");
-  log("signed pack install and update: 0.1.0 -> 0.2.0, both kept");
+  log("signed pack install, update and remove: 0.2.0 remains after 0.1.0 is removed");
 }
 
 async function provePublishedCatalogue(root) {
