@@ -11,6 +11,10 @@ shipped host.
   with the selected app's record beside it: publisher, key fingerprint, versions, access, update,
   reinstall, older versions and uninstall. A completed install is a short toast with **Details** and
   **Dismiss**; a failure stays on its row with **Retry**.
+- **Home is a mosaic you can edit.** The launcher is the first tile, installed apps open from it, and
+  **Add widget** opens a drawer. Tiles drag, resize from the corner, move from the keyboard and
+  remove with a six-second Undo; a composite row is one tile, not a row of child controls. Home holds
+  at most 64 placements, and an existing empty Home gains the launcher once.
 - **The first-run wizard gets out of the way.** Apps, Look and Install share one frame: the chosen
   apps and the action sit in a right margin, the publisher, pack id and access live behind each app's
   **Details**, and four apps fit at 1440×900 without the page scrolling. A failed install keeps its

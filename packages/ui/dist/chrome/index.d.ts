@@ -23,6 +23,7 @@ export { packMenuZones, type PackMenuControl, type PackMenuFoldRow, type PackMen
 export { NewTabPicker, type NewTabDocument, type NewTabPack, type NewTabPickerProps, type NewTabScreen, } from "./NewTabPicker.js";
 export { PackCard, type PackCardProps, type PackStatus, } from "./PackCard.js";
 export { hasPackMark, PACK_MARK_ARTWORK, PackMark, type PackMarkArtwork, type PackMarkProps, type PackMarkSize, } from "./PackMark.js";
+export { AppShelf, type AppShelfProps } from "./AppShelf.js";
 export { PackHomeGrid, type PackHomeGridProps } from "./PackHomeGrid.js";
 export { PackRail, type PackRailAction, type PackRailDetail, type PackRailPack, type PackRailProps, type PackRailScreenshot, } from "./PackRail.js";
 export { PackSettings, type BackupInstalledPackView, type BackupSummaryView, type PackSettingsDataProps, type PackSettingsProps, type PackSettingsSection, packSettingsSections, } from "./PackSettings.js";

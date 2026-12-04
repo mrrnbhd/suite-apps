@@ -71,7 +71,7 @@ export async function completeOnboarding(dataRoot: string): Promise<void> {
  */
 const MIGRATIONS_FILENAME = "migrations.json";
 const MIGRATIONS_VERSION = 1;
-const HOME_APPS_MIGRATION = "home-apps-removed";
+const HOME_LAUNCHER_MIGRATION = "home-launcher-added";
 
 interface MigrationsRecord {
   readonly version: number;
@@ -91,12 +91,12 @@ async function readMigrations(dataRoot: string): Promise<readonly string[]> {
   }
 }
 
-export async function needsHomeAppsMigration(dataRoot: string): Promise<boolean> {
-  return !(await readMigrations(dataRoot)).includes(HOME_APPS_MIGRATION);
+export async function needsHomeLauncherMigration(dataRoot: string): Promise<boolean> {
+  return !(await readMigrations(dataRoot)).includes(HOME_LAUNCHER_MIGRATION);
 }
 
-export async function recordHomeAppsMigration(dataRoot: string): Promise<void> {
-  const completed = [...new Set([...(await readMigrations(dataRoot)), HOME_APPS_MIGRATION])];
+export async function recordHomeLauncherMigration(dataRoot: string): Promise<void> {
+  const completed = [...new Set([...(await readMigrations(dataRoot)), HOME_LAUNCHER_MIGRATION])];
   await mkdir(dataRoot, { recursive: true });
   const path = join(dataRoot, MIGRATIONS_FILENAME);
   const record: MigrationsRecord = { version: MIGRATIONS_VERSION, completed };

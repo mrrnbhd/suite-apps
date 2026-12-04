@@ -87,6 +87,7 @@ export {
   type PackMarkProps,
   type PackMarkSize,
 } from "./PackMark.js";
+export { AppShelf, type AppShelfProps } from "./AppShelf.js";
 export { PackHomeGrid, type PackHomeGridProps } from "./PackHomeGrid.js";
 export {
   PackRail,

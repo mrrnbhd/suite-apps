@@ -74,6 +74,8 @@ export const CHROME_IPC = {
   moveWidget: "suite:shell:move-widget",
   resizeWidget: "suite:shell:resize-widget",
   placeWidget: "suite:shell:place-widget",
+  undoScreenWidget: "suite:shell:undo-screen-widget",
+  reorderWidget: "suite:shell:reorder-widget",
   createScreen: "suite:shell:create-screen",
   renameScreen: "suite:shell:rename-screen",
   duplicateScreen: "suite:shell:duplicate-screen",
@@ -1020,6 +1022,8 @@ export interface ScreenRowItemView {
 /** A row or carousel the document placed. The host draws its children in order. */
 export interface ScreenRowView {
   readonly kind: "row";
+  /** The document's stable `#row-` key. */
+  readonly registryId: string;
   readonly size: SuiteWidgetSize;
   readonly x: number;
   readonly y: number;
@@ -1051,6 +1055,15 @@ export interface ScreenView {
   readonly narrow: boolean;
   readonly widgets: readonly ScreenEntryView[];
   readonly choices: readonly ScreenChoiceView[];
+  /** Flat widgets plus row children, against the Screen's placement ceiling. */
+  readonly placements: number;
+  readonly placementLimit: number;
+}
+
+/** One placement action's answer: the new state, and whether the document changed. */
+export interface ScreenActionResult {
+  readonly state: ShellState | undefined;
+  readonly changed: boolean;
 }
 
 /** One Screen in the manager's list. `open` means a tab currently shows it. */

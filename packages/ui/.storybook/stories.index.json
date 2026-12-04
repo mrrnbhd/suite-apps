@@ -2,6 +2,74 @@
   "schema": 2,
   "stories": [
     {
+      "id": "chrome-appshelf--empty-desktop",
+      "title": "Chrome/AppShelf",
+      "root": "Chrome",
+      "name": "Empty Desktop",
+      "importPath": "src/chrome/AppShelf.stories.tsx",
+      "module": "packages/ui/src/chrome/AppShelf.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:host",
+        "status:experimental",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "chrome-appshelf--empty-phone",
+      "title": "Chrome/AppShelf",
+      "root": "Chrome",
+      "name": "Empty Phone",
+      "importPath": "src/chrome/AppShelf.stories.tsx",
+      "module": "packages/ui/src/chrome/AppShelf.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:host",
+        "status:experimental"
+      ]
+    },
+    {
+      "id": "chrome-appshelf--installed-desktop",
+      "title": "Chrome/AppShelf",
+      "root": "Chrome",
+      "name": "Installed Desktop",
+      "importPath": "src/chrome/AppShelf.stories.tsx",
+      "module": "packages/ui/src/chrome/AppShelf.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:host",
+        "status:experimental",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "chrome-appshelf--installed-phone",
+      "title": "Chrome/AppShelf",
+      "root": "Chrome",
+      "name": "Installed Phone",
+      "importPath": "src/chrome/AppShelf.stories.tsx",
+      "module": "packages/ui/src/chrome/AppShelf.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:host",
+        "status:experimental",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "chrome-appshelf--installed-tablet",
+      "title": "Chrome/AppShelf",
+      "root": "Chrome",
+      "name": "Installed Tablet",
+      "importPath": "src/chrome/AppShelf.stories.tsx",
+      "module": "packages/ui/src/chrome/AppShelf.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:host",
+        "status:experimental"
+      ]
+    },
+    {
       "id": "chrome-commandsurface--desktop",
       "title": "Chrome/CommandSurface",
       "root": "Chrome",
@@ -1563,10 +1631,10 @@
       ]
     },
     {
-      "id": "chrome-screenssurface--desktop",
+      "id": "chrome-screenssurface--add-widget-desktop",
       "title": "Chrome/ScreensSurface",
       "root": "Chrome",
-      "name": "Desktop",
+      "name": "Add Widget Desktop",
       "importPath": "src/chrome/ScreensSurface.stories.tsx",
       "module": "packages/ui/src/chrome/ScreensSurface.stories.tsx",
       "tags": [
@@ -1577,10 +1645,136 @@
       ]
     },
     {
-      "id": "chrome-screenssurface--empty-screen",
+      "id": "chrome-screenssurface--add-widget-phone",
       "title": "Chrome/ScreensSurface",
       "root": "Chrome",
-      "name": "Empty Screen",
+      "name": "Add Widget Phone",
+      "importPath": "src/chrome/ScreensSurface.stories.tsx",
+      "module": "packages/ui/src/chrome/ScreensSurface.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:host",
+        "status:experimental",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "chrome-screenssurface--add-widget-tablet",
+      "title": "Chrome/ScreensSurface",
+      "root": "Chrome",
+      "name": "Add Widget Tablet",
+      "importPath": "src/chrome/ScreensSurface.stories.tsx",
+      "module": "packages/ui/src/chrome/ScreensSurface.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:host",
+        "status:experimental",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "chrome-screenssurface--drag-desktop",
+      "title": "Chrome/ScreensSurface",
+      "root": "Chrome",
+      "name": "Drag Desktop",
+      "importPath": "src/chrome/ScreensSurface.stories.tsx",
+      "module": "packages/ui/src/chrome/ScreensSurface.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:host",
+        "status:experimental",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "chrome-screenssurface--drag-phone",
+      "title": "Chrome/ScreensSurface",
+      "root": "Chrome",
+      "name": "Drag Phone",
+      "importPath": "src/chrome/ScreensSurface.stories.tsx",
+      "module": "packages/ui/src/chrome/ScreensSurface.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:host",
+        "status:experimental",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "chrome-screenssurface--drag-tablet",
+      "title": "Chrome/ScreensSurface",
+      "root": "Chrome",
+      "name": "Drag Tablet",
+      "importPath": "src/chrome/ScreensSurface.stories.tsx",
+      "module": "packages/ui/src/chrome/ScreensSurface.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:host",
+        "status:experimental",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "chrome-screenssurface--editor-desktop",
+      "title": "Chrome/ScreensSurface",
+      "root": "Chrome",
+      "name": "Editor Desktop",
+      "importPath": "src/chrome/ScreensSurface.stories.tsx",
+      "module": "packages/ui/src/chrome/ScreensSurface.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:host",
+        "status:experimental",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "chrome-screenssurface--editor-phone",
+      "title": "Chrome/ScreensSurface",
+      "root": "Chrome",
+      "name": "Editor Phone",
+      "importPath": "src/chrome/ScreensSurface.stories.tsx",
+      "module": "packages/ui/src/chrome/ScreensSurface.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:host",
+        "status:experimental",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "chrome-screenssurface--editor-tablet",
+      "title": "Chrome/ScreensSurface",
+      "root": "Chrome",
+      "name": "Editor Tablet",
+      "importPath": "src/chrome/ScreensSurface.stories.tsx",
+      "module": "packages/ui/src/chrome/ScreensSurface.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:host",
+        "status:experimental",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "chrome-screenssurface--empty-desktop",
+      "title": "Chrome/ScreensSurface",
+      "root": "Chrome",
+      "name": "Empty Desktop",
+      "importPath": "src/chrome/ScreensSurface.stories.tsx",
+      "module": "packages/ui/src/chrome/ScreensSurface.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:host",
+        "status:experimental",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "chrome-screenssurface--empty-phone",
+      "title": "Chrome/ScreensSurface",
+      "root": "Chrome",
+      "name": "Empty Phone",
       "importPath": "src/chrome/ScreensSurface.stories.tsx",
       "module": "packages/ui/src/chrome/ScreensSurface.stories.tsx",
       "tags": [
@@ -1590,10 +1784,36 @@
       ]
     },
     {
-      "id": "chrome-screenssurface--phone",
+      "id": "chrome-screenssurface--empty-tablet",
       "title": "Chrome/ScreensSurface",
       "root": "Chrome",
-      "name": "Phone",
+      "name": "Empty Tablet",
+      "importPath": "src/chrome/ScreensSurface.stories.tsx",
+      "module": "packages/ui/src/chrome/ScreensSurface.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:host",
+        "status:experimental"
+      ]
+    },
+    {
+      "id": "chrome-screenssurface--home-desktop",
+      "title": "Chrome/ScreensSurface",
+      "root": "Chrome",
+      "name": "Home Desktop",
+      "importPath": "src/chrome/ScreensSurface.stories.tsx",
+      "module": "packages/ui/src/chrome/ScreensSurface.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:host",
+        "status:experimental"
+      ]
+    },
+    {
+      "id": "chrome-screenssurface--home-phone",
+      "title": "Chrome/ScreensSurface",
+      "root": "Chrome",
+      "name": "Home Phone",
       "importPath": "src/chrome/ScreensSurface.stories.tsx",
       "module": "packages/ui/src/chrome/ScreensSurface.stories.tsx",
       "tags": [
@@ -1604,10 +1824,23 @@
       ]
     },
     {
-      "id": "chrome-screenssurface--tablet",
+      "id": "chrome-screenssurface--home-tablet",
       "title": "Chrome/ScreensSurface",
       "root": "Chrome",
-      "name": "Tablet",
+      "name": "Home Tablet",
+      "importPath": "src/chrome/ScreensSurface.stories.tsx",
+      "module": "packages/ui/src/chrome/ScreensSurface.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:host",
+        "status:experimental"
+      ]
+    },
+    {
+      "id": "chrome-screenssurface--keyboard-desktop",
+      "title": "Chrome/ScreensSurface",
+      "root": "Chrome",
+      "name": "Keyboard Desktop",
       "importPath": "src/chrome/ScreensSurface.stories.tsx",
       "module": "packages/ui/src/chrome/ScreensSurface.stories.tsx",
       "tags": [
@@ -1615,6 +1848,199 @@
         "layer:host",
         "status:experimental",
         "play-fn"
+      ]
+    },
+    {
+      "id": "chrome-screenssurface--keyboard-phone",
+      "title": "Chrome/ScreensSurface",
+      "root": "Chrome",
+      "name": "Keyboard Phone",
+      "importPath": "src/chrome/ScreensSurface.stories.tsx",
+      "module": "packages/ui/src/chrome/ScreensSurface.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:host",
+        "status:experimental",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "chrome-screenssurface--keyboard-tablet",
+      "title": "Chrome/ScreensSurface",
+      "root": "Chrome",
+      "name": "Keyboard Tablet",
+      "importPath": "src/chrome/ScreensSurface.stories.tsx",
+      "module": "packages/ui/src/chrome/ScreensSurface.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:host",
+        "status:experimental",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "chrome-screenssurface--move-desktop",
+      "title": "Chrome/ScreensSurface",
+      "root": "Chrome",
+      "name": "Move Desktop",
+      "importPath": "src/chrome/ScreensSurface.stories.tsx",
+      "module": "packages/ui/src/chrome/ScreensSurface.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:host",
+        "status:experimental",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "chrome-screenssurface--move-phone",
+      "title": "Chrome/ScreensSurface",
+      "root": "Chrome",
+      "name": "Move Phone",
+      "importPath": "src/chrome/ScreensSurface.stories.tsx",
+      "module": "packages/ui/src/chrome/ScreensSurface.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:host",
+        "status:experimental",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "chrome-screenssurface--move-tablet",
+      "title": "Chrome/ScreensSurface",
+      "root": "Chrome",
+      "name": "Move Tablet",
+      "importPath": "src/chrome/ScreensSurface.stories.tsx",
+      "module": "packages/ui/src/chrome/ScreensSurface.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:host",
+        "status:experimental",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "chrome-screenssurface--remove-desktop",
+      "title": "Chrome/ScreensSurface",
+      "root": "Chrome",
+      "name": "Remove Desktop",
+      "importPath": "src/chrome/ScreensSurface.stories.tsx",
+      "module": "packages/ui/src/chrome/ScreensSurface.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:host",
+        "status:experimental",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "chrome-screenssurface--remove-phone",
+      "title": "Chrome/ScreensSurface",
+      "root": "Chrome",
+      "name": "Remove Phone",
+      "importPath": "src/chrome/ScreensSurface.stories.tsx",
+      "module": "packages/ui/src/chrome/ScreensSurface.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:host",
+        "status:experimental",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "chrome-screenssurface--remove-tablet",
+      "title": "Chrome/ScreensSurface",
+      "root": "Chrome",
+      "name": "Remove Tablet",
+      "importPath": "src/chrome/ScreensSurface.stories.tsx",
+      "module": "packages/ui/src/chrome/ScreensSurface.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:host",
+        "status:experimental",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "chrome-screenssurface--resize-desktop",
+      "title": "Chrome/ScreensSurface",
+      "root": "Chrome",
+      "name": "Resize Desktop",
+      "importPath": "src/chrome/ScreensSurface.stories.tsx",
+      "module": "packages/ui/src/chrome/ScreensSurface.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:host",
+        "status:experimental",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "chrome-screenssurface--resize-phone",
+      "title": "Chrome/ScreensSurface",
+      "root": "Chrome",
+      "name": "Resize Phone",
+      "importPath": "src/chrome/ScreensSurface.stories.tsx",
+      "module": "packages/ui/src/chrome/ScreensSurface.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:host",
+        "status:experimental",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "chrome-screenssurface--resize-tablet",
+      "title": "Chrome/ScreensSurface",
+      "root": "Chrome",
+      "name": "Resize Tablet",
+      "importPath": "src/chrome/ScreensSurface.stories.tsx",
+      "module": "packages/ui/src/chrome/ScreensSurface.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:host",
+        "status:experimental",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "chrome-screenssurface--zero-apps-desktop",
+      "title": "Chrome/ScreensSurface",
+      "root": "Chrome",
+      "name": "Zero Apps Desktop",
+      "importPath": "src/chrome/ScreensSurface.stories.tsx",
+      "module": "packages/ui/src/chrome/ScreensSurface.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:host",
+        "status:experimental"
+      ]
+    },
+    {
+      "id": "chrome-screenssurface--zero-apps-phone",
+      "title": "Chrome/ScreensSurface",
+      "root": "Chrome",
+      "name": "Zero Apps Phone",
+      "importPath": "src/chrome/ScreensSurface.stories.tsx",
+      "module": "packages/ui/src/chrome/ScreensSurface.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:host",
+        "status:experimental"
+      ]
+    },
+    {
+      "id": "chrome-screenssurface--zero-apps-tablet",
+      "title": "Chrome/ScreensSurface",
+      "root": "Chrome",
+      "name": "Zero Apps Tablet",
+      "importPath": "src/chrome/ScreensSurface.stories.tsx",
+      "module": "packages/ui/src/chrome/ScreensSurface.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:host",
+        "status:experimental"
       ]
     },
     {

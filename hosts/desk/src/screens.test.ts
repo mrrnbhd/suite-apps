@@ -2,10 +2,21 @@ import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { isScreenRow, type ScreenEntry, screenEntryRegistryIds } from "@suite/screens";
+import {
+  isScreenRow,
+  MAX_SCREEN_PLACEMENTS,
+  type ScreenEntry,
+  screenEntryRegistryIds,
+} from "@suite/screens";
 import { LoroDoc } from "loro-crdt";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { DESK_APPS_WIDGET, HOME_SCREEN_ID, HOME_SCREEN_NAME, migrateHome } from "./home.js";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  DESK_APPS_WIDGET,
+  defaultHomeScreen,
+  HOME_SCREEN_ID,
+  HOME_SCREEN_NAME,
+  migrateHome,
+} from "./home.js";
 import { SCREENS_INDEX_FILENAME, ScreenSet, ScreenStore } from "./screens.js";
 
 let root: string;
@@ -19,6 +30,11 @@ function entryId(entry: ScreenEntry | undefined): string | undefined {
   return entry === undefined || isScreenRow(entry) ? undefined : entry.registryId;
 }
 
+/** An explicit empty composition for the editing tests; Home's default has the launcher. */
+function blankHome() {
+  return { ...defaultHomeScreen(), widgets: [] };
+}
+
 beforeEach(async () => {
   root = await mkdtemp(join(tmpdir(), "suite-desk-screens-"));
   path = join(root, "screens", `${HOME_SCREEN_ID}.loro`);
@@ -29,7 +45,7 @@ afterEach(async () => {
 });
 
 describe("the Home screen", () => {
-  it("starts as an empty Home", async () => {
+  it("starts with the host launcher on Home", async () => {
     const store = await ScreenStore.open(path);
 
     expect(store.state()).toEqual({
@@ -37,27 +53,45 @@ describe("the Home screen", () => {
       version: 3,
       id: HOME_SCREEN_ID,
       name: HOME_SCREEN_NAME,
-      widgets: [],
+      widgets: [{ registryId: DESK_APPS_WIDGET, size: "full", x: 0, y: 0 }],
     });
   });
 
-  it("migrates the old host app grid out of Home", async () => {
+  it("adds the launcher to an existing empty Home once", async () => {
     const set = await ScreenSet.open({
       directory: join(root, "screens"),
       indexFile: join(root, SCREENS_INDEX_FILENAME),
     });
-    await set.store(HOME_SCREEN_ID)?.add({ registryId: DESK_APPS_WIDGET, size: "full" });
+    await set.store(HOME_SCREEN_ID)?.remove(DESK_APPS_WIDGET);
+    expect(set.screen(HOME_SCREEN_ID)?.widgets).toEqual([]);
 
     await migrateHome(set);
 
-    expect(set.screen(HOME_SCREEN_ID)?.widgets).toEqual([]);
+    expect(set.screen(HOME_SCREEN_ID)?.widgets).toEqual([
+      { registryId: DESK_APPS_WIDGET, size: "full", x: 0, y: 0 },
+    ]);
 
     await set.flush();
     const reopened = await ScreenSet.open({
       directory: join(root, "screens"),
       indexFile: join(root, SCREENS_INDEX_FILENAME),
     });
-    expect(reopened.screen(HOME_SCREEN_ID)?.widgets).toEqual([]);
+    expect(reopened.screen(HOME_SCREEN_ID)?.widgets).toEqual([
+      { registryId: DESK_APPS_WIDGET, size: "full", x: 0, y: 0 },
+    ]);
+  });
+
+  it("leaves a Home with other widgets and no launcher alone", async () => {
+    const set = await ScreenSet.open({
+      directory: join(root, "screens"),
+      indexFile: join(root, SCREENS_INDEX_FILENAME),
+    });
+    await set.store(HOME_SCREEN_ID)?.remove(DESK_APPS_WIDGET);
+    await set.store(HOME_SCREEN_ID)?.add({ registryId: "welcome.notes", size: "2x1" });
+
+    await migrateHome(set);
+
+    expect(entryIds(set.screen(HOME_SCREEN_ID)?.widgets ?? [])).toEqual(["welcome.notes"]);
   });
 
   it("does not write until something changes", async () => {
@@ -66,18 +100,18 @@ describe("the Home screen", () => {
   });
 
   it("saves a change and restores it", async () => {
-    const first = await ScreenStore.open(path);
+    const first = await ScreenStore.open(path, blankHome());
     await first.add({ registryId: "welcome.notes", size: "2x1" });
     await first.resize("welcome.notes", "1x1");
 
-    const second = await ScreenStore.open(path);
+    const second = await ScreenStore.open(path, blankHome());
     expect(second.state().widgets).toEqual([
       { registryId: "welcome.notes", size: "1x1", x: 0, y: 0 },
     ]);
   });
 
   it("keeps a backup of the previous snapshot beside the document", async () => {
-    const store = await ScreenStore.open(path);
+    const store = await ScreenStore.open(path, blankHome());
     await store.add({ registryId: "welcome.notes", size: "2x1" });
     await store.resize("welcome.notes", "1x1");
 
@@ -129,7 +163,7 @@ describe("the Home screen", () => {
 
 describe("editing a Screen", () => {
   it("adds, moves, resizes and removes placements", async () => {
-    const store = await ScreenStore.open(path);
+    const store = await ScreenStore.open(path, blankHome());
     await expect(store.add({ registryId: "welcome.notes", size: "2x1" })).resolves.toBe(true);
     await expect(store.add({ registryId: "welcome.notes", size: "2x1" })).resolves.toBe(false);
     await store.add({ registryId: "scratch.board", size: "1x1" });
@@ -155,7 +189,7 @@ describe("editing a Screen", () => {
   });
 
   it("moves a placement with the keyboard's earlier and later actions", async () => {
-    const store = await ScreenStore.open(path);
+    const store = await ScreenStore.open(path, blankHome());
     await store.add({ registryId: "welcome.notes", size: "2x1" });
     await store.add({ registryId: "scratch.board", size: "1x1" });
 
@@ -166,8 +200,130 @@ describe("editing a Screen", () => {
     expect(entryIds(store.state().widgets)).toEqual(["welcome.notes", "scratch.board"]);
   });
 
+  it("pushes colliding tiles down and undoes the whole change", async () => {
+    const store = await ScreenStore.open(path, blankHome());
+    await store.add({ registryId: "welcome.notes", size: "1x1", x: 0, y: 0 });
+    await store.add({ registryId: "scratch.board", size: "1x1", x: 1, y: 0 });
+    await store.add({ registryId: "moving.tile", size: "2x1", x: 2, y: 0 });
+
+    await expect(store.place("moving.tile", 0, 0)).resolves.toBe(true);
+
+    const placements = new Map(
+      store
+        .state()
+        .widgets.flatMap((entry) => (isScreenRow(entry) ? [] : [entry]))
+        .map((entry) => [entry.registryId, entry]),
+    );
+    expect(placements.get("moving.tile")).toMatchObject({ x: 0, y: 0 });
+    expect(placements.get("welcome.notes")).toMatchObject({ x: 0, y: 1 });
+    expect(placements.get("scratch.board")).toMatchObject({ x: 1, y: 1 });
+
+    await expect(store.undo()).resolves.toBe(true);
+    const restored = new Map(
+      store
+        .state()
+        .widgets.flatMap((entry) => (isScreenRow(entry) ? [] : [entry]))
+        .map((entry) => [entry.registryId, entry]),
+    );
+    expect(restored.get("moving.tile")).toMatchObject({ x: 2, y: 0 });
+    expect(restored.get("welcome.notes")).toMatchObject({ x: 0, y: 0 });
+    expect(restored.get("scratch.board")).toMatchObject({ x: 1, y: 0 });
+  });
+
+  it("makes room for a resize and undoes it", async () => {
+    const store = await ScreenStore.open(path, blankHome());
+    await store.add({ registryId: "growing.tile", size: "1x1", x: 0, y: 0 });
+    await store.add({ registryId: "neighbour.tile", size: "1x1", x: 1, y: 0 });
+
+    await expect(store.resize("growing.tile", "2x1")).resolves.toBe(true);
+
+    const placements = new Map(
+      store
+        .state()
+        .widgets.flatMap((entry) => (isScreenRow(entry) ? [] : [entry]))
+        .map((entry) => [entry.registryId, entry]),
+    );
+    expect(placements.get("growing.tile")).toMatchObject({ size: "2x1", x: 0, y: 0 });
+    expect(placements.get("neighbour.tile")).toMatchObject({ x: 0, y: 1 });
+
+    await expect(store.undo()).resolves.toBe(true);
+    expect(
+      store
+        .state()
+        .widgets.find((entry) => !isScreenRow(entry) && entry.registryId === "growing.tile"),
+    ).toMatchObject({ size: "1x1", x: 0, y: 0 });
+  });
+
+  it("pushes a row down when a tile is dropped on its cells", async () => {
+    const store = await ScreenStore.open(path, blankHome());
+    await store.addRow({
+      kind: "row",
+      size: "full",
+      x: 0,
+      y: 0,
+      layout: "row",
+      items: [
+        { registryId: "planner.quick-task", weight: 2 },
+        { registryId: "budget.saved-views", weight: 1 },
+      ],
+    });
+    await store.add({ registryId: "moving.tile", size: "1x1", x: 0, y: 5 });
+
+    await expect(store.place("moving.tile", 0, 0)).resolves.toBe(true);
+
+    const row = store.state().widgets.find((entry) => isScreenRow(entry));
+    expect(row).toMatchObject({ y: 1 });
+    expect(
+      store
+        .state()
+        .widgets.find((entry) => !isScreenRow(entry) && entry.registryId === "moving.tile"),
+    ).toMatchObject({ x: 0, y: 0 });
+  });
+
+  it("pushes a row down when a resize covers its cells", async () => {
+    const store = await ScreenStore.open(path, blankHome());
+    await store.addRow({
+      kind: "row",
+      size: "full",
+      x: 0,
+      y: 1,
+      layout: "row",
+      items: [
+        { registryId: "planner.quick-task", weight: 2 },
+        { registryId: "budget.saved-views", weight: 1 },
+      ],
+    });
+    await store.add({ registryId: "growing.tile", size: "1x1", x: 0, y: 0 });
+
+    await expect(store.resize("growing.tile", "2x2")).resolves.toBe(true);
+
+    const row = store.state().widgets.find((entry) => isScreenRow(entry));
+    expect(row).toMatchObject({ y: 2 });
+  });
+
+  it("refuses the sixty-fifth placement", async () => {
+    const store = await ScreenStore.open(path, blankHome());
+    for (let index = 0; index < MAX_SCREEN_PLACEMENTS; index += 1) {
+      await expect(store.add({ registryId: `cap.w${index}`, size: "1x1" })).resolves.toBe(true);
+    }
+    await expect(store.add({ registryId: "cap.over", size: "1x1" })).resolves.toBe(false);
+  });
+
+  it("expires one-step Undo after six seconds", async () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(0);
+      const store = await ScreenStore.open(path, blankHome());
+      await store.add({ registryId: "timed.tile", size: "1x1", x: 0, y: 0 });
+      vi.advanceTimersByTime(6001);
+      await expect(store.undo()).resolves.toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("keeps an unknown widget and its unknown settings across a save", async () => {
-    const store = await ScreenStore.open(path);
+    const store = await ScreenStore.open(path, blankHome());
     await store.add({
       registryId: "ghost.notes",
       size: "2x1",
@@ -268,9 +424,10 @@ describe("the Screens set", () => {
 
   it("writers never escape the screens directory or change another Screen", async () => {
     const set = await screenSet();
+    const before = set.screen(HOME_SCREEN_ID)?.widgets;
     const work = await set.create("Work");
     await set.store(work)?.add({ registryId: "welcome.notes", size: "2x1" });
-    expect(set.screen(HOME_SCREEN_ID)?.widgets).toEqual([]);
+    expect(set.screen(HOME_SCREEN_ID)?.widgets).toEqual(before);
   });
 });
 

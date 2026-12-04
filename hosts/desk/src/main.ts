@@ -108,8 +108,8 @@ import { planUninstall } from "./lifecycle.js";
 import {
   completeOnboarding,
   isFirstRun,
-  needsHomeAppsMigration,
-  recordHomeAppsMigration,
+  needsHomeLauncherMigration,
+  recordHomeLauncherMigration,
 } from "./onboarding.js";
 import { documentScopeLabel, documentsRootFor } from "./packIdentity.js";
 import {
@@ -480,9 +480,9 @@ async function bootstrap(): Promise<void> {
     directory: join(dataRoot, "screens"),
     indexFile: join(dataRoot, SCREENS_INDEX_FILENAME),
   });
-  if (await needsHomeAppsMigration(dataRoot)) {
+  if (await needsHomeLauncherMigration(dataRoot)) {
     await migrateHome(screenStore);
-    await recordHomeAppsMigration(dataRoot);
+    await recordHomeLauncherMigration(dataRoot);
   }
   // One store per (container, pack) under the publisher's root. This is host
   // data, deliberately separate from the pack's code root.
@@ -1430,30 +1430,40 @@ function registerIpc(): void {
   });
   onChrome(CHROME_IPC.addWidget, async (registryId) => {
     if (typeof registryId !== "string") return undefined;
-    await window?.addScreenWidget(registryId);
-    return window?.state();
+    const changed = (await window?.addScreenWidget(registryId)) ?? false;
+    return { state: window?.state(), changed };
   });
   onChrome(CHROME_IPC.removeWidget, async (registryId) => {
     if (typeof registryId !== "string") return undefined;
-    await window?.removeScreenWidget(registryId);
-    return window?.state();
+    const changed = (await window?.removeScreenWidget(registryId)) ?? false;
+    return { state: window?.state(), changed };
   });
   onChrome(CHROME_IPC.moveWidget, async (registryId, direction) => {
     if (typeof registryId !== "string" || typeof direction !== "string") return undefined;
-    await window?.moveScreenWidget(registryId, direction);
-    return window?.state();
+    const changed = (await window?.moveScreenWidget(registryId, direction)) ?? false;
+    return { state: window?.state(), changed };
   });
   onChrome(CHROME_IPC.resizeWidget, async (registryId, size) => {
     if (typeof registryId !== "string" || typeof size !== "string") return undefined;
-    await window?.resizeScreenWidget(registryId, size);
-    return window?.state();
+    const changed = (await window?.resizeScreenWidget(registryId, size)) ?? false;
+    return { state: window?.state(), changed };
   });
   onChrome(CHROME_IPC.placeWidget, async (registryId, x, y) => {
     if (typeof registryId !== "string" || typeof x !== "number" || typeof y !== "number") {
       return undefined;
     }
-    await window?.placeScreenWidget(registryId, x, y);
-    return window?.state();
+    const changed = (await window?.placeScreenWidget(registryId, x, y)) ?? false;
+    return { state: window?.state(), changed };
+  });
+  onChrome(CHROME_IPC.undoScreenWidget, async () => {
+    const changed = (await window?.undoScreenWidget()) ?? false;
+    return { state: window?.state(), changed };
+  });
+  onChrome(CHROME_IPC.reorderWidget, async (registryId, beforeRegistryId) => {
+    if (typeof registryId !== "string") return undefined;
+    if (beforeRegistryId !== null && typeof beforeRegistryId !== "string") return undefined;
+    const changed = (await window?.reorderScreenWidget(registryId, beforeRegistryId)) ?? false;
+    return { state: window?.state(), changed };
   });
   onChrome(CHROME_IPC.createScreen, async (name) => {
     if (typeof name !== "string") return undefined;

@@ -1,6 +1,6 @@
 import type { KeyValueStore } from "@suite/go";
-import { isScreenRow } from "@suite/screens";
-import { describe, expect, it } from "vitest";
+import { exportScreenFile, isScreenRow, ScreenDocument } from "@suite/screens";
+import { describe, expect, it, vi } from "vitest";
 import {
   defaultHomeScreen,
   GO_APPS_WIDGET,
@@ -108,6 +108,89 @@ describe("widgets", () => {
 
     expect(await set.removeWidget(HOME_SCREEN_ID, "notes.card")).toBe(true);
     expect(set.screen(HOME_SCREEN_ID)?.widgets).toHaveLength(1);
+  });
+
+  it("pushes colliding tiles down and undoes the whole place", async () => {
+    const set = await openScreenSet(memory());
+    await set.add(HOME_SCREEN_ID, "a.tile", "1x1");
+    await set.add(HOME_SCREEN_ID, "b.tile", "1x1");
+    await set.add(HOME_SCREEN_ID, "moving.tile", "2x1");
+
+    expect(await set.placeWidget(HOME_SCREEN_ID, "moving.tile", 1, 1)).toBe(true);
+
+    const beforeUndo = set.screen(HOME_SCREEN_ID);
+    const flat = (beforeUndo?.widgets ?? []).flatMap((entry) =>
+      isScreenRow(entry) ? [] : [entry],
+    );
+    const byId = new Map(flat.map((entry) => [entry.registryId, entry]));
+    expect(byId.get("moving.tile")).toMatchObject({ x: 1, y: 1 });
+    expect(byId.get("a.tile")).toMatchObject({ y: 1 });
+    expect(byId.get("b.tile")).toMatchObject({ y: 2 });
+
+    expect(await set.undo(HOME_SCREEN_ID)).toBe(true);
+    const restored = (set.screen(HOME_SCREEN_ID)?.widgets ?? []).flatMap((entry) =>
+      isScreenRow(entry) ? [] : [entry],
+    );
+    expect(restored.find((entry) => entry.registryId === "moving.tile")).toMatchObject({
+      x: 2,
+      y: 1,
+    });
+  });
+
+  it("pushes a row down when a tile is dropped on its cells", async () => {
+    const set = await openScreenSet(memory());
+    const document = ScreenDocument.create({
+      ...defaultHomeScreen(),
+      id: "work",
+      name: "Work",
+      widgets: [
+        {
+          kind: "row",
+          size: "full",
+          x: 0,
+          y: 0,
+          layout: "row",
+          items: [
+            { registryId: "planner.quick-task", weight: 2 },
+            { registryId: "budget.saved-views", weight: 1 },
+          ],
+        },
+        { registryId: "moving.tile", size: "1x1", x: 0, y: 5 },
+      ],
+    });
+    const imported = await set.importScreen(exportScreenFile(document, { home: false }));
+    expect(imported.ok).toBe(true);
+    if (!imported.ok) return;
+
+    expect(await set.placeWidget(imported.id, "moving.tile", 0, 0)).toBe(true);
+    const screen = set.screen(imported.id);
+    const row = screen?.widgets.find((entry) => isScreenRow(entry));
+    expect(row).toMatchObject({ y: 1 });
+    expect(
+      screen?.widgets.find((entry) => !isScreenRow(entry) && entry.registryId === "moving.tile"),
+    ).toMatchObject({ x: 0, y: 0 });
+  });
+
+  it("expires one-step Undo after six seconds", async () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(0);
+      const set = await openScreenSet(memory());
+      expect(await set.add(HOME_SCREEN_ID, "timed.tile", "1x1")).toBe(true);
+      vi.advanceTimersByTime(6001);
+      expect(await set.undo(HOME_SCREEN_ID)).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("refuses the sixty-fifth placement", async () => {
+    const set = await openScreenSet(memory());
+    const work = await set.create("Cap");
+    for (let index = 0; index < 64; index += 1) {
+      expect(await set.add(work, `tile.w${index}`, "1x1")).toBe(true);
+    }
+    expect(await set.add(work, "tile.65", "1x1")).toBe(false);
   });
 
   it("keeps an unknown registry id and its settings in the document", async () => {

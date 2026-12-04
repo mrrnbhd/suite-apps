@@ -2,7 +2,7 @@ import { join } from "node:path";
 import type { MenuSlotAction, MenuSlots, PackInstallProgressUpdate } from "@suite/contracts";
 import { originKey } from "@suite/desktop";
 import { SUITE_PUBLISHER_ID } from "@suite/pack";
-import { isWidgetRegistryId } from "@suite/screens";
+import { isWidgetRegistryId, MAX_SCREEN_PLACEMENTS, screenPlacementCount } from "@suite/screens";
 import type { PackInstallNotice } from "@suite/ui/chrome";
 import {
   app,
@@ -427,7 +427,9 @@ export class ShellWindow {
       seen.add(tab.screenId);
       const screen = this.#screens.screen(tab.screenId);
       if (screen !== null) {
-        views.push(screenView(screen, this.#packs, registry, width));
+        views.push(
+          screenView(screen, this.#packs, registry, width, this.#screens.keys(tab.screenId)),
+        );
         continue;
       }
       views.push({
@@ -437,6 +439,8 @@ export class ShellWindow {
         narrow: false,
         widgets: [],
         choices: [],
+        placements: 0,
+        placementLimit: MAX_SCREEN_PLACEMENTS,
       });
     }
 
@@ -1008,10 +1012,15 @@ export class ShellWindow {
    * Add one placement to the active Screen. The registry decides its first size, and
    * a duplicate id is refused by the document, which says so in the notice.
    */
-  async addScreenWidget(registryId: string): Promise<void> {
-    if (!isWidgetRegistryId(registryId)) return;
+  async addScreenWidget(registryId: string): Promise<boolean> {
+    if (!isWidgetRegistryId(registryId)) return false;
     const store = this.#activeScreenStore();
-    if (store === null) return;
+    if (store === null) return false;
+    if (screenPlacementCount(store.state().widgets) >= MAX_SCREEN_PLACEMENTS) {
+      this.#notice = `Home has ${MAX_SCREEN_PLACEMENTS} widgets, the most a Screen holds. Remove one to add another.`;
+      this.broadcast();
+      return false;
+    }
     const registry = shellWidgetRegistry(this.#packs);
     const added = await store.add({
       registryId,
@@ -1019,35 +1028,62 @@ export class ShellWindow {
     });
     this.#notice = added ? null : `${registryId} is already on this Screen.`;
     this.broadcast();
+    return added;
   }
 
-  async removeScreenWidget(registryId: string): Promise<void> {
-    if (!isWidgetRegistryId(registryId)) return;
-    await this.#activeScreenStore()?.remove(registryId);
-    this.#notice = null;
+  async removeScreenWidget(registryId: string): Promise<boolean> {
+    if (!isPlacementKey(registryId)) return false;
+    const changed = (await this.#activeScreenStore()?.remove(registryId)) ?? false;
+    this.#notice = changed ? null : "That tile cannot be removed.";
     this.broadcast();
+    return changed;
   }
 
-  async moveScreenWidget(registryId: string, direction: string): Promise<void> {
-    if (!isWidgetRegistryId(registryId)) return;
-    if (direction !== "earlier" && direction !== "later") return;
-    await this.#activeScreenStore()?.moveBy(registryId, direction);
+  async moveScreenWidget(registryId: string, direction: string): Promise<boolean> {
+    if (!isPlacementKey(registryId)) return false;
+    if (direction !== "earlier" && direction !== "later") return false;
+    const changed = (await this.#activeScreenStore()?.moveBy(registryId, direction)) ?? false;
+    this.#notice = changed ? null : "No room to move there.";
     this.broadcast();
+    return changed;
   }
 
-  async resizeScreenWidget(registryId: string, size: string): Promise<void> {
-    if (!isWidgetRegistryId(registryId)) return;
-    if (!isWidgetSize(size)) return;
-    await this.#activeScreenStore()?.resize(registryId, size);
+  async resizeScreenWidget(registryId: string, size: string): Promise<boolean> {
+    if (!isPlacementKey(registryId)) return false;
+    if (!isWidgetSize(size)) return false;
+    const changed = (await this.#activeScreenStore()?.resize(registryId, size)) ?? false;
+    this.#notice = changed ? null : "That tile cannot be resized there.";
     this.broadcast();
+    return changed;
   }
 
   /** Move a placement to a cell on the Screen's four-cell grid. */
-  async placeScreenWidget(registryId: string, x: number, y: number): Promise<void> {
-    if (!isWidgetRegistryId(registryId)) return;
-    if (!Number.isInteger(x) || !Number.isInteger(y) || x < 0 || y < 0) return;
-    await this.#activeScreenStore()?.place(registryId, x, y);
+  async placeScreenWidget(registryId: string, x: number, y: number): Promise<boolean> {
+    if (!isPlacementKey(registryId)) return false;
+    if (!Number.isInteger(x) || !Number.isInteger(y) || x < 0 || y < 0) return false;
+    const changed = (await this.#activeScreenStore()?.place(registryId, x, y)) ?? false;
+    this.#notice = changed ? null : "That tile cannot move there.";
     this.broadcast();
+    return changed;
+  }
+
+  /** Move one placement to a one-column insertion point. */
+  async reorderScreenWidget(registryId: string, beforeRegistryId: string | null): Promise<boolean> {
+    if (!isPlacementKey(registryId)) return false;
+    if (beforeRegistryId !== null && !isPlacementKey(beforeRegistryId)) return false;
+    const changed =
+      (await this.#activeScreenStore()?.reorder(registryId, beforeRegistryId)) ?? false;
+    this.#notice = changed ? null : "That tile cannot move there.";
+    this.broadcast();
+    return changed;
+  }
+
+  /** Undo the last placement change on the active Screen. */
+  async undoScreenWidget(): Promise<boolean> {
+    const changed = (await this.#activeScreenStore()?.undo()) ?? false;
+    this.#notice = changed ? null : "There is nothing to undo.";
+    this.broadcast();
+    return changed;
   }
 
   /** Create a Screen, then show it in a tab. */
@@ -1536,4 +1572,9 @@ function configurePackSession(pack: PackInfo, containerId: string): void {
     }
     callback({ cancel: true });
   });
+}
+
+/** A flat widget id or the stable key of a composite row. */
+function isPlacementKey(value: string): boolean {
+  return isWidgetRegistryId(value) || /^#row-[1-9][0-9]*$/u.test(value);
 }

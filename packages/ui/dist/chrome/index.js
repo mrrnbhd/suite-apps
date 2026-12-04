@@ -23,6 +23,7 @@ export { packMenuZones, } from "./PackMenuSlots.js";
 export { NewTabPicker, } from "./NewTabPicker.js";
 export { PackCard, } from "./PackCard.js";
 export { hasPackMark, PACK_MARK_ARTWORK, PackMark, } from "./PackMark.js";
+export { AppShelf } from "./AppShelf.js";
 export { PackHomeGrid } from "./PackHomeGrid.js";
 export { PackRail, } from "./PackRail.js";
 export { PackSettings, packSettingsSections, } from "./PackSettings.js";

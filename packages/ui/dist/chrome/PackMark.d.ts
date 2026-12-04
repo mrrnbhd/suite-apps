@@ -15,7 +15,7 @@ import type { ReactNode } from "react";
  * `packMarks.test.tsx` reads the four `icon.svg` files and fails if a path here
  * drifts from the artwork a person sees in the app's window.
  */
-export type PackMarkSize = "xs" | "sm" | "md" | "lg";
+export type PackMarkSize = "xs" | "sm" | "md" | "lg" | "xl";
 export interface PackMarkArtwork {
     readonly viewBox: string;
     readonly paths: readonly string[];

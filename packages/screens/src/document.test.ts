@@ -5,8 +5,8 @@ import {
   isScreenRow,
   type Screen,
   type ScreenEntry,
-  screenEntryRegistryIds,
   SUITE_SCREEN_VERSION,
+  screenEntryRegistryIds,
 } from "./screen.js";
 
 function entryIds(entries: readonly ScreenEntry[]): string[] {
@@ -335,6 +335,36 @@ describe("ScreenDocument", () => {
       "welcome.notes",
       "budget.saved-views",
     ]);
+  });
+
+  it("moves, resizes and removes a row by its document key", () => {
+    const document = ScreenDocument.create({ ...initial, widgets: [] });
+    expect(
+      document.addRow({
+        kind: "row",
+        size: "full",
+        layout: "row",
+        items: [
+          { registryId: "welcome.notes", weight: 1 },
+          { registryId: "budget.saved-views", weight: 1 },
+        ],
+      }),
+    ).toBe(true);
+
+    const key = document.keys()[0];
+    expect(key).toBe("#row-1");
+    if (key === undefined) return;
+
+    expect(document.place(key, 0, 3)).toBe(true);
+    expect(document.resize(key, "2x1")).toBe(true);
+    const moved = document.state().widgets[0];
+    expect(moved !== undefined && isScreenRow(moved) ? moved : null).toMatchObject({
+      size: "2x1",
+      y: 3,
+    });
+
+    expect(document.remove(key)).toBe(true);
+    expect(document.state().widgets).toEqual([]);
   });
 
   it("keeps unknown settings on a row child across a snapshot", () => {

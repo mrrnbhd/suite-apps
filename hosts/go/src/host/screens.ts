@@ -2,11 +2,17 @@ import type { KeyValueStore } from "@suite/go";
 import {
   exportScreenFile,
   isScreenRow,
+  MAX_SCREEN_PLACEMENTS,
+  type PlacedWidget,
   parseScreenFile,
+  planPlacement,
+  SCREEN_UNDO_WINDOW_MS,
   type Screen,
   ScreenDocument,
   SUITE_SCREEN_FORMAT,
   SUITE_SCREEN_VERSION,
+  screenPlacementCount,
+  sizeCells,
 } from "@suite/screens";
 
 /**
@@ -67,6 +73,8 @@ interface ScreenRecord {
   readonly document: ScreenDocument | null;
   readonly name: string;
   readonly readable: boolean;
+  /** The last placement state and when it changed, kept for one-step Undo. */
+  readonly previous?: { readonly screen: Screen; readonly at: number } | null;
 }
 
 export interface ScreenSet {
@@ -74,6 +82,8 @@ export interface ScreenSet {
   summaries(): readonly GoScreenSummary[];
   /** One Screen, or null when it is not in the set or could not be read. */
   screen(id: string): Screen | null;
+  /** The order keys of one Screen, aligned with its widgets. */
+  keys(id: string): readonly string[];
   create(name: string): Promise<string>;
   rename(id: string, name: string): Promise<boolean>;
   duplicate(id: string): Promise<string | null>;
@@ -84,6 +94,8 @@ export interface ScreenSet {
   moveWidget(id: string, registryId: string, direction: "earlier" | "later"): Promise<boolean>;
   resizeWidget(id: string, registryId: string, size: string): Promise<boolean>;
   placeWidget(id: string, registryId: string, x: number, y: number): Promise<boolean>;
+  reorder(id: string, registryId: string, beforeRegistryId: string | null): Promise<boolean>;
+  undo(id: string): Promise<boolean>;
   exportScreen(id: string): Uint8Array | null;
   importScreen(bytes: Uint8Array): Promise<GoScreenImport>;
   flush(): Promise<void>;
@@ -124,6 +136,25 @@ export function defaultHomeScreen(): Screen {
     name: HOME_SCREEN_NAME,
     widgets: [{ registryId: GO_APPS_WIDGET, size: "full", x: 0, y: 0 }],
   };
+}
+
+function flatWidgets(screen: Screen, keys: readonly string[]): readonly PlacedWidget[] {
+  let rowNumber = 0;
+  return screen.widgets.map((entry, index) => {
+    let fallback: string;
+    if (isScreenRow(entry)) {
+      rowNumber += 1;
+      fallback = `#row-${rowNumber}`;
+    } else {
+      fallback = entry.registryId;
+    }
+    return {
+      registryId: keys[index] ?? fallback,
+      x: entry.x,
+      y: entry.y,
+      size: entry.size,
+    };
+  });
 }
 
 function documentFor(screen: Screen): ScreenDocument {
@@ -257,8 +288,13 @@ export async function openScreenSet(store: KeyValueStore): Promise<ScreenSet> {
   ): Promise<boolean> => {
     const record = recordOf(id);
     if (record === undefined || record.document === null) return false;
+    const before = record.document.state();
     if (!change(record.document)) return false;
-    records.set(id, { ...record, name: record.document.state().name });
+    records.set(id, {
+      ...record,
+      name: record.document.state().name,
+      previous: { screen: before, at: Date.now() },
+    });
     await persist(id, record.document);
     return true;
   };
@@ -277,6 +313,11 @@ export async function openScreenSet(store: KeyValueStore): Promise<ScreenSet> {
     screen(id) {
       const record = recordOf(id);
       return record?.document?.state() ?? null;
+    },
+
+    keys(id) {
+      const record = recordOf(id);
+      return record?.document?.keys() ?? [];
     },
 
     async create(name) {
@@ -368,7 +409,11 @@ export async function openScreenSet(store: KeyValueStore): Promise<ScreenSet> {
     setHome,
 
     add(id, registryId, size) {
-      return mutate(id, (document) => document.add({ registryId, size }));
+      return mutate(id, (document) =>
+        screenPlacementCount(document.state().widgets) >= MAX_SCREEN_PLACEMENTS
+          ? false
+          : document.add({ registryId, size }),
+      );
     },
 
     removeWidget(id, registryId) {
@@ -381,11 +426,77 @@ export async function openScreenSet(store: KeyValueStore): Promise<ScreenSet> {
 
     resizeWidget(id, registryId, size) {
       if (!isWidgetSize(size)) return Promise.resolve(false);
-      return mutate(id, (document) => document.resize(registryId, size));
+      return mutate(id, (document) => {
+        const state = document.state();
+        const current = flatWidgets(state, document.keys()).find(
+          (entry) => entry.registryId === registryId,
+        );
+        if (current === undefined) return false;
+        const cells = sizeCells(size);
+        const x = Math.min(current.x, 4 - cells.w);
+        const plan = planPlacement(flatWidgets(state, document.keys()), {
+          registryId,
+          x,
+          y: current.y,
+          size,
+        });
+        if (!plan.ok) return false;
+        for (const move of plan.moves) document.place(move.registryId, move.x, move.y);
+        return document.resize(registryId, size);
+      });
     },
 
     placeWidget(id, registryId, x, y) {
-      return mutate(id, (document) => document.place(registryId, x, y));
+      return mutate(id, (document) => {
+        const state = document.state();
+        const current = flatWidgets(state, document.keys()).find(
+          (entry) => entry.registryId === registryId,
+        );
+        if (current === undefined) return false;
+        const plan = planPlacement(flatWidgets(state, document.keys()), {
+          registryId,
+          x,
+          y,
+          size: current.size,
+        });
+        if (!plan.ok) return false;
+        for (const move of plan.moves) document.place(move.registryId, move.x, move.y);
+        return document.place(registryId, x, y);
+      });
+    },
+
+    reorder(id, registryId, beforeRegistryId) {
+      return mutate(id, (document) => {
+        const state = document.state();
+        const flat = flatWidgets(state, document.keys());
+        if (!flat.some((entry) => entry.registryId === registryId)) return false;
+        if (beforeRegistryId === null) {
+          const last = [...flat].reverse().find((entry) => entry.registryId !== registryId);
+          return last === undefined ? false : document.move(registryId, { after: last.registryId });
+        }
+        if (!flat.some((entry) => entry.registryId === beforeRegistryId)) return false;
+        return document.move(registryId, { before: beforeRegistryId });
+      });
+    },
+
+    async undo(id) {
+      const record = recordOf(id);
+      if (record?.document === undefined || record.document === null || record.previous == null) {
+        return false;
+      }
+      if (Date.now() - record.previous.at > SCREEN_UNDO_WINDOW_MS) {
+        records.set(id, { ...record, previous: null });
+        return false;
+      }
+      const document = documentFor(record.previous.screen);
+      records.set(id, {
+        ...record,
+        document,
+        name: document.state().name,
+        previous: null,
+      });
+      await persist(id, document);
+      return true;
     },
 
     exportScreen(id) {

@@ -5,15 +5,21 @@ import type { SuiteWidgetSize } from "@suite/contracts";
 import {
   exportScreenFile,
   isScreenRow,
+  MAX_SCREEN_PLACEMENTS,
   type NewScreenRow,
   type NewScreenWidget,
+  type PlacedWidget,
   parseScreenFile,
+  planPlacement,
+  SCREEN_UNDO_WINDOW_MS,
   type Screen,
   ScreenDocument,
   type ScreenPlacement,
   type ScreenRefusal,
   SUITE_SCREEN_FORMAT,
   SUITE_SCREEN_VERSION,
+  screenPlacementCount,
+  sizeCells,
 } from "@suite/screens";
 import { defaultHomeScreen, HOME_SCREEN_ID } from "./home.js";
 
@@ -37,7 +43,8 @@ export type WidgetDirection = "earlier" | "later";
 
 export class ScreenStore {
   readonly #path: string;
-  readonly #document: ScreenDocument;
+  #document: ScreenDocument;
+  #history: { readonly screen: Screen; readonly at: number } | null = null;
   #writeChain: Promise<void> = Promise.resolve();
 
   private constructor(path: string, document: ScreenDocument) {
@@ -106,20 +113,29 @@ export class ScreenStore {
     return this.#document.state();
   }
 
+  /** The document's order keys, aligned with `state().widgets`. */
+  keys(): readonly string[] {
+    return this.#document.keys();
+  }
+
   async add(widget: NewScreenWidget): Promise<boolean> {
-    return this.#mutate(this.#document.add(widget));
+    return this.#apply(
+      () =>
+        screenPlacementCount(this.state().widgets) < MAX_SCREEN_PLACEMENTS &&
+        this.#document.add(widget),
+    );
   }
 
   async addRow(row: NewScreenRow): Promise<boolean> {
-    return this.#mutate(this.#document.addRow(row));
+    return this.#apply(() => this.#document.addRow(row));
   }
 
   async remove(registryId: string): Promise<boolean> {
-    return this.#mutate(this.#document.remove(registryId));
+    return this.#apply(() => this.#document.remove(registryId));
   }
 
   async move(registryId: string, placement: ScreenPlacement): Promise<boolean> {
-    return this.#mutate(this.#document.move(registryId, placement));
+    return this.#apply(() => this.#document.move(registryId, placement));
   }
 
   /**
@@ -128,23 +144,104 @@ export class ScreenStore {
    * The document owns the order entries, so a row next to a widget is a valid step.
    */
   async moveBy(registryId: string, direction: WidgetDirection): Promise<boolean> {
-    return this.#mutate(this.#document.moveBy(registryId, direction));
+    return this.#apply(() => this.#document.moveBy(registryId, direction));
   }
 
+  /**
+   * Resize and make room for the new footprint.
+   *
+   * The requested top-left is clamped to the grid exactly as the document clamps it; every
+   * tile already in the new footprint moves to the first free cell below it. The document's
+   * `resize` remains the primitive; this only computes the moves so no overlap is written.
+   */
   async resize(registryId: string, size: SuiteWidgetSize): Promise<boolean> {
-    return this.#mutate(this.#document.resize(registryId, size));
+    return this.#apply(() => {
+      const state = this.state();
+      const current = flatWidgets(state, this.keys()).find(
+        (entry) => entry.registryId === registryId,
+      );
+      if (current === undefined) return false;
+      const cells = sizeCells(size);
+      const x = Math.min(current.x, 4 - cells.w);
+      const plan = planPlacement(flatWidgets(state, this.keys()), {
+        registryId,
+        x,
+        y: current.y,
+        size,
+      });
+      if (!plan.ok) return false;
+      for (const move of plan.moves) this.#document.place(move.registryId, move.x, move.y);
+      return this.#document.resize(registryId, size);
+    });
   }
 
+  /**
+   * Move a placement and make room for it.
+   *
+   * The document's `place` is still the only write primitive. This method computes the
+   * neighbours that must move down first, applies them, then places the requested tile.
+   */
   async place(registryId: string, x: number, y: number): Promise<boolean> {
-    return this.#mutate(this.#document.place(registryId, x, y));
+    return this.#apply(() => {
+      const state = this.state();
+      const current = flatWidgets(state, this.keys()).find(
+        (entry) => entry.registryId === registryId,
+      );
+      if (current === undefined) return false;
+      const plan = planPlacement(flatWidgets(state, this.keys()), {
+        registryId,
+        x,
+        y,
+        size: current.size,
+      });
+      if (!plan.ok) return false;
+      for (const move of plan.moves) this.#document.place(move.registryId, move.x, move.y);
+      return this.#document.place(registryId, x, y);
+    });
+  }
+
+  /** Move a flat placement to a one-column insertion point. */
+  async reorder(registryId: string, beforeRegistryId: string | null): Promise<boolean> {
+    return this.#apply(() => {
+      const state = this.state();
+      if (!flatWidgets(state, this.keys()).some((entry) => entry.registryId === registryId))
+        return false;
+      if (beforeRegistryId === null) {
+        const last = [...flatWidgets(state, this.keys())]
+          .reverse()
+          .find((entry) => entry.registryId !== registryId);
+        return last === undefined
+          ? false
+          : this.#document.move(registryId, { after: last.registryId });
+      }
+      if (!flatWidgets(state, this.keys()).some((entry) => entry.registryId === beforeRegistryId))
+        return false;
+      return this.#document.move(registryId, { before: beforeRegistryId });
+    });
   }
 
   async setSetting(registryId: string, fieldId: string, value: string): Promise<boolean> {
-    return this.#mutate(this.#document.setSetting(registryId, fieldId, value));
+    return this.#apply(() => this.#document.setSetting(registryId, fieldId, value));
   }
 
   async clearSetting(registryId: string, fieldId: string): Promise<boolean> {
-    return this.#mutate(this.#document.clearSetting(registryId, fieldId));
+    return this.#apply(() => this.#document.clearSetting(registryId, fieldId));
+  }
+
+  /** Undo the last placement change, including the neighbours a push moved. */
+  async undo(): Promise<boolean> {
+    const previous = this.#history;
+    if (previous === null) return false;
+    if (Date.now() - previous.at > SCREEN_UNDO_WINDOW_MS) {
+      this.#history = null;
+      return false;
+    }
+    const created = ScreenDocument.fromJson(previous.screen);
+    if (!created.ok) return false;
+    this.#document = created.document;
+    this.#history = null;
+    await this.#save();
+    return true;
   }
 
   async flush(): Promise<void> {
@@ -156,8 +253,10 @@ export class ScreenStore {
     return exportScreenFile(this.#document, { home });
   }
 
-  async #mutate(changed: boolean): Promise<boolean> {
-    if (!changed) return false;
+  async #apply(change: () => boolean): Promise<boolean> {
+    const before = this.#document.state();
+    if (!change()) return false;
+    this.#history = { screen: before, at: Date.now() };
     await this.#save();
     return true;
   }
@@ -170,6 +269,25 @@ export class ScreenStore {
     this.#writeChain = next.catch(() => undefined);
     return next;
   }
+}
+
+function flatWidgets(screen: Screen, keys: readonly string[]): readonly PlacedWidget[] {
+  let rowNumber = 0;
+  return screen.widgets.map((entry, index) => {
+    let fallback: string;
+    if (isScreenRow(entry)) {
+      rowNumber += 1;
+      fallback = `#row-${rowNumber}`;
+    } else {
+      fallback = entry.registryId;
+    }
+    return {
+      registryId: keys[index] ?? fallback,
+      x: entry.x,
+      y: entry.y,
+      size: entry.size,
+    };
+  });
 }
 
 async function writeSnapshot(path: string, snapshot: Uint8Array): Promise<void> {
@@ -365,6 +483,11 @@ export class ScreenSet {
   /** The in-memory Screen for one id, or null when it is not in this set. */
   screen(id: string): Screen | null {
     return this.#stores.get(id)?.state() ?? null;
+  }
+
+  /** The order keys of one Screen, aligned with its widgets. */
+  keys(id: string): readonly string[] {
+    return this.#stores.get(id)?.keys() ?? [];
   }
 
   /** The store for one id, or null when it is not in this set. */

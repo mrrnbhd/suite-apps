@@ -15,6 +15,10 @@ are in [Version ownership](../../docs/operate/release.md#version-ownership).
   with the selected app's record in a sheet: publisher, key fingerprint, versions, access, update,
   reinstall, older versions and uninstall. A completed install is a short toast with **Details** and
   **Dismiss**; a failure stays on its row with **Retry**.
+- **Home is a mosaic you can edit.** The launcher is the first tile, installed apps open from it, and
+  **Add widget** opens a sheet. Tiles drag, resize from the corner, move from the keyboard and remove
+  with a six-second Undo; a composite row is one tile, not a row of child controls. Home holds at
+  most 64 placements.
 - **The first-run review fits the phone.** The shared wizard now keeps the chosen apps and the
   install action in a margin on a wide window and in a fixed bottom bar on the phone; **Details**
   opens as a sheet with Escape and focus return. The app row is its mark, name, version, one
