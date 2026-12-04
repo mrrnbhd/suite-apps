@@ -692,9 +692,11 @@ deliberately. It stays in [Ideas](../operate/ideas.md), not in this contract.
   stable-channel build can still be labeled `alpha`.
 - One identity per pre-release channel. Stable keeps `run.suite.<app>`; `slop`, `nightly` and
   `preview` are `run.suite.slop.<app>`, `run.suite.nightly.<app>` and `run.suite.preview.<app>` on the
-  branch of the same name. Every channel is its own install and its own data root, so all four can be
-  installed and updated side by side. Nightly and preview moved from the shared `run.suite.slop` id,
-  so an install made before #380 reinstalls once under the new id; no pre-release data is migrated.
+  branch of the same name. On Flatpak and Android, every channel is its own install and its own data
+  root, so all four can be installed and updated side by side; the Windows runtime data root is
+  shared until the split follow-up (#609). Nightly and preview moved from the shared
+  `run.suite.slop` id, so an install made before #380 reinstalls once under the new id; no
+  pre-release data is migrated.
   [One identity per pre-release channel](#one-identity-per-pre-release-channel-380) records the
   change.
 - Suite Go carries the same channel model in its package id: `run.suite.go` for stable and
@@ -712,8 +714,10 @@ deliberately. It stays in [Ideas](../operate/ideas.md), not in this contract.
   beside the Flatpak and the APK. [Platforms](../spec/platforms.md) moves it from a Tier 2 zip to a
   Tier 1 installer.
 - The installer carries the superapp's channel identity: `run.suite.desk` on stable and
-  `run.suite.<channel>.desk` on a pre-release. The product name, Electron data root, Start-menu entry
-  and file name carry the channel too, so all four installs can sit side by side.
+  `run.suite.<channel>.desk` on a pre-release. The app id, product name, Start-menu entry and file
+  name carry the channel, so the installers and shortcuts sit side by side. Electron's runtime data
+  root does not: `hosts/desk/src/main.ts` still names the app `Suite Desk` for every channel, so the
+  channels share one data root until the split follow-up (#609).
 - `hosts/desk/scripts/package-windows.mjs` builds it on the Windows runner. The release job
   silent-installs it, launches the installed app for ten seconds, writes the checksum, attests the
   bytes and uploads them for the publish job, which attaches them to the draft before publication
@@ -762,9 +766,10 @@ deliberately. It stays in [Ideas](../operate/ideas.md), not in this contract.
 ### One identity per pre-release channel (#380)
 
 - **The shared pre-release id is replaced.** `run.suite.slop.<app>` and `run.suite.slop.go` used to be
-  one identity for slop, nightly and preview. Each pre-release channel now has its own id and its own
-  data root, so all four superapp channels install and update beside each other. The branch names and
-  the channel digits do not change.
+  one identity for slop, nightly and preview. On Flatpak and Android, each pre-release channel now
+  has its own id and its own data root, so all four superapp channels install and update beside each
+  other; the Windows runtime data root is shared until the split follow-up (#609). The branch names
+  and the channel digits do not change.
 - **Slop was the one pre-release id that did not move in #380.** Its Desk id was
   then the shell form and its Go id was already `run.suite.slop.go`; the Desk
   rename later took the Desk id to `run.suite.slop.desk`. Nightly and preview

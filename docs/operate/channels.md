@@ -76,10 +76,11 @@ Slop is the one channel that publishes itself. Every code push to `main` publish
 the channel is always today's work rather than a build someone remembered to promote. The pipeline is
 [`.github/workflows/slop.yml`](../../.github/workflows/slop.yml).
 
-The page is one build, tagged `suite-slop-<YYYY.MM.DD>-<sha7>` and marked *pre-release*. Its title,
-body and Suite Go asset name the commit: the APK is
-`suite-go-slop-<version>-<sha7>.apk`. A second run for the same commit is a no-op, not a moved tag.
-A burst of pushes builds only the tip.
+The page is one build, tagged `suite-slop-<YYYY.MM.DD>-<sha7>` and marked *pre-release*. Its title
+and body name the commit, and so does the Suite Go APK's file name
+(`suite-go-slop-<version>-<sha7>.apk`). The Windows installer is named by channel and version only
+(`Suite-Desk-Slop-Setup-<version>-slop.exe`); the page, not the file name, carries the commit. A
+second run for the same commit is a no-op, not a moved tag. A burst of pushes builds only the tip.
 
 The proof boundary is written on the page, because it is narrower than the next boundary up:
 
@@ -115,10 +116,13 @@ are packs: they do not get a channel of their own, because their installed form 
 signed version. A pack update is a version update, not a channel move.
 
 - **Suite Desk** is the desktop superapp and the host that opens packs.
-- **Suite Desk on Windows** carries the same channel as the Flatpak, with its own identity and data
-  root: `run.suite.desk` on stable and `run.suite.<channel>.desk` on a pre-release. The installer is
-  unsigned and has no auto-update, so SmartScreen warns and a channel is changed by installing that
-  channel's installer.
+- **Suite Desk on Windows** carries the same channel as the Flatpak, with a channel-scoped app id,
+  product name, Start-menu entry and installer file: `run.suite.desk` on stable and
+  `run.suite.<channel>.desk` on a pre-release. Every channel, slop included, has a Windows installer;
+  the installer is unsigned and has no auto-update, so SmartScreen warns and a channel is changed by
+  installing that channel's installer. The runtime data root is not channel-scoped yet: every channel
+  still uses the `Suite Desk` app name, so two Windows channels share one data root until the split
+  follow-up (#609), even though their installers and shortcuts sit side by side.
 - **Suite Go** is the mobile superapp and the container that opens domains as packs.
 - **Packs** carry a signed version, a contract version and a hash-pinned file set. They do not carry a
   channel.
@@ -147,13 +151,15 @@ branch and the data folder are what make a channel.
 | Suite Go, pre-release | Release APK | the package id `run.suite.<channel>.go` | that app's own data |
 | Retired app | Flatpak | the last stable ref; no new channel is published | `Documents/Suite/<App>` |
 
-Each channel is its own id, branch and data root. Stable is `run.suite.desk` on Desk and
-`run.suite.go` on Go; slop, nightly and preview are `run.suite.<channel>.desk` and
+On Linux and Android each channel is its own id, branch and data root. Stable is `run.suite.desk` on
+Desk and `run.suite.go` on Go; slop, nightly and preview are `run.suite.<channel>.desk` and
 `run.suite.<channel>.go`. Four ids mean four installs, so stable, slop, nightly and preview can be
-installed and updated side by side. The ids were not always separate: slop had already carried its
-own id, while nightly and preview moved from a shared `run.suite.slop` id (#380), so an install made
-before that change reinstalls once under the new id. No pre-release data is migrated: the new id
-starts with an empty data root, and the old one is not copied or renamed.
+installed and updated side by side. On Windows the installer, app id and shortcut are channel-scoped
+too, but the runtime data root is shared until the split follow-up (#609). The ids were not always
+separate: slop had already carried its own id, while nightly and preview moved from a shared
+`run.suite.slop` id (#380), so an install made before that change reinstalls once under the new id.
+No pre-release data is migrated: the new id starts with an empty data root, and the old one is not
+copied or renamed.
 
 The Desk rename is a second fresh start. `run.suite.desk` and its slop, nightly and preview ids are a
 new application identity, not an update of `run.suite.shell`: an existing install does not update into
@@ -161,8 +167,9 @@ them. The new id opens an empty data root, `~/.var/app/run.suite.shell` is ignor
 remove it. The old refs are retired by a one-time fresh-start wipe of the signed remote and are not
 rebuilt.
 
-Data is keyed by id, so every channel has a separate tree. On Desk that tree is the Flatpak sandbox
-under `~/.var/app/<id>`; Go has its own app data.
+On Linux and Android, data is keyed by id, so every channel has a separate tree. On Desk that tree
+is the Flatpak sandbox under `~/.var/app/<id>`; Go has its own app data. Windows is the exception:
+its runtime data root is shared across channels until the split follow-up (#609).
 
 Flathub hosts stable only. It builds a manifest a reviewer accepts and publishes the stable id; it is
 not a host for pre-release builds, and it cannot carry slop. The pre-release channels therefore live
@@ -525,10 +532,10 @@ stable name [Suite Go's README](../../hosts/go/README.md#install-the-apk) links 
 channel download cannot be mistaken for the stable one. A slop asset also names the commit, because
 each slop page is one build: a second merge on the same day must not overwrite the first.
 
-Every channel is a package id with its own data tree, so stable, slop, nightly and preview install and
-update side by side. Nightly and preview moved from the shared `run.suite.slop.go` id, so an install
-made before the change reinstalls once under the new id; no app data is migrated. The channel is in
-the display and version name, so a person can tell the installed build apart.
+On Android, every channel is a package id with its own data tree, so stable, slop, nightly and preview
+install and update side by side. Nightly and preview moved from the shared `run.suite.slop.go` id, so
+an install made before the change reinstalls once under the new id; no app data is migrated. The
+channel is in the display and version name, so a person can tell the installed build apart.
 
 `versionCode` is derived from the one number in `hosts/go/app.config.json`; the rule and the identity
 table live in [Android](android.md#the-four-channels).
@@ -550,6 +557,31 @@ No device or emulator is involved.
 
 The keystore, its password file, the fingerprint pin and the rotation order are in [Android
 notes](android.md#release-signing-and-channels) and [Manage signing keys](keys.md#android-release-keystore).
+
+## Windows installer
+
+Suite Desk on Windows ships an unsigned per-user NSIS installer for x64, attached to the rolling
+release in the same four channels. The installer is built from the same commit and channel as the
+Flatpak and carries a channel-scoped application identity: `run.suite.desk` on stable and
+`run.suite.<channel>.desk` on a pre-release. The identity also names the Start-menu entry and the
+installer file.
+
+| Channel | Asset | Application id |
+| --- | --- | --- |
+| `stable` | `Suite-Desk-Setup-<version>.exe` | `run.suite.desk` |
+| `slop` | `Suite-Desk-Slop-Setup-<version>-slop.exe` | `run.suite.slop.desk` |
+| `nightly` | `Suite-Desk-Nightly-Setup-<version>-nightly.exe` | `run.suite.nightly.desk` |
+| `preview` | `Suite-Desk-Preview-Setup-<version>-preview.exe` | `run.suite.preview.desk` |
+
+Every asset has a `.sha256` beside it. Stable also uploads the same bytes as `Suite-Desk-Setup.exe`,
+the version-free name the release tables link through `releases/latest`; the versioned file stays the
+published name. A pre-release has no stable alias, so a channel download cannot be mistaken for the
+stable one. `release.yml` builds stable, nightly and preview; `slop.yml` builds the slop installer.
+There is no Authenticode certificate and no auto-update, so SmartScreen warns on first run.
+
+The runtime data root is still hard-coded to the `Suite Desk` product name (#609 follow-up), so two
+Windows channels installed on one machine share one data root until that change lands. The
+installer's identity and shortcuts are already channel-scoped.
 
 ## Packs and cards
 
@@ -597,10 +629,11 @@ published.
 
 ## Platforms
 
-Linux is the only desktop platform with published builds. Android has release-signed APKs on the
-rolling release. macOS and Windows are configured but have no signing identity, so there is nothing
-to download. A pack's `platforms` declaration is what a host compares with its own kind and served
-capabilities; it does not create a build that does not exist.
+Linux ships a Flatpak, Android has release-signed APKs on the rolling release, and Windows ships an
+unsigned installer. All three carry the four channels. macOS is configured but has no signing identity
+and no public download, so there is nothing to install from it. A pack's `platforms` declaration is
+what a host compares with its own kind and served capabilities; it does not create a build that does
+not exist.
 
 ## The signature
 

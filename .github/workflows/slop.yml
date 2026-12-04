@@ -5,22 +5,24 @@
 # so this workflow does not run the fresh gate, e2e, a clean install, an SBOM or
 # an attestation. The page says "merge-queue-proven, not full-gate-proven" and
 # keeps that honest. It publishes only the slop identities: the Desk Flatpak on
-# `run.suite.slop.desk//slop` and the Suite Go APK named for the commit. It
-# never touches the stable refs, GitHub's Latest release or the pack index.
+# `run.suite.slop.desk//slop`, the Suite Go APK named for the commit, and the
+# unsigned Suite Desk Windows installer named for the channel and version (the
+# page carries the commit). It never touches the stable refs, GitHub's Latest
+# release or the pack index.
 #
 # The `targets` job reads the push diff and the workspace graph (#422): a Desk
-# source change builds only the Desk Flatpak, a Go change only the APK, and a
-# shared package reaches both through the host's declared dependencies. A
-# scripts, packaging, lockfile or unrecognised path rebuilds both. A docs or
-# workflow-only push publishes nothing.
+# source change builds only the Desk Flatpak and the Windows installer, a Go
+# change only the APK, and a shared package reaches both through the host's
+# declared dependencies. A scripts, packaging, lockfile or unrecognised path
+# rebuilds everything. A docs or workflow-only push publishes nothing.
 #
 # A burst of pushes builds only the tip. A second run for the same commit is a
 # no-op: the tag, the assets and the page carry the commit, so the cheap check
 # stops before a build instead of moving anything.
 #
-# `workflow_dispatch` with `publish` off is a rehearsal: it builds and signs both
-# artifacts and writes nothing. The keys are imported either way, because the
-# Android release APK cannot be built or verified without the keystore.
+# `workflow_dispatch` with `publish` off is a rehearsal: it builds and signs
+# every artifact and writes nothing. The keys are imported either way, because
+# the Android release APK cannot be built or verified without the keystore.
 name: slop
 
 on:
@@ -81,10 +83,114 @@ jobs:
         id: targets
         run: node scripts/slop-targets.mjs --base "${SUITE_BASE}"
 
+  # The Windows installer is the third shipped form, and it follows the same
+  # target rule as the Flatpak: a Desk change builds it. Slop's proof boundary
+  # still applies — no fresh gate, no SBOM and no attestation — so this job only
+  # packages, silently installs, launches the installed app for ten seconds and
+  # uploads the exact bytes for the publish job to attach. It runs beside the
+  # key-holding job rather than inside it, because everything it needs is
+  # public: the tree, pnpm and the Windows runner.
+  windows:
+    name: slop-windows-installer
+    needs: targets
+    if: needs.targets.outputs.desk == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    env:
+      # A push builds and publishes; a dispatch rehearses and writes nothing.
+      SLOP_PUBLISH: ${{ github.event_name == 'push' || inputs.publish }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 12.17.0
+      - name: Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install
+        run: pnpm install --frozen-lockfile
+      - name: Resolve the commit
+        run: |
+          echo "REVISION=$($env:GITHUB_SHA.Substring(0, 7))" >> $env:GITHUB_ENV
+      # The cheap question again: a published slop page for this commit means
+      # nothing to build, so this job stays green without a Windows build.
+      - name: Check this commit is not already published
+        id: check
+        if: env.SLOP_PUBLISH == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $sentence = node scripts/release-status.mjs --check-published --channel slop --revision $env:REVISION
+          if (-not $sentence) {
+            Write-Output "No published slop page for $env:REVISION; continuing."
+            exit 0
+          }
+          Write-Output $sentence
+          $sentence | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Encoding utf8 -Append
+          "published=true" >> $env:GITHUB_OUTPUT
+      - name: Build the shared libraries and Desk
+        if: steps.check.outputs.published != 'true'
+        run: pnpm --filter @suite/desk build:all
+      - name: Package the slop installer
+        if: steps.check.outputs.published != 'true'
+        run: node hosts/desk/scripts/package-windows.mjs --channel slop
+      # P5.1, the same smoke release.yml runs: install silently, start the
+      # installed binary and prove it is still running after ten seconds.
+      - name: Install and launch smoke
+        id: installer
+        if: steps.check.outputs.published != 'true'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $installer = Get-ChildItem "hosts/desk/release" -Filter *Setup*.exe | Select-Object -First 1
+          if (-not $installer) { throw "no NSIS installer was packaged" }
+          $dest = Join-Path $env:RUNNER_TEMP "installed-slop"
+          if (Test-Path $dest) { Remove-Item $dest -Recurse -Force }
+          Write-Output "install: $($installer.Name) -> $dest"
+          $install = Start-Process -FilePath $installer.FullName -ArgumentList "/S", "/D=$dest" -Wait -PassThru
+          if ($install.ExitCode -ne 0) { throw "the installer exited $($install.ExitCode)" }
+          $exe = Get-ChildItem $dest -Recurse -Filter suite.exe | Select-Object -First 1
+          if (-not $exe) { throw "no suite.exe under $dest after install" }
+          $app = Start-Process -FilePath $exe.FullName -WorkingDirectory $exe.DirectoryName -PassThru
+          Start-Sleep -Seconds 10
+          if ($app.HasExited) { throw "the installed app exited within 10s with code $($app.ExitCode)" }
+          Write-Output "install smoke: still running after 10s (pid $($app.Id))"
+          Stop-Process -Id $app.Id -Force -ErrorAction SilentlyContinue
+          $sha = (Get-FileHash -Path $installer.FullName -Algorithm SHA256).Hash.ToLower()
+          "$sha  $($installer.Name)" | Set-Content -Path "$($installer.FullName).sha256" -Encoding ascii
+          "path=$($installer.FullName)" >> $env:GITHUB_OUTPUT
+          "name=$($installer.Name)" >> $env:GITHUB_OUTPUT
+      # No SBOM and no attestation: slop's page says merge-queue-proven, not
+      # full-gate-proven, and the installer is unsigned on every channel.
+      - name: Upload the installer for the publish job
+        if: steps.check.outputs.published != 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: suite-desk-windows-slop
+          path: |
+            hosts/desk/release/*Setup*.exe
+            hosts/desk/release/*Setup*.exe.sha256
+          retention-days: 7
+          if-no-files-found: error
+
   publish:
     name: publish-slop
-    needs: targets
-    if: needs.targets.outputs.any == 'true'
+    needs: [targets, windows]
+    # A Go-only push has no Windows artifact and still publishes its APK, so a
+    # skipped windows job (`desk` false) admits this one. A failed installer
+    # fails the run rather than publishing the Flatpak and APK alone.
+    if: >-
+      !cancelled() &&
+      needs.targets.outputs.any == 'true' &&
+      (needs.windows.result == 'success' || needs.windows.result == 'skipped')
     runs-on: ubuntu-latest
     timeout-minutes: 45
     # The keys live here. Slop has no `approval` job: the push is the decision,
@@ -149,6 +255,15 @@ jobs:
           printf '%s\n' "${sentence}"
           printf '%s\n' "${sentence}" >> "${GITHUB_STEP_SUMMARY}"
           echo "published=true" >> "${GITHUB_OUTPUT}"
+
+      # The windows job built and smoke-tested the installer; this is the same
+      # artifact, never a second build.
+      - name: Download the slop Windows installer
+        if: needs.targets.outputs.desk == 'true' && steps.check.outputs.published != 'true'
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: suite-desk-windows-slop
+          path: .dev/release/windows
 
       # Fail before a build when the S3 publication variables are missing. Only
       # the Flatpak remote lives in S3; an APK-only run does not need them.
@@ -306,6 +421,30 @@ jobs:
           fi
           node scripts/android-release.mjs --upload "${apk}" --channel slop \
             --revision "${REVISION}" --publish
+
+      # The installer is built and smoke-tested by the windows job; this
+      # attaches the same bytes and its checksum to the draft before it flips.
+      # Slop carries no alias: the versioned slop name is the published one.
+      - name: Attach the Windows installer to the slop draft
+        if: >-
+          env.SLOP_PUBLISH == 'true' &&
+          needs.targets.outputs.desk == 'true' &&
+          steps.check.outputs.published != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          windows="$(find .dev/release/windows -name '*Setup*.exe' -print -quit)"
+          if [ -z "${windows}" ]; then
+            echo "the windows job attached no installer; the artifact contains:" >&2
+            find .dev/release/windows -type f -print >&2 || true
+            exit 1
+          fi
+          test -f "${windows}.sha256"
+          tag="$(node --input-type=module \
+            -e "import('./scripts/release-status.mjs').then((m) => console.log(m.currentAggregateTag({ channel: 'slop', revision: process.env.REVISION })))")"
+          test -n "${tag}"
+          gh release upload "${tag}" "${windows}" "${windows}.sha256" --clobber
 
       - name: Publish the slop page
         if: env.SLOP_PUBLISH == 'true' && steps.check.outputs.published != 'true'

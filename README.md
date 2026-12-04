@@ -29,8 +29,8 @@ Suite Go is not a Flatpak: download `suite-go.apk` from the stable release page 
 `adb install -r -t suite-go.apk`. The Flatpak remote is the update path (`flatpak update --user`);
 [Channels](docs/operate/channels.md) says what each channel promises.
 
-On Windows, download the installer from the stable row below. It is unsigned, so SmartScreen warns
-on the first run, and it has no auto-update.
+On Windows, download the installer from the row for the channel you want below; stable is the one to
+keep. The installer is unsigned, so SmartScreen warns on the first run, and it has no auto-update.
 
 The tables below are generated from the channel model. They name the install command and the page
 shape, not a version or a live pre-release tag: `package.json` owns the version (D6.4) and pruning
@@ -52,12 +52,14 @@ and `--check-readme` fails when either drifts.
 | --- | --- | --- | --- | --- |
 | `preview` | `flatpak install --user suite run.suite.preview.desk//preview` | `Suite-Desk-Preview-Setup-<version>-preview.exe` on that page | `suite-go-preview-<version>.apk` on that page | `suite-preview-<date>` |
 | `nightly` | `flatpak install --user suite run.suite.nightly.desk//nightly` | `Suite-Desk-Nightly-Setup-<version>-nightly.exe` on that page | `suite-go-nightly-<version>.apk` on that page | `suite-nightly-<date>` |
-| `slop` | `flatpak install --user suite run.suite.slop.desk//slop` | — | `suite-go-slop-<version>.apk` on that page | `suite-slop-<date>-<revision>` |
+| `slop` | `flatpak install --user suite run.suite.slop.desk//slop` | `Suite-Desk-Slop-Setup-<version>-slop.exe` on that page | `suite-go-slop-<version>.apk` on that page | `suite-slop-<date>-<revision>` |
 
 <!-- END generated:channels -->
 
-Each channel installs beside the others, so a `preview` build and the `stable` one can both be
-installed. Suite Go is not a Flatpak: download the channel page's APK and `adb install -r -t`. The
+On Linux and Android each channel installs beside the others, so a `preview` build and the `stable`
+one can both be installed. On Windows the installers and shortcuts sit side by side too, but the
+runtime data root is shared until the split follow-up (#609), so two Windows channels write one data
+root for now. Suite Go is not a Flatpak: download the channel page's APK and `adb install -r -t`. The
 rolling [`suite-<date>` release](https://github.com/mrrnbhd/suite-apps/releases/latest) is the
 GitHub mirror; the signed remote is the update path.
 

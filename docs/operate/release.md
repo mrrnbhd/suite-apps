@@ -87,13 +87,14 @@ commits nothing, so the gate proof stays on HEAD.
 
 ## Pre-release channels
 
-A pre-release is a build of the same app on the `slop`, `nightly` or `preview` branch. It is a
-different install, not just a different build: each channel has its own id —
+A pre-release is a build of the same app on the `slop`, `nightly` or `preview` branch. On Flatpak it
+is a different install, not just a different build: each channel has its own id —
 `run.suite.slop.<app>`, `run.suite.nightly.<app>` or `run.suite.preview.<app>` — and its own data
-root. Stable keeps `run.suite.<app>`, so stable, slop, nightly and preview can all be installed at
-once. Slop's Go id is unchanged and its Desk id is `run.suite.slop.desk`; nightly and preview moved
-from the shared `run.suite.slop` id, so an existing nightly or preview install reinstalls once under
-the new id. No pre-release data is migrated.
+root. On Windows the installers and shortcuts are channel-scoped, but the runtime data root is shared
+until the split follow-up (#609). Stable keeps `run.suite.<app>`, so stable, slop, nightly and preview
+can all be installed at once. Slop's Go id is unchanged and its Desk id is `run.suite.slop.desk`;
+nightly and preview moved from the shared `run.suite.slop` id, so an existing nightly or preview
+install reinstalls once under the new id. No pre-release data is migrated.
 
 ```sh
 node scripts/flatpak.mjs --app desk --channel nightly
@@ -105,12 +106,13 @@ build at all: their Flatpak builds are retired and their signed packs carry the 
 
 Slop is the exception that does not wait for a person: every code push to `main` that changes a host
 publishes it. The `slop` workflow reads the push diff and builds only the host whose sources changed —
-the Desk host on `--channel slop` (`run.suite.slop.desk//slop`), and/or the Suite Go slop APK — then
-writes the page. A docs or workflow-only push publishes nothing, and a shared-package or packaging
-change rebuilds both hosts.
+the Desk host on `--channel slop` (`run.suite.slop.desk//slop`), the Suite Go slop APK, and the slop
+Windows installer — then writes the page. A docs or workflow-only push publishes nothing, and a
+shared-package or packaging change rebuilds both hosts.
 It runs no fresh gate, e2e, clean install, SBOM,
 attestation or pack index; the page says **merge-queue-proven, not full-gate-proven**. Its tag is
-`suite-slop-<YYYY.MM.DD>-<sha7>` and the APK is `suite-go-slop-<version>-<sha7>.apk`. The seven
+`suite-slop-<YYYY.MM.DD>-<sha7>`, the APK is `suite-go-slop-<version>-<sha7>.apk` and the Windows
+installer is `Suite-Desk-Slop-Setup-<version>-slop.exe`. The seven
 newest slop pages are kept, a second run for the same commit is a no-op, and stable refs and Latest
 are never moved. [Channels](channels.md#slop-publication) states the promise.
 
@@ -134,8 +136,9 @@ links the versioned installer, so the current Latest page never advertises a dea
 publication adds the alias and the next generated table switches to it automatically. The README's
 stable Windows cell follows the same rule, but links the Latest release page until the alias exists
 because the README restates no version. A pre-release names its versioned installer on its own page
-(`Suite-Desk-<Channel>-Setup-<version>-<channel>.exe`) and has no stable alias. Slop builds no
-installer, so its Desktop table keeps only the Linux row.
+(`Suite-Desk-<Channel>-Setup-<version>-<channel>.exe`) and has no stable alias; slop's is
+`Suite-Desk-Slop-Setup-<version>-slop.exe`. Every channel has a Windows row, so no Desktop table
+falls back to the Linux-only form.
 
 Every note names the channel the release was published from — `stable`, `nightly`, `preview` or
 `slop` — separately from the product maturity, so a `stable`-channel build can still be `alpha`. A
@@ -319,10 +322,13 @@ checked.
 ## Suite Desk (Windows)
 
 The Windows artifact is an unsigned NSIS installer for x64, built from the same commit and channel
-as the Flatpak. It is its own application identity, so channels install side by side:
-`run.suite.desk` on stable, `run.suite.<channel>.desk` on `slop`, `nightly` and `preview`. The
-identity also names Electron's data root, the Start-menu entry and the installer file
-(`Suite-Desk-Setup-<version>.exe`, or `Suite-Desk-<Channel>-Setup-<version>-<channel>.exe`).
+as the Flatpak. It has a channel-scoped application identity, Start-menu entry and installer file
+name: `run.suite.desk` and `Suite-Desk-Setup-<version>.exe` on stable, or
+`run.suite.<channel>.desk` and `Suite-Desk-<Channel>-Setup-<version>-<channel>.exe` on `slop`,
+`nightly` and `preview`. The installers and shortcuts therefore sit side by side. Electron's runtime
+data root is not channel-scoped yet: `hosts/desk/src/main.ts` still names the app `Suite Desk` for
+every channel, so two Windows channels installed on one machine share one data root until the split
+follow-up (#609).
 
 Build it on Windows (or the Windows runner) after the shared libraries:
 
@@ -330,11 +336,17 @@ Build it on Windows (or the Windows runner) after the shared libraries:
 node hosts/desk/scripts/package-windows.mjs --channel stable
 ```
 
-`.github/workflows/release.yml` runs the same command in its `windows` job for every channel. That
-job installs the NSIS package silently, launches the installed app for ten seconds, writes the
-installer's `.sha256`, attests the bytes and uploads them for the publish job. The publish job adds
-the digest to `release-manifest.json` with `--windows`, attaches the installer and the checksum to
-the draft before publication, and the notes name the file.
+`.github/workflows/release.yml` runs the same command in its `windows` job for every stable, nightly
+and preview publication. That job installs the NSIS package silently, launches the installed app for
+ten seconds, writes the installer's `.sha256`, attests the bytes and uploads them for the publish job.
+The publish job adds the digest to `release-manifest.json` with `--windows`, attaches the installer
+and the checksum to the draft before publication, and the notes name the file.
+
+Slop has its own `windows` job in `.github/workflows/slop.yml`, gated on the Desk target and on the
+slop publish/rehearsal rule. It runs the same `package-windows.mjs --channel slop` and the same
+silent install and ten-second launch smoke, writes the checksum and uploads the artifact; the slop
+publish job attaches `Suite-Desk-Slop-Setup-<version>-slop.exe` and its `.sha256` to the slop draft.
+Slop keeps its narrower proof boundary: no fresh gate, no SBOM and no attestation.
 
 A stable publication also copies the same bytes to `Suite-Desk-Setup.exe` on the draft, the
 version-free alias the Desktop table links through `releases/latest`. It writes

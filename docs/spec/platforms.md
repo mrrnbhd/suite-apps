@@ -81,10 +81,12 @@ Revyl runs the emulator smoke.
 
 **Windows.** `windows-latest` runs the Electron build unsigned. The release artifact is a per-user
 NSIS installer with its own channel identity (`run.suite.desk`, or `run.suite.<channel>.desk` on a
-pre-release), a Start-menu entry and a checksum beside it. There is no Authenticode signing and no
-auto-update, so SmartScreen warns on first run and the release notes say so. The platform matrix also
-keeps an unsigned zip for its launch test. The installer is built in its own job, attested, and
-attached to the rolling draft before publication.
+pre-release), a Start-menu entry and a checksum beside it. Every channel ships one: `release.yml`
+builds stable, nightly and preview, and `slop.yml` builds the slop installer. There is no Authenticode
+signing and no auto-update, so SmartScreen warns on first run and the release notes say so. The
+platform matrix also keeps an unsigned zip for its launch test. The installer is built in its own
+job, attested on the release channels, and attached to the rolling draft before publication; slop
+attaches it to its own page without an SBOM or attestation.
 
 **macOS.** `macos-latest` (arm64) builds unsigned. The artifact is a zip or dmg with a README that
 says Gatekeeper will block it until the person allows it. No notarization, no auto-update, no public
@@ -101,9 +103,10 @@ link it from the release check.
 builds and runs the app on a cloud device; its check is evidence, not a required check in v1.
 
 **P4.2** A macOS or iOS test artifact attaches to a draft or pre-release with its checksum; it is
-never presented as a stable download. The Windows installer is a shipped row: it attaches to the
-draft with its checksum, the release manifest carries its digest and the Windows job's provenance
-attestation names the bytes. Unsigned means SmartScreen will warn; the release notes and README say
+never presented as a stable download. The Windows installer is a shipped row on all four channels: it
+attaches to the draft with its checksum, and on stable, nightly and preview the release manifest
+carries its digest and the Windows job's provenance attestation names the bytes. Slop attaches the
+installer and checksum only. Unsigned means SmartScreen will warn; the release notes and README say
 so.
 
 ## 5. Test coverage

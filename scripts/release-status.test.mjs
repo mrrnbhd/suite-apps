@@ -1506,8 +1506,12 @@ describe("channel releases", () => {
     );
     assert.match(block, /Suite-Desk-Preview-Setup-<version>-preview\.exe/u);
     assert.match(block, /Suite-Desk-Nightly-Setup-<version>-nightly\.exe/u);
-    assert.match(block, /^\| `slop` \|[^|]*\| — \|/mu, "slop builds no Windows installer");
-    assert.doesNotMatch(block, /Suite-Desk-Slop-/u);
+    assert.match(block, /Suite-Desk-Slop-Setup-<version>-slop\.exe/u);
+    assert.doesNotMatch(
+      block,
+      /^\| `slop` \|[^|]*\| — \|/mu,
+      "slop names a Windows installer, not an em dash",
+    );
     assert.doesNotMatch(block, /\d+\.\d+\.\d+/u, "a version lives in package.json, not the README");
     assert.doesNotMatch(block, /suite-(?:preview|nightly)-\d{4}\.\d{2}\.\d{2}/u);
     assert.doesNotMatch(block, /suite-slop-\d{4}\.\d{2}\.\d{2}-[0-9a-f]{7}/u);
@@ -1518,7 +1522,7 @@ describe("channel releases", () => {
     assert.equal(readmeChannelsDrift(readme), null);
     assert.match(readme, /BEGIN generated:channels/u);
     assert.match(readme, /END generated:channels/u);
-    assert.match(readme, /On Windows, download the installer from the stable row/u);
+    assert.match(readme, /On Windows, download the installer from the row/u);
     assert.match(readme, /unsigned, so SmartScreen warns/u);
     assert.match(readme, /no auto-update/u);
     const start = readme.indexOf("<!-- BEGIN generated:channels");
@@ -1541,6 +1545,16 @@ describe("channel releases", () => {
     );
     assert.match(readmeChannelsDrift(edited), /out of date/u);
     assert.match(readmeChannelsDrift("# no block here"), /no generated channels block/u);
+  });
+
+  it("refuses a README that still says slop has no Windows installer", () => {
+    const block = channelsBlock();
+    const stale = block.replace(
+      /^(\| `slop` \|[^|]*\| )`Suite-Desk-Slop-Setup-<version>-slop\.exe` on that page( \|)/mu,
+      "$1—$2",
+    );
+    assert.notEqual(stale, block, "the slop Windows cell was rewritten to an em dash");
+    assert.match(readmeChannelsDrift(stale), /out of date/u);
   });
 
   it("refuses a stale RELEASES.md table", () => {
@@ -2079,12 +2093,20 @@ describe("Windows installer", () => {
   it("names the installer per channel", () => {
     assert.equal(windowsInstallerName(version), "Suite-Desk-Setup-0.7.0.exe");
     assert.equal(
+      windowsInstallerName(version, "slop"),
+      "Suite-Desk-Slop-Setup-0.7.0-slop.exe",
+    );
+    assert.equal(
       windowsInstallerName(version, "nightly"),
       "Suite-Desk-Nightly-Setup-0.7.0-nightly.exe",
     );
     assert.equal(
       windowsInstallerName(version, "preview"),
       "Suite-Desk-Preview-Setup-0.7.0-preview.exe",
+    );
+    assert.match(
+      windowsInstallerUrl("suite-slop-2026.12.03-abc1234", version, "slop"),
+      /releases\/download\/suite-slop-2026\.12\.03-abc1234\/Suite-Desk-Slop-Setup-0\.7\.0-slop\.exe$/u,
     );
     assert.match(
       windowsInstallerUrl("suite-nightly-2026.12.03", version, "nightly"),
@@ -2094,7 +2116,7 @@ describe("Windows installer", () => {
 
   it("links the stable alias, and names the versioned file on a pre-release", () => {
     assert.equal(WINDOWS_INSTALLER_ALIAS, "Suite-Desk-Setup.exe");
-    assert.deepEqual(WINDOWS_INSTALLER_CHANNELS, ["stable", "nightly", "preview"]);
+    assert.deepEqual(WINDOWS_INSTALLER_CHANNELS, ["stable", "nightly", "preview", "slop"]);
     assert.equal(
       windowsInstallerAliasUrl(),
       "https://github.com/mrrnbhd/suite-apps/releases/latest/download/Suite-Desk-Setup.exe",
@@ -2187,21 +2209,47 @@ describe("Windows installer", () => {
     assert.doesNotMatch(body, /## Suite Desk \(Windows\)/u);
   });
 
-  it("drops the Windows row on a channel that builds no installer", () => {
+  it("puts the slop installer in the Desktop table and never the stable alias", () => {
     const desktop = desktopEntriesFor(entries, "slop");
     assert.deepEqual(
       desktop.map((entry) => entry.app.id),
-      ["desk"],
+      ["desk", "desk-windows"],
     );
-    assert.equal(hasWindowsRow(desktop), false);
+    assert.equal(hasWindowsRow(desktop), true);
+
+    const page = releasesPage(entries, {
+      date: "2026-12-03",
+      tag: "suite-slop-2026.12.03-abc1234",
+      aggregatePublished: false,
+      channel: "slop",
+      windowsLive: true,
+    });
+    const slopDesktop = page.slice(page.indexOf("## Desktop"), page.indexOf("## Mobile"));
+    assert.equal((slopDesktop.match(/^\| \[Suite Desk/gmu) ?? []).length, 2);
+    assert.match(
+      slopDesktop,
+      /\[Suite-Desk-Slop-Setup-0\.2\.0-slop\.exe\]\([^)]*releases\/download\/suite-slop-2026\.12\.03-abc1234\/Suite-Desk-Slop-Setup-0\.2\.0-slop\.exe\)/u,
+      "slop links its own versioned installer",
+    );
+    assert.match(slopDesktop, /Suite-Desk-Slop-Setup-0\.2\.0-slop\.exe\.sha256/u);
+    assert.match(slopDesktop, /unsigned x64 installer on the slop channel/u);
+    assert.doesNotMatch(
+      slopDesktop,
+      /releases\/latest\/download\/Suite-Desk-Setup\.exe/u,
+      "slop has no stable alias",
+    );
+
     const body = aggregateReleaseBody(entries, {
       date: "2026-12-03",
       tag: "suite-slop-2026.12.03-abc1234",
       channel: "slop",
       revision: "abc1234",
+      windowsLive: true,
     });
-    assert.doesNotMatch(body, /Suite Desk \(Windows\)/u);
+    assert.match(body, /Suite Desk \(Windows\)/u);
+    assert.match(body, /Suite-Desk-Slop-Setup-0\.2\.0-slop\.exe/u);
     assert.doesNotMatch(body, /Suite-Desk-Nightly-Setup|Suite-Desk-Preview-Setup/u);
+    assert.doesNotMatch(body, /releases\/latest\/download\/Suite-Desk-Setup\.exe/u);
   });
 
   it("says the installer is unsigned and has no auto-update", () => {
@@ -2280,5 +2328,38 @@ describe("the release workflow publishes the tables and the alias", () => {
     assert.match(workflow, /Suite-Desk-Setup\.exe\.sha256/u);
     assert.match(workflow, /test -n "\$\{sha\}"/u);
     assert.match(workflow, /gh release upload "\$\{tag\}"[^\n]*Suite-Desk-Setup\.exe/u);
+  });
+});
+
+describe("the slop workflow builds and attaches the slop Windows installer", () => {
+  const workflow = readFileSync(join(ROOT, ".github/workflows/slop.yml"), "utf8");
+
+  it("gates the windows job on the Desk target and slop's own proof boundary", () => {
+    const start = workflow.indexOf("\n  windows:\n");
+    const end = workflow.indexOf("\n  publish:\n");
+    assert.ok(start >= 0 && end > start, "slop.yml has a windows job before publish");
+    const job = workflow.slice(start, end);
+    assert.match(job, /if: needs\.targets\.outputs\.desk == 'true'/u);
+    assert.match(job, /node hosts\/desk\/scripts\/package-windows\.mjs --channel slop/u);
+    assert.match(job, /"\/S", "\/D=\$dest"/u);
+    assert.match(job, /Start-Sleep -Seconds 10/u);
+    assert.match(job, /\.Hash\.ToLower\(\)/u);
+    assert.match(job, /name: suite-desk-windows-slop/u);
+    assert.doesNotMatch(job, /attest-(build-provenance|sbom)/u, "slop runs no attestation");
+    assert.doesNotMatch(job, /pnpm sbom/u, "slop writes no SBOM");
+  });
+
+  it("attaches the installer and checksum to the slop draft before publication", () => {
+    assert.match(workflow, /needs: \[targets, windows\]/u);
+    const attach = workflow.indexOf("Attach the Windows installer to the slop draft");
+    const publish = workflow.indexOf("Publish the slop page");
+    assert.ok(attach >= 0 && publish > attach, "the installer attaches while the draft is mutable");
+    const step = workflow.slice(attach, publish);
+    assert.match(step, /gh release upload "\$\{tag\}" "\$\{windows\}" "\$\{windows\}\.sha256"/u);
+    assert.match(
+      step,
+      /currentAggregateTag\(\{ channel: 'slop', revision: process\.env\.REVISION \}\)/u,
+      "the attachment names the same slop tag the draft created",
+    );
   });
 });
