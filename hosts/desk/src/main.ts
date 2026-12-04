@@ -891,6 +891,15 @@ async function confirmAndInstallUpdate(
     return;
   }
 
+  // Let the app close its stores and exit before the installer starts, so the
+  // unsigned NSIS run never races a live `suite.exe` for the install directory.
+  // `will-quit` is the last point at which a detached child can be started.
+  app.once("will-quit", () => launchSilentInstaller(installerPath));
+  app.quit();
+}
+
+/** Start the verified installer detached; the parent is already on its way out. */
+function launchSilentInstaller(installerPath: string): void {
   const child = spawn(installerPath, [...silentInstallerArgs()], {
     detached: true,
     stdio: "ignore",
@@ -898,12 +907,6 @@ async function confirmAndInstallUpdate(
   });
   child.once("error", (error: unknown) => {
     console.warn("[desk] the slop installer could not be started", error);
-    window?.setNotice("The update installer could not be started.");
-  });
-  child.once("spawn", () => {
-    // Let the detached installer own the next second, then close the app so it
-    // can replace the executable and relaunch it.
-    setTimeout(() => app.quit(), 800);
   });
   child.unref();
 }
