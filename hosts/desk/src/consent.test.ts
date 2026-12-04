@@ -65,6 +65,17 @@ describe("the desktop's install paths", () => {
     expect(filePath).toContain("recordInstallConsent(installed)");
     expect(cataloguePath).toContain("recordInstallConsent(installed)");
   });
+
+  // spec: S4.2
+  it("describes an unanswered install-tier ask as a first use, not the install", async () => {
+    const source = await readFile(new URL("./main.ts", import.meta.url), "utf8");
+    const detail = source.slice(
+      source.indexOf("function consentDetail"),
+      source.indexOf("async function ensurePackConsent"),
+    );
+    expect(detail).toContain("first time");
+    expect(detail).not.toContain("shown when the app was installed");
+  });
 });
 
 describe("the desktop's install consent record", () => {
@@ -109,5 +120,56 @@ describe("the desktop's install consent record", () => {
       "identity.pack",
       "network",
     ]);
+
+    let documentsAsked = 0;
+    expect(
+      await handle.record.ensure({ ...base, capability: "documents" }, async () => {
+        documentsAsked += 1;
+        return false;
+      }),
+    ).toBe(true);
+    expect(documentsAsked).toBe(0);
+
+    let relayAsked = 0;
+    const relay = { ...base, capability: "relay" as const, reason: "use the relay" };
+    expect(
+      await handle.record.ensure(relay, async () => {
+        relayAsked += 1;
+        return false;
+      }),
+    ).toBe(false);
+    expect(relayAsked).toBe(1);
+    expect(handle.record.entryFor(relay)).toMatchObject({
+      tier: "install",
+      answer: "denied",
+      source: "asked",
+    });
+
+    let commandsAsked = 0;
+    const commands = { ...base, capability: "commands" as const, reason: "run commands" };
+    expect(
+      await handle.record.ensure(commands, async () => {
+        commandsAsked += 1;
+        return true;
+      }),
+    ).toBe(true);
+    expect(commandsAsked).toBe(1);
+
+    const reopened = await handle.reopen();
+    let askedAgain = 0;
+    expect(
+      await reopened.ensure(relay, async () => {
+        askedAgain += 1;
+        return true;
+      }),
+    ).toBe(false);
+    expect(askedAgain).toBe(0);
+    expect(
+      await reopened.ensure(commands, async () => {
+        askedAgain += 1;
+        return false;
+      }),
+    ).toBe(true);
+    expect(askedAgain).toBe(0);
   });
 });

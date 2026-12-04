@@ -1275,22 +1275,6 @@
     letter-spacing: -0.01em;
   }
 
-  .first-run__brand-tile {
-    display: grid;
-    width: 28px;
-    height: 28px;
-    place-items: center;
-    border-radius: var(--radius-md, 6px);
-    background: var(--accent);
-  }
-
-  .first-run__brand-diamond {
-    width: 10px;
-    height: 10px;
-    transform: rotate(45deg);
-    background: var(--on-accent);
-  }
-
   .first-run__steps {
     display: flex;
     align-items: center;
@@ -1645,13 +1629,33 @@
   }
 
   .first-run__tick {
+    display: inline-grid;
     width: 12px;
     height: 12px;
+    flex: 0 0 auto;
+    place-items: center;
+    border: 1px solid var(--border-strong);
+    border-radius: 50%;
+    background: transparent;
+  }
+
+  .first-run__tick::after {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--accent);
+    content: "";
     opacity: 0;
-    fill: currentColor;
+    transition: opacity var(--duration-fast, 100ms)
+      var(--ease-standard, cubic-bezier(0.4, 0, 0.2, 1));
   }
 
   .first-run__choice[aria-pressed="true"] .first-run__tick {
+    border-color: var(--accent);
+    background: var(--surface-strong);
+  }
+
+  .first-run__choice[aria-pressed="true"] .first-run__tick::after {
     opacity: 1;
   }
 
@@ -2422,7 +2426,8 @@
     .first-run__choice,
     .first-run__details,
     .first-run__chev,
-    .first-run__icon-btn {
+    .first-run__icon-btn,
+    .first-run__tick::after {
       transition-duration: 0.01ms;
     }
   }

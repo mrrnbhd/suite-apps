@@ -12,8 +12,8 @@ shipped host.
   **Details**, and four apps fit at 1440×900 without the page scrolling. A failed install keeps its
   stage, its sentence and a **Retry** on its own row.
 - **Installing does not grant optional services.** The install consent records only the
-  capabilities the manifest requires; an optional `relay` or `commands` is no longer granted merely
-  by installing.
+  capabilities the manifest requires; an optional `relay` or `commands` is not granted merely by
+  installing, and its first use asks once. A denial is remembered and blocks.
 
 ## [0.8.0] - 2026-12-04
 

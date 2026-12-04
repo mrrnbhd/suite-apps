@@ -39,9 +39,12 @@ export type ConsentTier = "install" | "first-use" | "every-use" | "token";
  * The tier each capability the hosts serve is asked at (S4.2, S4.6).
  *
  * - `install` — `documents`, `files`, `network`, `identity.pack`. The install
- *   confirmation already shows the publisher, pack, version and capability list
- *   (S2.5); these are the standing bridge the person installed, and asking again
- *   on every document read would train someone to click yes.
+ *   confirmation shows the publisher, pack, version and required capability list
+ *   (S2.5); those are recorded as the standing bridge the person installed, and
+ *   asking again on every document read would train someone to click yes. An
+ *   install-tier capability that is not in that recorded list (an optional
+ *   `relay` or `commands`, or a pack installed before the record existed) has
+ *   no answer; its first use asks once and records the answer.
  * - `first-use` — `recents`. Reading the host's recent list is one decision per
  *   pack version. A denial is remembered, not repeated.
  * - `token` — `notifications`. A reminder is delivered while the pack is closed,
@@ -427,18 +430,22 @@ export class ConsentRecord {
   /**
    * Ask at the tier's rule and record the answer.
    *
-   * `ask` is only called when the tier says a person must answer: no entry
-   * (`first-use` and `token`), an expired token, or every single `every-use`
-   * call. A remembered denial is returned without calling `ask`, which is what
-   * stops a pack from nagging.
+   * `ask` is only called when the tier says a person must answer: no entry for
+   * `install`, `first-use` or `token` (including an install-tier capability that
+   * was not in the required list recorded at install), an expired token, or
+   * every single `every-use` call. A remembered denial is returned without
+   * calling `ask`, which is what stops a pack from nagging.
    */
   async ensure(request: ConsentRequest, ask: () => Promise<boolean>): Promise<boolean> {
     const tier = consentTierFor(request.capability);
 
     if (tier === "install") {
-      // Shown once, in the install confirmation (S2.5). A later read is not a
-      // new question; a refusal cannot be created through this call.
-      return this.state(request) !== "denied";
+      // A required capability was recorded at install and is never asked
+      // again. An unrecorded one (optional, or older than the record) is a
+      // real first use: ask once and keep the answer.
+      const state = this.state(request);
+      if (state === "granted" || state === "denied") return state === "granted";
+      return this.#ask(request, tier, ask);
     }
 
     if (tier === "every-use") return this.#ask(request, tier, ask);
@@ -464,9 +471,11 @@ export class ConsentRecord {
   /**
    * Record the install-time answer.
    *
-   * The person saw these capabilities in the install confirmation. Only the
-   * `install` tier is written here; a first-use or token capability stays
-   * unanswered until it is actually used.
+   * The caller passes the capabilities the install confirmation showed — the
+   * manifest's required list. Only the `install` tier is written here; a
+   * first-use or token capability stays unanswered until it is used, and an
+   * optional install-tier capability is deliberately absent so its first use
+   * asks.
    */
   async recordInstall(input: {
     readonly pack: ConsentPackVersion;

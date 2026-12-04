@@ -307,16 +307,24 @@ describe("FirstRun", () => {
     makePhone();
     renderFirstRun({ initialStep: "appearance" });
     const trigger = screen.getByRole("button", { name: "Details for Canvas" });
+    expect(trigger).toHaveAttribute("aria-controls", "first-run-details-sheet");
     fireEvent.click(trigger);
 
     const sheet = screen.getByRole("dialog", { name: "Canvas" });
     expect(sheet).toBeVisible();
+    expect(sheet).toHaveAttribute("id", "first-run-details-sheet");
+    expect(document.getElementById(trigger.getAttribute("aria-controls") ?? "")).toBe(sheet);
     expect(screen.getByRole("button", { name: "Close details" })).toHaveFocus();
 
     fireEvent.keyDown(sheet, { key: "Escape" });
 
     expect(screen.queryByRole("dialog", { name: "Canvas" })).not.toBeInTheDocument();
     expect(trigger).toHaveFocus();
+  });
+
+  it("draws the shared Suite mark in the wizard header", () => {
+    renderFirstRun();
+    expect(screen.getAllByTestId("suite-mark").length).toBeGreaterThan(0);
   });
 
   it("uses the install tiles and the real action as the theme preview", () => {

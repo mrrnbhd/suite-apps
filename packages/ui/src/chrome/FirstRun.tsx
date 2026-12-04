@@ -7,6 +7,7 @@ import { cx } from "../cx.js";
 import { PackInstallProgress } from "./PackInstallProgress.js";
 import type { PackStatus } from "./PackCard.js";
 import { hasPackMark, PackMark, type PackMarkSize } from "./PackMark.js";
+import { SuiteMark } from "./SuiteMark.js";
 
 /**
  * First run.
@@ -121,9 +122,9 @@ function usePhoneLayout(): boolean {
   return phone;
 }
 
-function CheckIcon({ className }: { readonly className?: string }) {
+function CheckIcon() {
   return (
-    <svg className={className} viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+    <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
       <path d="M13.3 4.3 6.5 11 2.7 7.2l1.4-1.4 2.4 2.4 5.4-5.3z" />
     </svg>
   );
@@ -219,7 +220,7 @@ function Choice({
       onClick={onClick}
       className="first-run__choice"
     >
-      <CheckIcon className="first-run__tick" />
+      <span className="first-run__tick" aria-hidden="true" />
       {label}
     </button>
   );
@@ -1029,9 +1030,7 @@ export function FirstRun({
     <div className="first-run" data-step={step}>
       <header className="first-run__header">
         <span className="first-run__brand">
-          <span className="first-run__brand-tile" aria-hidden="true">
-            <span className="first-run__brand-diamond" />
-          </span>
+          <SuiteMark size="md" />
           Suite
         </span>
         <StepRail step={step} />
@@ -1250,6 +1249,7 @@ export function FirstRun({
       {phone && openDetailsPack !== null ? (
         <dialog
           ref={sheetRef}
+          id={SHEET_ID}
           className="first-run__sheet"
           role="dialog"
           aria-modal="true"

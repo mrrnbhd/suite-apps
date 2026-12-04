@@ -791,7 +791,9 @@ async function askConsent(pack: PackInfo, capability: PackCapability): Promise<b
 }
 
 function consentDetail(tier: ReturnType<typeof consentTierFor>): string {
-  if (tier === "install") return "This was shown when the app was installed.";
+  if (tier === "install") {
+    return "This app is using this capability for the first time. Suite Desk asks once and remembers your answer, including a refusal.";
+  }
   if (tier === "every-use") return "Suite Desk asks every time this is used.";
   if (tier === "token") {
     return "Suite Desk asks once; this grant expires after thirty days and is asked again then.";
