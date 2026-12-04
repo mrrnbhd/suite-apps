@@ -461,6 +461,15 @@ export function releaseTagFromPage(text) {
  * changes at publication, while the tables must be current in every pull
  * request that bumps a version.
  *
+ * The page has two legitimate shapes, and `--write` itself chooses between them:
+ * before publication it writes the pending form (no release link, the APK and
+ * installer "not uploaded yet"), and `--publish` writes the published form. The
+ * check must accept the pending form on a version-bump pull request or no cut
+ * could pass before its release exists, while a page that still says "not
+ * published yet" after the release is out is drift. `aggregatePublished` says
+ * which state the caller read from GitHub (`null` infers it from the page: a
+ * page that names a release tag is the published shape).
+ *
  * `windowsAliasLive` is the stable alias's presence on the release. When it is
  * unknown (`null`), either the alias or the versioned-installer fallback is
  * accepted, so a check with no `gh` does not refuse a page that `--write` wrote
@@ -468,7 +477,7 @@ export function releaseTagFromPage(text) {
  */
 export function releasesTablesDrift(
   text,
-  { entries, manifest = null, windowsAliasLive = null } = {},
+  { entries, manifest = null, windowsAliasLive = null, aggregatePublished = null } = {},
 ) {
   const current = releasesTablesRange(text);
   if (current === null) {
@@ -478,7 +487,23 @@ export function releasesTablesDrift(
     );
   }
   const { snapshotDate, tagDate } = releaseDates(entries, { channel: STABLE_CHANNEL });
-  const tag = releaseTagFromPage(text) ?? aggregateTag(tagDate, STABLE_CHANNEL);
+  const expectedTag = aggregateTag(tagDate, STABLE_CHANNEL);
+  const pageTag = releaseTagFromPage(text);
+  // A page that still links an older release is stale even when its rows match:
+  // the tag is the snapshot the mirror names, and a newer snapshot must not
+  // point at the previous shipment. A tag newer than the newest changelog date
+  // is a deliberate `--date` backfill and stays legitimate.
+  if (pageTag !== null && pageTag < expectedTag) {
+    return (
+      `${RELEASES_FILE} names ${pageTag}, older than ${expectedTag}; run ` +
+      "`node scripts/release-status.mjs --write` and commit the result"
+    );
+  }
+  const tag = pageTag ?? expectedTag;
+  // `--write` passes the same flags from the release it read: unpublished means
+  // no tag link and no live artifact, published means both. Using one state for
+  // all three keeps the expected page identical to what the writer produced.
+  const published = aggregatePublished ?? pageTag !== null;
   const variants =
     windowsAliasLive === null ? [false, true] : [windowsAliasLive === true];
   for (const aliasLive of variants) {
@@ -486,9 +511,9 @@ export function releasesTablesDrift(
       releasesPage(entries, {
         date: snapshotDate,
         tag,
-        aggregatePublished: true,
-        apkLive: true,
-        windowsLive: true,
+        aggregatePublished: published,
+        apkLive: published,
+        windowsLive: published,
         windowsAliasLive: aliasLive,
         channel: STABLE_CHANNEL,
         manifest,
@@ -3006,11 +3031,20 @@ async function main(argv) {
     // The stable Windows cell names the alias only when the release already
     // carries it. Reading the assets keeps the check exact when gh is
     // available; without it, both the alias and the fallback are accepted.
+    //
+    // The page's publication state has one authority: the release list. A
+    // pending page names no tag, so the lookup tag is the one this tree would
+    // publish; `aggregatePublished` then says which shape the page must have.
+    // Without gh the page's own tag link is the fallback.
+    const { tagDate } = releaseDates(entries, { channel: STABLE_CHANNEL });
+    const lookupTag = releaseTagFromPage(releasesText) ?? aggregateTag(tagDate, STABLE_CHANNEL);
     let windowsAliasLive = null;
-    const tag = releaseTagFromPage(releasesText);
+    let aggregatePublished = null;
     const releases = existingReleases();
-    if (releases !== null && tag !== null) {
-      const assets = releaseAssets(tag);
+    if (releases !== null) {
+      const row = releases.find((candidate) => candidate.tagName === lookupTag);
+      aggregatePublished = row !== undefined && row.isDraft === false;
+      const assets = releaseAssets(lookupTag);
       if (assets !== null) {
         windowsAliasLive = assets.some((asset) => asset?.name === WINDOWS_INSTALLER_ALIAS);
       }
@@ -3021,7 +3055,11 @@ async function main(argv) {
       process.stderr.write(`${readmeDrift}\n`);
       process.exit(1);
     }
-    const pageDrift = releasesTablesDrift(releasesText, { entries, windowsAliasLive });
+    const pageDrift = releasesTablesDrift(releasesText, {
+      entries,
+      windowsAliasLive,
+      aggregatePublished,
+    });
     if (pageDrift !== null) {
       process.stderr.write(`${pageDrift}\n`);
       process.exit(1);

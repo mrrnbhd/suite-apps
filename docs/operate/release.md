@@ -223,10 +223,12 @@ A missing tag is created at HEAD, the commit the body describes; an existing tag
 [`RELEASES.md`](../../RELEASES.md) is the human mirror of the Latest release. `--write` and
 `--publish` write it; `--draft` does not. It lists the superapp rows and carries no per-app release
 links or **pending** rows. `--write` needs no tag plan, so it succeeds on a checkout where no per-app
-tag exists. It does need an authenticated `gh`: it reads `gh release list` and the release's assets
-to link what is actually published, and it refuses rather than write a page that says the APK or
-installer is not uploaded yet. The same run also refreshes the README's generated Release and
-Pre-Release tables, so the two human pages come from one read of the tree.
+tag exists. It does need an authenticated `gh`: it reads `gh release list` and the release's assets.
+Before the release exists the page names the snapshot but no tag link, and says the APK and installer
+are not uploaded yet; once the release is published it links the tag and the artifacts. A page that
+still links an older release, or still says it is unpublished after the release is out, is stale. The
+same run also refreshes the README's generated Release and Pre-Release tables, so the two human pages
+come from one read of the tree.
 
 `node scripts/release-status.mjs --check-readme` fails when either page's generated tables differ
 from what `--write` would render: the README block, and the channel, Desktop and Mobile tables in

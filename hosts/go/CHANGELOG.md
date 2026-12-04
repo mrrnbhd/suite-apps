@@ -7,6 +7,19 @@ the Android build reads; `package.json` and Gradle repeat it because the build n
 release is tagged `go-v<version>`; the APK itself is attached to the rolling Suite release. The rules
 are in [Version ownership](../../docs/operate/release.md#version-ownership).
 
+## [0.7.0] - 2026-12-04
+
+### Release
+
+- **A real first run.** Go opens the shared first-run wizard on a fresh profile: choose mini-apps,
+  theme and install, then land on Home; Reset returns to it. Existing profiles are not shown the
+  wizard.
+- **Install progress.** Download, verify, extract and consent are shown on the app card and in
+  Settings, with a failure that names the stage and offers a retry.
+- **Backup and reset.** The encrypted backup and Reset Suite in the Backup section work on the phone.
+- **The install review names the publisher.** The first-run review shows the pinned publisher key's
+  fingerprint, and a catalogue that cannot be read says so instead of looking empty.
+
 ## [0.6.0] - 2026-12-03
 
 ### Release
