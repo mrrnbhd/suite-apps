@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import type { MenuSlotAction, MenuSlots } from "@suite/contracts";
+import type { MenuSlotAction, MenuSlots, PackInstallProgressUpdate } from "@suite/contracts";
 import { originKey } from "@suite/desktop";
 import { SUITE_PUBLISHER_ID } from "@suite/pack";
 import { isWidgetRegistryId } from "@suite/screens";
@@ -10,6 +10,7 @@ import {
   type MenuItemConstructorOptions,
   session,
   shell,
+  type WebContents,
   WebContentsView,
 } from "electron";
 import { clearCommandEntries } from "./commandInvocation.js";
@@ -36,6 +37,7 @@ import type { ScreenSet } from "./screens.js";
 import { clearPackSender, setPackSender } from "./senders.js";
 import {
   type CatalogueEntry,
+  CHROME_INSTALL_PROGRESS,
   CHROME_ORIGIN,
   CHROME_OVERLAY_ACTION,
   CHROME_OVERLAY_CLOSED,
@@ -799,6 +801,20 @@ export class ShellWindow {
       return;
     }
     this.#finishOverlay("action", action);
+  }
+
+  /**
+   * Forward one install stage to the open overlay.
+   *
+   * Settings keeps the overlay open for an install, but the chrome owns the handler and
+   * is the requesting renderer. The overlay draws the same library, so it needs the same
+   * stage while it is the visible surface. A closed overlay or the sender itself is not
+   * sent a second copy.
+   */
+  installProgress(update: PackInstallProgressUpdate, source: WebContents): void {
+    if (!this.#overlayOpen || this.#overlay.webContents.isDestroyed()) return;
+    if (this.#overlay.webContents.id === source.id) return;
+    this.#overlay.webContents.send(CHROME_INSTALL_PROGRESS, update);
   }
 
   /**

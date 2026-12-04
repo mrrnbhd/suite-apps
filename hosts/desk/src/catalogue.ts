@@ -1,6 +1,8 @@
 import { createHash } from "node:crypto";
-import { readdir, readFile, stat } from "node:fs/promises";
+import { createReadStream } from "node:fs";
+import { readdir, stat } from "node:fs/promises";
 import { join } from "node:path";
+import type { PackInstallFailedStage, PackInstallProgress } from "@suite/contracts";
 import { type HostDeclaration, isPublisherKey, platformFit, platformFitView } from "@suite/pack";
 import { publisherKeyDigest, publisherKeyFingerprint } from "@suite/pack/trust";
 import {
@@ -65,8 +67,13 @@ export interface VerifiedIndexPack {
   readonly capabilities: readonly PackCapability[];
   readonly sizeBytes: number;
   readonly sha256: string;
-  /** Fetch the archive the index names. It is verified again before install. */
-  readonly readArchive: () => Promise<Uint8Array>;
+  /**
+   * Fetch the archive the index names. It is verified again before install.
+   *
+   * A reader may report bytes as it receives them; a host that reads the file whole
+   * simply ignores the callback.
+   */
+  readonly readArchive: (onProgress?: (receivedBytes: number) => void) => Promise<Uint8Array>;
 }
 
 /** A catalogue entry plus the host-only fields the chrome never sees. */
@@ -78,8 +85,11 @@ export interface CataloguePack extends CatalogueEntry {
   /** The digest the verified index displayed; null for a local directory entry. */
   readonly expectedSha256: string | null;
   /** Read the archive bytes again; the file may have changed since the scan. */
-  readonly readArchive: () => Promise<Uint8Array>;
+  readonly readArchive: (onProgress?: (receivedBytes: number) => void) => Promise<Uint8Array>;
 }
+
+/** Report one install stage to the surface that started it. */
+export type InstallProgressReporter = (progress: PackInstallProgress) => void;
 
 /** What a catalogue install should do to an existing version directory. */
 export interface CatalogueInstallOptions {
@@ -173,7 +183,10 @@ export async function installCataloguePack(
   packsRoot: string,
   options: PackTrustOptions,
   install: CatalogueInstallOptions = {},
+  onProgress: InstallProgressReporter = () => {},
 ): Promise<InstalledPackInfo> {
+  const report = (progress: PackInstallProgress): void => onProgress(progress);
+
   if (!entry.trusted) {
     throw new InstalledPackError(
       {
@@ -198,9 +211,20 @@ export async function installCataloguePack(
     );
   }
 
+  // The catalogue showed this size; it is the display total, not a guess. A reader
+  // that cannot report chunks simply reaches the total in one step.
+  const totalBytes = entry.sizeBytes > 0 ? entry.sizeBytes : undefined;
+  const download = (receivedBytes: number): PackInstallProgress => ({
+    stage: "download",
+    receivedBytes,
+    ...(totalBytes === undefined ? {} : { totalBytes }),
+  });
+  report(download(0));
+
   let bytes: Uint8Array;
   try {
-    bytes = await entry.readArchive();
+    bytes = await entry.readArchive((received) => report(download(received)));
+    report(download(bytes.byteLength));
     if (bytes.byteLength > MAX_ARCHIVE_BYTES) {
       throw new InstalledPackError(
         { reason: "io", message: "The catalogue archive is no longer a readable pack file." },
@@ -209,6 +233,11 @@ export async function installCataloguePack(
       );
     }
   } catch (error) {
+    report({
+      stage: "failed",
+      failedStage: "download",
+      detail: stageFailure(error, "download", "The archive could not be read from the catalogue."),
+    });
     if (error instanceof InstalledPackError) throw error;
     throw new InstalledPackError(
       { reason: "io", message: "The catalogue archive could not be read." },
@@ -217,8 +246,9 @@ export async function installCataloguePack(
     );
   }
 
+  report({ stage: "verify" });
   if (entry.expectedSha256 !== null && sha256(bytes) !== entry.expectedSha256) {
-    throw new InstalledPackError(
+    const failure = new InstalledPackError(
       {
         reason: "invalid",
         message: "The catalogue archive no longer matches the index that was displayed.",
@@ -226,9 +256,54 @@ export async function installCataloguePack(
       entry.id,
       entry.version,
     );
+    report({ stage: "failed", failedStage: "verify", detail: failure.message });
+    throw failure;
   }
 
-  return installPackArchive(bytes, packsRoot, options, { replace: install.replace === true });
+  report({ stage: "extract" });
+  let installed: InstalledPackInfo;
+  try {
+    installed = await installPackArchive(bytes, packsRoot, options, {
+      replace: install.replace === true,
+    });
+  } catch (error) {
+    report({
+      stage: "failed",
+      failedStage: installFailureStage(error),
+      detail: stageFailure(error, "extract", "The pack could not be written to this device."),
+    });
+    throw error;
+  }
+
+  report({ stage: "consent" });
+  report({ stage: "done" });
+  return installed;
+}
+
+/** Which stage an installer refusal belongs to, for the card's sentence. */
+function installFailureStage(error: unknown): PackInstallFailedStage {
+  if (!(error instanceof InstalledPackError)) return "extract";
+  switch (error.reason) {
+    case "files":
+    case "extra-files":
+    case "io":
+      return "extract";
+    default:
+      return "verify";
+  }
+}
+
+/**
+ * The sentence a card can show for one failed stage.
+ *
+ * An installer refusal already carries host copy. Any other error may be a raw
+ * filesystem or network failure with a path, a syscall or an errno in it, so main logs
+ * that object and the card gets a short sentence with no machine detail.
+ */
+function stageFailure(error: unknown, stage: PackInstallFailedStage, fallback: string): string {
+  if (error instanceof InstalledPackError) return error.message;
+  console.warn(`[desk] catalogue install ${stage} failed`, error);
+  return fallback;
 }
 
 async function scanDirectory(
@@ -403,8 +478,10 @@ async function inspectArchive(
   };
 }
 
-function localReader(file: string): () => Promise<Uint8Array> {
-  return async () => {
+function localReader(
+  file: string,
+): (onProgress?: (receivedBytes: number) => void) => Promise<Uint8Array> {
+  return async (onProgress) => {
     const metadata = await stat(file);
     if (!metadata.isFile() || metadata.size > MAX_ARCHIVE_BYTES) {
       throw new InstalledPackError({
@@ -412,7 +489,15 @@ function localReader(file: string): () => Promise<Uint8Array> {
         message: "The catalogue archive is no longer a readable pack file.",
       });
     }
-    return readFile(file);
+    const chunks: Buffer[] = [];
+    let received = 0;
+    for await (const chunk of createReadStream(file)) {
+      const bytes = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+      chunks.push(bytes);
+      received += bytes.byteLength;
+      onProgress?.(received);
+    }
+    return new Uint8Array(Buffer.concat(chunks));
   };
 }
 

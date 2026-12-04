@@ -75,6 +75,46 @@ describe("the Home app grid", () => {
     expect(onInstall).toHaveBeenCalledWith("budget", "1.0.0");
   });
 
+  it("shows an install's stage on the app tile", () => {
+    render(
+      <PackHomeGrid
+        {...props({
+          catalogue: [catalogue()],
+          installProgress: (id) =>
+            id === "budget"
+              ? { stage: "download", receivedBytes: 1024, totalBytes: 2048 }
+              : null,
+        })}
+      />,
+    );
+
+    expect(screen.getByText("Downloading 1.0 KB of 2.0 KB")).toBeInTheDocument();
+  });
+
+  it("names a failed stage and keeps the app's install action retryable", () => {
+    render(
+      <PackHomeGrid
+        {...props({
+          catalogue: [catalogue()],
+          installProgress: (id) =>
+            id === "budget"
+              ? {
+                  stage: "failed",
+                  failedStage: "extract",
+                  detail: "The pack could not be written to this device.",
+                }
+              : null,
+        })}
+      />,
+    );
+
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Extraction failed. The pack could not be written to this device.",
+    );
+    fireEvent.click(screen.getByRole("button", { name: /^Budget/u }));
+    expect(screen.getByRole("button", { name: "Install v1.0.0" })).toBeEnabled();
+  });
+
   it("takes the one update action from an update tile", () => {
     const onInstall = vi.fn();
     render(

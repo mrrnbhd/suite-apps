@@ -3,6 +3,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import {
+  CHROME_INSTALL_PROGRESS,
   CHROME_IPC,
   CHROME_OVERLAY_ACTION,
   CHROME_OVERLAY_CLOSED,
@@ -44,6 +45,12 @@ describe("the chrome bridge", () => {
 
   it("listens on the channel the main process broadcasts to", () => {
     expect(chrome).toContain(`"${CHROME_STATE}"`);
+  });
+
+  it("listens for install progress on both host renderers and never on a pack", () => {
+    expect(chrome).toContain("onInstallProgress: (listener) =>");
+    expect(chrome).toContain(`"${CHROME_INSTALL_PROGRESS}"`);
+    expect(pack).not.toContain(CHROME_INSTALL_PROGRESS);
   });
 
   it("listens for the picker request and hands it to the page", () => {
@@ -95,6 +102,12 @@ describe("the overlay bridge", () => {
 
   it("exposes the one global the overlay page looks for", () => {
     expect(overlay).toContain('exposeInMainWorld("suiteOverlay"');
+  });
+
+  it("lets the overlay hear the install progress its Settings surface shows", () => {
+    expect(overlay).toContain("onInstallProgress: (listener) =>");
+    expect(overlay).toContain(`"${CHROME_INSTALL_PROGRESS}"`);
+    expect(pack).not.toContain(CHROME_INSTALL_PROGRESS);
   });
 
   it("carries no host action or pack channel the overlay does not need", () => {

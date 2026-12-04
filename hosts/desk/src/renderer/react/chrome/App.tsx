@@ -1,3 +1,4 @@
+import type { PackInstallProgress } from "@suite/contracts";
 import {
   type BackupSummaryView,
   CommandSurface,
@@ -232,6 +233,10 @@ export function ChromeApp({ api }: ChromeAppProps) {
     readonly summary: BackupSummaryView | null;
   } | null>(null);
   const [query, setQuery] = useState("");
+  /** The stage each catalogue install the host is running has reached, by pack id. */
+  const [installProgress, setInstallProgress] = useState<ReadonlyMap<string, PackInstallProgress>>(
+    () => new Map(),
+  );
   const [searchFocus, setSearchFocus] = useState(0);
   const [compose, setCompose] = useState(0);
   const [localNotice, setLocalNotice] = useState<string | null>(null);
@@ -703,6 +708,11 @@ export function ChromeApp({ api }: ChromeAppProps) {
     api.onOverlayAction((action) => routeOverlayAction(action, overlayTargetsRef.current));
   }, [api, focusTrigger]);
 
+  const installProgressFor = useCallback(
+    (packId: string) => installProgress.get(packId) ?? null,
+    [installProgress],
+  );
+
   const library = useMemo<PackLibraryProps>(
     () => ({
       packs: toPackRows(state),
@@ -720,8 +730,9 @@ export function ChromeApp({ api }: ChromeAppProps) {
       onRotateKey: () => api.rotatePublisher(),
       onAddRevocation: () => api.importRevocation(),
       onError: (error) => notify(message(error, "The host refused that action.")),
+      installProgress: installProgressFor,
     }),
-    [api, notify, query, run, state],
+    [api, installProgressFor, notify, query, run, state],
   );
 
   /**
@@ -744,9 +755,10 @@ export function ChromeApp({ api }: ChromeAppProps) {
       ...(library.refusalLabel === undefined ? {} : { refusalLabel: library.refusalLabel }),
       ...(library.onAddPack === undefined ? {} : { onAddPack: library.onAddPack }),
       ...(library.onError === undefined ? {} : { onError: library.onError }),
+      installProgress: installProgressFor,
       focusSignal: searchFocus,
     }),
-    [library, searchFocus],
+    [installProgressFor, library, searchFocus],
   );
 
   const hostBarActions = useMemo<HostMenuBarActions>(
@@ -857,6 +869,24 @@ export function ChromeApp({ api }: ChromeAppProps) {
         notify(message(error, "The host did not answer."));
       });
   }, [api, openSettings, notify]);
+
+  // A stage the main process reports for this page's own install. A finished or
+  // cancelled row is removed; a failed one stays until the next install replaces it.
+  useEffect(() => {
+    return api.onInstallProgress((update) => {
+      setInstallProgress((current) => {
+        if (update.progress === null || update.progress.stage === "done") {
+          if (!current.has(update.packId)) return current;
+          const next = new Map(current);
+          next.delete(update.packId);
+          return next;
+        }
+        const next = new Map(current);
+        next.set(update.packId, update.progress);
+        return next;
+      });
+    });
+  }, [api]);
 
   // The page's own keyboard, unchanged: Escape closes a surface, Mod+T/W/K are the host's.
   useEffect(() => {
@@ -1009,6 +1039,7 @@ export function ChromeApp({ api }: ChromeAppProps) {
             packs={wizardPacks}
             theme={firstRunTheme(state)}
             onThemeChange={(theme) => run(api.setTheme(theme))}
+            installProgress={installProgressFor}
             onInstall={async (id) => {
               const reviewed = reviewedFirstRunPack(wizardPacks, id);
               if (reviewed?.version === undefined) {

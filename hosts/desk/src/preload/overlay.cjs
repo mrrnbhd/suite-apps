@@ -26,4 +26,13 @@ contextBridge.exposeInMainWorld("suiteOverlay", {
   onHide: (listener) => {
     ipcRenderer.on("suite:overlay:hide", () => listener());
   },
+  /**
+   * The stage of a catalogue install Settings started. The same channel the chrome page
+   * listens on; the overlay is the visible surface while its own install runs.
+   */
+  onInstallProgress: (listener) => {
+    const handler = (_event, update) => listener(update);
+    ipcRenderer.on("suite:shell:install-progress", handler);
+    return () => ipcRenderer.removeListener("suite:shell:install-progress", handler);
+  },
 });

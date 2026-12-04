@@ -168,7 +168,7 @@ function response(body: string | Uint8Array, status = 200): Response {
   return new Response(body as BodyInit, { status });
 }
 
-function fetchMap(routes: Record<string, string | Uint8Array>): {
+function fetchMap(routes: Record<string, string | Uint8Array | Response>): {
   readonly fetch: (input: string) => Promise<Response>;
   readonly requested: string[];
 } {
@@ -179,14 +179,14 @@ function fetchMap(routes: Record<string, string | Uint8Array>): {
       requested.push(input);
       const body = routes[input];
       if (body === undefined) return response("not found", 404);
-      return response(body);
+      return body instanceof Response ? body : response(body);
     },
   };
 }
 
 function catalogueFor(
   text: string,
-  routes: Record<string, string | Uint8Array> = {},
+  routes: Record<string, string | Uint8Array | Response> = {},
   packs: PackStore = fakePacks().packs,
   stored: Record<string, string> = {},
 ) {
@@ -424,6 +424,106 @@ describe("installing from the catalogue", () => {
       },
     });
   }
+
+  it("reports download, verify, extract, consent and done in order", async () => {
+    const text = signedText([available(null)]);
+    const fake = fakePacks();
+    const { catalogue } = catalogueFor(
+      text,
+      { "https://flatpak.suite.run/packs/probe.suitepack": archive },
+      fake.packs,
+    );
+    await catalogue.load();
+
+    const reports: { stage: string; receivedBytes?: number; totalBytes?: number }[] = [];
+    await catalogue.install("probe", "1.0.0", (progress) => {
+      reports.push(progress);
+    });
+
+    expect([...new Set(reports.map((progress) => progress.stage))]).toEqual([
+      "download",
+      "verify",
+      "extract",
+      "consent",
+      "done",
+    ]);
+    expect(reports[0]).toMatchObject({
+      stage: "download",
+      receivedBytes: 0,
+      totalBytes: archive.byteLength,
+    });
+    const downloads = reports.filter((progress) => progress.stage === "download");
+    expect(downloads.every((progress) => progress.totalBytes === archive.byteLength)).toBe(true);
+    expect(downloads.at(-1)?.receivedBytes).toBe(archive.byteLength);
+  });
+
+  it("names a download failure and does not reach verify", async () => {
+    const text = signedText([available(null)]);
+    const fake = fakePacks();
+    const { catalogue } = catalogueFor(
+      text,
+      { "https://flatpak.suite.run/packs/probe.suitepack": response("no", 503) },
+      fake.packs,
+    );
+    await catalogue.load();
+
+    const reports: { stage: string; failedStage?: string }[] = [];
+    const result = await catalogue.install("probe", "1.0.0", (progress) => {
+      reports.push(progress);
+    });
+
+    expect(result).toMatchObject({ ok: false, reason: "unreachable" });
+    expect(reports.at(-1)).toMatchObject({ stage: "failed", failedStage: "download" });
+    expect(reports.some((progress) => progress.stage === "verify")).toBe(false);
+  });
+
+  it("names a digest failure at verify", async () => {
+    const text = signedText([available(null)]);
+    const fake = fakePacks();
+    const { catalogue } = catalogueFor(
+      text,
+      { "https://flatpak.suite.run/packs/probe.suitepack": new TextEncoder().encode("changed") },
+      fake.packs,
+    );
+    await catalogue.load();
+
+    const reports: { stage: string; failedStage?: string }[] = [];
+    const result = await catalogue.install("probe", "1.0.0", (progress) => {
+      reports.push(progress);
+    });
+
+    expect(result).toMatchObject({ ok: false, reason: "digest" });
+    expect(reports.some((progress) => progress.stage === "verify")).toBe(true);
+    expect(reports.at(-1)).toMatchObject({ stage: "failed", failedStage: "verify" });
+  });
+
+  it("names an extraction failure when the store refuses a file", async () => {
+    const text = signedText([available(null)]);
+    const base = fakePacks().packs;
+    const packs: PackStore = {
+      ...base,
+      install: async () => ({
+        ok: false,
+        reason: "files",
+        message: "The archive is missing index.html.",
+      }),
+    };
+    const { catalogue } = catalogueFor(
+      text,
+      { "https://flatpak.suite.run/packs/probe.suitepack": archive },
+      packs,
+    );
+    await catalogue.load();
+
+    const reports: { stage: string; failedStage?: string }[] = [];
+    const result = await catalogue.install("probe", "1.0.0", (progress) => {
+      reports.push(progress);
+    });
+
+    expect(result).toMatchObject({ ok: false, reason: "files" });
+    expect(reports.some((progress) => progress.stage === "extract")).toBe(true);
+    expect(reports.at(-1)).toMatchObject({ stage: "failed", failedStage: "extract" });
+  });
 
   it("passes the displayed digest, size, id and version to the installer", async () => {
     const text = signedText([available(null)]);

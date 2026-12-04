@@ -3,7 +3,13 @@ import { readFileSync } from "node:fs";
 import { mkdir, readFile, stat } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { type CommandOutcome, isMenuSlotAction, parseMenuSlots } from "@suite/contracts";
+import {
+  type CommandOutcome,
+  isMenuSlotAction,
+  type PackInstallProgress,
+  type PackInstallProgressUpdate,
+  parseMenuSlots,
+} from "@suite/contracts";
 import { desktopCsp, isTrustedSender, resolveProtocolAsset } from "@suite/desktop";
 import { DEFAULT_BACKUP_LIMITS } from "@suite/host-policy/backup";
 import { isPublisherKeyTrusted, type PackDocument, SUITE_PUBLISHER_ID } from "@suite/pack";
@@ -20,6 +26,7 @@ import {
   nativeTheme,
   net,
   protocol,
+  type WebContents,
   webContents,
 } from "electron";
 import {
@@ -159,6 +166,7 @@ import {
   type BackupSelectionView,
   type CatalogueEntry,
   CHROME_HOST,
+  CHROME_INSTALL_PROGRESS,
   CHROME_IPC,
   CHROME_ORIGIN,
   CHROME_SCHEME,
@@ -1363,20 +1371,20 @@ function registerIpc(): void {
   onChrome(CHROME_IPC.installPack, async () => {
     await installPackFromFile();
   });
-  onChrome(CHROME_IPC.installCataloguePack, async (id, version) => {
+  onChromeFrom(CHROME_IPC.installCataloguePack, async (sender, id, version) => {
     if (typeof id !== "string" || typeof version !== "string") return;
-    await installPackFromCatalogue(id, version);
+    await installPackFromCatalogue(id, version, installProgressFor(sender, id, version));
   });
   onChrome(CHROME_IPC.setTheme, async (choice) => {
     if (!isHostThemeChoice(choice)) return;
     await chooseTheme(choice);
   });
-  onChrome(CHROME_IPC.installFirstRunPack, async (id, version) => {
+  onChromeFrom(CHROME_IPC.installFirstRunPack, async (sender, id, version) => {
     if (typeof id !== "string" || typeof version !== "string") {
       return { ok: false, detail: "No app and version were named." };
     }
     if (!firstRun) return { ok: false, detail: "The first-run wizard is closed." };
-    return installFirstRunPack(id, version);
+    return installFirstRunPack(id, version, installProgressFor(sender, id, version));
   });
   onChrome(CHROME_IPC.completeFirstRun, async () => {
     await completeFirstRun();
@@ -2490,7 +2498,11 @@ function installRefusal(error: unknown): string {
  * already showed the publisher fingerprint and capabilities; the confirmation
  * repeats them at the moment of install (S2.5).
  */
-async function installPackFromCatalogue(id: string, version: string): Promise<void> {
+async function installPackFromCatalogue(
+  id: string,
+  version: string,
+  onProgress: InstallProgressSink = () => {},
+): Promise<void> {
   if (window === null) return;
 
   const entry = catalogue.find(
@@ -2516,6 +2528,7 @@ async function installPackFromCatalogue(id: string, version: string): Promise<vo
   const previous = packs.find((pack) => pack.id === id) ?? null;
   const action = catalogueActionFor(id, version, previous);
   if (!(await confirmInstall(current, summary, action))) {
+    onProgress(null);
     current.setNotice("The install was cancelled.");
     return;
   }
@@ -2526,6 +2539,7 @@ async function installPackFromCatalogue(id: string, version: string): Promise<vo
       join(dataRootFor(), "packs"),
       packTrustOptions(),
       { replace: action === "reinstall" },
+      onProgress,
     );
     await recordInstallConsent(installed);
     await refreshPacks();
@@ -2550,7 +2564,11 @@ async function installPackFromCatalogue(id: string, version: string): Promise<vo
  * the app, so the host verifies and installs without a second per-app dialog. The archive is
  * still re-read and re-verified by the installer, and only a trusted catalogue entry is named.
  */
-async function installFirstRunPack(id: string, version: string): Promise<FirstRunInstallResult> {
+async function installFirstRunPack(
+  id: string,
+  version: string,
+  onProgress: InstallProgressSink = () => {},
+): Promise<FirstRunInstallResult> {
   const entry = reviewedCatalogueRow(catalogue, id, version);
   if (entry === undefined) {
     return { ok: false, detail: `No trusted ${id} ${version} is in the catalogue.` };
@@ -2569,6 +2587,7 @@ async function installFirstRunPack(id: string, version: string): Promise<FirstRu
       join(dataRootFor(), "packs"),
       packTrustOptions(),
       { replace: action === "reinstall" },
+      onProgress,
     );
     // The review showed the catalogue's capability list and publisher key. A file
     // swapped between the scan and this read may declare more or be signed by
@@ -2870,6 +2889,40 @@ function onChrome<T>(channel: string, handler: (...args: unknown[]) => T): void 
     if (!isTrustedSender(event.senderFrame?.url, [CHROME_ORIGIN])) return undefined;
     return handler(...args);
   });
+}
+
+/**
+ * A chrome handler that also receives the page that asked.
+ *
+ * The install channels use it to send stage updates back to exactly that renderer and no
+ * other window: the surrounding content is not broadcast, and a second window's card
+ * never borrows another install's progress.
+ */
+function onChromeFrom<T>(
+  channel: string,
+  handler: (sender: WebContents, ...args: unknown[]) => T,
+): void {
+  ipcMain.handle(channel, (event, ...args) => {
+    if (!isTrustedSender(event.senderFrame?.url, [CHROME_ORIGIN])) return undefined;
+    return handler(event.sender, ...args);
+  });
+}
+
+/** A progress callback scoped to one pack and one requesting renderer. */
+type InstallProgressSink = (progress: PackInstallProgress | null) => void;
+
+function installProgressFor(
+  sender: WebContents,
+  packId: string,
+  version: string,
+): InstallProgressSink {
+  return (progress) => {
+    const update: PackInstallProgressUpdate = { packId, version, progress };
+    if (!sender.isDestroyed()) sender.send(CHROME_INSTALL_PROGRESS, update);
+    // Settings keeps the overlay open while it installs; it draws the same library,
+    // so the visible surface receives the same stage.
+    window?.installProgress(update, sender);
+  };
 }
 
 /**

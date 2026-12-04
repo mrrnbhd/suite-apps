@@ -83,6 +83,15 @@ contextBridge.exposeInMainWorld("suiteShell", {
   onState: (listener) => {
     ipcRenderer.on("suite:shell:state-changed", (_event, state) => listener(state));
   },
+  /**
+   * The stage of a catalogue install this page started. The listener returns its own
+   * removal so a surface that unmounts stops receiving a finished install.
+   */
+  onInstallProgress: (listener) => {
+    const handler = (_event, update) => listener(update);
+    ipcRenderer.on("suite:shell:install-progress", handler);
+    return () => ipcRenderer.removeListener("suite:shell:install-progress", handler);
+  },
   onPick: (listener) => {
     ipcRenderer.on("suite:shell:pick", () => listener());
   },

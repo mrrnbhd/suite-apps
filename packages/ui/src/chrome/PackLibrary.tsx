@@ -1,15 +1,15 @@
 import { useEffect, useRef, useState } from "react";
-import type { CataloguePackRow, PackRow } from "./types.js";
+import { formatBytes, PackInstallProgress } from "./PackInstallProgress.js";
+import type {
+  CataloguePackRow,
+  PackInstallProgress as PackInstallProgressValue,
+  PackRow,
+} from "./types.js";
+
+export { formatBytes };
 
 function countLabel(total: number, noun: string): string {
   return total === 0 ? "" : `${total} ${noun}${total === 1 ? "" : "s"}`;
-}
-
-export function formatBytes(bytes: number): string {
-  if (!Number.isFinite(bytes) || bytes <= 0) return "";
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
 function matchesQuery(
@@ -63,6 +63,8 @@ export interface PackLibraryProps {
   readonly onAddRevocation: () => Promise<unknown> | unknown;
   /** A refusal becomes the host's notice; the surface never invents its own. */
   readonly onError?: (error: unknown) => void;
+  /** The stage a pack install is at, by id; absent when that pack is not installing. */
+  readonly installProgress?: (packId: string) => PackInstallProgressValue | null;
   /** Increments when the person asks for the pack search; only a Screen passes it. */
   readonly focusSignal?: number;
 }
@@ -127,6 +129,7 @@ function InstalledTile({
   onReaskConsent,
   onUninstallPack,
   onError,
+  progress,
 }: {
   readonly pack: PackRow;
   readonly onOpenPack: PackLibraryProps["onOpenPack"];
@@ -134,6 +137,7 @@ function InstalledTile({
   readonly onReaskConsent: PackLibraryProps["onReaskConsent"];
   readonly onUninstallPack: PackLibraryProps["onUninstallPack"];
   readonly onError: PackLibraryProps["onError"];
+  readonly progress: PackInstallProgressValue | null;
 }) {
   const [busy, perform] = useBusy(onError);
   const update = pack.update;
@@ -183,6 +187,8 @@ function InstalledTile({
 
       <CardDisclosure publisher={pack.publisher} />
 
+      {progress === null ? null : <PackInstallProgress progress={progress} />}
+
       {hasActions ? (
         <div className="tile-actions">
           {update !== null ? (
@@ -227,11 +233,13 @@ function CatalogueTile({
   onInstallPack,
   onError,
   refusalLabel,
+  progress,
 }: {
   readonly entry: CataloguePackRow;
   readonly onInstallPack: PackLibraryProps["onInstallPack"];
   readonly onError: PackLibraryProps["onError"];
   readonly refusalLabel: PackLibraryProps["refusalLabel"];
+  readonly progress: PackInstallProgressValue | null;
 }) {
   const [busy, perform] = useBusy(onError);
   const name = entry.name.length > 0 ? entry.name : entry.id;
@@ -283,6 +291,8 @@ function CatalogueTile({
       </div>
 
       <CardDisclosure publisher={entry.publisher} />
+
+      {progress === null ? null : <PackInstallProgress progress={progress} />}
 
       <div className="tile-actions">
         {!entry.trusted ? (
@@ -341,6 +351,7 @@ export function PackLibrary({
   onRotateKey,
   onAddRevocation,
   onError,
+  installProgress,
   focusSignal,
 }: PackLibraryProps) {
   const search = useRef<HTMLInputElement | null>(null);
@@ -419,6 +430,7 @@ export function PackLibrary({
                   onReaskConsent={onReaskConsent}
                   onUninstallPack={onUninstallPack}
                   onError={onError}
+                  progress={installProgress?.(pack.id) ?? null}
                 />
               ))}
               {!isQuery && !cataloguePresent ? (
@@ -434,6 +446,7 @@ export function PackLibrary({
                   onInstallPack={onInstallPack}
                   onError={onError}
                   refusalLabel={refusalLabel}
+                  progress={installProgress?.(entry.id) ?? null}
                 />
               ))}
             </>

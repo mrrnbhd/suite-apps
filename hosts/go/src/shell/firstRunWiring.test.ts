@@ -71,7 +71,7 @@ describe("Suite Go first-run wiring", () => {
 
   it("installs through the existing catalogue, installer and consent path", () => {
     expect(app).toContain("installCataloguePack(entry.id, entry.version)");
-    expect(app).toContain("catalogue.install(id, version)");
+    expect(app).toContain("catalogue.install(id, version, report)");
     expect(app).toContain("recordInstall");
   });
 });

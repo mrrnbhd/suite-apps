@@ -1,6 +1,6 @@
 import { type ReactNode } from "react";
 import { type PackStatus } from "./PackCard.js";
-import type { CataloguePackRow, PackRow } from "./types.js";
+import type { CataloguePackRow, PackInstallProgress as PackInstallProgressValue, PackRow } from "./types.js";
 /**
  * Home's one app grid.
  *
@@ -60,10 +60,12 @@ export interface PackHomeGridProps {
     /** Choose a `.suitepack` the device already holds. Omitted, no file action is drawn. */
     readonly onAddPack?: () => Promise<unknown> | unknown;
     readonly onError?: (error: unknown) => void;
+    /** The stage a pack install is at, by id; absent when that pack is not installing. */
+    readonly installProgress?: (packId: string) => PackInstallProgressValue | null;
     /** Increments when the person asks for the app search; only a Screen passes it. */
     readonly focusSignal?: number;
     readonly "data-testid"?: string;
 }
-export declare function PackHomeGrid({ packs, catalogue, query, onQuery, onOpen, onInstall, onUninstall, onReaskConsent, refusalLabel, onAddPack, onError, focusSignal, "data-testid": testId, }: PackHomeGridProps): ReactNode;
+export declare function PackHomeGrid({ packs, catalogue, query, onQuery, onOpen, onInstall, onUninstall, onReaskConsent, refusalLabel, onAddPack, onError, installProgress, focusSignal, "data-testid": testId, }: PackHomeGridProps): ReactNode;
 export {};
 //# sourceMappingURL=PackHomeGrid.d.ts.map

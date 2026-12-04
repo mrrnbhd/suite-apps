@@ -606,6 +606,20 @@
       ]
     },
     {
+      "id": "chrome-packhomegrid--install-failed-phone",
+      "title": "Chrome/PackHomeGrid",
+      "root": "Chrome",
+      "name": "Install Failed Phone",
+      "importPath": "src/chrome/PackHomeGrid.stories.tsx",
+      "module": "packages/ui/src/chrome/PackHomeGrid.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:host",
+        "status:experimental",
+        "play-fn"
+      ]
+    },
+    {
       "id": "chrome-packhomegrid--installed-desktop",
       "title": "Chrome/PackHomeGrid",
       "root": "Chrome",
@@ -636,6 +650,32 @@
       "title": "Chrome/PackHomeGrid",
       "root": "Chrome",
       "name": "Installed Tablet",
+      "importPath": "src/chrome/PackHomeGrid.stories.tsx",
+      "module": "packages/ui/src/chrome/PackHomeGrid.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:host",
+        "status:experimental"
+      ]
+    },
+    {
+      "id": "chrome-packhomegrid--installing-phone",
+      "title": "Chrome/PackHomeGrid",
+      "root": "Chrome",
+      "name": "Installing Phone",
+      "importPath": "src/chrome/PackHomeGrid.stories.tsx",
+      "module": "packages/ui/src/chrome/PackHomeGrid.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:host",
+        "status:experimental"
+      ]
+    },
+    {
+      "id": "chrome-packhomegrid--installing-tablet",
+      "title": "Chrome/PackHomeGrid",
+      "root": "Chrome",
+      "name": "Installing Tablet",
       "importPath": "src/chrome/PackHomeGrid.stories.tsx",
       "module": "packages/ui/src/chrome/PackHomeGrid.stories.tsx",
       "tags": [
@@ -750,6 +790,84 @@
       ]
     },
     {
+      "id": "chrome-packinstallprogress--done",
+      "title": "Chrome/PackInstallProgress",
+      "root": "Chrome",
+      "name": "Done",
+      "importPath": "src/chrome/PackInstallProgress.stories.tsx",
+      "module": "packages/ui/src/chrome/PackInstallProgress.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:host",
+        "status:ready"
+      ]
+    },
+    {
+      "id": "chrome-packinstallprogress--downloading",
+      "title": "Chrome/PackInstallProgress",
+      "root": "Chrome",
+      "name": "Downloading",
+      "importPath": "src/chrome/PackInstallProgress.stories.tsx",
+      "module": "packages/ui/src/chrome/PackInstallProgress.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:host",
+        "status:ready"
+      ]
+    },
+    {
+      "id": "chrome-packinstallprogress--extract-failed",
+      "title": "Chrome/PackInstallProgress",
+      "root": "Chrome",
+      "name": "Extract Failed",
+      "importPath": "src/chrome/PackInstallProgress.stories.tsx",
+      "module": "packages/ui/src/chrome/PackInstallProgress.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:host",
+        "status:ready"
+      ]
+    },
+    {
+      "id": "chrome-packinstallprogress--failed",
+      "title": "Chrome/PackInstallProgress",
+      "root": "Chrome",
+      "name": "Failed",
+      "importPath": "src/chrome/PackInstallProgress.stories.tsx",
+      "module": "packages/ui/src/chrome/PackInstallProgress.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:host",
+        "status:ready"
+      ]
+    },
+    {
+      "id": "chrome-packinstallprogress--indeterminate",
+      "title": "Chrome/PackInstallProgress",
+      "root": "Chrome",
+      "name": "Indeterminate",
+      "importPath": "src/chrome/PackInstallProgress.stories.tsx",
+      "module": "packages/ui/src/chrome/PackInstallProgress.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:host",
+        "status:ready"
+      ]
+    },
+    {
+      "id": "chrome-packinstallprogress--verifying",
+      "title": "Chrome/PackInstallProgress",
+      "root": "Chrome",
+      "name": "Verifying",
+      "importPath": "src/chrome/PackInstallProgress.stories.tsx",
+      "module": "packages/ui/src/chrome/PackInstallProgress.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:host",
+        "status:ready"
+      ]
+    },
+    {
       "id": "chrome-packlibrary--desktop",
       "title": "Chrome/PackLibrary",
       "root": "Chrome",
@@ -768,6 +886,33 @@
       "title": "Chrome/PackLibrary",
       "root": "Chrome",
       "name": "Empty",
+      "importPath": "src/chrome/PackLibrary.stories.tsx",
+      "module": "packages/ui/src/chrome/PackLibrary.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:host",
+        "status:experimental"
+      ]
+    },
+    {
+      "id": "chrome-packlibrary--install-failed",
+      "title": "Chrome/PackLibrary",
+      "root": "Chrome",
+      "name": "Install Failed",
+      "importPath": "src/chrome/PackLibrary.stories.tsx",
+      "module": "packages/ui/src/chrome/PackLibrary.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:host",
+        "status:experimental",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "chrome-packlibrary--installing",
+      "title": "Chrome/PackLibrary",
+      "root": "Chrome",
+      "name": "Installing",
       "importPath": "src/chrome/PackLibrary.stories.tsx",
       "module": "packages/ui/src/chrome/PackLibrary.stories.tsx",
       "tags": [

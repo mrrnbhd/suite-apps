@@ -1,4 +1,9 @@
-import type { CommandOutcome, CommandScope, MenuSlotAction } from "@suite/contracts";
+import type {
+  CommandOutcome,
+  CommandScope,
+  MenuSlotAction,
+  PackInstallProgressUpdate,
+} from "@suite/contracts";
 import type { CommandListing, ScopeView, SearchView } from "../../../commandBroker.js";
 import type {
   BackupActionResult,
@@ -101,6 +106,8 @@ export interface ChromeApi {
   backupRestore(request: BackupRestoreRequest): Promise<BackupRestoreResult>;
   reset(): Promise<ResetSuiteResult>;
   onState(listener: (state: ShellState) => void): void;
+  /** The stage of a catalogue install this page started; call the result to stop listening. */
+  onInstallProgress(listener: (update: PackInstallProgressUpdate) => void): () => void;
   onPick(listener: () => void): void;
   onOpenSettings(listener: (section?: string) => void): void;
   /** The host closed the overlay; name its trigger and, on a choice, its action. */

@@ -110,6 +110,25 @@ describe("FirstRun", () => {
     expect(props.onInstall).not.toHaveBeenCalled();
   });
 
+  it("shows each row's stage in the install list instead of one spinner", () => {
+    renderFirstRun({
+      initialStep: "install",
+      initialSelected: ["canvas", "planner"],
+      initialRows: [
+        { id: "canvas", state: "installing", detail: "Installing…" },
+        { id: "planner", state: "installing", detail: "Installing…" },
+      ],
+      installProgress: (id) =>
+        id === "canvas"
+          ? { stage: "download", receivedBytes: 1024, totalBytes: 2048 }
+          : { stage: "extract" },
+    });
+
+    expect(screen.getByText("Downloading 1.0 KB of 2.0 KB")).toBeInTheDocument();
+    expect(screen.getByText("Extracting the app")).toBeInTheDocument();
+    expect(screen.queryByText("Installing…")).not.toBeInTheDocument();
+  });
+
   it("shows the catalogue's own sentence and never completes while it is unknown", () => {
     const onComplete = vi.fn();
     const onRefreshCatalogue = vi.fn();

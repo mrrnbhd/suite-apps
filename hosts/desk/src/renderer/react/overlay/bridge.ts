@@ -1,3 +1,4 @@
+import type { PackInstallProgressUpdate } from "@suite/contracts";
 import type {
   BackupActionResult,
   BackupInspectResult,
@@ -37,4 +38,6 @@ export interface OverlayApi {
   reset(): Promise<ResetSuiteResult>;
   onShow(listener: (descriptor: OverlayDescriptor) => void): void;
   onHide(listener: () => void): void;
+  /** The stage of a Settings install; call the result to stop listening. */
+  onInstallProgress(listener: (update: PackInstallProgressUpdate) => void): () => void;
 }

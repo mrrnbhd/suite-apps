@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import type { PackInstallProgressUpdate } from "@suite/contracts";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
@@ -28,6 +29,7 @@ interface FakeOverlayApi extends OverlayApi {
   readonly requests: OverlayCommandRequest[];
   show(descriptor: OverlayDescriptor): void;
   hide(): void;
+  installProgress(update: PackInstallProgressUpdate): void;
 }
 
 function fakeApi(
@@ -35,6 +37,7 @@ function fakeApi(
 ): FakeOverlayApi {
   let show: ((descriptor: OverlayDescriptor) => void) | null = null;
   let hide: (() => void) | null = null;
+  let progress: ((update: PackInstallProgressUpdate) => void) | null = null;
   const actions: OverlayAction[] = [];
   const closes: OverlayClosedMessage["reason"][] = [];
   const requests: OverlayCommandRequest[] = [];
@@ -47,6 +50,15 @@ function fakeApi(
     },
     onHide(listener) {
       hide = listener;
+    },
+    onInstallProgress(listener) {
+      progress = listener;
+      return () => {
+        progress = null;
+      };
+    },
+    installProgress(update) {
+      progress?.(update);
     },
     action(action) {
       actions.push(action);
@@ -433,6 +445,48 @@ describe("the overlay page", () => {
 
     await click(document.querySelector("#settings-close") as HTMLElement);
     expect(api.closes).toEqual(["close"]);
+  });
+
+  it("shows an install stage in the Settings library it left open", async () => {
+    const api = await mount();
+    await show(api, {
+      ...settingsDescriptor,
+      payload: {
+        ...settingsDescriptor.payload,
+        section: "packs",
+        library: {
+          ...settingsDescriptor.payload.library,
+          cataloguePresent: true,
+          catalogue: [
+            {
+              id: "budget",
+              name: "Budget",
+              version: "1.0.0",
+              description: "Envelopes, accounts and reports.",
+              color: "var(--hue-amber)",
+              trusted: true,
+              refusal: null,
+              publisher: { id: "suite", fingerprint: "aa:bb" },
+              capabilities: ["documents"],
+              platform: { state: "available", reason: null },
+              sizeBytes: 2048,
+            },
+          ],
+        },
+      },
+    });
+
+    await act(async () => {
+      api.installProgress({
+        packId: "budget",
+        version: "1.0.0",
+        progress: { stage: "download", receivedBytes: 1024, totalBytes: 2048 },
+      });
+    });
+
+    expect(document.querySelector("#settings-surface")?.textContent).toContain(
+      "Downloading 1.0 KB of 2.0 KB",
+    );
   });
 
   it("keeps Settings open with a reset failure sentence", async () => {

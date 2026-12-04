@@ -240,6 +240,50 @@ describe("the pack library", () => {
     expect(neutral).not.toContain("Needs a newer Suite Desk");
   });
 
+  it("shows the stage on the catalogue card that started the install", () => {
+    const html = markup({
+      catalogue: [catalogueEntry()],
+      installProgress: (id) =>
+        id === "canvas"
+          ? { stage: "download", receivedBytes: 1024, totalBytes: 2048 }
+          : null,
+    });
+
+    expect(html).toContain("Downloading 1.0 KB of 2.0 KB");
+    expect(html).toContain('role="status"');
+    expect(html).toContain("install-progress");
+  });
+
+  it("keeps a failed install on the same card and leaves it retryable", () => {
+    const html = markup({
+      catalogue: [catalogueEntry()],
+      installProgress: (id) =>
+        id === "canvas"
+          ? {
+              stage: "failed",
+              failedStage: "extract",
+              detail: "The pack could not be written to its install root.",
+            }
+          : null,
+    });
+
+    expect(html).toContain("Extraction failed. The pack could not be written");
+    expect(html).toContain('role="alert"');
+    expect(html).toContain("Install v0.2.0");
+    expect(html).not.toMatch(/disabled=""[^>]*>Install v0\.2\.0/u);
+  });
+
+  it("shows an update's stage on the installed card", () => {
+    const html = markup({
+      packs: [installed({ update: { id: "canvas", version: "0.4.0" } })],
+      installProgress: (id) =>
+        id === "canvas" ? { stage: "verify" } : null,
+    });
+
+    expect(html).toContain("Verifying the signature");
+    expect(html).toContain("Update to v0.4.0");
+  });
+
   it("formats an archive size the way the card did", () => {
     expect(formatBytes(0)).toBe("");
     expect(formatBytes(512)).toBe("512 B");
