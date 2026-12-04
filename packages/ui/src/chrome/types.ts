@@ -147,6 +147,21 @@ export interface PackDenial {
   readonly label: string;
 }
 
+/** What the host just did to a pack, in the shape the toast and Details both read. */
+export interface PackInstallNotice {
+  readonly kind: "install" | "update" | "reinstall";
+  readonly id: string;
+  readonly name: string;
+  readonly version: string;
+  readonly opened: boolean;
+  readonly kept: boolean;
+  /**
+   * Host time. A repeated shell push carries the same value, so the renderer can tell a
+   * new install from a redraw of the old one.
+   */
+  readonly at: number;
+}
+
 /** One installed pack, ready for the library row. The host resolves its update. */
 export interface PackRow {
   readonly id: string;

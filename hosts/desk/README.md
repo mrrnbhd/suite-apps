@@ -178,14 +178,15 @@ person has seen it. A malformed store is ignored rather than guessed at, so a br
 first-party key and nothing else.
 
 Before an install or update writes anything, the host shows the publisher id, key fingerprint, pack
-id, version and capability list and waits for confirmation; the result notice repeats them. A
-development directory has no publisher and says so.
+id, version and capability list and waits for confirmation. The result is a short toast with
+**Details**; the same publisher, key, id, version and capabilities stay in that app's Settings →
+Packs record. A development directory has no publisher and says so.
 
 The local directory remains a first-class distribution path: a person may install from a file with
 no index and no network (S12.1). The published index adds the store's catalogue; it never replaces
-the local directory or the **Add pack…** picker.
+the local directory or the **Add from a file…** picker.
 
-The **Add pack…** button is the original file picker. The host reads at most 64 MiB, verifies the
+The **Add from a file…** button is the original file picker. The host reads at most 64 MiB, verifies the
 archive with the same rules, refuses extra files and paths that leave the pack root, and only then
 writes `<dataRoot>/packs/<id>/<version>/`, with the active publisher recorded beside the versions.
 Installs are additive and an existing version is never overwritten except by an explicit reinstall. A
@@ -392,7 +393,7 @@ second copy of the pack grid.
 
 `desk.apps` is an optional **host widget**, not a `SuiteWidget` descriptor: it lives in a host table
 keyed by registry id and has no capture action or app behind it. It draws the installed-pack grid,
-the search field, the local catalogue and **Add pack…**. A new Home does not include it, and the first
+the search field, the local catalogue and **Add from a file…**. A new Home does not include it, and the first
 launch on an upgraded root removes the old default placement from Home, because the picker and the
 catalogue are host surfaces rather than a widget the person has to dismiss. Removal happens once; a
 person who adds it back keeps it. Host widgets are resolved first, so an installed pack cannot shadow

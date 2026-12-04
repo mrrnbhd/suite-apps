@@ -1,18 +1,24 @@
+import { fireEvent, render, screen } from "@testing-library/react";
 import { createElement } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import { formatBytes, PackLibrary, type PackLibraryProps } from "./PackLibrary.js";
+import {
+  formatBytes,
+  PackLibrary,
+  type PackLibraryProps,
+} from "./PackLibrary.js";
 import type { CataloguePackRow, PackRow } from "./types.js";
 
-const catalogueEntry = (overrides: Partial<CataloguePackRow> = {}): CataloguePackRow => ({
-  id: "canvas",
-  name: "Canvas",
-  version: "0.2.0",
-  description: "Draw things.",
-  color: "hsl(210 68% 62%)",
+const catalogueEntry = (
+  overrides: Partial<CataloguePackRow> = {},
+): CataloguePackRow => ({
+  id: "budget",
+  name: "Budget",
+  version: "1.0.0",
+  description: "Envelopes, accounts and reports.",
+  color: "hsl(280 68% 62%)",
   trusted: true,
   refusal: null,
-  publisher: { id: "suite", fingerprint: "aa:bb" },
+  publisher: { id: "suite", fingerprint: "aa:bb:cc:dd" },
   capabilities: ["documents"],
   platform: { state: "available", reason: null },
   sizeBytes: 2048,
@@ -22,12 +28,12 @@ const catalogueEntry = (overrides: Partial<CataloguePackRow> = {}): CataloguePac
 const installed = (overrides: Partial<PackRow> = {}): PackRow => ({
   id: "canvas",
   name: "Canvas",
-  version: "0.1.0",
-  description: "Draw things.",
+  version: "0.4.0",
+  description: "Boards, cards and the book reader.",
   capabilities: ["documents"],
   color: "hsl(210 68% 62%)",
   source: "installed",
-  publisher: { id: "suite", fingerprint: "aa:bb" },
+  publisher: { id: "suite", fingerprint: "aa:bb:cc:dd" },
   update: null,
   olderVersions: [],
   denials: [],
@@ -53,238 +59,199 @@ function props(overrides: Partial<PackLibraryProps> = {}): PackLibraryProps {
   };
 }
 
-function markup(overrides: Partial<PackLibraryProps> = {}): string {
-  return renderToStaticMarkup(createElement(PackLibrary, props(overrides)));
+function draw(overrides: Partial<PackLibraryProps> = {}) {
+  return render(createElement(PackLibrary, props(overrides)));
 }
 
-describe("the pack library", () => {
-  it("keeps the widget's search, heading and Add pack controls", () => {
-    const html = markup({ packs: [installed()] });
-    for (const fragment of [
-      'class="search"',
-      "Search packs",
-      'placeholder="Search packs…"',
-      "<h2>Packs</h2>",
-      "Packs arrive from the signed catalogue or as a .suitepack file.",
-      'class="muted catalogue-source"',
-      "The local catalogue directory is in use.",
-      'class="install"',
-      "Add pack…",
-      "Rotate a key…",
-      "Add revocation…",
-      'class="trust-actions"',
-    ]) {
-      expect(html).toContain(fragment);
-    }
+describe("the pack ledger", () => {
+  it("draws the search, the count and the shared card in a row", () => {
+    draw({ packs: [installed()], catalogue: [catalogueEntry()] });
+    expect(
+      screen.getByRole("searchbox", { name: "Search apps" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Packs" })).toBeInTheDocument();
+    expect(screen.getByText("2 apps")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /^Canvas/u }),
+    ).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: "Details" })).toHaveLength(2);
   });
 
-  it("draws an installed pack's card, mark, version and capabilities", () => {
-    const html = markup({ packs: [installed()] });
-    expect(html).toContain('class="tile"');
-    expect(html).toContain('class="card"');
-    expect(html).toContain('title="Open Canvas"');
-    expect(html).toContain('class="card-dot"');
-    expect(html).toContain("hsl(");
-    expect(html).toContain("v0.1.0");
-    expect(html).toContain("installed");
-    expect(html).toContain("Draw things.");
-    expect(html).toContain("documents");
-    expect(html).toContain("More details");
-    expect(html).toContain("Publisher suite · key aa:bb");
-    expect(html).toContain("Uninstall");
+  it("opens the first app's record beside the list on a wide surface", () => {
+    draw({ packs: [installed()], openPackIds: ["canvas"] });
+    const record = screen.getByLabelText("App record");
+    expect(record).toHaveTextContent("Canvas");
+    expect(record).toHaveTextContent("Publisher");
+    expect(record).toHaveTextContent("suite");
+    expect(record).toHaveTextContent("aa:bb:cc:dd");
+    expect(record).toHaveTextContent("canvas");
+    expect(record).toHaveTextContent("Documents");
+    expect(record).toHaveTextContent("Open now.");
   });
 
-  it("marks a development pack dev and offers no update for it", () => {
-    const html = markup({
-      packs: [installed({ source: "development", publisher: null, update: null })],
-      catalogue: [catalogueEntry({ id: "planner", name: "Planner", version: "9.0.0" })],
+  it("selects another row and moves the record with it", () => {
+    draw({
+      packs: [
+        installed(),
+        installed({ id: "planner", name: "Planner", version: "1.2.0" }),
+      ],
     });
-    expect(html).toContain("pill pill-dev");
-    expect(html).toContain("Loaded from an unsigned development directory");
-    expect(html).not.toContain("Update to v9.0.0");
+    fireEvent.click(screen.getByRole("button", { name: /^Planner/u }));
+    const record = screen.getByLabelText("App record");
+    expect(record).toHaveTextContent("Planner");
+    expect(record).not.toHaveTextContent("Canvas");
   });
 
-  it("offers the update the host resolved instead of a generic install", () => {
-    const html = markup({
-      packs: [installed({ update: { id: "canvas", version: "0.4.0" } })],
-      catalogue: [],
+  it("offers the host's update and calls install with that version", () => {
+    const onInstallPack = vi.fn();
+    draw({
+      packs: [installed({ update: { id: "canvas", version: "0.5.0" } })],
+      onInstallPack,
     });
-    expect(html).toContain("pill pill-update");
-    expect(html).toContain("Update to v0.4.0");
-    // The installed id is not repeated as a catalogue card.
-    expect(html.match(/title="Open Canvas"/gu)).toHaveLength(1);
-    expect(html).not.toContain("Install v0.4.0");
+    expect(screen.getByText("v0.4.0 → v0.5.0")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Update" }));
+    expect(onInstallPack).toHaveBeenCalledWith("canvas", "0.5.0");
   });
 
-  it("lists a refused entry with its sentence and no install action", () => {
-    const html = markup({
+  it("keeps every existing job in the record", () => {
+    const onOpenPack = vi.fn();
+    const onInstallPack = vi.fn();
+    const onUninstallPack = vi.fn();
+    draw({
+      packs: [installed({ olderVersions: ["0.3.1"] })],
+      onOpenPack,
+      onInstallPack,
+      onUninstallPack,
+    });
+    const record = screen.getByLabelText("App record");
+    expect(record).toHaveTextContent("Older versions stay on this device");
+    fireEvent.click(screen.getByRole("button", { name: "Open Canvas" }));
+    expect(onOpenPack).toHaveBeenCalledWith("canvas");
+    fireEvent.click(screen.getByRole("button", { name: "Remove v0.3.1" }));
+    expect(onUninstallPack).toHaveBeenCalledWith("canvas", "0.3.1");
+  });
+
+  it("offers reinstall in the record", () => {
+    const onInstallPack = vi.fn();
+    draw({ packs: [installed()], onInstallPack });
+    fireEvent.click(screen.getByRole("button", { name: "Reinstall 0.4.0" }));
+    expect(onInstallPack).toHaveBeenCalledWith("canvas", "0.4.0");
+  });
+
+  it("offers uninstall in the record", () => {
+    const onUninstallPack = vi.fn();
+    draw({ packs: [installed()], onUninstallPack });
+    fireEvent.click(screen.getByRole("button", { name: "Uninstall" }));
+    expect(onUninstallPack).toHaveBeenCalledWith("canvas", "0.4.0");
+  });
+
+  it("keeps a failed install on the row as an alert with Retry", () => {
+    draw({
+      catalogue: [catalogueEntry()],
+      installProgress: (id) =>
+        id === "budget"
+          ? {
+              stage: "failed",
+              failedStage: "verify",
+              detail:
+                "The archive does not match the digest the catalogue displayed.",
+            }
+          : null,
+    });
+    expect(screen.getByRole("alert")).toHaveTextContent("Verification failed.");
+    expect(screen.getByRole("button", { name: "Retry" })).toBeEnabled();
+  });
+
+  it("keeps a denied capability visible with Ask again", () => {
+    const onReaskConsent = vi.fn();
+    draw({
+      packs: [
+        installed({
+          denials: [{ capability: "recents", label: "recent files" }],
+        }),
+      ],
+      onReaskConsent,
+    });
+    expect(screen.getAllByText("recent files is off.").length).toBeGreaterThan(
+      0,
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: "Ask about recent files" }),
+    );
+    expect(onReaskConsent).toHaveBeenCalledWith("canvas", "recents");
+  });
+
+  it("shows a refused catalogue row and its host sentence", () => {
+    draw({
       catalogue: [
         catalogueEntry({
+          id: "help",
+          name: "Help",
           trusted: false,
           refusal: "The publisher is not trusted on this host.",
         }),
       ],
       refusalLabel: () => "Publisher not trusted",
     });
-    expect(html).toContain("pill pill-refused");
-    expect(html).toContain("refused");
-    expect(html).toContain("The publisher is not trusted on this host.");
-    expect(html).toContain("Publisher not trusted");
-    expect(html).not.toContain("Install v0.2.0");
-    expect(html.match(/disabled/gu)?.length).toBeGreaterThanOrEqual(1);
-  });
-
-  it("lists an unavailable entry with its reason and a disabled action", () => {
-    const html = markup({
-      catalogue: [
-        catalogueEntry({
-          platform: { state: "unavailable", reason: "This pack needs a newer Suite Desk." },
-        }),
-      ],
-    });
-    expect(html).toContain("unavailable");
-    expect(html).toContain("This pack needs a newer Suite Desk.");
-    expect(html).toContain("Not available on this host");
-  });
-
-  it("offers Install for a trusted available catalogue entry", () => {
-    const html = markup({ catalogue: [catalogueEntry()] });
-    expect(html).toContain("Install v0.2.0");
-    expect(html).toContain("2.0 KB");
-    expect(html).toContain("Draw things.");
-    // A catalogue card never offers a second install path for an installed id.
-    expect(html).not.toContain("Reinstall v");
-    expect(html).not.toContain("Update to v");
-    expect(html).not.toContain("Installed v");
-
-    const undescribed = markup({ catalogue: [catalogueEntry({ description: null })] });
-    expect(undescribed).toContain("A signed pack in the catalogue.");
-  });
-
-  it("keeps the empty states and the unique pack count", () => {
-    const empty = markup({ cataloguePresent: false });
-    expect(empty).toContain(
-      "No packs are available from the catalogue. Use Add pack… to install a signed .suitepack file.",
+    fireEvent.click(screen.getByRole("button", { name: /^Help/u }));
+    expect(screen.getByLabelText("App record")).toHaveTextContent(
+      "The publisher is not trusted on this host.",
     );
-    expect(empty).not.toContain("pack</span>");
+    expect(
+      screen.getAllByRole("button", { name: "Publisher not trusted" })[0],
+    ).toBeDisabled();
+  });
 
-    const count = markup({
-      packs: [installed()],
-      catalogue: [catalogueEntry({ id: "planner", name: "Planner" })],
-    });
-    expect(count).toContain("2 packs");
-
-    const noInstalled = markup({ catalogue: [catalogueEntry({ id: "planner" })] });
-    expect(noInstalled).toContain(
-      "No packs are installed. Add a signed pack or install one from the catalogue below.",
+  it("offers Install for a trusted catalogue entry", () => {
+    const onInstallPack = vi.fn();
+    draw({ catalogue: [catalogueEntry()], onInstallPack });
+    fireEvent.click(
+      screen.getAllByRole("button", {
+        name: "Install v1.0.0",
+      })[0] as HTMLElement,
     );
+    expect(onInstallPack).toHaveBeenCalledWith("budget", "1.0.0");
+    expect(screen.getByText("2.0 KB")).toBeInTheDocument();
   });
 
-  it("does not call an all-installed catalogue empty", () => {
-    // The host filters installed ids out of the catalogue rows, so the filtered list is
-    // empty on a device that installed every pack. The whole catalogue is not empty, and
-    // the sentence belongs only to the actually empty source.
-    const html = markup({
+  it("teaches the empty state and keeps Add from a file", () => {
+    const onAddPack = vi.fn();
+    draw({ packs: [], catalogue: [], cataloguePresent: false, onAddPack });
+    expect(screen.getByText("No apps yet")).toBeInTheDocument();
+    expect(
+      screen.getByText(/Open a signed .suitepack file/u),
+    ).toBeInTheDocument();
+    fireEvent.click(
+      screen.getAllByRole("button", {
+        name: "Add from a file…",
+      })[0] as HTMLElement,
+    );
+    expect(onAddPack).toHaveBeenCalled();
+    expect(
+      screen.getByText("No catalogue is configured on this device."),
+    ).toBeInTheDocument();
+  });
+
+  it("answers a query with the matching row or the no-match sentence", () => {
+    draw({
       packs: [installed()],
-      catalogue: [],
-      cataloguePresent: true,
-    });
-    expect(html).not.toContain("No packs are available from the catalogue.");
-    expect(html).toContain('title="Open Canvas"');
-    expect(html).toContain("1 pack");
-  });
-
-  it("answers a query with the matching cards or the no-match sentence", () => {
-    const state = {
-      packs: [installed()],
-      catalogue: [catalogueEntry({ id: "planner", name: "Planner" })],
-    };
-    const matching = markup({ ...state, query: "plan" });
-    expect(matching).toContain("Install v0.2.0");
-    expect(matching).not.toContain('title="Open Canvas"');
-
-    const none = markup({ ...state, query: "nothing" });
-    expect(none).toContain("No pack matches “nothing”.");
-  });
-
-  it("shows a denied capability and its re-ask on the card", () => {
-    const html = markup({
-      packs: [
-        installed({
-          denials: [{ capability: "recents", label: "recent files" }],
-        }),
-      ],
-    });
-    expect(html).toContain("You denied recent files.");
-    expect(html).toContain("Ask again about recent files");
-  });
-
-  it("lists an older version with Remove beside the current one", () => {
-    const html = markup({
-      packs: [installed({ olderVersions: ["0.0.9"] })],
-    });
-    expect(html).toContain("Remove v0.0.9");
-  });
-
-  it("uses the host's refusal label and a neutral fallback", () => {
-    const refused = markup({
-      catalogue: [catalogueEntry({ trusted: false, refusal: "Unknown publisher." })],
-      refusalLabel: () => "Publisher not trusted",
-    });
-    expect(refused).toContain("Publisher not trusted");
-
-    const neutral = markup({
-      catalogue: [catalogueEntry({ trusted: false, refusal: "Unknown publisher." })],
-    });
-    expect(neutral).toContain("Cannot install");
-    expect(neutral).not.toContain("Needs a newer Suite Desk");
-  });
-
-  it("shows the stage on the catalogue card that started the install", () => {
-    const html = markup({
       catalogue: [catalogueEntry()],
-      installProgress: (id) =>
-        id === "canvas"
-          ? { stage: "download", receivedBytes: 1024, totalBytes: 2048 }
-          : null,
+      query: "plan",
     });
-
-    expect(html).toContain("Downloading 1.0 KB of 2.0 KB");
-    expect(html).toContain('role="status"');
-    expect(html).toContain("install-progress");
+    expect(screen.getByText("No app matches “plan”.")).toBeInTheDocument();
   });
 
-  it("keeps a failed install on the same card and leaves it retryable", () => {
-    const html = markup({
-      catalogue: [catalogueEntry()],
-      installProgress: (id) =>
-        id === "canvas"
-          ? {
-              stage: "failed",
-              failedStage: "extract",
-              detail: "The pack could not be written to its install root.",
-            }
-          : null,
+  it("selects and focuses the record when a toast asks for an app", () => {
+    draw({
+      packs: [installed(), installed({ id: "planner", name: "Planner" })],
+      focusPackId: "planner",
     });
-
-    expect(html).toContain("Extraction failed. The pack could not be written");
-    expect(html).toContain('role="alert"');
-    expect(html).toContain("Install v0.2.0");
-    expect(html).not.toMatch(/disabled=""[^>]*>Install v0\.2\.0/u);
+    const record = screen.getByLabelText("App record");
+    expect(record).toHaveTextContent("Planner");
+    expect(record).toHaveFocus();
   });
 
-  it("shows an update's stage on the installed card", () => {
-    const html = markup({
-      packs: [installed({ update: { id: "canvas", version: "0.4.0" } })],
-      installProgress: (id) =>
-        id === "canvas" ? { stage: "verify" } : null,
-    });
-
-    expect(html).toContain("Verifying the signature");
-    expect(html).toContain("Update to v0.4.0");
-  });
-
-  it("formats an archive size the way the card did", () => {
+  it("formats an archive size the way the record does", () => {
     expect(formatBytes(0)).toBe("");
     expect(formatBytes(512)).toBe("512 B");
     expect(formatBytes(2048)).toBe("2.0 KB");

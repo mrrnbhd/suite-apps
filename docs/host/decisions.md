@@ -301,8 +301,10 @@ sits.
 - A Screen tab's context menu, also reachable with `Shift+F10`, offers **Set as Home**; the same
   action is in **Settings → Home**. Settings is host chrome, not a pack and not a Screen: it draws
   appearance, the Home choice and the catalogue, and it opens from the new-tab picker, the View
-  menu's **Settings…** item, or a tab's menu. It keeps no state on the page; every control calls a
-  host action and repaints from the next snapshot.
+  menu's **Settings…** item, or a tab's menu. Packs is a list and the selected app's record, using
+  the same card Home draws; a visible **Details** link is the route to the record, and **Update** is
+  never hidden behind a menu. It keeps no state on the page; every control calls a host action and
+  repaints from the next snapshot.
 - The first-run wizard is host chrome, not a pack and not a Screen. It lists the trusted catalogue,
   selects every app by default, chooses palette, brightness and density, and installs the selected
   apps concurrently. The appearance step names each chosen app's publisher id, key fingerprint, pack
@@ -319,7 +321,7 @@ sits.
   pack grid.
 - The host widget table belongs to the host and is keyed by registry id. `desk.apps` is optional host
   chrome: it has no capture action and no app behind it, and it draws the installed-pack grid, the
-  local catalogue and **Add pack…**. A new Home does not include it, and the first launch on an
+  local catalogue and **Add from a file…**. A new Home does not include it, and the first launch on an
   upgraded root removes the old default placement once, because the picker and the catalogue are host
   surfaces rather than a widget the person has to dismiss. A recorded migration keeps a person who
   adds it back from losing it again; it remains addable from **Edit**. Host widgets resolve before the
@@ -467,7 +469,9 @@ sits.
   unknown-publisher dialog adds the key only from that display. A malformed store is ignored rather
   than guessed at, so it trusts the first-party key and nothing else.
 - Install and update — and the first-run review — show the publisher id, key fingerprint, pack id,
-  version and capability list before anything is written, and the result notice repeats them.
+  version and capability list before anything is written. The result is a short host toast with the
+  app and version plus **Details**; the same publisher, key, id, version and capabilities stay in
+  that app's record, never in the transient line.
 - The install identity is `(publisher id, pack id)`. The active publisher is recorded beside the
   version directories. A different publisher under an existing id is refused without the explicit
   migration. A different key under the same id is refused unless a rotation statement retired the

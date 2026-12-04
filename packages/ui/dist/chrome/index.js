@@ -17,6 +17,8 @@ export { HostTabBar, } from "./HostTabBar.js";
 export { NoticeBar } from "./NoticeBar.js";
 export { formatBytes, installProgressFraction, installProgressText, PackInstallProgress, } from "./PackInstallProgress.js";
 export { PackLibrary } from "./PackLibrary.js";
+export { PackRecord } from "./PackRecord.js";
+export { PackToast } from "./PackToast.js";
 export { packMenuZones, } from "./PackMenuSlots.js";
 export { NewTabPicker, } from "./NewTabPicker.js";
 export { PackCard, } from "./PackCard.js";

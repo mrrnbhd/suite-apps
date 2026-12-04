@@ -12,17 +12,19 @@ import {
   type HostMenuBarOverlayRequest,
   PackHomeGrid,
   type PackHomeGridProps,
+  type PackInstallNotice,
   type PackLibraryProps,
   PackSettings,
   type PackSettingsDataProps,
   type PackSettingsSection,
+  PackToast,
   packMenuZones,
   packSettingsSections,
   type ScreensActions,
   ScreensSurface,
   type ScreenWidget,
 } from "@suite/ui/chrome";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   type CatalogueRefreshView,
   commandClearsQuery,
@@ -240,6 +242,10 @@ export function ChromeApp({ api }: ChromeAppProps) {
   const [searchFocus, setSearchFocus] = useState(0);
   const [compose, setCompose] = useState(0);
   const [localNotice, setLocalNotice] = useState<string | null>(null);
+  const [installNotices, setInstallNotices] = useState<readonly PackInstallNotice[]>([]);
+  const [focusPackId, setFocusPackId] = useState<string | null>(null);
+  const seenInstall = useRef<number | null>(null);
+  const lastInstallAt = useRef(0);
   const [hostBar, setHostBar] = useState<HTMLDivElement | null>(null);
   const [openPicker, setOpenPicker] = useState(0);
   /** The bar's menus and picker, reported by `HostMenuBar`. */
@@ -708,6 +714,19 @@ export function ChromeApp({ api }: ChromeAppProps) {
     api.onOverlayAction((action) => routeOverlayAction(action, overlayTargetsRef.current));
   }, [api, focusTrigger]);
 
+  // A batch is one toast. Two installs within 1.5 seconds share a live region; a later
+  // install replaces it rather than stacking a second one.
+  useEffect(() => {
+    const notice = state.installNotice ?? null;
+    if (notice === null || notice.at === seenInstall.current) return;
+    seenInstall.current = notice.at;
+    const now = Date.now();
+    setInstallNotices((current) =>
+      current.length > 0 && now - lastInstallAt.current < 1_500 ? [...current, notice] : [notice],
+    );
+    lastInstallAt.current = now;
+  }, [state.installNotice]);
+
   const installProgressFor = useCallback(
     (packId: string) => installProgress.get(packId) ?? null,
     [installProgress],
@@ -722,6 +741,7 @@ export function ChromeApp({ api }: ChromeAppProps) {
       refusalLabel: refusalActionLabel,
       query,
       onQuery: setQuery,
+      openPackIds: state.tabs.filter((tab) => tab.kind === "pack").map((tab) => tab.packId),
       onOpenPack: (id) => run(api.openPack(id)),
       onInstallPack: (id, version) => api.installCataloguePack(id, version),
       onReaskConsent: (packId, capability) => run(api.reaskConsent(packId, capability)),
@@ -757,6 +777,7 @@ export function ChromeApp({ api }: ChromeAppProps) {
       ...(library.onError === undefined ? {} : { onError: library.onError }),
       installProgress: installProgressFor,
       focusSignal: searchFocus,
+      ...(library.openPackIds === undefined ? {} : { openPackIds: library.openPackIds }),
     }),
     [installProgressFor, library, searchFocus],
   );
@@ -965,13 +986,13 @@ export function ChromeApp({ api }: ChromeAppProps) {
   const latestState = useRef(state);
   latestState.current = state;
   const lastSettingsPush = useRef<string | null>(null);
-  const settingsPushKey = `${settingsSection}:${libraryKey}`;
+  const settingsPushKey = `${settingsSection}:${focusPackId ?? ""}:${libraryKey}`;
   useEffect(() => {
     if (overlaySurface !== "settings") return;
     if (lastSettingsPush.current === settingsPushKey) return;
     lastSettingsPush.current = settingsPushKey;
-    run(api.overlayOpen(settingsDescriptor(latestState.current, settingsSection)));
-  }, [api, overlaySurface, run, settingsPushKey, settingsSection]);
+    run(api.overlayOpen(settingsDescriptor(latestState.current, settingsSection, focusPackId)));
+  }, [api, focusPackId, overlaySurface, run, settingsPushKey, settingsSection]);
 
   const active = state.tabs.find((tab) => tab.id === state.activeTabId);
   useEffect(() => {
@@ -1000,6 +1021,25 @@ export function ChromeApp({ api }: ChromeAppProps) {
   const sync = syncPresentation(state.relay);
   const pack = toHostPack(packMenuZones(state.packMenu, hostBarActions.packMenuAction));
   const noticeState: ShellState = localNotice === null ? state : { ...state, notice: localNotice };
+
+  const toast = (placement: "host" | "dialog"): ReactNode => (
+    <PackToast
+      notices={installNotices}
+      placement={placement}
+      onDetails={(notice) => {
+        setSettingsOpen(true);
+        setSettingsSection("packs");
+        setFocusPackId(notice.id);
+        setInstallNotices([]);
+      }}
+      onDismiss={() => setInstallNotices([])}
+    />
+  );
+
+  const closeSettings = (): void => {
+    setSettingsOpen(false);
+    setFocusPackId(null);
+  };
 
   const wizardPacks = firstRunPacks(state);
 
@@ -1092,14 +1132,18 @@ export function ChromeApp({ api }: ChromeAppProps) {
         themeChoices={state.themeChoices}
         screens={state.screenList}
         library={library}
+        focusPackId={focusPackId}
+        toast={settingsOpen && !state.overlayAvailable ? toast("dialog") : undefined}
         data={backupData}
         onSection={setSettingsSection}
-        onClose={() => setSettingsOpen(false)}
+        onClose={closeSettings}
         returnFocusTo={settingsTrigger.current}
         onSetTheme={(choice) => run(api.setTheme(choice))}
         onOpenScreen={(id) => run(api.openScreen(id))}
         onSetHomeScreen={(id) => run(api.setHomeScreen(id))}
       />
+
+      {settingsOpen && !state.firstRun ? null : toast("host")}
 
       <main className="content" hidden={state.firstRun}>
         <ScreensSurface

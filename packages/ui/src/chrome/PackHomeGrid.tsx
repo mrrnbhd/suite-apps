@@ -1,13 +1,21 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { createPortal } from "react-dom";
 import { Button } from "../Button.js";
 import { cx } from "../cx.js";
-import { menuKeyDown } from "../menu/menuKeys.js";
 import { Modal } from "../Modal.js";
+import { menuKeyDown } from "../menu/menuKeys.js";
 import { EDGE, FOCUS_RING, INK, MOTION, SURFACE } from "../tokens.js";
-import { PackCard, type PackStatus } from "./PackCard.js";
-import { formatBytes, PackInstallProgress } from "./PackInstallProgress.js";
+import { PackCard } from "./PackCard.js";
+import { PackInstallProgress } from "./PackInstallProgress.js";
 import { hasPackMark, PackMark } from "./PackMark.js";
+import { PackRecord } from "./PackRecord.js";
+import { matchesPackQuery, type PackAppView, packApps } from "./packView.js";
 import type {
   CataloguePackRow,
   PackInstallProgress as PackInstallProgressValue,
@@ -30,102 +38,10 @@ import type {
  * without teaching either host a pack id.
  */
 
-/** One merged app, whatever its state. Exactly one of `installed`/`catalogue` is set. */
-interface HomeApp {
-  readonly id: string;
-  readonly name: string;
-  readonly description: string | null;
-  readonly version: string;
-  readonly status: PackStatus;
-  readonly installed: PackRow | null;
-  readonly catalogue: CataloguePackRow | null;
-  readonly update: string | null;
-  readonly installable: boolean;
-  readonly refusal: string | null;
-  readonly capabilities: readonly string[];
-  readonly publisher: PackRow["publisher"];
-  readonly sizeBytes: number;
-  readonly denials: readonly PackRow["denials"][number][];
-}
+export type HomeApp = PackAppView;
+export const homeApps = packApps;
 
-function installedApp(pack: PackRow, entry: CataloguePackRow | undefined): HomeApp {
-  return {
-    id: pack.id,
-    name: pack.name,
-    description: pack.description ?? entry?.description ?? null,
-    version: pack.version,
-    status: pack.update === null ? "installed" : "update",
-    installed: pack,
-    catalogue: entry ?? null,
-    update: pack.update?.version ?? null,
-    installable: true,
-    refusal: entry?.refusal ?? null,
-    capabilities: pack.capabilities,
-    publisher: pack.publisher,
-    sizeBytes: entry?.sizeBytes ?? 0,
-    denials: pack.denials,
-  };
-}
-
-function catalogueApp(entry: CataloguePackRow): HomeApp {
-  const unavailable = !entry.trusted || entry.platform.state === "unavailable";
-  return {
-    id: entry.id,
-    name: entry.name,
-    description: entry.description,
-    version: entry.version,
-    status: unavailable ? "unavailable" : "available",
-    installed: null,
-    catalogue: entry,
-    update: null,
-    installable: !unavailable,
-    refusal:
-      entry.refusal ??
-      (entry.platform.state === "unavailable" ? entry.platform.reason : null),
-    capabilities: entry.capabilities,
-    publisher: entry.publisher,
-    sizeBytes: entry.sizeBytes,
-    denials: [],
-  };
-}
-
-/**
- * Merge the two host lists into one row per app.
- *
- * The installed row wins, because it is the app a person already has. The
- * catalogue row is kept beside it when the host still lists it, so Details can
- * name a refusal or an archive size. A catalogue entry for an installed id is
- * dropped rather than drawn as a second tile.
- */
-export function homeApps(
-  packs: readonly PackRow[],
-  catalogue: readonly CataloguePackRow[],
-): readonly HomeApp[] {
-  const entries = new Map(catalogue.map((entry) => [entry.id, entry]));
-  const merged = new Map<string, HomeApp>();
-  for (const pack of packs) merged.set(pack.id, installedApp(pack, entries.get(pack.id)));
-  for (const entry of catalogue) {
-    if (!merged.has(entry.id)) merged.set(entry.id, catalogueApp(entry));
-  }
-  return [...merged.values()];
-}
-
-function matchesQuery(app: HomeApp, query: string): boolean {
-  const needle = query.trim().toLowerCase();
-  if (needle.length === 0) return true;
-  return `${app.name} ${app.id} ${app.description ?? ""}`.toLowerCase().includes(needle);
-}
-
-function statusSentence(app: HomeApp): string {
-  if (app.status === "update") {
-    return `Installed v${app.version} · update to v${app.update ?? "a newer version"}`;
-  }
-  if (app.status === "installed") return `Installed · v${app.version}`;
-  if (app.status === "unavailable") return "Not available on this host";
-  return `Available · v${app.version}`;
-}
-
-function appMark(app: HomeApp, size: "md" | "lg"): ReactNode {
+function appMark(app: PackAppView, size: "md" | "lg"): ReactNode {
   return hasPackMark(app.id) ? <PackMark id={app.id} size={size} /> : undefined;
 }
 
@@ -171,7 +87,9 @@ function TileMenu({
 
   useEffect(() => {
     if (!open) return;
-    menu.current?.querySelector<HTMLElement>("[role='menuitem']:not([disabled])")?.focus();
+    menu.current
+      ?.querySelector<HTMLElement>("[role='menuitem']:not([disabled])")
+      ?.focus();
 
     const onPointerDown = (event: PointerEvent) => {
       const inside =
@@ -260,10 +178,15 @@ export interface PackHomeGridProps {
   readonly catalogue: readonly CataloguePackRow[];
   readonly query: string;
   readonly onQuery: (query: string) => void;
+  /** The apps whose tab is open right now, so the record can say Open or restart. */
+  readonly openPackIds?: readonly string[];
   /** An installed app: launch it. */
   readonly onOpen: (id: string) => void;
   /** Install or update through the host; the version says which. */
-  readonly onInstall: (id: string, version: string) => Promise<unknown> | unknown;
+  readonly onInstall: (
+    id: string,
+    version: string,
+  ) => Promise<unknown> | unknown;
   readonly onUninstall: (id: string, version: string) => void;
   readonly onReaskConsent: (packId: string, capability: string) => void;
   /** A sentence for a refused entry's disabled action; the host owns the words. */
@@ -272,7 +195,9 @@ export interface PackHomeGridProps {
   readonly onAddPack?: () => Promise<unknown> | unknown;
   readonly onError?: (error: unknown) => void;
   /** The stage a pack install is at, by id; absent when that pack is not installing. */
-  readonly installProgress?: (packId: string) => PackInstallProgressValue | null;
+  readonly installProgress?: (
+    packId: string,
+  ) => PackInstallProgressValue | null;
   /** Increments when the person asks for the app search; only a Screen passes it. */
   readonly focusSignal?: number;
   readonly "data-testid"?: string;
@@ -283,6 +208,7 @@ export function PackHomeGrid({
   catalogue,
   query,
   onQuery,
+  openPackIds,
   onOpen,
   onInstall,
   onUninstall,
@@ -303,9 +229,12 @@ export function PackHomeGrid({
     search.current?.focus();
   }, [focusSignal]);
 
-  const apps = homeApps(packs, catalogue);
-  const visible = apps.filter((app) => matchesQuery(app, query));
-  const selected = selectedId === null ? null : (apps.find((app) => app.id === selectedId) ?? null);
+  const apps = packApps(packs, catalogue, openPackIds);
+  const visible = apps.filter((app) => matchesPackQuery(app, query));
+  const selected =
+    selectedId === null
+      ? null
+      : (apps.find((app) => app.id === selectedId) ?? null);
 
   const perform = (id: string, action: () => Promise<unknown> | unknown) => {
     if (busy !== null) return;
@@ -315,27 +244,27 @@ export function PackHomeGrid({
       .finally(() => setBusy(null));
   };
 
-  const install = (app: HomeApp) => {
+  const install = (app: PackAppView) => {
     perform(app.id, () => onInstall(app.id, app.version));
   };
 
-  const update = (app: HomeApp) => {
+  const update = (app: PackAppView) => {
     const version = app.update ?? app.version;
     perform(app.id, () => onInstall(app.id, version));
   };
 
-  const remove = (app: HomeApp) => {
+  const remove = (app: PackAppView) => {
     perform(app.id, () => onUninstall(app.id, app.version));
   };
 
-  const primary = (app: HomeApp): (() => void) => {
+  const primary = (app: PackAppView): (() => void) => {
     if (busy === app.id) return () => {};
     if (app.status === "installed") return () => onOpen(app.id);
     if (app.status === "update") return () => update(app);
     return () => setSelectedId(app.id);
   };
 
-  const rows = (app: HomeApp): readonly TileMenuRow[] => {
+  const rows = (app: PackAppView): readonly TileMenuRow[] => {
     const menu: TileMenuRow[] = [
       { key: "details", label: "Details", run: () => setSelectedId(app.id) },
     ];
@@ -345,7 +274,8 @@ export function PackHomeGrid({
         key: "install",
         label: app.installable
           ? `Install v${app.version}`
-          : (entry === null ? undefined : refusalLabel?.(entry)) ?? "Cannot install",
+          : ((entry === null ? undefined : refusalLabel?.(entry)) ??
+            "Cannot install"),
         disabled: !app.installable || busy === app.id,
         run: () => install(app),
       });
@@ -395,13 +325,15 @@ export function PackHomeGrid({
       </label>
 
       {visible.length === 0 ? (
-        <p className={cx("m-0 text-[length:var(--text-label,12px)]", INK.muted)}>
+        <p
+          className={cx("m-0 text-[length:var(--text-label,12px)]", INK.muted)}
+        >
           {query.trim().length > 0
             ? `No app matches “${query.trim()}”.`
             : "No apps are installed or available yet. Add one from the catalogue or a signed file."}
         </p>
       ) : (
-        <div className="grid grid-cols-[repeat(auto-fill,minmax(min(220px,100%),1fr))] gap-3">
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(min(240px,100%),1fr))] gap-3">
           {visible.map((app) => {
             const mark = appMark(app, "lg");
             const progress = installProgress?.(app.id) ?? null;
@@ -409,13 +341,58 @@ export function PackHomeGrid({
               <PackCard
                 key={app.id}
                 name={app.name}
-                {...(app.description === null ? {} : { description: app.description })}
+                {...(app.description === null
+                  ? {}
+                  : { description: app.description })}
                 {...(mark === undefined ? {} : { mark })}
                 status={app.status}
-                version={`v${app.version}`}
+                version={`v${app.version}${app.update === null ? "" : ` → v${app.update}`}`}
+                {...(app.denials.length === 0
+                  ? {}
+                  : {
+                      note: `${app.denials[0]?.label ?? "A permission"} is off.`,
+                    })}
                 {...(progress === null
                   ? {}
                   : { progress: <PackInstallProgress progress={progress} /> })}
+                {...(app.status === "update"
+                  ? {
+                      action: (
+                        <Button
+                          size="sm"
+                          variant="primary"
+                          disabled={busy === app.id}
+                          onClick={() => update(app)}
+                        >
+                          Update
+                        </Button>
+                      ),
+                    }
+                  : app.status === "available"
+                    ? {
+                        action: (
+                          <Button
+                            size="sm"
+                            variant="primary"
+                            disabled={busy === app.id || !app.installable}
+                            onClick={() => install(app)}
+                          >
+                            {app.installable
+                              ? `Install v${app.version}`
+                              : "Cannot install"}
+                          </Button>
+                        ),
+                      }
+                    : {})}
+                details={
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => setSelectedId(app.id)}
+                  >
+                    Details
+                  </Button>
+                }
                 menu={<TileMenu name={app.name} rows={rows(app)} />}
                 onSelect={primary(app)}
               />
@@ -441,108 +418,25 @@ export function PackHomeGrid({
         open={selected !== null}
         onClose={() => setSelectedId(null)}
         label={selected === null ? "App details" : `${selected.name} details`}
-        header={
-          selected === null ? null : (
-            <div className="flex items-start gap-3">
-              {appMark(selected, "md")}
-              <div className="min-w-0 flex-1">
-                <h2 className="truncate text-[length:var(--text-title,15px)] text-[var(--ink)]">
-                  {selected.name}
-                </h2>
-                <p className={cx("mt-0.5 text-[length:var(--text-caption,11px)]", INK.muted)}>
-                  {statusSentence(selected)}
-                </p>
-              </div>
-            </div>
-          )
-        }
-        footer={
-          selected === null ? null : (
-            <div className="flex flex-wrap items-center gap-2">
-              {selected.status === "available" ? (
-                <Button
-                  variant="primary"
-                  disabled={busy !== null}
-                  onClick={() => install(selected)}
-                >
-                  {`Install v${selected.version}`}
-                </Button>
-              ) : selected.status === "update" ? (
-                <Button
-                  variant="primary"
-                  disabled={busy !== null}
-                  onClick={() => update(selected)}
-                >
-                  {`Update to v${selected.update ?? selected.version}`}
-                </Button>
-              ) : selected.status === "unavailable" ? (
-                <Button variant="primary" disabled>
-                  {selected.catalogue === null
-                    ? "Cannot install"
-                    : (refusalLabel?.(selected.catalogue) ?? "Cannot install")}
-                </Button>
-              ) : null}
-              {selected.installed !== null && selected.installed.source === "installed" ? (
-                <Button
-                  variant="danger"
-                  disabled={busy !== null}
-                  onClick={() => remove(selected)}
-                >
-                  Uninstall
-                </Button>
-              ) : null}
-            </div>
-          )
-        }
+        size="lg"
+        className="host-chrome"
       >
         {selected === null ? null : (
-          <div className={cx("flex flex-col gap-4 text-[length:var(--text-body,13px)]", INK.muted)}>
-            {selected.description === null ? null : <p className="m-0">{selected.description}</p>}
-            {selected.refusal === null ? null : (
-              <p className="m-0 rounded-md border border-[var(--hairline)] bg-[var(--surface-sunk)] p-3 text-[length:var(--text-label,12px)]">
-                {selected.refusal}
-              </p>
-            )}
-            <dl className="grid grid-cols-[minmax(0,8rem)_minmax(0,1fr)] gap-x-3 gap-y-1.5 text-[length:var(--text-caption,11px)]">
-              <dt className={INK.faint}>Version</dt>
-              <dd>{selected.version}</dd>
-              <dt className={INK.faint}>State</dt>
-              <dd>{statusSentence(selected)}</dd>
-              {selected.publisher === null ? null : (
-                <>
-                  <dt className={INK.faint}>Publisher</dt>
-                  <dd className="break-words">
-                    {`${selected.publisher.id} · key ${selected.publisher.fingerprint}`}
-                  </dd>
-                </>
-              )}
-              <dt className={INK.faint}>Capabilities</dt>
-              <dd>{selected.capabilities.length === 0 ? "none" : selected.capabilities.join(", ")}</dd>
-              {selected.sizeBytes > 0 ? (
-                <>
-                  <dt className={INK.faint}>Download</dt>
-                  <dd>{formatBytes(selected.sizeBytes)}</dd>
-                </>
-              ) : null}
-            </dl>
-            {selected.denials.length === 0 ? null : (
-              <div className="flex flex-col gap-2">
-                {selected.denials.map((denial) => (
-                  <div key={denial.capability} className="flex flex-wrap items-center gap-2">
-                    <p className="m-0 flex-1 text-[length:var(--text-label,12px)]">
-                      {`You denied ${denial.label}.`}
-                    </p>
-                    <Button
-                      size="sm"
-                      onClick={() => onReaskConsent(selected.id, denial.capability)}
-                    >
-                      {`Ask again about ${denial.label}`}
-                    </Button>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
+          <PackRecord
+            app={selected}
+            busy={busy === selected.id}
+            {...(selected.catalogue === null
+              ? {}
+              : (() => {
+                  const label = refusalLabel?.(selected.catalogue);
+                  return label === undefined ? {} : { refusalLabel: label };
+                })())}
+            onOpen={onOpen}
+            onInstall={onInstall}
+            onUninstall={onUninstall}
+            onReaskConsent={onReaskConsent}
+            onClose={() => setSelectedId(null)}
+          />
         )}
       </Modal>
     </div>

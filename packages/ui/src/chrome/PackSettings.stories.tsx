@@ -1,17 +1,19 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
-import { expect, userEvent, within } from "storybook/test";
+import { expect, screen, userEvent, within } from "storybook/test";
+import {
+  libraryAppearance,
+  screenSummaries,
+  themeChoices,
+} from "../../.storybook/workbench/chromeFixtures.js";
 import {
   type BackupSummaryView,
   PackSettings,
   type PackSettingsDataProps,
   type PackSettingsProps,
 } from "./PackSettings.js";
-import {
-  libraryAppearance,
-  screenSummaries,
-  themeChoices,
-} from "../../.storybook/workbench/chromeFixtures.js";
+import { PackToast } from "./PackToast.js";
+import type { PackInstallNotice } from "./types.js";
 
 /** The host state the settings page edits, held here so a press visibly applies. */
 function StatefulSettings(args: PackSettingsProps) {
@@ -44,7 +46,12 @@ const meta = {
   args: {
     open: true,
     section: "appearance",
-    theme: { preset: "suite", mode: "light", source: "system", density: "cozy" },
+    theme: {
+      preset: "suite",
+      mode: "light",
+      source: "system",
+      density: "cozy",
+    },
     themeChoices,
     screens: screenSummaries,
     library: libraryAppearance,
@@ -66,10 +73,9 @@ export const Desktop: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole("button", { name: "Solarized" }));
-    await expect(canvas.getByRole("button", { name: "Solarized" })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
+    await expect(
+      canvas.getByRole("button", { name: "Solarized" }),
+    ).toHaveAttribute("aria-pressed", "true");
   },
 };
 
@@ -82,7 +88,117 @@ export const HomeTab: Story = {
     await expect(
       canvas.getByText(/Home is a role, not a fixed tab\./u),
     ).toBeInTheDocument();
-    await expect(canvas.getByRole("button", { name: "Set as Home: Week 49" })).toBeEnabled();
+    await expect(
+      canvas.getByRole("button", { name: "Set as Home: Week 49" }),
+    ).toBeEnabled();
+  },
+};
+
+/** Packs at the desktop width: the rail, the list and the selected app's record. */
+export const PacksDesktop: Story = {
+  args: { section: "packs" },
+  globals: { viewport: { value: "desktop" } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByLabelText("App record")).toHaveTextContent(
+      "Canvas",
+    );
+    await expect(canvas.getByRole("button", { name: "Update" })).toBeEnabled();
+    await userEvent.click(canvas.getByRole("button", { name: /^Planner/u }));
+    await expect(canvas.getByLabelText("App record")).toHaveTextContent(
+      "Planner",
+    );
+  },
+};
+
+const toastNotice: PackInstallNotice = {
+  kind: "update",
+  id: "canvas",
+  name: "Canvas",
+  version: "0.5.0",
+  opened: false,
+  kept: false,
+  at: 1,
+};
+
+/** The install toast inside Settings: one line, Details and Dismiss, no record. */
+export const PacksToast: Story = {
+  args: {
+    section: "packs",
+    toast: (
+      <PackToast
+        notices={[toastNotice]}
+        placement="dialog"
+        onDetails={() => {}}
+        onDismiss={() => {}}
+      />
+    ),
+  },
+  globals: { viewport: { value: "desktop" } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole("status")).toHaveTextContent(
+      "Canvas updated to 0.5.0.",
+    );
+    await expect(
+      within(canvas.getByTestId("pack-toast")).getByRole("button", {
+        name: "Details",
+      }),
+    ).toBeEnabled();
+  },
+};
+
+/** A failed install stays on its row, with Retry, while Settings remains usable. */
+export const PacksFailed: Story = {
+  args: {
+    section: "packs",
+    library: {
+      ...libraryAppearance,
+      installProgress: (id: string) =>
+        id === "budget"
+          ? {
+              stage: "failed",
+              failedStage: "verify",
+              detail:
+                "The archive does not match the digest the catalogue displayed.",
+            }
+          : null,
+    },
+  },
+  globals: { viewport: { value: "desktop" } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole("alert")).toHaveTextContent(
+      "Verification failed.",
+    );
+    await expect(canvas.getByRole("button", { name: "Retry" })).toBeEnabled();
+  },
+};
+
+/** A failed install on a phone: the list keeps the alert and the Retry. */
+export const PacksFailedPhone: Story = {
+  args: {
+    section: "packs",
+    library: {
+      ...libraryAppearance,
+      installProgress: (id: string) =>
+        id === "budget"
+          ? {
+              stage: "failed",
+              failedStage: "verify",
+              detail:
+                "The archive does not match the digest the catalogue displayed.",
+            }
+          : null,
+    },
+  },
+  globals: { viewport: { value: "phone" } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole("alert")).toHaveTextContent(
+      "Verification failed.",
+    );
+    await expect(canvas.getByRole("button", { name: "Retry" })).toBeEnabled();
   },
 };
 
@@ -92,8 +208,16 @@ export const Packs: Story = {
   globals: { viewport: { value: "phone" } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByRole("searchbox", { name: "Search packs" })).toBeInTheDocument();
-    await expect(canvas.getByRole("button", { name: "Add pack…" })).toBeInTheDocument();
+    await expect(
+      canvas.getByRole("searchbox", { name: "Search apps" }),
+    ).toBeInTheDocument();
+    await expect(
+      canvas.getByRole("button", { name: "Add from a file…" }),
+    ).toBeInTheDocument();
+    await userEvent.click(canvas.getByRole("button", { name: /^Budget/u }));
+    await expect(
+      screen.getByRole("dialog", { name: "Budget details" }),
+    ).toBeInTheDocument();
   },
 };
 
@@ -105,14 +229,22 @@ const backupSummary: BackupSummaryView = {
   state: 5,
   identity: 1,
   installedPacks: [
-    { id: "planner", publisher: "suite", version: "1.0.0", capabilities: ["documents"] },
+    {
+      id: "planner",
+      publisher: "suite",
+      version: "1.0.0",
+      capabilities: ["documents"],
+    },
   ],
 };
 
 const backupSettings: PackSettingsDataProps = {
   busy: false,
   notice: null,
-  selected: { name: "suite-backup-2026-12-03.suitebackup", summary: backupSummary },
+  selected: {
+    name: "suite-backup-2026-12-03.suitebackup",
+    summary: backupSummary,
+  },
   onExport: () => {},
   onChooseRestore: () => {},
   onInspect: () => {},
@@ -129,12 +261,19 @@ export const Backup: Story = {
   globals: { viewport: { value: "phone" } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByText(/Installed apps recorded: planner 1\.0\.0/u)).toBeInTheDocument();
+    await expect(
+      canvas.getByText(/Installed apps recorded: planner 1\.0\.0/u),
+    ).toBeInTheDocument();
     const restore = canvas.getByRole("button", { name: "Restore this backup" });
     await expect(restore).toBeDisabled();
-    await userEvent.type(canvas.getByLabelText("Restore passphrase"), "passphrase");
+    await userEvent.type(
+      canvas.getByLabelText("Restore passphrase"),
+      "passphrase",
+    );
     await userEvent.click(canvas.getByLabelText(/I understand this replaces/u));
-    await userEvent.click(canvas.getByLabelText(/Replace this device's identity/u));
+    await userEvent.click(
+      canvas.getByLabelText(/Replace this device's identity/u),
+    );
     await expect(restore).toBeEnabled();
   },
 };
@@ -152,9 +291,16 @@ export const BackupExport: Story = {
     const canvas = within(canvasElement);
     const passphrase = canvas.getByLabelText("Export passphrase");
     await userEvent.type(passphrase, "correct horse battery staple");
-    await userEvent.type(canvas.getByLabelText("Confirm passphrase"), "different");
-    await expect(canvas.getByText("The passphrases do not match.")).toBeInTheDocument();
-    await userEvent.click(canvas.getByRole("button", { name: "Show export passphrase" }));
+    await userEvent.type(
+      canvas.getByLabelText("Confirm passphrase"),
+      "different",
+    );
+    await expect(
+      canvas.getByText("The passphrases do not match."),
+    ).toBeInTheDocument();
+    await userEvent.click(
+      canvas.getByRole("button", { name: "Show export passphrase" }),
+    );
     await expect(passphrase).toHaveAttribute("type", "text");
   },
 };
@@ -168,14 +314,20 @@ export const Reset: Story = {
     const entry = canvas.getByRole("button", { name: "Reset Suite…" });
     await userEvent.click(entry);
 
-    const acknowledgement = canvas.getByLabelText(/I understand Reset Suite removes/u);
+    const acknowledgement = canvas.getByLabelText(
+      /I understand Reset Suite removes/u,
+    );
     const reset = canvas.getByRole("button", { name: "Reset Suite" });
     await expect(acknowledgement).toHaveFocus();
     await expect(reset).toBeDisabled();
     await userEvent.click(acknowledgement);
     await expect(reset).toBeEnabled();
     await userEvent.click(canvas.getByRole("button", { name: "Cancel" }));
-    await expect(canvas.getByRole("button", { name: "Reset Suite…" })).toHaveFocus();
-    await expect(canvas.queryByRole("button", { name: "Reset Suite" })).not.toBeInTheDocument();
+    await expect(
+      canvas.getByRole("button", { name: "Reset Suite…" }),
+    ).toHaveFocus();
+    await expect(
+      canvas.queryByRole("button", { name: "Reset Suite" }),
+    ).not.toBeInTheDocument();
   },
 };

@@ -2432,3 +2432,550 @@
     }
   }
 }
+
+  /* ---------------------------------------------------------------------
+     Settings: the Ledger.
+
+     The dialog stays one surface. At desktop the sections move into a rail and
+     Packs becomes a list plus the selected app's record; below 1200 the rail
+     folds back into the existing tab row.
+     --------------------------------------------------------------------- */
+
+  .settings-box {
+    position: relative;
+    overflow: hidden;
+  }
+
+  .settings-body {
+    display: flex;
+    flex: 1;
+    min-height: 0;
+    flex-direction: column;
+    gap: 8px;
+    overflow: auto;
+  }
+
+  .settings-body.is-packs {
+    overflow: hidden;
+  }
+
+  .settings-body.is-packs #settings-packs {
+    display: flex;
+    flex: 1;
+    min-height: 0;
+    flex-direction: column;
+  }
+
+  .settings-body.is-packs .apps-widget {
+    flex: 1;
+    min-height: 0;
+  }
+
+  .settings-head .command-close {
+    flex: none;
+  }
+
+  @media (min-width: 1200px) {
+    .settings-surface {
+      place-items: center;
+    }
+
+    .settings-box {
+      display: grid;
+      width: min(1120px, calc(100vw - 32px));
+      height: min(800px, calc(100vh - 32px));
+      max-height: calc(100vh - 32px);
+      grid-template-areas:
+        "head body"
+        "nav body";
+      grid-template-columns: 196px minmax(0, 1fr);
+      grid-template-rows: auto minmax(0, 1fr);
+      gap: 0;
+      padding: 0;
+      overflow: hidden;
+    }
+
+    .settings-head {
+      grid-area: head;
+      flex-direction: column;
+      align-items: flex-start;
+      padding: 20px 16px 12px;
+      border-right: 1px solid var(--hairline);
+      background: var(--surface-sunk);
+    }
+
+    .settings-head h1 {
+      font-size: var(--text-display, 34px);
+      line-height: var(--leading-display, 40px);
+    }
+
+    .settings-head .command-close {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+    }
+
+    .settings-nav {
+      grid-area: nav;
+      flex-direction: column;
+      flex-wrap: nowrap;
+      gap: 2px;
+      padding: 0 8px 16px;
+      border-right: 1px solid var(--hairline);
+      border-bottom: 0;
+      background: var(--surface-sunk);
+      overflow: auto;
+    }
+
+    .settings-nav button {
+      width: 100%;
+      min-height: 40px;
+      justify-content: flex-start;
+      padding: 0 10px;
+      text-align: left;
+    }
+
+    .settings-body {
+      grid-area: body;
+      gap: 0;
+      padding: 18px 20px 20px;
+    }
+
+    .settings-body.is-packs {
+      padding: 0;
+    }
+  }
+
+  /* ---------------------------------------------------------------------
+     Packs: list plus record.
+     --------------------------------------------------------------------- */
+
+  .pack-ledger {
+    display: grid;
+    height: 100%;
+    min-height: 0;
+    grid-template-columns: minmax(0, 1fr) 372px;
+  }
+
+  .pack-ledger-index {
+    display: flex;
+    min-width: 0;
+    min-height: 0;
+    flex-direction: column;
+    padding: 14px 16px 0;
+  }
+
+  .pack-ledger-search input {
+    box-sizing: border-box;
+    width: 100%;
+    min-height: var(--control-height, 44px);
+    padding: 0 var(--control-padding-x, 16px);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-lg, 8px);
+    background: var(--surface-sunk);
+    color: var(--ink);
+    font-size: var(--text-body, 13px);
+  }
+
+  .pack-ledger-search input::placeholder {
+    color: var(--ink-faint);
+  }
+
+  .pack-ledger-head {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    padding: 12px 2px 8px;
+  }
+
+  .pack-ledger-head h2 {
+    margin: 0;
+    color: var(--ink);
+    font-size: var(--text-title, 15px);
+    line-height: var(--leading-title, 22px);
+  }
+
+  .pack-ledger-rows {
+    display: flex;
+    flex: 1;
+    min-height: 0;
+    flex-direction: column;
+    gap: 6px;
+    padding: 2px 2px 8px;
+    overflow: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border-strong) transparent;
+  }
+
+  .pack-ledger-rows > .pack-card {
+    flex: none;
+  }
+
+  .pack-ledger-rows .pack-card-actions button,
+  .pack-ledger-record button,
+  .pack-ledger-foot button,
+  .pack-trust button {
+    min-height: var(--control-height, 44px);
+  }
+
+  .pack-ledger-empty {
+    display: flex;
+    max-width: 42ch;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+    margin-top: 18px;
+    color: var(--ink-muted);
+    font-size: var(--text-body, 13px);
+    line-height: var(--leading-body, 20px);
+  }
+
+  .pack-ledger-empty h3 {
+    margin: 0;
+    color: var(--ink);
+    font-size: var(--text-title, 15px);
+    line-height: var(--leading-title, 22px);
+  }
+
+  .pack-ledger-empty p {
+    margin: 0;
+  }
+
+  .pack-ledger-foot {
+    flex: none;
+    padding: 8px 0 10px;
+    border-top: 1px solid var(--hairline);
+  }
+
+  .pack-ledger-foot-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+
+  .pack-ledger-source {
+    margin: 4px 0 0;
+    color: var(--ink-faint);
+    font-size: var(--text-caption, 11px);
+    line-height: var(--leading-caption, 15px);
+  }
+
+  .pack-trust summary {
+    display: flex;
+    align-items: center;
+    min-height: var(--control-height, 44px);
+    padding: 0 8px;
+    color: var(--ink-muted);
+    font-size: var(--text-label, 12px);
+    cursor: pointer;
+    list-style: none;
+  }
+
+  .pack-trust summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .pack-trust-rows {
+    display: flex;
+    flex-direction: column;
+    padding: 2px 0 4px 8px;
+  }
+
+  .pack-ledger-record {
+    min-height: 0;
+    padding: 16px;
+    border-left: 1px solid var(--hairline);
+    background: var(--surface-strong);
+    overflow: auto;
+    outline: none;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border-strong) transparent;
+  }
+
+  .pack-ledger-record:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: -2px;
+  }
+
+  .pack-ledger-record-empty {
+    display: flex;
+    height: 100%;
+    align-items: center;
+    color: var(--ink-muted);
+    font-size: var(--text-label, 12px);
+    line-height: var(--leading-label, 16px);
+  }
+
+  /* ---------------------------------------------------------------------
+     The record.
+     --------------------------------------------------------------------- */
+
+  .pack-record {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-height: 0;
+  }
+
+  .pack-record-head {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+  }
+
+  .pack-record-title {
+    min-width: 0;
+    flex: 1;
+  }
+
+  .pack-record-title h2 {
+    margin: 0;
+    color: var(--ink);
+    font-size: var(--text-title, 15px);
+    line-height: var(--leading-title, 22px);
+    letter-spacing: -0.01em;
+    outline: none;
+  }
+
+  .pack-record-title p {
+    margin: 1px 0 0;
+    color: var(--ink-muted);
+    font-size: var(--text-caption, 11px);
+    line-height: var(--leading-caption, 15px);
+  }
+
+  .pack-record-close {
+    margin: -8px -8px 0 auto;
+  }
+
+  .pack-record-initial {
+    display: grid;
+    width: 40px;
+    height: 40px;
+    flex: none;
+    place-items: center;
+    border-radius: var(--radius-lg, 8px);
+    background: var(--surface-sunk);
+    color: var(--ink-muted);
+    font-size: var(--text-title, 15px);
+    font-weight: 600;
+  }
+
+  .pack-record-desc {
+    margin: 0;
+    color: var(--ink-muted);
+    font-size: var(--text-label, 12px);
+    line-height: var(--leading-label, 16px);
+  }
+
+  .pack-record-facts {
+    display: grid;
+    grid-template-columns: 88px minmax(0, 1fr);
+    gap: 6px 10px;
+    margin: 2px 0 0;
+    font-size: var(--text-caption, 11px);
+    line-height: var(--leading-caption, 15px);
+  }
+
+  .pack-record-facts dt {
+    color: var(--ink-faint);
+  }
+
+  .pack-record-facts dd {
+    margin: 0;
+    color: var(--ink);
+    overflow-wrap: anywhere;
+  }
+
+  .pack-record-key {
+    font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+    letter-spacing: 0.01em;
+  }
+
+  .pack-record-refusal {
+    margin: 0;
+    padding: 9px 10px;
+    border: 1px solid var(--hairline);
+    border-radius: var(--radius-lg, 8px);
+    background: var(--surface-sunk);
+    color: var(--ink-muted);
+    font-size: var(--text-label, 12px);
+    line-height: var(--leading-label, 16px);
+  }
+
+  .pack-record-note {
+    margin: 0;
+    color: var(--ink-faint);
+    font-size: var(--text-caption, 11px);
+    line-height: var(--leading-caption, 15px);
+  }
+
+  .pack-record-denials {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .pack-record-denial {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    padding: 9px 10px;
+    border: 1px solid var(--hairline);
+    border-radius: var(--radius-lg, 8px);
+    background: var(--surface-sunk);
+    color: var(--ink-muted);
+    font-size: var(--text-caption, 11px);
+    line-height: var(--leading-caption, 15px);
+  }
+
+  .pack-record-denial p {
+    margin: 0;
+  }
+
+  .pack-record-older {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    color: var(--ink-faint);
+    font-size: var(--text-caption, 11px);
+    line-height: var(--leading-caption, 15px);
+  }
+
+  .pack-record-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 4px;
+    padding-top: 12px;
+    border-top: 1px solid var(--hairline);
+  }
+
+  .pack-record-actions > button {
+    width: 100%;
+  }
+
+  .pack-record-actions-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+
+  /* ---------------------------------------------------------------------
+     The install toast.
+     --------------------------------------------------------------------- */
+
+  .pack-toast {
+    display: flex;
+    max-width: 420px;
+    min-height: 56px;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 6px 6px 10px;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-xl, 12px);
+    background: var(--surface-strong);
+    box-shadow: var(--shadow-xl);
+  }
+
+  .pack-toast.is-host {
+    position: fixed;
+    right: 20px;
+    bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+    z-index: 80;
+  }
+
+  .pack-toast.is-dialog {
+    position: absolute;
+    right: 16px;
+    bottom: 16px;
+    z-index: 20;
+  }
+
+  .pack-toast-text {
+    min-width: 0;
+    margin: 0;
+    color: var(--ink);
+    font-size: var(--text-label, 12px);
+    line-height: var(--leading-label, 16px);
+    font-weight: 600;
+  }
+
+  .pack-toast-actions {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    margin-left: auto;
+  }
+
+  .pack-toast-details {
+    min-height: var(--control-height, 44px);
+    padding: 0 10px;
+    border: 0;
+    border-radius: var(--radius-lg, 8px);
+    background: transparent;
+    color: var(--ink);
+    font-size: var(--text-label, 12px);
+    font-weight: 600;
+  }
+
+  .pack-toast-details:hover {
+    background: var(--surface-sunk);
+  }
+
+  .pack-toast-close {
+    display: grid;
+    width: var(--control-height, 44px);
+    height: var(--control-height, 44px);
+    place-items: center;
+    border: 0;
+    border-radius: var(--radius-lg, 8px);
+    background: transparent;
+    color: var(--ink-muted);
+    font-size: var(--text-body, 13px);
+  }
+
+  .pack-toast-close:hover {
+    background: var(--surface-sunk);
+    color: var(--ink);
+  }
+
+  .pack-toast-initial {
+    display: grid;
+    width: 24px;
+    height: 24px;
+    flex: none;
+    place-items: center;
+    border-radius: var(--radius-md, 6px);
+    background: var(--surface-sunk);
+    color: var(--ink-muted);
+    font-size: var(--text-caption, 11px);
+    font-weight: 600;
+  }
+
+  @media (max-width: 767px) {
+    .pack-ledger {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .pack-ledger-record {
+      display: none;
+    }
+
+    .pack-ledger-index {
+      padding: 12px 16px 0;
+    }
+
+    .pack-toast {
+      right: 12px;
+      left: 12px;
+      max-width: none;
+    }
+
+    .pack-toast.is-host {
+      bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+    }
+  }

@@ -31,6 +31,7 @@ const screen = (overrides: Partial<ScreenSummary> = {}): ScreenSummary => ({
 const library: PackLibraryProps = {
   packs: [],
   catalogue: [],
+  cataloguePresent: true,
   catalogueSource: "The local catalogue directory is in use.",
   query: "",
   onQuery: vi.fn(),
@@ -106,7 +107,7 @@ describe("the Settings surface", () => {
       'aria-modal="true"',
       'aria-labelledby="settings-title"',
       'id="settings-title"',
-      "Host settings",
+      'class="settings-body',
       "Close settings",
       'id="settings-nav"',
       'aria-label="Settings sections"',
@@ -185,8 +186,49 @@ describe("the Settings surface", () => {
     const html = markup({ section: "packs" });
     expect(html).toContain('id="settings-apps"');
     expect(html).toContain("apps-widget");
-    expect(html).toContain("Add pack…");
+    expect(html).toContain("Add from a file…");
     expect(html).toContain("The local catalogue directory is in use.");
+  });
+
+  it("draws host chrome inside the dialog and focuses the app a toast named", () => {
+    const html = markup({
+      section: "packs",
+      toast: <p>Canvas updated to 0.5.0.</p>,
+      focusPackId: "canvas",
+    });
+    expect(html).toContain("Canvas updated to 0.5.0.");
+    expect(html).toContain('data-testid="pack-library"');
+  });
+
+  it("lets a toast put focus on the record instead of the section tab", () => {
+    const packed: PackLibraryProps = {
+      ...library,
+      packs: [
+        {
+          id: "canvas",
+          name: "Canvas",
+          version: "0.4.0",
+          description: "Boards, cards and the book reader.",
+          capabilities: ["documents"],
+          color: "hsl(210 68% 62%)",
+          source: "installed",
+          publisher: { id: "suite", fingerprint: "aa:bb" },
+          update: null,
+          olderVersions: [],
+          denials: [],
+        },
+      ],
+    };
+    render(
+      <PackSettings
+        {...settingsProps({ section: "packs", library: packed })}
+        focusPackId="canvas"
+      />,
+    );
+    const record = view.getByLabelText("App record");
+    expect(record).toHaveTextContent("Canvas");
+    expect(record).toHaveFocus();
+    expect(view.getByRole("button", { name: "Packs" })).not.toHaveFocus();
   });
 
   it("is hidden when it is closed", () => {

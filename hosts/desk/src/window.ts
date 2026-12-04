@@ -3,6 +3,7 @@ import type { MenuSlotAction, MenuSlots, PackInstallProgressUpdate } from "@suit
 import { originKey } from "@suite/desktop";
 import { SUITE_PUBLISHER_ID } from "@suite/pack";
 import { isWidgetRegistryId } from "@suite/screens";
+import type { PackInstallNotice } from "@suite/ui/chrome";
 import {
   app,
   BaseWindow,
@@ -208,6 +209,7 @@ export class ShellWindow {
   #theme: ThemeView;
   #firstRun: boolean;
   #notice: string | null = null;
+  #installNotice: PackInstallNotice | null = null;
   #reminderStatus: string | null = null;
   #relay: RelayView = {
     state: "off",
@@ -397,6 +399,7 @@ export class ShellWindow {
       theme: this.#theme,
       themeChoices: themeOptions().map((theme) => ({ id: theme.id, name: theme.name })),
       notice: this.#notice,
+      installNotice: this.#installNotice,
       reminderStatus: this.#reminderStatus,
       relay: this.#relay,
       overlayAvailable: this.#overlayAvailable,
@@ -1271,6 +1274,14 @@ export class ShellWindow {
   /** Show a host-owned message, such as the result of an install. */
   setNotice(message: string | null): void {
     this.#notice = message;
+    this.broadcast();
+  }
+
+  /** Show the result of a verified install as the host toast. */
+  setInstallNotice(notice: PackInstallNotice | null): void {
+    this.#installNotice = notice;
+    // A successful install replaces whatever the previous refusal left on the page.
+    if (notice !== null) this.#notice = null;
     this.broadcast();
   }
 

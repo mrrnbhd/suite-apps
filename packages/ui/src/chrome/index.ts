@@ -59,6 +59,8 @@ export {
   type PackInstallProgressProps,
 } from "./PackInstallProgress.js";
 export { PackLibrary, type PackLibraryProps } from "./PackLibrary.js";
+export { PackRecord, type PackRecordProps } from "./PackRecord.js";
+export { PackToast, type PackToastProps } from "./PackToast.js";
 export {
   packMenuZones,
   type PackMenuControl,
@@ -128,6 +130,7 @@ export type {
   CommandSearchView,
   PackDenial,
   PackInstallFailedStage,
+  PackInstallNotice,
   PackInstallProgressUpdate,
   PackInstallStage,
   PackPublisher,

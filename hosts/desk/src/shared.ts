@@ -19,6 +19,7 @@ import type {
   CataloguePackRow,
   ChromeTheme,
   CommandMode,
+  PackInstallNotice,
   PackRow,
   PackSettingsSection,
   ScreenSummary,
@@ -257,6 +258,8 @@ export interface OverlayLibraryRows {
   readonly catalogue: readonly CataloguePackRow[];
   readonly cataloguePresent: boolean;
   readonly catalogueSource: string;
+  /** The apps whose tab is open now, so the overlay's record can say Open or restart. */
+  readonly openPackIds?: readonly string[];
   /**
    * The host's refusal sentence for one catalogue row, keyed by app id.
    *
@@ -274,6 +277,10 @@ export interface OverlaySettingsPayload {
   readonly themeChoices: readonly ThemeChoiceRow[];
   readonly screens: readonly ScreenSummary[];
   readonly library: OverlayLibraryRows;
+  /** The last install result, for the toast the overlay draws over Settings. */
+  readonly installNotice?: PackInstallNotice | null;
+  /** The app a toast asked the record to show when Settings opened. */
+  readonly focusPackId?: string | null;
 }
 
 /** The relay fields the sync panel draws. The dashboard URL is not shown there. */
@@ -1171,6 +1178,8 @@ export interface ShellState {
   /** The palettes the host offers, resolved from `@suite/theme` so labels cannot drift. */
   readonly themeChoices: readonly { readonly id: string; readonly name: string }[];
   readonly notice: string | null;
+  /** The last verified install, for the host toast. A redraw keeps the same object. */
+  readonly installNotice?: PackInstallNotice | null;
   /** A host sentence about reminders, such as a denied permission. Null is the quiet state. */
   readonly reminderStatus: string | null;
   readonly relay: RelayView;

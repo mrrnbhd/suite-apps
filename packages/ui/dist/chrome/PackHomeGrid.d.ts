@@ -1,5 +1,5 @@
 import { type ReactNode } from "react";
-import { type PackStatus } from "./PackCard.js";
+import { type PackAppView, packApps } from "./packView.js";
 import type { CataloguePackRow, PackInstallProgress as PackInstallProgressValue, PackRow } from "./types.js";
 /**
  * Home's one app grid.
@@ -16,32 +16,8 @@ import type { CataloguePackRow, PackInstallProgress as PackInstallProgressValue,
  * install, open and removal is a callback into the host. Desk and Go mount it
  * without teaching either host a pack id.
  */
-/** One merged app, whatever its state. Exactly one of `installed`/`catalogue` is set. */
-interface HomeApp {
-    readonly id: string;
-    readonly name: string;
-    readonly description: string | null;
-    readonly version: string;
-    readonly status: PackStatus;
-    readonly installed: PackRow | null;
-    readonly catalogue: CataloguePackRow | null;
-    readonly update: string | null;
-    readonly installable: boolean;
-    readonly refusal: string | null;
-    readonly capabilities: readonly string[];
-    readonly publisher: PackRow["publisher"];
-    readonly sizeBytes: number;
-    readonly denials: readonly PackRow["denials"][number][];
-}
-/**
- * Merge the two host lists into one row per app.
- *
- * The installed row wins, because it is the app a person already has. The
- * catalogue row is kept beside it when the host still lists it, so Details can
- * name a refusal or an archive size. A catalogue entry for an installed id is
- * dropped rather than drawn as a second tile.
- */
-export declare function homeApps(packs: readonly PackRow[], catalogue: readonly CataloguePackRow[]): readonly HomeApp[];
+export type HomeApp = PackAppView;
+export declare const homeApps: typeof packApps;
 export interface PackHomeGridProps {
     /** Installed apps, from the host, in the host's own order. */
     readonly packs: readonly PackRow[];
@@ -49,6 +25,8 @@ export interface PackHomeGridProps {
     readonly catalogue: readonly CataloguePackRow[];
     readonly query: string;
     readonly onQuery: (query: string) => void;
+    /** The apps whose tab is open right now, so the record can say Open or restart. */
+    readonly openPackIds?: readonly string[];
     /** An installed app: launch it. */
     readonly onOpen: (id: string) => void;
     /** Install or update through the host; the version says which. */
@@ -66,6 +44,5 @@ export interface PackHomeGridProps {
     readonly focusSignal?: number;
     readonly "data-testid"?: string;
 }
-export declare function PackHomeGrid({ packs, catalogue, query, onQuery, onOpen, onInstall, onUninstall, onReaskConsent, refusalLabel, onAddPack, onError, installProgress, focusSignal, "data-testid": testId, }: PackHomeGridProps): ReactNode;
-export {};
+export declare function PackHomeGrid({ packs, catalogue, query, onQuery, openPackIds, onOpen, onInstall, onUninstall, onReaskConsent, refusalLabel, onAddPack, onError, installProgress, focusSignal, "data-testid": testId, }: PackHomeGridProps): ReactNode;
 //# sourceMappingURL=PackHomeGrid.d.ts.map

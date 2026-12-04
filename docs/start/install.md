@@ -32,10 +32,12 @@ same unpacked tree into the local store.
 ## Install a pack
 
 The catalogue is **Settings → Packs**, and the same installed-pack and catalogue widget can be added
-to a Screen from **Edit**. A trusted entry offers **Install**, **Update** or **Reinstall** as its
-state requires; a refused entry stays visible with the sentence that explains it and cannot be
-installed. A `.suitepack` file can also be opened on its own. Removing a pack leaves its documents
-and files on disk until the person removes them.
+to a Screen from **Edit**. Settings lists each app once, with the selected app's record beside it:
+the publisher, key fingerprint, versions, capabilities and its **Install**, **Update**, **Reinstall**
+or **Remove** actions. A refused entry stays visible with the sentence that explains it and cannot
+be installed. A completed install leaves a short toast with **Details**, which opens that same
+record; the full sentence is never repeated in the notice. A `.suitepack` file can also be opened on
+its own. Removing a pack leaves its documents and files on disk until the person removes them.
 
 ## Install a retired Flatpak
 

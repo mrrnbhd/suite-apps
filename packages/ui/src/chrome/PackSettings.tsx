@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { PackLibrary, type PackLibraryProps } from "./PackLibrary.js";
 import type {
   ChromeTheme,
@@ -78,6 +78,10 @@ export interface PackSettingsProps {
   readonly screens: readonly ScreenSummary[];
   /** The same library a Screen can hold; the host owns its data and actions. */
   readonly library: PackLibraryProps;
+  /** The app a toast asked to show. The Ledger selects it and focuses its record. */
+  readonly focusPackId?: string | null;
+  /** Host chrome drawn inside the dialog: the install toast. */
+  readonly toast?: ReactNode;
   /** The encrypted backup section, or absent when this host does not serve one. */
   readonly data?: PackSettingsDataProps;
   readonly onSection: (section: PackSettingsSection) => void;
@@ -247,6 +251,8 @@ export function PackSettings({
   themeChoices,
   screens,
   library,
+  focusPackId,
+  toast,
   data,
   onSection,
   onClose,
@@ -329,10 +335,11 @@ export function PackSettings({
     restoreSummary !== null && restorePassphrase.length > 0 && replaceConfirmed;
 
   // Opening Settings puts the keyboard on the active section, as the vanilla page did.
+  // A toast that names an app owns focus instead: its record is the thing to read.
   useEffect(() => {
-    if (!open) return;
+    if (!open || (focusPackId !== null && focusPackId !== undefined)) return;
     nav.current.get(section)?.focus();
-  }, [open, section]);
+  }, [focusPackId, open, section]);
 
   /**
    * Closing puts the keyboard back on the control that opened Settings.
@@ -379,7 +386,6 @@ export function PackSettings({
     >
       <div className="command-box settings-box">
         <header className="command-head settings-head">
-          <p className="eyebrow">Host settings</p>
           <h1 id="settings-title">Settings</h1>
           <button
             id="settings-close"
@@ -416,6 +422,7 @@ export function PackSettings({
           ))}
         </nav>
 
+        <div className={section === "packs" ? "settings-body is-packs" : "settings-body"}>
         <section
           id="settings-appearance"
           className="settings-section"
@@ -493,7 +500,7 @@ export function PackSettings({
           hidden={section !== "packs"}
         >
           <div id="settings-apps" className="apps-widget">
-            <PackLibrary {...library} />
+            <PackLibrary {...library} {...(focusPackId === undefined ? {} : { focusPackId })} />
           </div>
         </section>
 
@@ -750,6 +757,8 @@ export function PackSettings({
             </div>
           </section>
         )}
+        </div>
+        {toast ?? null}
       </div>
     </section>
   );
