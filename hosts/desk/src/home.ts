@@ -2,6 +2,7 @@ import { SUITE_WIDGET_SIZES, type SuiteWidget, type SuiteWidgetSize } from "@sui
 import {
   createWidgetRegistry,
   isScreenRow,
+  MAX_SCREEN_PLACEMENTS,
   type Screen,
   type ScreenEntry,
   type ScreenEntryLayout,
@@ -10,6 +11,7 @@ import {
   type SuiteScreenRowItem,
   type SuiteScreenWidget,
   screenLayout,
+  screenPlacementCount,
   sizeCells,
   type WidgetRegistry,
 } from "@suite/screens";
@@ -66,14 +68,14 @@ export function hostWidget(registryId: string): HostWidget | undefined {
   return DESK_HOST_WIDGETS.find((widget) => widget.registryId === registryId);
 }
 
-/** The Screen a new data root starts with: an empty Home, ready for the person's widgets. */
+/** The Screen a new data root starts with: Home holding the host's app shelf. */
 export function defaultHomeScreen(): Screen {
   return {
     format: SUITE_SCREEN_FORMAT,
     version: SUITE_SCREEN_VERSION,
     id: HOME_SCREEN_ID,
     name: HOME_SCREEN_NAME,
-    widgets: [],
+    widgets: [{ registryId: DESK_APPS_WIDGET, size: "full", x: 0, y: 0 }],
   };
 }
 
@@ -115,19 +117,30 @@ export function screenView(
   packs: readonly PackInfo[],
   registry: WidgetRegistry = shellWidgetRegistry(packs),
   viewportWidth = 1024,
+  keys: readonly string[] = [],
 ): ScreenView {
   const layout = screenLayout(screen, { width: viewportWidth });
   // The layout is in visual order; `index` maps it back to the document entry.
   const byIndex = new Map(layout.entries.map((entry) => [entry.index, entry]));
+  let rowNumber = 0;
   return {
     id: screen.id,
     name: screen.name,
     available: true,
     narrow: layout.narrow,
-    widgets: screen.widgets.map((entry, index) =>
-      screenEntryView(entry, byIndex.get(index), packs, registry),
-    ),
+    widgets: screen.widgets.map((entry, index) => {
+      let fallback: string;
+      if (isScreenRow(entry)) {
+        rowNumber += 1;
+        fallback = `#row-${rowNumber}`;
+      } else {
+        fallback = entry.registryId;
+      }
+      return screenEntryView(entry, byIndex.get(index), packs, registry, keys[index] ?? fallback);
+    }),
     choices: screenChoices(packs, registry),
+    placements: screenPlacementCount(screen.widgets),
+    placementLimit: MAX_SCREEN_PLACEMENTS,
   };
 }
 
@@ -136,11 +149,13 @@ function screenEntryView(
   layout: ScreenEntryLayout | undefined,
   packs: readonly PackInfo[],
   registry: WidgetRegistry,
+  key: string,
 ): ScreenEntryView {
   if (!isScreenRow(entry)) return screenWidgetView(entry, packs, registry, layout);
 
   const view: ScreenRowView = {
     kind: "row",
+    registryId: key,
     size: entry.size,
     x: layout?.x ?? entry.x,
     y: layout?.y ?? entry.y,
@@ -333,19 +348,21 @@ export async function openHomeScreen(screens: ScreenSet, spaces: SpaceStore): Pr
 }
 
 /**
- * Remove the old host app grid from Home, once.
+ * Put the launcher back on an existing empty Home, once.
  *
- * `desk.apps` was Home's launcher before the picker became the new-tab surface. A Screen that
- * still carries it keeps every other widget; an old default Home becomes empty and the Suite
- * mark and the picker carry the next action. The placement is removed from the document, not
- * hidden in the view. The caller records the migration, so adding it back is not undone.
+ * Earlier builds removed `desk.apps` from Home and left an empty composition. This migration
+ * adds the host launcher only when Home has no widgets at all; a Home with other widgets and no
+ * launcher is left alone, because adding the launcher back is a choice the person can make from
+ * Add widget. The caller records the migration, so removing the launcher afterwards is not
+ * overridden.
  */
 export async function migrateHome(screens: ScreenSet): Promise<void> {
   const screen = screens.screen(screens.homeId);
-  if (screen === null) return;
-  const legacy = screen.widgets.some(
-    (entry) => !isScreenRow(entry) && entry.registryId === DESK_APPS_WIDGET,
-  );
-  if (!legacy) return;
-  await screens.store(screen.id)?.remove(DESK_APPS_WIDGET);
+  if (screen === null || screen.widgets.length > 0) return;
+  await screens.store(screen.id)?.add({
+    registryId: DESK_APPS_WIDGET,
+    size: "full",
+    x: 0,
+    y: 0,
+  });
 }

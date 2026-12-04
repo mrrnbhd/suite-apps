@@ -106,7 +106,9 @@ export function screenLayout(screen: Screen, viewport: ScreenLayoutViewport): Sc
       x: narrow ? 0 : entry.x,
       y: narrow ? 0 : entry.y,
       w: narrow ? 1 : cells.w,
-      h: narrow ? 1 : cells.h,
+      // The phone is one column wide, but a tall size class keeps its height so a
+      // 1×2 or 2×2 tile is still visibly tall when the layout reflows.
+      h: cells.h,
     };
     if (isScreenRow(entry)) {
       return {

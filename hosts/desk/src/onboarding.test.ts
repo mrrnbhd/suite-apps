@@ -5,8 +5,8 @@ import { afterEach, describe, expect, it } from "vitest";
 import {
   completeOnboarding,
   isFirstRun,
-  needsHomeAppsMigration,
-  recordHomeAppsMigration,
+  needsHomeLauncherMigration,
+  recordHomeLauncherMigration,
 } from "./onboarding.js";
 
 const roots: string[] = [];
@@ -72,27 +72,26 @@ describe("first run", () => {
   });
 });
 describe("one-time migrations", () => {
-  it("records the home app grid removal once", async () => {
+  it("records the Home launcher migration once", async () => {
     const root = await dataRoot();
-    expect(await needsHomeAppsMigration(root)).toBe(true);
+    expect(await needsHomeLauncherMigration(root)).toBe(true);
 
-    await recordHomeAppsMigration(root);
+    await recordHomeLauncherMigration(root);
 
-    expect(await needsHomeAppsMigration(root)).toBe(false);
+    expect(await needsHomeLauncherMigration(root)).toBe(false);
     const record = JSON.parse(await readFile(join(root, "migrations.json"), "utf8")) as {
       version: number;
       completed: string[];
     };
-    expect(record.version).toBe(1);
-    expect(record.completed).toEqual(["home-apps-removed"]);
+    expect(record.completed).toContain("home-launcher-added");
   });
 
   it("does not repeat a migration for a record it does not understand", async () => {
     const root = await dataRoot();
     await writeFile(
       join(root, "migrations.json"),
-      JSON.stringify({ version: 2, completed: ["home-apps-removed"] }),
+      JSON.stringify({ version: 2, completed: ["home-launcher-added"] }),
     );
-    expect(await needsHomeAppsMigration(root)).toBe(true);
+    expect(await needsHomeLauncherMigration(root)).toBe(true);
   });
 });

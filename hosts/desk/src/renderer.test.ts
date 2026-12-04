@@ -13,7 +13,7 @@ const screenSource = read(join(sharedChromeDir, "ScreensSurface.tsx"));
 const commandSource = read(join(sharedChromeDir, "CommandSurface.tsx"));
 const settingsSource = read(join(sharedChromeDir, "PackSettings.tsx"));
 const librarySource = read(join(sharedChromeDir, "PackLibrary.tsx"));
-const homeGridSource = read(join(sharedChromeDir, "PackHomeGrid.tsx"));
+const appShelfSource = read(join(sharedChromeDir, "AppShelf.tsx"));
 const pageSource = read(join(here, "renderer", "react", "chrome.tsx"));
 const pageHtml = read(join(here, "renderer", "index.html"));
 const shellCss = read(join(here, "renderer", "shell.css"));
@@ -29,12 +29,14 @@ const sharedCss = read(join(sharedChromeDir, "chrome.css"));
  * snapshot and the bridge; the surfaces live once in the package.
  */
 describe("the Home composition", () => {
-  it("hands the desk.apps widget body to the one Home grid", () => {
-    // Home draws one store-style grid; Settings keeps the full library. The host
-    // routes the widget rather than drawing a second app list of its own.
+  it("hands the desk.apps widget body to the launcher shelf", () => {
+    // Home draws the shelf; Settings keeps the full library, and PackHomeGrid stays
+    // the card grid the Settings/Home work owns.
     expect(appSource).toContain('widget.registryId === "desk.apps"');
-    expect(appSource).toContain("<PackHomeGrid");
+    expect(appSource).toContain("<AppShelf");
+    expect(appSource).not.toContain("<PackHomeGrid");
     expect(appSource).toContain("<PackLibrary");
+    expect(appShelfSource).toContain("Apps shelf");
     expect(appSource).not.toContain("function renderAppsWidget");
     expect(screenSource).toContain("renderHostWidget");
   });
@@ -136,9 +138,9 @@ describe("the Home composition", () => {
     expect(screenSource).toContain("const beginResize");
     expect(appSource).toContain("api.placeWidget");
     expect(screenSource).toContain("drop-marker");
-    expect(screenSource).toContain("widget-size-select");
+    expect(screenSource).toContain("widget-footprint");
     expect(screenSource).toContain("const requestRemove");
-    expect(screenSource).toContain("Remove?");
+    expect(screenSource).toContain("Undo");
     expect(screenSource).toContain("matchesWidgetQuery");
   });
 
@@ -168,7 +170,7 @@ describe("the Home composition", () => {
       commandSource,
       settingsSource,
       librarySource,
-      homeGridSource,
+      appShelfSource,
     ]) {
       expect(source).not.toContain("localStorage");
       expect(source).not.toContain("sessionStorage");
@@ -229,7 +231,8 @@ describe("the chrome's keyboard", () => {
     // The vanilla renderer destroyed every tile on each paint and restored focus by
     // registry id. React reconciles keyed tiles instead, so the focused tile is the same
     // node and a run of ↑ ↑ → Delete works without reaching for the mouse.
-    expect(screenSource).toContain("key={entry.registryId}");
+    expect(screenSource).toContain("FragmentWithGap");
+    expect(screenSource).toContain("key={key}");
     expect(screenSource).toContain("event.target !== event.currentTarget");
   });
 });

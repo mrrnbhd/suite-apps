@@ -32,6 +32,8 @@ const SIZES = {
     sm: { tile: "h-6 w-6 rounded-md", inset: "h-4 w-4" },
     md: { tile: "h-8 w-8 rounded-lg", inset: "h-5 w-5" },
     lg: { tile: "h-10 w-10 rounded-lg", inset: "h-6 w-6" },
+    /** The launcher shelf. The glyph keeps the official artwork's proportions. */
+    xl: { tile: "h-12 w-12 rounded-xl", inset: "h-7 w-7" },
 };
 /** Whether the shared package has official artwork for an app id. */
 export function hasPackMark(id) {

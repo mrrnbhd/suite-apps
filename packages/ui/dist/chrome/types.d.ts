@@ -73,6 +73,8 @@ export interface ScreenRowItem {
 /** A row or carousel the document placed. The host draws its children in order. */
 export interface ScreenRow {
     readonly kind: "row";
+    /** The document's stable `#row-` key. One row is one placement and one edit target. */
+    readonly registryId: string;
     readonly size: SuiteWidgetSize;
     readonly x: number;
     readonly y: number;
@@ -101,6 +103,9 @@ export interface ScreenDetail {
     readonly narrow: boolean;
     readonly widgets: readonly ScreenEntry[];
     readonly choices: readonly ScreenChoice[];
+    /** Flat widgets plus row children, against the Screen's placement ceiling. */
+    readonly placements: number;
+    readonly placementLimit: number;
 }
 /** The smallest pack shape the empty Home reads. */
 export interface ScreenPack {

@@ -2,10 +2,10 @@ import {
   type ContractIssue,
   describeIssues,
   parseWith,
+  type SuiteWidgetSize,
   splitWidgetRegistryId,
   suiteWidgetIdSchema,
   suiteWidgetSizeSchema,
-  type SuiteWidgetSize,
 } from "@suite/contracts";
 import { z } from "zod";
 
@@ -34,6 +34,9 @@ export const SUITE_SCREEN_VERSION = 3;
 /** The placement budget, rows included. Keeps one Screen bounded on every host. */
 export const MAX_SCREEN_PLACEMENTS = 64;
 
+/** How long one committed placement change stays undoable. */
+export const SCREEN_UNDO_WINDOW_MS = 6000;
+
 /** The Screen is a four-cell-wide grid; `x + w` may never exceed it. */
 export const SCREEN_GRID_COLUMNS = 4;
 
@@ -45,31 +48,35 @@ export const SCREEN_GRID_COLUMNS = 4;
  * disagree after an edit or a hand-written file.
  */
 export function sizeCells(size: SuiteWidgetSize): { readonly w: number; readonly h: number } {
-	switch (size) {
-		case "1x1":
-			return { w: 1, h: 1 };
-		case "1x2":
-			return { w: 1, h: 2 };
-		case "2x1":
-			return { w: 2, h: 1 };
-		case "2x2":
-			return { w: 2, h: 2 };
-		case "full":
-			return { w: SCREEN_GRID_COLUMNS, h: 1 };
-	}
+  switch (size) {
+    case "1x1":
+      return { w: 1, h: 1 };
+    case "1x2":
+      return { w: 1, h: 2 };
+    case "2x1":
+      return { w: 2, h: 1 };
+    case "2x2":
+      return { w: 2, h: 2 };
+    case "full":
+      return { w: SCREEN_GRID_COLUMNS, h: 1 };
+  }
 }
 
 /** Where a placement starts, bounded to the grid. */
 const placementFields = {
-	x: z.number().int().min(0).max(SCREEN_GRID_COLUMNS - 1),
-	y: z.number().int().min(0).max(MAX_SCREEN_PLACEMENTS),
+  x: z
+    .number()
+    .int()
+    .min(0)
+    .max(SCREEN_GRID_COLUMNS - 1),
+  y: z.number().int().min(0).max(MAX_SCREEN_PLACEMENTS),
 };
 
 /** The cells one placement already claims. */
 export interface OccupiedPlacement {
-	readonly x: number;
-	readonly y: number;
-	readonly size: SuiteWidgetSize;
+  readonly x: number;
+  readonly y: number;
+  readonly size: SuiteWidgetSize;
 }
 
 /**
@@ -80,36 +87,188 @@ export interface OccupiedPlacement {
  * fallback appends below every occupied row rather than refusing the add.
  */
 export function findFreePlacement(
-	occupied: readonly OccupiedPlacement[],
-	size: SuiteWidgetSize,
+  occupied: readonly OccupiedPlacement[],
+  size: SuiteWidgetSize,
 ): { readonly x: number; readonly y: number } {
-	const taken = new Set<string>();
-	let deepest = 0;
-	for (const entry of occupied) {
-		const cells = sizeCells(entry.size);
-		deepest = Math.max(deepest, entry.y + cells.h);
-		for (let dy = 0; dy < cells.h; dy += 1) {
-			for (let dx = 0; dx < cells.w; dx += 1) {
-				taken.add(`${entry.y + dy}:${entry.x + dx}`);
-			}
-		}
-	}
-	const cells = sizeCells(size);
-	for (let y = 0; y <= deepest; y += 1) {
-		for (let x = 0; x + cells.w <= SCREEN_GRID_COLUMNS; x += 1) {
-			let free = true;
-			for (let dy = 0; dy < cells.h && free; dy += 1) {
-				for (let dx = 0; dx < cells.w; dx += 1) {
-					if (taken.has(`${y + dy}:${x + dx}`)) {
-						free = false;
-						break;
-					}
-				}
-			}
-			if (free) return { x, y };
-		}
-	}
-	return { x: 0, y: deepest };
+  const taken = new Set<string>();
+  let deepest = 0;
+  for (const entry of occupied) {
+    const cells = sizeCells(entry.size);
+    deepest = Math.max(deepest, entry.y + cells.h);
+    for (let dy = 0; dy < cells.h; dy += 1) {
+      for (let dx = 0; dx < cells.w; dx += 1) {
+        taken.add(`${entry.y + dy}:${entry.x + dx}`);
+      }
+    }
+  }
+  const cells = sizeCells(size);
+  for (let y = 0; y <= deepest; y += 1) {
+    for (let x = 0; x + cells.w <= SCREEN_GRID_COLUMNS; x += 1) {
+      let free = true;
+      for (let dy = 0; dy < cells.h && free; dy += 1) {
+        for (let dx = 0; dx < cells.w; dx += 1) {
+          if (taken.has(`${y + dy}:${x + dx}`)) {
+            free = false;
+            break;
+          }
+        }
+      }
+      if (free) return { x, y };
+    }
+  }
+  return { x: 0, y: deepest };
+}
+
+/** One placement a drop or resize must work around. */
+export interface PlacedWidget extends OccupiedPlacement {
+  readonly registryId: string;
+}
+
+/** One placement the host must move before applying the requested one. */
+export interface PlacementMove {
+  readonly registryId: string;
+  readonly x: number;
+  readonly y: number;
+}
+
+export type PlacementPlan =
+  | {
+      readonly ok: true;
+      readonly x: number;
+      readonly y: number;
+      /** Occupied tiles that must move down before the requested tile lands. */
+      readonly moves: readonly PlacementMove[];
+    }
+  | {
+      readonly ok: false;
+      readonly reason: "full" | "outside";
+      readonly message: string;
+    };
+
+export interface PlacementRequest {
+  readonly registryId: string;
+  readonly x: number;
+  readonly y: number;
+  readonly size: SuiteWidgetSize;
+}
+
+export interface PlacementOptions {
+  /** True when the request adds a placement rather than moving an existing one. */
+  readonly adding?: boolean;
+  /** The host's ceiling, normally `MAX_SCREEN_PLACEMENTS`. */
+  readonly limit?: number;
+}
+
+function cellsOf(entry: PlacedWidget): ReadonlySet<string> {
+  const cells = sizeCells(entry.size);
+  const taken = new Set<string>();
+  for (let dy = 0; dy < cells.h; dy += 1) {
+    for (let dx = 0; dx < cells.w; dx += 1) {
+      taken.add(`${entry.y + dy}:${entry.x + dx}`);
+    }
+  }
+  return taken;
+}
+
+function firstFreeBelow(
+  taken: ReadonlySet<string>,
+  size: SuiteWidgetSize,
+  startY: number,
+  limit: number,
+): { readonly x: number; readonly y: number } | null {
+  const cells = sizeCells(size);
+  for (let y = startY; y + cells.h <= limit; y += 1) {
+    for (let x = 0; x + cells.w <= SCREEN_GRID_COLUMNS; x += 1) {
+      let free = true;
+      for (let dy = 0; dy < cells.h && free; dy += 1) {
+        for (let dx = 0; dx < cells.w; dx += 1) {
+          if (taken.has(`${y + dy}:${x + dx}`)) {
+            free = false;
+            break;
+          }
+        }
+      }
+      if (free) return { x, y };
+    }
+  }
+  return null;
+}
+
+/**
+ * Resolve one drop or resize without ever writing an overlap.
+ *
+ * A requested placement keeps its target; an occupied neighbour is moved to the first
+ * free cell at or below the target's bottom row. The host applies `moves` first, then
+ * the requested position, through the document's `place` primitive. The ceiling is the
+ * Screen's placement budget; an add is refused whole rather than half-applied.
+ */
+export function planPlacement(
+  occupied: readonly PlacedWidget[],
+  request: PlacementRequest,
+  options: PlacementOptions = {},
+): PlacementPlan {
+  const limit = options.limit ?? MAX_SCREEN_PLACEMENTS;
+  const cells = sizeCells(request.size);
+  if (
+    !Number.isInteger(request.x) ||
+    !Number.isInteger(request.y) ||
+    request.x < 0 ||
+    request.y < 0 ||
+    request.x + cells.w > SCREEN_GRID_COLUMNS ||
+    request.y + cells.h > limit
+  ) {
+    return {
+      ok: false,
+      reason: "outside",
+      message: "That tile does not fit on the four-column grid.",
+    };
+  }
+  if (options.adding === true && occupied.length >= limit) {
+    return {
+      ok: false,
+      reason: "full",
+      message: `This Screen has ${limit} widgets, the most it holds. Remove one to add another.`,
+    };
+  }
+
+  const others = occupied.filter((entry) => entry.registryId !== request.registryId);
+  const target = new Set<string>();
+  for (let dy = 0; dy < cells.h; dy += 1) {
+    for (let dx = 0; dx < cells.w; dx += 1) {
+      target.add(`${request.y + dy}:${request.x + dx}`);
+    }
+  }
+
+  const taken = new Set<string>();
+  for (const entry of others) {
+    for (const cell of cellsOf(entry)) taken.add(cell);
+  }
+
+  const moves: PlacementMove[] = [];
+  const startY = request.y + cells.h;
+  for (const entry of others) {
+    const entryCells = cellsOf(entry);
+    if (![...entryCells].some((cell) => target.has(cell))) continue;
+    for (const cell of entryCells) taken.delete(cell);
+    const free = firstFreeBelow(taken, entry.size, startY, limit);
+    if (free === null) {
+      return {
+        ok: false,
+        reason: "full",
+        message: "There is no room below. Home has reached the bottom of this Screen.",
+      };
+    }
+    const moved: PlacedWidget = { ...entry, ...free };
+    for (const cell of cellsOf(moved)) taken.add(cell);
+    moves.push({ registryId: entry.registryId, ...free });
+  }
+
+  return { ok: true, x: request.x, y: request.y, moves };
+}
+
+/** How many placements a Screen holds, counting row children. */
+export function screenPlacementCount(entries: readonly ScreenEntry[]): number {
+  return entries.reduce((count, entry) => count + (isScreenRow(entry) ? entry.items.length : 1), 0);
 }
 
 /** A Screen's own id. The host chooses the file path; this is never a path itself. */

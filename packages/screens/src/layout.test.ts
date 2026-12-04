@@ -80,6 +80,19 @@ describe("the Screen layout", () => {
     }
   });
 
+  it("keeps the height of a tall size class on a phone", () => {
+    const tall: Screen = {
+      ...screen,
+      widgets: [{ registryId: "canvas.recent-cards", size: "1x2", x: 0, y: 0 }],
+    };
+    expect(screenLayout(tall, { width: 390 }).entries[0]).toMatchObject({
+      x: 0,
+      y: 0,
+      w: 1,
+      h: 2,
+    });
+  });
+
   it("keeps a carousel scrolling at every width", () => {
     const carousel = screenLayout(screen, { width: 1400 }).entries[3];
     expect(carousel).toMatchObject({ kind: "row", mode: "scroll" });

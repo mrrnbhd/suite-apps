@@ -49,6 +49,9 @@ contextBridge.exposeInMainWorld("suiteShell", {
     ipcRenderer.invoke("suite:shell:resize-widget", registryId, size),
   placeWidget: (registryId, x, y) =>
     ipcRenderer.invoke("suite:shell:place-widget", registryId, x, y),
+  undoScreenWidget: () => ipcRenderer.invoke("suite:shell:undo-screen-widget"),
+  reorderWidget: (registryId, beforeRegistryId) =>
+    ipcRenderer.invoke("suite:shell:reorder-widget", registryId, beforeRegistryId),
   createScreen: (name) => ipcRenderer.invoke("suite:shell:create-screen", name),
   renameScreen: (screenId, name) => ipcRenderer.invoke("suite:shell:rename-screen", screenId, name),
   duplicateScreen: (screenId) => ipcRenderer.invoke("suite:shell:duplicate-screen", screenId),

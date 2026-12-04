@@ -66,13 +66,13 @@ function widgetEntry(view: ScreenView, index: number): ScreenWidgetView {
 }
 
 describe("the default Home", () => {
-  it("is an empty Screen named Home", () => {
+  it("is Home holding the host launcher", () => {
     expect(defaultHomeScreen()).toEqual({
       format: "suite.screen",
       version: 3,
       id: HOME_SCREEN_ID,
       name: HOME_SCREEN_NAME,
-      widgets: [],
+      widgets: [{ registryId: DESK_APPS_WIDGET, size: "full", x: 0, y: 0 }],
     });
   });
 });

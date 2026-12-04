@@ -7,14 +7,14 @@ import {
 import { LoroDoc, type LoroMap } from "loro-crdt";
 import { migrateScreen } from "./migration.js";
 import {
-  isScreenRow,
   findFreePlacement,
+  isScreenRow,
   parseScreen,
+  SCREEN_GRID_COLUMNS,
   type Screen,
   type ScreenEntry,
   type ScreenParse,
   type ScreenRefusal,
-  SCREEN_GRID_COLUMNS,
   SUITE_SCREEN_FORMAT,
   SUITE_SCREEN_VERSION,
   type SuiteScreenRow,
@@ -286,6 +286,17 @@ export class ScreenDocument {
     return state.screen;
   }
 
+  /**
+   * The document's order keys, aligned with `state().widgets`.
+   *
+   * A flat widget's key is its registry id; a row's key is the internal `#row-` key.
+   * The key is the row's stable placement identity for move, resize and remove, and the
+   * host maps it into the view; it is never written as a widget registry id.
+   */
+  keys(): readonly string[] {
+    return this.#order();
+  }
+
   /** The bytes the host writes. The host owns the atomic write and the backup. */
   export(): Uint8Array {
     this.#doc.commit();
@@ -350,9 +361,7 @@ export class ScreenDocument {
       if (entry.get("kind") !== "row") continue;
       const items = entry.get("items");
       if (!Array.isArray(items)) continue;
-      const position = items.findIndex(
-        (item) => isRecord(item) && item.registryId === registryId,
-      );
+      const position = items.findIndex((item) => isRecord(item) && item.registryId === registryId);
       if (position < 0) continue;
       if (items.length <= 2) return false;
       entry.set(
@@ -443,7 +452,7 @@ export class ScreenDocument {
   /** Place an instance at one size class. A row child's width is its weight. */
   resize(registryId: string, size: SuiteWidgetSize): boolean {
     if (!suiteWidgetSizeSchema.safeParse(size).success) return false;
-    const entry = this.#widget(registryId);
+    const entry = this.#placement(registryId);
     if (entry === undefined) return false;
     entry.set("size", size);
     const x = entry.get("x");
@@ -458,7 +467,7 @@ export class ScreenDocument {
   /** Move an instance to a cell on the four-cell grid. */
   place(registryId: string, x: number, y: number): boolean {
     if (!Number.isInteger(x) || !Number.isInteger(y) || x < 0 || y < 0) return false;
-    const entry = this.#widget(registryId);
+    const entry = this.#placement(registryId);
     if (entry === undefined) return false;
     const size = entry.get("size");
     if (typeof size !== "string") return false;
@@ -544,6 +553,19 @@ export class ScreenDocument {
     const value: unknown = this.#table().get(registryId);
     if (typeof value !== "object" || value === null) return undefined;
     return "set" in value ? (value as LoroMap) : undefined;
+  }
+
+  /**
+   * A placement is either a flat widget (its registry id) or a row (its `#row-` key).
+   * Settings remain flat-widget only; move and resize address both.
+   */
+  #placement(key: string): LoroMap | undefined {
+    if (!key.startsWith(ROW_PREFIX)) return this.#widget(key);
+    const value: unknown = this.#table().get(key);
+    if (typeof value !== "object" || value === null) return undefined;
+    if (!("set" in value)) return undefined;
+    const entry = value as LoroMap;
+    return entry.get("kind") === "row" ? entry : undefined;
   }
 
   /** A new placement's cell: the caller's, or the first free one. */

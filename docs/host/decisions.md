@@ -295,9 +295,16 @@ sits.
 - Home is a Screen named Home (`desk-home`), the host's own Loro document at
   `<dataRoot>/screens/desk-home.loro`. It is a role, not a permanent tab: launch restores the saved
   session, and the brand and `+` open it again, so closing its tab is safe. A fresh data root shows
-  the first-run wizard; its last step opens Home. A Home that has never been edited is empty and
-  offers the first installed app, **Create a document** and **Choose an app**; with no apps it offers
-  **Install from a file…** and **Choose an app**.
+  the first-run wizard; its last step opens Home. A new Home holds the host launcher (`desk.apps` on
+  Desk, `go.apps` on Go) as its only widget: the installed apps as marks, **Add apps**, and a path to
+  the catalogue. Removing the launcher leaves an empty Home that says **There is room here** and
+  offers **Add a widget** and **Browse apps**; with no apps installed, the launcher and the panel both
+  offer **Add apps** and **Install from a file…**. A one-time migration (`home-launcher-added` in
+  `<dataRoot>/migrations.json`) adds the launcher to an existing Home that has no widgets; a Home with
+  other widgets and no launcher is left alone, so removing it remains the person's choice.
+- A composite row is one placement and one edit target. It moves, resizes and removes as a whole;
+  its children keep their order and weight, and are not separately placed, dragged or removed. A
+  committed move or resize stays undoable for six seconds, by Ctrl/Cmd+Z or the bar's **Undo**.
 - A Screen tab's context menu, also reachable with `Shift+F10`, offers **Set as Home**; the same
   action is in **Settings → Home**. Settings is host chrome, not a pack and not a Screen: it draws
   appearance, the Home choice and the catalogue, and it opens from the new-tab picker, the View
@@ -319,13 +326,12 @@ sits.
   which exposes the chrome's composition in the same content area. A pack tab hides the composition
   and shows that pack's view. Closing the last tab shows an empty state, not a second copy of the
   pack grid.
-- The host widget table belongs to the host and is keyed by registry id. `desk.apps` is optional host
-  chrome: it has no capture action and no app behind it, and it draws the installed-pack grid, the
-  local catalogue and **Add from a file…**. A new Home does not include it, and the first launch on an
-  upgraded root removes the old default placement once, because the picker and the catalogue are host
-  surfaces rather than a widget the person has to dismiss. A recorded migration keeps a person who
-  adds it back from losing it again; it remains addable from **Edit**. Host widgets resolve before the
-  pack registry, so an installed pack cannot shadow `desk.apps`.
+- The host widget table belongs to the host and is keyed by registry id. `desk.apps` is the launcher:
+  it has no capture action and no app behind it, and it draws the installed apps as marks, **Add
+  apps**, and the path into the local catalogue. It is in a new Home by default; removing it leaves
+  the empty Home described above. An existing empty Home gains it once through the recorded
+  migration, while a Home with other widgets and no launcher keeps the person's composition. Host
+  widgets resolve before the pack registry, so an installed pack cannot shadow `desk.apps`.
 - App widgets are declared by installed pack manifests (`widgets`) and resolved through
   `@suite/screens` as `<pack id>.<widget id>`. The host draws the declared title, fields and resolved
   settings with its own components; the pack supplies data, never DOM. An unknown registry id is a
@@ -500,9 +506,11 @@ sits.
   usable and the catalogue names the source in use instead of falling back silently.
   Every archive is read and verified before it is listed; a refused
   archive still lists with its refusal sentence and can never be installed. Listing extracts nothing.
-- Home's `desk.apps` merges installed packs and the catalogue into a single library grid under "Packs",
-  installed first. Card bodies show the mark, name, sentence, capabilities and status pill; technical
-  records (publisher id and key fingerprint) sit behind a keyboard-accessible disclosure.
+- Home's `desk.apps` is the launcher shelf: installed apps as marks, **Add apps**, and the catalogue
+  path. It does not list the catalogue itself; the catalogue is host chrome in **Settings → Packs**
+  and the command surface. Catalogue cards show the mark, name, sentence, capabilities and status
+  pill; technical records (publisher id and key fingerprint) sit behind a keyboard-accessible
+  disclosure.
   Refused entries state the actual reason in words ("Publisher not trusted", "Needs a newer Suite Desk",
   "Not available on this host") on their disabled actions.
 - An install is `<dataRoot>/packs/<id>/<version>/`, written to a temporary sibling and renamed into

@@ -19,6 +19,7 @@ import type {
   PickerData,
   RelayView,
   ResetSuiteResult,
+  ScreenActionResult,
   ShellState,
   ThemeView,
 } from "../../../shared.js";
@@ -63,11 +64,19 @@ export interface ChromeApi {
   importRevocation(): Promise<unknown>;
   rotatePublisher(): Promise<unknown>;
   uninstallPack(id: string, version: string): Promise<unknown>;
-  addWidget(registryId: string): Promise<ShellState | undefined>;
-  removeWidget(registryId: string): Promise<ShellState | undefined>;
-  moveWidget(registryId: string, direction: "earlier" | "later"): Promise<ShellState | undefined>;
-  resizeWidget(registryId: string, size: string): Promise<ShellState | undefined>;
-  placeWidget(registryId: string, x: number, y: number): Promise<ShellState | undefined>;
+  addWidget(registryId: string): Promise<ScreenActionResult | undefined>;
+  removeWidget(registryId: string): Promise<ScreenActionResult | undefined>;
+  moveWidget(
+    registryId: string,
+    direction: "earlier" | "later",
+  ): Promise<ScreenActionResult | undefined>;
+  resizeWidget(registryId: string, size: string): Promise<ScreenActionResult | undefined>;
+  placeWidget(registryId: string, x: number, y: number): Promise<ScreenActionResult | undefined>;
+  undoScreenWidget(): Promise<ScreenActionResult | undefined>;
+  reorderWidget(
+    registryId: string,
+    beforeRegistryId: string | null,
+  ): Promise<ScreenActionResult | undefined>;
   createScreen(name: string): Promise<ShellState | undefined>;
   renameScreen(screenId: string, name: string): Promise<ShellState | undefined>;
   duplicateScreen(screenId: string): Promise<ShellState | undefined>;

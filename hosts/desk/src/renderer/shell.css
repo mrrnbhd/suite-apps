@@ -384,13 +384,13 @@ section:not(.widget):not(.widget-row):not(.home-empty) {
     grid-template-columns: minmax(0, 1fr);
   }
 
+  /* One column wide; a 1×2 or 2×2 keeps its two-row height. */
   .widget-full,
   .widget-2x2,
   .widget-2x1,
   .widget-1x2,
   .widget-1x1 {
     grid-column: 1 / -1;
-    grid-row: span 1;
   }
 
   /* A row never squeezes: at phone width it is one horizontal, snapping line. */

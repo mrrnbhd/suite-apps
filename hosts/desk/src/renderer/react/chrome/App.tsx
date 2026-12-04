@@ -1,5 +1,7 @@
 import type { PackInstallProgress } from "@suite/contracts";
 import {
+  AppShelf,
+  type AppShelfProps,
   type BackupSummaryView,
   CommandSurface,
   type CommandSurfaceSource,
@@ -10,8 +12,6 @@ import {
   HostMenuBar,
   type HostMenuBarActions,
   type HostMenuBarOverlayRequest,
-  PackHomeGrid,
-  type PackHomeGridProps,
   type PackInstallNotice,
   type PackLibraryProps,
   PackSettings,
@@ -30,6 +30,7 @@ import {
   commandClearsQuery,
   commandInvocationArgs,
   type OverlayDescriptor,
+  type ScreenActionResult,
   type ShellState,
 } from "../../../shared.js";
 import { compareVersions } from "../../catalogueReducer.js";
@@ -254,7 +255,6 @@ export function ChromeApp({ api }: ChromeAppProps) {
   const [installProgress, setInstallProgress] = useState<ReadonlyMap<string, PackInstallProgress>>(
     () => new Map(),
   );
-  const [searchFocus, setSearchFocus] = useState(0);
   const [compose, setCompose] = useState(0);
   const [localNotice, setLocalNotice] = useState<string | null>(null);
   const [installNotices, setInstallNotices] = useState<readonly PackInstallNotice[]>([]);
@@ -310,6 +310,24 @@ export function ChromeApp({ api }: ChromeAppProps) {
         .catch((error: unknown) => {
           notify(message(error, "The host refused that action."));
         });
+    },
+    [notify],
+  );
+
+  /** A placement action answers with the state and whether it changed; refusal is false. */
+  const runScreenAction = useCallback(
+    async (action: Promise<ScreenActionResult | undefined>): Promise<boolean> => {
+      try {
+        const result = await action;
+        if (result?.state !== undefined) {
+          setState(result.state);
+          setLocalNotice(null);
+        }
+        return result?.changed === true;
+      } catch (error: unknown) {
+        notify(message(error, "The host refused that action."));
+        return false;
+      }
     },
     [notify],
   );
@@ -474,7 +492,6 @@ export function ChromeApp({ api }: ChromeAppProps) {
   );
 
   const openHomeTab = useCallback(() => {
-    setSearchFocus((count) => count + 1);
     run(api.home());
   }, [api, run]);
 
@@ -771,30 +788,20 @@ export function ChromeApp({ api }: ChromeAppProps) {
   );
 
   /**
-   * Home's widget body: the same rows the library draws, in one store-style grid.
+   * Home's launcher body: installed apps as marks, plus the catalogue path.
    *
-   * The library stays the Settings surface; Home gets only the app tiles, so an
-   * installed app and a catalogue entry can never read as two lists beside each
-   * other. Every action is the host's existing one.
+   * The catalogue and preview stay in Settings; Home is a shelf, not a second
+   * library. Every action is the host's existing one.
    */
-  const homeGrid = useMemo<PackHomeGridProps>(
+  const homeGrid = useMemo<AppShelfProps>(
     () => ({
       packs: library.packs,
-      catalogue: library.catalogue,
-      query: library.query,
-      onQuery: library.onQuery,
       onOpen: library.onOpenPack,
-      onInstall: library.onInstallPack,
-      onUninstall: library.onUninstallPack,
-      onReaskConsent: library.onReaskConsent,
-      ...(library.refusalLabel === undefined ? {} : { refusalLabel: library.refusalLabel }),
+      onAddApps: () => openSettings("packs"),
       ...(library.onAddPack === undefined ? {} : { onAddPack: library.onAddPack }),
       ...(library.onError === undefined ? {} : { onError: library.onError }),
-      installProgress: installProgressFor,
-      focusSignal: searchFocus,
-      ...(library.openPackIds === undefined ? {} : { openPackIds: library.openPackIds }),
     }),
-    [installProgressFor, library, searchFocus],
+    [library, openSettings],
   );
 
   const hostBarActions = useMemo<HostMenuBarActions>(
@@ -839,17 +846,21 @@ export function ChromeApp({ api }: ChromeAppProps) {
       importScreen: () => runAction(api.importScreen()),
       renameScreen: (id, name) => runAction(api.renameScreen(id, name)),
       createScreen: (name) => runAction(api.createScreen(name)),
-      addWidget: (registryId) => runAction(api.addWidget(registryId)),
-      removeWidget: (registryId) => runAction(api.removeWidget(registryId)),
-      moveWidget: (registryId, direction) => runAction(api.moveWidget(registryId, direction)),
-      resizeWidget: (registryId, size) => runAction(api.resizeWidget(registryId, size)),
-      placeWidget: (registryId, x, y) => runAction(api.placeWidget(registryId, x, y)),
+      addWidget: (registryId) => runScreenAction(api.addWidget(registryId)),
+      removeWidget: (registryId) => runScreenAction(api.removeWidget(registryId)),
+      moveWidget: (registryId, direction) => runScreenAction(api.moveWidget(registryId, direction)),
+      resizeWidget: (registryId, size) => runScreenAction(api.resizeWidget(registryId, size)),
+      placeWidget: (registryId, x, y) => runScreenAction(api.placeWidget(registryId, x, y)),
+      reorderWidget: (registryId, beforeRegistryId) =>
+        runScreenAction(api.reorderWidget(registryId, beforeRegistryId)),
+      undoScreen: () => runScreenAction(api.undoScreenWidget()),
+      openCatalogue: () => openSettings("packs"),
       newTab: () => run(api.newTab()),
       installPack: () => run(api.installPack()),
       openPack: (id) => run(api.openPack(id)),
       newDocument: (packId) => run(api.newDocument(packId)),
     }),
-    [api, run, runAction],
+    [api, openSettings, run, runAction, runScreenAction],
   );
 
   const commandSource = useMemo<CommandSurfaceSource>(
@@ -877,7 +888,7 @@ export function ChromeApp({ api }: ChromeAppProps) {
   const renderHostWidget = useCallback(
     (widget: ScreenWidget) =>
       widget.source === "host" && widget.registryId === "desk.apps" ? (
-        <PackHomeGrid {...homeGrid} />
+        <AppShelf {...homeGrid} />
       ) : null,
     [homeGrid],
   );

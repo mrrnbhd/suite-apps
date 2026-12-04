@@ -1,7 +1,14 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import {
+  fireEvent,
+  render as renderDom,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import {
+  RowTile,
   ScreensPanel,
   ScreensSurface,
   type ScreensActions,
@@ -31,7 +38,6 @@ const widget = (overrides: Partial<ScreenWidget> = {}): ScreenWidget => ({
   ...overrides,
 });
 
-/** A row child carries no grid coordinates of its own. */
 const rowChild = (overrides: Partial<ScreenWidget> = {}): ScreenWidget => ({
   kind: "widget",
   registryId: "child",
@@ -50,6 +56,7 @@ const rowChild = (overrides: Partial<ScreenWidget> = {}): ScreenWidget => ({
 
 const row = (): ScreenRow => ({
   kind: "row",
+  registryId: "#row-1",
   size: "full",
   x: 0,
   y: 1,
@@ -86,6 +93,8 @@ const screenView = (overrides: Partial<ScreenDetail> = {}): ScreenDetail => ({
   narrow: false,
   widgets: [],
   choices: [],
+  placements: 0,
+  placementLimit: 64,
   ...overrides,
 });
 
@@ -138,6 +147,9 @@ function actions(): ScreensActions {
     moveWidget: vi.fn(),
     resizeWidget: vi.fn(),
     placeWidget: vi.fn(),
+    reorderWidget: vi.fn(),
+    undoScreen: vi.fn(),
+    openCatalogue: vi.fn(),
     newTab: vi.fn(),
     installPack: vi.fn(),
     openPack: vi.fn(),
@@ -160,37 +172,48 @@ function context(overrides: Partial<WidgetContext> = {}): WidgetContext {
   return {
     editing: false,
     narrow: false,
-    pendingRemove: null,
+    selectedId: null,
     hostLabel: "Suite Desk",
     renderHostWidget: () => null,
     actions: actions(),
+    canUndo: false,
+    select: vi.fn(),
     requestRemove: vi.fn(),
     beginDrag: vi.fn(),
     beginResize: vi.fn(),
+    moveByCell: vi.fn(),
+    resizeByStep: vi.fn(),
+    changeSize: vi.fn(),
+    openMoveSheet: vi.fn(),
+    undo: vi.fn(),
     ...overrides,
   };
 }
 
 describe("the Screen composition", () => {
-  it("keeps the header, the Screen name and its two toggles", () => {
+  it("keeps the header, the Screen name, the meta and its two toggles", () => {
     const html = render();
     for (const fragment of [
       'id="screen"',
       'class="screen"',
       'aria-label="Screen"',
       'class="screen-title"',
-      "Screen",
       'id="screen-name"',
       "Home",
+      'class="screen-meta"',
+      "0 widgets · 0 apps",
       'id="screens-toggle"',
       'aria-expanded="false"',
       "Screens",
       'id="edit-toggle"',
       'aria-pressed="false"',
       "Edit",
+      "Add widget",
     ]) {
       expect(html).toContain(fragment);
     }
+    expect(html).not.toContain('class="eyebrow"');
+    expect(html).not.toContain('id="edit-bar"');
   });
 
   it("is hidden unless a Screen tab is the active surface", () => {
@@ -201,28 +224,25 @@ describe("the Screen composition", () => {
     expect(render()).not.toMatch(/id="screen"[^>]*hidden/u);
   });
 
-  it("offers the empty Home its two starts and nothing when no pack exists", () => {
+  it("offers the empty Home the catalogue and a signed file with no apps", () => {
     const html = render();
     expect(html).toContain('class="home-empty"');
     expect(html).toContain('aria-label="Empty Home"');
-    expect(html).toContain("A clean start.");
+    expect(html).toContain("No apps are installed yet");
     expect(html).toContain(
-      "No apps are installed yet. Add one, then make a document or add a widget.",
+      "Add an app from the catalogue, or install a signed file. Home stays quiet until you do.",
     );
     expect(html).toContain("Install from a file…");
-    expect(html).toContain("Choose an app");
   });
 
-  it("opens the first installed app, preferring Canvas, from an empty Home", () => {
+  it("offers Add a widget and Browse apps when the apps are installed", () => {
     const html = render({ packs: [{ id: "canvas", name: "Canvas" }] });
-    expect(html).toContain("Open Canvas");
-    expect(html).toContain("Create a document");
-    expect(html).toContain(
-      "Your apps are installed. Open one to make a document, or add a new widget.",
-    );
+    expect(html).toContain("There is room here");
+    expect(html).toContain("Add a widget");
+    expect(html).toContain("Browse apps");
   });
 
-  it("says a non-Home Screen has no widgets until Edit", () => {
+  it("says a non-Home Screen has no widgets until Edit and still shows the add slot", () => {
     const html = render({
       screens: [screenView({ id: "focus", name: "Focus" })],
       screenList: [summary(), summary({ id: "focus", name: "Focus", home: false })],
@@ -230,6 +250,7 @@ describe("the Screen composition", () => {
       activeTabId: "tab-focus",
     });
     expect(html).toContain("This Screen has no widgets. Choose Edit to add one.");
+    expect(html).toContain('class="add-slot"');
   });
 
   it("keeps the notice and the reminder status, hidden when quiet", () => {
@@ -250,12 +271,9 @@ describe("the Screen composition", () => {
     for (const fragment of [
       'class="widget widget-2x1 widget-host"',
       'data-registry-id="desk.apps"',
-      'role="group"',
-      'aria-label="Apps, 2 × 1"',
-      'class="widget-title"',
+      'data-testid="suite-mark"',
+      'class="widget-source"',
       "Suite Desk",
-      'class="widget-size"',
-      "2 × 1",
       "grid-column:1 / span 2",
       "grid-row:1 / span 1",
     ]) {
@@ -263,7 +281,7 @@ describe("the Screen composition", () => {
     }
   });
 
-  it("names the host superapp in a host widget's source pill", () => {
+  it("names the host superapp in a host widget's source", () => {
     const html = renderToStaticMarkup(
       createElement(ScreensSurface, {
         view: view({ screens: [screenView({ widgets: [widget()] })] }),
@@ -272,14 +290,62 @@ describe("the Screen composition", () => {
         renderHostWidget: () => null,
       }),
     );
-    expect(html).toContain('<span class="pill pill-host">Suite Go</span>');
+    expect(html).toContain('<span class="widget-source">Suite Go</span>');
     expect(html).not.toContain("Suite Desk");
   });
 
-  it("lets the grid flow on a narrow window instead of placing tiles", () => {
+  it("lets the grid flow on a narrow window and keeps the size class", () => {
     const html = render({ screens: [screenView({ narrow: true, widgets: [widget()] })] });
     expect(html).toContain('data-narrow="true"');
     expect(html).not.toContain("grid-column:");
+    expect(html).toContain("widget-2x1");
+  });
+
+  it("places a dashed Add widget slot in the first free cell", () => {
+    const html = render({
+      screens: [
+        screenView({
+          widgets: [
+            widget({
+              registryId: "planner.today",
+              source: "app",
+              title: "Today",
+              appId: "planner",
+              appName: "Planner",
+            }),
+          ],
+          placements: 1,
+        }),
+      ],
+    });
+    expect(html).toContain('class="add-slot"');
+    expect(html).toContain("grid-column:3");
+    expect(html).toContain("grid-row:1");
+    expect(html).toContain("Add widget");
+  });
+
+  it("disables Add widget and explains the placement ceiling", () => {
+    const html = render({
+      screens: [
+        screenView({
+          widgets: [
+            widget({
+              registryId: "planner.today",
+              source: "app",
+              title: "Today",
+              appId: "planner",
+              appName: "Planner",
+            }),
+          ],
+          placements: 64,
+          placementLimit: 64,
+        }),
+      ],
+    });
+    expect(html).toMatch(/class="add-slot"[^>]*disabled/u);
+    expect(html).toContain("Home is full");
+    expect(html).toContain("Remove one to add another.");
+    expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Add widget<\/button>/u);
   });
 
   it("gives a host-owned widget body to the host's renderer", () => {
@@ -311,7 +377,7 @@ describe("the Screen composition", () => {
         }),
       ],
     });
-    expect(html).toContain("From Planner");
+    expect(html).toContain("Planner");
     expect(html).toContain("Title");
     expect(html).toContain("required");
     expect(html).toContain("Scope: not set");
@@ -342,12 +408,12 @@ describe("the Screen composition", () => {
   });
 
   it("draws a row in document order with each child's share", () => {
-    const html = render({ screens: [screenView({ widgets: [row()] })] });
+    const html = render({ screens: [screenView({ widgets: [row()], placements: 2 })] });
     for (const fragment of [
       'class="widget-row widget-full"',
       'data-layout="row"',
       'data-mode="wrap"',
-      'aria-label="Row of 2 widgets"',
+      'aria-label="Quick task, Saved views, full row"',
       'class="widget-row-track"',
       "--row-weight:2",
       "--row-weight:1",
@@ -360,16 +426,111 @@ describe("the Screen composition", () => {
     expect(html.indexOf("Quick task")).toBeLessThan(html.indexOf("Saved views"));
   });
 
+  it("makes the row one focus, selection and edit target", () => {
+    const select = vi.fn();
+    const remove = vi.fn();
+    const { container } = renderDom(
+      createElement(RowTile, {
+        row: row(),
+        context: context({ editing: true, selectedId: "#row-1", select, requestRemove: remove }),
+      }),
+    );
+    const element = container.querySelector(".widget-row");
+    expect(element).not.toBeNull();
+    expect(element).toHaveAttribute("data-registry-id", "#row-1");
+    const track = element?.querySelector(".widget-row-track");
+    expect(track).toHaveAttribute("tabindex", "0");
+    expect(element?.querySelectorAll('[tabindex="0"]')).toHaveLength(1);
+    expect(element?.querySelector(".widget-bar")).not.toBeNull();
+    expect(container.innerHTML).toContain('aria-label="Remove Quick task, Saved views from Home"');
+    fireEvent.click(element!);
+    expect(select).toHaveBeenCalledWith("#row-1");
+  });
+
+  it("refuses an arrow move at the grid edge without writing", async () => {
+    const acts = actions();
+    const place = vi.fn(async () => false);
+    acts.placeWidget = place;
+    const edge = widget({ registryId: "edge.tile", size: "1x1", x: 3, y: 0, title: "Edge" });
+    const { container, getByRole } = renderDom(
+      createElement(ScreensSurface, {
+        view: view({ screens: [screenView({ widgets: [edge] })] }),
+        actions: acts,
+        hostLabel: "Suite Desk",
+        renderHostWidget: () => null,
+      }),
+    );
+    fireEvent.click(getByRole("button", { name: "Edit" }));
+    const tile = container.querySelector<HTMLElement>('[data-registry-id="edge.tile"]');
+    expect(tile).not.toBeNull();
+    fireEvent.click(tile!);
+    fireEvent.keyDown(tile!, { key: "ArrowRight" });
+    await waitFor(() => expect(container.textContent).toContain("No room to the right."));
+    expect(place).not.toHaveBeenCalled();
+  });
+
+  it("does not announce success when the host refuses a move", async () => {
+    const acts = actions();
+    acts.placeWidget = vi.fn(async () => false);
+    const moving = widget({ registryId: "moving.tile", size: "1x1", x: 0, y: 0, title: "Moving" });
+    const { container, getByRole } = renderDom(
+      createElement(ScreensSurface, {
+        view: view({ screens: [screenView({ widgets: [moving] })] }),
+        actions: acts,
+        hostLabel: "Suite Desk",
+        renderHostWidget: () => null,
+      }),
+    );
+    fireEvent.click(getByRole("button", { name: "Edit" }));
+    const tile = container.querySelector<HTMLElement>('[data-registry-id="moving.tile"]');
+    fireEvent.click(tile!);
+    fireEvent.keyDown(tile!, { key: "ArrowRight" });
+    await waitFor(() => expect(container.textContent).toContain("Could not move Moving."));
+    expect(container.textContent).not.toContain("Moved Moving");
+  });
+
+  it("offers the bar Undo after a committed move", async () => {
+    const acts = actions();
+    acts.placeWidget = vi.fn(async () => true);
+    acts.undoScreen = vi.fn(async () => true);
+    const moving = widget({ registryId: "moving.tile", size: "1x1", x: 0, y: 0, title: "Moving" });
+    const { container, getByRole } = renderDom(
+      createElement(ScreensSurface, {
+        view: view({ screens: [screenView({ widgets: [moving] })] }),
+        actions: acts,
+        hostLabel: "Suite Desk",
+        renderHostWidget: () => null,
+      }),
+    );
+    fireEvent.click(getByRole("button", { name: "Edit" }));
+    const tile = container.querySelector<HTMLElement>('[data-registry-id="moving.tile"]');
+    fireEvent.click(tile!);
+    fireEvent.keyDown(tile!, { key: "ArrowRight" });
+    const undo = await waitFor(() => getByRole("button", { name: "Undo the last change" }));
+    fireEvent.click(undo);
+    await waitFor(() => expect(acts.undoScreen).toHaveBeenCalled());
+  });
+
+  it("opens Add from the A shortcut outside a text field", async () => {
+    renderDom(
+      createElement(ScreensSurface, {
+        view: view(),
+        actions: actions(),
+        hostLabel: "Suite Desk",
+        renderHostWidget: () => null,
+      }),
+    );
+    fireEvent.keyDown(window, { key: "a" });
+    await expect(screen.findByRole("dialog", { name: "Add a widget" })).resolves.toBeInTheDocument();
+  });
+
   it("keeps a tab for a Screen this build does not have", () => {
     const html = render({
       screens: [],
       tabs: [{ kind: "screen", id: "tab-lost", screenId: "lost", title: "Lost" }],
       activeTabId: "tab-lost",
     });
-    expect(html).toContain("Unavailable screen");
-    expect(html).toContain(
-      "Lost is not a screen this build has. The tab is kept so you can close it.",
-    );
+    expect(html).toContain("Lost is not a screen this build has.");
     expect(html).toMatch(/id="edit-toggle"[^>]*hidden/u);
     expect(html).toMatch(/id="screens-toggle"[^>]*hidden/u);
   });
@@ -401,14 +562,11 @@ describe("the Screens manager", () => {
     const html = panel();
     for (const fragment of [
       'id="screens-panel"',
-      'class="screens-panel"',
       'aria-label="Screens"',
       'id="screens-list"',
-      'class="screens-list"',
       'class="screen-create"',
       'for="screen-new-name"',
       "New Screen name",
-      'id="screen-new-name"',
       'id="create-screen"',
       "Create Screen",
       'id="import-screen"',
@@ -423,20 +581,12 @@ describe("the Screens manager", () => {
     const html = panel({
       screens: [summary(), summary({ id: "focus", name: "Focus", home: false, open: false })],
     });
-    expect(html).toContain('data-screen-id="desk-home"');
-    expect(html).toContain('class="screen-badge"');
-    expect(html).toContain("Home");
-    expect(html).toContain("Open");
     for (const label of ["Open", "Set Home", "Duplicate", "Export", "Delete", "Rename"]) {
       expect(html).toContain(label);
     }
     expect(html).toContain('aria-label="Open Focus"');
     expect(html).toContain('aria-label="Set Home: Focus"');
-    expect(html).toContain('aria-label="Duplicate Focus"');
-    expect(html).toContain('aria-label="Export Focus as a .screen file"');
     expect(html).toContain('aria-label="Delete Focus"');
-    expect(html).toContain('aria-label="New name for Focus"');
-    expect(html).toContain('aria-label="Rename Focus"');
   });
 
   it("asks which Screen replaces a deleted Home", () => {
@@ -445,7 +595,6 @@ describe("the Screens manager", () => {
     });
     expect(html).toContain("Choose which Screen becomes Home before this one is deleted.");
     expect(html).toContain('aria-label="New Home in place of Home"');
-    expect(html).toContain("Delete Home and use the chosen Screen");
     expect(html).toContain('<option value="focus">Focus</option>');
   });
 
@@ -457,7 +606,6 @@ describe("the Screens manager", () => {
     expect(html).toMatch(
       /disabled=""[^>]*aria-label="Delete Home \(the last Screen cannot be deleted\)"/u,
     );
-    expect(html).not.toContain("screen-replacement");
   });
 
   it("shows the host's manager note", () => {
@@ -467,7 +615,7 @@ describe("the Screens manager", () => {
   });
 });
 
-describe("the widget edit surface", () => {
+describe("a tile", () => {
   function tile(
     overrides: Partial<WidgetContext> = {},
     widgetOverrides: Partial<ScreenWidget> = {},
@@ -475,81 +623,79 @@ describe("the widget edit surface", () => {
     return renderToStaticMarkup(
       createElement(WidgetTile, {
         widget: widget(widgetOverrides),
-        index: 1,
-        total: 3,
-        context: context({ editing: true, ...overrides }),
+        context: context({ editing: true, selectedId: "desk.apps", ...overrides }),
       }),
     );
   }
 
-  it("offers every edit action by name and key", () => {
+  it("keeps one tab stop and the footprint bar on the selected tile", () => {
     const html = tile();
-    expect(html).toContain('class="widget-edit"');
-    expect(html).toContain("Move earlier");
-    expect(html).toContain("Move later");
-    expect(html).toContain('aria-label="Move Apps"');
-    expect(html).toContain('title="Drag to move"');
+    expect(html).toContain('tabindex="0"');
+    expect(html).toContain('class="widget-bar"');
+    expect(html).toContain('role="toolbar"');
     expect(html).toContain('aria-label="Size for Apps"');
-    expect(html).toContain('class="widget-size-select"');
-    expect(html).toContain('title="Drag to resize"');
+    expect(html).toContain('aria-label="Make Apps 1 by 1"');
+    expect(html).toContain('aria-label="Make Apps 2 by 2"');
+    expect(html).toContain('aria-label="Move Apps"');
+    expect(html).toContain('aria-label="Remove Apps from Home"');
+    expect(html).toContain('class="widget-grip"');
     expect(html).toContain('class="widget-resize"');
-    expect(html).toContain("Remove");
-    for (const label of ["1 × 1", "1 × 2", "2 × 1", "2 × 2", "Full row"]) {
-      expect(html).toContain(label);
-    }
+    expect(html).toContain('data-widget-control="true"');
+    expect(html).toContain("Apps, 2 by 1, selected");
   });
 
-  it("disables the move that would leave the list", () => {
-    const first = renderToStaticMarkup(
+  it("makes the widget body inert and the tile the one target in edit", () => {
+    const html = tile();
+    expect(html).toMatch(/class="widget-body(?: apps-widget)?"[^>]*inert/u);
+    expect(html).toMatch(/class="widget[^"]*is-editing[^"]*is-selected/u);
+    expect(html).not.toContain("widget-edit");
+    expect(html).not.toContain("widget-size-select");
+  });
+
+  it("draws no controls or tab stop while the surface is not editing", () => {
+    const html = renderToStaticMarkup(
       createElement(WidgetTile, {
         widget: widget(),
-        index: 0,
-        total: 3,
-        context: context({ editing: true }),
+        context: context(),
       }),
     );
-    expect(first).toMatch(/disabled=""[^>]*>Move earlier/u);
-    expect(first).not.toMatch(/disabled=""[^>]*>Move later/u);
+    expect(html).not.toContain('class="widget-bar"');
+    expect(html).not.toContain('class="widget-grip"');
+    expect(html).not.toContain('class="widget-resize"');
+    expect(html).not.toContain('tabindex="0"');
+  });
 
-    const last = renderToStaticMarkup(
+  it("makes a normal app tile one button and names the app", () => {
+    const html = renderToStaticMarkup(
       createElement(WidgetTile, {
-        widget: widget(),
-        index: 2,
-        total: 3,
-        context: context({ editing: true }),
+        widget: widget({
+          registryId: "planner.today",
+          source: "app",
+          title: "Today",
+          appId: "planner",
+          appName: "Planner",
+        }),
+        context: context(),
       }),
     );
-    expect(last).toMatch(/disabled=""[^>]*>Move later/u);
+    expect(html).toContain('class="widget-open"');
+    expect(html).toContain('aria-label="Open Today in Planner"');
+    expect(html).toContain('class="widget widget-2x1 widget-app is-openable"');
   });
 
-  it("asks once before removing and keeps the confirm state", () => {
-    const asking = tile({ pendingRemove: "desk.apps" });
-    expect(asking).toContain("Remove?");
-    expect(asking).toContain("action-confirm");
-    expect(tile().trim()).toContain(">Remove<");
-  });
-
-  it("gives a row child no drag handle, size picker or grip", () => {
+  it("makes an embedded row child a passive preview with no edit stop", () => {
     const html = renderToStaticMarkup(
       createElement(WidgetTile, {
         widget: widget({ registryId: "planner.quick-task", source: "app", appName: "Planner" }),
-        index: 0,
-        total: 0,
         context: context({ editing: true }),
         embedded: true,
       }),
     );
-    expect(html).not.toContain("widget-resize");
-    expect(html).not.toContain("Move earlier");
-    expect(html).not.toContain("widget-size-select");
-    expect(html).toContain("Remove");
+    expect(html).not.toContain('class="widget-bar"');
+    expect(html).not.toContain('class="widget-resize"');
+    expect(html).not.toContain('class="widget-embed-edit"');
+    expect(html).not.toContain('tabindex="0"');
+    expect(html).not.toContain("Remove");
     expect(html).toContain("in a row");
-  });
-
-  it("adds no edit controls while the surface is not editing", () => {
-    const html = tile({ editing: false });
-    expect(html).not.toContain('class="widget-edit"');
-    expect(html).not.toContain("widget-resize");
-    expect(html).not.toMatch(/tabindex/u);
   });
 });

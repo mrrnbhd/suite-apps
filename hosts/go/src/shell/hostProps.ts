@@ -3,6 +3,7 @@ import { FIRST_PARTY_PUBLISHER_ID } from "@suite/go";
 import {
   createWidgetRegistry,
   isScreenRow,
+  MAX_SCREEN_PLACEMENTS,
   type Screen,
   type ScreenEntryLayout,
   type SuiteScreenRowItem,
@@ -236,18 +237,32 @@ export function screenDetail(
   packs: readonly InstalledPack[],
   registry: WidgetRegistry = shellWidgetRegistry(packs),
   viewportWidth = 1024,
+  keys: readonly string[] = [],
 ): ScreenDetail {
   const layout = screenLayout(screen, { width: viewportWidth });
   const byIndex = new Map(layout.entries.map((entry) => [entry.index, entry]));
+  let rowNumber = 0;
   return {
     id: screen.id,
     name: screen.name,
     available: true,
     narrow: layout.narrow,
-    widgets: screen.widgets.map((entry, index) =>
-      screenEntryView(entry, byIndex.get(index), packs, registry),
-    ),
+    widgets: screen.widgets.map((entry, index) => {
+      let fallback: string;
+      if (isScreenRow(entry)) {
+        rowNumber += 1;
+        fallback = `#row-${rowNumber}`;
+      } else {
+        fallback = entry.registryId;
+      }
+      return screenEntryView(entry, byIndex.get(index), packs, registry, keys[index] ?? fallback);
+    }),
     choices: screenChoices(registry, packs),
+    placements: screen.widgets.reduce(
+      (count, entry) => count + (isScreenRow(entry) ? entry.items.length : 1),
+      0,
+    ),
+    placementLimit: MAX_SCREEN_PLACEMENTS,
   };
 }
 
@@ -256,11 +271,13 @@ function screenEntryView(
   layout: ScreenEntryLayout | undefined,
   packs: readonly InstalledPack[],
   registry: WidgetRegistry,
+  key: string,
 ): ScreenEntry {
   if (!isScreenRow(entry)) return screenWidgetView(entry, packs, registry, layout);
 
   const view: ScreenRow = {
     kind: "row",
+    registryId: key,
     size: entry.size,
     x: layout?.x ?? entry.x,
     y: layout?.y ?? entry.y,

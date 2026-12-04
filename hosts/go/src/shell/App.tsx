@@ -11,8 +11,14 @@ import type {
 } from "@suite/go";
 import { FIRST_PARTY_PUBLISHER_ID, isPackCapability } from "@suite/go";
 import { publisherKeyFingerprint } from "@suite/pack";
-import { SCREEN_FILE_MEDIA_TYPE } from "@suite/screens";
 import {
+  MAX_SCREEN_PLACEMENTS,
+  SCREEN_FILE_MEDIA_TYPE,
+  screenPlacementCount,
+} from "@suite/screens";
+import {
+  AppShelf,
+  type AppShelfProps,
   type BackupSummaryView,
   type CommandRow,
   CommandSurface,
@@ -25,8 +31,6 @@ import {
   type HostMenuBarActions,
   type HostMenuBarPickerData,
   NoticeBar,
-  PackHomeGrid,
-  type PackHomeGridProps,
   type PackInstallNotice,
   type PackLibraryProps,
   PackSettings,
@@ -307,7 +311,6 @@ export function App() {
   const [commandOpen, setCommandOpen] = useState(false);
   const [openPicker, setOpenPicker] = useState(0);
   const [compose, setCompose] = useState(0);
-  const [libraryFocus, setLibraryFocus] = useState(0);
   const [libraryQuery, setLibraryQuery] = useState("");
   const [themeChoice, setThemeChoiceState] = useState<GoThemeChoice>(() => readThemeChoice());
   const [density, setDensityState] = useState<ThemeDensity>(() => readDensity());
@@ -743,7 +746,6 @@ export function App() {
     const screen = set?.screen(set.homeId()) ?? null;
     if (set === null || screen === null) return;
     setTabs((state) => showHome(state, { id: screen.id, name: screen.name }));
-    setLibraryFocus((value) => value + 1);
     setCommandOpen(false);
     setSettingsOpen(false);
   }, []);
@@ -1199,30 +1201,23 @@ export function App() {
   );
 
   /**
-   * Home's widget body: the same rows the library draws, in one store-style grid.
+   * Home's launcher body: installed apps as marks, plus the catalogue path.
    *
-   * Settings keeps the library; Home gets one tile per app, so an installed app
-   * and a catalogue entry never read as two lists. The host still owns every
-   * install, launch and removal the grid asks for.
+   * Settings keeps the library; Home is a shelf, not a second library. The host
+   * still owns every launch and the catalogue hand-off.
    */
-  const homeGrid = useMemo<PackHomeGridProps>(
+  const homeGrid = useMemo<AppShelfProps>(
     () => ({
       packs: library.packs,
-      catalogue: library.catalogue,
-      query: library.query,
-      onQuery: library.onQuery,
       onOpen: library.onOpenPack,
-      onInstall: library.onInstallPack,
-      onUninstall: library.onUninstallPack,
-      onReaskConsent: library.onReaskConsent,
-      ...(library.refusalLabel === undefined ? {} : { refusalLabel: library.refusalLabel }),
+      onAddApps: () => {
+        setSettingsSection("packs");
+        setSettingsOpen(true);
+      },
       ...(library.onAddPack === undefined ? {} : { onAddPack: library.onAddPack }),
       ...(library.onError === undefined ? {} : { onError: library.onError }),
-      installProgress: installProgressFor,
-      focusSignal: libraryFocus,
-      ...(library.openPackIds === undefined ? {} : { openPackIds: library.openPackIds }),
     }),
-    [installProgressFor, library, libraryFocus],
+    [library],
   );
 
   const screenActions = useMemo<ScreensActions>(() => {
@@ -1232,6 +1227,17 @@ export function App() {
         .catch((error: unknown) => {
           setNotice(error instanceof Error ? error.message : (failure ?? "That action failed."));
         });
+    };
+    const runScreen = async (action: () => Promise<boolean>, failure: string): Promise<boolean> => {
+      try {
+        const changed = await action();
+        if (changed) setScreensVersion((value) => value + 1);
+        else setNotice(failure);
+        return changed;
+      } catch (error: unknown) {
+        setNotice(error instanceof Error ? error.message : failure);
+        return false;
+      }
     };
     const set = () => screensRef.current;
 
@@ -1312,30 +1318,71 @@ export function App() {
       },
       addWidget: (registryId) => {
         const id = set()?.homeId() ?? homeId;
-        const size = preferredWidgetSize(registryId, shellWidgetRegistry(installed));
         const active = tabs.tabs.find((tab) => tab.id === tabs.active);
         const target = active?.kind === "screen" ? active.screenId : id;
-        run(async () => set()?.add(target, registryId, size) ?? false);
+        const current = set()?.screen(target);
+        if (current !== null && current !== undefined) {
+          if (screenPlacementCount(current.widgets) >= MAX_SCREEN_PLACEMENTS) {
+            setNotice(
+              `Home has ${MAX_SCREEN_PLACEMENTS} widgets, the most a Screen holds. Remove one to add another.`,
+            );
+            return Promise.resolve(false);
+          }
+        }
+        const size = preferredWidgetSize(registryId, shellWidgetRegistry(installed));
+        return runScreen(
+          async () => set()?.add(target, registryId, size) ?? false,
+          "That widget could not be added.",
+        );
       },
       removeWidget: (registryId) => {
         const active = tabs.tabs.find((tab) => tab.id === tabs.active);
         const target = active?.kind === "screen" ? active.screenId : homeId;
-        run(async () => set()?.removeWidget(target, registryId) ?? false);
+        return runScreen(
+          async () => set()?.removeWidget(target, registryId) ?? false,
+          "That tile could not be removed.",
+        );
       },
       moveWidget: (registryId, direction) => {
         const active = tabs.tabs.find((tab) => tab.id === tabs.active);
         const target = active?.kind === "screen" ? active.screenId : homeId;
-        run(async () => set()?.moveWidget(target, registryId, direction) ?? false);
+        return runScreen(
+          async () => set()?.moveWidget(target, registryId, direction) ?? false,
+          "That tile cannot move there.",
+        );
       },
       resizeWidget: (registryId, size) => {
         const active = tabs.tabs.find((tab) => tab.id === tabs.active);
         const target = active?.kind === "screen" ? active.screenId : homeId;
-        run(async () => set()?.resizeWidget(target, registryId, size) ?? false);
+        return runScreen(
+          async () => set()?.resizeWidget(target, registryId, size) ?? false,
+          "That tile cannot be resized there.",
+        );
       },
       placeWidget: (registryId, x, y) => {
         const active = tabs.tabs.find((tab) => tab.id === tabs.active);
         const target = active?.kind === "screen" ? active.screenId : homeId;
-        run(async () => set()?.placeWidget(target, registryId, x, y) ?? false);
+        return runScreen(
+          async () => set()?.placeWidget(target, registryId, x, y) ?? false,
+          "That tile cannot move there.",
+        );
+      },
+      reorderWidget: (registryId, beforeRegistryId) => {
+        const active = tabs.tabs.find((tab) => tab.id === tabs.active);
+        const target = active?.kind === "screen" ? active.screenId : homeId;
+        return runScreen(
+          async () => set()?.reorder(target, registryId, beforeRegistryId) ?? false,
+          "That tile cannot move there.",
+        );
+      },
+      undoScreen: () => {
+        const active = tabs.tabs.find((tab) => tab.id === tabs.active);
+        const target = active?.kind === "screen" ? active.screenId : homeId;
+        return runScreen(async () => set()?.undo(target) ?? false, "There is nothing to undo.");
+      },
+      openCatalogue: () => {
+        setSettingsSection("packs");
+        setSettingsOpen(true);
       },
       newTab: () => setOpenPicker((value) => value + 1),
       installPack: () => void installFromFile(),
@@ -1602,7 +1649,9 @@ export function App() {
     const registry = shellWidgetRegistry(installed);
     return screens.summaries().flatMap((summary) => {
       const screen = screens.screen(summary.id);
-      return screen === null ? [] : [screenDetail(screen, installed, registry, viewportWidth)];
+      return screen === null
+        ? []
+        : [screenDetail(screen, installed, registry, viewportWidth, screens.keys(summary.id))];
     });
   }, [screens, screensVersion, installed, viewportWidth]);
 
@@ -1780,7 +1829,7 @@ export function App() {
   const renderHostWidget = useCallback(
     (widget: ScreenWidget) =>
       widget.source === "host" && widget.registryId === GO_APPS_WIDGET ? (
-        <PackHomeGrid {...homeGrid} />
+        <AppShelf {...homeGrid} />
       ) : null,
     [homeGrid],
   );
