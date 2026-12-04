@@ -4,9 +4,9 @@
      in its changelog. Do not edit the table; edit those files and regenerate. -->
 
 The signed Flatpak remote is the update path. This page is the human mirror of the
-[rolling Suite Desk + Suite Go 2026-12-03 release](https://github.com/mrrnbhd/suite-apps/releases/tag/suite-2026.12.03), which is the repository's
-"Latest" release on GitHub. Only the superapp rows have a release page; Desk appears once
-per platform, and a pack carries a signed version.
+rolling Suite Desk + Suite Go 2026-12-04 release, which is not published yet. `--draft`
+creates the draft, its assets are attached while it is a draft, and `--publish` publishes
+it and refreshes this page.
 
 ## Install
 
@@ -37,23 +37,23 @@ build can still be `alpha`.
 
 | App | Channel | Maturity | Version | Install |
 | --- | --- | --- | --- | --- |
-| [Suite Desk](https://github.com/mrrnbhd/suite-apps/blob/main/hosts/desk/CHANGELOG.md) | stable | alpha | 0.7.0 | `flatpak install --user suite run.suite.desk` |
-| [Suite Desk (Windows)](https://github.com/mrrnbhd/suite-apps/blob/main/hosts/desk/CHANGELOG.md) | stable | alpha | 0.7.0 | [Suite-Desk-Setup-0.7.0.exe](https://github.com/mrrnbhd/suite-apps/releases/download/suite-2026.12.03/Suite-Desk-Setup-0.7.0.exe) |
+| [Suite Desk](https://github.com/mrrnbhd/suite-apps/blob/main/hosts/desk/CHANGELOG.md) | stable | alpha | 0.8.0 | `flatpak install --user suite run.suite.desk` |
+| [Suite Desk (Windows)](https://github.com/mrrnbhd/suite-apps/blob/main/hosts/desk/CHANGELOG.md) | stable | alpha | 0.8.0 | `Suite-Desk-Setup-0.8.0.exe` (not uploaded yet) |
 
 Suite Desk on Windows is an unsigned x64 installer on the stable channel. It installs
 per user, opens the same packs and carries the channel's own application identity; there is no
 auto-update.
 Windows SmartScreen warns the first time it runs: choose **More info → Run anyway** only
-after checking [`Suite-Desk-Setup-0.7.0.exe.sha256`](https://github.com/mrrnbhd/suite-apps/releases/download/suite-2026.12.03/Suite-Desk-Setup-0.7.0.exe.sha256).
+after checking `Suite-Desk-Setup-0.8.0.exe.sha256` on the release page.
 
 ## Mobile
 
 | App | Channel | Maturity | Version | Install |
 | --- | --- | --- | --- | --- |
-| [Suite Go](https://github.com/mrrnbhd/suite-apps/blob/main/hosts/go/CHANGELOG.md) | stable | pre-alpha | 0.6.0 | [suite-go-0.6.0.apk](https://github.com/mrrnbhd/suite-apps/releases/download/suite-2026.12.03/suite-go-0.6.0.apk) |
+| [Suite Go](https://github.com/mrrnbhd/suite-apps/blob/main/hosts/go/CHANGELOG.md) | stable | pre-alpha | 0.7.0 | `suite-go-0.7.0.apk` (not uploaded yet) |
 
-Suite Go is not a Flatpak. This release carries its release-signed APK, [suite-go-0.6.0.apk](https://github.com/mrrnbhd/suite-apps/releases/download/suite-2026.12.03/suite-go-0.6.0.apk),
-with a SHA-256 checksum beside it; sideload it with `adb install -r -t`.
+Suite Go is not a Flatpak. Its release-signed APK, `suite-go-0.7.0.apk`, is not attached to this release.
+Attach it to the draft before publishing; after publication the assets are locked.
 
 ## Update
 
