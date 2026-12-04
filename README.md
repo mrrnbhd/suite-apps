@@ -30,7 +30,9 @@ Suite Go is not a Flatpak: download `suite-go.apk` from the stable release page 
 [Channels](docs/operate/channels.md) says what each channel promises.
 
 On Windows, download the installer from the row for the channel you want below; stable is the one to
-keep. The installer is unsigned, so SmartScreen warns on the first run, and it has no auto-update.
+keep. The installer is unsigned, so SmartScreen warns on the first run. Stable, nightly and preview
+have no auto-update; the slop installer checks its release page for a newer slop build and installs
+it after a confirmation.
 
 The tables below are generated from the channel model. They name the install command and the page
 shape, not a version or a live pre-release tag: `package.json` owns the version (D6.4) and pruning

@@ -625,7 +625,7 @@ sits.
 - host-rendered pack contributions beyond widgets;
 - containers and saved spaces in the UI;
 - space-document sync and shared spaces;
-- Windows and macOS packaging;
+- macOS packaging.
 - a per-pack OS sandbox.
 
 Each of those is a later gate. The README states what works today, and the cross-app decision record

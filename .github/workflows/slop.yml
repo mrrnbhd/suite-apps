@@ -141,7 +141,15 @@ jobs:
         run: pnpm --filter @suite/desk build:all
       - name: Package the slop installer
         if: steps.check.outputs.published != 'true'
-        run: node hosts/desk/scripts/package-windows.mjs --channel slop
+        run: node hosts/desk/scripts/package-windows.mjs --channel slop --revision $env:REVISION
+      # P5.1 proves the installer starts the app. This step proves the parts a
+      # Windows runner can check without a person: the published catalogue index
+      # fetches and verifies, a signed pack installs 0.1.0 then 0.2.0 and the
+      # newer one is selected, and the slop update feed selects a same-version
+      # build by revision and verifies a downloaded installer's .sha256.
+      - name: Pack catalogue and update-feed smoke
+        if: steps.check.outputs.published != 'true'
+        run: node hosts/desk/scripts/windows-smoke.mjs
       # P5.1, the same smoke release.yml runs: install silently, start the
       # installed binary and prove it is still running after ten seconds.
       - name: Install and launch smoke

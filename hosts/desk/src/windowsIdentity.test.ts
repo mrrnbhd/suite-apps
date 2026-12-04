@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { windowsBuildArgs, windowsIdentity } from "../scripts/package-windows.mjs";
+import { revisionFrom, windowsBuildArgs, windowsIdentity } from "../scripts/package-windows.mjs";
 import { appIdForChannel, productNameForChannel } from "./channelIdentity.js";
 
 /**
@@ -56,5 +56,30 @@ describe("windowsBuildArgs", () => {
     expect(args).toContain("-c.productName=Suite Desk Nightly");
     expect(args).toContain("-c.nsis.shortcutName=Suite Desk Nightly");
     expect(args).toContain("-c.nsis.artifactName=Suite-Desk-Nightly-Setup-0.7.0-nightly.exe");
+  });
+
+  it("records the commit and package time the slop updater orders builds by", () => {
+    const args = windowsBuildArgs("slop", "0.8.0", {
+      revision: "abc1234",
+      builtAt: "2026-12-04T12:00:00.000Z",
+    });
+    expect(args).toContain("-c.extraMetadata.suiteRevision=abc1234");
+    expect(args).toContain("-c.extraMetadata.suiteBuiltAt=2026-12-04T12:00:00.000Z");
+  });
+
+  it("omits a missing revision but keeps the package time", () => {
+    const args = windowsBuildArgs("slop", "0.8.0", {
+      builtAt: "2026-12-04T12:00:00.000Z",
+    });
+    expect(args.some((arg) => arg.includes("suiteRevision"))).toBe(false);
+    expect(args).toContain("-c.extraMetadata.suiteBuiltAt=2026-12-04T12:00:00.000Z");
+  });
+});
+
+describe("revisionFrom", () => {
+  it("uses an explicit short commit, then the CI environment", () => {
+    expect(revisionFrom("abcdef123456")).toBe("abcdef1");
+    expect(revisionFrom(undefined, { GITHUB_SHA: "1234567890abcdef" })).toBe("1234567");
+    expect(revisionFrom(undefined, {})).toBeUndefined();
   });
 });

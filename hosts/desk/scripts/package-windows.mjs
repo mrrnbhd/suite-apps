@@ -20,7 +20,9 @@
  *   node scripts/package-windows.mjs --channel nightly
  *
  * The tree has no Authenticode certificate, so the installer is unsigned and
- * has no auto-update. The release notes say both.
+ * SmartScreen may warn. Stable, nightly and preview install a newer build by
+ * hand; a packaged slop build checks its own release page for one. The release
+ * notes say so, and the slop check is described in the host README.
  */
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
@@ -40,15 +42,21 @@ function takeValue(argv, index, flag) {
 }
 
 function parse(argv) {
-  const options = { channel: "stable" };
+  const options = { channel: "stable", revision: undefined, builtAt: undefined };
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index];
     if (arg === "--channel") {
       options.channel = takeValue(argv, index, arg);
       index += 1;
+    } else if (arg === "--revision") {
+      options.revision = takeValue(argv, index, arg);
+      index += 1;
+    } else if (arg === "--built-at") {
+      options.builtAt = takeValue(argv, index, arg);
+      index += 1;
     } else if (arg === "--help" || arg === "-h") {
       process.stdout.write(
-        "usage: node scripts/package-windows.mjs --channel <stable|slop|nightly|preview>\n",
+        "usage: node scripts/package-windows.mjs --channel <stable|slop|nightly|preview> [--revision <sha7>] [--built-at <iso>]\n",
       );
       process.exit(0);
     } else {
@@ -85,10 +93,19 @@ export function windowsIdentity(channel, version) {
  *
  * `-c.extraMetadata.suiteChannel` is what the packaged app reads back from its
  * own `package.json` to name itself for the channel at runtime. It is metadata,
- * not a trust boundary.
+ * not a trust boundary. `suiteRevision` and `suiteBuiltAt` are what the slop
+ * updater compares: a slop page carries one app version for many commits, so the
+ * commit and its package time are the only facts that order two builds.
  */
-export function windowsBuildArgs(channel, version) {
+export function windowsBuildArgs(channel, version, options = {}) {
   const identity = windowsIdentity(channel, version);
+  const builtAt = options.builtAt;
+  const revision = options.revision;
+  const extra = [
+    `-c.extraMetadata.suiteChannel=${channel}`,
+    ...(revision === undefined ? [] : [`-c.extraMetadata.suiteRevision=${revision}`]),
+    ...(builtAt === undefined ? [] : [`-c.extraMetadata.suiteBuiltAt=${builtAt}`]),
+  ];
   return [
     "--win",
     "nsis",
@@ -99,15 +116,27 @@ export function windowsBuildArgs(channel, version) {
     `-c.nsis.shortcutName=${identity.shortcutName}`,
     `-c.nsis.uninstallDisplayName=${identity.productName}`,
     `-c.nsis.artifactName=${identity.artifactName}`,
-    `-c.extraMetadata.suiteChannel=${channel}`,
+    ...extra,
   ];
 }
 
+/** The short commit a build records, from an explicit value or the CI environment. */
+export function revisionFrom(revision, env = process.env) {
+  if (revision !== undefined && revision.trim().length > 0) return revision.trim().slice(0, 7);
+  const sha = env.GITHUB_SHA?.trim();
+  if (sha !== undefined && sha.length >= 7) return sha.slice(0, 7);
+  return undefined;
+}
+
 function main(argv) {
-  const { channel } = parse(argv);
+  const { channel, revision, builtAt } = parse(argv);
   const version = JSON.parse(readFileSync(join(root, "package.json"), "utf8")).version;
   const identity = windowsIdentity(channel, version);
-  const args = windowsBuildArgs(channel, version);
+  const shortRevision = revisionFrom(revision);
+  const args = windowsBuildArgs(channel, version, {
+    ...(shortRevision === undefined ? {} : { revision: shortRevision }),
+    builtAt: builtAt ?? new Date().toISOString(),
+  });
   process.stdout.write(
     `packaging ${identity.productName} ${version} for ${channel}\n` +
       `  appId      ${identity.appId}\n` +

@@ -128,8 +128,9 @@ GitHub shows one "Latest" release per repository, so this repository has one rol
 tagged `suite-YYYY.MM.DD` and marked Latest. It names the superapp rows, each with its current
 version, channel, maturity and install: a `flatpak install` command for Suite Desk on Linux, the
 unsigned installer for Suite Desk on Windows, and the APK asset for Suite Go. The body puts the two
-Desktop rows in one **Desktop** table and Go in a **Mobile** table; the SmartScreen and no-auto-update
-caveat is a note under the Desktop table. A pack carries a signed version and has no release page,
+Desktop rows in one **Desktop** table and Go in a **Mobile** table; the SmartScreen and update caveat is
+a note under the Desktop table, and it differs by channel: stable, nightly and preview install a newer
+build by hand, while slop checks its own release page. A pack carries a signed version and has no release page,
 and per-app releases are retired.
 
 On stable, the Desktop table's Windows row links
@@ -345,15 +346,17 @@ Build it on Windows (or the Windows runner) after the shared libraries:
 node hosts/desk/scripts/package-windows.mjs --channel stable
 ```
 
-`.github/workflows/release.yml` runs the same command in its `windows` job for every stable, nightly
+.github/workflows/release.yml` runs the same command in its `windows` job for every stable, nightly
 and preview publication. That job installs the NSIS package silently, launches the installed app for
-ten seconds, writes the installer's `.sha256`, attests the bytes and uploads them for the publish job.
+ten seconds, runs the pack-catalogue and update-feed smoke, writes the installer's `.sha256`, attests
+the bytes and uploads them for the publish job.
 The publish job adds the digest to `release-manifest.json` with `--windows`, attaches the installer
 and the checksum to the draft before publication, and the notes name the file.
 
 Slop has its own `windows` job in `.github/workflows/slop.yml`, gated on the Desk target and on the
 slop publish/rehearsal rule. It runs the same `package-windows.mjs --channel slop` and the same
-silent install and ten-second launch smoke, writes the checksum and uploads the artifact; the slop
+silent install and ten-second launch smoke, then the pack-catalogue and update-feed smoke, writes the
+checksum and uploads the artifact; the slop
 publish job attaches `Suite-Desk-Slop-Setup-<version>-slop.exe` and its `.sha256` to the slop draft.
 Slop keeps its narrower proof boundary: no fresh gate, no SBOM and no attestation.
 
@@ -364,9 +367,11 @@ versioned file stays the published name and keeps its own `.sha256`; the alias e
 so a pre-release download cannot be mistaken for it. The alias is a copy, not a second build: it is
 never hashed into the manifest or attested separately.
 
-There is no Authenticode certificate yet, so Windows SmartScreen warns on first run and there is no
-auto-update. The release notes, the artifact README and
-[Platforms](../spec/platforms.md#4-build-and-deploy) say both. The local `release-suite.mjs` command
+There is no Authenticode certificate yet, so Windows SmartScreen warns on first run. Stable, nightly
+and preview have no app auto-update. A packaged slop build checks its own release page and installs a
+newer `Suite-Desk-Slop-Setup-*.exe` after verifying its `.sha256` and asking for a restart; the
+installer stays unsigned. The release notes, the artifact README and
+[Platforms](../spec/platforms.md#4-build-and-deploy) say so. The local `release-suite.mjs` command
 stays the Linux/APK workstation flow; Windows is built and published by the release workflow.
 
 ## The relay

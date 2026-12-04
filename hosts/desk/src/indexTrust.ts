@@ -13,6 +13,7 @@ import {
   verifyPackIndex,
 } from "@suite/pack";
 import type { VerifiedCatalogueIndex, VerifiedIndexPack } from "./catalogue.js";
+import { retryFs } from "./fsRetry.js";
 import { MAX_ARCHIVE_BYTES } from "./installedPacks.js";
 
 /**
@@ -338,7 +339,8 @@ export async function writeCatalogueIndexHead(
       temporary,
       `${JSON.stringify({ version: INDEX_HEAD_VERSION, ...head }, null, 2)}\n`,
     );
-    await rename(temporary, target);
+    // A Windows scanner can hold the just-written head for a moment.
+    await retryFs(() => rename(temporary, target));
   } catch (error) {
     await rm(temporary, { force: true }).catch(() => undefined);
     throw error;

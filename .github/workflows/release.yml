@@ -186,7 +186,11 @@ jobs:
       - name: Build the shared libraries and Desk
         run: pnpm --filter @suite/desk build:all
       - name: Package the unsigned installer
-        run: node hosts/desk/scripts/package-windows.mjs --channel $env:CHANNEL
+        run: node hosts/desk/scripts/package-windows.mjs --channel $env:CHANNEL --revision $env:GITHUB_SHA.Substring(0,7)
+      # P5.1 proves the installer starts the app; this proves the catalogue and
+      # update decisions the installed app depends on.
+      - name: Pack catalogue and update-feed smoke
+        run: node hosts/desk/scripts/windows-smoke.mjs
       # P5.1: install the package silently, start the installed binary and prove
       # it is still running after ten seconds. The artifact is the installer
       # this job already built, not a second one.

@@ -722,7 +722,7 @@ deliberately. It stays in [Ideas](../operate/ideas.md), not in this contract.
   silent-installs it, launches the installed app for ten seconds, writes the checksum, attests the
   bytes and uploads them for the publish job, which attaches them to the draft before publication
   and records the digest in `release-manifest.json`.
-- There is no Authenticode certificate and no auto-update. SmartScreen warns on first run, and the
+- There is no Authenticode certificate. SmartScreen warns on first run, and the
   release notes, the artifact README and the installer section say so. Authenticode is a later
   decision, not a gap hidden behind a signature claim. The local `release-suite.mjs` flow stays the
   Linux/APK workstation path.
@@ -762,6 +762,34 @@ deliberately. It stays in [Ideas](../operate/ideas.md), not in this contract.
   pre-release channel; there is no store channel yet. The keystore lives outside the repository and
   the certificate digest is pinned, so a build refuses any other signer. The debug key is the dev
   loop only.
+
+### Windows slop updates itself, unsigned (2026-12-04)
+
+- **Slop is the only channel that replaces its own app.** Stable, nightly and preview keep the
+  installer-over-installer path. A packaged `Suite Desk Slop` build checks GitHub's public release
+  list for the newest `suite-slop-*` page that carries both `Suite-Desk-Slop-Setup-*.exe` and its
+  `.sha256`. There is no signed update manifest and no Authenticode certificate: the checksum proves
+  the downloaded bytes are the ones the release page serves, not who built them. SmartScreen may
+  still warn, and docs say so.
+- **The feed is the release page, not a second service.** A tag is
+  `suite-slop-<date>-<sha7>`, and a slop page carries one app version for many pushes. The packaged
+  build records its short commit and package time as `suiteRevision` and `suiteBuiltAt` in its own
+  package metadata; an equal app version is newer only when the commit differs and the page was
+  published after that package time. Releases order by app version, then publication time.
+- **The person is asked before the restart.** The check is a local preference (`updates.json`, on by
+  default, toggled in **Help → Update Automatically**). The app downloads only after a release is
+  newer, refuses a missing or mismatched checksum, writes the installer under
+  `<dataRoot>/updates`, then confirms the restart. The installer runs silently with
+  `/S --updated --force-run` and relaunches the app. An unpackaged build, a non-Windows build, a
+  non-slop channel and `SUITE_DESK_UPDATE=off` never check.
+- **No account and no telemetry.** The only requests are the public release list and, when a newer
+  build exists, the checksum and installer. They carry no token, install id or machine identifier.
+  The network permission stays the host's; a pack has no path to the updater.
+- The Windows tray is a way back to the one window, not a second chrome. Closing the window keeps the
+  host in the tray on Windows; the tray offers Open, New Tab, Settings, the slop update controls and
+  Quit. The installer also claims the `suite://` protocol and the `.suitepack` and `.screen` file
+  associations, and an associated file still goes through the same verified, confirmed install or
+  import path as the picker.
 
 ### One identity per pre-release channel (#380)
 

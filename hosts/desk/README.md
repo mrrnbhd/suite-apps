@@ -122,12 +122,14 @@ host.
 ## Install on Windows
 
 The rolling release carries an unsigned x64 NSIS installer, `Suite-Desk-Setup-<version>.exe`. It
-installs per user, creates Start-menu and desktop shortcuts, and opens the same host and packs as the
-Flatpak. Its data root is Electron's `%APPDATA%\Suite Desk\desk`.
+installs per user, creates Start-menu and desktop shortcuts, claims `suite://`, associates
+`.suitepack` and `.screen`, and opens the same host and packs as the Flatpak. Its data root is
+Electron's `%APPDATA%\Suite Desk\desk`.
 
 It is not Authenticode-signed, so Windows SmartScreen warns on first run: choose **More info → Run
-anyway** only after checking the SHA-256 in the release manifest. There is no auto-update; install a
-newer build over the old one.
+anyway** only after checking the SHA-256 in the release manifest. Stable, nightly and preview update
+by installing a newer build over the old one. **Slop** is the one channel that checks for its own
+update; see [Updating a slop build](#updating-a-slop-build).
 
 Each channel is its own install and data root: stable is `run.suite.desk` / `Suite Desk`, and a
 pre-release is `run.suite.nightly.desk` / `Suite Desk Nightly` (and the same for `slop` and
@@ -136,6 +138,40 @@ pre-release is `run.suite.nightly.desk` / `Suite Desk Nightly` (and the same for
 ```sh
 node hosts/desk/scripts/package-windows.mjs --channel stable
 ```
+
+The app has a tray icon while it runs. Closing the window leaves the host in the tray; the tray's
+**Open Suite Desk**, **New Tab**, **Settings…** and **Quit Suite Desk** are the way back. Double-click
+the icon to reopen the window. Every other platform keeps the window as the only surface.
+
+A `.suitepack` double-click or a `.screen` file opens through the installer's file association. The
+file is still read, verified and confirmed exactly as if it came from **Add from a file…**; the
+association is not a way to skip a signature or a dialog. `suite://<pack-id>/<path>` works from the
+installer registration and from the second-instance argument path described in
+[Suite links and launch](#suite-links-and-launch).
+
+### Updating a slop build
+
+A packaged **Suite Desk Slop** build may update itself from the newest `suite-slop-*` release. The
+check is on by default and is a local setting: **Help → Update Automatically** toggles it, and
+**Help → Check for Updates…** asks now. A checkout, stable, nightly and preview never check. The
+update is skipped entirely in an unpackaged build and when `SUITE_DESK_UPDATE=off` is set;
+`SUITE_DESK_UPDATE_FEED` points the check at another release list for a test.
+
+The feed is GitHub's public release list for `mrrnbhd/suite-apps`. A release is considered only when
+its tag matches `suite-slop-<date>-<sha7>` and it carries both `Suite-Desk-Slop-Setup-*.exe` and its
+`.sha256`. The app orders releases by app version and then by publication time; a slop page carries
+one app version for many pushes, so the packaged build records its short commit (`suiteRevision`) and
+package time (`suiteBuiltAt`) and treats an equal version as newer only when the commit differs and
+the page was published after that package time. A release with no checksum, a checksum naming another
+file, a size over the host cap, or a digest that does not match is refused before anything runs.
+
+The download is written under `<dataRoot>/updates` only after its SHA-256 matches, then the person
+confirms the restart. The installer runs silently (`/S --updated --force-run`) and relaunches the
+app. It stays **unsigned**: the checksum proves the bytes are the ones the release page serves, not
+who built them, and SmartScreen may still warn. The request carries no account, no token, no install
+id and no telemetry; the only network is the release list and, when a newer build exists, the
+checksum and installer downloads. The feed design is recorded in
+[the decisions](../../docs/reference/decisions.md#windows-slop-updates-itself-unsigned-2026-12-04).
 
 ## Installing, updating and removing a pack
 
@@ -723,7 +759,7 @@ decision record owns that trade.
 - Screen sync across a person's devices (#199; a portable `.screen` file is a manual copy);
 - containers and saved spaces in the UI (the space document already carries a space id);
 - space-document sync, shared spaces, presence and follow;
-- Windows and macOS packaging.
+- macOS packaging.
 
 ## Sample packs
 
@@ -744,6 +780,11 @@ mise exec -- pnpm --filter @suite/desk exec tsc --noEmit -p tsconfig.json
 mise exec -- pnpm --filter @suite/desk test
 mise exec -- pnpm --filter @suite/desk build
 ```
+
+`biome.json` lists the ignored paths explicitly (`dist`, `node_modules`, `release`, coverage and
+test output) instead of asking Biome to read the ignore file. Biome's git-ignore integration panics on
+the workspace's symlinked packages in this checkout; the explicit list is the same set, and a new
+ignored directory should be added there too.
 
 The tests cover pack manifest discovery and traversal, document scoping, the `files` service's
 per-pack and per-container isolation, lock ownership, the external surface's filter validation,

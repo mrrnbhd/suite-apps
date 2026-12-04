@@ -66,10 +66,15 @@ jobs:
         run: pnpm --filter @suite/desk build:all
       # Both forms the Windows release path can produce: the NSIS installer the
       # rolling release attaches, and the zip the platform matrix has always
-      # launched. Unsigned, no Authenticode and no auto-update; `directories.output`
+      # launched. Unsigned, no Authenticode; this test build has no app updater,
+      # so a newer build is unpacked or installed by hand. `directories.output`
       # is `release`, so the artifacts land in hosts/desk/release.
       - name: Package the unsigned Windows installer and zip
         run: pnpm --filter @suite/desk exec electron-builder --win nsis zip --publish never
+      # The catalogue and update-feed decisions an installed Windows build makes,
+      # without a person at the keyboard. P5.1's install-and-launch check follows.
+      - name: Pack catalogue and update-feed smoke
+        run: node hosts/desk/scripts/windows-smoke.mjs
       # P5.1: install the NSIS package silently, start the installed .exe, prove
       # it is still running after ten seconds, then stop it. A failure here
       # blocks the Windows artifact, not the Linux release (P2.3).
