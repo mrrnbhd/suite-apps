@@ -9,6 +9,17 @@ are in [Version ownership](../../docs/operate/release.md#version-ownership).
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-04
+
+### Release
+
+- **A freshly installed app opens on the first try.** A pack with no document or data root yet now gets its host page prepared once per mount, and a missing pack file root is created before the pack reads it. Opening Budget, Canvas or Help no longer depends on another app having created a document first.
+
+### Fixed
+
+- **The first open of Canvas no longer reports a directory that cannot be overwritten.** Preparing a pack's bootstrap page serialises the write, treats an existing pack directory as done and skips a page whose bytes have not changed. The Android plugin's "already exists" answer is no longer a start-up failure.
+- **A phone shows its tabs.** Below 768px the open-tab strip moves to its own full-width row under the bar's controls, so Home and the open apps and Screens stay visible, scrollable, switchable and closable instead of shrinking to zero width.
+
 ### Changed
 
 - **Settings → Packs is one ledger.** The old cards are now the same app card Home draws, in one list
