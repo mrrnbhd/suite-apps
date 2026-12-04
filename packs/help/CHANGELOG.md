@@ -6,6 +6,12 @@ underneath enough to matter.
 Versions here are Suite Help's own. It ships through Flatpak, so the deployment version follows
 this file and there is no AppImage release tag.
 
+## [0.1.11] - 2026-12-04
+
+### Changed
+
+- **The pack carries the current shared runtime and chrome.** No new Help feature; the patch keeps the signed archive in step with the shared packages so the catalogue can publish it beside the other packs.
+
 ## [0.1.10] - 2026-12-03
 
 ### Fixed
