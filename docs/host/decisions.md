@@ -517,8 +517,10 @@ sits.
   received against the index archive size, the display total), verify (the digest), extract (the
   archive's files), consent and done. `PackInstallProgress` in `@suite/contracts` is the one shape
   both hosts use. A missing total stays an indeterminate stage, never an invented percentage, and a
-  failure names its stage and leaves the same card retryable. Desk forwards the stage only to the
-  requesting renderer on `suite:shell:install-progress`; Go calls its catalogue directly.
+  failure names its stage and leaves the same card retryable. Desk forwards the stage to the
+  requesting renderer and, while Settings keeps the overlay open, to that surface too, on
+  `suite:shell:install-progress`; Go calls its catalogue directly. The library card, the first-run
+  row and Home's app tile draw the same `PackInstallProgress` component.
 
 ## Routing and launch
 

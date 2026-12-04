@@ -236,10 +236,7 @@ export async function installCataloguePack(
     report({
       stage: "failed",
       failedStage: "download",
-      detail:
-        error instanceof Error && error.message.length > 0
-          ? error.message
-          : "The archive could not be read.",
+      detail: stageFailure(error, "download", "The archive could not be read from the catalogue."),
     });
     if (error instanceof InstalledPackError) throw error;
     throw new InstalledPackError(
@@ -273,7 +270,7 @@ export async function installCataloguePack(
     report({
       stage: "failed",
       failedStage: installFailureStage(error),
-      detail: error instanceof Error ? error.message : "The pack could not be written.",
+      detail: stageFailure(error, "extract", "The pack could not be written to this device."),
     });
     throw error;
   }
@@ -294,6 +291,19 @@ function installFailureStage(error: unknown): PackInstallFailedStage {
     default:
       return "verify";
   }
+}
+
+/**
+ * The sentence a card can show for one failed stage.
+ *
+ * An installer refusal already carries host copy. Any other error may be a raw
+ * filesystem or network failure with a path, a syscall or an errno in it, so main logs
+ * that object and the card gets a short sentence with no machine detail.
+ */
+function stageFailure(error: unknown, stage: PackInstallFailedStage, fallback: string): string {
+  if (error instanceof InstalledPackError) return error.message;
+  console.warn(`[desk] catalogue install ${stage} failed`, error);
+  return fallback;
 }
 
 async function scanDirectory(

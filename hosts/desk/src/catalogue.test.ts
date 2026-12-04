@@ -13,7 +13,7 @@ import {
   signPackManifest,
 } from "@suite/pack";
 import { buildPackArchive } from "@suite/pack-host";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   catalogueEntry,
   catalogueRootFor,
@@ -366,6 +366,7 @@ describe("catalogue installation and lifecycle", () => {
   });
 
   it("names a download failure and does not reach verify", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const catalogueRoot = await temporaryRoot();
     const packsRoot = await temporaryRoot();
     const pack = await fixture();
@@ -391,9 +392,54 @@ describe("catalogue installation and lifecycle", () => {
     expect(stages).toContainEqual({
       stage: "failed",
       failedStage: "download",
-      detail: "the archive host is offline",
+      detail: "The archive could not be read from the catalogue.",
     });
     expect(stages.some((progress) => progress.stage === "verify")).toBe(false);
+    warn.mockRestore();
+  });
+
+  it.each([
+    ["EACCES", "EACCES: permission denied, open '/home/aurora/private/demo.suitepack'"],
+    ["ENOENT", "ENOENT: no such file or directory, open '/var/tmp/secret/demo.suitepack'"],
+  ])("keeps a hostile %s message out of the download failure", async (_kind, hostile) => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const catalogueRoot = await temporaryRoot();
+      const packsRoot = await temporaryRoot();
+      const pack = await fixture();
+      let reads = 0;
+      const index = indexFor(pack.archive, {
+        readArchive: async () => {
+          reads += 1;
+          if (reads > 1) throw new Error(hostile);
+          return pack.archive;
+        },
+      });
+      const entries = await loadCatalogue(catalogueRoot, trust(pack.publicKey), index);
+      const entry = entries[0];
+      if (entry === undefined) throw new Error("missing index entry");
+
+      const reports: { stage: string; detail?: string }[] = [];
+      await expect(
+        installCataloguePack(entry, packsRoot, trust(pack.publicKey), {}, (progress) => {
+          reports.push(progress);
+        }),
+      ).rejects.toMatchObject({ reason: "io" });
+
+      const failed = reports.at(-1);
+      expect(failed).toMatchObject({
+        stage: "failed",
+        failedStage: "download",
+        detail: "The archive could not be read from the catalogue.",
+      });
+      expect(failed?.detail).not.toContain("EACCES");
+      expect(failed?.detail).not.toContain("ENOENT");
+      expect(failed?.detail).not.toContain("/home/");
+      expect(failed?.detail).not.toContain("/var/");
+      expect(warn).toHaveBeenCalled();
+    } finally {
+      warn.mockRestore();
+    }
   });
 
   it("names a digest failure at verify", async () => {

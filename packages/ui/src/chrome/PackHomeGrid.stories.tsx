@@ -158,6 +158,51 @@ export const AvailablePhone: Story = {
 export const AvailableTablet: Story = story("available", "tablet");
 export const AvailableDesktop: Story = story("available", "desktop");
 
+function progressStory(
+  viewport: Viewport,
+  progress:
+    | { readonly stage: "download"; readonly receivedBytes: number; readonly totalBytes: number }
+    | { readonly stage: "failed"; readonly failedStage: "extract"; readonly detail: string },
+): Story {
+  return {
+    args: {
+      ...homeGridAppearance,
+      ...scenarios.available,
+      host: viewport === "phone" ? "go" : "desk",
+      installProgress: (id) => (id === "budget" ? progress : null),
+    },
+    globals: { viewport: { value: viewport } },
+  };
+}
+
+/** An install moving on the app's own tile, at the phone and tablet widths. */
+export const InstallingPhone: Story = progressStory("phone", {
+  stage: "download",
+  receivedBytes: 2048,
+  totalBytes: 4096,
+});
+export const InstallingTablet: Story = progressStory("tablet", {
+  stage: "download",
+  receivedBytes: 2048,
+  totalBytes: 4096,
+});
+
+/** A failed stage names itself and the same tile still opens its retryable install. */
+export const InstallFailedPhone: Story = {
+  ...progressStory("phone", {
+    stage: "failed",
+    failedStage: "extract",
+    detail: "The pack could not be written to this device.",
+  }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole("alert")).toHaveTextContent("Extraction failed.");
+    await userEvent.click(canvas.getByRole("button", { name: /^Budget/u }));
+    const dialog = await screen.findByRole("dialog", { name: "Budget details" });
+    await expect(within(dialog).getByRole("button", { name: "Install v1.0.0" })).toBeEnabled();
+  },
+};
+
 /** A refused and an unavailable app both stay visible with their one reason. */
 export const UnavailablePhone: Story = story("unavailable", "phone");
 export const UnavailableTablet: Story = story("unavailable", "tablet");

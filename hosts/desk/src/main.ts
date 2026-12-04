@@ -2917,9 +2917,11 @@ function installProgressFor(
   version: string,
 ): InstallProgressSink {
   return (progress) => {
-    if (sender.isDestroyed()) return;
     const update: PackInstallProgressUpdate = { packId, version, progress };
-    sender.send(CHROME_INSTALL_PROGRESS, update);
+    if (!sender.isDestroyed()) sender.send(CHROME_INSTALL_PROGRESS, update);
+    // Settings keeps the overlay open while it installs; it draws the same library,
+    // so the visible surface receives the same stage.
+    window?.installProgress(update, sender);
   };
 }
 

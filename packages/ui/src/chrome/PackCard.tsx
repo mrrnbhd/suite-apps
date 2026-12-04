@@ -19,6 +19,13 @@ export interface PackCardProps {
   readonly mark?: ReactNode;
   readonly status?: PackStatus;
   readonly version?: string;
+  /**
+   * The install stage, when this pack is installing.
+   *
+   * A node rather than a stage value: the host passes the shared progress component and
+   * this card only gives it the space above the state line.
+   */
+  readonly progress?: ReactNode;
   /** The card is the one whose details the rail is showing. */
   readonly selected?: boolean;
   /**
@@ -51,6 +58,7 @@ export function PackCard({
   mark,
   status = "available",
   version,
+  progress,
   selected = false,
   menu,
   onSelect,
@@ -122,6 +130,7 @@ export function PackCard({
               {description}
             </span>
           )}
+          {progress === undefined ? null : <span className="mt-2 block">{progress}</span>}
           <span
             className={cx(
               "mt-auto block pt-2 text-[length:var(--text-caption,11px)]",

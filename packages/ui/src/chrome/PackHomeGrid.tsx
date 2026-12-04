@@ -6,9 +6,13 @@ import { menuKeyDown } from "../menu/menuKeys.js";
 import { Modal } from "../Modal.js";
 import { EDGE, FOCUS_RING, INK, MOTION, SURFACE } from "../tokens.js";
 import { PackCard, type PackStatus } from "./PackCard.js";
-import { formatBytes } from "./PackLibrary.js";
+import { formatBytes, PackInstallProgress } from "./PackInstallProgress.js";
 import { hasPackMark, PackMark } from "./PackMark.js";
-import type { CataloguePackRow, PackRow } from "./types.js";
+import type {
+  CataloguePackRow,
+  PackInstallProgress as PackInstallProgressValue,
+  PackRow,
+} from "./types.js";
 
 /**
  * Home's one app grid.
@@ -267,6 +271,8 @@ export interface PackHomeGridProps {
   /** Choose a `.suitepack` the device already holds. Omitted, no file action is drawn. */
   readonly onAddPack?: () => Promise<unknown> | unknown;
   readonly onError?: (error: unknown) => void;
+  /** The stage a pack install is at, by id; absent when that pack is not installing. */
+  readonly installProgress?: (packId: string) => PackInstallProgressValue | null;
   /** Increments when the person asks for the app search; only a Screen passes it. */
   readonly focusSignal?: number;
   readonly "data-testid"?: string;
@@ -284,6 +290,7 @@ export function PackHomeGrid({
   refusalLabel,
   onAddPack,
   onError,
+  installProgress,
   focusSignal,
   "data-testid": testId = "pack-home-grid",
 }: PackHomeGridProps): ReactNode {
@@ -397,6 +404,7 @@ export function PackHomeGrid({
         <div className="grid grid-cols-[repeat(auto-fill,minmax(min(220px,100%),1fr))] gap-3">
           {visible.map((app) => {
             const mark = appMark(app, "lg");
+            const progress = installProgress?.(app.id) ?? null;
             return (
               <PackCard
                 key={app.id}
@@ -405,6 +413,9 @@ export function PackHomeGrid({
                 {...(mark === undefined ? {} : { mark })}
                 status={app.status}
                 version={`v${app.version}`}
+                {...(progress === null
+                  ? {}
+                  : { progress: <PackInstallProgress progress={progress} /> })}
                 menu={<TileMenu name={app.name} rows={rows(app)} />}
                 onSelect={primary(app)}
               />

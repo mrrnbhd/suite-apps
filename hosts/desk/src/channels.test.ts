@@ -47,7 +47,7 @@ describe("the chrome bridge", () => {
     expect(chrome).toContain(`"${CHROME_STATE}"`);
   });
 
-  it("listens for install progress on the chrome only", () => {
+  it("listens for install progress on both host renderers and never on a pack", () => {
     expect(chrome).toContain("onInstallProgress: (listener) =>");
     expect(chrome).toContain(`"${CHROME_INSTALL_PROGRESS}"`);
     expect(pack).not.toContain(CHROME_INSTALL_PROGRESS);
@@ -102,6 +102,12 @@ describe("the overlay bridge", () => {
 
   it("exposes the one global the overlay page looks for", () => {
     expect(overlay).toContain('exposeInMainWorld("suiteOverlay"');
+  });
+
+  it("lets the overlay hear the install progress its Settings surface shows", () => {
+    expect(overlay).toContain("onInstallProgress: (listener) =>");
+    expect(overlay).toContain(`"${CHROME_INSTALL_PROGRESS}"`);
+    expect(pack).not.toContain(CHROME_INSTALL_PROGRESS);
   });
 
   it("carries no host action or pack channel the overlay does not need", () => {

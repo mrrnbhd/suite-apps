@@ -1179,9 +1179,10 @@ export function App() {
       ...(library.refusalLabel === undefined ? {} : { refusalLabel: library.refusalLabel }),
       ...(library.onAddPack === undefined ? {} : { onAddPack: library.onAddPack }),
       ...(library.onError === undefined ? {} : { onError: library.onError }),
+      installProgress: installProgressFor,
       focusSignal: libraryFocus,
     }),
-    [library, libraryFocus],
+    [installProgressFor, library, libraryFocus],
   );
 
   const screenActions = useMemo<ScreensActions>(() => {

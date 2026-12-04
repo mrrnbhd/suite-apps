@@ -15,6 +15,13 @@ export interface PackCardProps {
     readonly mark?: ReactNode;
     readonly status?: PackStatus;
     readonly version?: string;
+    /**
+     * The install stage, when this pack is installing.
+     *
+     * A node rather than a stage value: the host passes the shared progress component and
+     * this card only gives it the space above the state line.
+     */
+    readonly progress?: ReactNode;
     /** The card is the one whose details the rail is showing. */
     readonly selected?: boolean;
     /**
@@ -32,5 +39,5 @@ export interface PackCardProps {
  * belongs to the caller, so the same card is a catalogue chooser and a launcher without a
  * second tile. The technical record stays in the details the caller opens from `menu`.
  */
-export declare function PackCard({ name, description, icon, mark, status, version, selected, menu, onSelect, }: PackCardProps): import("react").JSX.Element;
+export declare function PackCard({ name, description, icon, mark, status, version, progress, selected, menu, onSelect, }: PackCardProps): import("react").JSX.Element;
 //# sourceMappingURL=PackCard.d.ts.map

@@ -665,6 +665,7 @@
 
   .install-progress-track {
     position: relative;
+    display: block;
     height: 4px;
     overflow: hidden;
     border-radius: var(--radius-sm, 4px);
@@ -686,6 +687,7 @@
   }
 
   .install-progress-text {
+    display: block;
     margin: 0;
     min-height: var(--leading-caption, 15px);
     color: var(--ink-muted);

@@ -72,9 +72,11 @@ export function PackInstallProgress({ progress }: PackInstallProgressProps) {
   const failed = progress.stage === "failed";
   const percent = fraction === null ? 0 : Math.round(fraction * 100);
 
+  // Spans with block/flex classes, so the component is valid inside a card button
+  // (Home's tile) as well as in the library's column and the first-run row.
   return (
-    <div className="install-progress" data-stage={progress.stage}>
-      <div
+    <span className="install-progress" data-stage={progress.stage}>
+      <span
         className="install-progress-track"
         role="progressbar"
         aria-label="Install progress"
@@ -88,15 +90,15 @@ export function PackInstallProgress({ progress }: PackInstallProgressProps) {
         ) : (
           <span className="install-progress-fill" style={{ width: `${percent}%` }} />
         )}
-      </div>
-      <p
+      </span>
+      <span
         className="install-progress-text"
         role={failed ? "alert" : "status"}
         aria-live={failed ? "assertive" : "polite"}
         aria-atomic="true"
       >
         {text}
-      </p>
-    </div>
+      </span>
+    </span>
   );
 }

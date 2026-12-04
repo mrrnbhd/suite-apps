@@ -755,9 +755,10 @@ export function ChromeApp({ api }: ChromeAppProps) {
       ...(library.refusalLabel === undefined ? {} : { refusalLabel: library.refusalLabel }),
       ...(library.onAddPack === undefined ? {} : { onAddPack: library.onAddPack }),
       ...(library.onError === undefined ? {} : { onError: library.onError }),
+      installProgress: installProgressFor,
       focusSignal: searchFocus,
     }),
-    [library, searchFocus],
+    [installProgressFor, library, searchFocus],
   );
 
   const hostBarActions = useMemo<HostMenuBarActions>(

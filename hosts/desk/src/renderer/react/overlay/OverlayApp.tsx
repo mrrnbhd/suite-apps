@@ -1,4 +1,4 @@
-import type { CommandOutcome } from "@suite/contracts";
+import type { CommandOutcome, PackInstallProgress } from "@suite/contracts";
 import {
   type BackupSummaryView,
   type ChromeTheme,
@@ -250,6 +250,10 @@ function SettingsSurface({
   const [section, setSection] = useState<PackSettingsSection>(payload.section);
   const [theme, setTheme] = useState<ChromeTheme>(payload.theme);
   const [query, setQuery] = useState("");
+  /** The stage each catalogue install the chrome started has reached, by pack id. */
+  const [installProgress, setInstallProgress] = useState<ReadonlyMap<string, PackInstallProgress>>(
+    () => new Map(),
+  );
   const [backupBusy, setBackupBusy] = useState(false);
   const [backupNotice, setBackupNotice] = useState<string | null>(null);
   const [resetBusy, setResetBusy] = useState(false);
@@ -262,6 +266,29 @@ function SettingsSurface({
 
   useEffect(() => setSection(payload.section), [payload.section]);
   useEffect(() => setTheme(payload.theme), [payload.theme]);
+
+  // Settings stays open through an install, so the visible library shows the same stage
+  // the chrome page received. A finished or cancelled row is removed; a failed one stays.
+  useEffect(() => {
+    return api.onInstallProgress((update) => {
+      setInstallProgress((current) => {
+        if (update.progress === null || update.progress.stage === "done") {
+          if (!current.has(update.packId)) return current;
+          const next = new Map(current);
+          next.delete(update.packId);
+          return next;
+        }
+        const next = new Map(current);
+        next.set(update.packId, update.progress);
+        return next;
+      });
+    });
+  }, [api]);
+
+  const installProgressFor = useCallback(
+    (packId: string): PackInstallProgress | null => installProgress.get(packId) ?? null,
+    [installProgress],
+  );
 
   const close = useCallback(
     (reason: OverlayClosedMessage["reason"]) => {
@@ -305,6 +332,7 @@ function SettingsSurface({
     onAddPack: () => api.action({ type: "settings-add-pack" }),
     onRotateKey: () => api.action({ type: "settings-rotate-publisher" }),
     onAddRevocation: () => api.action({ type: "settings-import-revocation" }),
+    installProgress: installProgressFor,
   };
 
   const failure = (error: unknown, fallback: string): string =>
