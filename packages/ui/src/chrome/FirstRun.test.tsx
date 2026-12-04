@@ -256,6 +256,20 @@ describe("FirstRun", () => {
     expect(screen.queryByText(/Key fingerprint/u)).not.toBeInTheDocument();
   });
 
+  it("draws the app's official mark in the chooser and the review", () => {
+    renderFirstRun();
+
+    // The chooser card uses Canvas's artwork in the themed tile, not a letter.
+    expect(
+      screen.getByRole("button", { name: /^Canvas/u }).querySelector("svg"),
+    ).not.toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+
+    const tile = screen.getByText("Canvas").closest("li");
+    expect(tile?.querySelector("svg")).not.toBeNull();
+  });
+
   it("uses the install tiles and the real action as the theme preview", () => {
     renderFirstRun();
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
