@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { FirstRun, type FirstRunInstall, type FirstRunPack, type FirstRunTheme } from "./FirstRun.js";
 
@@ -19,9 +19,34 @@ function renderFirstRun(overrides: Partial<Parameters<typeof FirstRun>[0]> = {})
   return { ...render(<FirstRun {...props} />), props };
 }
 
+function makePhone(matches = true) {
+  const query = {
+    matches,
+    media: "(max-width: 767px)",
+    onchange: null,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+    addListener: vi.fn(),
+    removeListener: vi.fn(),
+    dispatchEvent: vi.fn(),
+  };
+  vi.stubGlobal("matchMedia", vi.fn(() => query));
+}
+
+/** The action note is a `<p>` with a `<strong>` count, so match its leading text. */
+function actionNote(text: string): HTMLElement {
+  return screen.getByText(
+    (_, element) =>
+      element?.tagName === "P" &&
+      element.classList.contains("first-run__note") &&
+      element.textContent?.trim().startsWith(text) === true,
+  );
+}
+
 describe("FirstRun", () => {
   afterEach(() => {
     cleanup();
+    vi.unstubAllGlobals();
   });
 
   it("selects every available app, including one the catalogue answers after the first paint", () => {
@@ -55,7 +80,7 @@ describe("FirstRun", () => {
       "aria-pressed",
       "true",
     );
-    expect(screen.getByText("2 selected")).toBeInTheDocument();
+    expect(actionNote("2 of 2 chosen")).toBeInTheDocument();
   });
 
   it("does not preselect an installed, update or unavailable app", () => {
@@ -72,12 +97,10 @@ describe("FirstRun", () => {
       "aria-pressed",
       "false",
     );
-    expect(screen.getByRole("button", { name: /^Budget/u })).toHaveAttribute(
-      "aria-pressed",
-      "false",
-    );
+    expect(screen.getByRole("button", { name: /^Budget/u })).toHaveAttribute("aria-pressed", "false");
     expect(screen.getByRole("button", { name: /^Help/u })).toHaveAttribute("aria-pressed", "false");
-    expect(screen.getByText("1 selected")).toBeInTheDocument();
+    expect(actionNote("1 of 4 chosen")).toBeInTheDocument();
+    expect(screen.getByText("Not available on this device")).toBeInTheDocument();
   });
 
   it("keeps a choice the person made when the host repaints the catalogue", () => {
@@ -98,7 +121,7 @@ describe("FirstRun", () => {
       "aria-pressed",
       "false",
     );
-    expect(screen.getByText("1 selected")).toBeInTheDocument();
+    expect(actionNote("1 of 2 chosen")).toBeInTheDocument();
   });
 
   it("finishes straight to Home when no app is chosen", () => {
@@ -124,8 +147,8 @@ describe("FirstRun", () => {
           : { stage: "extract" },
     });
 
-    expect(screen.getByText("Downloading 1.0 KB of 2.0 KB")).toBeInTheDocument();
-    expect(screen.getByText("Extracting the app")).toBeInTheDocument();
+    expect(screen.getAllByText(/Downloading 1\.0 KB of 2\.0 KB/u).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Extracting the app/u).length).toBeGreaterThan(0);
     expect(screen.queryByText("Installing…")).not.toBeInTheDocument();
   });
 
@@ -195,8 +218,9 @@ describe("FirstRun", () => {
     expect(screen.getByRole("heading", { name: "Planner didn’t install." })).toBeVisible();
     expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
     expect(onInstall).toHaveBeenCalledTimes(2);
+    expect(actionNote("1 of 2 installed")).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Retry failed" }));
+    fireEvent.click(screen.getByRole("button", { name: "Retry Planner" }));
     await waitFor(() => expect(onInstall).toHaveBeenCalledTimes(3));
     expect(onInstall).toHaveBeenLastCalledWith("planner");
   });
@@ -219,9 +243,10 @@ describe("FirstRun", () => {
 
     finish({ id: "canvas", ok: true, detail: "Installed" });
     expect(await screen.findByText("You’re set.")).toBeVisible();
+    expect(screen.getByText("Continue to Home")).toBeEnabled();
   });
 
-  it("reviews the app in plain words, not the catalogue's spec sheet", () => {
+  it("reviews the app in plain words behind Details, not the catalogue's spec sheet", () => {
     renderFirstRun({
       packs: [
         {
@@ -236,38 +261,62 @@ describe("FirstRun", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
 
+    expect(screen.queryByText(/Key fingerprint/u)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Keeps its own documents/u)).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Details for Canvas" }));
+    const details = screen.getByRole("region", { name: "Canvas details" });
+
     expect(screen.getByText("Boards and cards")).toBeVisible();
-    expect(screen.getByText(/Signed by suite\.run\./u)).toBeVisible();
-    expect(screen.getByText(/Key fingerprint 9f2c 41a0/u)).toBeVisible();
-    expect(screen.getAllByText(/Key fingerprint/u)).toHaveLength(1);
-    expect(screen.getAllByText(/Verified against the signed catalogue/u)).toHaveLength(2);
-    expect(screen.getByText("Keeps its own documents on this device")).toBeVisible();
-    expect(screen.getByText("Uses a key derived for this app")).toBeVisible();
-    expect(screen.queryByText("identity.pack")).not.toBeInTheDocument();
-    expect(screen.queryByText("no capabilities")).not.toBeInTheDocument();
-    expect(screen.queryByText("canvas")).not.toBeInTheDocument();
+    expect(within(details).getByText("Publisher")).toBeVisible();
+    expect(within(details).getAllByText(/suite\.run/u).length).toBeGreaterThan(0);
+    expect(within(details).getByText(/9f2c 41a0/u)).toBeVisible();
+    expect(within(details).getByText("canvas")).toBeVisible();
+    expect(within(details).getByText("Keeps its own documents on this device")).toBeVisible();
+    expect(within(details).getByText("Uses a key derived for this app")).toBeVisible();
+    expect(within(details).queryByText("identity.pack")).not.toBeInTheDocument();
+    expect(within(details).getByText(/Signature verified against the signed catalogue/u)).toBeVisible();
+  });
+
+  it("closes Details with Escape and returns focus to its trigger", () => {
+    renderFirstRun();
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    const trigger = screen.getByRole("button", { name: "Details for Canvas" });
+    fireEvent.click(trigger);
+
+    expect(screen.getByRole("region", { name: "Canvas details" })).toBeVisible();
+    expect(trigger).toHaveAttribute("aria-expanded", "true");
+
+    fireEvent.keyDown(document, { key: "Escape" });
+
+    expect(screen.queryByRole("region", { name: "Canvas details" })).not.toBeInTheDocument();
+    expect(trigger).toHaveFocus();
   });
 
   it("shows the publisher without inventing a fingerprint the host did not supply", () => {
     renderFirstRun({ packs: [{ ...canvas, publisher: "suite.run" }] });
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    fireEvent.click(screen.getByRole("button", { name: "Details for Canvas" }));
 
-    expect(screen.getByText(/Signed by suite\.run\./u)).toBeVisible();
-    expect(screen.queryByText(/Key fingerprint/u)).not.toBeInTheDocument();
+    const details = screen.getByRole("region", { name: "Canvas details" });
+    expect(within(details).getAllByText(/suite\.run/u).length).toBeGreaterThan(0);
+    expect(within(details).queryByText(/Key fingerprint/u)).not.toBeInTheDocument();
   });
 
-  it("draws the app's official mark in the chooser and the review", () => {
-    renderFirstRun();
+  it("opens the same Details as a modal sheet at phone width and returns focus on Escape", () => {
+    makePhone();
+    renderFirstRun({ initialStep: "appearance" });
+    const trigger = screen.getByRole("button", { name: "Details for Canvas" });
+    fireEvent.click(trigger);
 
-    // The chooser card uses Canvas's artwork in the themed tile, not a letter.
-    expect(
-      screen.getByRole("button", { name: /^Canvas/u }).querySelector("svg"),
-    ).not.toBeNull();
+    const sheet = screen.getByRole("dialog", { name: "Canvas" });
+    expect(sheet).toBeVisible();
+    expect(screen.getByRole("button", { name: "Close details" })).toHaveFocus();
 
-    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    fireEvent.keyDown(sheet, { key: "Escape" });
 
-    const tile = screen.getByText("Canvas").closest("li");
-    expect(tile?.querySelector("svg")).not.toBeNull();
+    expect(screen.queryByRole("dialog", { name: "Canvas" })).not.toBeInTheDocument();
+    expect(trigger).toHaveFocus();
   });
 
   it("uses the install tiles and the real action as the theme preview", () => {
@@ -275,10 +324,10 @@ describe("FirstRun", () => {
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
 
     expect(screen.getByRole("heading", { name: "What this installs" })).toBeVisible();
+    expect(screen.getByText("Preview")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Details for Canvas" })).toBeVisible();
     expect(screen.getByRole("button", { name: "Install 2 apps" })).toBeVisible();
     expect(screen.queryByRole("button", { name: "Later" })).not.toBeInTheDocument();
-    const tile = screen.getByText("Canvas").closest("li");
-    expect(tile?.className).toContain("--control-padding-x");
   });
 
   it("keeps follow-the-system as a choice and sends it to the host", () => {

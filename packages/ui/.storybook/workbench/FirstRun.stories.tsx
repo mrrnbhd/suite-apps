@@ -15,6 +15,7 @@ import {
   FirstRun,
   type FirstRunInstall,
   type FirstRunPack,
+  type FirstRunProps,
   type FirstRunRow,
   type FirstRunTheme,
 } from "../../src/chrome/FirstRun.js";
@@ -27,6 +28,9 @@ import { SyncPill } from "../../src/menu/SyncPill.js";
  * The component is the shipped one; this file supplies the catalogue, a mock installer and the
  * post-wizard empty Home. The theme scope is story-only: the host paints the real tokens on
  * `:root`, while the story needs its controls to repaint the frame immediately.
+ *
+ * The frame owns the viewport (`ownFrame`) because the first run replaces the host chrome, and
+ * it loads the package's host-chrome sheet (`hostChrome`) rather than a copy of its styles.
  */
 const PACKS: readonly FirstRunPack[] = [
   {
@@ -67,9 +71,14 @@ const PACKS: readonly FirstRunPack[] = [
   },
 ];
 
+/** The catalogue with one app this device cannot install. */
+const PARTIAL_PACKS: readonly FirstRunPack[] = PACKS.map((pack) =>
+  pack.id === "help" ? { ...pack, status: "unavailable" } : pack,
+);
+
 const MIXED_ROWS: readonly FirstRunRow[] = [
   { id: "canvas", state: "installed", detail: "Installed" },
-  { id: "planner", state: "installing", detail: "Installing… 62%" },
+  { id: "planner", state: "installing", detail: "Installing…" },
   { id: "budget", state: "queued", detail: "Waiting" },
   { id: "help", state: "queued", detail: "Waiting" },
 ];
@@ -80,6 +89,27 @@ const FAILED_ROWS: readonly FirstRunRow[] = [
   { id: "budget", state: "installed", detail: "Installed" },
   { id: "help", state: "installed", detail: "Installed" },
 ];
+
+const DONE_ROWS: readonly FirstRunRow[] = [
+  { id: "canvas", state: "installed", detail: "Installed" },
+  { id: "planner", state: "installed", detail: "Installed" },
+  { id: "budget", state: "installed", detail: "Installed" },
+  { id: "help", state: "installed", detail: "Installed" },
+];
+
+const DOWNLOADING: FirstRunProps["installProgress"] = (id) =>
+  id === "planner"
+    ? { stage: "download", receivedBytes: 3 * 1024 * 1024, totalBytes: 4.8 * 1024 * 1024 }
+    : null;
+
+const FAILED: FirstRunProps["installProgress"] = (id) =>
+  id === "planner"
+    ? {
+        stage: "failed",
+        failedStage: "verify",
+        detail: "The signature didn’t match the signed catalogue.",
+      }
+    : null;
 
 function ThemeScope({
   theme,
@@ -95,7 +125,7 @@ function ThemeScope({
     colorScheme: mode,
   } as CSSProperties;
   return (
-    <div style={style} className="bg-[var(--canvas)] p-4 text-[var(--ink)]">
+    <div style={style} className="h-full bg-[var(--canvas)] text-[var(--ink)]">
       {children}
     </div>
   );
@@ -104,10 +134,14 @@ function ThemeScope({
 function StoryFirstRun({
   initialStep,
   initialRows,
+  packs = PACKS,
+  progress,
   failPlanner = false,
 }: {
   readonly initialStep?: "apps" | "appearance" | "install";
   readonly initialRows?: readonly FirstRunRow[];
+  readonly packs?: readonly FirstRunPack[];
+  readonly progress?: FirstRunProps["installProgress"];
   readonly failPlanner?: boolean;
 }) {
   const [theme, setTheme] = useState<FirstRunTheme>({
@@ -120,7 +154,7 @@ function StoryFirstRun({
   async function install(id: string): Promise<FirstRunInstall> {
     await new Promise((resolve) => setTimeout(resolve, 350));
     return id === "planner" && failPlanner
-      ? { id, ok: false, detail: "Signature refused" }
+      ? { id, ok: false, detail: "The signature didn’t match the signed catalogue." }
       : { id, ok: true, detail: "Installed" };
   }
 
@@ -134,13 +168,14 @@ function StoryFirstRun({
         />
       ) : (
         <FirstRun
-          packs={PACKS}
+          packs={packs}
           theme={theme}
           onThemeChange={setTheme}
           onInstall={install}
           onComplete={() => setDone(true)}
           {...(initialStep === undefined ? {} : { initialStep })}
           {...(initialRows === undefined ? {} : { initialRows })}
+          {...(progress === undefined ? {} : { installProgress: progress })}
         />
       )}
     </ThemeScope>
@@ -212,37 +247,101 @@ const meta = {
   title: "Workbench/First run",
   component: StoryFirstRun,
   tags: ["pack:suite", "layer:workbench", "status:experimental"],
-  parameters: { layout: "fullscreen" },
+  parameters: { layout: "fullscreen", ownFrame: true, hostChrome: true },
+  globals: { viewport: { value: "desktop" } },
 } satisfies Meta<typeof StoryFirstRun>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const ChooseApps: Story = {};
+export const Apps: Story = {};
+
+export const PartialCatalogue: Story = {
+  args: { packs: PARTIAL_PACKS },
+};
 
 export const SelectionInteraction: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(canvas.getByRole("button", { name: /^Planner/ }));
-    await expect(canvas.getByRole("button", { name: /^Planner/ })).toHaveAttribute(
+    await userEvent.click(canvas.getByRole("button", { name: /^Planner/u }));
+    await expect(canvas.getByRole("button", { name: /^Planner/u })).toHaveAttribute(
       "aria-pressed",
       "false",
     );
+    await expect(
+      canvas.getByText(
+        (_, element) =>
+          element?.tagName === "P" && element.textContent === "3 of 4 chosen",
+      ),
+    ).toBeVisible();
     await userEvent.click(canvas.getByRole("button", { name: "Continue" }));
     await expect(canvas.getByRole("heading", { name: "Make it yours." })).toBeVisible();
   },
 };
 
-export const AppearanceStep: Story = {
+export const Look: Story = {
   args: { initialStep: "appearance" },
 };
 
+export const DetailsOpen: Story = {
+  args: { initialStep: "appearance" },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole("button", { name: "Details for Canvas" }));
+    await expect(canvas.getByRole("region", { name: "Canvas details" })).toBeVisible();
+    await userEvent.keyboard("{Escape}");
+    await expect(canvas.queryByRole("region", { name: "Canvas details" })).not.toBeInTheDocument();
+    await expect(canvas.getByRole("button", { name: "Details for Canvas" })).toHaveFocus();
+  },
+};
+
 export const Installing: Story = {
-  args: { initialStep: "install", initialRows: MIXED_ROWS },
+  args: { initialStep: "install", initialRows: MIXED_ROWS, progress: DOWNLOADING },
 };
 
 export const InstallFailed: Story = {
-  args: { initialStep: "install", initialRows: FAILED_ROWS },
+  args: { initialStep: "install", initialRows: FAILED_ROWS, progress: FAILED },
+};
+
+export const Done: Story = {
+  args: { initialStep: "install", initialRows: DONE_ROWS },
+};
+
+export const PhoneApps: Story = {
+  globals: { viewport: { value: "phone" }, density: "comfortable" },
+};
+
+export const PhoneLook: Story = {
+  globals: { viewport: { value: "phone" }, density: "comfortable" },
+  args: { initialStep: "appearance" },
+};
+
+export const PhoneDetails: Story = {
+  globals: { viewport: { value: "phone" }, density: "comfortable" },
+  args: { initialStep: "appearance" },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole("button", { name: "Details for Canvas" }));
+    await expect(canvas.getByRole("dialog", { name: "Canvas" })).toBeVisible();
+    await userEvent.keyboard("{Escape}");
+    await expect(canvas.queryByRole("dialog", { name: "Canvas" })).not.toBeInTheDocument();
+    await expect(canvas.getByRole("button", { name: "Details for Canvas" })).toHaveFocus();
+  },
+};
+
+export const PhoneInstalling: Story = {
+  globals: { viewport: { value: "phone" }, density: "comfortable" },
+  args: { initialStep: "install", initialRows: MIXED_ROWS, progress: DOWNLOADING },
+};
+
+export const PhoneInstallFailed: Story = {
+  globals: { viewport: { value: "phone" }, density: "comfortable" },
+  args: { initialStep: "install", initialRows: FAILED_ROWS, progress: FAILED },
+};
+
+export const PhoneDone: Story = {
+  globals: { viewport: { value: "phone" }, density: "comfortable" },
+  args: { initialStep: "install", initialRows: DONE_ROWS },
 };
 
 export const Ready: Story = {

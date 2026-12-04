@@ -81,23 +81,26 @@ const meta = {
   title: "Chrome/FirstRun",
   component: StoryFirstRun,
   tags: ["pack:suite", "layer:host", "status:ready"],
-  parameters: { layout: "fullscreen" },
+  parameters: { layout: "fullscreen", ownFrame: true },
 } satisfies Meta<typeof StoryFirstRun>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** Phone: one column, the header wraps, and the controls follow Go's comfortable density. */
+/** Phone: one fixed action bar, the Look margin as a section, and Details as a sheet. */
 export const Phone: Story = {
   globals: { viewport: { value: "phone" }, density: "comfortable" },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole("button", { name: /^Planner/u }));
-    await expect(canvas.getByText("1 selected")).toBeVisible();
+    await expect(
+      canvas.getByText(
+        (_, element) =>
+          element?.tagName === "P" && element.textContent === "1 of 2 chosen",
+      ),
+    ).toBeVisible();
     await userEvent.click(canvas.getByRole("button", { name: "Continue" }));
     await expect(canvas.getByRole("heading", { name: "Make it yours." })).toBeVisible();
-    await expect(canvas.getAllByText(/Signed by suite\.run\./u)).toHaveLength(1);
-    await expect(canvas.getAllByText(/Key fingerprint/u)).toHaveLength(1);
     await userEvent.click(canvas.getByRole("button", { name: "Install 1 app" }));
     await expect(await canvas.findByText(/You.re set/u)).toBeVisible();
     await userEvent.click(canvas.getByRole("button", { name: "Continue to Home" }));

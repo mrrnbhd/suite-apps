@@ -13,6 +13,13 @@ export declare function installProgressText(progress: PackInstallProgress): stri
 export declare function installProgressFraction(progress: PackInstallProgress): number | null;
 export interface PackInstallProgressProps {
     readonly progress: PackInstallProgress;
+    /**
+     * The app's name, read before the stage in the live region.
+     *
+     * Four installs run at once in the first run; "Downloading 3.0 MB" alone does not say
+     * which app moved. The visible text stays the stage; the name is for the live region.
+     */
+    readonly label?: string;
 }
-export declare function PackInstallProgress({ progress }: PackInstallProgressProps): import("react").JSX.Element;
+export declare function PackInstallProgress({ progress, label }: PackInstallProgressProps): import("react").JSX.Element;
 //# sourceMappingURL=PackInstallProgress.d.ts.map

@@ -3613,10 +3613,10 @@
       ]
     },
     {
-      "id": "workbench-first-run--appearance-step",
+      "id": "workbench-first-run--apps",
       "title": "Workbench/First run",
       "root": "Workbench",
-      "name": "Appearance Step",
+      "name": "Apps",
       "importPath": ".storybook/workbench/FirstRun.stories.tsx",
       "module": "packages/ui/.storybook/workbench/FirstRun.stories.tsx",
       "tags": [
@@ -3626,10 +3626,24 @@
       ]
     },
     {
-      "id": "workbench-first-run--choose-apps",
+      "id": "workbench-first-run--details-open",
       "title": "Workbench/First run",
       "root": "Workbench",
-      "name": "Choose Apps",
+      "name": "Details Open",
+      "importPath": ".storybook/workbench/FirstRun.stories.tsx",
+      "module": "packages/ui/.storybook/workbench/FirstRun.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:workbench",
+        "status:experimental",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "workbench-first-run--done",
+      "title": "Workbench/First run",
+      "root": "Workbench",
+      "name": "Done",
       "importPath": ".storybook/workbench/FirstRun.stories.tsx",
       "module": "packages/ui/.storybook/workbench/FirstRun.stories.tsx",
       "tags": [
@@ -3656,6 +3670,111 @@
       "title": "Workbench/First run",
       "root": "Workbench",
       "name": "Installing",
+      "importPath": ".storybook/workbench/FirstRun.stories.tsx",
+      "module": "packages/ui/.storybook/workbench/FirstRun.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:workbench",
+        "status:experimental"
+      ]
+    },
+    {
+      "id": "workbench-first-run--look",
+      "title": "Workbench/First run",
+      "root": "Workbench",
+      "name": "Look",
+      "importPath": ".storybook/workbench/FirstRun.stories.tsx",
+      "module": "packages/ui/.storybook/workbench/FirstRun.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:workbench",
+        "status:experimental"
+      ]
+    },
+    {
+      "id": "workbench-first-run--partial-catalogue",
+      "title": "Workbench/First run",
+      "root": "Workbench",
+      "name": "Partial Catalogue",
+      "importPath": ".storybook/workbench/FirstRun.stories.tsx",
+      "module": "packages/ui/.storybook/workbench/FirstRun.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:workbench",
+        "status:experimental"
+      ]
+    },
+    {
+      "id": "workbench-first-run--phone-apps",
+      "title": "Workbench/First run",
+      "root": "Workbench",
+      "name": "Phone Apps",
+      "importPath": ".storybook/workbench/FirstRun.stories.tsx",
+      "module": "packages/ui/.storybook/workbench/FirstRun.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:workbench",
+        "status:experimental"
+      ]
+    },
+    {
+      "id": "workbench-first-run--phone-details",
+      "title": "Workbench/First run",
+      "root": "Workbench",
+      "name": "Phone Details",
+      "importPath": ".storybook/workbench/FirstRun.stories.tsx",
+      "module": "packages/ui/.storybook/workbench/FirstRun.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:workbench",
+        "status:experimental",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "workbench-first-run--phone-done",
+      "title": "Workbench/First run",
+      "root": "Workbench",
+      "name": "Phone Done",
+      "importPath": ".storybook/workbench/FirstRun.stories.tsx",
+      "module": "packages/ui/.storybook/workbench/FirstRun.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:workbench",
+        "status:experimental"
+      ]
+    },
+    {
+      "id": "workbench-first-run--phone-install-failed",
+      "title": "Workbench/First run",
+      "root": "Workbench",
+      "name": "Phone Install Failed",
+      "importPath": ".storybook/workbench/FirstRun.stories.tsx",
+      "module": "packages/ui/.storybook/workbench/FirstRun.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:workbench",
+        "status:experimental"
+      ]
+    },
+    {
+      "id": "workbench-first-run--phone-installing",
+      "title": "Workbench/First run",
+      "root": "Workbench",
+      "name": "Phone Installing",
+      "importPath": ".storybook/workbench/FirstRun.stories.tsx",
+      "module": "packages/ui/.storybook/workbench/FirstRun.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:workbench",
+        "status:experimental"
+      ]
+    },
+    {
+      "id": "workbench-first-run--phone-look",
+      "title": "Workbench/First run",
+      "root": "Workbench",
+      "name": "Phone Look",
       "importPath": ".storybook/workbench/FirstRun.stories.tsx",
       "module": "packages/ui/.storybook/workbench/FirstRun.stories.tsx",
       "tags": [

@@ -64,9 +64,16 @@ export function installProgressFraction(progress: PackInstallProgress): number |
 
 export interface PackInstallProgressProps {
   readonly progress: PackInstallProgress;
+  /**
+   * The app's name, read before the stage in the live region.
+   *
+   * Four installs run at once in the first run; "Downloading 3.0 MB" alone does not say
+   * which app moved. The visible text stays the stage; the name is for the live region.
+   */
+  readonly label?: string;
 }
 
-export function PackInstallProgress({ progress }: PackInstallProgressProps) {
+export function PackInstallProgress({ progress, label }: PackInstallProgressProps) {
   const text = installProgressText(progress);
   const fraction = installProgressFraction(progress);
   const failed = progress.stage === "failed";
@@ -97,6 +104,7 @@ export function PackInstallProgress({ progress }: PackInstallProgressProps) {
         aria-live={failed ? "assertive" : "polite"}
         aria-atomic="true"
       >
+        {label === undefined ? null : <span className="visually-hidden">{label}: </span>}
         {text}
       </span>
     </span>

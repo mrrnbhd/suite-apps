@@ -3,6 +3,18 @@
 Written for people, not commits. This app is a spike; its version is its own until it becomes the
 shipped host.
 
+## [Unreleased]
+
+### Changed
+
+- **The first-run wizard gets out of the way.** Apps, Look and Install share one frame: the chosen
+  apps and the action sit in a right margin, the publisher, pack id and access live behind each app's
+  **Details**, and four apps fit at 1440×900 without the page scrolling. A failed install keeps its
+  stage, its sentence and a **Retry** on its own row.
+- **Installing does not grant optional services.** The install consent records only the
+  capabilities the manifest requires; an optional `relay` or `commands` is no longer granted merely
+  by installing.
+
 ## [0.8.0] - 2026-12-04
 
 ### Release
