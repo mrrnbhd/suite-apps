@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { windowsBuildArgs, windowsIdentity } from "../scripts/package-windows.mjs";
-import { productNameForChannel } from "./channelIdentity.js";
+import { appIdForChannel, productNameForChannel } from "./channelIdentity.js";
 
 /**
  * The Windows installer's channel identity.
@@ -35,9 +35,11 @@ describe("windowsIdentity", () => {
   });
 
   it.each(["stable", "slop", "nightly", "preview"])(
-    "names the runtime like the installer on %s",
+    "names the runtime and taskbar id like the installer on %s",
     (channel) => {
-      expect(productNameForChannel(channel)).toBe(windowsIdentity(channel, "0.7.0").productName);
+      const identity = windowsIdentity(channel, "0.7.0");
+      expect(productNameForChannel(channel)).toBe(identity.productName);
+      expect(appIdForChannel(channel)).toBe(identity.appId);
     },
   );
 });

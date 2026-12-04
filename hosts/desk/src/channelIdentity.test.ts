@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  appIdForChannel,
   productNameForChannel,
   runtimeProductName,
   suiteChannelFromMetadata,
@@ -26,6 +27,23 @@ describe("productNameForChannel", () => {
     expect(productNameForChannel(null)).toBe("Suite Desk");
     expect(productNameForChannel("canary")).toBe("Suite Desk");
     expect(productNameForChannel(609)).toBe("Suite Desk");
+  });
+});
+
+describe("appIdForChannel", () => {
+  it.each([
+    ["stable", "run.suite.desk"],
+    ["slop", "run.suite.slop.desk"],
+    ["nightly", "run.suite.nightly.desk"],
+    ["preview", "run.suite.preview.desk"],
+  ])("matches the installer app id for %s", (channel, appId) => {
+    expect(appIdForChannel(channel)).toBe(appId);
+  });
+
+  it("falls back to stable for a missing or unknown marker", () => {
+    expect(appIdForChannel(undefined)).toBe("run.suite.desk");
+    expect(appIdForChannel("canary")).toBe("run.suite.desk");
+    expect(appIdForChannel(609)).toBe("run.suite.desk");
   });
 });
 

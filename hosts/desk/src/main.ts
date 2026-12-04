@@ -40,7 +40,11 @@ import {
   installCataloguePack,
   loadCatalogue,
 } from "./catalogue.js";
-import { runtimeProductName, suiteChannelFromMetadata } from "./channelIdentity.js";
+import {
+  appIdForChannel,
+  runtimeProductName,
+  suiteChannelFromMetadata,
+} from "./channelIdentity.js";
 import {
   CommandBroker,
   type CommandListing,
@@ -225,7 +229,8 @@ function packagedSuiteChannel(): string | undefined {
  * and the name stays "Suite Desk". The About panel uses the same name. The Desk
  * rename is a fresh start: the old `Suite`/`shell` root is not read or migrated.
  */
-const productName = runtimeProductName(process.platform, packagedSuiteChannel());
+const suiteChannel = packagedSuiteChannel();
+const productName = runtimeProductName(process.platform, suiteChannel);
 app.setName(productName);
 app.setAboutPanelOptions({ applicationName: productName });
 
@@ -379,7 +384,10 @@ if (!gotLock) {
 }
 
 async function bootstrap(): Promise<void> {
-  app.setAppUserModelId("run.suite.desk");
+  // The taskbar and notifications group by the application id. It must match
+  // the channel-scoped appId the installer registered, or a pre-release's
+  // windows would group under stable's taskbar item.
+  app.setAppUserModelId(appIdForChannel(suiteChannel));
 
   const dataRoot = dataRootFor();
   // A crash between a reset's two steps leaves the previous tree beside the

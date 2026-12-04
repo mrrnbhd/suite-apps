@@ -35,6 +35,24 @@ export function runtimeProductName(platform: NodeJS.Platform, channel: unknown):
   return productNameForChannel(channel);
 }
 
+/**
+ * The Windows application id per channel, matching the installer identity that
+ * `scripts/package-windows.mjs` passes to electron-builder. The taskbar and
+ * notifications group by this id, so it has to match the installed app.
+ */
+export function appIdForChannel(channel: unknown): string {
+  switch (channel) {
+    case "slop":
+      return "run.suite.slop.desk";
+    case "nightly":
+      return "run.suite.nightly.desk";
+    case "preview":
+      return "run.suite.preview.desk";
+    default:
+      return "run.suite.desk";
+  }
+}
+
 /** Read the channel marker out of a parsed package.json, or `undefined` when absent. */
 export function suiteChannelFromMetadata(metadata: unknown): string | undefined {
   if (metadata === null || typeof metadata !== "object" || !("suiteChannel" in metadata)) {
