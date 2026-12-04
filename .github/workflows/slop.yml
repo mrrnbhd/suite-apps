@@ -353,10 +353,19 @@ jobs:
           steps.check.outputs.published != 'true'
         run: |
           flatpak remote-add --user --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
-          flatpak install --user -y --noninteractive flathub \
-            org.freedesktop.Platform//25.08 \
-            org.freedesktop.Sdk//25.08 \
-            org.electronjs.Electron2.BaseApp//25.08
+          # Flathub's static-delta CDN can return 503 while the full objects are
+          # healthy. Fetch full objects and retry, so a transient CDN failure
+          # does not block the build.
+          for attempt in 1 2 3; do
+            if flatpak install --user -y --noninteractive --no-static-deltas flathub \
+              org.freedesktop.Platform//25.08 \
+              org.freedesktop.Sdk//25.08 \
+              org.electronjs.Electron2.BaseApp//25.08; then
+              exit 0
+            fi
+            sleep $((attempt * 15))
+          done
+          exit 1
 
       # The build being worked on, on its own id and branch. No gate runs here:
       # the merge queue already proved the change, and the page says so.
