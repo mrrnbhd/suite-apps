@@ -87,13 +87,14 @@ commits nothing, so the gate proof stays on HEAD.
 
 ## Pre-release channels
 
-A pre-release is a build of the same app on the `slop`, `nightly` or `preview` branch. It is a
-different install, not just a different build: each channel has its own id —
+A pre-release is a build of the same app on the `slop`, `nightly` or `preview` branch. On Flatpak it
+is a different install, not just a different build: each channel has its own id —
 `run.suite.slop.<app>`, `run.suite.nightly.<app>` or `run.suite.preview.<app>` — and its own data
-root. Stable keeps `run.suite.<app>`, so stable, slop, nightly and preview can all be installed at
-once. Slop's Go id is unchanged and its Desk id is `run.suite.slop.desk`; nightly and preview moved
-from the shared `run.suite.slop` id, so an existing nightly or preview install reinstalls once under
-the new id. No pre-release data is migrated.
+root. On Windows the installers and shortcuts are channel-scoped, but the runtime data root is shared
+until the split follow-up (#609). Stable keeps `run.suite.<app>`, so stable, slop, nightly and preview
+can all be installed at once. Slop's Go id is unchanged and its Desk id is `run.suite.slop.desk`;
+nightly and preview moved from the shared `run.suite.slop` id, so an existing nightly or preview
+install reinstalls once under the new id. No pre-release data is migrated.
 
 ```sh
 node scripts/flatpak.mjs --app desk --channel nightly
