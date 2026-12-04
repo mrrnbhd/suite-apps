@@ -6,6 +6,12 @@ underneath enough to matter.
 Versions here are Planner's own, tagged `planner-v<version>`. The rules are in
 [Version ownership](../../docs/operate/release.md#version-ownership).
 
+## [0.5.7] - 2026-12-04
+
+### Changed
+
+- **The pack carries the current shared runtime and chrome.** No new Planner feature; the patch keeps the signed archive in step with the shared packages so the catalogue can publish it beside the other packs.
+
 ## [0.5.6] - 2026-12-04
 
 ### Changed
