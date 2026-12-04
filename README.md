@@ -57,10 +57,11 @@ and `--check-readme` fails when either drifts.
 <!-- END generated:channels -->
 
 On Linux and Android each channel installs beside the others, so a `preview` build and the `stable`
-one can both be installed. On Windows the installers and shortcuts sit side by side too, but the
-runtime data root is shared until the split follow-up (#609), so two Windows channels write one data
-root for now. Suite Go is not a Flatpak: download the channel page's APK and `adb install -r -t`. The
-rolling [`suite-<date>` release](https://github.com/mrrnbhd/suite-apps/releases/latest) is the
+one can both be installed. On Windows the installers, shortcuts and runtime data roots sit side by
+side too: stable keeps `%APPDATA%\Suite Desk` and each pre-release writes its own channel root, so two
+Windows channels do not share data. Suite Go is not a Flatpak: download the channel page's APK and
+`adb install -r -t`. The rolling
+[`suite-<date>` release](https://github.com/mrrnbhd/suite-apps/releases/latest) is the
 GitHub mirror; the signed remote is the update path.
 
 ## Apps and packs

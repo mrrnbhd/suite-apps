@@ -6,3 +6,5 @@ export interface WindowsIdentity {
 }
 
 export function windowsIdentity(channel: string, version: string): WindowsIdentity;
+
+export function windowsBuildArgs(channel: string, version: string): string[];

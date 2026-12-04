@@ -10,8 +10,10 @@
  * the command line rather than shipping four config files.
  *
  * Stable keeps the shipped identity. A pre-release names its channel in the
- * app id, the product name (and therefore Electron's userData directory), the
- * Start-menu entry and the installer file.
+ * app id, the product name, the Start-menu entry and the installer file. The
+ * channel is also written into the packaged app's own package metadata, so the
+ * runtime can name itself after the channel and give it its own Electron
+ * `userData` root.
  *
  * Usage:
  *   node scripts/package-windows.mjs --channel stable
@@ -78,15 +80,16 @@ export function windowsIdentity(channel, version) {
   };
 }
 
-function main(argv) {
-  const { channel } = parse(argv);
-  const version = JSON.parse(readFileSync(join(root, "package.json"), "utf8")).version;
+/**
+ * The electron-builder CLI arguments for one channel.
+ *
+ * `-c.extraMetadata.suiteChannel` is what the packaged app reads back from its
+ * own `package.json` to name itself for the channel at runtime. It is metadata,
+ * not a trust boundary.
+ */
+export function windowsBuildArgs(channel, version) {
   const identity = windowsIdentity(channel, version);
-  // Run electron-builder's CLI through Node, not the `.cmd` shim. A shell
-  // would split `-c.productName=Suite Desk Nightly` at its spaces; `execFile`
-  // with this path keeps every argument whole on Windows and Linux alike.
-  const cli = join(root, "node_modules", "electron-builder", "cli.js");
-  const args = [
+  return [
     "--win",
     "nsis",
     "--publish",
@@ -96,12 +99,24 @@ function main(argv) {
     `-c.nsis.shortcutName=${identity.shortcutName}`,
     `-c.nsis.uninstallDisplayName=${identity.productName}`,
     `-c.nsis.artifactName=${identity.artifactName}`,
+    `-c.extraMetadata.suiteChannel=${channel}`,
   ];
+}
+
+function main(argv) {
+  const { channel } = parse(argv);
+  const version = JSON.parse(readFileSync(join(root, "package.json"), "utf8")).version;
+  const identity = windowsIdentity(channel, version);
+  const args = windowsBuildArgs(channel, version);
   process.stdout.write(
     `packaging ${identity.productName} ${version} for ${channel}\n` +
       `  appId      ${identity.appId}\n` +
       `  installer  ${identity.artifactName}\n`,
   );
+  // Run electron-builder's CLI through Node, not the `.cmd` shim. A shell
+  // would split `-c.productName=Suite Desk Nightly` at its spaces; `execFile`
+  // with this path keeps every argument whole on Windows and Linux alike.
+  const cli = join(root, "node_modules", "electron-builder", "cli.js");
   execFileSync(process.execPath, [cli, ...args], { cwd: root, stdio: "inherit" });
 }
 

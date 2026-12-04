@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { mkdir, readFile, stat } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -39,6 +40,11 @@ import {
   installCataloguePack,
   loadCatalogue,
 } from "./catalogue.js";
+import {
+  appIdForChannel,
+  runtimeProductName,
+  suiteChannelFromMetadata,
+} from "./channelIdentity.js";
 import {
   CommandBroker,
   type CommandListing,
@@ -191,21 +197,42 @@ import {
 import { ShellWindow } from "./window.js";
 
 /**
+ * The channel marker is written into the packaged app's own package metadata by
+ * `scripts/package-windows.mjs` (`-c.extraMetadata.suiteChannel`). A checkout,
+ * and every non-Windows build, has no marker and reads as stable.
+ */
+function packagedSuiteChannel(): string | undefined {
+  if (process.platform !== "win32") return undefined;
+  try {
+    const metadata: unknown = JSON.parse(
+      readFileSync(join(app.getAppPath(), "package.json"), "utf8"),
+    );
+    return suiteChannelFromMetadata(metadata);
+  } catch {
+    return undefined;
+  }
+}
+
+/**
  * Suite.
  *
  * The host is deliberately small: it owns windows, tabs, the space document,
  * pack installation and the capability broker. It never imports a pack, parses an
  * app document or reads a sync key. Everything a pack may do crosses one of the
  * handlers below, and every handler scopes the request to the sender.
+ *
+ * The product name is also the Electron data directory on Windows: a
+ * pre-release names itself for its channel, so its `userData` root is
+ * `%APPDATA%\\<product name>` and two channels do not share a profile. Stable
+ * keeps its shipped name and root. The marker is not a security boundary; it
+ * only selects the local profile. On Linux the Flatpak sandbox is the boundary
+ * and the name stays "Suite Desk". The About panel uses the same name. The Desk
+ * rename is a fresh start: the old `Suite`/`shell` root is not read or migrated.
  */
-app.setName("Suite Desk");
-
-/**
- * The product name in the About panel is Suite Desk, and `setName` also decides
- * the data directory. The Desk rename is a fresh start: the old `Suite`/`shell`
- * root is not read or migrated.
- */
-app.setAboutPanelOptions({ applicationName: "Suite Desk" });
+const suiteChannel = packagedSuiteChannel();
+const productName = runtimeProductName(process.platform, suiteChannel);
+app.setName(productName);
+app.setAboutPanelOptions({ applicationName: productName });
 
 const userDataOverride = process.env.SUITE_DESK_USER_DATA?.trim();
 if (userDataOverride !== undefined && userDataOverride.length > 0) {
@@ -357,7 +384,10 @@ if (!gotLock) {
 }
 
 async function bootstrap(): Promise<void> {
-  app.setAppUserModelId("run.suite.desk");
+  // The taskbar and notifications group by the application id. It must match
+  // the channel-scoped appId the installer registered, or a pre-release's
+  // windows would group under stable's taskbar item.
+  app.setAppUserModelId(appIdForChannel(suiteChannel));
 
   const dataRoot = dataRootFor();
   // A crash between a reset's two steps leaves the previous tree beside the
