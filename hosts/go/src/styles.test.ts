@@ -50,4 +50,15 @@ describe("the shell stylesheet", () => {
       expect(source, "a colour function").not.toMatch(/\b(?:rgba?|hsla?)\(/iu);
     }
   });
+
+  it("gives the open-tab strip its own row on a phone", () => {
+    // The shared bar's strip is inside a flex row with the mark, search, sync and
+    // Settings. At phone width those fixed zones consumed the row and the strip
+    // shrank to 0px, which read as "no tabs". This rule is the phone answer.
+    const css = withoutComments(stylesheet());
+    expect(css).toMatch(
+      /@media \(max-width: 767px\)[\s\S]*?\.menu-bar-navigation[\s\S]*?flex: 1 0 100%/u,
+    );
+    expect(css).toMatch(/\.host-bar \.menu-bar-navigation \{\s*order: 10;/u);
+  });
 });

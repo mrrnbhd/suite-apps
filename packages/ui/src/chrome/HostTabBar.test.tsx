@@ -37,6 +37,14 @@ describe("HostTabBar", () => {
     expect(screen.getByRole("button", { name: "Planner" })).not.toHaveAttribute("aria-current");
   });
 
+  it("keeps the tab row addressable so a host can give it its own line", () => {
+    renderBar();
+
+    // Go's phone layout wraps this row under the bar's controls; the hook lets the
+    // host move the whole strip together rather than forking the component.
+    expect(screen.getByRole("navigation", { name: "Open tabs" }).closest(".host-tabs")).not.toBeNull();
+  });
+
   it("activates a tab on click", () => {
     const onActivate = vi.fn();
     renderBar({ onActivate });
