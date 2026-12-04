@@ -62,10 +62,15 @@ describe("landing copy", () => {
     assert.doesNotMatch(landing(), /trustworthy/iu);
   });
 
-  it("keeps Help out of the hero and drops the fixed four", () => {
+  it("keeps Help out of the hero", () => {
     const hero = landing().match(/<section class="hero"[\s\S]*?<\/section>/u)?.[0] ?? "";
     assert.ok(hero.length > 0, "the landing page has a hero section");
     assert.doesNotMatch(hero, /Help/u);
+  });
+
+  it("does not use a fixed mini-app count in the hero", () => {
+    const hero = landing().match(/<section class="hero"[\s\S]*?<\/section>/u)?.[0] ?? "";
+    assert.ok(hero.length > 0, "the landing page has a hero section");
     assert.doesNotMatch(hero, /\bfour\b/iu);
   });
 

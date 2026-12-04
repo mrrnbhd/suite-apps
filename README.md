@@ -66,7 +66,7 @@ GitHub mirror; the signed remote is the update path.
 A pack is a small signed app for one job. The host checks who made it and that every file is the one
 they signed before it runs, gives it its own space, and lets it do only what it asks for. A pack draws
 its own content; the host owns the window chrome and carries your files without reading them. Canvas,
-Planner, Budget and Help are the four packs today.
+Planner, Budget and Help are the packs today.
 
 Behind that promise are [the superapp specification](docs/spec/superapp.md) and its
 [ledger](docs/spec/ledger.md), which says what the code already does. [The mini-app
