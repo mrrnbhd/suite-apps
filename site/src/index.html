@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Suite — a superapp for the everyday</title>
-  <meta name="description" content="Suite is a superapp: one home for Canvas, Planner, Budget and Help on Suite Desk and Suite Go. Local-first, MIT licensed.">
+  <title>Suite: a superapp for the everyday</title>
+  <meta name="description" content="Suite is a superapp: one home for the mini-apps on Suite Desk and Suite Go. Local-first, MIT licensed.">
   <link rel="icon" href="docs/assets/suite-icon.png">
   <link rel="preload" href="fonts/bitter/bitter-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="landing.css">
@@ -34,8 +34,8 @@
       <span>Suite</span>
     </a>
     <nav class="site-nav" aria-label="Suite">
-      <a href="#apps">Mini-apps</a>
-      <a href="#why">Trust</a>
+      <a href="#apps">Mini-Apps</a>
+      <a href="#local-first">Local-First</a>
       <a href="#hosts">Desk &amp; Go</a>
       <a href="#install">Install</a>
       <a href="https://docs.suite.run/docs/handbook/">Docs</a>
@@ -82,8 +82,8 @@
     <div class="wrap hero-grid">
       <div class="hero-copy">
         <h1><span class="h1-line">Suite is a</span> <span class="h1-line">superapp.</span></h1>
-        <p class="lede">One home for Canvas, Planner, Budget and Help — on your computer and your phone.</p>
-        <p class="hero-body">Suite Desk is the home: a tab for each mini-app, a Home screen, and a catalogue for the ones you add. Canvas for boards, Planner for days, Budget for money, Help for the handbook. The same four mini-apps run on Suite Go, so the home fits in your pocket.</p>
+        <p class="lede">One home for Canvas, Planner and Budget, on your computer and your phone.</p>
+        <p class="hero-body">Suite Desk is the home: a tab for each mini-app, a Home screen, and a catalogue for the apps you add. Canvas for boards, Planner for days, Budget for money. Your mini-apps run on Suite Go too, so the home fits in your pocket.</p>
         <div class="actions">
           <a class="button button-primary" href="#install">Install Suite Desk</a>
           <a class="button button-quiet" href="#apps">See the mini-apps</a>
@@ -95,7 +95,7 @@
         <div class="desk-hero-surface">
           <div class="desk-hero-sill">
             <span class="desk-hero-label">The Desk</span>
-            <span class="desk-hero-script">one home, four mini-apps</span>
+            <span class="desk-hero-script">one home for your mini-apps</span>
           </div>
           <div class="desk-hero-frame">
             <div data-mini-slot data-mini="desk" aria-hidden="true"></div>
@@ -106,29 +106,15 @@
     </div>
   </section>
 
-  <section class="why" id="why">
+  <section class="why" id="local-first" aria-labelledby="local-first-title">
     <div class="wrap why-grid">
       <div class="why-intro">
-        <h2>The home is<br>trustworthy.</h2>
-        <p class="why-script">Local-first is why the home is safe to keep your work in.</p>
+        <h2 id="local-first-title">Local-first</h2>
+        <p class="why-script">The work starts on your device, not on a server.</p>
       </div>
       <div class="why-body">
-        <p class="why-lede">The copy on your device is the primary copy. The mini-apps open and work offline, and there is no account, no ads, no telemetry and no server this project runs.</p>
-        <dl class="why-list">
-          <div>
-            <dt>Local-first</dt>
-            <dd>The work opens offline. A document is an ordinary file you can copy, back up or hand to someone else.</dd>
-          </div>
-          <div>
-            <dt>No account</dt>
-            <dd>There is no profile to lose or cancel, and nothing to sign into before you can work.</dd>
-          </div>
-          <div>
-            <dt>Open source</dt>
-            <dd>Suite is MIT licensed. Read the code, change it, keep it.</dd>
-          </div>
-        </dl>
-        <p class="why-note">A file you own is how the work stays portable. Document files are not encrypted yet, so keep them on a disk you trust and somewhere you back up. Some parts are still partial; <a href="https://docs.suite.run/docs/start/local-first.html">the local-first scorecard</a> says exactly which.</p>
+        <p class="why-lede">Open a board on a plane, a plan in a cafe with no Wi-Fi, a budget while the network is down. The file is yours to copy, back up, and open years from now; no account stands between you and it. When you choose to sync, devices exchange sealed updates; the relay never reads them.</p>
+        <p class="why-consequence">Because the work starts on your device, there are no ads, no telemetry, and no server this project runs to read the file. Suite is MIT licensed, so you can read the code and change it.</p>
       </div>
     </div>
   </section>
@@ -137,7 +123,7 @@
     <div class="wrap">
       <div class="section-head">
         <h2>The mini-apps</h2>
-        <p>Four mini-apps, each with one job. They share the Suite Desk home and a theme.</p>
+        <p>Each has one job. They share the Suite Desk home and a theme.</p>
       </div>
 
       <article class="app-row" id="canvas">
@@ -193,7 +179,7 @@
           <span class="app-hue app-hue-violet" aria-hidden="true"></span>
           <h3>Help</h3>
           <p class="app-line">The handbook, offline.</p>
-          <p>The same pages the repository keeps, indexed for reading in the app. No account, no network call, no tab to lose.</p>
+          <p>The same pages the repository keeps, indexed for reading in the app. It works without an account or a network call.</p>
           <a class="app-link" href="https://docs.suite.run/docs/handbook/">Help in the handbook <span aria-hidden="true">→</span></a>
         </div>
         <figure class="shot app-shot" data-shot="help" data-shot-label="Help">
@@ -280,7 +266,7 @@
             <pre><code id="desk-cmd">flatpak install --user suite run.suite.desk</code></pre>
             <button class="copy" type="button" data-copy="#desk-cmd" aria-label="Copy the Suite Desk install command">Copy</button>
           </div>
-          <p class="fine">Updates arrive with <code>flatpak update --user</code>. Install Canvas, Planner, Budget and Help from <strong>Settings → Packs</strong>.</p>
+          <p class="fine">Updates arrive with <code>flatpak update --user</code>. Install the mini-apps from <strong>Settings → Packs</strong>.</p>
         </article>
 
         <article class="install-block">
@@ -325,7 +311,7 @@
         <a class="docs-link" href="https://github.com/mrrnbhd/suite-apps">
           <span class="docs-kicker">For reading the code</span>
           <strong>GitHub</strong>
-          <span>MIT licensed. Read it, change it, keep it.</span>
+          <span>MIT licensed. The source is yours to read and change.</span>
         </a>
       </div>
     </div>

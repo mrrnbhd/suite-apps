@@ -1,4 +1,4 @@
-/* The Desk — the suite.run landing page.
+/* The Desk: the suite.run landing page.
  *
  * Only index.html links this stylesheet; the docs renderer keeps style.css.
  * Colour roles, radius, elevation, duration and the ease curve arrive at boot
@@ -610,53 +610,19 @@ html[data-mode-choice="dark"] .mode-icon-dark {
 
 .why-lede {
   max-width: 40ch;
-  margin: 0 0 2.1rem;
+  margin: 0 0 1.2rem;
   color: var(--ink);
   font-size: 1.22rem;
   line-height: 1.5;
   letter-spacing: -0.01em;
 }
 
-.why-list {
-  margin: 0;
-}
-
-.why-list > div {
-  display: grid;
-  grid-template-columns: 7.5rem minmax(0, 1fr);
-  gap: 1.25rem;
-  padding: 1rem 0;
-  border-top: 1px solid var(--hairline);
-}
-
-.why-list dt {
-  padding-top: 0.2rem;
-  color: var(--ink-muted);
-  font-size: 0.6875rem;
-  font-weight: 650;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-.why-list dd {
+.why-consequence {
+  max-width: 50ch;
   margin: 0;
   color: var(--ink-muted);
   font-size: 0.97rem;
   line-height: 1.6;
-}
-
-.why-note {
-  max-width: 50ch;
-  margin: 1.8rem 0 0;
-  padding-top: 1rem;
-  border-top: 1px solid var(--hairline);
-  color: var(--ink-faint);
-  font-size: 0.84rem;
-  line-height: 1.55;
-}
-
-.why-note a {
-  color: var(--ink-muted);
 }
 
 /* ---- Section heads ------------------------------------------------------ */
@@ -1960,11 +1926,6 @@ html[data-mode-choice="dark"] .mode-icon-dark {
 
   .lede {
     max-width: 36ch;
-  }
-
-  .why-list > div {
-    grid-template-columns: 1fr;
-    gap: 0.25rem;
   }
 }
 
