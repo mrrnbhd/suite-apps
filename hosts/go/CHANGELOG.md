@@ -16,7 +16,7 @@ are in [Version ownership](../../docs/operate/release.md#version-ownership).
   wizard.
 - **Install progress.** Download, verify, extract and consent are shown on the app card and in
   Settings, with a failure that names the stage and offers a retry.
-- **Backup and reset.** The encrypted backup and Reset Suite in the Data section work on the phone.
+- **Backup and reset.** The encrypted backup and Reset Suite in the Backup section work on the phone.
 - **The install review names the publisher.** The first-run review shows the pinned publisher key's
   fingerprint, and a catalogue that cannot be read says so instead of looking empty.
 

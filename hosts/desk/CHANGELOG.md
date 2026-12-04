@@ -7,13 +7,13 @@ shipped host.
 
 ### Release
 
-- **A backup you can actually move.** Settings → Data exports an encrypted `.suitebackup` holding your
-  documents, app files, consent, Screens and identity, and restores it on another machine. A restore
-  keeps a copy of what was there before and warns before it replaces a live identity.
-- **Reset Suite.** Settings → Data can return the host to the start wizard without clearing data by
-  hand; it says what it removes and offers a backup first.
+- **A backup you can actually move.** Settings → Backup exports an encrypted `.suitebackup` holding
+  your documents, app files, consent, Screens and identity, and restores it on another machine. A
+  restore keeps a copy of what was there before and warns before it replaces a live identity.
+- **Reset Suite.** Settings → Backup can return the host to the start wizard without clearing data
+  by hand; it says what it removes and offers a backup first.
 - **The first-run review tells the truth.** The install review shows the publisher key's fingerprint
-  and installs the exact row it reviewed; a failed catalogue says so and offers Retry.
+  and installs the exact row it reviewed; a failed catalogue says so and offers Refresh.
 - **Install progress.** A pack install shows download, verify, extract and consent on the card, in
   Home and in Settings, and a failure names the stage it reached and offers a retry.
 - **Windows pre-release builds.** Slop, nightly, preview and stable installers install beside each
