@@ -2,8 +2,9 @@ import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type ConsentHarness, describeConsentRecord } from "@suite/host-policy/testing";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { CONSENT_FILE, openConsentRecord } from "./consent.js";
+import { installConsentInput } from "./firstRunInstall.js";
 
 /**
  * The shared consent rules against the desktop's file adapter.
@@ -63,5 +64,50 @@ describe("the desktop's install paths", () => {
     );
     expect(filePath).toContain("recordInstallConsent(installed)");
     expect(cataloguePath).toContain("recordInstallConsent(installed)");
+  });
+});
+
+describe("the desktop's install consent record", () => {
+  beforeEach(async () => {
+    await harness.setUp();
+  });
+
+  afterEach(async () => {
+    await harness.tearDown();
+  });
+
+  // spec: S4.2, S2.5
+  it("records only the required list, so optional relay and commands are never granted by installing", async () => {
+    const handle = await harness.open();
+    const pack = {
+      id: "canvas",
+      version: "0.1.13",
+      publisher: { id: "suite" },
+      // A Canvas/Planner-shaped manifest: these are required; relay and commands are optional.
+      requiredCapabilities: ["documents", "files", "network", "identity.pack"],
+      capabilities: ["documents", "files", "network", "identity.pack", "relay", "commands"],
+    } as const;
+
+    await handle.record.recordInstall(installConsentInput(pack));
+
+    const base = {
+      publisherId: "suite",
+      packId: "canvas",
+      version: "0.1.13",
+      reason: "shown at install",
+    };
+    expect(handle.record.state({ ...base, capability: "documents" })).toBe("granted");
+    expect(handle.record.entryFor({ ...base, capability: "relay" })).toBeNull();
+    expect(handle.record.entryFor({ ...base, capability: "commands" })).toBeNull();
+
+    const written = JSON.parse((await handle.read()) ?? "{}") as {
+      entries: readonly { capability: string }[];
+    };
+    expect(written.entries.map((entry) => entry.capability).sort()).toEqual([
+      "documents",
+      "files",
+      "identity.pack",
+      "network",
+    ]);
   });
 });

@@ -80,7 +80,11 @@ import { DocumentMigrations, findDocument } from "./documentMigrations.js";
 import { DocumentStore, declaredDocumentSchemaVersion } from "./documents.js";
 import { type ExternalDialog, ExternalFilesService } from "./external.js";
 import { type FilesScope, filesScope, PackFilesService } from "./files.js";
-import { reviewedArchiveChange, reviewedCatalogueRow } from "./firstRunInstall.js";
+import {
+  installConsentInput,
+  reviewedArchiveChange,
+  reviewedCatalogueRow,
+} from "./firstRunInstall.js";
 import { migrateHome } from "./home.js";
 import { catalogueIndexUrlFor, loadCatalogueIndex } from "./indexTrust.js";
 import {
@@ -2242,10 +2246,7 @@ async function installPackFromFile(): Promise<void> {
 async function recordInstallConsent(pack: InstalledPackInfo): Promise<void> {
   if (consentRecord === null) return;
   try {
-    await consentRecord.recordInstall({
-      pack: { publisherId: pack.publisher.id, packId: pack.id, version: pack.version },
-      capabilities: pack.capabilities,
-    });
+    await consentRecord.recordInstall(installConsentInput(pack));
   } catch (error) {
     console.warn("[desk] the install consent could not be recorded", error);
   }
