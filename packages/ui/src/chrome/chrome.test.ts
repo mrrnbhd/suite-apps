@@ -54,6 +54,7 @@ const VOCABULARY = [
   "hint",
   "home-empty",
   "home-empty-actions",
+  "install",
   "install-progress",
   "install-progress-fill",
   "install-progress-indeterminate",

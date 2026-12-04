@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
+import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PackToast } from "./PackToast.js";
 import type { PackInstallNotice } from "./types.js";
@@ -120,6 +121,40 @@ describe("the install toast", () => {
     expect(onDismiss).not.toHaveBeenCalled();
     act(() => vi.advanceTimersByTime(1));
     expect(onDismiss).toHaveBeenCalledTimes(1);
+  });
+
+  it("stays while hovered or focused, then dismisses after the pointer leaves and focus blurs", () => {
+    const onDismiss = vi.fn();
+    function ToastHost() {
+      const [notices, setNotices] = useState<readonly PackInstallNotice[]>([
+        install(),
+      ]);
+      return (
+        <PackToast
+          notices={notices}
+          onDetails={() => {}}
+          onDismiss={() => {
+            onDismiss();
+            setNotices([]);
+          }}
+        />
+      );
+    }
+    render(<ToastHost />);
+    const toast = screen.getByRole("status");
+    const details = screen.getByRole("button", { name: "Details for Canvas" });
+
+    fireEvent.mouseEnter(toast);
+    fireEvent.focus(details);
+    fireEvent.mouseLeave(toast);
+    act(() => vi.advanceTimersByTime(6_000));
+    expect(onDismiss).not.toHaveBeenCalled();
+    expect(screen.getByRole("status")).toBeInTheDocument();
+
+    fireEvent.blur(details);
+    act(() => vi.advanceTimersByTime(6_000));
+    expect(onDismiss).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
   });
 
   it("does not steal focus", () => {
