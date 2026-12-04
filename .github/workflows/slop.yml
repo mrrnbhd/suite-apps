@@ -6,8 +6,9 @@
 # an attestation. The page says "merge-queue-proven, not full-gate-proven" and
 # keeps that honest. It publishes only the slop identities: the Desk Flatpak on
 # `run.suite.slop.desk//slop`, the Suite Go APK named for the commit, and the
-# unsigned Suite Desk Windows installer named for the commit and channel. It
-# never touches the stable refs, GitHub's Latest release or the pack index.
+# unsigned Suite Desk Windows installer named for the channel and version (the
+# page carries the commit). It never touches the stable refs, GitHub's Latest
+# release or the pack index.
 #
 # The `targets` job reads the push diff and the workspace graph (#422): a Desk
 # source change builds only the Desk Flatpak and the Windows installer, a Go

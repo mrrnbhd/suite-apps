@@ -73,7 +73,8 @@ packs keep the previous version. No channel may silently erase the last good art
 | Suite Go pre-release | `run.suite.<channel>.go` | APK, channel asset | Android release key | Yes, GitHub release |
 | Pack | `publisher/id` | `.suitepack` + manifest | Publisher key | Yes, file or catalogue |
 | Pack index | catalogue | JSON index + signature | Catalogue operator key | Yes, signed URL |
-| Windows/macOS/iOS test build | app id | zip/dmg/simulator app | None (unsigned) | Test only |
+| Windows installer | `run.suite.desk` or `run.suite.<channel>.desk` | NSIS installer, channel asset | None (unsigned) | Yes, GitHub release |
+| macOS/iOS test build | app id | dmg/simulator app | None (unsigned) | Test only |
 | SBOM/provenance | any | attestation | GitHub/Sigstore | Yes, alongside release |
 
 `<channel>` is `slop`, `nightly` or `preview`; each pre-release id has its own branch of the same
@@ -212,7 +213,7 @@ export path; the host never creates a fresh document in its place.
 | --- | --- | --- | --- | --- |
 | Linux x86_64 | Flatpak remote | OSTree commit + summary | Store key | Target v1 |
 | Android arm64 | GitHub release | APK + checksum | Android release key | Target v1 |
-| Windows x64 | Test artifact only | Unsigned zip | None | Build/test now; signing later |
+| Windows x64 | GitHub release | Unsigned NSIS installer + checksum | None | Tier 1; shipped |
 | macOS arm64 | Test artifact only | Unsigned zip/dmg | None | Build/test now; notarization later |
 | iOS simulator | Test artifact only | Simulator app via Revyl | None | Build/test now; device later |
 | Linux aarch64 | Test artifact only | Flatpak build | Store key if published | Build/test; publish later |
@@ -252,6 +253,7 @@ boundary, and the page states that it is merge-queue-proven, not full-gate-prove
 ## 11. Non-goals
 
 - No official app store, no Play Store, no Flathub pre-release.
-- No public Windows/macOS/iOS release until signing and notarization exist.
+- No public macOS/iOS release until signing and notarization exist; Windows ships as an unsigned Tier 1
+  installer, so SmartScreen warns and there is no auto-update.
 - No signing key in a pull-request workflow or a repository secret readable by writers.
 - No silent update or remote kill switch; an advisory is signed and user-visible.

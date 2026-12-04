@@ -151,13 +151,15 @@ branch and the data folder are what make a channel.
 | Suite Go, pre-release | Release APK | the package id `run.suite.<channel>.go` | that app's own data |
 | Retired app | Flatpak | the last stable ref; no new channel is published | `Documents/Suite/<App>` |
 
-Each channel is its own id, branch and data root. Stable is `run.suite.desk` on Desk and
-`run.suite.go` on Go; slop, nightly and preview are `run.suite.<channel>.desk` and
+On Linux and Android each channel is its own id, branch and data root. Stable is `run.suite.desk` on
+Desk and `run.suite.go` on Go; slop, nightly and preview are `run.suite.<channel>.desk` and
 `run.suite.<channel>.go`. Four ids mean four installs, so stable, slop, nightly and preview can be
-installed and updated side by side. The ids were not always separate: slop had already carried its
-own id, while nightly and preview moved from a shared `run.suite.slop` id (#380), so an install made
-before that change reinstalls once under the new id. No pre-release data is migrated: the new id
-starts with an empty data root, and the old one is not copied or renamed.
+installed and updated side by side. On Windows the installer, app id and shortcut are channel-scoped
+too, but the runtime data root is shared until the split follow-up (#609). The ids were not always
+separate: slop had already carried its own id, while nightly and preview moved from a shared
+`run.suite.slop` id (#380), so an install made before that change reinstalls once under the new id.
+No pre-release data is migrated: the new id starts with an empty data root, and the old one is not
+copied or renamed.
 
 The Desk rename is a second fresh start. `run.suite.desk` and its slop, nightly and preview ids are a
 new application identity, not an update of `run.suite.shell`: an existing install does not update into
@@ -165,8 +167,9 @@ them. The new id opens an empty data root, `~/.var/app/run.suite.shell` is ignor
 remove it. The old refs are retired by a one-time fresh-start wipe of the signed remote and are not
 rebuilt.
 
-Data is keyed by id, so every channel has a separate tree. On Desk that tree is the Flatpak sandbox
-under `~/.var/app/<id>`; Go has its own app data.
+On Linux and Android, data is keyed by id, so every channel has a separate tree. On Desk that tree
+is the Flatpak sandbox under `~/.var/app/<id>`; Go has its own app data. Windows is the exception:
+its runtime data root is shared across channels until the split follow-up (#609).
 
 Flathub hosts stable only. It builds a manifest a reviewer accepts and publishes the stable id; it is
 not a host for pre-release builds, and it cannot carry slop. The pre-release channels therefore live
@@ -529,10 +532,10 @@ stable name [Suite Go's README](../../hosts/go/README.md#install-the-apk) links 
 channel download cannot be mistaken for the stable one. A slop asset also names the commit, because
 each slop page is one build: a second merge on the same day must not overwrite the first.
 
-Every channel is a package id with its own data tree, so stable, slop, nightly and preview install and
-update side by side. Nightly and preview moved from the shared `run.suite.slop.go` id, so an install
-made before the change reinstalls once under the new id; no app data is migrated. The channel is in
-the display and version name, so a person can tell the installed build apart.
+On Android, every channel is a package id with its own data tree, so stable, slop, nightly and preview
+install and update side by side. Nightly and preview moved from the shared `run.suite.slop.go` id, so
+an install made before the change reinstalls once under the new id; no app data is migrated. The
+channel is in the display and version name, so a person can tell the installed build apart.
 
 `versionCode` is derived from the one number in `hosts/go/app.config.json`; the rule and the identity
 table live in [Android](android.md#the-four-channels).
