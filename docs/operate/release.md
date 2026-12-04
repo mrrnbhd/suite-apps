@@ -90,11 +90,13 @@ commits nothing, so the gate proof stays on HEAD.
 A pre-release is a build of the same app on the `slop`, `nightly` or `preview` branch. On Flatpak it
 is a different install, not just a different build: each channel has its own id —
 `run.suite.slop.<app>`, `run.suite.nightly.<app>` or `run.suite.preview.<app>` — and its own data
-root. On Windows the installers and shortcuts are channel-scoped, but the runtime data root is shared
-until the split follow-up (#609). Stable keeps `run.suite.<app>`, so stable, slop, nightly and preview
-can all be installed at once. Slop's Go id is unchanged and its Desk id is `run.suite.slop.desk`;
-nightly and preview moved from the shared `run.suite.slop` id, so an existing nightly or preview
-install reinstalls once under the new id. No pre-release data is migrated.
+root. On Windows the installer, app id, shortcut and runtime data root are channel-scoped too:
+`package-windows.mjs` writes the channel into the packaged app metadata, and the host names itself
+"Suite Desk" on stable or "Suite Desk Slop", "Suite Desk Nightly" or "Suite Desk Preview" on a
+pre-release before Electron resolves `userData`. Stable keeps `run.suite.<app>`, so stable, slop,
+nightly and preview can all be installed at once. Slop's Go id is unchanged and its Desk id is
+`run.suite.slop.desk`; nightly and preview moved from the shared `run.suite.slop` id, so an existing
+nightly or preview install reinstalls once under the new id. No pre-release data is migrated.
 
 ```sh
 node scripts/flatpak.mjs --app desk --channel nightly
@@ -322,13 +324,18 @@ checked.
 ## Suite Desk (Windows)
 
 The Windows artifact is an unsigned NSIS installer for x64, built from the same commit and channel
-as the Flatpak. It has a channel-scoped application identity, Start-menu entry and installer file
-name: `run.suite.desk` and `Suite-Desk-Setup-<version>.exe` on stable, or
-`run.suite.<channel>.desk` and `Suite-Desk-<Channel>-Setup-<version>-<channel>.exe` on `slop`,
-`nightly` and `preview`. The installers and shortcuts therefore sit side by side. Electron's runtime
-data root is not channel-scoped yet: `hosts/desk/src/main.ts` still names the app `Suite Desk` for
-every channel, so two Windows channels installed on one machine share one data root until the split
-follow-up (#609).
+as the Flatpak. It has a channel-scoped application identity, Start-menu entry, installer file name
+and runtime data root: `run.suite.desk`, `Suite-Desk-Setup-<version>.exe` and `%APPDATA%\Suite Desk`
+on stable, or `run.suite.<channel>.desk`,
+`Suite-Desk-<Channel>-Setup-<version>-<channel>.exe` and `%APPDATA%\Suite Desk <Channel>` on `slop`,
+`nightly` and `preview`. The installers and shortcuts therefore sit side by side, and so do their
+profiles.
+
+`package-windows.mjs` passes the channel as `-c.extraMetadata.suiteChannel=<channel>`, which the
+build writes into the packaged app's own `package.json`. At startup the host reads that marker from
+`app.getAppPath()` before setting the app name, so `app.getPath("userData")` becomes the channel's
+folder; stable keeps the shipped "Suite Desk" name and its current root, and a pre-release starts at
+its channel root with no migration. On Linux, and in a checkout, the name stays "Suite Desk".
 
 Build it on Windows (or the Windows runner) after the shared libraries:
 

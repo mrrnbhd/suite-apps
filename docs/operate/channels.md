@@ -117,12 +117,11 @@ signed version. A pack update is a version update, not a channel move.
 
 - **Suite Desk** is the desktop superapp and the host that opens packs.
 - **Suite Desk on Windows** carries the same channel as the Flatpak, with a channel-scoped app id,
-  product name, Start-menu entry and installer file: `run.suite.desk` on stable and
-  `run.suite.<channel>.desk` on a pre-release. Every channel, slop included, has a Windows installer;
-  the installer is unsigned and has no auto-update, so SmartScreen warns and a channel is changed by
-  installing that channel's installer. The runtime data root is not channel-scoped yet: every channel
-  still uses the `Suite Desk` app name, so two Windows channels share one data root until the split
-  follow-up (#609), even though their installers and shortcuts sit side by side.
+  product name, Start-menu entry, installer file and runtime data root: `run.suite.desk` and
+  `%APPDATA%\Suite Desk` on stable, `run.suite.<channel>.desk` and `%APPDATA%\Suite Desk <Channel>`
+  on a pre-release. Every channel, slop included, has a Windows installer; the installer is unsigned
+  and has no auto-update, so SmartScreen warns and a channel is changed by installing that channel's
+  installer. Stable and a pre-release install, run and keep their data side by side.
 - **Suite Go** is the mobile superapp and the container that opens domains as packs.
 - **Packs** carry a signed version, a contract version and a hash-pinned file set. They do not carry a
   channel.
@@ -147,6 +146,8 @@ branch and the data folder are what make a channel.
 | --- | --- | --- | --- |
 | Suite Desk, stable | Flatpak | `run.suite.desk` on the remote's default branch | the host's own data root |
 | Suite Desk, pre-release | Flatpak | `run.suite.<channel>.desk` on the `<channel>` branch | that channel's data root |
+| Suite Desk, stable | NSIS installer | `run.suite.desk`, the `Suite Desk` product name and app id | `%APPDATA%\Suite Desk` |
+| Suite Desk, pre-release | NSIS installer | `run.suite.<channel>.desk`, the channel product name and app id | `%APPDATA%\Suite Desk <Channel>` |
 | Suite Go, stable | Release APK | the package id `run.suite.go` | the app's own data |
 | Suite Go, pre-release | Release APK | the package id `run.suite.<channel>.go` | that app's own data |
 | Retired app | Flatpak | the last stable ref; no new channel is published | `Documents/Suite/<App>` |
@@ -154,8 +155,10 @@ branch and the data folder are what make a channel.
 On Linux and Android each channel is its own id, branch and data root. Stable is `run.suite.desk` on
 Desk and `run.suite.go` on Go; slop, nightly and preview are `run.suite.<channel>.desk` and
 `run.suite.<channel>.go`. Four ids mean four installs, so stable, slop, nightly and preview can be
-installed and updated side by side. On Windows the installer, app id and shortcut are channel-scoped
-too, but the runtime data root is shared until the split follow-up (#609). The ids were not always
+installed and updated side by side. On Windows the installer, app id, shortcut and runtime data root
+are channel-scoped too: the build writes the channel into the packaged app's metadata, and the host
+names itself "Suite Desk" on stable or "Suite Desk Slop", "Suite Desk Nightly" or "Suite Desk
+Preview" on a pre-release before Electron resolves `userData`. The ids were not always
 separate: slop had already carried its own id, while nightly and preview moved from a shared
 `run.suite.slop` id (#380), so an install made before that change reinstalls once under the new id.
 No pre-release data is migrated: the new id starts with an empty data root, and the old one is not
@@ -168,8 +171,9 @@ remove it. The old refs are retired by a one-time fresh-start wipe of the signed
 rebuilt.
 
 On Linux and Android, data is keyed by id, so every channel has a separate tree. On Desk that tree
-is the Flatpak sandbox under `~/.var/app/<id>`; Go has its own app data. Windows is the exception:
-its runtime data root is shared across channels until the split follow-up (#609).
+is the Flatpak sandbox under `~/.var/app/<id>`; Go has its own app data. On Windows the app name is
+the key: Electron derives `%APPDATA%\<product name>`, so stable stays at `%APPDATA%\Suite Desk` and
+each pre-release gets its channel's folder beside it.
 
 Flathub hosts stable only. It builds a manifest a reviewer accepts and publishes the stable id; it is
 not a host for pre-release builds, and it cannot carry slop. The pre-release channels therefore live
@@ -180,8 +184,9 @@ stable id as a second distribution; it is not the pre-release host.
 
 A pre-release install is its own identity, not a second window on the stable data. Stable Desk keeps
 `~/.var/app/run.suite.desk`; each pre-release channel keeps its own sandbox, so a preview build
-cannot open slop data. Stable Go keeps its app data under `run.suite.go`, and each pre-release
-package id has its own.
+cannot open slop data. On Windows, stable keeps `%APPDATA%\Suite Desk` and each pre-release keeps
+`%APPDATA%\Suite Desk <Channel>`. Stable Go keeps its app data under `run.suite.go`, and each
+pre-release package id has its own.
 
 A frozen app's pre-release build used to be the exception, because it was local rather than a shipped
 channel. Every frozen shell is retired now, so the host is the only pre-release install and there is
@@ -579,9 +584,12 @@ published name. A pre-release has no stable alias, so a channel download cannot 
 stable one. `release.yml` builds stable, nightly and preview; `slop.yml` builds the slop installer.
 There is no Authenticode certificate and no auto-update, so SmartScreen warns on first run.
 
-The runtime data root is still hard-coded to the `Suite Desk` product name (#609 follow-up), so two
-Windows channels installed on one machine share one data root until that change lands. The
-installer's identity and shortcuts are already channel-scoped.
+The runtime is channel-scoped too. `package-windows.mjs` writes the channel into the packaged app's
+own metadata (`suiteChannel`), and the host names itself before Electron resolves `userData`: "Suite
+Desk" on stable, or "Suite Desk Slop", "Suite Desk Nightly" or "Suite Desk Preview" on a pre-release.
+The About panel uses the same name. So a pre-release opens `%APPDATA%\Suite Desk <Channel>` and stable
+stays at `%APPDATA%\Suite Desk`; no data is migrated, and stable's profile does not move. The marker
+is not a security boundary: it only selects the local profile.
 
 ## Packs and cards
 
