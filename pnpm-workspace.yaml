@@ -35,6 +35,10 @@ overrides:
   # needs an older API line keeps it.
   "glob@>=9.0.0 <=14.0.1": 14.0.6
   "minimatch@>=7.0.0 <11.0.1": 11.0.9
+  # tar is reached by electron-builder, @capacitor/cli and node-gyp. The 7.x
+  # line has HIGH extraction advisories whose first fixed release is 8.0.2;
+  # every consumer still declares ^7.5, so pin the fixed line explicitly.
+  "tar@>=7.0.0 <8.0.2": 8.0.2
 
 patchedDependencies:
   loro-prosemirror@0.4.4: patches/loro-prosemirror@0.4.4.patch
