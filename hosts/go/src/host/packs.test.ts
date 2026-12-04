@@ -11,15 +11,24 @@ import { describe, expect, it, vi } from "vitest";
 
 /** What is "on disk", in the shape the Filesystem plugin would hand back. */
 const disk = new Map<string, Uint8Array>();
+/** Directories the fake has created, so a second `mkdir` can report `AlreadyExists`. */
+const directories = new Set<string>();
 /** Paths the fake reports as links, for the non-regular-entry refusal on load. */
 const links = new Set<string>();
 /** Writes left before the plugin starts failing, for the failed-install rollback test. */
 let writesUntilFailure = Number.POSITIVE_INFINITY;
+/** Every successful write, in order, so a test can count a single preparation. */
+let writes: string[] = [];
+/** When set, a write waits for this before touching disk, to make two calls race. */
+let writeGate: Promise<void> | null = null;
 
 function resetDisk(): void {
   disk.clear();
+  directories.clear();
   links.clear();
   writesUntilFailure = Number.POSITIVE_INFINITY;
+  writes = [];
+  writeGate = null;
 }
 
 vi.mock("@capacitor/filesystem", () => ({
@@ -35,6 +44,13 @@ vi.mock("@capacitor/filesystem", () => ({
         if (name.length === 0) continue;
         names.set(name, rest.includes("/") ? "directory" : links.has(key) ? "symlink" : "file");
       }
+      for (const key of directories) {
+        if (!key.startsWith(prefix)) continue;
+        const rest = key.slice(prefix.length);
+        const name = rest.split("/")[0] as string;
+        if (name.length === 0 || names.has(name)) continue;
+        names.set(name, rest.includes("/") ? "directory" : "directory");
+      }
       if (names.size === 0) throw new Error("no such directory");
       return { files: [...names].map(([name, type]) => ({ name, type })) };
     },
@@ -44,12 +60,21 @@ vi.mock("@capacitor/filesystem", () => ({
       return { data: bytesToBase64(bytes) };
     },
     async writeFile({ path, data }: { path: string; data: string }) {
+      if (writeGate !== null) await writeGate;
       writesUntilFailure -= 1;
       if (writesUntilFailure < 0) throw new Error("disk full");
       disk.set(
         path,
         Uint8Array.from(atob(data), (c) => c.charCodeAt(0)),
       );
+      writes.push(path);
+      // The parent directories exist as soon as a file does; a later `mkdir`
+      // must therefore be able to hit the plugin's already-exists answer.
+      const parts = path.split("/");
+      parts.pop();
+      for (let depth = 1; depth <= parts.length; depth += 1) {
+        directories.add(parts.slice(0, depth).join("/"));
+      }
       links.delete(path);
     },
     async getUri({ path }: { path: string }) {
@@ -57,8 +82,18 @@ vi.mock("@capacitor/filesystem", () => ({
     },
     async stat({ path }: { path: string }) {
       const exists = [...disk.keys()].some((key) => key === path || key.startsWith(`${path}/`));
-      if (!exists) throw new Error(`no such path ${path}`);
-      return { type: "file", size: 0, ctime: 0, mtime: 0, uri: path };
+      if (!exists && !directories.has(path)) throw new Error(`no such path ${path}`);
+      const isDirectory =
+        directories.has(path) ||
+        [...disk.keys()].some((key) => key.startsWith(`${path}/`)) ||
+        !disk.has(path);
+      return {
+        type: isDirectory ? "directory" : "file",
+        size: 0,
+        ctime: 0,
+        mtime: 0,
+        uri: path,
+      };
     },
     async rename({ from, to }: { from: string; to: string }) {
       const moves = [...disk.keys()].filter((key) => key === from || key.startsWith(`${from}/`));
@@ -67,14 +102,32 @@ vi.mock("@capacitor/filesystem", () => ({
         disk.set(`${to}${key.slice(from.length)}`, disk.get(key) as Uint8Array);
         disk.delete(key);
       }
+      for (const key of [...directories]) {
+        if (key !== from && !key.startsWith(`${from}/`)) continue;
+        directories.add(`${to}${key.slice(from.length)}`);
+        directories.delete(key);
+      }
     },
-    async mkdir() {},
+    async mkdir({ path }: { path: string }) {
+      // The plugin reports an existing directory as an error even when
+      // `recursive` is true; the host has to treat that as success.
+      if (directories.has(path) || disk.has(path)) {
+        throw new Error(`Directory at '${path}' already exists, cannot be overwritten.`);
+      }
+      const parts = path.split("/");
+      for (let depth = 1; depth <= parts.length; depth += 1) {
+        directories.add(parts.slice(0, depth).join("/"));
+      }
+    },
     async rmdir({ path }: { path: string }) {
       for (const key of [...disk.keys()]) {
         if (key === path || key.startsWith(`${path}/`)) disk.delete(key);
       }
       for (const key of [...links]) {
         if (key === path || key.startsWith(`${path}/`)) links.delete(key);
+      }
+      for (const key of [...directories]) {
+        if (key === path || key.startsWith(`${path}/`)) directories.delete(key);
       }
     },
   },
@@ -428,6 +481,88 @@ describe("verification at load", () => {
 
     // The host's own file is not a payload, so the next verification still passes.
     expect(await packs.discover()).toHaveLength(1);
+  });
+
+  it("opens a freshly installed pack with no wrapper and no document, once", async () => {
+    resetDisk();
+    const { manifest, files } = await signedManifest(sealed);
+    const packs = store();
+    expect(await packs.install(packArchive(manifest, files))).toMatchObject({ ok: true });
+    const [pack] = await packs.discover();
+    if (pack === undefined) throw new Error("the pack did not install");
+
+    // A pack installed but never opened has no document and no wrapper.
+    expect(disk.has("packs/probe/1.0.0/__suite-host.html")).toBe(false);
+
+    await packs.prepareEntry(pack, "https://localhost/pack-bootstrap.js", "ctx");
+    expect(disk.has("packs/probe/1.0.0/__suite-host.html")).toBe(true);
+  });
+
+  it("prepares one wrapper when two first mounts race, and does not rewrite it", async () => {
+    resetDisk();
+    const { manifest, files } = await signedManifest(sealed);
+    const packs = store();
+    expect(await packs.install(packArchive(manifest, files))).toMatchObject({ ok: true });
+    const [pack] = await packs.discover();
+    if (pack === undefined) throw new Error("the pack did not install");
+
+    // Hold the first native write so both calls reach the store together, the
+    // shape a second render produces when the first open is still writing.
+    let release: () => void = () => undefined;
+    writeGate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const first = packs.prepareEntry(pack, "https://localhost/pack-bootstrap.js", "ctx");
+    const second = packs.prepareEntry(pack, "https://localhost/pack-bootstrap.js", "ctx");
+    await Promise.resolve();
+    release();
+    await expect(Promise.all([first, second])).resolves.toHaveLength(2);
+
+    const wrapperWrites = writes.filter((path) => path.endsWith("__suite-host.html"));
+    expect(wrapperWrites).toEqual(["packs/probe/1.0.0/__suite-host.html"]);
+
+    // Mounting again with the same context is a read, not a second write.
+    await packs.prepareEntry(pack, "https://localhost/pack-bootstrap.js", "ctx");
+    expect(writes.filter((path) => path.endsWith("__suite-host.html"))).toHaveLength(1);
+  });
+
+  it("accepts an existing pack directory when preparing the wrapper", async () => {
+    resetDisk();
+    const { manifest, files } = await signedManifest(sealed);
+    const packs = store();
+    expect(await packs.install(packArchive(manifest, files))).toMatchObject({ ok: true });
+    const [pack] = await packs.discover();
+    if (pack === undefined) throw new Error("the pack did not install");
+
+    // The version directory exists from the install; Android still reports a
+    // second `mkdir` as `Directory ... already exists, cannot be overwritten`.
+    await expect(
+      packs.prepareEntry(pack, "https://localhost/pack-bootstrap.js", "ctx"),
+    ).resolves.toContain("__suite-host.html");
+  });
+
+  it("opens two installed packs independently, without a document in either", async () => {
+    resetDisk();
+    const first = await signedManifest(sealed, ["documents"], { id: "alpha", name: "Alpha" });
+    const second = await signedManifest(sealed, ["documents"], { id: "beta", name: "Beta" });
+    const packs = store();
+    expect(await packs.install(packArchive(first.manifest, first.files))).toMatchObject({
+      ok: true,
+    });
+    expect(await packs.install(packArchive(second.manifest, second.files))).toMatchObject({
+      ok: true,
+    });
+    const installed = await packs.discover();
+    const alpha = installed.find((candidate) => candidate.manifest.id === "alpha");
+    const beta = installed.find((candidate) => candidate.manifest.id === "beta");
+    if (alpha === undefined || beta === undefined) throw new Error("both packs did not install");
+
+    await expect(
+      packs.prepareEntry(alpha, "https://localhost/pack-bootstrap.js", "ctx-alpha"),
+    ).resolves.toContain("packs/alpha/1.0.0/__suite-host.html");
+    await expect(
+      packs.prepareEntry(beta, "https://localhost/pack-bootstrap.js", "ctx-beta"),
+    ).resolves.toContain("packs/beta/1.0.0/__suite-host.html");
   });
 
   it("refuses a listed file removed from an installed pack", async () => {

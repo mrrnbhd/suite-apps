@@ -50,9 +50,9 @@ after checking `Suite-Desk-Setup-0.8.0.exe.sha256` on the release page.
 
 | App | Channel | Maturity | Version | Install |
 | --- | --- | --- | --- | --- |
-| [Suite Go](https://github.com/mrrnbhd/suite-apps/blob/main/hosts/go/CHANGELOG.md) | stable | pre-alpha | 0.7.0 | `suite-go-0.7.0.apk` (not uploaded yet) |
+| [Suite Go](https://github.com/mrrnbhd/suite-apps/blob/main/hosts/go/CHANGELOG.md) | stable | pre-alpha | 0.8.0 | `suite-go-0.8.0.apk` (not uploaded yet) |
 
-Suite Go is not a Flatpak. Its release-signed APK, `suite-go-0.7.0.apk`, is not attached to this release.
+Suite Go is not a Flatpak. Its release-signed APK, `suite-go-0.8.0.apk`, is not attached to this release.
 Attach it to the draft before publishing; after publication the assets are locked.
 
 ## Update

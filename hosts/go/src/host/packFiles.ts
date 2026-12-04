@@ -530,6 +530,18 @@ export function createPackFiles(scope: PackFilesScope): FileService {
   return serviceAround(storeFor(scope));
 }
 
+/**
+ * Create this pack's data root before its first script runs.
+ *
+ * A pack that declares `files` may expect its scoped store to exist on its
+ * first call; opening it here makes that true for a freshly installed pack, not
+ * only after some earlier pack happened to write a file. The root is created
+ * idempotently and the cached store is reused by every later call.
+ */
+export async function ensurePackFilesRoot(scope: PackFilesScope): Promise<void> {
+  await storeFor(scope);
+}
+
 /** A service over a caller-supplied backend. Used by tests; never by the app. */
 export function createPackFilesWith(
   scope: PackFilesScope,

@@ -295,10 +295,31 @@ async function writeTextFile(path: string, text: string): Promise<void> {
   });
 }
 
+/** The text at a path, or null when there is no readable file there. */
+async function readTextFileOrNull(path: string): Promise<string | null> {
+  try {
+    return await readTextFile(path);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Create a directory, tolerating the one answer that means it is already done.
+ *
+ * Android's filesystem plugin reports `mkdir` on an existing directory as
+ * `Directory ... already exists, cannot be overwritten` even with
+ * `recursive: true` (the flag only creates missing parents). A host that treats
+ * that as a failure cannot open a pack twice, so an existing directory is
+ * stat'ed and accepted; a file or anything else at the path is still an error.
+ */
 async function ensureDir(path: string): Promise<void> {
-  await Filesystem.mkdir({ path, directory: Directory.Data, recursive: true }).catch(
-    () => undefined,
-  );
+  try {
+    await Filesystem.mkdir({ path, directory: Directory.Data, recursive: true });
+  } catch (error) {
+    const info = await Filesystem.stat({ path, directory: Directory.Data }).catch(() => null);
+    if (info === null || String(info.type) !== "directory") throw error;
+  }
 }
 
 /** Whether a file or directory exists. A missing path is `false`, never an error. */
@@ -425,6 +446,32 @@ export function createPackStore(
 
   const installed: Map<string, InstalledPack> = new Map();
   let issues: readonly PackIssue[] = [];
+
+  /**
+   * One write per wrapper path at a time.
+   *
+   * `prepareEntry` is called from an effect that can run again while the first
+   * call is still writing: the shell renders more than once as the tab and frame
+   * mount, and a pack's wrapper is written at every mount. Two concurrent native
+   * `writeFile` calls for the same new path race inside the plugin: one creates
+   * the file and the other's `createNewFile` returns false, which Android reports
+   * as `writeFile failed with: An unknown error occurred`. Serialising the write,
+   * and skipping it when the wrapper already has the same bytes, makes first open
+   * idempotent and independent of how many renders it took.
+   */
+  const entryWrites = new Map<string, Promise<void>>();
+
+  const enqueueEntryWrite = (path: string, work: () => Promise<void>): Promise<void> => {
+    const previous = entryWrites.get(path) ?? Promise.resolve();
+    const next = previous.catch(() => undefined).then(work);
+    entryWrites.set(path, next);
+    void next
+      .finally(() => {
+        if (entryWrites.get(path) === next) entryWrites.delete(path);
+      })
+      .catch(() => undefined);
+    return next;
+  };
 
   const absoluteDir = async (id: string): Promise<string> => {
     // `Filesystem.getUri` is the only supported way to learn the real path, and the
@@ -658,10 +705,17 @@ export function createPackStore(
       const baseDir = await absoluteDir(`${pack.manifest.id}/${pack.manifest.version}`);
 
       const source = await readTextFile(`${relative}/${entry}`);
-      await writeTextFile(
-        `${relative}/${wrapper}`,
-        packEntryDocument(source, bootstrapUrl, contextToken),
-      );
+      const document = packEntryDocument(source, bootstrapUrl, contextToken);
+      const wrapperPath = `${relative}/${wrapper}`;
+
+      // Queue per path, then compare: a second mount with the same bytes (the
+      // common case after the first open) costs one read and no write. A changed
+      // theme or bootstrap URL still rewrites the wrapper, once.
+      await enqueueEntryWrite(wrapperPath, async () => {
+        await ensureDir(relative);
+        if ((await readTextFileOrNull(wrapperPath)) === document) return;
+        await writeTextFile(wrapperPath, document);
+      });
       return packFileUrl(baseDir, wrapper);
     },
 
@@ -886,6 +940,16 @@ export function createPackStore(
 
     async uninstall(id) {
       installed.delete(id);
+      // Let a wrapper write that was already queued finish before the directory
+      // goes, so it cannot recreate the path `uninstall` removes.
+      const prefix = `${ROOT}/${id}/`;
+      const pending = [...entryWrites]
+        .filter(([path]) => path.startsWith(prefix))
+        .map(([, work]) => work);
+      await Promise.allSettled(pending);
+      for (const path of entryWrites.keys()) {
+        if (path.startsWith(prefix)) entryWrites.delete(path);
+      }
       // Remove the whole pack directory, every version of it, so the space actually returns.
       await Filesystem.rmdir({
         path: `${ROOT}/${id}`,

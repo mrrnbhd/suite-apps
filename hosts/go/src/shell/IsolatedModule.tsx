@@ -8,7 +8,12 @@ import type { RecentDocument } from "@suite/pack-runtime";
 import { applyScale, scaleVariables } from "@suite/theme";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { openExternalUrl } from "../host/external.js";
-import { createPackFiles, packFilesScopeOf, releasePackFileLocks } from "../host/packFiles.js";
+import {
+  createPackFiles,
+  ensurePackFilesRoot,
+  packFilesScopeOf,
+  releasePackFileLocks,
+} from "../host/packFiles.js";
 import { GO_HOST_CAPABILITIES } from "../host/packs.js";
 import { currentLegibility, resolveTheme } from "../host/theme.js";
 import { packBootstrapUrl } from "./bootstrapUrl.js";
@@ -88,7 +93,17 @@ export function IsolatedModule({
    * The context carries only what the bootstrap needs before the pack's first
    * line: which pack, which capabilities this host serves and the manifest
    * declared, and the painted tokens. No document, path or token is in it.
+   *
+   * The shell re-renders as a tab and its frame mount, and the callback prop is
+   * a new function on each parent render. The prepared key keeps those renders
+   * from asking the store to prepare the same wrapper again; the store also
+   * serialises a genuine second call, so a first open cannot race itself.
    */
+  const prepare = useRef(prepareEntry);
+  useEffect(() => {
+    prepare.current = prepareEntry;
+  }, [prepareEntry]);
+  const preparedKey = useRef<string | null>(null);
   useEffect(() => {
     let cancelled = false;
     setEntryFailure(null);
@@ -104,19 +119,26 @@ export function IsolatedModule({
       declaredCapabilities: [...manifest.capabilities, ...optional],
       theme: resolveTheme(),
     });
-    void prepareEntry(packBootstrapUrl(), context)
+    const key = `${manifest.id}@${manifest.version}:${context}`;
+    if (preparedKey.current === key) return;
+    void prepare
+      .current(packBootstrapUrl(), context)
       .then((url) => {
+        // Recorded only after the wrapper exists, so a cancelled mount or a failed
+        // write cannot make the next effect believe preparation is already done.
+        preparedKey.current = key;
         if (cancelled) return;
         setSource(url);
       })
       .catch((error: unknown) => {
+        preparedKey.current = null;
         if (cancelled) return;
         setEntryFailure(error instanceof Error ? error.message : String(error));
       });
     return () => {
       cancelled = true;
     };
-  }, [manifest, prepareEntry]);
+  }, [manifest]);
 
   /**
    * Copy the host's painted tokens into the pack document.
@@ -161,6 +183,31 @@ export function IsolatedModule({
    * message cannot talk the bridge into another pack's store.
    */
   const files = useMemo(() => createPackFiles(packFilesScopeOf(manifest)), [manifest]);
+
+  /**
+   * A freshly installed pack has no `pack-files/<id>` root yet. Open it while
+   * the frame is being prepared, so the pack's first file call is not also the
+   * first filesystem write on the device. This is host-owned state, created from
+   * the manifest the host verified; the pack never names the root.
+   */
+  const declaresFiles =
+    manifest.capabilities.includes("files") ||
+    manifest.optionalCapabilities?.includes("files") === true;
+  useEffect(() => {
+    if (!declaresFiles) return;
+    let cancelled = false;
+    void ensurePackFilesRoot(packFilesScopeOf(manifest)).catch((error: unknown) => {
+      if (cancelled) return;
+      setEntryFailure(
+        `Its file store could not be created: ${
+          error instanceof Error ? error.message : String(error)
+        }`,
+      );
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [manifest, declaresFiles]);
 
   useEffect(() => {
     const stop = serveFrame({

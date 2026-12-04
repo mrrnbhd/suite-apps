@@ -482,7 +482,7 @@ export function HostTabBar({
 	}
 
 	const rowOne = (
-		<div className="flex min-w-0 flex-1 items-center gap-2">
+		<div className="host-tabs flex min-w-0 flex-1 items-center gap-2">
 			{tabs.length === 0 ? (
 				<span className="hidden whitespace-nowrap text-[length:var(--text-caption,11px)] text-[var(--ink-faint)] sm:inline">
 					No open tabs
@@ -576,7 +576,7 @@ export function HostTabBar({
 											onClose(tab.id);
 										}}
 										className={cx(
-											"mr-1 flex h-5 w-5 items-center justify-center rounded-sm text-[var(--ink-faint)] opacity-0 hover:bg-[var(--surface-sunk)] hover:text-[var(--ink)] focus-visible:opacity-100 group-hover/tab:opacity-100 [@media(pointer:coarse)]:opacity-100",
+											"mr-1 flex h-5 w-5 items-center justify-center rounded-sm text-[var(--ink-faint)] opacity-0 hover:bg-[var(--surface-sunk)] hover:text-[var(--ink)] focus-visible:opacity-100 group-hover/tab:opacity-100 [@media(pointer:coarse)]:opacity-100 @max-5xl:opacity-100",
 											MOTION,
 											FOCUS_RING,
 										)}

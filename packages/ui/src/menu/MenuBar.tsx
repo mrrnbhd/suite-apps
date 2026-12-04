@@ -256,7 +256,9 @@ export const MenuBar = forwardRef<HTMLElement, MenuBarProps>(function MenuBar(
       ) : null}
 
       {/* Zone 3: Navigation (Mini-App Takeover Slot) */}
-      {takeover ? <div className="flex min-w-0 flex-initial items-center">{takeover}</div> : null}
+      {takeover ? (
+        <div className="menu-bar-navigation flex min-w-0 flex-initial items-center">{takeover}</div>
+      ) : null}
 
       {/* Zone 4: Search */}
       {search ? (

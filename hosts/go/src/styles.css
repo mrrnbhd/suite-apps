@@ -178,6 +178,42 @@
   }
 }
 
+@media (max-width: 767px) {
+  /*
+   * A phone gets the tab strip on its own row.
+   *
+   * The bar's other zones (mark, search, sync, Settings) cannot share a 390px line
+   * with a readable tab, so the shared strip was shrinking to zero and a phone had no
+   * visible tabs at all. On a narrow window the strip takes the full width under the
+   * controls, keeps its own horizontal scroll and its close buttons, and the tablet
+   * and desktop bars are unchanged.
+   */
+  .host-bar .app-bar {
+    flex-wrap: wrap;
+    row-gap: 0;
+    /* The shared bar names a fixed height utility; a wrapped phone bar must grow
+       instead of letting the second row paint over the surface below it. */
+    height: auto;
+    min-height: var(--menu-bar-height, 44px);
+    padding-bottom: 4px;
+  }
+
+  .host-bar .menu-bar-navigation {
+    order: 10;
+    flex: 1 0 100%;
+    min-width: 0;
+    padding-bottom: 2px;
+  }
+
+  .host-bar .menu-bar-navigation .host-tabs {
+    flex: 1 1 auto;
+  }
+
+  .host-bar .menu-bar-navigation nav {
+    flex: 1 1 auto;
+  }
+}
+
 @media (max-width: 760px) {
   .screen {
     padding: 20px 16px calc(env(safe-area-inset-bottom, 0px) + 40px);
