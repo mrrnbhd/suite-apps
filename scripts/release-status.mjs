@@ -487,8 +487,19 @@ export function releasesTablesDrift(
     );
   }
   const { snapshotDate, tagDate } = releaseDates(entries, { channel: STABLE_CHANNEL });
+  const expectedTag = aggregateTag(tagDate, STABLE_CHANNEL);
   const pageTag = releaseTagFromPage(text);
-  const tag = pageTag ?? aggregateTag(tagDate, STABLE_CHANNEL);
+  // A page that still links an older release is stale even when its rows match:
+  // the tag is the snapshot the mirror names, and a newer snapshot must not
+  // point at the previous shipment. A tag newer than the newest changelog date
+  // is a deliberate `--date` backfill and stays legitimate.
+  if (pageTag !== null && pageTag < expectedTag) {
+    return (
+      `${RELEASES_FILE} names ${pageTag}, older than ${expectedTag}; run ` +
+      "`node scripts/release-status.mjs --write` and commit the result"
+    );
+  }
+  const tag = pageTag ?? expectedTag;
   // `--write` passes the same flags from the release it read: unpublished means
   // no tag link and no live artifact, published means both. Using one state for
   // all three keeps the expected page identical to what the writer produced.

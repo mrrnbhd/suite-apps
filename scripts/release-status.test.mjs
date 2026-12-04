@@ -1589,6 +1589,19 @@ describe("channel releases", () => {
       "a known alias makes the versioned fallback stale",
     );
 
+    const olderTag = releasesPage(entries, {
+      date: "2026-11-22",
+      tag: "suite-2026.11.20",
+      aggregatePublished: true,
+      apkLive: true,
+      windowsLive: true,
+    });
+    assert.match(
+      releasesTablesDrift(olderTag, { entries }),
+      /names suite-2026\.11\.20, older than suite-2026\.11\.22/u,
+      "an older published tag is stale even when every row matches",
+    );
+
     const staleRow = page.replace("0.2.0", "0.1.9");
     assert.match(releasesTablesDrift(staleRow, { entries }), /generated tables are out of date/u);
     const removedWindows = page.replace(/^\| \[Suite Desk \(Windows\)\].*\n/mu, "");
