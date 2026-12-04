@@ -18,8 +18,14 @@ const reviewed = (fingerprint: string, capabilities: readonly PackCapability[]) 
   publisher: { id: "suite", fingerprint },
 });
 
-const installed = (fingerprint: string, capabilities: readonly PackCapability[]) => ({
-  capabilities,
+const installed = (
+  fingerprint: string,
+  requiredCapabilities: readonly PackCapability[],
+  optionalCapabilities: readonly PackCapability[] = [],
+) => ({
+  requiredCapabilities,
+  // The effective list the installed record carries for display.
+  capabilities: [...requiredCapabilities, ...optionalCapabilities],
   publisher: { id: "suite", fingerprint },
 });
 
@@ -65,5 +71,25 @@ describe("the first-run post-install check", () => {
     expect(
       reviewedArchiveChange(reviewed("key-a", ["documents"]), installed("key-a", ["documents"])),
     ).toBeNull();
+  });
+
+  it("does not treat a manifest's optional capabilities as a changed review", () => {
+    // Canvas and Planner declare optional services (relay, recents, commands). The
+    // catalogue row carries the required list, so those must not look like a swap.
+    expect(
+      reviewedArchiveChange(
+        reviewed("key-a", ["documents", "files"]),
+        installed("key-a", ["documents", "files"], ["relay", "recents"]),
+      ),
+    ).toBeNull();
+  });
+
+  it("still catches a required capability the review did not show", () => {
+    expect(
+      reviewedArchiveChange(
+        reviewed("key-a", ["documents", "files"]),
+        installed("key-a", ["documents", "files", "network"], ["relay"]),
+      ),
+    ).toBe("capabilities");
   });
 });

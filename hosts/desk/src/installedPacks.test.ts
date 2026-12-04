@@ -59,6 +59,7 @@ interface FixtureOptions {
   readonly minimumHostVersion?: number;
   readonly ring?: PackManifest["ring"];
   readonly capabilities?: readonly PackCapability[];
+  readonly optionalCapabilities?: readonly PackCapability[];
   /** Documents the manifest declares. */
   readonly documents?: PackManifest["documents"];
   /** What the signed manifest lists. */
@@ -102,6 +103,9 @@ async function fixture(options: FixtureOptions = {}): Promise<Fixture> {
       ? {}
       : { publisher: { id: options.publisherId ?? "suite", key: keys.publicKeyBase64 } }),
     capabilities: options.capabilities ?? [],
+    ...(options.optionalCapabilities === undefined
+      ? {}
+      : { optionalCapabilities: options.optionalCapabilities }),
     files: await digestPackFiles(payload),
     ...(options.documents === undefined ? {} : { documents: options.documents }),
     ...(options.description === undefined ? {} : { description: options.description }),
@@ -179,6 +183,18 @@ describe("installed pack verification", () => {
       description: "A demo for the host boundary.",
       source: "installed",
     });
+  });
+
+  it("keeps the required capabilities apart from the optional grants", async () => {
+    const root = await temporaryRoot();
+    const pack = await fixture({
+      capabilities: ["documents"],
+      optionalCapabilities: ["relay", "recents"],
+    });
+    const installed = await install(root, pack);
+
+    expect(installed.requiredCapabilities).toEqual(["documents"]);
+    expect(installed.capabilities).toEqual(["documents", "relay", "recents"]);
   });
 
   it("refuses a pack signed by a different key", async () => {

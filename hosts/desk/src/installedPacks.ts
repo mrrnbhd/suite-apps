@@ -101,6 +101,15 @@ export interface InstalledPackInfo extends PackInfo {
   readonly source: "installed";
   /** Every installed pack resolved a publisher; only a development directory has none. */
   readonly publisher: PackPublisherView;
+  /**
+   * Exactly the capabilities the manifest requires.
+   *
+   * `capabilities` is the effective list: it also carries the optional grants the
+   * host may serve. A consent comparison has to use the required list, because the
+   * catalogue row a person reviewed shows that list and an optional capability is
+   * grantable later rather than part of the install decision (S4.1).
+   */
+  readonly requiredCapabilities: readonly PackCapability[];
 }
 
 /** One candidate that was refused. `id` and `version` are null when the path never yielded them. */
@@ -1205,6 +1214,7 @@ function installedInfo(
     capabilities: [
       ...new Set([...manifest.capabilities, ...(manifest.optionalCapabilities ?? [])]),
     ],
+    requiredCapabilities: manifest.capabilities,
     ring: packRing(manifest),
     ...(packMinimumHost(manifest) === undefined
       ? {}
