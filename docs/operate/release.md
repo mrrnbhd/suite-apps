@@ -346,7 +346,7 @@ Build it on Windows (or the Windows runner) after the shared libraries:
 node hosts/desk/scripts/package-windows.mjs --channel stable
 ```
 
-.github/workflows/release.yml` runs the same command in its `windows` job for every stable, nightly
+`.github/workflows/release.yml` runs the same command in its `windows` job for every stable, nightly
 and preview publication. That job installs the NSIS package silently, launches the installed app for
 ten seconds, runs the pack-catalogue and update-feed smoke, writes the installer's `.sha256`, attests
 the bytes and uploads them for the publish job.
