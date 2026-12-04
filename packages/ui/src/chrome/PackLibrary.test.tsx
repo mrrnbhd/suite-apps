@@ -1,6 +1,6 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { createElement } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   formatBytes,
   PackLibrary,
@@ -15,7 +15,6 @@ const catalogueEntry = (
   name: "Budget",
   version: "1.0.0",
   description: "Envelopes, accounts and reports.",
-  color: "hsl(280 68% 62%)",
   trusted: true,
   refusal: null,
   publisher: { id: "suite", fingerprint: "aa:bb:cc:dd" },
@@ -31,7 +30,6 @@ const installed = (overrides: Partial<PackRow> = {}): PackRow => ({
   version: "0.4.0",
   description: "Boards, cards and the book reader.",
   capabilities: ["documents"],
-  color: "hsl(210 68% 62%)",
   source: "installed",
   publisher: { id: "suite", fingerprint: "aa:bb:cc:dd" },
   update: null,
@@ -63,6 +61,8 @@ function draw(overrides: Partial<PackLibraryProps> = {}) {
   return render(createElement(PackLibrary, props(overrides)));
 }
 
+afterEach(() => vi.unstubAllGlobals());
+
 describe("the pack ledger", () => {
   it("draws the search, the count and the shared card in a row", () => {
     draw({ packs: [installed()], catalogue: [catalogueEntry()] });
@@ -74,7 +74,7 @@ describe("the pack ledger", () => {
     expect(
       screen.getByRole("button", { name: /^Canvas/u }),
     ).toBeInTheDocument();
-    expect(screen.getAllByRole("button", { name: "Details" })).toHaveLength(2);
+    expect(screen.getAllByRole("button", { name: /^Details for /u })).toHaveLength(2);
   });
 
   it("opens the first app's record beside the list on a wide surface", () => {
@@ -109,7 +109,9 @@ describe("the pack ledger", () => {
       onInstallPack,
     });
     expect(screen.getByText("v0.4.0 → v0.5.0")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Update" }));
+    fireEvent.click(
+      screen.getAllByRole("button", { name: "Update Canvas to v0.5.0" })[0] as HTMLElement,
+    );
     expect(onInstallPack).toHaveBeenCalledWith("canvas", "0.5.0");
   });
 
@@ -127,21 +129,21 @@ describe("the pack ledger", () => {
     expect(record).toHaveTextContent("Older versions stay on this device");
     fireEvent.click(screen.getByRole("button", { name: "Open Canvas" }));
     expect(onOpenPack).toHaveBeenCalledWith("canvas");
-    fireEvent.click(screen.getByRole("button", { name: "Remove v0.3.1" }));
+    fireEvent.click(screen.getByRole("button", { name: "Remove v0.3.1 from Canvas" }));
     expect(onUninstallPack).toHaveBeenCalledWith("canvas", "0.3.1");
   });
 
   it("offers reinstall in the record", () => {
     const onInstallPack = vi.fn();
     draw({ packs: [installed()], onInstallPack });
-    fireEvent.click(screen.getByRole("button", { name: "Reinstall 0.4.0" }));
+    fireEvent.click(screen.getByRole("button", { name: "Reinstall 0.4.0 for Canvas" }));
     expect(onInstallPack).toHaveBeenCalledWith("canvas", "0.4.0");
   });
 
   it("offers uninstall in the record", () => {
     const onUninstallPack = vi.fn();
     draw({ packs: [installed()], onUninstallPack });
-    fireEvent.click(screen.getByRole("button", { name: "Uninstall" }));
+    fireEvent.click(screen.getByRole("button", { name: "Uninstall Canvas v0.4.0" }));
     expect(onUninstallPack).toHaveBeenCalledWith("canvas", "0.4.0");
   });
 
@@ -159,7 +161,7 @@ describe("the pack ledger", () => {
           : null,
     });
     expect(screen.getByRole("alert")).toHaveTextContent("Verification failed.");
-    expect(screen.getByRole("button", { name: "Retry" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Retry Budget install" })).toBeEnabled();
   });
 
   it("keeps a denied capability visible with Ask again", () => {
@@ -176,7 +178,7 @@ describe("the pack ledger", () => {
       0,
     );
     fireEvent.click(
-      screen.getByRole("button", { name: "Ask about recent files" }),
+      screen.getByRole("button", { name: "Ask about recent files for Canvas" }),
     );
     expect(onReaskConsent).toHaveBeenCalledWith("canvas", "recents");
   });
@@ -207,7 +209,7 @@ describe("the pack ledger", () => {
     draw({ catalogue: [catalogueEntry()], onInstallPack });
     fireEvent.click(
       screen.getAllByRole("button", {
-        name: "Install v1.0.0",
+        name: "Install v1.0.0 for Budget",
       })[0] as HTMLElement,
     );
     expect(onInstallPack).toHaveBeenCalledWith("budget", "1.0.0");
@@ -249,6 +251,23 @@ describe("the pack ledger", () => {
     const record = screen.getByLabelText("App record");
     expect(record).toHaveTextContent("Planner");
     expect(record).toHaveFocus();
+  });
+
+  it("puts focus on the phone sheet's record heading", () => {
+    vi.stubGlobal(
+      "matchMedia",
+      vi.fn(() => ({
+        matches: true,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      })),
+    );
+    draw({
+      packs: [installed(), installed({ id: "planner", name: "Planner" })],
+      focusPackId: "planner",
+    });
+    const dialog = screen.getByRole("dialog", { name: "Planner details" });
+    expect(within(dialog).getByRole("heading", { name: "Planner" })).toHaveFocus();
   });
 
   it("formats an archive size the way the record does", () => {

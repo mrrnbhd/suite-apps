@@ -32,7 +32,7 @@ describe("the install toast", () => {
     expect(status).toHaveTextContent("Canvas 0.2.1 installed.");
     expect(status).not.toHaveTextContent("fingerprint");
     expect(status).not.toHaveTextContent("capabilities");
-    expect(screen.getByRole("button", { name: "Details" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Details for Canvas" })).toBeEnabled();
     expect(screen.getByRole("button", { name: "Dismiss" })).toBeEnabled();
   });
 
@@ -82,7 +82,7 @@ describe("the install toast", () => {
         onDismiss={() => {}}
       />,
     );
-    fireEvent.click(screen.getByRole("button", { name: "Details" }));
+    fireEvent.click(screen.getByRole("button", { name: "Details for Budget" }));
     expect(onDetails).toHaveBeenCalledWith(latest);
   });
 

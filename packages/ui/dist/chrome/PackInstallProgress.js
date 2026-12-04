@@ -63,13 +63,13 @@ export function installProgressFraction(progress) {
         return 0;
     return Math.min(received / total, 1);
 }
-export function PackInstallProgress({ progress }) {
+export function PackInstallProgress({ progress, label }) {
     const text = installProgressText(progress);
     const fraction = installProgressFraction(progress);
     const failed = progress.stage === "failed";
     const percent = fraction === null ? 0 : Math.round(fraction * 100);
     // Spans with block/flex classes, so the component is valid inside a card button
     // (Home's tile) as well as in the library's column and the first-run row.
-    return (_jsxs("span", { className: "install-progress", "data-stage": progress.stage, children: [failed ? null : (_jsx("span", { className: "install-progress-track", role: "progressbar", "aria-label": "Install progress", "aria-valuemin": 0, "aria-valuemax": 100, ...(fraction === null ? {} : { "aria-valuenow": percent }), "data-determinate": fraction === null ? "false" : "true", children: fraction === null ? (_jsx("span", { className: "install-progress-indeterminate" })) : (_jsx("span", { className: "install-progress-fill", style: { width: `${percent}%` } })) })), _jsx("span", { className: "install-progress-text", role: failed ? "alert" : "status", "aria-live": failed ? "assertive" : "polite", "aria-atomic": "true", children: text })] }));
+    return (_jsxs("span", { className: "install-progress", "data-stage": progress.stage, children: [_jsx("span", { className: "install-progress-track", role: "progressbar", "aria-label": "Install progress", "aria-valuemin": 0, "aria-valuemax": 100, ...(fraction === null ? {} : { "aria-valuenow": percent }), "data-determinate": fraction === null ? "false" : "true", children: fraction === null ? (_jsx("span", { className: "install-progress-indeterminate" })) : (_jsx("span", { className: "install-progress-fill", style: { width: `${percent}%` } })) }), _jsxs("span", { className: "install-progress-text", role: failed ? "alert" : "status", "aria-live": failed ? "assertive" : "polite", "aria-atomic": "true", children: [label === undefined ? null : _jsxs("span", { className: "visually-hidden", children: [label, ": "] }), text] })] }));
 }
 //# sourceMappingURL=PackInstallProgress.js.map

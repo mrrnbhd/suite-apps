@@ -1,7 +1,6 @@
 import type { CataloguePackRow, PackRow } from "@suite/ui/chrome";
 import type { ShellState } from "../../../shared.js";
 import { highestCatalogueEntries, highestTrustedUpdate } from "../../catalogueReducer.js";
-import { colorFor } from "../state.js";
 
 /**
  * Map the host's snapshot into the shared chrome's view types.
@@ -69,7 +68,6 @@ export function toPackRows(state: ShellState): readonly PackRow[] {
       version: pack.version,
       description: pack.description,
       capabilities: pack.capabilities,
-      color: colorFor(pack.id),
       source: pack.source,
       publisher: pack.publisher,
       update: update === undefined ? null : { id: update.id, version: update.version },
@@ -87,7 +85,6 @@ export function toCatalogueRows(state: ShellState): readonly CataloguePackRow[] 
     name: entry.name,
     version: entry.version,
     description: entry.description,
-    color: colorFor(entry.id),
     trusted: entry.trusted,
     refusal: entry.refusal,
     publisher: entry.publisher,

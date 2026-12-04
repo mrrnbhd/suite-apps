@@ -1,5 +1,5 @@
 import * as DialogPrimitive from "@radix-ui/react-dialog";
-import { type ReactNode, useRef } from "react";
+import { type ReactNode, type RefObject, useRef } from "react";
 import { cx } from "./cx.js";
 import { EDGE, INK, SURFACE } from "./tokens.js";
 
@@ -42,6 +42,14 @@ export interface ModalProps {
    * with its own levels steps back one instead of dismissing.
    */
   readonly onEscapeKeyDown?: (event: globalThis.KeyboardEvent) => void;
+  /**
+   * The element to focus when the dialog opens.
+   *
+   * A sheet whose record is the point of the dialog lands on that record's heading,
+   * not on its close button. Without this, a toast's Details would open the sheet and
+   * leave the keyboard on the dismiss control.
+   */
+  readonly initialFocus?: RefObject<HTMLElement | null>;
 }
 
 const SIZES = {
@@ -62,6 +70,7 @@ export function Modal({
   size = "md",
   className,
   onEscapeKeyDown,
+  initialFocus,
 }: ModalProps) {
   // Radix restores focus on close, but capture the opener explicitly as well: a caller may
   // unmount the dialog in the same render that closes it, and the explicit target survives
@@ -88,9 +97,13 @@ export function Modal({
           {...(description === undefined ? { "aria-describedby": undefined } : {})}
           aria-modal="true"
           onEscapeKeyDown={onEscapeKeyDown}
-          onOpenAutoFocus={() => {
+          onOpenAutoFocus={(event) => {
             restoreTo.current =
               document.activeElement instanceof HTMLElement ? document.activeElement : null;
+            if (initialFocus?.current !== null && initialFocus?.current !== undefined) {
+              event.preventDefault();
+              initialFocus.current.focus();
+            }
           }}
           onCloseAutoFocus={(event) => {
             event.preventDefault();

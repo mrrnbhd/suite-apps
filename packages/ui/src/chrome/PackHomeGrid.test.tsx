@@ -9,7 +9,6 @@ const installed = (overrides: Partial<PackRow> = {}): PackRow => ({
   version: "0.4.0",
   description: "Boards, cards and the book reader.",
   capabilities: ["documents"],
-  color: "var(--hue-blue)",
   source: "installed",
   publisher: { id: "suite", fingerprint: "aa:bb" },
   update: null,
@@ -23,7 +22,6 @@ const catalogue = (overrides: Partial<CataloguePackRow> = {}): CataloguePackRow 
   name: "Budget",
   version: "1.0.0",
   description: "Envelopes, accounts and reports.",
-  color: "var(--hue-green)",
   trusted: true,
   refusal: null,
   publisher: { id: "suite", fingerprint: "aa:bb" },
@@ -71,7 +69,7 @@ describe("the Home app grid", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /^Budget/u }));
     expect(screen.getByRole("dialog", { name: "Budget details" })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Install v1.0.0" }));
+    fireEvent.click(screen.getByRole("button", { name: "Install v1.0.0 for Budget" }));
     expect(onInstall).toHaveBeenCalledWith("budget", "1.0.0");
   });
 
@@ -92,10 +90,12 @@ describe("the Home app grid", () => {
   });
 
   it("names a failed stage and keeps the app's install action retryable", () => {
+    const onInstall = vi.fn();
     render(
       <PackHomeGrid
         {...props({
           catalogue: [catalogue()],
+          onInstall,
           installProgress: (id) =>
             id === "budget"
               ? {
@@ -111,8 +111,8 @@ describe("the Home app grid", () => {
     expect(screen.getByRole("alert")).toHaveTextContent(
       "Extraction failed. The pack could not be written to this device.",
     );
-    fireEvent.click(screen.getByRole("button", { name: /^Budget/u }));
-    expect(screen.getByRole("button", { name: "Install v1.0.0" })).toBeEnabled();
+    fireEvent.click(screen.getByRole("button", { name: "Retry Budget install" }));
+    expect(onInstall).toHaveBeenCalledWith("budget", "1.0.0");
   });
 
   it("takes the one update action from an update tile", () => {

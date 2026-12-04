@@ -34,6 +34,7 @@ function appMark(app) {
 export function PackLibrary({ packs, catalogue, cataloguePresent, catalogueSource, refusalLabel, query, onQuery, openPackIds, onOpenPack, onInstallPack, onReaskConsent, onUninstallPack, onAddPack, onRotateKey, onAddRevocation, onError, installProgress, focusSignal, focusPackId, }) {
     const search = useRef(null);
     const record = useRef(null);
+    const recordHeading = useRef(null);
     const focusPending = useRef(false);
     const appliedFocus = useRef(null);
     const narrow = useMedia(NARROW);
@@ -46,7 +47,7 @@ export function PackLibrary({ packs, catalogue, cataloguePresent, catalogueSourc
     const [busy, setBusy] = useState(null);
     const selected = selectedId === null
         ? null
-        : (apps.find((app) => app.id === selectedId) ?? null);
+        : (visible.find((app) => app.id === selectedId) ?? null);
     useEffect(() => {
         if (focusSignal === undefined)
             return;
@@ -63,8 +64,10 @@ export function PackLibrary({ packs, catalogue, cataloguePresent, catalogueSourc
             return;
         appliedFocus.current = focusPackId;
         focusPending.current = true;
+        if (!visible.some((app) => app.id === focusPackId))
+            onQuery("");
         setSelectedId(focusPackId);
-    }, [apps, focusPackId]);
+    }, [apps, focusPackId, onQuery, visible]);
     useEffect(() => {
         if (focusPackId !== null &&
             focusPackId !== undefined &&
@@ -79,8 +82,11 @@ export function PackLibrary({ packs, catalogue, cataloguePresent, catalogueSourc
         if (!focusPending.current || selected?.id !== focusPackId)
             return;
         focusPending.current = false;
-        record.current?.focus();
-    }, [focusPackId, selected?.id]);
+        if (narrow)
+            recordHeading.current?.focus();
+        else
+            record.current?.focus();
+    }, [focusPackId, narrow, selected?.id]);
     const perform = (id, action) => {
         if (busy !== null)
             return;
@@ -100,19 +106,23 @@ export function PackLibrary({ packs, catalogue, cataloguePresent, catalogueSourc
         const failed = progress?.stage === "failed";
         const disabled = busy === app.id || !app.installable;
         if (app.status === "update") {
-            return (_jsx(Button, { variant: "secondary", size: "sm", disabled: disabled, onClick: () => install(app), children: failed ? "Retry" : "Update" }));
+            return (_jsx(Button, { variant: "secondary", size: "sm", disabled: disabled, "aria-label": failed
+                    ? `Retry ${app.name} update`
+                    : `Update ${app.name} to v${app.update ?? app.version}`, onClick: () => install(app), children: failed ? "Retry" : "Update" }));
         }
         if (app.status === "available") {
-            return (_jsx(Button, { variant: "secondary", size: "sm", disabled: disabled, onClick: () => install(app), children: failed ? "Retry" : `Install v${app.version}` }));
+            return (_jsx(Button, { variant: "secondary", size: "sm", disabled: disabled, "aria-label": failed
+                    ? `Retry ${app.name} install`
+                    : `Install v${app.version} for ${app.name}`, onClick: () => install(app), children: failed ? "Retry" : `Install v${app.version}` }));
         }
         if (app.status === "unavailable") {
-            return (_jsx(Button, { variant: "secondary", size: "sm", disabled: true, children: app.catalogue === null
+            return (_jsx(Button, { variant: "secondary", size: "sm", disabled: true, "aria-label": `Cannot install ${app.name}`, children: app.catalogue === null
                     ? "Cannot install"
                     : (refusalLabel?.(app.catalogue) ?? "Cannot install") }));
         }
         return null;
     };
-    const details = (app) => (_jsx(Button, { variant: "ghost", size: "sm", onClick: () => setSelectedId(app.id), children: "Details" }));
+    const details = (app) => (_jsx(Button, { variant: "ghost", size: "sm", "aria-label": `Details for ${app.name}`, onClick: () => setSelectedId(app.id), children: "Details" }));
     const rows = visible.map((app) => {
         const mark = appMark(app);
         const progress = installProgress?.(app.id) ?? null;
@@ -140,7 +150,7 @@ export function PackLibrary({ packs, catalogue, cataloguePresent, catalogueSourc
                         : (() => {
                             const label = refusalLabel?.(selected.catalogue);
                             return label === undefined ? {} : { refusalLabel: label };
-                        })()), onOpen: onOpenPack, onInstall: (id, version) => perform(id, () => onInstallPack(id, version)), onUninstall: (_id, version) => remove(selected, version), onReaskConsent: onReaskConsent }) })), selected === null ? null : (_jsx(Modal, { open: narrow, onClose: () => setSelectedId(null), label: `${selected.name} details`, size: "lg", className: "host-chrome pack-ledger-sheet max-sm:bottom-0 max-sm:left-0 max-sm:top-auto max-sm:max-h-[88vh] max-sm:w-full max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-b-none", children: _jsx(PackRecord, { app: selected, busy: busy === selected.id, ...(selected.catalogue === null
+                        })()), onOpen: onOpenPack, onInstall: (id, version) => perform(id, () => onInstallPack(id, version)), onUninstall: (_id, version) => remove(selected, version), onReaskConsent: onReaskConsent }) })), selected === null ? null : (_jsx(Modal, { open: narrow, onClose: () => setSelectedId(null), label: `${selected.name} details`, size: "lg", initialFocus: recordHeading, className: "host-chrome pack-ledger-sheet max-sm:bottom-0 max-sm:left-0 max-sm:top-auto max-sm:max-h-[88vh] max-sm:w-full max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-b-none", children: _jsx(PackRecord, { app: selected, busy: busy === selected.id, headingRef: recordHeading, ...(selected.catalogue === null
                         ? {}
                         : (() => {
                             const label = refusalLabel?.(selected.catalogue);

@@ -51,7 +51,9 @@ export function PackToast({
   onDismiss,
   placement = "host",
 }: PackToastProps) {
-  const [paused, setPaused] = useState(false);
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const paused = hovered || focused;
   const remaining = useRef(DURATION);
   const started = useRef(0);
   const dismiss = useRef(onDismiss);
@@ -88,10 +90,10 @@ export function PackToast({
       role="status"
       aria-live="polite"
       aria-atomic="true"
-      onMouseEnter={() => setPaused(true)}
-      onMouseLeave={() => setPaused(false)}
-      onFocus={() => setPaused(true)}
-      onBlur={() => setPaused(false)}
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+      onFocus={() => setFocused(true)}
+      onBlur={() => setFocused(false)}
       data-testid="pack-toast"
     >
       {toastMark(latest)}
@@ -100,6 +102,7 @@ export function PackToast({
         <button
           type="button"
           className="pack-toast-details"
+          aria-label={`Details for ${latest.name}`}
           onClick={() => onDetails(latest)}
         >
           Details

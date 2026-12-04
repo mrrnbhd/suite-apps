@@ -11,6 +11,10 @@ are in [Version ownership](../../docs/operate/release.md#version-ownership).
 
 ### Changed
 
+- **Settings → Packs is one ledger.** The old cards are now the same app card Home draws, in one list
+  with the selected app's record in a sheet: publisher, key fingerprint, versions, access, update,
+  reinstall, older versions and uninstall. A completed install is a short toast with **Details** and
+  **Dismiss**; a failure stays on its row with **Retry**.
 - **The first-run review fits the phone.** The shared wizard now keeps the chosen apps and the
   install action in a margin on a wide window and in a fixed bottom bar on the phone; **Details**
   opens as a sheet with Escape and focus return. The app row is its mark, name, version, one

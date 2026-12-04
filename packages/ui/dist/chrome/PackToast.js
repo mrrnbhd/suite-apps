@@ -24,7 +24,9 @@ function toastMark(notice) {
     return (_jsx("span", { className: "pack-toast-initial", "aria-hidden": "true", children: notice.name.trim().slice(0, 1).toUpperCase() }));
 }
 export function PackToast({ notices, onDetails, onDismiss, placement = "host", }) {
-    const [paused, setPaused] = useState(false);
+    const [hovered, setHovered] = useState(false);
+    const [focused, setFocused] = useState(false);
+    const paused = hovered || focused;
     const remaining = useRef(DURATION);
     const started = useRef(0);
     const dismiss = useRef(onDismiss);
@@ -48,6 +50,6 @@ export function PackToast({ notices, onDetails, onDismiss, placement = "host", }
     if (notices.length === 0)
         return null;
     const latest = notices[notices.length - 1];
-    return (_jsxs("div", { className: cx("pack-toast", placement === "dialog" ? "is-dialog" : "is-host"), role: "status", "aria-live": "polite", "aria-atomic": "true", onMouseEnter: () => setPaused(true), onMouseLeave: () => setPaused(false), onFocus: () => setPaused(true), onBlur: () => setPaused(false), "data-testid": "pack-toast", children: [toastMark(latest), _jsx("p", { className: "pack-toast-text", children: toastSentence(notices) }), _jsxs("div", { className: "pack-toast-actions", children: [_jsx("button", { type: "button", className: "pack-toast-details", onClick: () => onDetails(latest), children: "Details" }), _jsx("button", { type: "button", className: "pack-toast-close", "aria-label": "Dismiss", onClick: onDismiss, children: "\u00D7" })] })] }));
+    return (_jsxs("div", { className: cx("pack-toast", placement === "dialog" ? "is-dialog" : "is-host"), role: "status", "aria-live": "polite", "aria-atomic": "true", onMouseEnter: () => setHovered(true), onMouseLeave: () => setHovered(false), onFocus: () => setFocused(true), onBlur: () => setFocused(false), "data-testid": "pack-toast", children: [toastMark(latest), _jsx("p", { className: "pack-toast-text", children: toastSentence(notices) }), _jsxs("div", { className: "pack-toast-actions", children: [_jsx("button", { type: "button", className: "pack-toast-details", "aria-label": `Details for ${latest.name}`, onClick: () => onDetails(latest), children: "Details" }), _jsx("button", { type: "button", className: "pack-toast-close", "aria-label": "Dismiss", onClick: onDismiss, children: "\u00D7" })] })] }));
 }
 //# sourceMappingURL=PackToast.js.map

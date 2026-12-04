@@ -138,8 +138,6 @@ export interface PackRow {
     readonly version: string;
     readonly description: string | null;
     readonly capabilities: readonly string[];
-    /** The host's stable identity colour for this pack. */
-    readonly color: string;
     readonly source: "development" | "installed";
     /** Null only for an unsigned development directory. */
     readonly publisher: PackPublisher | null;
@@ -159,8 +157,6 @@ export interface CataloguePackRow {
     readonly name: string;
     readonly version: string;
     readonly description: string | null;
-    /** The host's stable identity colour for this pack. */
-    readonly color: string;
     readonly trusted: boolean;
     readonly refusal: string | null;
     readonly publisher: PackPublisher | null;

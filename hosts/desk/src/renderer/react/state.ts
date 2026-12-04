@@ -34,21 +34,6 @@ export interface SyncPresentation {
  * Go draws the same strip with the same list and the same hash, so a pack keeps one colour
  * across hosts, and the theme decides what that colour is in each mode.
  */
-const HUE_ROLES = [
-  "var(--hue-blue)",
-  "var(--hue-green)",
-  "var(--hue-amber)",
-  "var(--hue-rose)",
-  "var(--hue-violet)",
-  "var(--hue-slate)",
-] as const;
-
-/** A stable identity colour for a pack or Screen, where no official mark exists. */
-export function colorFor(id: string): string {
-  let hash = 0;
-  for (const character of id) hash = (hash * 31 + character.charCodeAt(0)) % 1024;
-  return HUE_ROLES[hash % HUE_ROLES.length] ?? HUE_ROLES[0];
-}
 
 /**
  * A pack tab wears the app's own mark; a Screen keeps the strip's fallback dot.

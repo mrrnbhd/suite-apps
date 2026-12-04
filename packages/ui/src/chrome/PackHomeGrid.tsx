@@ -124,7 +124,7 @@ function TileMenu({
           setOpen(!open);
         }}
         className={cx(
-          "flex h-6 w-6 items-center justify-center rounded-sm text-[length:var(--text-body,13px)] text-[var(--ink-muted)] hover:bg-[var(--surface-sunk)] hover:text-[var(--ink)]",
+          "tile-menu-trigger flex h-6 w-6 items-center justify-center rounded-sm text-[length:var(--text-body,13px)] text-[var(--ink-muted)] hover:bg-[var(--surface-sunk)] hover:text-[var(--ink)]",
           MOTION,
           FOCUS_RING,
         )}
@@ -337,6 +337,44 @@ export function PackHomeGrid({
           {visible.map((app) => {
             const mark = appMark(app, "lg");
             const progress = installProgress?.(app.id) ?? null;
+            const failed = progress?.stage === "failed";
+            const action = failed ? (
+              <Button
+                size="sm"
+                variant="primary"
+                disabled={busy === app.id}
+                aria-label={`Retry ${app.name} ${app.status === "update" ? "update" : "install"}`}
+                onClick={() =>
+                  app.status === "update" ? update(app) : install(app)
+                }
+              >
+                Retry
+              </Button>
+            ) : app.status === "update" ? (
+              <Button
+                size="sm"
+                variant="primary"
+                disabled={busy === app.id}
+                aria-label={`Update ${app.name} to v${app.update ?? app.version}`}
+                onClick={() => update(app)}
+              >
+                Update
+              </Button>
+            ) : app.status === "available" ? (
+              <Button
+                size="sm"
+                variant="primary"
+                disabled={busy === app.id || !app.installable}
+                aria-label={
+                  app.installable
+                    ? `Install v${app.version} for ${app.name}`
+                    : `Cannot install ${app.name}`
+                }
+                onClick={() => install(app)}
+              >
+                {app.installable ? `Install v${app.version}` : "Cannot install"}
+              </Button>
+            ) : undefined;
             return (
               <PackCard
                 key={app.id}
@@ -355,39 +393,12 @@ export function PackHomeGrid({
                 {...(progress === null
                   ? {}
                   : { progress: <PackInstallProgress progress={progress} /> })}
-                {...(app.status === "update"
-                  ? {
-                      action: (
-                        <Button
-                          size="sm"
-                          variant="primary"
-                          disabled={busy === app.id}
-                          onClick={() => update(app)}
-                        >
-                          Update
-                        </Button>
-                      ),
-                    }
-                  : app.status === "available"
-                    ? {
-                        action: (
-                          <Button
-                            size="sm"
-                            variant="primary"
-                            disabled={busy === app.id || !app.installable}
-                            onClick={() => install(app)}
-                          >
-                            {app.installable
-                              ? `Install v${app.version}`
-                              : "Cannot install"}
-                          </Button>
-                        ),
-                      }
-                    : {})}
+                {...(action === undefined ? {} : { action })}
                 details={
                   <Button
                     size="sm"
                     variant="ghost"
+                    aria-label={`Details for ${app.name}`}
                     onClick={() => setSelectedId(app.id)}
                   >
                     Details

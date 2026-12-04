@@ -108,7 +108,7 @@ export function PackCard({
         className={cx(
           "flex w-full flex-1 items-start gap-3 rounded-lg p-3 text-left",
           row ? "min-h-16 items-center" : undefined,
-          "hover:bg-[var(--surface-sunk)]",
+          selected ? undefined : "hover:bg-[var(--surface-sunk)]",
           MOTION,
           FOCUS_RING,
         )}
@@ -191,7 +191,7 @@ export function PackCard({
       {action === undefined && details === undefined ? null : (
         <div
           className={cx(
-            "flex shrink-0 flex-wrap items-center gap-1.5",
+            "pack-card-actions flex shrink-0 flex-wrap items-center gap-1.5",
             row
               ? "self-center pr-2"
               : "border-t border-[var(--hairline)] px-3 py-1.5",

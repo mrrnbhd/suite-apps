@@ -178,6 +178,11 @@ const preview: Preview = {
           styles: { width: "834px", height: "1112px" },
           type: "tablet",
         },
+        tabletLedger: {
+          name: "Tablet ledger · 900×800",
+          styles: { width: "900px", height: "800px" },
+          type: "tablet",
+        },
         desktop: {
           name: "Desktop · 1440×900",
           styles: { width: "1440px", height: "900px" },

@@ -105,6 +105,7 @@ export function PackLibrary({
 }: PackLibraryProps) {
   const search = useRef<HTMLInputElement | null>(null);
   const record = useRef<HTMLDivElement | null>(null);
+  const recordHeading = useRef<HTMLHeadingElement | null>(null);
   const focusPending = useRef(false);
   const appliedFocus = useRef<string | null>(null);
   const narrow = useMedia(NARROW);
@@ -124,7 +125,7 @@ export function PackLibrary({
   const selected =
     selectedId === null
       ? null
-      : (apps.find((app) => app.id === selectedId) ?? null);
+      : (visible.find((app) => app.id === selectedId) ?? null);
 
   useEffect(() => {
     if (focusSignal === undefined) return;
@@ -139,8 +140,9 @@ export function PackLibrary({
     if (!apps.some((app) => app.id === focusPackId)) return;
     appliedFocus.current = focusPackId;
     focusPending.current = true;
+    if (!visible.some((app) => app.id === focusPackId)) onQuery("");
     setSelectedId(focusPackId);
-  }, [apps, focusPackId]);
+  }, [apps, focusPackId, onQuery, visible]);
 
   useEffect(() => {
     if (
@@ -158,8 +160,9 @@ export function PackLibrary({
   useEffect(() => {
     if (!focusPending.current || selected?.id !== focusPackId) return;
     focusPending.current = false;
-    record.current?.focus();
-  }, [focusPackId, selected?.id]);
+    if (narrow) recordHeading.current?.focus();
+    else record.current?.focus();
+  }, [focusPackId, narrow, selected?.id]);
 
   const perform = (
     id: string,
@@ -190,6 +193,11 @@ export function PackLibrary({
           variant="secondary"
           size="sm"
           disabled={disabled}
+          aria-label={
+            failed
+              ? `Retry ${app.name} update`
+              : `Update ${app.name} to v${app.update ?? app.version}`
+          }
           onClick={() => install(app)}
         >
           {failed ? "Retry" : "Update"}
@@ -202,6 +210,11 @@ export function PackLibrary({
           variant="secondary"
           size="sm"
           disabled={disabled}
+          aria-label={
+            failed
+              ? `Retry ${app.name} install`
+              : `Install v${app.version} for ${app.name}`
+          }
           onClick={() => install(app)}
         >
           {failed ? "Retry" : `Install v${app.version}`}
@@ -210,7 +223,12 @@ export function PackLibrary({
     }
     if (app.status === "unavailable") {
       return (
-        <Button variant="secondary" size="sm" disabled>
+        <Button
+          variant="secondary"
+          size="sm"
+          disabled
+          aria-label={`Cannot install ${app.name}`}
+        >
           {app.catalogue === null
             ? "Cannot install"
             : (refusalLabel?.(app.catalogue) ?? "Cannot install")}
@@ -221,7 +239,12 @@ export function PackLibrary({
   };
 
   const details = (app: PackAppView): ReactNode => (
-    <Button variant="ghost" size="sm" onClick={() => setSelectedId(app.id)}>
+    <Button
+      variant="ghost"
+      size="sm"
+      aria-label={`Details for ${app.name}`}
+      onClick={() => setSelectedId(app.id)}
+    >
       Details
     </Button>
   );
@@ -397,11 +420,13 @@ export function PackLibrary({
           onClose={() => setSelectedId(null)}
           label={`${selected.name} details`}
           size="lg"
+          initialFocus={recordHeading}
           className="host-chrome pack-ledger-sheet max-sm:bottom-0 max-sm:left-0 max-sm:top-auto max-sm:max-h-[88vh] max-sm:w-full max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-b-none"
         >
           <PackRecord
             app={selected}
             busy={busy === selected.id}
+            headingRef={recordHeading}
             {...(selected.catalogue === null
               ? {}
               : (() => {

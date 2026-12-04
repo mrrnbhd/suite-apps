@@ -35,7 +35,6 @@ const extraRows: readonly PackRow[] = [
     version: "2.1.0",
     description: "A notebook that stays on this machine.",
     capabilities: ["documents"],
-    color: "hsl(45 60% 60%)",
     source: "installed",
     publisher: { id: "suite", fingerprint: "aa:bb:cc:dd" },
     update: null,
@@ -48,7 +47,6 @@ const extraRows: readonly PackRow[] = [
     version: "1.4.0",
     description: "Daily entries, kept locally.",
     capabilities: ["documents"],
-    color: "hsl(320 50% 60%)",
     source: "installed",
     publisher: { id: "suite", fingerprint: "aa:bb:cc:dd" },
     update: null,
@@ -64,12 +62,11 @@ const extraCatalogue: readonly CataloguePackRow[] = [
   "music",
   "reader",
   "studio",
-].map((id, index) => ({
+].map((id) => ({
   id,
   name: id.charAt(0).toUpperCase() + id.slice(1),
   version: "0.8.0",
   description: "A signed pack for this device.",
-  color: `hsl(${index * 46} 56% 60%)`,
   trusted: true,
   refusal: null,
   publisher: { id: "suite", fingerprint: "aa:bb:cc:dd" },
@@ -103,7 +100,7 @@ export const Desktop: Story = {
     await expect(
       canvas.getByRole("heading", { name: "Packs" }),
     ).toBeInTheDocument();
-    await expect(canvas.getByRole("button", { name: "Update" })).toBeEnabled();
+    await expect(canvas.getByRole("button", { name: "Update Canvas to v0.5.0" })).toBeEnabled();
     await expect(canvas.getByLabelText("App record")).toHaveTextContent(
       "Canvas",
     );
@@ -128,7 +125,7 @@ export const Phone: Story = {
     await userEvent.click(canvas.getByRole("button", { name: /^Budget/u }));
     const sheet = await screen.findByRole("dialog", { name: "Budget details" });
     await expect(
-      within(sheet).getByRole("button", { name: "Install v1.0.0" }),
+      within(sheet).getByRole("button", { name: "Install v1.0.0 for Budget" }),
     ).toBeEnabled();
   },
 };
@@ -212,7 +209,7 @@ export const Failed: Story = {
     await expect(canvas.getByRole("alert")).toHaveTextContent(
       "Verification failed.",
     );
-    await expect(canvas.getByRole("button", { name: "Retry" })).toBeEnabled();
+    await expect(canvas.getByRole("button", { name: "Retry Budget install" })).toBeEnabled();
   },
 };
 
@@ -236,7 +233,7 @@ export const FailedPhone: Story = {
     await expect(canvas.getByRole("alert")).toHaveTextContent(
       "Verification failed.",
     );
-    await expect(canvas.getByRole("button", { name: "Retry" })).toBeEnabled();
+    await expect(canvas.getByRole("button", { name: "Retry Budget install" })).toBeEnabled();
   },
 };
 
@@ -259,7 +256,7 @@ export const Denied: Story = {
     await userEvent.click(canvas.getByRole("button", { name: /^Canvas/u }));
     const sheet = await screen.findByRole("dialog", { name: "Canvas details" });
     await expect(
-      within(sheet).getByRole("button", { name: "Ask about recent files" }),
+      within(sheet).getByRole("button", { name: "Ask about recent files for Canvas" }),
     ).toBeEnabled();
   },
 };

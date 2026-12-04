@@ -103,7 +103,7 @@ export const PacksDesktop: Story = {
     await expect(canvas.getByLabelText("App record")).toHaveTextContent(
       "Canvas",
     );
-    await expect(canvas.getByRole("button", { name: "Update" })).toBeEnabled();
+    await expect(canvas.getByRole("button", { name: "Update Canvas to v0.5.0" })).toBeEnabled();
     await userEvent.click(canvas.getByRole("button", { name: /^Planner/u }));
     await expect(canvas.getByLabelText("App record")).toHaveTextContent(
       "Planner",
@@ -119,6 +119,23 @@ const toastNotice: PackInstallNotice = {
   opened: false,
   kept: false,
   at: 1,
+};
+
+/** The folded-rail tablet at 900×800: an 860px box and the tight row. */
+export const PacksTablet: Story = {
+  args: { section: "packs" },
+  globals: { viewport: { value: "tabletLedger" } },
+  play: async ({ canvasElement }) => {
+    const box = canvasElement.querySelector(".settings-box");
+    const nav = canvasElement.querySelector(".settings-nav");
+    const row = canvasElement.querySelector(".pack-ledger-rows > div");
+    expect(box).not.toBeNull();
+    expect(nav).not.toBeNull();
+    expect(row).not.toBeNull();
+    expect(Math.round(box?.getBoundingClientRect().width ?? 0)).toBe(860);
+    expect(getComputedStyle(nav as Element).flexDirection).toBe("row");
+    expect(row?.textContent).not.toContain("→");
+  },
 };
 
 /** The install toast inside Settings: one line, Details and Dismiss, no record. */
@@ -142,7 +159,7 @@ export const PacksToast: Story = {
     );
     await expect(
       within(canvas.getByTestId("pack-toast")).getByRole("button", {
-        name: "Details",
+        name: "Details for Canvas",
       }),
     ).toBeEnabled();
   },
@@ -171,7 +188,7 @@ export const PacksFailed: Story = {
     await expect(canvas.getByRole("alert")).toHaveTextContent(
       "Verification failed.",
     );
-    await expect(canvas.getByRole("button", { name: "Retry" })).toBeEnabled();
+    await expect(canvas.getByRole("button", { name: "Retry Budget install" })).toBeEnabled();
   },
 };
 
@@ -198,7 +215,7 @@ export const PacksFailedPhone: Story = {
     await expect(canvas.getByRole("alert")).toHaveTextContent(
       "Verification failed.",
     );
-    await expect(canvas.getByRole("button", { name: "Retry" })).toBeEnabled();
+    await expect(canvas.getByRole("button", { name: "Retry Budget install" })).toBeEnabled();
   },
 };
 

@@ -642,7 +642,8 @@
       "tags": [
         "pack:suite",
         "layer:host",
-        "status:experimental"
+        "status:experimental",
+        "play-fn"
       ]
     },
     {
@@ -1442,6 +1443,20 @@
       "title": "Chrome/PackSettings",
       "root": "Chrome",
       "name": "Packs Failed Phone",
+      "importPath": "src/chrome/PackSettings.stories.tsx",
+      "module": "packages/ui/src/chrome/PackSettings.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:host",
+        "status:experimental",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "chrome-packsettings--packs-tablet",
+      "title": "Chrome/PackSettings",
+      "root": "Chrome",
+      "name": "Packs Tablet",
       "importPath": "src/chrome/PackSettings.stories.tsx",
       "module": "packages/ui/src/chrome/PackSettings.stories.tsx",
       "tags": [

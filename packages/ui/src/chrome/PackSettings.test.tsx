@@ -210,7 +210,6 @@ describe("the Settings surface", () => {
           version: "0.4.0",
           description: "Boards, cards and the book reader.",
           capabilities: ["documents"],
-          color: "hsl(210 68% 62%)",
           source: "installed",
           publisher: { id: "suite", fingerprint: "aa:bb" },
           update: null,

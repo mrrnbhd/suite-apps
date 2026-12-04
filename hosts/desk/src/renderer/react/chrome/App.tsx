@@ -219,6 +219,21 @@ export interface ChromeAppProps {
   readonly api: ChromeApi;
 }
 
+/**
+ * Whether the host-corner toast is drawn.
+ *
+ * The overlay Settings surface owns the toast while it is up; the inline dialog owns
+ * it when the overlay is unavailable. The host corner only draws when neither Settings
+ * route is on screen, so one install never announces twice.
+ */
+export function hostToastVisible(input: {
+  readonly settingsOpen: boolean;
+  readonly overlaySurface: "settings" | "sync" | null;
+  readonly firstRun: boolean;
+}): boolean {
+  return !input.firstRun && !input.settingsOpen && input.overlaySurface !== "settings";
+}
+
 export function ChromeApp({ api }: ChromeAppProps) {
   const [state, setState] = useState<ShellState>(DEFAULT_STATE);
   const [syncOpen, setSyncOpen] = useState(false);
@@ -1027,8 +1042,7 @@ export function ChromeApp({ api }: ChromeAppProps) {
       notices={installNotices}
       placement={placement}
       onDetails={(notice) => {
-        setSettingsOpen(true);
-        setSettingsSection("packs");
+        openSettings("packs");
         setFocusPackId(notice.id);
         setInstallNotices([]);
       }}
@@ -1143,7 +1157,13 @@ export function ChromeApp({ api }: ChromeAppProps) {
         onSetHomeScreen={(id) => run(api.setHomeScreen(id))}
       />
 
-      {settingsOpen && !state.firstRun ? null : toast("host")}
+      {hostToastVisible({
+        settingsOpen,
+        overlaySurface,
+        firstRun: state.firstRun,
+      })
+        ? toast("host")
+        : null}
 
       <main className="content" hidden={state.firstRun}>
         <ScreensSurface

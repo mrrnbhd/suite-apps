@@ -157,6 +157,7 @@ export function PackRecord({
               <Button
                 size="sm"
                 variant="ghost"
+                aria-label={`Ask about ${denial.label} for ${app.name}`}
                 onClick={() => onReaskConsent(app.id, denial.capability)}
               >
                 {`Ask about ${denial.label}`}
@@ -176,6 +177,7 @@ export function PackRecord({
                 size="sm"
                 variant="ghost"
                 disabled={busy}
+                aria-label={`Remove v${version} from ${app.name}`}
                 onClick={() => onUninstall(app.id, version)}
               >
                 {`Remove v${version}`}
@@ -190,6 +192,7 @@ export function PackRecord({
           <Button
             variant="primary"
             disabled={busy}
+            aria-label={`Update to v${app.update ?? app.version} for ${app.name}`}
             onClick={() => onInstall(app.id, app.update ?? app.version)}
           >
             {`Update to v${app.update ?? app.version}`}
@@ -198,6 +201,7 @@ export function PackRecord({
           <Button
             variant="primary"
             disabled={busy || !app.installable}
+            aria-label={`Install v${app.version} for ${app.name}`}
             onClick={() => onInstall(app.id, app.version)}
           >
             {app.installable
@@ -220,6 +224,7 @@ export function PackRecord({
               variant="ghost"
               size="sm"
               disabled={busy}
+              aria-label={`Reinstall ${app.version} for ${app.name}`}
               onClick={() => onInstall(app.id, app.version)}
             >
               {`Reinstall ${app.version}`}
@@ -230,6 +235,7 @@ export function PackRecord({
                 size="sm"
                 className={cx(INK.danger)}
                 disabled={busy}
+                aria-label={`Uninstall ${app.name} v${app.version}`}
                 onClick={() => onUninstall(app.id, app.version)}
               >
                 Uninstall

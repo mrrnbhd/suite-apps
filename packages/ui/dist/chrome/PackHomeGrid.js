@@ -65,7 +65,7 @@ function TileMenu({ name, rows, }) {
                     if (!open)
                         place();
                     setOpen(!open);
-                }, className: cx("flex h-6 w-6 items-center justify-center rounded-sm text-[length:var(--text-body,13px)] text-[var(--ink-muted)] hover:bg-[var(--surface-sunk)] hover:text-[var(--ink)]", MOTION, FOCUS_RING), children: _jsx("span", { "aria-hidden": "true", children: "\u22ef" }) }), open && at !== null
+                }, className: cx("tile-menu-trigger flex h-6 w-6 items-center justify-center rounded-sm text-[length:var(--text-body,13px)] text-[var(--ink-muted)] hover:bg-[var(--surface-sunk)] hover:text-[var(--ink)]", MOTION, FOCUS_RING), children: _jsx("span", { "aria-hidden": "true", children: "\u22ef" }) }), open && at !== null
                 ? createPortal(_jsx("div", { ref: menu, role: "menu", "aria-label": label, className: MENU_BOX, style: { left: at.left, top: at.top }, onKeyDown: (event) => {
                         if (event.key === "Escape") {
                             event.preventDefault();
@@ -162,6 +162,10 @@ export function PackHomeGrid({ packs, catalogue, query, onQuery, openPackIds, on
                     : "No apps are installed or available yet. Add one from the catalogue or a signed file." })) : (_jsx("div", { className: "grid grid-cols-[repeat(auto-fill,minmax(min(240px,100%),1fr))] gap-3", children: visible.map((app) => {
                     const mark = appMark(app, "lg");
                     const progress = installProgress?.(app.id) ?? null;
+                    const failed = progress?.stage === "failed";
+                    const action = failed ? (_jsx(Button, { size: "sm", variant: "primary", disabled: busy === app.id, "aria-label": `Retry ${app.name} ${app.status === "update" ? "update" : "install"}`, onClick: () => app.status === "update" ? update(app) : install(app), children: "Retry" })) : app.status === "update" ? (_jsx(Button, { size: "sm", variant: "primary", disabled: busy === app.id, "aria-label": `Update ${app.name} to v${app.update ?? app.version}`, onClick: () => update(app), children: "Update" })) : app.status === "available" ? (_jsx(Button, { size: "sm", variant: "primary", disabled: busy === app.id || !app.installable, "aria-label": app.installable
+                            ? `Install v${app.version} for ${app.name}`
+                            : `Cannot install ${app.name}`, onClick: () => install(app), children: app.installable ? `Install v${app.version}` : "Cannot install" })) : undefined;
                     return (_jsx(PackCard, { name: app.name, ...(app.description === null
                             ? {}
                             : { description: app.description }), ...(mark === undefined ? {} : { mark }), status: app.status, version: `v${app.version}${app.update === null ? "" : ` → v${app.update}`}`, ...(app.denials.length === 0
@@ -170,17 +174,7 @@ export function PackHomeGrid({ packs, catalogue, query, onQuery, openPackIds, on
                                 note: `${app.denials[0]?.label ?? "A permission"} is off.`,
                             }), ...(progress === null
                             ? {}
-                            : { progress: _jsx(PackInstallProgress, { progress: progress }) }), ...(app.status === "update"
-                            ? {
-                                action: (_jsx(Button, { size: "sm", variant: "primary", disabled: busy === app.id, onClick: () => update(app), children: "Update" })),
-                            }
-                            : app.status === "available"
-                                ? {
-                                    action: (_jsx(Button, { size: "sm", variant: "primary", disabled: busy === app.id || !app.installable, onClick: () => install(app), children: app.installable
-                                            ? `Install v${app.version}`
-                                            : "Cannot install" })),
-                                }
-                                : {}), details: _jsx(Button, { size: "sm", variant: "ghost", onClick: () => setSelectedId(app.id), children: "Details" }), menu: _jsx(TileMenu, { name: app.name, rows: rows(app) }), onSelect: primary(app) }, app.id));
+                            : { progress: _jsx(PackInstallProgress, { progress: progress }) }), ...(action === undefined ? {} : { action }), details: _jsx(Button, { size: "sm", variant: "ghost", "aria-label": `Details for ${app.name}`, onClick: () => setSelectedId(app.id), children: "Details" }), menu: _jsx(TileMenu, { name: app.name, rows: rows(app) }), onSelect: primary(app) }, app.id));
                 }) })), onAddPack === undefined ? null : (_jsx("div", { children: _jsx(Button, { variant: "ghost", size: "sm", disabled: busy !== null, onClick: () => perform("add", onAddPack), children: "Add from a file\u2026" }) })), _jsx(Modal, { open: selected !== null, onClose: () => setSelectedId(null), label: selected === null ? "App details" : `${selected.name} details`, size: "lg", className: "host-chrome", children: selected === null ? null : (_jsx(PackRecord, { app: selected, busy: busy === selected.id, ...(selected.catalogue === null
                         ? {}
                         : (() => {

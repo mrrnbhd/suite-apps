@@ -36,7 +36,7 @@ export const Installed: Story = {
     await expect(canvas.getByRole("status")).toHaveTextContent(
       "Canvas 0.2.1 installed.",
     );
-    await userEvent.click(canvas.getByRole("button", { name: "Details" }));
+    await userEvent.click(canvas.getByRole("button", { name: "Details for Canvas" }));
     await expect(args.onDetails).toHaveBeenCalledWith(installed);
     await userEvent.click(canvas.getByRole("button", { name: "Dismiss" }));
     await expect(args.onDismiss).toHaveBeenCalled();
