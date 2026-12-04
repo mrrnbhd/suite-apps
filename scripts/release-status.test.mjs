@@ -1568,6 +1568,11 @@ describe("channel releases", () => {
     assert.equal(releaseTagFromPage(page), "suite-2026.11.22");
     assert.ok(releasesTablesRange(page)?.startsWith("## Channels and maturity"));
     assert.equal(releasesTablesDrift(page, { entries }), null);
+    assert.match(
+      releasesTablesDrift(page, { entries, aggregatePublished: false }),
+      /generated tables are out of date/u,
+      "a published page is wrong once the release list says it is unpublished",
+    );
 
     const aliased = releasesPage(entries, {
       date: "2026-11-22",
@@ -1591,6 +1596,38 @@ describe("channel releases", () => {
     assert.match(
       releasesTablesDrift("# no release tables", { entries }),
       /has no ## Channels and maturity/u,
+    );
+  });
+
+  it("accepts the unpublished page --write renders before the release exists", () => {
+    const page = releasesPage(entries, {
+      date: "2026-11-22",
+      tag: "suite-2026.11.22",
+      aggregatePublished: false,
+    });
+    assert.equal(releaseTagFromPage(page), null, "an unpublished page names no tag");
+    assert.equal(releasesTablesDrift(page, { entries, aggregatePublished: false }), null);
+    assert.equal(
+      releasesTablesDrift(page, { entries }),
+      null,
+      "without a release list the page's own shape says it is unpublished",
+    );
+    assert.match(
+      releasesTablesDrift(page, { entries, aggregatePublished: true }),
+      /generated tables are out of date/u,
+      "a page that still says it is unpublished is stale once the release is out",
+    );
+
+    const staleRow = page.replace("0.2.0", "0.1.9");
+    assert.match(
+      releasesTablesDrift(staleRow, { entries, aggregatePublished: false }),
+      /generated tables are out of date/u,
+      "the unpublished shape still has to name the current versions",
+    );
+    const missingGo = page.replace(/^\| \[Suite Go\].*\n/mu, "");
+    assert.match(
+      releasesTablesDrift(missingGo, { entries, aggregatePublished: false }),
+      /generated tables are out of date/u,
     );
   });
 
