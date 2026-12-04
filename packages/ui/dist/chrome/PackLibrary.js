@@ -1,84 +1,160 @@
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "react/jsx-runtime";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Button } from "../Button.js";
+import { cx } from "../cx.js";
+import { Modal } from "../Modal.js";
+import { PackCard } from "./PackCard.js";
 import { formatBytes, PackInstallProgress } from "./PackInstallProgress.js";
+import { hasPackMark, PackMark } from "./PackMark.js";
+import { PackRecord } from "./PackRecord.js";
+import { matchesPackQuery, packApps } from "./packView.js";
 export { formatBytes };
-function countLabel(total, noun) {
-    return total === 0 ? "" : `${total} ${noun}${total === 1 ? "" : "s"}`;
+/** The Settings breakpoint where the record shares the surface with the list. */
+const NARROW = "(max-width: 767px)";
+function useMedia(queryText) {
+    const [matches, setMatches] = useState(() => typeof window !== "undefined" &&
+        window.matchMedia?.(queryText).matches === true);
+    useEffect(() => {
+        if (typeof window === "undefined" || window.matchMedia === undefined)
+            return;
+        const query = window.matchMedia(queryText);
+        const update = () => setMatches(query.matches);
+        update();
+        query.addEventListener("change", update);
+        return () => query.removeEventListener("change", update);
+    }, [queryText]);
+    return matches;
 }
-function matchesQuery(name, id, description, query) {
-    const needle = query.trim().toLowerCase();
-    if (needle.length === 0)
-        return true;
-    return `${name} ${id} ${description ?? ""}`.toLowerCase().includes(needle);
+function countLabel(total) {
+    return total === 0 ? "" : `${total} app${total === 1 ? "" : "s"}`;
 }
-function useBusy(onError) {
-    const [busy, setBusy] = useState(false);
-    const perform = (action) => {
-        setBusy(true);
-        void Promise.resolve(action())
-            .catch((error) => onError?.(error))
-            .finally(() => setBusy(false));
-    };
-    return [busy, perform];
+function appMark(app) {
+    return hasPackMark(app.id) ? _jsx(PackMark, { id: app.id, size: "lg" }) : undefined;
 }
-function CardDisclosure({ publisher }) {
-    if (!publisher)
-        return null;
-    return (_jsxs("details", { className: "card-details", children: [_jsx("summary", { children: "More details" }), _jsxs("p", { className: "card-publisher", children: ["Publisher ", publisher.id, " \u00B7 key ", publisher.fingerprint] })] }));
-}
-/** A small action button that never lets a press reach the card behind it. */
-function ActionButton({ label, onClick, className, disabled, ariaLabel, }) {
-    return (_jsx("button", { type: "button", className: className === undefined ? "action" : `action ${className}`, disabled: disabled, "aria-label": ariaLabel, onClick: (event) => {
-            event.stopPropagation();
-            onClick();
-        }, children: label }));
-}
-function InstalledTile({ pack, onOpenPack, onInstallPack, onReaskConsent, onUninstallPack, onError, progress, }) {
-    const [busy, perform] = useBusy(onError);
-    const update = pack.update;
-    const older = pack.olderVersions;
-    const denials = pack.denials;
-    const hasActions = update !== null || denials.length > 0 || older.length > 0 || pack.source === "installed";
-    return (_jsxs("div", { className: "tile", children: [_jsxs("button", { type: "button", className: "card", title: `Open ${pack.name}`, onClick: () => onOpenPack(pack.id), children: [_jsxs("div", { className: "card-top", children: [_jsx("span", { className: "card-dot", "aria-hidden": "true", style: { background: pack.color } }), _jsx("span", { className: "card-name", children: pack.name }), pack.source === "development" ? (_jsx("span", { className: "pill pill-dev", title: "Loaded from an unsigned development directory", children: "dev" })) : update !== null ? (_jsx("span", { className: "pill pill-update", children: "update" })) : (_jsx("span", { className: "pill pill-installed", children: "installed" })), _jsx("span", { className: "card-version", children: `v${pack.version}` })] }), _jsx("p", { className: "card-description", children: pack.description ?? "A sandboxed Suite pack." }), _jsxs("div", { className: "card-meta", children: [pack.capabilities.map((capability) => (_jsx("span", { className: "pill", children: capability }, capability))), pack.capabilities.length === 0 ? _jsx("span", { className: "pill", children: "no capabilities" }) : null] }), denials.map((denial) => (_jsxs("p", { className: "card-warning", children: ["You denied ", denial.label, ". The host keeps that answer until you ask again."] }, denial.capability)))] }), _jsx(CardDisclosure, { publisher: pack.publisher }), progress === null ? null : _jsx(PackInstallProgress, { progress: progress }), hasActions ? (_jsxs("div", { className: "tile-actions", children: [update !== null ? (_jsx(ActionButton, { label: `Update to v${update.version}`, className: "action-primary", disabled: busy, onClick: () => perform(() => onInstallPack(update.id, update.version)) })) : null, denials.map((denial) => (_jsx(ActionButton, { label: `Ask again about ${denial.label}`, onClick: () => onReaskConsent(pack.id, denial.capability) }, denial.capability))), older.map((version) => (_jsx(ActionButton, { label: `Remove v${version}`, onClick: () => onUninstallPack(pack.id, version) }, version))), pack.source === "installed" ? (_jsx(ActionButton, { label: "Uninstall", className: "action-danger", onClick: () => onUninstallPack(pack.id, pack.version) })) : null] })) : null] }));
-}
-function CatalogueTile({ entry, onInstallPack, onError, refusalLabel, progress, }) {
-    const [busy, perform] = useBusy(onError);
-    const name = entry.name.length > 0 ? entry.name : entry.id;
-    const labelled = !entry.trusted
-        ? { className: "pill pill-refused", text: "refused" }
-        : entry.platform.state === "unavailable"
-            ? { className: "pill pill-refused", text: "unavailable" }
-            : { className: "pill pill-available", text: "available" };
-    const size = formatBytes(entry.sizeBytes);
-    return (_jsxs("div", { className: "tile", children: [_jsxs("div", { className: "card card-static", children: [_jsxs("div", { className: "card-top", children: [_jsx("span", { className: "card-dot", "aria-hidden": "true", style: { background: entry.color } }), _jsx("span", { className: "card-name", children: name }), _jsx("span", { className: labelled.className, children: labelled.text }), entry.version.length > 0 ? (_jsx("span", { className: "card-version", children: `v${entry.version}` })) : null, size.length > 0 ? _jsx("span", { className: "card-version", children: size }) : null] }), _jsx("p", { className: "card-description", children: entry.description ??
-                            (entry.trusted
-                                ? "A signed pack in the catalogue."
-                                : "This archive cannot be installed.") }), entry.capabilities.length > 0 ? (_jsx("div", { className: "card-meta", children: entry.capabilities.map((capability) => (_jsx("span", { className: "pill", children: capability }, capability))) })) : null, !entry.trusted ? (_jsx("p", { className: "card-warning", children: entry.refusal ?? "This archive could not be verified." })) : entry.platform.state === "unavailable" ? (_jsx("p", { className: "card-warning", children: entry.platform.reason ?? "This pack is not available on this host." })) : entry.platform.state === "unknown" && entry.platform.reason ? (_jsx("p", { className: "card-warning", children: entry.platform.reason })) : null] }), _jsx(CardDisclosure, { publisher: entry.publisher }), progress === null ? null : _jsx(PackInstallProgress, { progress: progress }), _jsx("div", { className: "tile-actions", children: !entry.trusted ? (_jsx(ActionButton, { label: refusalLabel?.(entry) ?? "Cannot install", disabled: true, onClick: () => { } })) : entry.platform.state === "unavailable" ? (_jsx(ActionButton, { label: "Not available on this host", disabled: true, onClick: () => { } })) : (_jsx(ActionButton, { label: `Install v${entry.version}`, className: "action-primary", disabled: busy, onClick: () => perform(() => onInstallPack(entry.id, entry.version)) })) })] }));
-}
-/** One trust action: a signed file the person chooses, disabled while it runs. */
-function TrustAction({ label, run, onError, }) {
-    const [busy, perform] = useBusy(onError);
-    return (_jsx("button", { type: "button", className: "install", disabled: busy, onClick: () => perform(run), children: label }));
-}
-export function PackLibrary({ packs, catalogue, cataloguePresent, catalogueSource, refusalLabel, query, onQuery, onOpenPack, onInstallPack, onReaskConsent, onUninstallPack, onAddPack, onRotateKey, onAddRevocation, onError, installProgress, focusSignal, }) {
+export function PackLibrary({ packs, catalogue, cataloguePresent, catalogueSource, refusalLabel, query, onQuery, openPackIds, onOpenPack, onInstallPack, onReaskConsent, onUninstallPack, onAddPack, onRotateKey, onAddRevocation, onError, installProgress, focusSignal, focusPackId, }) {
     const search = useRef(null);
-    // The Screen hands the search focus back on openHome; Settings has no signal and
-    // keeps the person's own focus.
+    const record = useRef(null);
+    const recordHeading = useRef(null);
+    const focusPending = useRef(false);
+    const appliedFocus = useRef(null);
+    const narrow = useMedia(NARROW);
+    // The two-pane index is narrow at tablet width; the installed version and the
+    // available one are both in the record, so the row keeps its name instead of an ellipsis.
+    const tight = useMedia("(min-width: 768px) and (max-width: 1199px)");
+    const apps = useMemo(() => packApps(packs, catalogue, openPackIds), [packs, catalogue, openPackIds]);
+    const visible = useMemo(() => apps.filter((app) => matchesPackQuery(app, query)), [apps, query]);
+    const [selectedId, setSelectedId] = useState(null);
+    const [busy, setBusy] = useState(null);
+    const selected = selectedId === null
+        ? null
+        : (visible.find((app) => app.id === selectedId) ?? null);
     useEffect(() => {
         if (focusSignal === undefined)
             return;
         search.current?.focus();
     }, [focusSignal]);
-    const installedMatches = packs.filter((pack) => matchesQuery(pack.name, pack.id, pack.description, query));
-    const catalogueMatches = catalogue.filter((entry) => matchesQuery(entry.name, entry.id, entry.description, query));
-    const allIds = new Set([...packs.map((pack) => pack.id), ...catalogue.map((entry) => entry.id)]);
-    const total = allIds.size;
-    const isQuery = query.trim().length > 0;
-    const noMatches = isQuery && installedMatches.length === 0 && catalogueMatches.length === 0;
-    return (_jsxs(_Fragment, { children: [_jsxs("label", { className: "search", children: [_jsx("span", { className: "visually-hidden", children: "Search packs" }), _jsx("input", { ref: search, type: "search", placeholder: "Search packs\u2026", autoComplete: "off", spellCheck: false, value: query, onChange: (event) => onQuery(event.target.value), onKeyDown: (event) => {
-                            if (event.key !== "Escape")
-                                return;
-                            onQuery("");
-                        } })] }), _jsxs("section", { children: [_jsxs("div", { className: "section-head", children: [_jsx("h2", { children: "Packs" }), _jsx("span", { className: "count", children: countLabel(total, "pack") })] }), _jsx("p", { className: "muted", children: "Packs arrive from the signed catalogue or as a .suitepack file. Installing adds one to this device, updating keeps the old version until you remove it, and reinstalling replaces the install while keeping its documents. A new app opens right away; restart Suite to run a new version of an app that is already open." }), _jsx("p", { className: "muted catalogue-source", children: catalogueSource }), _jsx("div", { className: "grid", children: noMatches ? (_jsx("p", { className: "empty", children: `No pack matches “${query.trim()}”.` })) : !isQuery && total === 0 ? (_jsx("p", { className: "empty", children: "No packs are available from the catalogue. Use Add pack\u2026 to install a signed .suitepack file." })) : (_jsxs(_Fragment, { children: [!isQuery && packs.length === 0 ? (_jsx("p", { className: "empty", children: "No packs are installed. Add a signed pack or install one from the catalogue below." })) : null, installedMatches.map((pack) => (_jsx(InstalledTile, { pack: pack, onOpenPack: onOpenPack, onInstallPack: onInstallPack, onReaskConsent: onReaskConsent, onUninstallPack: onUninstallPack, onError: onError, progress: installProgress?.(pack.id) ?? null }, `installed:${pack.id}`))), !isQuery && !cataloguePresent ? (_jsx("p", { className: "empty", children: "No packs are available from the catalogue. Use Add pack\u2026 to install a signed .suitepack file." })) : null, catalogueMatches.map((entry) => (_jsx(CatalogueTile, { entry: entry, onInstallPack: onInstallPack, onError: onError, refusalLabel: refusalLabel, progress: installProgress?.(entry.id) ?? null }, `catalogue:${entry.id}`)))] })) }), _jsxs("div", { className: "trust-actions", children: [_jsx(TrustAction, { label: "Add pack\u2026", run: onAddPack, onError: onError }), _jsx(TrustAction, { label: "Rotate a key\u2026", run: onRotateKey, onError: onError }), _jsx(TrustAction, { label: "Add revocation\u2026", run: onAddRevocation, onError: onError })] })] })] }));
+    // A toast names one app: select it once, then get out of the way so a later press can
+    // choose another row. The first row opens on a wide surface; a phone starts on the list.
+    useEffect(() => {
+        if (focusPackId === null || focusPackId === undefined)
+            return;
+        if (appliedFocus.current === focusPackId)
+            return;
+        if (!apps.some((app) => app.id === focusPackId))
+            return;
+        appliedFocus.current = focusPackId;
+        focusPending.current = true;
+        if (!visible.some((app) => app.id === focusPackId))
+            onQuery("");
+        setSelectedId(focusPackId);
+    }, [apps, focusPackId, onQuery, visible]);
+    useEffect(() => {
+        if (focusPackId !== null &&
+            focusPackId !== undefined &&
+            appliedFocus.current === focusPackId) {
+            return;
+        }
+        if (selectedId !== null && apps.some((app) => app.id === selectedId))
+            return;
+        setSelectedId(narrow ? null : (visible[0]?.id ?? null));
+    }, [apps, focusPackId, narrow, selectedId, visible]);
+    useEffect(() => {
+        if (!focusPending.current || selected?.id !== focusPackId)
+            return;
+        focusPending.current = false;
+        if (narrow)
+            recordHeading.current?.focus();
+        else
+            record.current?.focus();
+    }, [focusPackId, narrow, selected?.id]);
+    const perform = (id, action) => {
+        if (busy !== null)
+            return;
+        setBusy(id);
+        void Promise.resolve(action())
+            .catch((error) => onError?.(error))
+            .finally(() => setBusy(null));
+    };
+    const install = (app) => {
+        perform(app.id, () => onInstallPack(app.id, app.update ?? app.version));
+    };
+    const remove = (app, version) => {
+        perform(app.id, () => onUninstallPack(app.id, version));
+    };
+    const actionFor = (app) => {
+        const progress = installProgress?.(app.id) ?? null;
+        const failed = progress?.stage === "failed";
+        const disabled = busy === app.id || !app.installable;
+        if (app.status === "update") {
+            return (_jsx(Button, { variant: "secondary", size: "sm", disabled: disabled, "aria-label": failed
+                    ? `Retry ${app.name} update`
+                    : `Update ${app.name} to v${app.update ?? app.version}`, onClick: () => install(app), children: failed ? "Retry" : "Update" }));
+        }
+        if (app.status === "available") {
+            return (_jsx(Button, { variant: "secondary", size: "sm", disabled: disabled, "aria-label": failed
+                    ? `Retry ${app.name} install`
+                    : `Install v${app.version} for ${app.name}`, onClick: () => install(app), children: failed ? "Retry" : `Install v${app.version}` }));
+        }
+        if (app.status === "unavailable") {
+            return (_jsx(Button, { variant: "secondary", size: "sm", disabled: true, "aria-label": `Cannot install ${app.name}`, children: app.catalogue === null
+                    ? "Cannot install"
+                    : (refusalLabel?.(app.catalogue) ?? "Cannot install") }));
+        }
+        return null;
+    };
+    const details = (app) => (_jsx(Button, { variant: "ghost", size: "sm", "aria-label": `Details for ${app.name}`, onClick: () => setSelectedId(app.id), children: "Details" }));
+    const rows = visible.map((app) => {
+        const mark = appMark(app);
+        const progress = installProgress?.(app.id) ?? null;
+        const note = app.denials.length === 0
+            ? undefined
+            : `${app.denials[0]?.label ?? "A permission"} is off.`;
+        return (_jsx(PackCard, { layout: "row", name: app.name, ...(app.description === null ? {} : { description: app.description }), ...(mark === undefined ? {} : { mark }), status: app.status, ...(tight
+                ? {}
+                : {
+                    version: `v${app.version}${app.update === null ? "" : ` → v${app.update}`}`,
+                }), selected: app.id === selectedId, ...(note === undefined ? {} : { note }), ...(progress === null
+                ? {}
+                : { progress: _jsx(PackInstallProgress, { progress: progress }) }), action: actionFor(app), details: details(app), onSelect: () => setSelectedId(app.id) }, app.id));
+    });
+    return (_jsxs("div", { className: cx("pack-ledger", narrow && "is-narrow"), "data-testid": "pack-library", children: [_jsxs("div", { className: "pack-ledger-index", children: [_jsxs("label", { className: "pack-ledger-search", children: [_jsx("span", { className: "visually-hidden", children: "Search apps" }), _jsx("input", { ref: search, type: "search", placeholder: "Search apps\u2026", autoComplete: "off", spellCheck: false, value: query, onChange: (event) => onQuery(event.target.value), onKeyDown: (event) => {
+                                    if (event.key !== "Escape")
+                                        return;
+                                    onQuery("");
+                                } })] }), _jsxs("div", { className: "pack-ledger-head", children: [_jsx("h2", { children: "Packs" }), _jsx("span", { className: "count", children: countLabel(apps.length) })] }), _jsx("div", { className: "pack-ledger-rows", children: visible.length === 0 ? (_jsx("div", { className: "pack-ledger-empty", children: query.trim().length > 0 ? (_jsx("p", { children: `No app matches “${query.trim()}”.` })) : (_jsxs(_Fragment, { children: [_jsx("h3", { children: "No apps yet" }), _jsx("p", { children: "Open a signed .suitepack file to add one. This device has no catalogue, so there is nothing to browse." }), _jsx(Button, { variant: "primary", disabled: busy !== null, onClick: () => perform("add", onAddPack), children: "Add from a file\u2026" })] })) })) : (rows) }), _jsxs("div", { className: "pack-ledger-foot", children: [_jsxs("div", { className: "pack-ledger-foot-row", children: [apps.length === 0 ? null : (_jsx(Button, { variant: "ghost", size: "sm", disabled: busy !== null, onClick: () => perform("add", onAddPack), children: "Add from a file\u2026" })), _jsxs("details", { className: "pack-trust", children: [_jsx("summary", { children: "Publisher trust\u2026" }), _jsxs("div", { className: "pack-trust-rows", children: [_jsx(Button, { variant: "ghost", size: "sm", disabled: busy !== null, onClick: () => perform("rotate", onRotateKey), children: "Rotate a key\u2026" }), _jsx(Button, { variant: "ghost", size: "sm", disabled: busy !== null, onClick: () => perform("revoke", onAddRevocation), children: "Add a revocation\u2026" })] })] })] }), _jsx("p", { className: "pack-ledger-source", children: cataloguePresent
+                                    ? catalogueSource
+                                    : "No catalogue is configured on this device." })] })] }), selected === null ? (_jsx("aside", { className: "pack-ledger-record", "aria-label": "App record", children: _jsx("div", { className: "pack-ledger-record-empty", children: _jsx("p", { children: apps.length === 0
+                            ? "Nothing to show yet. Install an app to see its publisher, key and permissions."
+                            : "Select an app to see its publisher, key and permissions here." }) }) })) : (_jsx("aside", { className: "pack-ledger-record", "aria-label": "App record", ref: record, tabIndex: -1, children: _jsx(PackRecord, { app: selected, busy: busy === selected.id, ...(selected.catalogue === null
+                        ? {}
+                        : (() => {
+                            const label = refusalLabel?.(selected.catalogue);
+                            return label === undefined ? {} : { refusalLabel: label };
+                        })()), onOpen: onOpenPack, onInstall: (id, version) => perform(id, () => onInstallPack(id, version)), onUninstall: (_id, version) => remove(selected, version), onReaskConsent: onReaskConsent }) })), selected === null ? null : (_jsx(Modal, { open: narrow, onClose: () => setSelectedId(null), label: `${selected.name} details`, size: "lg", initialFocus: recordHeading, className: "host-chrome pack-ledger-sheet max-sm:bottom-0 max-sm:left-0 max-sm:top-auto max-sm:max-h-[88vh] max-sm:w-full max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-b-none", children: _jsx(PackRecord, { app: selected, busy: busy === selected.id, headingRef: recordHeading, ...(selected.catalogue === null
+                        ? {}
+                        : (() => {
+                            const label = refusalLabel?.(selected.catalogue);
+                            return label === undefined ? {} : { refusalLabel: label };
+                        })()), onOpen: onOpenPack, onInstall: (id, version) => perform(id, () => onInstallPack(id, version)), onUninstall: (_id, version) => remove(selected, version), onReaskConsent: onReaskConsent, onClose: () => setSelectedId(null) }) }))] }));
 }
 //# sourceMappingURL=PackLibrary.js.map

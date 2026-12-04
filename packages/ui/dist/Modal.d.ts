@@ -1,4 +1,4 @@
-import { type ReactNode } from "react";
+import { type ReactNode, type RefObject } from "react";
 /**
  * A dialog surface: the backdrop, the focus trap, Escape, and the ARIA.
  *
@@ -38,6 +38,14 @@ export interface ModalProps {
      * with its own levels steps back one instead of dismissing.
      */
     readonly onEscapeKeyDown?: (event: globalThis.KeyboardEvent) => void;
+    /**
+     * The element to focus when the dialog opens.
+     *
+     * A sheet whose record is the point of the dialog lands on that record's heading,
+     * not on its close button. Without this, a toast's Details would open the sheet and
+     * leave the keyboard on the dismiss control.
+     */
+    readonly initialFocus?: RefObject<HTMLElement | null>;
 }
-export declare function Modal({ open, onClose, label, header, description, footer, children, size, className, onEscapeKeyDown, }: ModalProps): import("react").JSX.Element;
+export declare function Modal({ open, onClose, label, header, description, footer, children, size, className, onEscapeKeyDown, initialFocus, }: ModalProps): import("react").JSX.Element;
 //# sourceMappingURL=Modal.d.ts.map

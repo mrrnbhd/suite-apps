@@ -12,10 +12,12 @@ import {
   type NewTabPack,
   NewTabPicker,
   type NewTabScreen,
+  type PackInstallNotice,
   type PackLibraryProps,
   PackSettings,
   type PackSettingsDataProps,
   type PackSettingsSection,
+  PackToast,
   type ThemeChoice,
 } from "@suite/ui/chrome";
 import {
@@ -250,6 +252,10 @@ function SettingsSurface({
   const [section, setSection] = useState<PackSettingsSection>(payload.section);
   const [theme, setTheme] = useState<ChromeTheme>(payload.theme);
   const [query, setQuery] = useState("");
+  const [focusPackId, setFocusPackId] = useState<string | null>(payload.focusPackId ?? null);
+  const [installNotices, setInstallNotices] = useState<readonly PackInstallNotice[]>([]);
+  const seenInstall = useRef<number | null>(payload.installNotice?.at ?? null);
+  const lastInstallAt = useRef(0);
   /** The stage each catalogue install the chrome started has reached, by pack id. */
   const [installProgress, setInstallProgress] = useState<ReadonlyMap<string, PackInstallProgress>>(
     () => new Map(),
@@ -266,6 +272,23 @@ function SettingsSurface({
 
   useEffect(() => setSection(payload.section), [payload.section]);
   useEffect(() => setTheme(payload.theme), [payload.theme]);
+  useEffect(() => {
+    if (payload.focusPackId === undefined || payload.focusPackId === null) return;
+    setFocusPackId(payload.focusPackId);
+  }, [payload.focusPackId]);
+
+  // One toast for a batch, not one per app. A later batch replaces it and starts its own
+  // six seconds; the overlay never stacks two live regions.
+  useEffect(() => {
+    const notice = payload.installNotice ?? null;
+    if (notice === null || notice.at === seenInstall.current) return;
+    seenInstall.current = notice.at;
+    const now = Date.now();
+    setInstallNotices((current) =>
+      current.length > 0 && now - lastInstallAt.current < 1_500 ? [...current, notice] : [notice],
+    );
+    lastInstallAt.current = now;
+  }, [payload.installNotice]);
 
   // Settings stays open through an install, so the visible library shows the same stage
   // the chrome page received. A finished or cancelled row is removed; a failed one stays.
@@ -333,6 +356,9 @@ function SettingsSurface({
     onRotateKey: () => api.action({ type: "settings-rotate-publisher" }),
     onAddRevocation: () => api.action({ type: "settings-import-revocation" }),
     installProgress: installProgressFor,
+    ...(payload.library.openPackIds === undefined
+      ? {}
+      : { openPackIds: payload.library.openPackIds }),
   };
 
   const failure = (error: unknown, fallback: string): string =>
@@ -459,6 +485,19 @@ function SettingsSurface({
         screens={payload.screens}
         library={library}
         data={backupData}
+        focusPackId={focusPackId}
+        toast={
+          <PackToast
+            notices={installNotices}
+            placement="dialog"
+            onDetails={(notice) => {
+              chooseSection("packs");
+              setFocusPackId(notice.id);
+              setInstallNotices([]);
+            }}
+            onDismiss={() => setInstallNotices([])}
+          />
+        }
         onSection={chooseSection}
         onClose={() => close("close")}
         onSetTheme={chooseTheme}

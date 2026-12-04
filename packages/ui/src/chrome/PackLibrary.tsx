@@ -1,5 +1,12 @@
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { Button } from "../Button.js";
+import { cx } from "../cx.js";
+import { Modal } from "../Modal.js";
+import { PackCard } from "./PackCard.js";
 import { formatBytes, PackInstallProgress } from "./PackInstallProgress.js";
+import { hasPackMark, PackMark } from "./PackMark.js";
+import { PackRecord } from "./PackRecord.js";
+import { matchesPackQuery, type PackAppView, packApps } from "./packView.js";
 import type {
   CataloguePackRow,
   PackInstallProgress as PackInstallProgressValue,
@@ -8,331 +15,71 @@ import type {
 
 export { formatBytes };
 
-function countLabel(total: number, noun: string): string {
-  return total === 0 ? "" : `${total} ${noun}${total === 1 ? "" : "s"}`;
+/** The Settings breakpoint where the record shares the surface with the list. */
+const NARROW = "(max-width: 767px)";
+
+function useMedia(queryText: string): boolean {
+  const [matches, setMatches] = useState(
+    () =>
+      typeof window !== "undefined" &&
+      window.matchMedia?.(queryText).matches === true,
+  );
+  useEffect(() => {
+    if (typeof window === "undefined" || window.matchMedia === undefined)
+      return;
+    const query = window.matchMedia(queryText);
+    const update = (): void => setMatches(query.matches);
+    update();
+    query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
+  }, [queryText]);
+  return matches;
 }
 
-function matchesQuery(
-  name: string,
-  id: string,
-  description: string | null,
-  query: string,
-): boolean {
-  const needle = query.trim().toLowerCase();
-  if (needle.length === 0) return true;
-  return `${name} ${id} ${description ?? ""}`.toLowerCase().includes(needle);
+function countLabel(total: number): string {
+  return total === 0 ? "" : `${total} app${total === 1 ? "" : "s"}`;
+}
+
+function appMark(app: PackAppView) {
+  return hasPackMark(app.id) ? <PackMark id={app.id} size="lg" /> : undefined;
 }
 
 /**
- * The pack library, as a presentational surface.
+ * The pack library, as the Ledger.
  *
- * It draws the installed rows and the catalogue rows the host hands in and nothing else: the
- * host resolves the highest catalogue version, decides which update a pack may take and owns
- * every install, verification, consent answer and revocation. The component keeps only the
- * search word a person typed and whether a button is busy.
+ * Settings keeps the same card Home draws, in a row density, and the selected app's
+ * record beside it. The host owns every row and every action; this surface owns only
+ * the search word, the selected app and whether an action is running.
  */
 export interface PackLibraryProps {
   readonly packs: readonly PackRow[];
-  /** Catalogue rows for ids that are not installed, one row per app id. */
   readonly catalogue: readonly CataloguePackRow[];
-  /**
-   * The host's whole catalogue is non-empty.
-   *
-   * `catalogue` is already filtered to uninstalled ids, so it can be empty on a device
-   * that installed everything. The empty-catalogue sentence follows the source, not the
-   * filtered rows.
-   */
+  /** The host's whole catalogue is non-empty, even when every id is installed. */
   readonly cataloguePresent: boolean;
   /** Which source the catalogue is showing, in a sentence the host can print. */
   readonly catalogueSource: string;
-  /**
-   * The sentence a refused entry's disabled action carries.
-   *
-   * Host copy: a refusal can name a newer host build, a trust store or a platform the host
-   * does not serve, and only the host knows which. The surface's fallback is neutral.
-   */
   readonly refusalLabel?: (entry: CataloguePackRow) => string;
   readonly query: string;
   readonly onQuery: (query: string) => void;
+  /** The apps whose tab is open now, so the record can say Open or restart. */
+  readonly openPackIds?: readonly string[];
   readonly onOpenPack: (id: string) => void;
-  readonly onInstallPack: (id: string, version: string) => Promise<unknown> | unknown;
+  readonly onInstallPack: (
+    id: string,
+    version: string,
+  ) => Promise<unknown> | unknown;
   readonly onReaskConsent: (packId: string, capability: string) => void;
   readonly onUninstallPack: (id: string, version: string) => void;
   readonly onAddPack: () => Promise<unknown> | unknown;
   readonly onRotateKey: () => Promise<unknown> | unknown;
   readonly onAddRevocation: () => Promise<unknown> | unknown;
-  /** A refusal becomes the host's notice; the surface never invents its own. */
   readonly onError?: (error: unknown) => void;
-  /** The stage a pack install is at, by id; absent when that pack is not installing. */
-  readonly installProgress?: (packId: string) => PackInstallProgressValue | null;
-  /** Increments when the person asks for the pack search; only a Screen passes it. */
+  readonly installProgress?: (
+    packId: string,
+  ) => PackInstallProgressValue | null;
   readonly focusSignal?: number;
-}
-
-function useBusy(onError: ((error: unknown) => void) | undefined) {
-  const [busy, setBusy] = useState(false);
-  const perform = (action: () => Promise<unknown> | unknown): void => {
-    setBusy(true);
-    void Promise.resolve(action())
-      .catch((error: unknown) => onError?.(error))
-      .finally(() => setBusy(false));
-  };
-  return [busy, perform] as const;
-}
-
-function CardDisclosure({ publisher }: { readonly publisher: PackRow["publisher"] }) {
-  if (!publisher) return null;
-  return (
-    <details className="card-details">
-      <summary>More details</summary>
-      <p className="card-publisher">
-        Publisher {publisher.id} · key {publisher.fingerprint}
-      </p>
-    </details>
-  );
-}
-
-/** A small action button that never lets a press reach the card behind it. */
-function ActionButton({
-  label,
-  onClick,
-  className,
-  disabled,
-  ariaLabel,
-}: {
-  readonly label: string;
-  readonly onClick: () => void;
-  readonly className?: string;
-  readonly disabled?: boolean;
-  readonly ariaLabel?: string;
-}) {
-  return (
-    <button
-      type="button"
-      className={className === undefined ? "action" : `action ${className}`}
-      disabled={disabled}
-      aria-label={ariaLabel}
-      onClick={(event) => {
-        event.stopPropagation();
-        onClick();
-      }}
-    >
-      {label}
-    </button>
-  );
-}
-
-function InstalledTile({
-  pack,
-  onOpenPack,
-  onInstallPack,
-  onReaskConsent,
-  onUninstallPack,
-  onError,
-  progress,
-}: {
-  readonly pack: PackRow;
-  readonly onOpenPack: PackLibraryProps["onOpenPack"];
-  readonly onInstallPack: PackLibraryProps["onInstallPack"];
-  readonly onReaskConsent: PackLibraryProps["onReaskConsent"];
-  readonly onUninstallPack: PackLibraryProps["onUninstallPack"];
-  readonly onError: PackLibraryProps["onError"];
-  readonly progress: PackInstallProgressValue | null;
-}) {
-  const [busy, perform] = useBusy(onError);
-  const update = pack.update;
-  const older = pack.olderVersions;
-  const denials = pack.denials;
-
-  const hasActions =
-    update !== null || denials.length > 0 || older.length > 0 || pack.source === "installed";
-
-  return (
-    <div className="tile">
-      <button
-        type="button"
-        className="card"
-        title={`Open ${pack.name}`}
-        onClick={() => onOpenPack(pack.id)}
-      >
-        <div className="card-top">
-          <span className="card-dot" aria-hidden="true" style={{ background: pack.color }} />
-          <span className="card-name">{pack.name}</span>
-          {pack.source === "development" ? (
-            <span className="pill pill-dev" title="Loaded from an unsigned development directory">
-              dev
-            </span>
-          ) : update !== null ? (
-            <span className="pill pill-update">update</span>
-          ) : (
-            <span className="pill pill-installed">installed</span>
-          )}
-          <span className="card-version">{`v${pack.version}`}</span>
-        </div>
-        <p className="card-description">{pack.description ?? "A sandboxed Suite pack."}</p>
-        <div className="card-meta">
-          {pack.capabilities.map((capability) => (
-            <span key={capability} className="pill">
-              {capability}
-            </span>
-          ))}
-          {pack.capabilities.length === 0 ? <span className="pill">no capabilities</span> : null}
-        </div>
-        {denials.map((denial) => (
-          <p key={denial.capability} className="card-warning">
-            You denied {denial.label}. The host keeps that answer until you ask again.
-          </p>
-        ))}
-      </button>
-
-      <CardDisclosure publisher={pack.publisher} />
-
-      {progress === null ? null : <PackInstallProgress progress={progress} />}
-
-      {hasActions ? (
-        <div className="tile-actions">
-          {update !== null ? (
-            <ActionButton
-              label={`Update to v${update.version}`}
-              className="action-primary"
-              disabled={busy}
-              onClick={() =>
-                perform(() => onInstallPack(update.id, update.version))
-              }
-            />
-          ) : null}
-          {denials.map((denial) => (
-            <ActionButton
-              key={denial.capability}
-              label={`Ask again about ${denial.label}`}
-              onClick={() => onReaskConsent(pack.id, denial.capability)}
-            />
-          ))}
-          {older.map((version) => (
-            <ActionButton
-              key={version}
-              label={`Remove v${version}`}
-              onClick={() => onUninstallPack(pack.id, version)}
-            />
-          ))}
-          {pack.source === "installed" ? (
-            <ActionButton
-              label="Uninstall"
-              className="action-danger"
-              onClick={() => onUninstallPack(pack.id, pack.version)}
-            />
-          ) : null}
-        </div>
-      ) : null}
-    </div>
-  );
-}
-
-function CatalogueTile({
-  entry,
-  onInstallPack,
-  onError,
-  refusalLabel,
-  progress,
-}: {
-  readonly entry: CataloguePackRow;
-  readonly onInstallPack: PackLibraryProps["onInstallPack"];
-  readonly onError: PackLibraryProps["onError"];
-  readonly refusalLabel: PackLibraryProps["refusalLabel"];
-  readonly progress: PackInstallProgressValue | null;
-}) {
-  const [busy, perform] = useBusy(onError);
-  const name = entry.name.length > 0 ? entry.name : entry.id;
-  const labelled = !entry.trusted
-    ? { className: "pill pill-refused", text: "refused" }
-    : entry.platform.state === "unavailable"
-      ? { className: "pill pill-refused", text: "unavailable" }
-      : { className: "pill pill-available", text: "available" };
-  const size = formatBytes(entry.sizeBytes);
-
-  return (
-    <div className="tile">
-      <div className="card card-static">
-        <div className="card-top">
-          <span className="card-dot" aria-hidden="true" style={{ background: entry.color }} />
-          <span className="card-name">{name}</span>
-          <span className={labelled.className}>{labelled.text}</span>
-          {entry.version.length > 0 ? (
-            <span className="card-version">{`v${entry.version}`}</span>
-          ) : null}
-          {size.length > 0 ? <span className="card-version">{size}</span> : null}
-        </div>
-        <p className="card-description">
-          {entry.description ??
-            (entry.trusted
-              ? "A signed pack in the catalogue."
-              : "This archive cannot be installed.")}
-        </p>
-
-        {entry.capabilities.length > 0 ? (
-          <div className="card-meta">
-            {entry.capabilities.map((capability) => (
-              <span key={capability} className="pill">
-                {capability}
-              </span>
-            ))}
-          </div>
-        ) : null}
-
-        {!entry.trusted ? (
-          <p className="card-warning">{entry.refusal ?? "This archive could not be verified."}</p>
-        ) : entry.platform.state === "unavailable" ? (
-          <p className="card-warning">
-            {entry.platform.reason ?? "This pack is not available on this host."}
-          </p>
-        ) : entry.platform.state === "unknown" && entry.platform.reason ? (
-          <p className="card-warning">{entry.platform.reason}</p>
-        ) : null}
-      </div>
-
-      <CardDisclosure publisher={entry.publisher} />
-
-      {progress === null ? null : <PackInstallProgress progress={progress} />}
-
-      <div className="tile-actions">
-        {!entry.trusted ? (
-          <ActionButton label={refusalLabel?.(entry) ?? "Cannot install"} disabled onClick={() => {}} />
-        ) : entry.platform.state === "unavailable" ? (
-          <ActionButton label="Not available on this host" disabled onClick={() => {}} />
-        ) : (
-          <ActionButton
-            label={`Install v${entry.version}`}
-            className="action-primary"
-            disabled={busy}
-            onClick={() => perform(() => onInstallPack(entry.id, entry.version))}
-          />
-        )}
-      </div>
-    </div>
-  );
-}
-
-/** One trust action: a signed file the person chooses, disabled while it runs. */
-function TrustAction({
-  label,
-  run,
-  onError,
-}: {
-  readonly label: string;
-  readonly run: () => Promise<unknown> | unknown;
-  readonly onError: PackLibraryProps["onError"];
-}) {
-  const [busy, perform] = useBusy(onError);
-  return (
-    <button
-      type="button"
-      className="install"
-      disabled={busy}
-      onClick={() => perform(run)}
-    >
-      {label}
-    </button>
-  );
+  /** Select this app and put focus on its record. The toast's Details uses it. */
+  readonly focusPackId?: string | null;
 }
 
 export function PackLibrary({
@@ -343,6 +90,7 @@ export function PackLibrary({
   refusalLabel,
   query,
   onQuery,
+  openPackIds,
   onOpenPack,
   onInstallPack,
   onReaskConsent,
@@ -353,111 +101,348 @@ export function PackLibrary({
   onError,
   installProgress,
   focusSignal,
+  focusPackId,
 }: PackLibraryProps) {
   const search = useRef<HTMLInputElement | null>(null);
+  const record = useRef<HTMLDivElement | null>(null);
+  const recordHeading = useRef<HTMLHeadingElement | null>(null);
+  const focusPending = useRef(false);
+  const appliedFocus = useRef<string | null>(null);
+  const narrow = useMedia(NARROW);
+  // The two-pane index is narrow at tablet width; the installed version and the
+  // available one are both in the record, so the row keeps its name instead of an ellipsis.
+  const tight = useMedia("(min-width: 768px) and (max-width: 1199px)");
+  const apps = useMemo(
+    () => packApps(packs, catalogue, openPackIds),
+    [packs, catalogue, openPackIds],
+  );
+  const visible = useMemo(
+    () => apps.filter((app) => matchesPackQuery(app, query)),
+    [apps, query],
+  );
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const selected =
+    selectedId === null
+      ? null
+      : (visible.find((app) => app.id === selectedId) ?? null);
 
-  // The Screen hands the search focus back on openHome; Settings has no signal and
-  // keeps the person's own focus.
   useEffect(() => {
     if (focusSignal === undefined) return;
     search.current?.focus();
   }, [focusSignal]);
 
-  const installedMatches = packs.filter((pack) =>
-    matchesQuery(pack.name, pack.id, pack.description, query),
-  );
-  const catalogueMatches = catalogue.filter((entry) =>
-    matchesQuery(entry.name, entry.id, entry.description, query),
+  // A toast names one app: select it once, then get out of the way so a later press can
+  // choose another row. The first row opens on a wide surface; a phone starts on the list.
+  useEffect(() => {
+    if (focusPackId === null || focusPackId === undefined) return;
+    if (appliedFocus.current === focusPackId) return;
+    if (!apps.some((app) => app.id === focusPackId)) return;
+    appliedFocus.current = focusPackId;
+    focusPending.current = true;
+    if (!visible.some((app) => app.id === focusPackId)) onQuery("");
+    setSelectedId(focusPackId);
+  }, [apps, focusPackId, onQuery, visible]);
+
+  useEffect(() => {
+    if (
+      focusPackId !== null &&
+      focusPackId !== undefined &&
+      appliedFocus.current === focusPackId
+    ) {
+      return;
+    }
+    if (selectedId !== null && apps.some((app) => app.id === selectedId))
+      return;
+    setSelectedId(narrow ? null : (visible[0]?.id ?? null));
+  }, [apps, focusPackId, narrow, selectedId, visible]);
+
+  useEffect(() => {
+    if (!focusPending.current || selected?.id !== focusPackId) return;
+    focusPending.current = false;
+    if (narrow) recordHeading.current?.focus();
+    else record.current?.focus();
+  }, [focusPackId, narrow, selected?.id]);
+
+  const perform = (
+    id: string,
+    action: () => Promise<unknown> | unknown,
+  ): void => {
+    if (busy !== null) return;
+    setBusy(id);
+    void Promise.resolve(action())
+      .catch((error: unknown) => onError?.(error))
+      .finally(() => setBusy(null));
+  };
+
+  const install = (app: PackAppView): void => {
+    perform(app.id, () => onInstallPack(app.id, app.update ?? app.version));
+  };
+
+  const remove = (app: PackAppView, version: string): void => {
+    perform(app.id, () => onUninstallPack(app.id, version));
+  };
+
+  const actionFor = (app: PackAppView): ReactNode => {
+    const progress = installProgress?.(app.id) ?? null;
+    const failed = progress?.stage === "failed";
+    const disabled = busy === app.id || !app.installable;
+    if (app.status === "update") {
+      return (
+        <Button
+          variant="secondary"
+          size="sm"
+          disabled={disabled}
+          aria-label={
+            failed
+              ? `Retry ${app.name} update`
+              : `Update ${app.name} to v${app.update ?? app.version}`
+          }
+          onClick={() => install(app)}
+        >
+          {failed ? "Retry" : "Update"}
+        </Button>
+      );
+    }
+    if (app.status === "available") {
+      return (
+        <Button
+          variant="secondary"
+          size="sm"
+          disabled={disabled}
+          aria-label={
+            failed
+              ? `Retry ${app.name} install`
+              : `Install v${app.version} for ${app.name}`
+          }
+          onClick={() => install(app)}
+        >
+          {failed ? "Retry" : `Install v${app.version}`}
+        </Button>
+      );
+    }
+    if (app.status === "unavailable") {
+      return (
+        <Button
+          variant="secondary"
+          size="sm"
+          disabled
+          aria-label={`Cannot install ${app.name}`}
+        >
+          {app.catalogue === null
+            ? "Cannot install"
+            : (refusalLabel?.(app.catalogue) ?? "Cannot install")}
+        </Button>
+      );
+    }
+    return null;
+  };
+
+  const details = (app: PackAppView): ReactNode => (
+    <Button
+      variant="ghost"
+      size="sm"
+      aria-label={`Details for ${app.name}`}
+      onClick={() => setSelectedId(app.id)}
+    >
+      Details
+    </Button>
   );
 
-  const allIds = new Set([...packs.map((pack) => pack.id), ...catalogue.map((entry) => entry.id)]);
-  const total = allIds.size;
-  const isQuery = query.trim().length > 0;
-  const noMatches = isQuery && installedMatches.length === 0 && catalogueMatches.length === 0;
+  const rows = visible.map((app) => {
+    const mark = appMark(app);
+    const progress = installProgress?.(app.id) ?? null;
+    const note =
+      app.denials.length === 0
+        ? undefined
+        : `${app.denials[0]?.label ?? "A permission"} is off.`;
+    return (
+      <PackCard
+        key={app.id}
+        layout="row"
+        name={app.name}
+        {...(app.description === null ? {} : { description: app.description })}
+        {...(mark === undefined ? {} : { mark })}
+        status={app.status}
+        {...(tight
+          ? {}
+          : {
+              version: `v${app.version}${app.update === null ? "" : ` → v${app.update}`}`,
+            })}
+        selected={app.id === selectedId}
+        {...(note === undefined ? {} : { note })}
+        {...(progress === null
+          ? {}
+          : { progress: <PackInstallProgress progress={progress} /> })}
+        action={actionFor(app)}
+        details={details(app)}
+        onSelect={() => setSelectedId(app.id)}
+      />
+    );
+  });
 
   return (
-    <>
-      <label className="search">
-        <span className="visually-hidden">Search packs</span>
-        <input
-          ref={search}
-          type="search"
-          placeholder="Search packs…"
-          autoComplete="off"
-          spellCheck={false}
-          value={query}
-          onChange={(event) => onQuery(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key !== "Escape") return;
-            onQuery("");
-          }}
-        />
-      </label>
+    <div
+      className={cx("pack-ledger", narrow && "is-narrow")}
+      data-testid="pack-library"
+    >
+      <div className="pack-ledger-index">
+        <label className="pack-ledger-search">
+          <span className="visually-hidden">Search apps</span>
+          <input
+            ref={search}
+            type="search"
+            placeholder="Search apps…"
+            autoComplete="off"
+            spellCheck={false}
+            value={query}
+            onChange={(event) => onQuery(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key !== "Escape") return;
+              onQuery("");
+            }}
+          />
+        </label>
 
-      <section>
-        <div className="section-head">
+        <div className="pack-ledger-head">
           <h2>Packs</h2>
-          <span className="count">{countLabel(total, "pack")}</span>
+          <span className="count">{countLabel(apps.length)}</span>
         </div>
-        <p className="muted">
-          Packs arrive from the signed catalogue or as a .suitepack file. Installing adds one to
-          this device, updating keeps the old version until you remove it, and reinstalling replaces
-          the install while keeping its documents. A new app opens right away; restart Suite to run
-          a new version of an app that is already open.
-        </p>
-        <p className="muted catalogue-source">{catalogueSource}</p>
-        <div className="grid">
-          {noMatches ? (
-            <p className="empty">{`No pack matches “${query.trim()}”.`}</p>
-          ) : !isQuery && total === 0 ? (
-            <p className="empty">
-              No packs are available from the catalogue. Use Add pack… to install a signed
-              .suitepack file.
-            </p>
+
+        <div className="pack-ledger-rows">
+          {visible.length === 0 ? (
+            <div className="pack-ledger-empty">
+              {query.trim().length > 0 ? (
+                <p>{`No app matches “${query.trim()}”.`}</p>
+              ) : (
+                <>
+                  <h3>No apps yet</h3>
+                  <p>
+                    Open a signed .suitepack file to add one. This device has no
+                    catalogue, so there is nothing to browse.
+                  </p>
+                  <Button
+                    variant="primary"
+                    disabled={busy !== null}
+                    onClick={() => perform("add", onAddPack)}
+                  >
+                    Add from a file…
+                  </Button>
+                </>
+              )}
+            </div>
           ) : (
-            <>
-              {!isQuery && packs.length === 0 ? (
-                <p className="empty">
-                  No packs are installed. Add a signed pack or install one from the catalogue below.
-                </p>
-              ) : null}
-              {installedMatches.map((pack) => (
-                <InstalledTile
-                  key={`installed:${pack.id}`}
-                  pack={pack}
-                  onOpenPack={onOpenPack}
-                  onInstallPack={onInstallPack}
-                  onReaskConsent={onReaskConsent}
-                  onUninstallPack={onUninstallPack}
-                  onError={onError}
-                  progress={installProgress?.(pack.id) ?? null}
-                />
-              ))}
-              {!isQuery && !cataloguePresent ? (
-                <p className="empty">
-                  No packs are available from the catalogue. Use Add pack… to install a signed
-                  .suitepack file.
-                </p>
-              ) : null}
-              {catalogueMatches.map((entry) => (
-                <CatalogueTile
-                  key={`catalogue:${entry.id}`}
-                  entry={entry}
-                  onInstallPack={onInstallPack}
-                  onError={onError}
-                  refusalLabel={refusalLabel}
-                  progress={installProgress?.(entry.id) ?? null}
-                />
-              ))}
-            </>
+            rows
           )}
         </div>
-        <div className="trust-actions">
-          <TrustAction label="Add pack…" run={onAddPack} onError={onError} />
-          <TrustAction label="Rotate a key…" run={onRotateKey} onError={onError} />
-          <TrustAction label="Add revocation…" run={onAddRevocation} onError={onError} />
+
+        <div className="pack-ledger-foot">
+          <div className="pack-ledger-foot-row">
+            {apps.length === 0 ? null : (
+              <Button
+                variant="ghost"
+                size="sm"
+                disabled={busy !== null}
+                onClick={() => perform("add", onAddPack)}
+              >
+                Add from a file…
+              </Button>
+            )}
+            <details className="pack-trust">
+              <summary>Publisher trust…</summary>
+              <div className="pack-trust-rows">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  disabled={busy !== null}
+                  onClick={() => perform("rotate", onRotateKey)}
+                >
+                  Rotate a key…
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  disabled={busy !== null}
+                  onClick={() => perform("revoke", onAddRevocation)}
+                >
+                  Add a revocation…
+                </Button>
+              </div>
+            </details>
+          </div>
+          <p className="pack-ledger-source">
+            {cataloguePresent
+              ? catalogueSource
+              : "No catalogue is configured on this device."}
+          </p>
         </div>
-      </section>
-    </>
+      </div>
+
+      {selected === null ? (
+        <aside className="pack-ledger-record" aria-label="App record">
+          <div className="pack-ledger-record-empty">
+            <p>
+              {apps.length === 0
+                ? "Nothing to show yet. Install an app to see its publisher, key and permissions."
+                : "Select an app to see its publisher, key and permissions here."}
+            </p>
+          </div>
+        </aside>
+      ) : (
+        <aside
+          className="pack-ledger-record"
+          aria-label="App record"
+          ref={record}
+          tabIndex={-1}
+        >
+          <PackRecord
+            app={selected}
+            busy={busy === selected.id}
+            {...(selected.catalogue === null
+              ? {}
+              : (() => {
+                  const label = refusalLabel?.(selected.catalogue);
+                  return label === undefined ? {} : { refusalLabel: label };
+                })())}
+            onOpen={onOpenPack}
+            onInstall={(id, version) =>
+              perform(id, () => onInstallPack(id, version))
+            }
+            onUninstall={(_id, version) => remove(selected, version)}
+            onReaskConsent={onReaskConsent}
+          />
+        </aside>
+      )}
+
+      {selected === null ? null : (
+        <Modal
+          open={narrow}
+          onClose={() => setSelectedId(null)}
+          label={`${selected.name} details`}
+          size="lg"
+          initialFocus={recordHeading}
+          className="host-chrome pack-ledger-sheet max-sm:bottom-0 max-sm:left-0 max-sm:top-auto max-sm:max-h-[88vh] max-sm:w-full max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-b-none"
+        >
+          <PackRecord
+            app={selected}
+            busy={busy === selected.id}
+            headingRef={recordHeading}
+            {...(selected.catalogue === null
+              ? {}
+              : (() => {
+                  const label = refusalLabel?.(selected.catalogue);
+                  return label === undefined ? {} : { refusalLabel: label };
+                })())}
+            onOpen={onOpenPack}
+            onInstall={(id, version) =>
+              perform(id, () => onInstallPack(id, version))
+            }
+            onUninstall={(_id, version) => remove(selected, version)}
+            onReaskConsent={onReaskConsent}
+            onClose={() => setSelectedId(null)}
+          />
+        </Modal>
+      )}
+    </div>
   );
 }

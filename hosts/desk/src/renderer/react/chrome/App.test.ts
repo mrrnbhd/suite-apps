@@ -6,6 +6,7 @@ import {
   deskCatalogueState,
   firstRunPacks,
   firstRunTheme,
+  hostToastVisible,
   requestCatalogueRefresh,
   reviewedFirstRunPack,
 } from "./App.js";
@@ -71,6 +72,23 @@ const current = (id: string, version: string): InstalledVersionView => ({
   id,
   version,
   current: true,
+});
+
+describe("the host install toast", () => {
+  it("hides the corner toast while either Settings route owns it", () => {
+    expect(hostToastVisible({ settingsOpen: false, overlaySurface: null, firstRun: false })).toBe(
+      true,
+    );
+    expect(hostToastVisible({ settingsOpen: true, overlaySurface: null, firstRun: false })).toBe(
+      false,
+    );
+    expect(
+      hostToastVisible({ settingsOpen: false, overlaySurface: "settings", firstRun: false }),
+    ).toBe(false);
+    expect(hostToastVisible({ settingsOpen: false, overlaySurface: null, firstRun: true })).toBe(
+      false,
+    );
+  });
 });
 
 describe("the first-run wizard's catalogue", () => {

@@ -642,7 +642,8 @@
       "tags": [
         "pack:suite",
         "layer:host",
-        "status:experimental"
+        "status:experimental",
+        "play-fn"
       ]
     },
     {
@@ -868,6 +869,48 @@
       ]
     },
     {
+      "id": "chrome-packlibrary--denied",
+      "title": "Chrome/PackLibrary",
+      "root": "Chrome",
+      "name": "Denied",
+      "importPath": "src/chrome/PackLibrary.stories.tsx",
+      "module": "packages/ui/src/chrome/PackLibrary.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:host",
+        "status:experimental",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "chrome-packlibrary--dense",
+      "title": "Chrome/PackLibrary",
+      "root": "Chrome",
+      "name": "Dense",
+      "importPath": "src/chrome/PackLibrary.stories.tsx",
+      "module": "packages/ui/src/chrome/PackLibrary.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:host",
+        "status:experimental",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "chrome-packlibrary--dense-phone",
+      "title": "Chrome/PackLibrary",
+      "root": "Chrome",
+      "name": "Dense Phone",
+      "importPath": "src/chrome/PackLibrary.stories.tsx",
+      "module": "packages/ui/src/chrome/PackLibrary.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:host",
+        "status:experimental",
+        "play-fn"
+      ]
+    },
+    {
       "id": "chrome-packlibrary--desktop",
       "title": "Chrome/PackLibrary",
       "root": "Chrome",
@@ -891,14 +934,15 @@
       "tags": [
         "pack:suite",
         "layer:host",
-        "status:experimental"
+        "status:experimental",
+        "play-fn"
       ]
     },
     {
-      "id": "chrome-packlibrary--install-failed",
+      "id": "chrome-packlibrary--empty-phone",
       "title": "Chrome/PackLibrary",
       "root": "Chrome",
-      "name": "Install Failed",
+      "name": "Empty Phone",
       "importPath": "src/chrome/PackLibrary.stories.tsx",
       "module": "packages/ui/src/chrome/PackLibrary.stories.tsx",
       "tags": [
@@ -909,29 +953,31 @@
       ]
     },
     {
-      "id": "chrome-packlibrary--installing",
+      "id": "chrome-packlibrary--failed",
       "title": "Chrome/PackLibrary",
       "root": "Chrome",
-      "name": "Installing",
+      "name": "Failed",
       "importPath": "src/chrome/PackLibrary.stories.tsx",
       "module": "packages/ui/src/chrome/PackLibrary.stories.tsx",
       "tags": [
         "pack:suite",
         "layer:host",
-        "status:experimental"
+        "status:experimental",
+        "play-fn"
       ]
     },
     {
-      "id": "chrome-packlibrary--no-match",
+      "id": "chrome-packlibrary--failed-phone",
       "title": "Chrome/PackLibrary",
       "root": "Chrome",
-      "name": "No Match",
+      "name": "Failed Phone",
       "importPath": "src/chrome/PackLibrary.stories.tsx",
       "module": "packages/ui/src/chrome/PackLibrary.stories.tsx",
       "tags": [
         "pack:suite",
         "layer:host",
-        "status:experimental"
+        "status:experimental",
+        "play-fn"
       ]
     },
     {
@@ -944,20 +990,8 @@
       "tags": [
         "pack:suite",
         "layer:host",
-        "status:experimental"
-      ]
-    },
-    {
-      "id": "chrome-packlibrary--tablet",
-      "title": "Chrome/PackLibrary",
-      "root": "Chrome",
-      "name": "Tablet",
-      "importPath": "src/chrome/PackLibrary.stories.tsx",
-      "module": "packages/ui/src/chrome/PackLibrary.stories.tsx",
-      "tags": [
-        "pack:suite",
-        "layer:host",
-        "status:experimental"
+        "status:experimental",
+        "play-fn"
       ]
     },
     {
@@ -1377,12 +1411,150 @@
       ]
     },
     {
+      "id": "chrome-packsettings--packs-desktop",
+      "title": "Chrome/PackSettings",
+      "root": "Chrome",
+      "name": "Packs Desktop",
+      "importPath": "src/chrome/PackSettings.stories.tsx",
+      "module": "packages/ui/src/chrome/PackSettings.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:host",
+        "status:experimental",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "chrome-packsettings--packs-failed",
+      "title": "Chrome/PackSettings",
+      "root": "Chrome",
+      "name": "Packs Failed",
+      "importPath": "src/chrome/PackSettings.stories.tsx",
+      "module": "packages/ui/src/chrome/PackSettings.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:host",
+        "status:experimental",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "chrome-packsettings--packs-failed-phone",
+      "title": "Chrome/PackSettings",
+      "root": "Chrome",
+      "name": "Packs Failed Phone",
+      "importPath": "src/chrome/PackSettings.stories.tsx",
+      "module": "packages/ui/src/chrome/PackSettings.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:host",
+        "status:experimental",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "chrome-packsettings--packs-tablet",
+      "title": "Chrome/PackSettings",
+      "root": "Chrome",
+      "name": "Packs Tablet",
+      "importPath": "src/chrome/PackSettings.stories.tsx",
+      "module": "packages/ui/src/chrome/PackSettings.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:host",
+        "status:experimental",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "chrome-packsettings--packs-toast",
+      "title": "Chrome/PackSettings",
+      "root": "Chrome",
+      "name": "Packs Toast",
+      "importPath": "src/chrome/PackSettings.stories.tsx",
+      "module": "packages/ui/src/chrome/PackSettings.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:host",
+        "status:experimental",
+        "play-fn"
+      ]
+    },
+    {
       "id": "chrome-packsettings--reset",
       "title": "Chrome/PackSettings",
       "root": "Chrome",
       "name": "Reset",
       "importPath": "src/chrome/PackSettings.stories.tsx",
       "module": "packages/ui/src/chrome/PackSettings.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:host",
+        "status:experimental",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "chrome-packtoast--batch",
+      "title": "Chrome/PackToast",
+      "root": "Chrome",
+      "name": "Batch",
+      "importPath": "src/chrome/PackToast.stories.tsx",
+      "module": "packages/ui/src/chrome/PackToast.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:host",
+        "status:experimental",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "chrome-packtoast--in-dialog",
+      "title": "Chrome/PackToast",
+      "root": "Chrome",
+      "name": "In Dialog",
+      "importPath": "src/chrome/PackToast.stories.tsx",
+      "module": "packages/ui/src/chrome/PackToast.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:host",
+        "status:experimental"
+      ]
+    },
+    {
+      "id": "chrome-packtoast--installed",
+      "title": "Chrome/PackToast",
+      "root": "Chrome",
+      "name": "Installed",
+      "importPath": "src/chrome/PackToast.stories.tsx",
+      "module": "packages/ui/src/chrome/PackToast.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:host",
+        "status:experimental",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "chrome-packtoast--phone",
+      "title": "Chrome/PackToast",
+      "root": "Chrome",
+      "name": "Phone",
+      "importPath": "src/chrome/PackToast.stories.tsx",
+      "module": "packages/ui/src/chrome/PackToast.stories.tsx",
+      "tags": [
+        "pack:suite",
+        "layer:host",
+        "status:experimental"
+      ]
+    },
+    {
+      "id": "chrome-packtoast--updated",
+      "title": "Chrome/PackToast",
+      "root": "Chrome",
+      "name": "Updated",
+      "importPath": "src/chrome/PackToast.stories.tsx",
+      "module": "packages/ui/src/chrome/PackToast.stories.tsx",
       "tags": [
         "pack:suite",
         "layer:host",

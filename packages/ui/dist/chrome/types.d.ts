@@ -117,6 +117,20 @@ export interface PackDenial {
     readonly capability: string;
     readonly label: string;
 }
+/** What the host just did to a pack, in the shape the toast and Details both read. */
+export interface PackInstallNotice {
+    readonly kind: "install" | "update" | "reinstall";
+    readonly id: string;
+    readonly name: string;
+    readonly version: string;
+    readonly opened: boolean;
+    readonly kept: boolean;
+    /**
+     * Host time. A repeated shell push carries the same value, so the renderer can tell a
+     * new install from a redraw of the old one.
+     */
+    readonly at: number;
+}
 /** One installed pack, ready for the library row. The host resolves its update. */
 export interface PackRow {
     readonly id: string;
@@ -124,8 +138,6 @@ export interface PackRow {
     readonly version: string;
     readonly description: string | null;
     readonly capabilities: readonly string[];
-    /** The host's stable identity colour for this pack. */
-    readonly color: string;
     readonly source: "development" | "installed";
     /** Null only for an unsigned development directory. */
     readonly publisher: PackPublisher | null;
@@ -145,8 +157,6 @@ export interface CataloguePackRow {
     readonly name: string;
     readonly version: string;
     readonly description: string | null;
-    /** The host's stable identity colour for this pack. */
-    readonly color: string;
     readonly trusted: boolean;
     readonly refusal: string | null;
     readonly publisher: PackPublisher | null;

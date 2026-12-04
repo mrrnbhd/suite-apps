@@ -29,6 +29,28 @@ export interface PackCardProps {
      * so opening the menu cannot launch or install the app.
      */
     readonly menu?: ReactNode;
+    /**
+     * What the card says besides its state.
+     *
+     * A denial is the one fact that belongs on the card: it changes what the app can
+     * do. Anything longer belongs in Details.
+     */
+    readonly note?: ReactNode;
+    /**
+     * A visible action for the one thing this app can do now: Update, Install or Retry.
+     *
+     * It is a sibling of the card button, not a child, so pressing it cannot also open
+     * or install the app a second way.
+     */
+    readonly action?: ReactNode;
+    /** The visible Details link. The host's record is one press away on every card. */
+    readonly details?: ReactNode;
+    /**
+     * `row` is the same card laid out for a list: the mark and copy stay, the state moves
+     * with the copy, and the action and Details sit beside it. It is a density, not a
+     * second card.
+     */
+    readonly layout?: "card" | "row";
     readonly onSelect: () => void;
 }
 /**
@@ -39,5 +61,5 @@ export interface PackCardProps {
  * belongs to the caller, so the same card is a catalogue chooser and a launcher without a
  * second tile. The technical record stays in the details the caller opens from `menu`.
  */
-export declare function PackCard({ name, description, icon, mark, status, version, progress, selected, menu, onSelect, }: PackCardProps): import("react").JSX.Element;
+export declare function PackCard({ name, description, icon, mark, status, version, progress, selected, menu, note, action, details, layout, onSelect, }: PackCardProps): import("react").JSX.Element;
 //# sourceMappingURL=PackCard.d.ts.map

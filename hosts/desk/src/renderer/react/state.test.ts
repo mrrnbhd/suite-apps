@@ -2,7 +2,7 @@ import { PackMark } from "@suite/ui/chrome";
 import type { ReactElement } from "react";
 import { describe, expect, it } from "vitest";
 import type { RelayView, ShellTab } from "../../shared.js";
-import { colorFor, syncPresentation, toHostPack, toHostTabs } from "./state.js";
+import { syncPresentation, toHostPack, toHostTabs } from "./state.js";
 
 const tabs: readonly ShellTab[] = [
   { kind: "pack", id: "tab-1", packId: "canvas", title: "Canvas", entry: "index.html" },
@@ -35,8 +35,6 @@ describe("the host bar's state mapping", () => {
     expect(packIcon.type).toBe(PackMark);
     expect(packIcon.props).toMatchObject({ id: "canvas", size: "xs" });
     expect(mapped[1]?.icon).toBeUndefined();
-    // A role, not an hsl literal: the theme decides what the fallback dot is in each mode.
-    expect(colorFor("canvas")).toMatch(/^var\(--hue-/u);
   });
 
   it("keeps the dot for a third-party pack with no official artwork", () => {

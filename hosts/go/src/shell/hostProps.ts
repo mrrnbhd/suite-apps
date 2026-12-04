@@ -43,22 +43,6 @@ import { GO_APPS_WIDGET, GO_HOST_APP_ID, GO_HOST_APP_NAME } from "../host/screen
  * about Go's state shape, and the container still names no domain.
  */
 
-/** A stable identity colour, chosen from the theme's hue roles rather than a literal. */
-const HUE_ROLES = [
-  "var(--hue-blue)",
-  "var(--hue-green)",
-  "var(--hue-amber)",
-  "var(--hue-rose)",
-  "var(--hue-violet)",
-  "var(--hue-slate)",
-] as const;
-
-export function colorFor(id: string): string {
-  let hash = 0;
-  for (const character of id) hash = (hash * 31 + character.charCodeAt(0)) % 1024;
-  return HUE_ROLES[hash % HUE_ROLES.length] ?? HUE_ROLES[0];
-}
-
 const CONSENT_LABELS: Readonly<Record<string, string>> = {
   recents: "recent files",
   notifications: "reminders",
@@ -142,7 +126,6 @@ export function toPackRows(
       version: pack.manifest.version,
       description: entry?.description ?? null,
       capabilities: pack.manifest.capabilities,
-      color: colorFor(id),
       source: "installed",
       publisher: publishers.of(id),
       update,
@@ -171,7 +154,6 @@ export function toCatalogueRows(
       name: entry.name,
       version: entry.version,
       description: entry.description,
-      color: colorFor(entry.id),
       trusted: true,
       refusal: entry.platform.state === "unavailable" ? entry.platform.reason : null,
       publisher: null,

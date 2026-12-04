@@ -7,6 +7,10 @@ shipped host.
 
 ### Changed
 
+- **Settings → Packs is one ledger.** The old cards are now the same app card Home draws, in one list
+  with the selected app's record beside it: publisher, key fingerprint, versions, access, update,
+  reinstall, older versions and uninstall. A completed install is a short toast with **Details** and
+  **Dismiss**; a failure stays on its row with **Retry**.
 - **The first-run wizard gets out of the way.** Apps, Look and Install share one frame: the chosen
   apps and the action sit in a right margin, the publisher, pack id and access live behind each app's
   **Details**, and four apps fit at 1440×900 without the page scrolling. A failed install keeps its

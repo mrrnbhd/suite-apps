@@ -46,7 +46,6 @@ const canvas: PackRow = {
   version: "0.4.0",
   description: "Boards, cards and the book reader.",
   capabilities: ["documents"],
-  color: "var(--hue-blue)",
   source: "installed",
   publisher: { id: "suite", fingerprint: "aa:bb:cc:dd" },
   update: null,
@@ -62,7 +61,6 @@ const installed: readonly PackRow[] = [
     version: "1.2.0",
     description: "Plans, tasks and reminders.",
     capabilities: ["documents", "notifications"],
-    color: "var(--hue-green)",
     source: "installed",
     publisher: { id: "suite", fingerprint: "aa:bb:cc:dd" },
     update: null,
@@ -76,7 +74,6 @@ const budget: CataloguePackRow = {
   name: "Budget",
   version: "1.0.0",
   description: "Envelopes, accounts and reports.",
-  color: "var(--hue-amber)",
   trusted: true,
   refusal: null,
   publisher: { id: "suite", fingerprint: "aa:bb:cc:dd" },
@@ -136,7 +133,17 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 /** Installed apps open on press, at every width. */
-export const InstalledPhone: Story = story("installed", "phone");
+export const InstalledPhone: Story = {
+  ...story("installed", "phone"),
+  play: async ({ canvasElement }) => {
+    const action = canvasElement.querySelector(".pack-card-actions button");
+    const menu = canvasElement.querySelector(".tile-menu-trigger");
+    expect(action).not.toBeNull();
+    expect(menu).not.toBeNull();
+    expect(action?.getBoundingClientRect().height ?? 0).toBeGreaterThanOrEqual(44);
+    expect(menu?.getBoundingClientRect().height ?? 0).toBeGreaterThanOrEqual(44);
+  },
+};
 export const InstalledTablet: Story = story("installed", "tablet");
 export const InstalledDesktop: Story = story("installed", "desktop");
 
@@ -152,7 +159,7 @@ export const AvailablePhone: Story = {
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole("button", { name: /^Budget/u }));
     const dialog = await screen.findByRole("dialog", { name: "Budget details" });
-    await expect(within(dialog).getByRole("button", { name: "Install v1.0.0" })).toBeEnabled();
+    await expect(within(dialog).getByRole("button", { name: "Install v1.0.0 for Budget" })).toBeEnabled();
   },
 };
 export const AvailableTablet: Story = story("available", "tablet");
@@ -199,7 +206,7 @@ export const InstallFailedPhone: Story = {
     await expect(canvas.getByRole("alert")).toHaveTextContent("Extraction failed.");
     await userEvent.click(canvas.getByRole("button", { name: /^Budget/u }));
     const dialog = await screen.findByRole("dialog", { name: "Budget details" });
-    await expect(within(dialog).getByRole("button", { name: "Install v1.0.0" })).toBeEnabled();
+    await expect(within(dialog).getByRole("button", { name: "Install v1.0.0 for Budget" })).toBeEnabled();
   },
 };
 

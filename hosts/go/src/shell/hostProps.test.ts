@@ -6,7 +6,6 @@ import type { InstalledPack } from "../host/packs.js";
 import { GO_APPS_WIDGET } from "../host/screens.js";
 import { packTab, screenTab } from "../host/tabs.js";
 import {
-  colorFor,
   installedPublisherFingerprints,
   screenDetail,
   toCatalogueRows,
@@ -115,7 +114,6 @@ describe("mapping the host into shared chrome props", () => {
     expect(tabs[0]?.title).toBe("Canvas");
     expect(tabs[0]?.icon).toBeTruthy();
     expect(tabs[1]?.icon).toBeUndefined();
-    expect(colorFor("notes")).toMatch(/^var\(--hue-/u);
   });
 
   it("keeps the dot for a pack with no official artwork", () => {

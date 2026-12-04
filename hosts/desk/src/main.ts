@@ -16,6 +16,7 @@ import { isPublisherKeyTrusted, type PackDocument, SUITE_PUBLISHER_ID } from "@s
 import { isPackCapability, type PackCapability } from "@suite/pack/capabilities";
 import { SCREEN_FILE_EXTENSION, SCREEN_FILE_MAX_BYTES, SUITE_SCREEN_VERSION } from "@suite/screens";
 import { DENSITIES, DENSITY_LABELS } from "@suite/theme";
+import type { PackInstallNotice } from "@suite/ui/chrome";
 import {
   app,
   dialog,
@@ -2219,14 +2220,12 @@ async function installPackFromFile(): Promise<void> {
     return;
   }
 
-  const before = packs;
   try {
     const installed = await installPackArchive(
       bytes,
       join(dataRootFor(), "packs"),
       packTrustOptions(),
     );
-    const previous = before.find((pack) => pack.id === installed.id) ?? null;
     await recordInstallConsent(installed);
     await refreshPacks();
     publishPackData();
@@ -2236,9 +2235,7 @@ async function installPackFromFile(): Promise<void> {
         console.warn(`[desk] could not open ${installed.id} after install`, error);
       });
     }
-    current.setNotice(
-      installedNotice(installed, previous, opened, updating ? "update" : "install"),
-    );
+    current.setInstallNotice(installedNotice(installed, opened, updating ? "update" : "install"));
   } catch (error) {
     current.setNotice(installRefusal(error));
   }
@@ -2464,31 +2461,27 @@ async function confirmInstall(
   return answer.response === 1;
 }
 
-/** The sentence after an install, update or reinstall, with the same four facts. */
+/**
+ * The result of a verified install, as structured data.
+ *
+ * The renderer composes the toast sentence from this; the publisher, key and capability
+ * list stay in the pre-install confirmation and the app's record, never in the transient
+ * line. `kept` is the reinstall fact; older versions are a record row.
+ */
 function installedNotice(
   installed: InstalledPackInfo,
-  previous: PackInfo | null,
   opened: boolean,
   action: InstallAction,
-): string {
-  const summary: PackInstallSummary = {
+): PackInstallNotice {
+  return {
+    kind: action,
     id: installed.id,
     name: installed.name,
     version: installed.version,
-    capabilities: installed.capabilities,
-    publisher: installed.publisher,
+    opened,
+    kept: action === "reinstall",
+    at: Date.now(),
   };
-  const keptOlder =
-    action === "update" &&
-    previous !== null &&
-    comparePackVersions(installed.version, previous.version) > 0
-      ? ` Version ${previous.version} is still on disk; remove it from the launcher when you are ready.`
-      : "";
-  const next = opened
-    ? "The app is open now."
-    : "Restart Suite Desk to run the new version of the already-open app.";
-  const kept = action === "reinstall" ? " Its documents and files were kept." : "";
-  return `${describePackInstall(summary, action)} ${next}${kept}${keptOlder}`;
 }
 
 function installRefusal(error: unknown): string {
@@ -2560,7 +2553,7 @@ async function installPackFromCatalogue(
         console.warn(`[desk] could not open ${installed.id} after install`, error);
       });
     }
-    current.setNotice(installedNotice(installed, previous, opened, action));
+    current.setInstallNotice(installedNotice(installed, opened, action));
   } catch (error) {
     current.setNotice(installRefusal(error));
   }

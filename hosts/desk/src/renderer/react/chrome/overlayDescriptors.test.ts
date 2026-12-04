@@ -89,6 +89,7 @@ describe("the full-surface descriptors", () => {
       "catalogue",
       "cataloguePresent",
       "catalogueSource",
+      "openPackIds",
       "refusalLabels",
     ]);
   });

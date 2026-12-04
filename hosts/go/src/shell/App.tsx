@@ -27,10 +27,12 @@ import {
   NoticeBar,
   PackHomeGrid,
   type PackHomeGridProps,
+  type PackInstallNotice,
   type PackLibraryProps,
   PackSettings,
   type PackSettingsDataProps,
   type PackSettingsSection,
+  PackToast,
   packSettingsSections,
   type ScreenSummary,
   type ScreensActions,
@@ -287,6 +289,9 @@ export function App() {
   const [catalogueLoading, setCatalogueLoading] = useState(true);
   const [catalogueLoaded, setCatalogueLoaded] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [installNotices, setInstallNotices] = useState<readonly PackInstallNotice[]>([]);
+  const [focusPackId, setFocusPackId] = useState<string | null>(null);
+  const lastInstallAt = useRef(0);
   const [recent, setRecent] = useState<readonly RecentEntry[]>([]);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsSection, setSettingsSection] = useState<PackSettingsSection>("appearance");
@@ -449,6 +454,14 @@ export function App() {
    * library calls and no second per-app dialog. The library shows the sentence as a
    * notice; the first-run wizard carries it as the row's detail.
    */
+  const pushInstallNotice = useCallback((notice: PackInstallNotice): void => {
+    const now = Date.now();
+    setInstallNotices((current) =>
+      current.length > 0 && now - lastInstallAt.current < 1_500 ? [...current, notice] : [notice],
+    );
+    lastInstallAt.current = now;
+  }, []);
+
   const installCataloguePack = useCallback(
     async (id: string, version: string): Promise<{ ok: boolean; message: string }> => {
       setCatalogueNotice(null);
@@ -486,10 +499,19 @@ export function App() {
             ? "updated"
             : "reinstalled";
       const message = `${manifest.name} ${manifest.version} ${verb}.`;
-      setCatalogueNotice(message);
+      setCatalogueNotice(null);
+      pushInstallNotice({
+        kind: result.action,
+        id: manifest.id,
+        name: manifest.name,
+        version: manifest.version,
+        opened: false,
+        kept: result.action === "reinstall",
+        at: Date.now(),
+      });
       return { ok: true, message };
     },
-    [consent, refreshCatalogue, reloadPacks],
+    [consent, pushInstallNotice, refreshCatalogue, reloadPacks],
   );
 
   const installFromCatalogue = useCallback(
@@ -522,11 +544,26 @@ export function App() {
         capabilities: manifest.capabilities,
       });
       setConsentVersion((value) => value + 1);
-      setNotice(`${manifest.name} ${manifest.version} installed.`);
+      const prior = installed.find((pack) => pack.manifest.id === manifest.id);
+      const kind =
+        prior === undefined
+          ? "install"
+          : prior.manifest.version === manifest.version
+            ? "reinstall"
+            : "update";
+      pushInstallNotice({
+        kind,
+        id: manifest.id,
+        name: manifest.name,
+        version: manifest.version,
+        opened: false,
+        kept: kind === "reinstall",
+        at: Date.now(),
+      });
     } catch (error) {
       setNotice(error instanceof Error ? error.message : String(error));
     }
-  }, [consent, reloadPacks]);
+  }, [consent, installed, pushInstallNotice, reloadPacks]);
 
   useEffect(() => {
     void refresh();
@@ -1128,6 +1165,7 @@ export function App() {
       refusalLabel: refusalActionLabel,
       query: libraryQuery,
       onQuery: setLibraryQuery,
+      openPackIds: tabs.tabs.filter((tab) => tab.kind === "pack").map((tab) => tab.packId),
       onOpenPack: (id) => activatePack(id),
       onInstallPack: (id, version) => installFromCatalogue(id, version),
       onReaskConsent: (packId, capability) => void reaskConsent(packId, capability),
@@ -1146,6 +1184,7 @@ export function App() {
     }),
     [
       activatePack,
+      tabs.tabs,
       catalogueEntries,
       denialsFor,
       installFromCatalogue,
@@ -1181,6 +1220,7 @@ export function App() {
       ...(library.onError === undefined ? {} : { onError: library.onError }),
       installProgress: installProgressFor,
       focusSignal: libraryFocus,
+      ...(library.openPackIds === undefined ? {} : { openPackIds: library.openPackIds }),
     }),
     [installProgressFor, library, libraryFocus],
   );
@@ -1899,9 +1939,27 @@ export function App() {
         themeChoices={themeChoices}
         screens={screenList}
         library={library}
+        focusPackId={focusPackId}
+        toast={
+          settingsOpen ? (
+            <PackToast
+              notices={installNotices}
+              placement="dialog"
+              onDetails={(notice) => {
+                setSettingsSection("packs");
+                setFocusPackId(notice.id);
+                setInstallNotices([]);
+              }}
+              onDismiss={() => setInstallNotices([])}
+            />
+          ) : undefined
+        }
         data={backupData}
         onSection={setSettingsSection}
-        onClose={() => setSettingsOpen(false)}
+        onClose={() => {
+          setSettingsOpen(false);
+          setFocusPackId(null);
+        }}
         returnFocusTo={settingsTrigger.current}
         onSetTheme={onSetTheme}
         onOpenScreen={(id) => {
@@ -1914,6 +1972,20 @@ export function App() {
           });
         }}
       />
+
+      {settingsOpen ? null : (
+        <PackToast
+          notices={installNotices}
+          placement="host"
+          onDetails={(notice) => {
+            setSettingsOpen(true);
+            setSettingsSection("packs");
+            setFocusPackId(notice.id);
+            setInstallNotices([]);
+          }}
+          onDismiss={() => setInstallNotices([])}
+        />
+      )}
 
       <ConsentSheet
         open={pendingConsent !== null}

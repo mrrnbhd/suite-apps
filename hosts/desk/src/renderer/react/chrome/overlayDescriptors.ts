@@ -23,6 +23,7 @@ export type CommandOverlayDescriptor = Extract<OverlayDescriptor, { kind: "comma
 export function settingsDescriptor(
   state: ShellState,
   section: PackSettingsSection,
+  focusPackId: string | null = null,
 ): SettingsOverlayDescriptor {
   const catalogue = toCatalogueRows(state);
   return {
@@ -43,11 +44,14 @@ export function settingsDescriptor(
         catalogue,
         cataloguePresent: state.catalogue.length > 0,
         catalogueSource: state.catalogueSource,
+        openPackIds: state.tabs.filter((tab) => tab.kind === "pack").map((tab) => tab.packId),
         // The host's own words for a refusal; the overlay rebuilds the function.
         refusalLabels: Object.fromEntries(
           catalogue.map((row) => [row.id, refusalActionLabel(row)]),
         ),
       },
+      ...(state.installNotice === undefined ? {} : { installNotice: state.installNotice }),
+      focusPackId,
     },
   };
 }

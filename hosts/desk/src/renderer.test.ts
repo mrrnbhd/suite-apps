@@ -199,7 +199,7 @@ describe("the page's shell", () => {
     expect(islandCss).not.toContain('@import "tailwindcss/preflight.css"');
     // The chrome's own rules live once, in the package, and the page imports them.
     expect(islandCss).toContain('@import "@suite/ui/chrome.css";');
-    expect(sharedCss).toContain(".card {");
+    expect(sharedCss).toContain(".screen {");
 
     const base = islandCss.slice(islandCss.indexOf("@layer base {"));
     expect(base).toContain("button, input, select, textarea");

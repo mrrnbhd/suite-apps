@@ -1,3 +1,4 @@
+import { type ReactNode } from "react";
 import { type PackLibraryProps } from "./PackLibrary.js";
 import type { ChromeTheme, ScreenSummary, ThemeChoice, ThemeChoiceRow } from "./types.js";
 export declare const packSettingsSections: readonly ["appearance", "home", "packs", "data"];
@@ -55,6 +56,10 @@ export interface PackSettingsProps {
     readonly screens: readonly ScreenSummary[];
     /** The same library a Screen can hold; the host owns its data and actions. */
     readonly library: PackLibraryProps;
+    /** The app a toast asked to show. The Ledger selects it and focuses its record. */
+    readonly focusPackId?: string | null;
+    /** Host chrome drawn inside the dialog: the install toast. */
+    readonly toast?: ReactNode;
     /** The encrypted backup section, or absent when this host does not serve one. */
     readonly data?: PackSettingsDataProps;
     readonly onSection: (section: PackSettingsSection) => void;
@@ -78,5 +83,5 @@ export interface PackSettingsProps {
  * catalogue widget a Screen can hold. It draws the snapshot it is given and calls a callback;
  * it never keeps a preference or a document here.
  */
-export declare function PackSettings({ open, section, theme, themeChoices, screens, library, data, onSection, onClose, returnFocusTo, onSetTheme, onOpenScreen, onSetHomeScreen, }: PackSettingsProps): import("react").JSX.Element;
+export declare function PackSettings({ open, section, theme, themeChoices, screens, library, focusPackId, toast, data, onSection, onClose, returnFocusTo, onSetTheme, onOpenScreen, onSetHomeScreen, }: PackSettingsProps): import("react").JSX.Element;
 //# sourceMappingURL=PackSettings.d.ts.map
