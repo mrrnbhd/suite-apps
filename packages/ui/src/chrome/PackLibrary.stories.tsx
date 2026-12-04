@@ -73,3 +73,40 @@ export const NoMatch: Story = {
   args: { ...libraryAppearance, packs, catalogue, query: "nothing here" },
   globals: { viewport: { value: "phone" } },
 };
+
+/** A catalogue card mid-install: the bar moves while the total is known. */
+export const Installing: Story = {
+  args: {
+    ...libraryAppearance,
+    packs,
+    catalogue,
+    installProgress: (id) =>
+      id === "budget"
+        ? { stage: "download", receivedBytes: 1_572_864, totalBytes: 4_194_304 }
+        : null,
+  },
+  globals: { viewport: { value: "tablet" } },
+};
+
+/** A failed install names the stage and leaves the same card retryable. */
+export const InstallFailed: Story = {
+  args: {
+    ...libraryAppearance,
+    packs,
+    catalogue,
+    installProgress: (id) =>
+      id === "budget"
+        ? {
+            stage: "failed",
+            failedStage: "verify",
+            detail: "The archive does not match the digest the catalogue displayed.",
+          }
+        : null,
+  },
+  globals: { viewport: { value: "phone" } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole("alert")).toHaveTextContent("Verification failed.");
+    expect(canvas.getByRole("button", { name: "Install v1.0.0" })).toBeEnabled();
+  },
+};

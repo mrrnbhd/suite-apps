@@ -1,3 +1,4 @@
+import type { PackInstallFailedStage, PackInstallProgress } from "@suite/contracts";
 import type { KeyValueStore } from "@suite/go";
 import { comparePackVersions, sha256Hex } from "@suite/go";
 import {
@@ -129,11 +130,18 @@ export interface CatalogueOptions {
   readonly fetch?: CatalogueFetch;
 }
 
+/** Report one install stage to the surface that started it. */
+export type CatalogueProgressReporter = (progress: PackInstallProgress) => void;
+
 export interface Catalogue {
   /** Fetch, verify and list. Nothing is returned unless the whole index verified. */
   load(): Promise<CatalogueLoad>;
   /** Install the displayed version, replacing the same version only when it is a reinstall. */
-  install(id: string, version: string): Promise<CatalogueInstall>;
+  install(
+    id: string,
+    version: string,
+    onProgress?: CatalogueProgressReporter,
+  ): Promise<CatalogueInstall>;
   /** Remove every installed version of a pack. Documents live outside the pack root and stay. */
   remove(id: string): Promise<void>;
   /** The last verified head, for tests and a status line. */
@@ -293,7 +301,13 @@ export function createCatalogue(options: CatalogueOptions): Catalogue {
     return { ok: true, entries, sequence: parsed.value.sequence, digest: verified.digest };
   };
 
-  const install = async (id: string, version: string): Promise<CatalogueInstall> => {
+  const install = async (
+    id: string,
+    version: string,
+    onProgress: CatalogueProgressReporter = () => {},
+  ): Promise<CatalogueInstall> => {
+    const report = (progress: PackInstallProgress): void => onProgress(progress);
+
     const entry = offered.get(id);
     if (entry === undefined || entry.version !== version) {
       return {
@@ -331,28 +345,39 @@ export function createCatalogue(options: CatalogueOptions): Catalogue {
       };
     }
 
+    // The index's archive size is the display total. It is never a percentage guessed
+    // before the request starts, and a server that sends no chunks simply reaches it once.
+    const totalBytes = entry.archive.size > 0 ? entry.archive.size : undefined;
+    const download = (receivedBytes: number): PackInstallProgress => ({
+      stage: "download",
+      receivedBytes,
+      ...(totalBytes === undefined ? {} : { totalBytes }),
+    });
+    report(download(0));
+
     let bytes: Uint8Array;
     try {
-      bytes = await fetchArchive(entry.archive.url, fetchImpl);
+      bytes = await fetchArchive(entry.archive.url, fetchImpl, (received) =>
+        report(download(received)),
+      );
+      report(download(bytes.byteLength));
     } catch (error) {
-      return {
-        ok: false,
-        reason: "unreachable",
-        message: `The archive for ${entry.name} ${entry.version} could not be fetched: ${errorText(error)}.`,
-      };
+      const message = `The archive for ${entry.name} ${entry.version} could not be fetched: ${errorText(error)}.`;
+      report({ stage: "failed", failedStage: "download", detail: message });
+      return { ok: false, reason: "unreachable", message };
     }
 
+    report({ stage: "verify" });
     // Checked here as well as inside the store so the refusal happens before the zip reader sees
     // a byte. The store repeats it because it is the last gate before extraction.
     if ((await sha256Hex(bytes)) !== entry.archive.sha256) {
-      return {
-        ok: false,
-        reason: "digest",
-        message:
-          "That archive does not match the digest the catalogue displayed; it was refused before it was opened.",
-      };
+      const message =
+        "That archive does not match the digest the catalogue displayed; it was refused before it was opened.";
+      report({ stage: "failed", failedStage: "verify", detail: message });
+      return { ok: false, reason: "digest", message };
     }
 
+    report({ stage: "extract" });
     const outcome = await options.packs.install(bytes, {
       // A reinstall of the same version replaces that directory. An update is a new version
       // directory beside the old one, so the previous version stays for rollback.
@@ -365,9 +390,16 @@ export function createCatalogue(options: CatalogueOptions): Catalogue {
       },
     });
     if (!outcome.ok) {
+      report({
+        stage: "failed",
+        failedStage: installFailureStage(outcome.reason),
+        detail: outcome.message,
+      });
       return { ok: false, reason: outcome.reason, message: outcome.message };
     }
 
+    report({ stage: "consent" });
+    report({ stage: "done" });
     return {
       ok: true,
       entry: {
@@ -515,7 +547,16 @@ async function fetchIndexText(url: string, fetchImpl: CatalogueFetch): Promise<s
   return new TextDecoder().decode(bytes);
 }
 
-async function fetchArchive(url: string, fetchImpl: CatalogueFetch): Promise<Uint8Array> {
+/** Which stage an installer refusal belongs to, for the row's sentence. */
+function installFailureStage(reason: InstallFailureReason): PackInstallFailedStage {
+  return reason === "files" || reason === "failed" ? "extract" : "verify";
+}
+
+async function fetchArchive(
+  url: string,
+  fetchImpl: CatalogueFetch,
+  onProgress?: (receivedBytes: number) => void,
+): Promise<Uint8Array> {
   let parsed: URL;
   try {
     parsed = new URL(url);
@@ -538,9 +579,35 @@ async function fetchArchive(url: string, fetchImpl: CatalogueFetch): Promise<Uin
   if (Number.isFinite(declared) && declared > MAX_ARCHIVE_BYTES) {
     throw new Error("the archive is larger than this host will read");
   }
-  const bytes = new Uint8Array(await response.arrayBuffer());
-  if (bytes.byteLength > MAX_ARCHIVE_BYTES) {
+  const body = response.body;
+  if (body === null) {
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    if (bytes.byteLength > MAX_ARCHIVE_BYTES) {
+      throw new Error("the archive is larger than this host will read");
+    }
+    onProgress?.(bytes.byteLength);
+    return bytes;
+  }
+
+  const reader = body.getReader();
+  const chunks: Uint8Array[] = [];
+  let received = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    if (value === undefined) continue;
+    chunks.push(value);
+    received += value.byteLength;
+    onProgress?.(received);
+  }
+  if (received > MAX_ARCHIVE_BYTES) {
     throw new Error("the archive is larger than this host will read");
+  }
+  const bytes = new Uint8Array(received);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
   }
   return bytes;
 }

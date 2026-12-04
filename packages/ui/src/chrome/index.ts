@@ -51,7 +51,14 @@ export {
   type HostTabKind,
 } from "./HostTabBar.js";
 export { NoticeBar, type NoticeBarProps } from "./NoticeBar.js";
-export { formatBytes, PackLibrary, type PackLibraryProps } from "./PackLibrary.js";
+export {
+  formatBytes,
+  installProgressFraction,
+  installProgressText,
+  PackInstallProgress,
+  type PackInstallProgressProps,
+} from "./PackInstallProgress.js";
+export { PackLibrary, type PackLibraryProps } from "./PackLibrary.js";
 export {
   packMenuZones,
   type PackMenuControl,
@@ -120,6 +127,9 @@ export type {
   CommandSearchHit,
   CommandSearchView,
   PackDenial,
+  PackInstallFailedStage,
+  PackInstallProgressUpdate,
+  PackInstallStage,
   PackPublisher,
   PackRow,
   ScreenChoice,

@@ -331,6 +331,120 @@ describe("catalogue installation and lifecycle", () => {
     expect(scan.packs.map((pack) => pack.version)).toEqual(["1.0.0"]);
   });
 
+  it("reports download, verify, extract, consent and done in order", async () => {
+    const catalogueRoot = await temporaryRoot();
+    const packsRoot = await temporaryRoot();
+    const fixturePack = await fixture();
+    await writeArchive(catalogueRoot, "demo-1.0.0.suitepack", fixturePack.archive);
+    const entries = await loadCatalogue(catalogueRoot, trust(fixturePack.publicKey));
+    const entry = entries[0];
+    if (entry === undefined) throw new Error("missing catalogue entry");
+
+    const reports: { stage: string; receivedBytes?: number; totalBytes?: number }[] = [];
+    await installCataloguePack(entry, packsRoot, trust(fixturePack.publicKey), {}, (progress) => {
+      reports.push(progress);
+    });
+
+    expect([...new Set(reports.map((progress) => progress.stage))]).toEqual([
+      "download",
+      "verify",
+      "extract",
+      "consent",
+      "done",
+    ]);
+    expect(reports[0]).toMatchObject({
+      stage: "download",
+      receivedBytes: 0,
+      totalBytes: fixturePack.archive.byteLength,
+    });
+    // The total was known before the first chunk, so the bar was never indeterminate.
+    const downloads = reports.filter((progress) => progress.stage === "download");
+    expect(
+      downloads.every((progress) => progress.totalBytes === fixturePack.archive.byteLength),
+    ).toBe(true);
+    expect(downloads.at(-1)?.receivedBytes).toBe(fixturePack.archive.byteLength);
+  });
+
+  it("names a download failure and does not reach verify", async () => {
+    const catalogueRoot = await temporaryRoot();
+    const packsRoot = await temporaryRoot();
+    const pack = await fixture();
+    let reads = 0;
+    const index = indexFor(pack.archive, {
+      readArchive: async () => {
+        reads += 1;
+        if (reads > 1) throw new Error("the archive host is offline");
+        return pack.archive;
+      },
+    });
+    const entries = await loadCatalogue(catalogueRoot, trust(pack.publicKey), index);
+    const entry = entries[0];
+    if (entry === undefined) throw new Error("missing index entry");
+
+    const stages: { stage: string; failedStage?: string }[] = [];
+    await expect(
+      installCataloguePack(entry, packsRoot, trust(pack.publicKey), {}, (progress) => {
+        stages.push(progress);
+      }),
+    ).rejects.toMatchObject({ reason: "io" });
+
+    expect(stages).toContainEqual({
+      stage: "failed",
+      failedStage: "download",
+      detail: "the archive host is offline",
+    });
+    expect(stages.some((progress) => progress.stage === "verify")).toBe(false);
+  });
+
+  it("names a digest failure at verify", async () => {
+    const catalogueRoot = await temporaryRoot();
+    const packsRoot = await temporaryRoot();
+    const pack = await fixture();
+    const changed = new TextEncoder().encode("not the displayed archive");
+    let reads = 0;
+    const index = indexFor(pack.archive, {
+      readArchive: async () => {
+        reads += 1;
+        return reads === 1 ? pack.archive : changed;
+      },
+    });
+    const entries = await loadCatalogue(catalogueRoot, trust(pack.publicKey), index);
+    const entry = entries[0];
+    if (entry === undefined) throw new Error("missing index entry");
+
+    const stages: { stage: string; failedStage?: string }[] = [];
+    await expect(
+      installCataloguePack(entry, packsRoot, trust(pack.publicKey), {}, (progress) => {
+        stages.push(progress);
+      }),
+    ).rejects.toMatchObject({ reason: "invalid" });
+
+    expect(stages.some((progress) => progress.stage === "verify")).toBe(true);
+    expect(stages.at(-1)).toMatchObject({ stage: "failed", failedStage: "verify" });
+    expect(stages.at(-1)).toHaveProperty("detail");
+  });
+
+  it("names an extraction failure when the install root cannot be written", async () => {
+    const catalogueRoot = await temporaryRoot();
+    const blocked = join(await temporaryRoot(), "not-a-directory");
+    await writeFile(blocked, "in the way");
+    const pack = await fixture();
+    const index = indexFor(pack.archive);
+    const entries = await loadCatalogue(catalogueRoot, trust(pack.publicKey), index);
+    const entry = entries[0];
+    if (entry === undefined) throw new Error("missing index entry");
+
+    const stages: { stage: string; failedStage?: string }[] = [];
+    await expect(
+      installCataloguePack(entry, blocked, trust(pack.publicKey), {}, (progress) => {
+        stages.push(progress);
+      }),
+    ).rejects.toMatchObject({ reason: "io" });
+
+    expect(stages.some((progress) => progress.stage === "extract")).toBe(true);
+    expect(stages.at(-1)).toMatchObject({ stage: "failed", failedStage: "extract" });
+  });
+
   it("installs a new version beside the old one and removes only the retired version", async () => {
     const catalogueRoot = await temporaryRoot();
     const packsRoot = await temporaryRoot();

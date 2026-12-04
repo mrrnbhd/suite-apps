@@ -513,7 +513,12 @@ sits.
   catalogue entry, and the pack bridge has no installer or lifecycle channel. A new app opens
   immediately after install. A tab already open keeps its loaded view; running a replaced version of
   that pack needs a restart, because the session's protocol handler is bound when its first view
-  loads.
+  loads. A catalogue install reports its stages to the surface that started it: download (bytes
+  received against the index archive size, the display total), verify (the digest), extract (the
+  archive's files), consent and done. `PackInstallProgress` in `@suite/contracts` is the one shape
+  both hosts use. A missing total stays an indeterminate stage, never an invented percentage, and a
+  failure names its stage and leaves the same card retryable. Desk forwards the stage only to the
+  requesting renderer on `suite:shell:install-progress`; Go calls its catalogue directly.
 
 ## Routing and launch
 

@@ -112,6 +112,15 @@ export interface CatalogueRefreshView {
 
 /** Pushed, not invoked: the chrome redraws from the last state it received. */
 export const CHROME_STATE = "suite:shell:state-changed";
+
+/**
+ * Pushed, not invoked: the stage of a catalogue install this renderer started.
+ *
+ * The main process sends it only to the webContents that asked for the install, so a
+ * progress row cannot appear in another window. The update names the pack, and a null
+ * progress clears a cancelled install.
+ */
+export const CHROME_INSTALL_PROGRESS = "suite:shell:install-progress";
 /** Main asks the chrome to open Settings; the section is optional. */
 export const CHROME_SETTINGS = "suite:shell:open-settings";
 

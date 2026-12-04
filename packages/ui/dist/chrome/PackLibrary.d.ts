@@ -1,5 +1,6 @@
-import type { CataloguePackRow, PackRow } from "./types.js";
-export declare function formatBytes(bytes: number): string;
+import { formatBytes } from "./PackInstallProgress.js";
+import type { CataloguePackRow, PackInstallProgress as PackInstallProgressValue, PackRow } from "./types.js";
+export { formatBytes };
 /**
  * The pack library, as a presentational surface.
  *
@@ -40,8 +41,10 @@ export interface PackLibraryProps {
     readonly onAddRevocation: () => Promise<unknown> | unknown;
     /** A refusal becomes the host's notice; the surface never invents its own. */
     readonly onError?: (error: unknown) => void;
+    /** The stage a pack install is at, by id; absent when that pack is not installing. */
+    readonly installProgress?: (packId: string) => PackInstallProgressValue | null;
     /** Increments when the person asks for the pack search; only a Screen passes it. */
     readonly focusSignal?: number;
 }
-export declare function PackLibrary({ packs, catalogue, cataloguePresent, catalogueSource, refusalLabel, query, onQuery, onOpenPack, onInstallPack, onReaskConsent, onUninstallPack, onAddPack, onRotateKey, onAddRevocation, onError, focusSignal, }: PackLibraryProps): import("react").JSX.Element;
+export declare function PackLibrary({ packs, catalogue, cataloguePresent, catalogueSource, refusalLabel, query, onQuery, onOpenPack, onInstallPack, onReaskConsent, onUninstallPack, onAddPack, onRotateKey, onAddRevocation, onError, installProgress, focusSignal, }: PackLibraryProps): import("react").JSX.Element;
 //# sourceMappingURL=PackLibrary.d.ts.map

@@ -648,6 +648,72 @@
     gap: 6px;
   }
 
+  /*
+   * One install's stage.
+   *
+   * The track keeps its height whether the total is known or not, so a card does not
+   * jump when the bar switches between determinate and indeterminate. The sentence is
+   * the live status; the track itself is decorative because the text already says the
+   * stage and the byte count.
+   */
+  .install-progress {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+  }
+
+  .install-progress-track {
+    position: relative;
+    height: 4px;
+    overflow: hidden;
+    border-radius: var(--radius-sm, 4px);
+    background: var(--surface-sunk);
+  }
+
+  .install-progress-fill,
+  .install-progress-indeterminate {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--accent);
+  }
+
+  .install-progress-indeterminate {
+    width: 40%;
+    animation: install-progress-slide calc(var(--duration-slow, 240ms) * 5)
+      var(--ease-standard, cubic-bezier(0.4, 0, 0.2, 1)) infinite;
+  }
+
+  .install-progress-text {
+    margin: 0;
+    min-height: var(--leading-caption, 15px);
+    color: var(--ink-muted);
+    font-size: var(--text-caption, 11px);
+    line-height: var(--leading-caption, 15px);
+  }
+
+  .install-progress[data-stage="failed"] .install-progress-text {
+    color: var(--hue-rose);
+  }
+
+  @keyframes install-progress-slide {
+    from {
+      transform: translateX(-100%);
+    }
+    to {
+      transform: translateX(250%);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .install-progress-indeterminate {
+      animation: none;
+      width: 100%;
+      opacity: 0.4;
+    }
+  }
+
   .home-empty {
     grid-column: 1 / -1;
     display: flex;

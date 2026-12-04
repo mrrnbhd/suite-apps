@@ -15,7 +15,8 @@ export { FirstRun, type FirstRunCatalogueState, type FirstRunInstall, type First
 export { HostMenuBar, type HostMenuBarActions, type HostMenuBarOverlayRequest, type HostMenuBarPickerData, type HostMenuBarPickerDocument, type HostMenuBarPickerPack, type HostMenuBarPickerScreen, type HostMenuBarProps, type HostMenuBarSync, } from "./HostMenuBar.js";
 export { type HostBarOverlayAnchor, type HostBarOverlayFoldGroup, type HostBarOverlayFoldRow, type HostBarOverlayRequest, type HostBarOverlayTab, HostTabBar, type HostTab, type HostTabBarProps, type HostTabKind, } from "./HostTabBar.js";
 export { NoticeBar, type NoticeBarProps } from "./NoticeBar.js";
-export { formatBytes, PackLibrary, type PackLibraryProps } from "./PackLibrary.js";
+export { formatBytes, installProgressFraction, installProgressText, PackInstallProgress, type PackInstallProgressProps, } from "./PackInstallProgress.js";
+export { PackLibrary, type PackLibraryProps } from "./PackLibrary.js";
 export { packMenuZones, type PackMenuControl, type PackMenuFoldRow, type PackMenuZones, } from "./PackMenuSlots.js";
 export { NewTabPicker, type NewTabDocument, type NewTabPack, type NewTabPickerProps, type NewTabScreen, } from "./NewTabPicker.js";
 export { PackCard, type PackCardProps, type PackStatus, } from "./PackCard.js";
@@ -25,5 +26,5 @@ export { PackRail, type PackRailAction, type PackRailDetail, type PackRailPack, 
 export { PackSettings, type BackupInstalledPackView, type BackupSummaryView, type PackSettingsDataProps, type PackSettingsProps, type PackSettingsSection, packSettingsSections, } from "./PackSettings.js";
 export { SuiteMark, type SuiteMarkProps, type SuiteMarkSize } from "./SuiteMark.js";
 export { ScreensPanel, ScreensSurface, WidgetTile, type ScreensActions, type ScreensSurfaceProps, type ScreensSurfaceView, type WidgetContext, } from "./ScreensSurface.js";
-export type { CataloguePackRow, ChromeSurface, ChromeTab, ChromeTheme, CommandAppRow, CommandInvokeResult, CommandListingView, CommandMode, CommandRow, CommandScopeView, CommandSearchHit, CommandSearchView, PackDenial, PackPublisher, PackRow, ScreenChoice, ScreenDetail, ScreenEntry, ScreenPack, ScreenRow, ScreenRowItem, ScreenSummary, ScreenWidget, ScreenWidgetField, ScreenWidgetSetting, ThemeChoice, ThemeChoiceRow, } from "./types.js";
+export type { CataloguePackRow, ChromeSurface, ChromeTab, ChromeTheme, CommandAppRow, CommandInvokeResult, CommandListingView, CommandMode, CommandRow, CommandScopeView, CommandSearchHit, CommandSearchView, PackDenial, PackInstallFailedStage, PackInstallProgressUpdate, PackInstallStage, PackPublisher, PackRow, ScreenChoice, ScreenDetail, ScreenEntry, ScreenPack, ScreenRow, ScreenRowItem, ScreenSummary, ScreenWidget, ScreenWidgetField, ScreenWidgetSetting, ThemeChoice, ThemeChoiceRow, } from "./types.js";
 //# sourceMappingURL=index.d.ts.map

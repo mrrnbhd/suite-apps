@@ -1,4 +1,5 @@
 import { App as NativeApp } from "@capacitor/app";
+import type { PackInstallProgress } from "@suite/contracts";
 import type {
   CaptureIntent,
   DeviceKey,
@@ -279,6 +280,10 @@ export function App() {
   const [installed, setInstalled] = useState<readonly InstalledPack[]>([]);
   const [catalogueEntries, setCatalogueEntries] = useState<readonly CatalogueEntry[]>([]);
   const [catalogueNotice, setCatalogueNotice] = useState<string | null>(null);
+  /** The stage each catalogue install is at, by pack id. */
+  const [installProgress, setInstallProgress] = useState<ReadonlyMap<string, PackInstallProgress>>(
+    () => new Map(),
+  );
   const [catalogueLoading, setCatalogueLoading] = useState(true);
   const [catalogueLoaded, setCatalogueLoaded] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -447,7 +452,20 @@ export function App() {
   const installCataloguePack = useCallback(
     async (id: string, version: string): Promise<{ ok: boolean; message: string }> => {
       setCatalogueNotice(null);
-      const result = await catalogue.install(id, version);
+      const report = (progress: PackInstallProgress): void => {
+        setInstallProgress((current) => {
+          if (progress.stage === "done") {
+            if (!current.has(id)) return current;
+            const next = new Map(current);
+            next.delete(id);
+            return next;
+          }
+          const next = new Map(current);
+          next.set(id, progress);
+          return next;
+        });
+      };
+      const result = await catalogue.install(id, version, report);
       if (!result.ok) {
         setCatalogueNotice(result.message);
         return { ok: false, message: result.message };
@@ -1096,6 +1114,11 @@ export function App() {
     [consent, consentVersion],
   );
 
+  const installProgressFor = useCallback(
+    (packId: string): PackInstallProgress | null => installProgress.get(packId) ?? null,
+    [installProgress],
+  );
+
   const library = useMemo<PackLibraryProps>(
     () => ({
       packs: toPackRows(installed, catalogueEntries, publisherViews, denialsFor),
@@ -1119,6 +1142,7 @@ export function App() {
         throw new Error("Suite Go has no revocation list; a refused pack is removed from here.");
       },
       onError: (error) => setNotice(error instanceof Error ? error.message : String(error)),
+      installProgress: installProgressFor,
     }),
     [
       activatePack,
@@ -1126,6 +1150,7 @@ export function App() {
       denialsFor,
       installFromCatalogue,
       installFromFile,
+      installProgressFor,
       installed,
       libraryQuery,
       publisherViews,
@@ -1779,6 +1804,7 @@ export function App() {
           theme={firstRunTheme}
           onThemeChange={changeFirstRunTheme}
           onInstall={installFromFirstRun}
+          installProgress={installProgressFor}
           onComplete={finishFirstRun}
           catalogueState={firstRunCatalogueState}
           catalogueError={catalogueNotice}

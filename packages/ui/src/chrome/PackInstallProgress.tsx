@@ -1,0 +1,102 @@
+import type { PackInstallFailedStage, PackInstallProgress } from "@suite/contracts";
+
+/**
+ * A pack install's progress, in the words a person reads.
+ *
+ * The component draws a determinate bar only while the total is real, an indeterminate
+ * one otherwise, and always names the stage in text. It never shows a spinner alone and
+ * keeps one height so a moving install does not move the card around it.
+ */
+export function formatBytes(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes <= 0) return "";
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+const FAILED_LABEL: Readonly<Record<PackInstallFailedStage, string>> = {
+  download: "Download",
+  verify: "Verification",
+  extract: "Extraction",
+  consent: "Consent",
+};
+
+function amount(bytes: number): string {
+  return formatBytes(bytes) || "0 B";
+}
+
+/** The stage as one sentence, and the reason when it failed. */
+export function installProgressText(progress: PackInstallProgress): string {
+  switch (progress.stage) {
+    case "download": {
+      const total = progress.totalBytes;
+      if (total === undefined || total <= 0) return "Downloading the app";
+      const received = progress.receivedBytes ?? 0;
+      return `Downloading ${amount(received)} of ${amount(total)}`;
+    }
+    case "verify":
+      return "Verifying the signature";
+    case "extract":
+      return progress.files === undefined
+        ? "Extracting the app"
+        : `Extracting ${progress.files} file${progress.files === 1 ? "" : "s"}`;
+    case "consent":
+      return "Recording your install choice";
+    case "done":
+      return "Installed";
+    case "failed": {
+      const stage = progress.failedStage ?? "download";
+      const reason = progress.detail ?? "The install stopped.";
+      return `${FAILED_LABEL[stage]} failed. ${reason}`;
+    }
+  }
+}
+
+/** The fraction of the download that is known, or null when it is not. */
+export function installProgressFraction(progress: PackInstallProgress): number | null {
+  if (progress.stage !== "download") return null;
+  const total = progress.totalBytes;
+  if (total === undefined || !Number.isFinite(total) || total <= 0) return null;
+  const received = progress.receivedBytes ?? 0;
+  if (!Number.isFinite(received) || received < 0) return 0;
+  return Math.min(received / total, 1);
+}
+
+export interface PackInstallProgressProps {
+  readonly progress: PackInstallProgress;
+}
+
+export function PackInstallProgress({ progress }: PackInstallProgressProps) {
+  const text = installProgressText(progress);
+  const fraction = installProgressFraction(progress);
+  const failed = progress.stage === "failed";
+  const percent = fraction === null ? 0 : Math.round(fraction * 100);
+
+  return (
+    <div className="install-progress" data-stage={progress.stage}>
+      <div
+        className="install-progress-track"
+        role="progressbar"
+        aria-label="Install progress"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        {...(fraction === null ? {} : { "aria-valuenow": percent })}
+        data-determinate={fraction === null ? "false" : "true"}
+      >
+        {fraction === null ? (
+          <span className="install-progress-indeterminate" />
+        ) : (
+          <span className="install-progress-fill" style={{ width: `${percent}%` }} />
+        )}
+      </div>
+      <p
+        className="install-progress-text"
+        role={failed ? "alert" : "status"}
+        aria-live={failed ? "assertive" : "polite"}
+        aria-atomic="true"
+      >
+        {text}
+      </p>
+    </div>
+  );
+}

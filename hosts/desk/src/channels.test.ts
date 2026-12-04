@@ -3,6 +3,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import {
+  CHROME_INSTALL_PROGRESS,
   CHROME_IPC,
   CHROME_OVERLAY_ACTION,
   CHROME_OVERLAY_CLOSED,
@@ -44,6 +45,12 @@ describe("the chrome bridge", () => {
 
   it("listens on the channel the main process broadcasts to", () => {
     expect(chrome).toContain(`"${CHROME_STATE}"`);
+  });
+
+  it("listens for install progress on the chrome only", () => {
+    expect(chrome).toContain("onInstallProgress: (listener) =>");
+    expect(chrome).toContain(`"${CHROME_INSTALL_PROGRESS}"`);
+    expect(pack).not.toContain(CHROME_INSTALL_PROGRESS);
   });
 
   it("listens for the picker request and hands it to the page", () => {

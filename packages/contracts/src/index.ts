@@ -99,6 +99,13 @@ export {
   suiteHubScopeSchema,
 } from "./hub.js";
 export {
+  PACK_INSTALL_STAGES,
+  type PackInstallFailedStage,
+  type PackInstallProgress,
+  type PackInstallProgressUpdate,
+  type PackInstallStage,
+} from "./installProgress.js";
+export {
   emptyMenuSlots,
   isMenuSlotAction,
   isMenuSlotId,

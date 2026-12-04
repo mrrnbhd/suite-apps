@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
+import type { PackInstallProgress as PackInstallProgressValue } from "@suite/contracts";
 import { DENSITIES, DENSITY_LABELS, type Density, PRESETS, type ThemeMode } from "@suite/theme";
 import { Button } from "../Button.js";
 import { cx } from "../cx.js";
 import { PackCard, type PackStatus } from "./PackCard.js";
+import { PackInstallProgress } from "./PackInstallProgress.js";
 
 /**
  * First run.
@@ -54,6 +56,8 @@ export interface FirstRunProps {
   readonly onThemeChange: (theme: FirstRunTheme) => void;
   /** Install one pack. The component calls these concurrently, one per selected pack. */
   readonly onInstall: (id: string) => Promise<FirstRunInstall>;
+  /** The stage each install is at, by pack id; absent when the host has none. */
+  readonly installProgress?: (packId: string) => PackInstallProgressValue | null;
   /** Leave the wizard. The host shows the empty Home only after this returns. */
   readonly onComplete: () => void | Promise<void>;
   /**
@@ -320,14 +324,17 @@ function InstallReview({ packs }: { readonly packs: readonly FirstRunPack[] }) {
 function InstallList({
   packs,
   rows,
+  installProgress,
 }: {
   readonly packs: readonly FirstRunPack[];
   readonly rows: readonly FirstRunRow[];
+  readonly installProgress?: (packId: string) => PackInstallProgressValue | null;
 }) {
   return (
     <ul className="m-0 flex list-none flex-col gap-2 p-0">
       {rows.map((row) => {
         const pack = packs.find((candidate) => candidate.id === row.id);
+        const progress = installProgress?.(row.id) ?? null;
         return (
           <li
             key={row.id}
@@ -339,14 +346,20 @@ function InstallList({
             >
               {(pack?.name ?? row.id).slice(0, 1)}
             </span>
-            <span className="min-w-0 flex-1">
+            <div className="min-w-0 flex-1">
               <span className="block text-[length:var(--text-title,15px)] text-[var(--ink)]">
                 {pack?.name ?? row.id}
               </span>
-              <span className="mt-0.5 block text-[length:var(--text-caption,11px)] text-[var(--ink-muted)]">
-                {row.detail}
-              </span>
-            </span>
+              {progress === null ? (
+                <span className="mt-0.5 block text-[length:var(--text-caption,11px)] text-[var(--ink-muted)]">
+                  {row.detail}
+                </span>
+              ) : (
+                <div className="mt-1">
+                  <PackInstallProgress progress={progress} />
+                </div>
+              )}
+            </div>
             <span
               className={cx(
                 "shrink-0 text-[length:var(--text-caption,11px)]",
@@ -367,6 +380,7 @@ export function FirstRun({
   theme,
   onThemeChange,
   onInstall,
+  installProgress,
   onComplete,
   catalogueState = "ready",
   catalogueError,
@@ -665,7 +679,11 @@ export function FirstRun({
               {installCopy}
             </p>
             <div className="mt-6">
-              <InstallList packs={packs} rows={rows} />
+              <InstallList
+                packs={packs}
+                rows={rows}
+                {...(installProgress === undefined ? {} : { installProgress })}
+              />
             </div>
             <div className="mt-6 flex flex-wrap gap-2">
               <Button

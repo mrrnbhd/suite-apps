@@ -1,3 +1,4 @@
+import type { PackInstallProgress as PackInstallProgressValue } from "@suite/contracts";
 import { type Density, type ThemeMode } from "@suite/theme";
 import { type PackStatus } from "./PackCard.js";
 /**
@@ -45,6 +46,8 @@ export interface FirstRunProps {
     readonly onThemeChange: (theme: FirstRunTheme) => void;
     /** Install one pack. The component calls these concurrently, one per selected pack. */
     readonly onInstall: (id: string) => Promise<FirstRunInstall>;
+    /** The stage each install is at, by pack id; absent when the host has none. */
+    readonly installProgress?: (packId: string) => PackInstallProgressValue | null;
     /** Leave the wizard. The host shows the empty Home only after this returns. */
     readonly onComplete: () => void | Promise<void>;
     /**
@@ -61,5 +64,5 @@ export interface FirstRunProps {
     readonly initialSelected?: readonly string[];
     readonly initialRows?: readonly FirstRunRow[];
 }
-export declare function FirstRun({ packs, theme, onThemeChange, onInstall, onComplete, catalogueState, catalogueError, onRefreshCatalogue, initialStep, initialSelected, initialRows, }: FirstRunProps): import("react").JSX.Element;
+export declare function FirstRun({ packs, theme, onThemeChange, onInstall, installProgress, onComplete, catalogueState, catalogueError, onRefreshCatalogue, initialStep, initialSelected, initialRows, }: FirstRunProps): import("react").JSX.Element;
 //# sourceMappingURL=FirstRun.d.ts.map
