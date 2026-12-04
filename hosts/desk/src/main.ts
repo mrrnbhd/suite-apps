@@ -147,6 +147,7 @@ import {
 } from "./publisherTrust.js";
 import { type RecentsScope, RecentsStore } from "./recents.js";
 import { RelayBroker, type RelayScope as RelayBrokerScope } from "./relayAdapter.js";
+import { requireRelayConsent } from "./relayConsent.js";
 import { openPinnedRelaySocket } from "./relaySocket.js";
 import { RelaySupervisor, type RelaySupervisorStatus } from "./relaySupervisor.js";
 import { createReminderDelivery, type ReminderPlatform } from "./reminderDelivery.js";
@@ -1408,7 +1409,8 @@ function registerIpc(): void {
     const pack = packs.find((candidate) => candidate.id === id);
     if (pack === undefined) return;
     // The person cleared the answer by choosing this on the card, so the next
-    // `ensure` asks. A pack has no path to this call.
+    // `ensure` asks. A pack has no path to this call. The answer is not a gate
+    // here; the card repaint shows it and the capability's next use decides.
     await consentService().forget(consentRequestFor(pack, capability));
     await ensurePackConsent(pack, capability);
     publishPackData();
@@ -1585,7 +1587,11 @@ function registerIpc(): void {
       throw new Error("the relay capability is not enabled for this pack");
     }
     if (relayBroker === null) throw new Error("the relay service is not ready");
-    await ensurePackConsent(sender.pack, "relay");
+    await requireRelayConsent(async () => {
+      const allowed = await ensurePackConsent(sender.pack, "relay");
+      publishPackData();
+      return allowed;
+    });
     return relayBroker.connect(relayScopeFor(sender), options);
   });
   onPack(PACK_IPC.relaySend, (sender, token, frame) => {

@@ -14,6 +14,8 @@ shipped host.
 - **Installing does not grant optional services.** The install consent records only the
   capabilities the manifest requires; an optional `relay` or `commands` is not granted merely by
   installing, and its first use asks once. A denial is remembered and blocks.
+- **A refused relay stays closed.** Denying the relay prompt now refuses the connection instead of
+  opening the host's relay anyway.
 
 ## [0.8.0] - 2026-12-04
 
