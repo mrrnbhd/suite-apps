@@ -24,6 +24,7 @@ import {
 } from "@suite/miniapp-runtime/relay";
 
 import { ChatInviteError, ChatSyncError, describeCause } from "./errors.js";
+import { createGapObservingFactory } from "./gapSocket.js";
 import { deviceIdFrom, loadOrCreateIdentity, resolveInvite } from "./identity.js";
 
 /**
@@ -107,6 +108,15 @@ export function createChatSync(
     let gapHandler: ((gap: ChatGap) => void) | null = null;
     let statusHandler: ((status: SyncStatus) => void) | null = null;
 
+    const socket = createGapObservingFactory({
+      base: options.webSocket,
+      cursor: () => stores.cursor.load(),
+      onGap: (next) => {
+        gap = next;
+        gapHandler?.(next);
+      },
+    });
+
     const lifecycle = yield* Effect.tryPromise({
       try: () =>
         createRelaySyncLifecycle({
@@ -116,11 +126,7 @@ export function createChatSync(
           identity: () => identity,
           catchUpOn: "joined",
           reconnect: options.reconnect ?? { delayMs: 50, maxDelayMs: 1_000 },
-          webSocketFor: () => options.webSocket,
-          onGap: (next) => {
-            gap = next;
-            gapHandler?.(next);
-          },
+          webSocketFor: () => socket,
         }),
       catch: failure,
     });
