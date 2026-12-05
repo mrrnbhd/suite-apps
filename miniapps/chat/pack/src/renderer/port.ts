@@ -48,6 +48,7 @@ export interface ChatPort {
   addContact(input: NewContact): Effect.Effect<ChatPatch, ChatFailure>;
   createInvite(): Effect.Effect<ChatPatch, ChatFailure>;
   joinInvite(link: string): Effect.Effect<ChatPatch, ChatFailure>;
+  cancelJoin(): Effect.Effect<ChatPatch, ChatFailure>;
   relayConfig(): Effect.Effect<ChatPatch, ChatFailure>;
   connectRelay(address: string, pin: string): Effect.Effect<ChatPatch, ChatFailure>;
   disconnectRelay(): Effect.Effect<ChatPatch, ChatFailure>;
@@ -292,6 +293,18 @@ export function createMemoryChatPort(seed: MemoryChatPortSeed): ChatPort {
           )
         : Effect.fail(failure(seed.joinRefusal)),
 
+    cancelJoin: () => {
+      pairingState = {
+        ...pairingState,
+        invitation: null,
+        invitationPending: false,
+        joinPending: false,
+        error: null,
+        message: "Invitation cancelled. Nothing was joined.",
+      };
+      return Effect.succeed(patch());
+    },
+
     relayConfig: () => Effect.succeed(patch()),
 
     connectRelay: (address, pin) => {
@@ -355,6 +368,7 @@ export interface RuntimeChatPortOptions {
 }
 
 const EXPORT_SUFFIX = ".json";
+const MAX_IMPORT_BYTES = 100 * 1024 * 1024;
 
 /**
  * The port the miniapp runs on: conversations come from the superapp document service
@@ -370,6 +384,7 @@ export function createRuntimeChatPort(options: RuntimeChatPortOptions): ChatPort
   let joinPending = false;
   let pairingMessage: string | null = null;
   let relayMessage: string | null = null;
+  let remoteQueue: Promise<void> = Promise.resolve();
 
   const connection = (): ChatConnection =>
     control === null
@@ -401,27 +416,60 @@ export function createRuntimeChatPort(options: RuntimeChatPortOptions): ChatPort
     );
   }
 
-  async function applyRemote(update: Uint8Array): Promise<void> {
-    let metaId: string;
-    try {
-      const document = await Effect.runPromise(ChatDocument.fromSnapshot(update));
-      metaId = document.getSnapshot().meta.id;
-    } catch {
-      return;
-    }
-    const existing = [...sessions.values()].find(
-      (session) => session.replica.getSnapshot().meta.id === metaId,
-    );
-    if (existing !== undefined) {
-      existing.replica.replace(update);
-      await Effect.runPromise(existing.save());
-      return;
-    }
-    const documentId = `joined-${globalThis.crypto.randomUUID()}`;
-    await options.documents.create(documentId);
-    await options.documents.save(documentId, update);
-    const opened = await Effect.runPromise(openConversation(options.documents, documentId));
-    sessions.set(documentId, opened);
+  function applyRemote(update: Uint8Array): Effect.Effect<void, ChatFailure> {
+    return Effect.gen(function* () {
+      const document = yield* ChatDocument.fromSnapshot(update).pipe(
+        Effect.mapError((error) => failure(describe(error))),
+      );
+      const metaId = document.getSnapshot().meta.id;
+      const existing = [...sessions.values()].find(
+        (session) => session.replica.getSnapshot().meta.id === metaId,
+      );
+      if (existing !== undefined) {
+        existing.replica.replace(update);
+        yield* existing.save().pipe(Effect.mapError((error) => failure(describe(error))));
+        return;
+      }
+      const summaries = yield* Effect.tryPromise({
+        try: () => options.documents.list(),
+        catch: (cause) => failure(describe(cause)),
+      });
+      for (const summary of summaries) {
+        if (sessions.has(summary.id)) continue;
+        const opened = yield* Effect.option(openConversation(options.documents, summary.id));
+        if (Option.isNone(opened)) continue;
+        sessions.set(summary.id, opened.value);
+        if (opened.value.replica.getSnapshot().meta.id === metaId) {
+          opened.value.replica.replace(update);
+          yield* opened.value.save().pipe(Effect.mapError((error) => failure(describe(error))));
+          return;
+        }
+      }
+      const documentId = `joined-${globalThis.crypto.randomUUID()}`;
+      yield* Effect.gen(function* () {
+        yield* Effect.tryPromise({
+          try: () => options.documents.create(documentId),
+          catch: (cause) => failure(describe(cause)),
+        });
+        yield* Effect.tryPromise({
+          try: () => options.documents.save(documentId, update),
+          catch: (cause) => failure(describe(cause)),
+        });
+        const opened = yield* openConversation(options.documents, documentId).pipe(
+          Effect.mapError((error) => failure(describe(error))),
+        );
+        sessions.set(documentId, opened);
+      }).pipe(
+        Effect.tapError(() =>
+          Effect.ignore(
+            Effect.tryPromise({
+              try: () => options.documents.remove(documentId),
+              catch: (cause) => failure(describe(cause)),
+            }),
+          ),
+        ),
+      );
+    });
   }
 
   if (control !== null) {
@@ -441,9 +489,16 @@ export function createRuntimeChatPort(options: RuntimeChatPortOptions): ChatPort
     control.onGap((gap) => emit({ connection: "gap", gap }));
     control.onPairing(() => emit({ reload: true }));
     control.onUpdate((update) => {
-      void applyRemote(update)
-        .then(() => emit({ reload: true }))
-        .catch((cause: unknown) => emit({ files: { ...emptyFiles(), error: describe(cause) } }));
+      remoteQueue = remoteQueue
+        .then(() => Effect.runPromise(applyRemote(update)))
+        .then(
+          () => {
+            emit({ reload: true });
+          },
+          (error: unknown) => {
+            console.error("Chat could not apply a sync frame", describe(error));
+          },
+        );
     });
   }
 
@@ -478,6 +533,7 @@ export function createRuntimeChatPort(options: RuntimeChatPortOptions): ChatPort
         }
 
         let pairing = emptyPairing();
+        let relay = emptyRelay();
         if (control !== null) {
           const info = yield* Effect.option(control.pairing());
           if (Option.isSome(info)) {
@@ -495,6 +551,16 @@ export function createRuntimeChatPort(options: RuntimeChatPortOptions): ChatPort
               pairingMessage,
             );
           }
+          const storedRelay = yield* Effect.option(control.relay().pipe(Effect.mapError(controlFailure)));
+          if (Option.isSome(storedRelay)) {
+            relay = {
+              address: storedRelay.value.address ?? "",
+              pin: storedRelay.value.pin ?? "",
+              configured: storedRelay.value.address !== null,
+              error: null,
+              message: relayMessage,
+            };
+          }
         }
 
         return {
@@ -502,13 +568,7 @@ export function createRuntimeChatPort(options: RuntimeChatPortOptions): ChatPort
           conversations,
           selectedId: conversations[0]?.id ?? null,
           pairing,
-          relay: {
-            address: control?.relayAddress() ?? "",
-            pin: control?.relayPin() ?? "",
-            configured: control !== null && control.relayAddress() !== null,
-            error: null,
-            message: relayMessage,
-          },
+          relay,
           connection: connection(),
           gap: control?.gap() ?? options.gap ?? null,
         };
@@ -649,17 +709,45 @@ export function createRuntimeChatPort(options: RuntimeChatPortOptions): ChatPort
         };
       }),
 
+    cancelJoin: () =>
+      Effect.gen(function* () {
+        if (control === null) return {};
+        yield* control.cancelJoin().pipe(Effect.mapError(controlFailure));
+        invitation = null;
+        invitationPending = false;
+        joinPending = false;
+        pairingMessage = "Invitation cancelled. Nothing was joined.";
+        const info = yield* control.pairing().pipe(Effect.mapError(controlFailure));
+        return {
+          pairing: pairingFor(
+            info,
+            invitation,
+            invitationPending,
+            joinPending,
+            pairingMessage,
+          ),
+          connection: "offline" as const,
+          gap: null,
+        };
+      }),
+
     relayConfig: () =>
-      Effect.succeed({
-        relay: {
-          address: control?.relayAddress() ?? "",
-          pin: control?.relayPin() ?? "",
-          configured: control !== null && control.relayAddress() !== null,
-          error: null,
-          message: relayMessage,
-        },
-        connection: connection(),
-        gap: control?.gap() ?? null,
+      Effect.gen(function* () {
+        const stored =
+          control === null
+            ? { address: null, pin: null }
+            : yield* control.relay().pipe(Effect.mapError(controlFailure));
+        return {
+          relay: {
+            address: stored.address ?? "",
+            pin: stored.pin ?? "",
+            configured: stored.address !== null,
+            error: null,
+            message: relayMessage,
+          },
+          connection: connection(),
+          gap: control?.gap() ?? null,
+        };
       }),
 
     connectRelay: (address, pin) =>
@@ -672,11 +760,12 @@ export function createRuntimeChatPort(options: RuntimeChatPortOptions): ChatPort
           status.state === "refused" || status.state === "asleep"
             ? status.reason
             : "Connected. The relay keeps sealed frames until the other device asks for them.";
+        const stored = yield* control.relay().pipe(Effect.mapError(controlFailure));
         return {
           relay: {
-            address: control.relayAddress() ?? address,
-            pin: control.relayPin() ?? pin,
-            configured: control.relayAddress() !== null,
+            address: stored.address ?? address,
+            pin: stored.pin ?? pin,
+            configured: stored.address !== null,
             error: statusMessage(status),
             message: relayMessage,
           },
@@ -689,11 +778,15 @@ export function createRuntimeChatPort(options: RuntimeChatPortOptions): ChatPort
       Effect.gen(function* () {
         if (control !== null) yield* control.disconnect().pipe(Effect.mapError(controlFailure));
         relayMessage = "Disconnected. Chat is local only until you connect a relay again.";
+        const stored =
+          control === null
+            ? { address: null, pin: null }
+            : yield* control.relay().pipe(Effect.mapError(controlFailure));
         return {
           relay: {
-            address: control?.relayAddress() ?? "",
-            pin: control?.relayPin() ?? "",
-            configured: false,
+            address: stored.address ?? "",
+            pin: stored.pin ?? "",
+            configured: stored.address !== null,
             error: null,
             message: relayMessage,
           },
@@ -716,10 +809,7 @@ export function createRuntimeChatPort(options: RuntimeChatPortOptions): ChatPort
               suggested,
               "This host has no file picker, so the conversation could not be exported.",
               () => undefined,
-              async (handle) => {
-                await handle.write(bytes);
-                return handle.info.name;
-              },
+              (handle) => handle.write(bytes).then(() => handle.info.name),
             ),
           catch: (cause) => failure(describe(cause)),
         });
@@ -746,18 +836,39 @@ export function createRuntimeChatPort(options: RuntimeChatPortOptions): ChatPort
               [{ name: "Chat conversation", extensions: ["json"] }],
               "This host has no file picker, so a conversation could not be imported.",
               () => undefined,
-              async (handle) => {
-                const bytes = await handle.read();
-                // Read the whole payload before creating anything: a refused import
-                // must leave the open conversation and the document list untouched.
-                await Effect.runPromise(readExport(bytes));
-                const documentId = `imported-${globalThis.crypto.randomUUID()}`;
-                const session = await Effect.runPromise(
-                  importConversation(options.documents, documentId, bytes),
-                );
-                sessions.set(documentId, session);
-                return { documentId, title: session.replica.getSnapshot().meta.title };
-              },
+              (handle) =>
+                Effect.runPromise(
+                  Effect.gen(function* () {
+                    const size = handle.info.size;
+                    if (size > MAX_IMPORT_BYTES) {
+                      return yield* failure(
+                        "That conversation file is larger than the 100 MB import limit.",
+                      );
+                    }
+                    const bytes = yield* Effect.tryPromise({
+                      try: () => handle.read(),
+                      catch: (cause) => failure(describe(cause)),
+                    });
+                    if (bytes.byteLength > MAX_IMPORT_BYTES) {
+                      return yield* failure(
+                        "That conversation file is larger than the 100 MB import limit.",
+                      );
+                    }
+                    // Read the whole payload before creating anything: a refused import
+                    // must leave the open conversation and the document list untouched.
+                    yield* readExport(bytes).pipe(
+                      Effect.mapError((error) => failure(describe(error))),
+                    );
+                    const documentId = `imported-${globalThis.crypto.randomUUID()}`;
+                    const session = yield* importConversation(
+                      options.documents,
+                      documentId,
+                      bytes,
+                    ).pipe(Effect.mapError((error) => failure(describe(error))));
+                    sessions.set(documentId, session);
+                    return { documentId, title: session.replica.getSnapshot().meta.title };
+                  }),
+                ),
             ),
           catch: (cause) => failure(describe(cause)),
         });
@@ -801,6 +912,7 @@ export function createUnavailableChatPort(message: string): ChatPort {
     addContact: () => Effect.fail(failure(message)),
     createInvite: () => Effect.fail(failure(message)),
     joinInvite: () => Effect.fail(failure(message)),
+    cancelJoin: () => Effect.succeed({}),
     relayConfig: () => Effect.succeed({}),
     connectRelay: () => Effect.fail(failure(message)),
     disconnectRelay: () => Effect.succeed({}),

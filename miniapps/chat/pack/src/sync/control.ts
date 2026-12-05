@@ -1,4 +1,4 @@
-import { Effect } from "effect";
+import { Effect, Option } from "effect";
 import type { FilesService, RelayService } from "@suite/miniapp-runtime";
 import {
   deriveFriendCode,
@@ -7,11 +7,11 @@ import {
   type NewContact,
   type SyncContact,
 } from "@suite/sync";
-import type { SyncStatus } from "@suite/miniapp-runtime/relay";
+import { createSyncStoresFor, type SyncStatus } from "@suite/miniapp-runtime/relay";
 
 import { ChatInviteError, ChatSyncError, describeCause } from "./errors.js";
 import { createFilesSyncPort } from "./files.js";
-import { loadOrCreateIdentity } from "./identity.js";
+import { loadOrCreateIdentity, resolveInvite } from "./identity.js";
 import { createChatSync, type ChatGap, type ChatSyncService } from "./service.js";
 import { createHostRelayWebSocketFactory } from "./transport.js";
 
@@ -23,14 +23,15 @@ import { createHostRelayWebSocketFactory } from "./transport.js";
  * and the contacts in the miniapp's own scoped files, and it exposes the friend
  * code, invitation, join and relay calls the surface renders.
  *
- * One workspace id per install is deliberate in this slice. It is the same
- * opaque value the relay sees; joining an invitation adopts the inviter's id, so
- * two devices meet in the same group without either one learning the other's
- * conversation id.
+ * Contacts belong to the installation, not to a workspace. Adding somebody must
+ * not create a group: the workspace id is adopted only when a device shares,
+ * makes an invitation, or joins one that has already verified.
  */
 
 const WORKSPACE_FILE = "sync/chat-workspace.json";
 const DEVICE_NAME = "Chat";
+/** The contacts store ignores the workspace id; this one never names a real group. */
+const CONTACTS_WORKSPACE = "0".repeat(64);
 
 interface StoredWorkspace {
   readonly version: 1;
@@ -46,14 +47,22 @@ export interface ChatPairingInfo {
   readonly relayPin: string | null;
 }
 
+export interface StoredRelay {
+  readonly address: string | null;
+  readonly pin: string | null;
+}
+
 export interface ChatSyncControl {
   pairing(): Effect.Effect<ChatPairingInfo, ChatSyncError>;
+  relay(): Effect.Effect<StoredRelay, ChatSyncError>;
   addContact(input: NewContact): Effect.Effect<readonly SyncContact[], ChatSyncError>;
   createInvite(): Effect.Effect<string, ChatSyncError | ChatInviteError>;
   join(link: string, fingerprint?: string): Effect.Effect<void, ChatSyncError | ChatInviteError>;
   connect(address: string, fingerprint?: string): Effect.Effect<SyncStatus, ChatSyncError>;
   disconnect(): Effect.Effect<void, ChatSyncError>;
   publish(update: Uint8Array): Effect.Effect<void, ChatSyncError>;
+  resume(): Effect.Effect<void, ChatSyncError>;
+  cancelJoin(): Effect.Effect<void, ChatSyncError>;
   status(): SyncStatus;
   gap(): ChatGap | null;
   relayAddress(): string | null;
@@ -88,8 +97,13 @@ function inviteFailure(message: string): ChatInviteError {
   return new ChatInviteError({ message, reason: message });
 }
 
+function promiseFailure(cause: unknown): ChatSyncError {
+  return failure(describeCause(cause));
+}
+
 export function createChatSyncControl(options: ChatSyncControlOptions): ChatSyncControl {
   const files = createFilesSyncPort(options.files);
+  const contacts = createSyncStoresFor(files, CONTACTS_WORKSPACE).contacts;
   const pins = new Map<string, string>();
   const updates = new Set<(update: Uint8Array) => void>();
   const statuses = new Set<(status: SyncStatus) => void>();
@@ -98,21 +112,25 @@ export function createChatSyncControl(options: ChatSyncControlOptions): ChatSync
 
   let service: ChatSyncService | null = null;
   let serviceWorkspace: string | null = null;
+  let opening: Promise<ChatSyncService> | null = null;
 
-  const readWorkspace = Effect.tryPromise({
-    try: async (): Promise<string | null> => {
-      const bytes = await files.read(WORKSPACE_FILE);
-      if (bytes === null) return null;
-      try {
-        const parsed = JSON.parse(new TextDecoder().decode(bytes)) as Partial<StoredWorkspace>;
-        return typeof parsed.workspaceId === "string" && /^[0-9a-f]{64}$/u.test(parsed.workspaceId)
-          ? parsed.workspaceId
-          : null;
-      } catch {
-        return null;
-      }
-    },
-    catch: (cause) => failure(describeCause(cause)),
+  const readWorkspace: Effect.Effect<string | null, ChatSyncError> = Effect.gen(function* () {
+    const bytes = yield* Effect.tryPromise({
+      try: () => files.read(WORKSPACE_FILE),
+      catch: promiseFailure,
+    });
+    if (bytes === null) return null;
+    const parsed = yield* Effect.option(
+      Effect.try({
+        try: (): unknown => JSON.parse(new TextDecoder().decode(bytes)),
+        catch: () => null,
+      }),
+    );
+    if (Option.isNone(parsed)) return null;
+    const record = parsed.value as Partial<StoredWorkspace>;
+    return typeof record.workspaceId === "string" && /^[0-9a-f]{64}$/u.test(record.workspaceId)
+      ? record.workspaceId
+      : null;
   });
 
   function writeWorkspace(workspaceId: string): Effect.Effect<void, ChatSyncError> {
@@ -120,8 +138,26 @@ export function createChatSyncControl(options: ChatSyncControlOptions): ChatSync
     return Effect.tryPromise({
       try: () =>
         files.write(WORKSPACE_FILE, new TextEncoder().encode(`${JSON.stringify(record)}\n`)),
-      catch: (cause) => failure(describeCause(cause)),
+      catch: promiseFailure,
     });
+  }
+
+  function loadStoredRelay(workspaceId: string): Effect.Effect<StoredRelay, ChatSyncError> {
+    const stores = createSyncStoresFor(files, workspaceId);
+    return Effect.tryPromise({
+      try: () => stores.relay.load(),
+      catch: promiseFailure,
+    }).pipe(
+      Effect.map((config) => {
+        if (config !== null && config.fingerprint !== null) {
+          pins.set(config.host, config.fingerprint);
+        }
+        return {
+          address: config?.host ?? null,
+          pin: config?.fingerprint ?? null,
+        };
+      }),
+    );
   }
 
   function attach(created: ChatSyncService): void {
@@ -140,21 +176,36 @@ export function createChatSyncControl(options: ChatSyncControlOptions): ChatSync
   }
 
   function rememberPin(address: string, fingerprint: string | undefined): void {
-    if (fingerprint === undefined || fingerprint.trim() === "") {
-      pins.delete(address);
-      return;
-    }
-    pins.set(address, fingerprint.trim());
+    const trimmed = fingerprint?.trim() ?? "";
+    if (trimmed === "") return;
+    pins.set(address, trimmed);
+  }
+
+  /** A provisional service from a join that did not land is not kept. */
+  function discard(created: ChatSyncService): Effect.Effect<void> {
+    return Effect.promise(() => created.dispose()).pipe(
+      Effect.tap(() =>
+        Effect.sync(() => {
+          if (service === created) {
+            service = null;
+            serviceWorkspace = null;
+          }
+        }),
+      ),
+    );
   }
 
   /**
    * The one service this install keeps.
    *
-   * An invitation names the workspace to adopt. A second, different workspace is
-   * refused rather than replacing the first: a person keeps one conversation
-   * workspace per installation in this slice.
+   * `persist` is false for a join: the invitation's workspace id becomes this
+   * device's only after the service has verified and accepted it. An existing
+   * different workspace is refused rather than replaced.
    */
-  function ensureService(desired?: string): Effect.Effect<ChatSyncService, ChatSyncError> {
+  function buildService(
+    desired?: string,
+    persist = true,
+  ): Effect.Effect<ChatSyncService, ChatSyncError> {
     return Effect.gen(function* () {
       const stored = yield* readWorkspace;
       const workspaceId = desired ?? stored ?? randomHex(32);
@@ -169,7 +220,10 @@ export function createChatSyncControl(options: ChatSyncControlOptions): ChatSync
           "This device already belongs to another conversation workspace. Keep this one, or export it and pair on a fresh install.",
         );
       }
-      if (stored === null) yield* writeWorkspace(workspaceId);
+      const seeded = yield* loadStoredRelay(workspaceId);
+      if (seeded.address !== null && seeded.pin !== null) {
+        pins.set(seeded.address, seeded.pin);
+      }
       const created = yield* createChatSync({
         files,
         workspaceId,
@@ -185,7 +239,38 @@ export function createChatSyncControl(options: ChatSyncControlOptions): ChatSync
       service = created;
       serviceWorkspace = workspaceId;
       attach(created);
+      if (persist && stored === null) yield* writeWorkspace(workspaceId);
       return created;
+    });
+  }
+
+  /**
+   * One open at a time.
+   *
+   * Two fresh-install actions used to read a null workspace, generate two ids and
+   * write both. The in-flight promise is the lock; a second caller waits for the
+   * service the first one built.
+   */
+  function ensureService(
+    desired?: string,
+    persist = true,
+  ): Effect.Effect<ChatSyncService, ChatSyncError> {
+    return Effect.suspend(() => {
+      if (opening !== null) {
+        return Effect.tryPromise({ try: () => opening as Promise<ChatSyncService>, catch: promiseFailure });
+      }
+      const started = Effect.runPromise(buildService(desired, persist)).then(
+        (value) => {
+          opening = null;
+          return value;
+        },
+        (error) => {
+          opening = null;
+          return Promise.reject(error);
+        },
+      );
+      opening = started;
+      return Effect.tryPromise({ try: () => started, catch: promiseFailure });
     });
   }
 
@@ -194,20 +279,48 @@ export function createChatSyncControl(options: ChatSyncControlOptions): ChatSync
       Effect.gen(function* () {
         const identity = yield* loadOrCreateIdentity(files);
         const code = deriveFriendCode(identity.publicKey);
+        const known = yield* Effect.tryPromise({
+          try: () => contacts.load(),
+          catch: promiseFailure,
+        });
+        const storedRelay =
+          service === null
+            ? yield* Effect.gen(function* () {
+                const workspaceId = yield* readWorkspace;
+                return workspaceId === null ? { address: null, pin: null } : yield* loadStoredRelay(workspaceId);
+              })
+            : { address: service.relayAddress(), pin: service.relayFingerprint() };
         return {
           friendCode: code,
           friendLink: formatFriendLink({ code, publicKey: identity.publicKey }),
-          contacts: service?.contacts() ?? [],
+          contacts: known,
           peerCount: service?.members().length ?? 0,
-          relayAddress: service?.relayAddress() ?? null,
-          relayPin: service?.relayFingerprint() ?? null,
+          relayAddress: storedRelay.address,
+          relayPin: storedRelay.pin,
         };
+      }),
+
+    relay: () =>
+      Effect.gen(function* () {
+        if (service !== null) {
+          return { address: service.relayAddress(), pin: service.relayFingerprint() };
+        }
+        const workspaceId = yield* readWorkspace;
+        return workspaceId === null
+          ? { address: null, pin: null }
+          : yield* loadStoredRelay(workspaceId);
       }),
 
     addContact: (input) =>
       Effect.gen(function* () {
-        const current = yield* ensureService();
-        return yield* current.addContact(input);
+        const known = yield* Effect.tryPromise({
+          try: () => contacts.load(),
+          catch: promiseFailure,
+        });
+        return yield* Effect.tryPromise({
+          try: () => contacts.remember(known, input),
+          catch: promiseFailure,
+        });
       }),
 
     createInvite: () =>
@@ -220,8 +333,41 @@ export function createChatSyncControl(options: ChatSyncControlOptions): ChatSync
       Effect.gen(function* () {
         const parsed = parseInvite(link);
         if (!parsed.ok) return yield* inviteFailure(parsed.reason);
-        const current = yield* ensureService(parsed.value.workspaceId);
-        yield* current.join(link, fingerprint);
+        if (parsed.value.friend === undefined) {
+          return yield* inviteFailure("That invitation has no signed identity; ask for a new one.");
+        }
+        const identity = yield* loadOrCreateIdentity(files);
+        const known = yield* Effect.tryPromise({
+          try: () => contacts.load(),
+          catch: promiseFailure,
+        });
+        const now = options.now?.() ?? new Date();
+        const resolved = resolveInvite(
+          parsed.value.friend,
+          known,
+          deriveFriendCode(identity.publicKey),
+          now,
+        );
+        if (!resolved.ok) return yield* inviteFailure(resolved.reason);
+
+        // The signed envelope carries the pin; a person may also have typed one.
+        const pin = fingerprint ?? parsed.value.friend.relay.fingerprint ?? undefined;
+        rememberPin(parsed.value.host, pin);
+
+        const stored = yield* readWorkspace;
+        if (stored !== null && stored !== parsed.value.workspaceId) {
+          return yield* inviteFailure(
+            "This device already belongs to another conversation workspace. Keep this one, or export it and pair on a fresh install.",
+          );
+        }
+        const provisional = stored === null && service === null;
+        const current = yield* ensureService(parsed.value.workspaceId, false);
+        const joined = yield* current.join(link, pin).pipe(
+          Effect.tapError(() => (provisional ? discard(current) : Effect.void)),
+          Effect.mapError((error) => inviteFailure(error.message)),
+        );
+        void joined;
+        if (stored === null) yield* writeWorkspace(parsed.value.workspaceId);
       }),
 
     connect: (address, fingerprint) =>
@@ -233,17 +379,41 @@ export function createChatSyncControl(options: ChatSyncControlOptions): ChatSync
 
     disconnect: () =>
       Effect.gen(function* () {
-        if (service === null) return;
-        yield* Effect.tryPromise({
-          try: () => service?.dispose() ?? Promise.resolve(),
-          catch: (cause) => failure(describeCause(cause)),
-        });
+        const current = service;
+        if (current === null) return;
+        service = null;
+        serviceWorkspace = null;
+        yield* Effect.promise(() => current.dispose());
       }),
 
     publish: (update) =>
       Effect.gen(function* () {
         if (service === null) return;
         yield* service.publish(update);
+      }),
+
+    resume: () =>
+      Effect.gen(function* () {
+        const stored = yield* readWorkspace;
+        if (stored === null) return;
+        const current = yield* ensureService(stored, true);
+        yield* current.resume();
+      }),
+
+    cancelJoin: () =>
+      Effect.gen(function* () {
+        const current = service;
+        if (current !== null) {
+          service = null;
+          serviceWorkspace = null;
+          yield* Effect.promise(() => current.dispose());
+        }
+        const stored = yield* readWorkspace;
+        if (stored === null) return;
+        yield* Effect.tryPromise({
+          try: () => files.remove(`sync/pending/${stored}.json`),
+          catch: promiseFailure,
+        });
       }),
 
     status: () => service?.status() ?? { state: "off" },
@@ -270,10 +440,11 @@ export function createChatSyncControl(options: ChatSyncControlOptions): ChatSync
       pairings.add(handler);
     },
 
-    async dispose() {
-      await service?.dispose();
+    dispose() {
+      const current = service;
       service = null;
       serviceWorkspace = null;
+      return current?.dispose() ?? Promise.resolve();
     },
   };
 }

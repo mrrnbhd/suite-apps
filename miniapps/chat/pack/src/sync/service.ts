@@ -64,6 +64,7 @@ export interface ChatSyncService {
   ): Effect.Effect<string, ChatSyncError | ChatInviteError>;
   join(link: string, fingerprint?: string): Effect.Effect<SyncStatus, ChatSyncError | ChatInviteError>;
   publish(update: Uint8Array): Effect.Effect<void, ChatSyncError>;
+  resume(): Effect.Effect<void, ChatSyncError>;
   status(): SyncStatus;
   members(): readonly RelayMember[];
   gap(): ChatGap | null;
@@ -262,6 +263,13 @@ export function createChatSync(
       publish(update) {
         return Effect.tryPromise({
           try: () => lifecycle.publish(update),
+          catch: failure,
+        });
+      },
+
+      resume() {
+        return Effect.tryPromise({
+          try: () => lifecycle.resume().then(() => undefined),
           catch: failure,
         });
       },
