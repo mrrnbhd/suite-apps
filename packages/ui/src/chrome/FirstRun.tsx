@@ -627,7 +627,8 @@ interface ActionsProps {
   readonly installedCount: number;
   readonly totalRows: number;
   readonly failedNames: readonly string[];
-  readonly catalogueKnown: boolean;
+  /** Whether the wizard may move on: true once the catalogue answered, even by failing. */
+  readonly catalogueUsable: boolean;
   readonly busy: boolean;
   readonly installing: boolean;
   readonly onSkip: () => void;
@@ -645,7 +646,7 @@ function Actions({
   installedCount,
   totalRows,
   failedNames,
-  catalogueKnown,
+  catalogueUsable,
   busy,
   installing,
   onSkip,
@@ -664,7 +665,7 @@ function Actions({
         : ` · ${unavailableNames.join(", ")} ${
             unavailableNames.length === 1 ? "is" : "are"
           } unavailable on this device`;
-    note = catalogueKnown ? (
+    note = catalogueUsable ? (
       totalMiniapps === 0 ? (
         "No apps chosen"
       ) : (
@@ -684,7 +685,7 @@ function Actions({
         <Button
           variant="ghost"
           className="first-run__button"
-          disabled={!catalogueKnown}
+          disabled={!catalogueUsable}
           onClick={onSkip}
         >
           Skip choosing for now
@@ -692,7 +693,7 @@ function Actions({
         <Button
           variant="primary"
           className="first-run__button"
-          disabled={!catalogueKnown}
+          disabled={!catalogueUsable}
           onClick={onContinue}
         >
           Continue
@@ -719,7 +720,7 @@ function Actions({
         <Button
           variant="primary"
           className="first-run__button"
-          disabled={busy || !catalogueKnown}
+          disabled={busy || !catalogueUsable}
           onClick={onInstall}
         >
           {chosenCount === 0
@@ -752,7 +753,7 @@ function Actions({
       <Button
         variant="primary"
         className="first-run__button"
-        disabled={busy || installing || !catalogueKnown}
+        disabled={busy || installing || !catalogueUsable}
         onClick={onFinish}
       >
         Continue to Home
@@ -802,7 +803,9 @@ export function FirstRun({
   const popoverRef = useRef<HTMLDivElement | null>(null);
   const sheetRef = useRef<HTMLDialogElement | null>(null);
   const sheetCloseRef = useRef<HTMLButtonElement | null>(null);
-  const catalogueKnown = catalogueState === "ready";
+  // A refused index is not a dead end: the superapp falls back to the local
+  // directory, so first run may continue. Only "loading" blocks the step.
+  const catalogueUsable = catalogueState !== "loading";
 
   useEffect(() => {
     if (!followMiniapps) return;
@@ -945,7 +948,7 @@ export function FirstRun({
   }
 
   async function finish() {
-    if (!catalogueKnown) {
+    if (!catalogueUsable) {
       setCompleteError(
         catalogueError ?? "The app catalogue has not loaded yet. Refresh and try again.",
       );
@@ -965,7 +968,7 @@ export function FirstRun({
   }
 
   function startInstall() {
-    if (!catalogueKnown) {
+    if (!catalogueUsable) {
       setCompleteError(
         catalogueError ?? "The app catalogue has not loaded yet. Refresh and try again.",
       );
@@ -1008,7 +1011,7 @@ export function FirstRun({
       installedCount={installedCount}
       totalRows={rows.length}
       failedNames={failedNames}
-      catalogueKnown={catalogueKnown}
+      catalogueUsable={catalogueUsable}
       busy={busy}
       installing={installing}
       onSkip={() => {

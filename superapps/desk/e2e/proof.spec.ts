@@ -74,6 +74,10 @@ test("opens Home, visits Settings and creates a Screen document", {
       SUITE_DESK_USER_DATA: userData,
       SUITE_DESK_DATA: dataDir,
       ELECTRON_DISABLE_SECURITY_WARNINGS: "1",
+      // The proof is hermetic: it must not depend on the live catalogue at
+      // flatpak.suite.run, and a published index is a second trust root this
+      // test is not about. The local directory is the catalogue.
+      SUITE_DESK_INDEX: "none",
     },
     timeout: 30_000,
   });
