@@ -57,7 +57,7 @@ file and hide the failure.
 both modes, holds body text to 4.5:1, focus, `border-strong`, chart marks and the section `hue-*`
 marks to 3:1, and the decorative `hairline` to its documented 1.1:1 exception. A failure names the
 package and the preset, for example `suite/dark: ink-faint on canvas is 4.31`. The prelude runs it on
-every gate invocation: a full gate, each `--only` row, the merge queue, the nightly and a trunk push.
+every gate invocation: a full gate, each `--only` row, the merge queue and the nightly.
 CI runs `--only` once per affected matrix row, so an affected pull request can run the palette suite
 several times; each invocation still runs it exactly once.
 
@@ -96,9 +96,9 @@ out of the report.
 
 A test tagged `@quarantine` is a known flake, not a silent skip. The tag belongs to a Playwright
 suite; no app ships one after Start's retirement. When the first host suite arrives, it still runs in
-the nightly and weekly gates, the merge queue sets `SUITE_QUARANTINE_SKIP=1`, and the suite's config
-excludes `@quarantine` there. A second failure is a bug to fix or a test to quarantine, not a reason
-to raise the retry count.
+the nightly and the merge queue, the merge queue sets `SUITE_QUARANTINE_SKIP=1`, and the suite's
+config excludes `@quarantine` there. A second failure is a bug to fix or a test to quarantine, not a
+reason to raise the retry count.
 
 ## Export retention
 
@@ -138,7 +138,7 @@ phrases.
 
 ## CI is the proof
 
-`main` on push runs the prelude to confirm the trunk SHA, the merge queue runs and proves the
-affected rows, and the nightly keeps the full fresh gate. The weekly workflow reruns the fresh gate with the action pin audit and cache
-cleanup, and the platform matrix keeps its own daily schedule. The `vm` remote and the `scripts/ci/`
-hook are retired, and `suite-dev` remains only the LAN Flatpak test host.
+`main` has no separate push workflow: the merge queue proves the affected rows for the exact SHA,
+and the nightly keeps the full fresh gate, the platform matrix and the repository hygiene. The
+`vm` remote and the `scripts/ci/` hook are retired, and `suite-dev` remains only the LAN Flatpak test
+host.

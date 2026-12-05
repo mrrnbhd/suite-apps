@@ -72,9 +72,10 @@ an excuse to skip a check at the next boundary.
 
 ## Slop publication
 
-Slop is the one channel that publishes itself. Every code push to `main` publishes a slop build, so
-the channel is always today's work rather than a build someone remembered to promote. The pipeline is
-[`.github/workflows/slop.yml`](../../.github/workflows/slop.yml).
+Slop is a publication, not a per-push trigger. An operator dispatches
+[`release.yml`](../../.github/workflows/release.yml) with `channel: slop` after a commit lands on
+`main`; the merge queue is its proof, so the release workflow builds and publishes without a fresh
+gate.
 
 The page is one build, tagged `suite-slop-<YYYY.MM.DD>-<sha7>` and marked *pre-release*. Its title
 and body name the commit, and so does the Suite Go APK's file name
@@ -481,10 +482,11 @@ step, because it carries the public key an attacker on the path could replace. T
 store, and compare its `GPGKey` with `~/suite-flatpak/suite-store.gpg` on the publisher when the
 network is not trusted.
 
-Slop publishes itself from every code push to `main`; the others are dispatched or scheduled. The
-pipeline builds `run.suite.slop.desk` on branch `slop`, publishes that branch to the signed remote,
-and creates the page `suite-slop-<YYYY.MM.DD>-<sha7>`. It is merge-queue-proven, not full-gate-proven:
-it has no fresh gate, e2e, clean install, SBOM, attestation or pack index, so the page says so.
+Slop is dispatched, not pushed: an operator runs `release.yml` with `channel: slop` against a commit
+on `main`. The pipeline builds `run.suite.slop.desk` on branch `slop`, publishes that branch to the
+signed remote, and creates the page `suite-slop-<YYYY.MM.DD>-<sha7>`. It is merge-queue-proven, not
+full-gate-proven: it has no fresh gate, e2e, clean install, SBOM, attestation or pack index, so the
+page says so.
 `flatpak-remote.mjs --channel slop --merge-queue-proven` is the only way the publisher accepts that
 boundary; every other channel still needs `.dev/gate-status.json`, and a dirty tree still refuses. A
 second run for the same commit is a no-op. The seven newest slop pages stay and older ones are
@@ -583,7 +585,7 @@ installer file.
 Every asset has a `.sha256` beside it. Stable also uploads the same bytes as `Suite-Desk-Setup.exe`,
 the version-free name the release tables link through `releases/latest`; the versioned file stays the
 published name. A pre-release has no stable alias, so a channel download cannot be mistaken for the
-stable one. `release.yml` builds stable, nightly and preview; `slop.yml` builds the slop installer.
+stable one. `release.yml` builds stable, nightly, preview and the slop installer.
 There is no Authenticode certificate, so SmartScreen warns on first run. Stable, nightly and preview
 have no app auto-update; a packaged slop build checks its own release page for the newest
 `suite-slop-*` installer, verifies the `.sha256`, and installs it after a confirmation. The installer

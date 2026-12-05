@@ -33,8 +33,9 @@ after the checks, under `xvfb-run` when there is no display; no row marks one af
 
 `--prelude` runs only that build, the library tests and the script tests, with no app row, and
 records `prelude: true`
-in the status file. A trunk push runs it to confirm the SHA resolves; the merge queue proved the rows
-and the nightly keeps the full tree. `release.mjs` refuses a status that came from a prelude run.
+in the status file. A manual `nightly` dispatch can run it to confirm the SHA resolves; the merge
+queue proved the rows and the nightly keeps the full tree. `release.mjs` refuses a status that came
+from a prelude run.
 
 CI does not run a second pipeline: `detect` calls `scripts/affected.mjs`, and each selected row calls
 `node scripts/gate.mjs --only <app>`. `scripts/affected.mjs` reads the workspace graph, so a shared
@@ -156,8 +157,8 @@ attaches the installer to the draft; stable also attaches the same bytes as `Sui
 with `Suite-Desk-Setup.exe.sha256`, the version-free alias the release table links through
 `releases/latest`. The local `release-suite.mjs` flow stays Linux and Android.
 
-Slop is the exception: `.github/workflows/slop.yml` publishes on every code push to `main`, and a
-manual rehearsal is `gh workflow run slop.yml -f publish=false`. It publishes
+Slop is a dispatch, not a push trigger: `gh workflow run release.yml -f channel=slop -f publish=true`
+publishes the tip of `main`. It publishes
 `run.suite.slop.desk//slop` and `suite-go-slop-<version>-<sha7>.apk` on the page
 `suite-slop-<date>-<sha7>`, with the merge queue as its proof and no pack index; the seven newest
 pages stay. [Channels](channels.md#slop-publication) states the promise.
@@ -176,8 +177,8 @@ the pipeline, not an install. Change-fail is the share of completed `main` push 
 of this repository's own workflows that failed, which says nothing about a red nightly or release run.
 Rework is the share of non-merge `main` commits whose subject starts with `revert` or, for a `fix`,
 whose changed path an earlier commit in the window also changed; it is a churn proxy, not a defect
-rate. The footer of the table states each rule and each gap. `.github/workflows/signals.yml` runs it
-every Monday at 04:30 UTC and appends the table to the run summary.
+rate. The footer of the table states each rule and each gap. The nightly workflow runs it in its
+`hygiene` job and appends the table to the run summary.
 
 ## Docs
 
@@ -250,4 +251,5 @@ merge path. The recorded incidents are #532, #539, #541 and #561.
 
 ## CI is the proof
 
-`main` on push runs the prelude, the merge queue runs and proves the affected rows, and the nightly keeps the full gate. The `vm` remote and `scripts/ci/` are retired; see [Run the gate](gate.md).
+The merge queue proves the affected rows for the exact SHA and the nightly keeps the full gate; there
+is no `main` push workflow. The `vm` remote and `scripts/ci/` are retired; see [Run the gate](gate.md).

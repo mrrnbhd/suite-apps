@@ -2375,7 +2375,7 @@ describe("the release workflow publishes the tables and the alias", () => {
 
   it("checks the generated tables before it drafts", () => {
     const check = workflow.indexOf("node scripts/release-status.mjs --check-readme");
-    const draft = workflow.indexOf('node scripts/release-status.mjs --draft --channel');
+    const draft = workflow.indexOf("Create or update the draft releases");
     assert.ok(check >= 0, "the workflow runs --check-readme");
     assert.ok(draft > check, "the check runs before --draft");
   });
@@ -2394,34 +2394,36 @@ describe("the release workflow publishes the tables and the alias", () => {
   });
 });
 
-describe("the slop workflow builds and attaches the slop Windows installer", () => {
-  const workflow = readFileSync(join(ROOT, ".github/workflows/slop.yml"), "utf8");
+describe("the slop channel in the release workflow builds and attaches the Windows installer", () => {
+  const workflow = readFileSync(join(ROOT, ".github/workflows/release.yml"), "utf8");
 
-  it("gates the windows job on the Desk target and slop's own proof boundary", () => {
+  it("runs the windows job for the dispatched channel and keeps slop's narrower boundary", () => {
     const start = workflow.indexOf("\n  windows:\n");
     const end = workflow.indexOf("\n  publish:\n");
-    assert.ok(start >= 0 && end > start, "slop.yml has a windows job before publish");
+    assert.ok(start >= 0 && end > start, "release.yml has a windows job before publish");
     const job = workflow.slice(start, end);
-    assert.match(job, /if: needs\.targets\.outputs\.desk == 'true'/u);
-    assert.match(job, /node superapps\/desk\/scripts\/package-windows\.mjs --channel slop/u);
+    assert.match(job, /CHANNEL: \$\{\{ inputs\.channel \}\}/u);
+    assert.match(job, /REVISION: \$\{\{ needs\.prove\.outputs\.revision \}\}/u);
+    assert.match(job, /package-windows\.mjs --channel \$env:CHANNEL --revision \$env:REVISION/u);
     assert.match(job, /"\/S", "\/D=\$dest"/u);
     assert.match(job, /Start-Sleep -Seconds 10/u);
     assert.match(job, /\.Hash\.ToLower\(\)/u);
-    assert.match(job, /name: suite-desk-windows-slop/u);
-    assert.doesNotMatch(job, /attest-(build-provenance|sbom)/u, "slop runs no attestation");
-    assert.doesNotMatch(job, /pnpm sbom/u, "slop writes no SBOM");
+    assert.match(job, /name: suite-desk-windows/u);
+    // SBOM and attestation are skipped for slop by an explicit condition.
+    assert.match(job, /if: inputs\.channel != 'slop'\n\s+run: pnpm sbom/u);
+    assert.match(job, /if: inputs\.channel != 'slop'\n\s+uses: actions\/attest-build-provenance/u);
   });
 
   it("attaches the installer and checksum to the slop draft before publication", () => {
-    assert.match(workflow, /needs: \[targets, windows\]/u);
-    const attach = workflow.indexOf("Attach the Windows installer to the slop draft");
-    const publish = workflow.indexOf("Publish the slop page");
+    assert.match(workflow, /needs: \[prove, approval, windows\]/u);
+    const attach = workflow.indexOf("Attach the Windows installer to the draft");
+    const publish = workflow.indexOf("Publish the drafts and write RELEASES.md");
     assert.ok(attach >= 0 && publish > attach, "the installer attaches while the draft is mutable");
     const step = workflow.slice(attach, publish);
     assert.match(step, /gh release upload "\$\{tag\}" "\$\{windows\}" "\$\{windows\}\.sha256"/u);
     assert.match(
       step,
-      /currentAggregateTag\(\{ channel: 'slop', revision: process\.env\.REVISION \}\)/u,
+      /channel: process\.env\.CHANNEL,\n\s+revision: process\.env\.REVISION,/u,
       "the attachment names the same slop tag the draft created",
     );
   });

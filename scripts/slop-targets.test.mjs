@@ -8,8 +8,7 @@
  * spec: C4.1 C4.2
  */
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname } from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import { readProjects } from "./affected.mjs";
@@ -75,7 +74,7 @@ describe("slop host scoping", () => {
   });
 
   it("publishes nothing for docs and workflow files", () => {
-    const result = selected(["docs/operate/status.md", ".github/workflows/slop.yml"]);
+    const result = selected(["docs/operate/status.md", ".github/workflows/release.yml"]);
     assert.equal(result.any, false);
     assert.equal(result.desk, false);
     assert.equal(result.go, false);
@@ -121,16 +120,6 @@ describe("slop targets in this repository", () => {
     const names = new Set(projects.map((project) => project.name));
     for (const target of slopTargets(PIPELINE)) {
       assert.ok(names.has(target.package), `${target.package} is a workspace project`);
-    }
-  });
-
-  it("declares the two host display names the workflow uses", () => {
-    const workflow = readFileSync(join(ROOT, ".github/workflows/slop.yml"), "utf8");
-    for (const target of slopTargets(PIPELINE)) {
-      assert.ok(
-        workflow.includes(`needs.targets.outputs.${target.key}`),
-        `slop.yml conditions on ${target.key}`,
-      );
     }
   });
 

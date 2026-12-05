@@ -1,33 +1,22 @@
-# Nightly proof: the full gate with e2e, then the two artifacts that carry this
-# repository's installs.
+# Verification on a schedule: the full fresh gate, the platform matrix, and the
+# repository hygiene that does not belong on a pull request.
 #
-# The first job asks GitHub whether this run's tag is already published. A
-# published release is immutable, so a second nightly on the same day has no
-# artifact it may add and no tag it may move; it prints one sentence and stops
-# before the gate, green. A manual dispatch that deliberately wants another
-# artifact for the day names the tag date (`date`, below), and the check then
-# asks about that tag instead — never the default.
+# This workflow publishes nothing. It produces a proved SHA and unsigned test
+# artifacts; release.yml is the only workflow with a protected environment and a
+# signing key. A green night is the proof a release dispatch consumes, so the
+# `gate` job uploads `.dev/gate-status.json` as the `gate-proof` artifact.
 #
-# While `NIGHTLY_PUBLISH` is unset, this builds the debug APK and an unsigned
-# Flatpak bundle and attests them without touching a channel. Set the repository
-# variable to `true` once the `release` environment holds its keys, and the run
-# switches to `release.yml`: the same full gate, the release-signed APK and the
-# signed Flatpak, published to the nightly channel without a reviewer (D3.2).
+# Budget: under 30 minutes wall clock. The gate and the platform rows run in
+# parallel; the per-job timeouts are the hard ceiling.
 #
-# A failure opens or updates one issue instead of a new one per night (C10.1).
+# A failure opens or updates one rolling issue instead of one issue per night
+# (C10.1).
 name: nightly
 
 on:
   schedule:
     - cron: "0 2 * * *"
   workflow_dispatch:
-    inputs:
-      date:
-        description: >-
-          Tag date for a deliberate second publication (YYYY-MM-DD). Empty asks
-          about today's tag and stops early when it is already published.
-        required: false
-        type: string
 
 permissions:
   contents: read
@@ -37,45 +26,10 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # The question that costs no build minutes. A published release locks its tag,
-  # assets and body, so there is nothing a second run could do with them; the
-  # answer is a skip, not a failure after the gate.
-  published:
-    name: already-published
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    outputs:
-      published: ${{ steps.check.outputs.published }}
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 22
-      - name: Ask whether this run's tag is already published
-        id: check
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          # One sentence when it is published; nothing when the tag is free. The
-          # tag date is the dispatch `date` input when named, today otherwise.
-          sentence="$(node scripts/release-status.mjs --check-published --channel nightly)"
-          if [ -z "${sentence}" ]; then
-            echo "No published release for this run's tag; continuing to the gate."
-            exit 0
-          fi
-          printf '%s\n' "${sentence}"
-          printf '%s\n' "${sentence}" >> "${GITHUB_STEP_SUMMARY}"
-          echo "published=true" >> "${GITHUB_OUTPUT}"
-
   gate:
     name: nightly-gate
-    needs: published
-    if: vars.NIGHTLY_PUBLISH != 'true' && needs.published.outputs.published != 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 30
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -91,25 +45,259 @@ jobs:
       - name: Install
         run: pnpm install --frozen-lockfile
       - name: Playwright chromium
-        # The UI row runs the story suite in a real browser, and this job has no
-        # cached browser from `ci.yml`. Install it before the gate so a scheduled
-        # release does not fail on a missing executable.
         run: pnpm --filter @suite/ui exec playwright install --with-deps chromium
       - name: Xvfb
         run: sudo apt-get update && sudo apt-get install -y xvfb
       - name: Fresh gate with e2e
+        # The same command a person runs. `--fresh` exports HEAD and proves the
+        # commit, not the working tree, and writes `.dev/gate-status.json`.
         run: node scripts/gate.mjs --fresh
+      - name: Upload the gate proof
+        # The artifact a release dispatch consumes. It is evidence, not a
+        # secret, and it names the commit the gate proved.
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: gate-proof
+          path: .dev/gate-status.json
+          include-hidden-files: true
+          retention-days: 90
+          if-no-files-found: error
 
-  package-linux:
-    name: package-linux
-    needs: [published, gate]
-    if: vars.NIGHTLY_PUBLISH != 'true' && needs.published.outputs.published != 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
+  windows-x64:
+    name: windows-x64
+    runs-on: windows-latest
+    timeout-minutes: 30
     permissions:
       contents: read
       id-token: write
       attestations: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 12.17.0
+      - name: Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install
+        run: pnpm install --frozen-lockfile
+      - name: Build the shared libraries and Desk
+        run: pnpm --filter @suite/desk build:all
+      - name: Package the unsigned Windows installer and zip
+        run: pnpm --filter @suite/desk exec electron-builder --win nsis zip --publish never
+      - name: Pack catalogue and update-feed smoke
+        run: node superapps/desk/scripts/windows-smoke.mjs
+      - name: Install smoke
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $installer = Get-ChildItem "superapps/desk/release" -Filter *Setup*.exe | Select-Object -First 1
+          if (-not $installer) { throw "no NSIS installer was packaged" }
+          $dest = Join-Path $env:RUNNER_TEMP "installed"
+          if (Test-Path $dest) { Remove-Item $dest -Recurse -Force }
+          Write-Output "install: $($installer.Name) -> $dest"
+          $install = Start-Process -FilePath $installer.FullName -ArgumentList "/S", "/D=$dest" -Wait -PassThru
+          if ($install.ExitCode -ne 0) { throw "the installer exited $($install.ExitCode)" }
+          $exe = Get-ChildItem $dest -Recurse -Filter suite.exe | Select-Object -First 1
+          if (-not $exe) { throw "no suite.exe under $dest after install" }
+          $app = Start-Process -FilePath $exe.FullName -WorkingDirectory $exe.DirectoryName -PassThru
+          Start-Sleep -Seconds 10
+          if ($app.HasExited) { throw "the installed app exited within 10s with code $($app.ExitCode)" }
+          Write-Output "install smoke: still running after 10s (pid $($app.Id))"
+          Stop-Process -Id $app.Id -Force -ErrorAction SilentlyContinue
+      - name: Launch smoke
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $zip = Get-ChildItem "superapps/desk/release" -Filter *.zip | Select-Object -First 1
+          if (-not $zip) { throw "no zip was packaged" }
+          $dest = Join-Path $env:RUNNER_TEMP "smoke"
+          if (Test-Path $dest) { Remove-Item $dest -Recurse -Force }
+          Expand-Archive -Path $zip.FullName -DestinationPath $dest
+          $exes = @(Get-ChildItem $dest -Recurse -Filter *.exe)
+          if ($exes.Count -eq 0) { throw "no .exe inside $($zip.Name)" }
+          $exe = $exes | Where-Object { $_.BaseName -eq "suite" } | Select-Object -First 1
+          if (-not $exe) { $exe = $exes | Sort-Object { $_.FullName.Length } | Select-Object -First 1 }
+          Write-Output "smoke: $($zip.Name) -> $($exe.FullName)"
+          $app = Start-Process -FilePath $exe.FullName -WorkingDirectory $exe.DirectoryName -PassThru
+          Start-Sleep -Seconds 10
+          if ($app.HasExited) { throw "the app exited within 10s with code $($app.ExitCode)" }
+          Write-Output "smoke: still running after 10s (pid $($app.Id))"
+          Stop-Process -Id $app.Id -Force -ErrorAction SilentlyContinue
+      - name: Checksums and README
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $dir = "superapps/desk/release"
+          $lines = Get-ChildItem $dir | Where-Object { $_.Extension -in ".zip", ".exe" } | Sort-Object Name | ForEach-Object {
+            "$((Get-FileHash -Path $_.FullName -Algorithm SHA256).Hash.ToLower())  $($_.Name)"
+          }
+          $readme = @'
+          Suite Desk - unsigned Windows test build
+
+          This is a test artifact, not a release. It is unsigned, so Windows
+          SmartScreen will warn the first time it runs; choose More info then
+          Run anyway only for a build you produced here.
+
+          There is no auto-update. Unpack a newer build yourself.
+
+          Verify the file before running it. In PowerShell:
+
+            Get-FileHash .\*.zip -Algorithm SHA256
+            Get-FileHash .\*Setup*.exe -Algorithm SHA256
+
+          Compare that to the SHA256SUMS file next to the download.
+          '@
+          Set-Content -Path (Join-Path $dir "README.txt") -Value $readme -Encoding ascii
+          [IO.File]::WriteAllText(
+            (Join-Path $dir "SHA256SUMS"),
+            (($lines -join "`n") + "`n"),
+            [Text.Encoding]::ASCII
+          )
+          Get-Content (Join-Path $dir "SHA256SUMS")
+      - name: SBOM
+        run: pnpm sbom --sbom-format spdx --out suite-desk-windows-x64.spdx.json
+      - name: Attest provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            superapps/desk/release/*.zip
+            superapps/desk/release/*Setup*.exe
+      - name: Attest the SBOM
+        uses: actions/attest-sbom@c604332985a26aa8cf1bdc465b92731239ec6b9e # v4.1.0
+        with:
+          sbom-path: suite-desk-windows-x64.spdx.json
+          subject-path: |
+            superapps/desk/release/*.zip
+            superapps/desk/release/*Setup*.exe
+      - name: Upload the test artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: suite-desk-windows-x64-unsigned
+          path: |
+            superapps/desk/release/*.zip
+            superapps/desk/release/*Setup*.exe
+            superapps/desk/release/SHA256SUMS
+            superapps/desk/release/README.txt
+            suite-desk-windows-x64.spdx.json
+          retention-days: 14
+          if-no-files-found: error
+
+  macos-arm64:
+    name: macos-arm64
+    runs-on: macos-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    env:
+      CSC_IDENTITY_AUTO_DISCOVERY: "false"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 12.17.0
+      - name: Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install
+        run: pnpm install --frozen-lockfile
+      - name: Build the shared libraries and Desk
+        run: pnpm --filter @suite/desk build:all
+      - name: Package the unsigned macOS zip
+        run: pnpm --filter @suite/desk exec electron-builder --mac zip --publish never
+      - name: Launch smoke
+        run: |
+          set -euo pipefail
+          zip="$(find superapps/desk/release -maxdepth 1 -name '*.zip' -print -quit)"
+          test -n "${zip}"
+          dest="${RUNNER_TEMP}/smoke"
+          rm -rf "${dest}"
+          mkdir -p "${dest}"
+          ditto -x -k "${zip}" "${dest}"
+          app="$(find "${dest}" -maxdepth 1 -name '*.app' -print -quit)"
+          test -n "${app}"
+          exe="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "${app}/Contents/Info.plist")"
+          bin="${app}/Contents/MacOS/${exe}"
+          if [ ! -x "${bin}" ]; then
+            bin="$(find "${app}/Contents/MacOS" -maxdepth 1 -type f -perm +111 -print -quit)"
+          fi
+          test -x "${bin}"
+          xattr -dr com.apple.quarantine "${app}" 2>/dev/null || true
+          echo "smoke: ${zip##*/} -> ${bin}"
+          "${bin}" --disable-gpu > "${RUNNER_TEMP}/smoke.log" 2>&1 &
+          pid=$!
+          for second in 1 2 3 4 5 6 7 8 9 10; do
+            sleep 1
+            if ! kill -0 "${pid}" 2>/dev/null; then
+              echo "smoke: exited after ${second}s" >&2
+              cat "${RUNNER_TEMP}/smoke.log" >&2
+              exit 1
+            fi
+          done
+          echo "smoke: still running after 10s (pid ${pid})"
+          kill "${pid}" 2>/dev/null || true
+          wait "${pid}" 2>/dev/null || true
+      - name: Checksums and README
+        run: |
+          set -euo pipefail
+          cd superapps/desk/release
+          shasum -a 256 ./*.zip > SHA256SUMS
+          cat > README.txt <<'EOF'
+          Suite Desk - unsigned macOS test build
+
+          This is a test artifact, not a release. It is unsigned and not
+          notarized, so Gatekeeper will block it until you allow it: right-click
+          the app and choose Open, or allow it in System Settings then Privacy &
+          Security.
+
+          There is no auto-update. Unpack a newer build yourself.
+
+          Verify the zip before unpacking:
+
+            shasum -a 256 -c SHA256SUMS
+          EOF
+          cat SHA256SUMS
+      - name: SBOM
+        run: pnpm sbom --sbom-format spdx --out suite-desk-macos-arm64.spdx.json
+      - name: Attest provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: superapps/desk/release/*.zip
+      - name: Attest the SBOM
+        uses: actions/attest-sbom@c604332985a26aa8cf1bdc465b92731239ec6b9e # v4.1.0
+        with:
+          sbom-path: suite-desk-macos-arm64.spdx.json
+          subject-path: superapps/desk/release/*.zip
+      - name: Upload the test artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: suite-desk-macos-arm64-unsigned
+          path: |
+            superapps/desk/release/*.zip
+            superapps/desk/release/SHA256SUMS
+            superapps/desk/release/README.txt
+            suite-desk-macos-arm64.spdx.json
+          retention-days: 14
+          if-no-files-found: error
+
+  linux-aarch64:
+    name: linux-aarch64
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    env:
+      SUITE_FLATPAK_REPO: ${{ github.workspace }}/.platforms/flatpak-repo
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -125,49 +313,251 @@ jobs:
       - name: Install
         run: pnpm install --frozen-lockfile
       - name: Flatpak tooling
-        run: sudo apt-get update && sudo apt-get install -y flatpak flatpak-builder
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y flatpak flatpak-builder ostree xvfb dbus
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+          user_dir="${RUNNER_TEMP}/flatpak-user"
+          mkdir -p "${user_dir}"
+          echo "FLATPAK_USER_DIR=${user_dir}" >> "${GITHUB_ENV}"
       - name: Flatpak runtimes
         run: |
+          set -euo pipefail
+          manifest="packaging/flatpak/run.suite.desk.yml"
+          field() {
+            sed -n "s/^$1: *'\?\([^']*\)'\?$/\1/p" "${manifest}"
+          }
+          runtime="$(field runtime)"
+          version="$(field runtime-version)"
+          sdk="$(field sdk)"
+          base="$(field base)"
+          base_version="$(field base-version)"
           flatpak remote-add --user --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
           flatpak install --user -y --noninteractive --no-static-deltas flathub \
-            org.freedesktop.Platform//25.08 \
-            org.freedesktop.Sdk//25.08 \
-            org.electronjs.Electron2.BaseApp//25.08
-      - name: Build the host Flatpak (nightly branch)
-        env:
-          SUITE_FLATPAK_REPO: ${{ github.workspace }}/.nightly/flatpak-repo
-        run: node scripts/flatpak.mjs --app desk --channel nightly --no-install
-      - name: Bundle
+            "${runtime}//${version}" \
+            "${sdk}//${version}" \
+            "${base}//${base_version}"
+      - name: Build the unpacked Desk
+        run: pnpm --filter @suite/desk run package:dir
+      - name: Name the unpacked directory the manifest expects
         run: |
-          flatpak build-bundle "$GITHUB_WORKSPACE/.nightly/flatpak-repo" suite-desk-nightly.flatpak \
-            run.suite.nightly.desk nightly
-      - name: SBOM
-        run: pnpm sbom --sbom-format spdx --out suite-desk-nightly.spdx.json
-      - name: Attest the bundle
-        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
-        with:
-          subject-path: suite-desk-nightly.flatpak
-      - name: Attest the SBOM
-        uses: actions/attest-sbom@c604332985a26aa8cf1bdc465b92731239ec6b9e # v4.1.0
-        with:
-          subject-path: suite-desk-nightly.flatpak
-          sbom-path: suite-desk-nightly.spdx.json
-      - name: Upload the bundle
+          set -euo pipefail
+          release="superapps/desk/release"
+          unpacked="${release}/linux-unpacked"
+          if [ ! -d "${unpacked}" ]; then
+            arch_dir="$(find "${release}" -maxdepth 1 -type d -name 'linux-*-unpacked' -print -quit)"
+            test -n "${arch_dir}"
+            mv "${arch_dir}" "${unpacked}"
+          fi
+          test -x "${unpacked}/suite"
+          ls -d "${unpacked}"
+      - name: Build the host Flatpak
+        run: node scripts/flatpak.mjs --app desk --no-build --no-install
+      - name: Bundle the Flatpak
+        run: |
+          set -euo pipefail
+          bundle="suite-desk-linux-aarch64.flatpak"
+          flatpak build-bundle "${SUITE_FLATPAK_REPO}" "${bundle}" run.suite.desk master
+          ls -l "${bundle}"
+      - name: Install the bundle into a throwaway user installation
+        run: |
+          set -euo pipefail
+          flatpak install --user -y --noninteractive --no-deps suite-desk-linux-aarch64.flatpak
+          flatpak list --user --app --columns=application,branch,origin
+      - name: Launch smoke
+        run: |
+          set -euo pipefail
+          Xvfb :99 -screen 0 1280x1024x24 -nolisten tcp -ac > "${RUNNER_TEMP}/xvfb.log" 2>&1 &
+          xvfb_pid=$!
+          trap 'kill "${xvfb_pid}" 2>/dev/null || true' EXIT
+          for _ in $(seq 1 50); do
+            [ -S /tmp/.X11-unix/X99 ] && break
+            sleep 0.2
+          done
+          test -S /tmp/.X11-unix/X99
+          export DISPLAY=:99
+          dbus-run-session -- flatpak run run.suite.desk --disable-gpu --disable-dev-shm-usage \
+            > "${RUNNER_TEMP}/smoke.log" 2>&1 &
+          app_pid=$!
+          for second in 1 2 3 4 5 6 7 8 9 10; do
+            sleep 1
+            if ! kill -0 "${app_pid}" 2>/dev/null; then
+              echo "smoke: exited after ${second}s" >&2
+              cat "${RUNNER_TEMP}/smoke.log" >&2
+              exit 1
+            fi
+          done
+          echo "smoke: still running after 10s (pid ${app_pid})"
+          flatpak kill run.suite.desk 2>/dev/null || true
+          kill "${app_pid}" 2>/dev/null || true
+          wait "${app_pid}" 2>/dev/null || true
+      - name: Checksums and README
+        run: |
+          set -euo pipefail
+          sha256sum suite-desk-linux-aarch64.flatpak > SHA256SUMS
+          cat > README.txt <<'EOF'
+          Suite Desk - unsigned Linux aarch64 test bundle
+
+          This is a test artifact, not a release. The Flatpak bundle is not
+          signed, so install it by hand into your user installation:
+
+            flatpak install --user ./suite-desk-linux-aarch64.flatpak
+
+          A bundle installed this way does not auto-update. The test remote, not
+          this file, is the update path when it carries this architecture.
+
+          Verify the bundle before installing:
+
+            sha256sum -c SHA256SUMS
+          EOF
+          cat SHA256SUMS
+      - name: Upload the test artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: suite-desk-nightly-flatpak
+          name: suite-desk-linux-aarch64-unsigned
           path: |
-            suite-desk-nightly.flatpak
-            suite-desk-nightly.spdx.json
+            suite-desk-linux-aarch64.flatpak
+            SHA256SUMS
+            README.txt
           retention-days: 14
           if-no-files-found: error
 
-  package-android:
-    name: package-android
-    needs: [published, gate]
-    if: vars.NIGHTLY_PUBLISH != 'true' && needs.published.outputs.published != 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
+  windows-arm64:
+    name: windows-arm64
+    # Tier 3: build-only, no artifact promise and no release wiring.
+    runs-on: windows-11-arm
+    timeout-minutes: 30
+    continue-on-error: true
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 12.17.0
+      - name: Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install
+        run: pnpm install --frozen-lockfile
+      - name: Build the shared libraries and Desk
+        run: pnpm --filter @suite/desk build:all
+      - name: Package the unsigned Windows arm64 zip
+        run: pnpm --filter @suite/desk exec electron-builder --win zip --arm64 --publish never
+      - name: Checksums and README
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $dir = "superapps/desk/release"
+          $lines = Get-ChildItem $dir | Where-Object { $_.Extension -in ".zip", ".exe" } | Sort-Object Name | ForEach-Object {
+            "$((Get-FileHash -Path $_.FullName -Algorithm SHA256).Hash.ToLower())  $($_.Name)"
+          }
+          $readme = @'
+          Suite Desk - unsigned Windows on arm64 test build
+
+          This is a test artifact, not a release. It is unsigned, so Windows
+          SmartScreen will warn the first time it runs; choose More info then
+          Run anyway only for a build you produced here.
+
+          There is no auto-update. Unpack a newer build yourself.
+
+          Verify the file before running it. In PowerShell:
+
+            Get-FileHash .\*.zip -Algorithm SHA256
+            Get-FileHash .\*Setup*.exe -Algorithm SHA256
+
+          Compare that to the SHA256SUMS file next to the download.
+          '@
+          Set-Content -Path (Join-Path $dir "README.txt") -Value $readme -Encoding ascii
+          [IO.File]::WriteAllText(
+            (Join-Path $dir "SHA256SUMS"),
+            (($lines -join "`n") + "`n"),
+            [Text.Encoding]::ASCII
+          )
+          Get-Content (Join-Path $dir "SHA256SUMS")
+      - name: Upload the test artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: suite-desk-windows-arm64-unsigned
+          path: |
+            superapps/desk/release/*.zip
+            superapps/desk/release/*Setup*.exe
+            superapps/desk/release/SHA256SUMS
+            superapps/desk/release/README.txt
+          retention-days: 14
+          if-no-files-found: error
+
+  macos-intel:
+    name: macos-intel
+    # Tier 3: build-only, reported rather than release-blocking.
+    runs-on: macos-15-intel
+    timeout-minutes: 30
+    continue-on-error: true
+    permissions:
+      contents: read
+    env:
+      CSC_IDENTITY_AUTO_DISCOVERY: "false"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 12.17.0
+      - name: Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install
+        run: pnpm install --frozen-lockfile
+      - name: Build the shared libraries and Desk
+        run: pnpm --filter @suite/desk build:all
+      - name: Package the unsigned macOS Intel zip
+        run: pnpm --filter @suite/desk exec electron-builder --mac zip --x64 --publish never
+      - name: Checksums and README
+        run: |
+          set -euo pipefail
+          cd superapps/desk/release
+          shasum -a 256 ./*.zip > SHA256SUMS
+          cat > README.txt <<'EOF'
+          Suite Desk - unsigned macOS Intel test build
+
+          This is a test artifact, not a release. It is unsigned and not
+          notarized, so Gatekeeper will block it until you allow it: right-click
+          the app and choose Open, or allow it in System Settings then Privacy &
+          Security.
+
+          There is no auto-update. Unpack a newer build yourself.
+
+          Verify the zip before unpacking:
+
+            shasum -a 256 -c SHA256SUMS
+          EOF
+          cat SHA256SUMS
+      - name: Upload the test artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: suite-desk-macos-intel-unsigned
+          path: |
+            superapps/desk/release/*.zip
+            superapps/desk/release/SHA256SUMS
+            superapps/desk/release/README.txt
+          retention-days: 14
+          if-no-files-found: error
+
+  ios-simulator:
+    name: ios-simulator
+    # Parked while mobile runs locally on an Android emulator. Set the
+    # repository variable SUITE_IOS_BUILD=true to run it.
+    if: vars.SUITE_IOS_BUILD == 'true'
+    runs-on: macos-latest
+    timeout-minutes: 30
     permissions:
       contents: read
       id-token: write
@@ -184,86 +574,169 @@ jobs:
         with:
           node-version: 22
           cache: pnpm
-      - name: Java
-        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: 21
       - name: Install
         run: pnpm install --frozen-lockfile
-      # No release key here, so this is the flavor's debug build: proof that the
-      # app assembles, not the signed artifact a release carries.
-      - name: Build the debug APK
+      - name: Build the workspace libraries
+        run: pnpm --filter "./packages/*" run build
+      - name: Build the web bundle
+        run: pnpm --filter @suite/go build
+      - name: Sync the iOS project
+        run: pnpm --filter @suite/go exec cap sync ios
+      - name: Build the simulator app
+        working-directory: superapps/go/ios/App
         run: |
-          pnpm --filter "./packages/*" run build
-          pnpm --filter @suite/go build
-          pnpm --filter @suite/go exec cap sync android
-          cd superapps/go/android
-          ./gradlew assembleStableDebug
-          cp app/build/outputs/apk/stable/debug/app-stable-debug.apk \
-            "$GITHUB_WORKSPACE/suite-go-debug.apk"
+          xcodebuild -project App.xcodeproj -scheme App -configuration Debug \
+            -sdk iphonesimulator -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO
+      - name: Zip the simulator app
+        working-directory: superapps/go/ios/App
+        run: |
+          set -euo pipefail
+          app="build/Build/Products/Debug-iphonesimulator/App.app"
+          test -d "${app}"
+          ditto -c -k --keepParent "${app}" "$GITHUB_WORKSPACE/suite-go-ios-simulator.zip"
+      - name: Checksums and README
+        run: |
+          set -euo pipefail
+          shasum -a 256 suite-go-ios-simulator.zip > SHA256SUMS
+          cat > README.txt <<'EOF'
+          Suite Go - unsigned iOS simulator test build
+
+          This is a test artifact, not a release. The app is unsigned by design:
+          it is built for the simulator, with no signing identity and no
+          provisioning profile, so it will not install on a device.
+
+          Unzip it and drop App.app on a booted simulator, or install it with
+          xcrun simctl install booted App.app. There is no auto-update.
+
+          Verify the zip before unpacking:
+
+            shasum -a 256 -c SHA256SUMS
+          EOF
+          cat SHA256SUMS
       - name: SBOM
-        run: pnpm sbom --sbom-format spdx --out suite-go-debug.spdx.json
-      - name: Attest the APK
+        run: pnpm sbom --sbom-format spdx --out suite-go-ios-simulator.spdx.json
+      - name: Attest provenance
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
-          subject-path: suite-go-debug.apk
+          subject-path: suite-go-ios-simulator.zip
       - name: Attest the SBOM
         uses: actions/attest-sbom@c604332985a26aa8cf1bdc465b92731239ec6b9e # v4.1.0
         with:
-          subject-path: suite-go-debug.apk
-          sbom-path: suite-go-debug.spdx.json
-      - name: Upload the APK
+          sbom-path: suite-go-ios-simulator.spdx.json
+          subject-path: suite-go-ios-simulator.zip
+      - name: Upload the test artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: suite-go-nightly-debug-apk
+          name: suite-go-ios-simulator-unsigned
           path: |
-            suite-go-debug.apk
-            suite-go-debug.spdx.json
+            suite-go-ios-simulator.zip
+            SHA256SUMS
+            README.txt
+            suite-go-ios-simulator.spdx.json
           retention-days: 14
           if-no-files-found: error
 
-  review:
-    name: ocr-review-nightly
-    needs: [published, gate]
-    # Non-publishing nights only. A publishing night runs the same boundary
-    # workflow from release.yml. The boundary workflow falls back to the last
-    # 24 hours when no nightly tag exists, so a non-publishing night still has
-    # a range to review.
-    if: >-
-      vars.NIGHTLY_PUBLISH != 'true' &&
-      needs.published.outputs.published != 'true' &&
-      needs.gate.result == 'success'
-    uses: ./.github/workflows/ocr-boundary.yml
-    with:
-      channel: nightly
-      effort: high
-      budget: "5000000"
-      max_tokens: "200000"
-    secrets:
-      DEEPRELAY_API_KEY: ${{ secrets.DEEPRELAY_API_KEY }}
-
-  # The publishing mode. It runs the whole release workflow, including its own
-  # full gate, so the nightly proof and the artifact that ships are the same run.
-  publish:
-    name: publish-nightly
-    needs: published
-    if: vars.NIGHTLY_PUBLISH == 'true' && needs.published.outputs.published != 'true'
+  hygiene:
+    name: hygiene
+    # Weekly hygiene folded into the nightly: actionlint, the action pin audit,
+    # the release-link check and the delivery signals. All read-only.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
-      contents: write
-      id-token: write
-      attestations: write
-    uses: ./.github/workflows/release.yml
-    with:
-      channel: nightly
-      publish: true
-    secrets: inherit
+      contents: read
+      actions: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - name: Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.27.x"
+          cache: false
+      - name: actionlint
+        run: |
+          go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
+          "$(go env GOPATH)/bin/actionlint" -ignore 'SC2016' .github/workflows/*.yml
+      - name: Every action is pinned by a full commit SHA
+        run: |
+          set -eu
+          violations="$(grep -rEn '^[[:space:]]*uses:[[:space:]]*' .github/workflows \
+            | grep -v 'uses:[[:space:]]*\./' \
+            | grep -vE 'uses:[[:space:]]*[^[:space:]]+@[0-9a-f]{40}([[:space:]]|$)' \
+            || true)"
+          if [ -n "$violations" ]; then
+            echo "::error::Found action references without a full commit SHA:"
+            echo "$violations"
+            exit 1
+          fi
+          echo "All action references name a 40-hex commit."
+      - name: Site and docs release links
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/site-check.mjs
+      - name: Delivery signals
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          node scripts/delivery-signals.mjs --since 30 | tee -a "$GITHUB_STEP_SUMMARY"
+
+  cache-cleanup:
+    name: cache-cleanup
+    # The only job with write access: deleting a cache needs `actions: write`.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pull-requests: read
+      actions: write
+    steps:
+      - name: Delete caches for closed pull requests and finished queue entries
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          default_branch="$(gh repo view "$GITHUB_REPOSITORY" --json defaultBranchRef --jq .defaultBranchRef.name)"
+          prs="$(gh pr list --repo "$GITHUB_REPOSITORY" --state all --limit 5000 --json number,state)"
+          caches="$(gh cache list --repo "$GITHUB_REPOSITORY" --limit 5000 --json id,ref)"
+
+          PRS_JSON="$prs" CACHES_JSON="$caches" DEFAULT_BRANCH="$default_branch" node -e '
+            const states = new Map(
+              JSON.parse(process.env.PRS_JSON).map((pr) => [String(pr.number), pr.state]),
+            );
+            const caches = JSON.parse(process.env.CACHES_JSON);
+            const QUEUE_REF = /^refs\/heads\/gh-readonly-queue\/[^/]+\/pr-(\d+)-/;
+            const PULL_REF = /^refs\/pull\/(\d+)\//;
+            const doomed = caches.filter((entry) => {
+              const ref = entry.ref ?? "";
+              const match = QUEUE_REF.exec(ref) ?? PULL_REF.exec(ref);
+              if (match === null) return false;
+              if (ref === `refs/heads/${process.env.DEFAULT_BRANCH}`) return false;
+              const state = states.get(match[1]);
+              return state === "CLOSED" || state === "MERGED";
+            });
+            console.error(
+              doomed.length === 0
+                ? "No cache entries for closed pull requests or finished queue entries."
+                : `Deleting ${doomed.length} cache entry(ies) for closed pull requests and finished queue entries.`,
+            );
+            process.stdout.write(doomed.map((entry) => `${entry.id}\n`).join(""));
+          ' > doomed-caches.txt
+
+          while read -r id; do
+            [ -n "$id" ] || continue
+            gh cache delete "$id" --repo "$GITHUB_REPOSITORY"
+          done < doomed-caches.txt
 
   report:
     name: report
-    needs: [published, gate, package-linux, package-android, publish]
-    # Green nights close the rolling issue; red ones open or update it. One
-    # issue, not one per night (C10.1).
+    needs: [gate, windows-x64, macos-arm64, linux-aarch64, hygiene, cache-cleanup]
+    # Green nights close the rolling issue; red ones open or update it.
     if: always()
     runs-on: ubuntu-latest
     permissions:
@@ -274,27 +747,23 @@ jobs:
       - name: Open, update or close the rolling nightly issue
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
-          CHECK: ${{ needs.published.result }}
-          ALREADY: ${{ needs.published.outputs.published }}
           GATE: ${{ needs.gate.result }}
-          LINUX: ${{ needs.package-linux.result }}
-          ANDROID: ${{ needs.package-android.result }}
-          PUBLISH: ${{ needs.publish.result }}
+          WINDOWS: ${{ needs.windows-x64.result }}
+          MACOS: ${{ needs.macos-arm64.result }}
+          LINUX: ${{ needs.linux-aarch64.result }}
+          HYGIENE: ${{ needs.hygiene.result }}
+          CACHE: ${{ needs.cache-cleanup.result }}
         with:
           script: |
             const label = "ci-nightly";
             const title = "Nightly gate is red";
-            // A second run that stopped before the gate proved nothing, so it
-            // must not close a red issue the first run opened. The one sentence
-            // is on the already-published job; this job stays out of the way.
-            if (process.env.ALREADY === "true") return;
-            // One of the two modes runs; the other is skipped by design.
             const results = {
-              "already-published": process.env.CHECK,
-              gate: process.env.GATE,
-              "package-linux": process.env.LINUX,
-              "package-android": process.env.ANDROID,
-              "publish-nightly": process.env.PUBLISH,
+              "nightly-gate": process.env.GATE,
+              "windows-x64": process.env.WINDOWS,
+              "macos-arm64": process.env.MACOS,
+              "linux-aarch64": process.env.LINUX,
+              hygiene: process.env.HYGIENE,
+              "cache-cleanup": process.env.CACHE,
             };
             const failed = Object.entries(results).filter(
               ([, result]) => result !== "success" && result !== "skipped",
@@ -306,7 +775,7 @@ jobs:
                 ...context.repo,
                 name: label,
                 color: "d73a4a",
-                description: "The scheduled nightly gate or packaging failed",
+                description: "The scheduled nightly gate or platform matrix failed",
               });
             } catch (error) {
               if (error.status !== 422) throw error;

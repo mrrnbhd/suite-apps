@@ -51,7 +51,7 @@ procedures. `impeccable` stays the UI authority; Orca keeps the worktree and orc
 the rest are installed from upstream and tracked in `skills-lock.json`. The six `suite-*` skills and
 `storybook-workbench` are removed. The Storybook procedure moved to
 [Storybook workbench](../design/storybook-workbench.md), and the OCR wrapper moved to
-`scripts/review.mjs` so `.github/workflows/ocr-boundary.yml` still runs.
+`scripts/review.mjs` so the `review` job in `.github/workflows/release.yml` still runs.
 
 This is a deliberate temporary exception to the “roughly fifteen active skills” target: 21 repository
 skills plus the five global Orca skills. The architecture review after the refactor is the prune

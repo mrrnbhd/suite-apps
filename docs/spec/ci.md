@@ -4,19 +4,18 @@ audience: developer
 
 # CI specification
 
-Status: draft 0.1. Phases 1 and 2 are live: Actions is enabled, `.github/workflows/ci.yml` maps a
-pull request's diff to gate rows with `scripts/affected.mjs` and requires the `ci` aggregator, and
-the merge queue proves the exact SHA. `.github/workflows/main.yml` runs the gate's prelude on every
-push to `main`; a dispatch runs the full tree. Start's Playwright suite left with Start (#314), so no
-app row marks an e2e suite today; the gate keeps the hook for the first host suite.
-`.github/workflows/nightly.yml` runs the full fresh gate at 02:00 UTC, then builds the host Flatpak
-and the Go debug APK, attests each with provenance and an SPDX SBOM, and keeps them as artifacts.
-Once the repository variable `NIGHTLY_PUBLISH` is `true` and the `release` environment holds its
-keys, the nightly instead runs `.github/workflows/release.yml` for the nightly channel: the
-release-signed APK and the signed Flatpak are published automatically (D3.2).
-`.github/workflows/slop.yml` publishes the slop channel on every code push to `main` that changes a
-host; only the changed host is rebuilt, and a shared change rebuilds both. It is a
-publication, not a check, and it runs no gate, e2e, clean install, SBOM, attestation or pack index
+Status: draft 0.2. Actions is enabled and the pipeline is three workflows. `.github/workflows/ci.yml`
+maps a pull request's diff to gate rows with `scripts/affected.mjs`, runs the fast checks, and
+requires the `ci` aggregator; the merge queue proves the exact SHA. It is the only verification a
+change pays for. `.github/workflows/nightly.yml` runs the full fresh gate at 02:00 UTC, the platform
+matrix and the repository hygiene, and publishes nothing; its proved `.dev/gate-status.json` is the
+`gate-proof` artifact. `.github/workflows/release.yml` is publication only: it consumes that artifact
+for the exact SHA, does not run a gate or an e2e suite, and holds the only protected environment and
+signing keys. `main` on push is no longer a separate workflow; the merge queue is the trunk proof and
+the nightly is the scheduled one. Start's Playwright suite left with Start (#314), so no app row
+marks an e2e suite today; the gate keeps the hook for the first host suite. Slop remains a
+publication, not a check: a dispatch of `release.yml` with `channel: slop` publishes a
+merge-queue-proven commit and runs no gate, e2e, clean install, SBOM, attestation or pack index
 (delivery D3.1). The `main` ruleset requires the `ci` check and a merge queue (HEADGREEN grouping,
 merge commits), and `ci.yml` triggers on `merge_group`. The VM gate is retired; GitHub Actions is
 the full proof. The Windows/macOS/iOS matrix is live, and the iOS row is a simulator test build. The
@@ -30,15 +29,13 @@ queue on `main`. No long-lived `slop`/`nightly`/`preview` branches; those are ar
 
 **C1.2** Fast on the change, proven by the queue. A pull request gets affected checks only; a merge
 queue entry gets affected checks plus affected e2e when a row marks one, and proves that exact SHA.
-`main` on push runs the prelude only — the tracked `dist` check, the `libraries` build, every shared
-package's suite two at a time (including `@suite/theme`'s palette contrast check), the `scripts`
-checks and the Budget pack round-trip — to confirm the merged SHA resolves and the declared project
-set is intact. The nightly keeps the full gate and matrix, and a full `--fresh` run stays available
-by dispatch. The cut is measured ([#407](https://github.com/mrrnbhd/suite-apps/issues/407),
+There is no separate `main` push workflow: the merge queue is the trunk proof, and the nightly is the
+scheduled full-tree proof. The nightly keeps the full gate and matrix, and a full `--fresh` run stays
+available by dispatch. The cut is measured ([#407](https://github.com/mrrnbhd/suite-apps/issues/407),
 [#422](https://github.com/mrrnbhd/suite-apps/issues/422)): 88 of 94 trunk pushes were already
 queue-proven SHAs, the trunk's full-tree export had 0 true catches in 56 hours, and 15 of its reds
 were false — `biome check .` seeing zero files. About 1,540 job-minutes a week went to re-proving the
-tree, and the expected trunk cost is about 15 minutes a day instead of about 220.
+tree.
 
 **C1.3** The pipeline is the same commands a person runs. CI calls `node scripts/gate.mjs`, not a
 second build path. A workflow that cannot be reproduced locally is a bug.
@@ -53,15 +50,15 @@ self-hosted runner. `pull_request_target` is not used to check out a fork.
 
 | Event | Workflow | Required |
 | --- | --- | --- |
-| `pull_request` (opened, synchronize, reopened) | `ci` | Yes: the `ci` aggregator |
+| `pull_request` (opened, synchronize, reopened, labeled) | `ci` | Yes: the `ci` aggregator |
 | `merge_group` | `ci` | Yes: the `ci` aggregator; the whole-row proof for the SHA |
-| `push` to `main` | `main` | No: confirms the trunk SHA with the prelude |
-| `schedule` 02:00 UTC | `nightly` | No; publishes nightly |
-| `workflow_dispatch` | `preview`, `stable`, `matrix` | Environment approval |
-| `workflow_dispatch` | `main` | No; a full `--fresh` tree on demand |
+| `schedule` 02:00 UTC | `nightly` | No; the full fresh gate, matrix and hygiene, no publishing |
+| `workflow_dispatch` | `nightly` | No; the same full proof on demand |
+| `workflow_dispatch` | `release` | Environment approval for `preview`/`stable`; `nightly`/`slop` skip it |
 
 `release` has no tag trigger: a publication creates the tag and a dispatch follows, rather than a
-tag starting a build ([delivery.md](delivery.md) §0).
+tag starting a build ([delivery.md](delivery.md) §0). It has no gate or e2e job: it consumes the
+`gate-proof` artifact a nightly run produced for the exact SHA.
 
 **C2.1** A merge queue is enabled on `main`; the `ci` workflow includes `merge_group`. A required check
 that does not run on `merge_group` blocks every merge.
@@ -89,25 +86,22 @@ trigger is required. If the plan or API cannot enable it, the pull-request rule 
 
 | Job | Runs on | What it does | Cache |
 | --- | --- | --- | --- |
-| `detect` | ubuntu-latest | Diff base…head, map files to projects, write the job matrix | none |
-| `fast` | ubuntu-latest | Lint, typecheck, unit, scripts/spec/docs checks for affected; actionlint when the diff touches a workflow | pnpm store |
-| `build` | ubuntu-latest | Build affected projects and packages; no packaging | pnpm store, build cache |
-| `main-gate` | ubuntu-latest | Prelude only: tracked `dist`, `libraries`, every shared package suite (including `@suite/theme` palette contrast), `scripts`, Budget pack; a dispatch runs the full `--fresh` tree | pnpm store |
-| `nightly-gate` | ubuntu-latest | Full `node scripts/gate.mjs --fresh` | pnpm store, Playwright |
-| `package-linux` | ubuntu-latest | Flatpak build; no publish | flatpak-builder cache |
-| `package-android` | ubuntu-latest | APK build; no publish | Gradle cache |
-| `build-windows` | windows-latest | Electron build, unsigned zip | pnpm store |
-| `build-macos` | macos-latest | Electron build, unsigned zip/dmg | pnpm store |
-| `build-ios` | macos-latest | Simulator app for Revyl | pnpm store, Xcode cache |
-| `device` | Revyl GitHub App | iOS simulator/Android emulator smoke | none |
-| `publish` | ubuntu-latest | Sign, attest, publish, verify | none |
+| `detect` | ubuntu-latest | Diff base…head, map files to projects, write the row and e2e matrices | none |
+| `fast` | ubuntu-latest | Lint, typecheck, unit, scripts/spec/docs checks; actionlint when the diff touches a workflow | pnpm store |
+| `apps` | ubuntu-latest | The affected gate rows, `--no-e2e` per row | pnpm store, Playwright |
+| `e2e` | ubuntu-latest | Only the rows that mark an e2e suite, through the gate | pnpm store, Playwright |
+| `nightly-gate` | ubuntu-latest | Full `node scripts/gate.mjs --fresh`; uploads `gate-proof` | pnpm store, Playwright |
+| `windows-x64` | windows-latest | Electron build, unsigned installer and zip | pnpm store |
+| `macos-arm64` | macos-latest | Electron build, unsigned zip | pnpm store |
+| `linux-aarch64` | ubuntu-24.04-arm | Flatpak bundle, install and launch smoke | flatpak-builder cache |
+| `publish` | ubuntu-latest | Sign, attest, publish, verify; consumes `gate-proof` | none |
 
-**C3.1** `fast` and `build` are matrices over the affected projects. An empty matrix is success with
-a “nothing affected” note; it is not a skipped required check.
+**C3.1** `apps` is a matrix over the affected projects. An empty matrix is success with a “nothing
+affected” note; it is not a skipped required check.
 
 **C3.2** An `e2e` job exists only while a pipeline row marks an e2e suite. It runs on a pull request
-when the affected set reaches that row, and on the merge queue and nightly. No row marks one after
-Start's retirement (#314); the flag is the seam for the first host suite.
+when the affected set reaches that row, and on the merge queue. No row marks one after Start's
+retirement (#314); the flag is the seam for the first host suite.
 
 **C3.3** Packaging jobs build artifacts but never publish. Publication is a separate job with an
 environment and a key.
@@ -126,9 +120,9 @@ hand-maintained app list. A missing edge is a test failure, not a silent skip.
 **C4.3** A docs-only change runs `docs-check` and `docs:index:check`; a spec change runs `spec:check`;
 a workflow change runs the workflow linter. It does not build every app.
 
-**C4.4** The merge queue, the nightly and a manual dispatch run the whole row set; `main` on push
-runs the prelude only, to confirm the trunk SHA rather than re-prove the tree the queue already
-proved. Affected selection is a pull-request optimization, never a release proof.
+**C4.4** The merge queue and the nightly run the whole row set; a manual `nightly` dispatch does the
+same. There is no `main` push workflow re-proving the tree the queue already proved. Affected
+selection is a pull-request optimization, never a release proof.
 
 **C4.5** Before the build, the prelude runs the tracked `dist` check: five packages commit their
 built output, and a tracked module that imports a local file the commit does not carry fails before
@@ -141,18 +135,18 @@ suite names the package and stops the script checks and the rows, as a failed li
 
 | Channel | Checks |
 | --- | --- |
-| `slop` | Fast affected checks only; no e2e; local/session artifact |
-| `nightly` | Full fresh gate + package builds + install smoke |
-| `preview` | Nightly gate + human review + docs + smoke + clean install |
-| `stable` | Preview gate + version/changelog/support promise + promoted artifact |
+| `slop` | Merge-queue proof only; no e2e; local/session artifact |
+| `nightly` | Full fresh gate + platform matrix + install smoke; no publishing |
+| `preview` | Nightly gate proof + human review + docs + smoke + clean install |
+| `stable` | Preview proof + version/changelog/support promise + promoted artifact |
 
 **C5.1** No e2e on `slop`. A session build that waits at the full suite is a failed channel design.
 
 **C5.2** `preview` and `stable` require a human approval environment. The approval is the decision;
 the checks are the evidence.
 
-**C5.3** Budgets: a pull request’s fast checks target under 5 minutes; a merge-queue run under 10;
-nightly under 45. A run that exceeds its budget is a bug, not a new normal.
+**C5.3** Budgets: a pull request’s fast checks target p90 under 5 minutes; a merge-queue run under
+10; nightly and release under 30. A run that exceeds its budget is a bug, not a new normal.
 
 **C5.4** Flaky tests are quarantined, not retried forever. CI uses one retry for a known transient
 timeout; a test tagged `@quarantine` runs in the nightly report and does not block an agent PR.
@@ -227,10 +221,8 @@ exposed, rotate it and delete the log.
 | --- | --- |
 | Every pull request | Affected fast checks |
 | Every merge queue entry | Affected fast checks + `ci` aggregator; the proof for the SHA |
-| Every push to `main` | Prelude only: tracked `dist`, `libraries`, every shared package suite (including `@suite/theme`), `scripts`, Budget pack |
-| Nightly 02:00 UTC | Full fresh gate + Linux/Android/macOS/Windows/iOS builds + Revyl smoke + publish nightly |
-| Weekly | Full matrix, dependency review, action pin audit, cache cleanup |
-| Manual | Preview/stable publication, platform matrix run, a full `--fresh` tree |
+| Nightly 02:00 UTC | Full fresh gate + Windows/macOS/Linux-arm64/iOS builds + actionlint, pin audit, release-link check, delivery signals and cache cleanup; no publishing |
+| Manual | `nightly` re-proof; `release` publication for nightly/preview/stable/slop |
 
 **C10.1** A nightly failure opens or updates one issue; it does not spam a new issue per night.
 
@@ -260,7 +252,8 @@ The move to Actions happened in this order; the VM gate it replaced is retired.
 1. **Enable**: turn on Actions, add branch protection/ruleset and the merge queue, land `ci` with the
    fast affected checks. The VM gate stayed required while Actions proved the same rows.
 2. **Select**: add `detect` and the affected map; cache pnpm and Playwright. Measure PR time.
-3. **Trunk**: add `main-gate` and `nightly`; compare the VM result with Actions on the same commits.
+3. **Trunk**: add `ci` on the merge queue and `nightly`; compare the VM result with Actions on the
+   same commits.
 4. **Package**: add Linux/Android packaging and attestations; preview/stable environments.
 5. **Matrix**: add Windows, macOS, iOS simulator and Revyl smoke.
 6. **Retire**: the VM gate was removed after a month of matching results and a documented fallback.

@@ -237,6 +237,12 @@ function main() {
   const matrix = result.rows.length > 0 ? result.rows : [{ repo: "none", package: "none" }];
   const proofMatrix =
     result.proofRows.length > 0 ? JSON.stringify({ include: result.proofRows }) : "";
+  // A row that marks an e2e suite is the only member of this matrix. The CI e2e
+  // job runs those rows through the gate with e2e enabled; the apps job runs
+  // every row with `--no-e2e`, so a row that marks e2e is proved twice by
+  // design until the seam carries a real suite (C3.2).
+  const e2eRows = result.rows.filter((row) => row.e2e === true);
+  const e2eMatrix = e2eRows.length > 0 ? JSON.stringify({ include: e2eRows }) : "";
   if (process.env.GITHUB_OUTPUT) {
     const lines = [
       `matrix=${JSON.stringify({ include: matrix })}`,
@@ -244,6 +250,7 @@ function main() {
       `proof_matrix=${proofMatrix}`,
       `proof_any=${result.proofRows.length > 0}`,
       `e2e=${result.e2e}`,
+      `e2e_matrix=${e2eMatrix}`,
       `docs_only=${result.docsOnly}`,
       `spec=${result.spec}`,
       `workflows=${result.workflows}`,

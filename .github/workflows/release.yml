@@ -1,26 +1,28 @@
 # Publication: the one workflow that signs and ships a channel.
 #
-# It runs from `workflow_dispatch` on `main`, or from the nightly through
-# `workflow_call`. There is no pull-request trigger and no tag trigger: the
-# scripts read the version from the tree and `scripts/release-status.mjs` creates
-# the `<app>-v<version>` and `suite-YYYY.MM.DD` tags. A release tag is followed by
-# a dispatch; it never starts a second build from another tree.
+# It runs from `workflow_dispatch` only. There is no pull-request trigger, no
+# tag trigger and no `workflow_call` from the nightly: verification and
+# publication are separate, and this file contains neither a gate nor an e2e
+# suite. A release consumes the proof a nightly run produced for the exact SHA
+# (`.dev/gate-status.json`, uploaded as `gate-proof`) and refuses to build when
+# that proof is missing or names another commit. Slop is the recorded exception:
+# it is merge-queue-proven, not full-gate-proven, and publishes no manifest or
+# attestation (delivery.md D3.1, D5.4).
 #
 # Two environments, deliberately separate:
 #
 # - `approval` requires a reviewer. A `preview` or `stable` dispatch cannot reach
-#   the publish job until a person approves that deployment. A nightly call skips
-#   this job, because a schedule cannot wait for a click (delivery.md D3.2).
+#   the publish job until a person approves that deployment. `nightly` and
+#   `slop` skip it: a scheduled or per-commit publication cannot wait for a
+#   click (delivery.md D3.1, D3.2).
 # - `release` holds the signing keys and is restricted to `main` and release
 #   tags. It has no reviewers: the approval is the separate job, and a pull
 #   request can never reach either environment (ci.md C9.3, D5.5).
 #
-# `publish` is off for a manual dispatch. With it off the job runs the gate,
-# builds and signs both artifacts, attests them, and stops: a rehearsal. It still
-# needs the keys, because the Android release APK cannot be built or verified
-# without the keystore. Its clean-install check then installs whatever the public
-# remote serves on the stable branch today, and skips when nothing is there, so
-# the mechanism proves itself without publishing a build.
+# `publish` is off for a manual dispatch. With it off the job builds and signs
+# both artifacts, attests them, and stops: a rehearsal. It still needs the keys,
+# because the Android release APK cannot be built or verified without the
+# keystore.
 #
 # The flow is draft → attach → publish, the only order an immutable release
 # allows (D6.3):
@@ -30,19 +32,8 @@
 #      job built and attested into that draft. The Flatpak remote is published
 #      from the repository this job built.
 #   3. The published remote is installed in a throwaway user installation and
-#      launched, on a host that knows nothing but the public URL. This is the
-#      install test D4.1 step 5 and P5.1 ask for; the summary check inside
-#      `flatpak-remote.mjs` proves the signature, not that a client can resolve,
-#      install and run the ref.
+#      launched, on a host that knows nothing but the public URL.
 #   4. `release-status.mjs --publish` flips the drafts and writes RELEASES.md.
-#
-# The catalogue index is built from the Canvas, Planner, Budget and Help packs
-# this job stages, with each card sidecar beside its archive, before the draft so
-# its operator fingerprint reaches the notes, and uploaded
-# after the Flatpak remote so an entry never names an archive that did not ship.
-# The remote is the same one, under `/packs/`; a missing operator key or a pack
-# build failure fails the step, while a run with no pack list prints that there
-# is nothing to index.
 #
 # Signing keys are environment secrets, never repository secrets:
 #
@@ -56,51 +47,49 @@
 #   SUITE_GO_KEY_ALIAS            its key alias (the scripts default to suite-go)
 #   SUITE_GO_KEY_PASSWORD         its key password (defaults to the store password)
 #
-# The S3 target also needs the repository variables `AWS_RELEASE_ROLE_ARN` (the
-# role GitHub OIDC assumes, trusted for this repository's `release` environment),
-# `SUITE_FLATPAK_S3_BUCKET` and `SUITE_FLATPAK_CLOUDFRONT_DISTRIBUTION`;
-# `AWS_RELEASE_REGION` is optional and defaults to us-east-1.
+# The S3 target also needs the repository variables `AWS_RELEASE_ROLE_ARN`, the
+# role GitHub OIDC assumes, `SUITE_FLATPAK_S3_BUCKET` and
+# `SUITE_FLATPAK_CLOUDFRONT_DISTRIBUTION`; `AWS_RELEASE_REGION` is optional.
 #
-# Known limits, recorded rather than hidden:
-#
-# - The Flatpak summary is re-signed by `flatpak-remote.mjs` at publish time; the
-#   OSTree commit does not change, so the workflow attests the commit (bundled)
-#   rather than the summary. The APK is uploaded from the bytes this job built.
-# - Pre-release channels publish their own release, never the stable Latest one.
-#   Nightly keeps the newest 14 and prunes older ones (D6.1, and a readable
-#   Releases page); preview is retained as release-candidate history.
-# - `RELEASES.md` is rewritten in the runner and not committed; the mirror on
-#   `main` updates when someone commits the generated file.
-# - The `lan` target stays a workstation operation: a runner has neither the SSH
-#   key nor the host.
+# Budget: under 30 minutes. The Windows installer and the prove/review jobs run
+# in parallel with each other; the publish job is the only sequential tail.
 name: release
 
 on:
   workflow_dispatch:
     inputs:
       channel:
-        description: Channel to build (preview or stable)
+        description: Channel to build
         required: true
         type: choice
         default: preview
         options:
           - preview
           - stable
+          - nightly
+          - slop
       publish:
         description: Sign and publish; off runs the same build without touching a channel
         required: true
         type: boolean
         default: false
-  workflow_call:
-    inputs:
-      channel:
-        description: Channel the caller wants published (nightly)
-        required: true
+      proof_run:
+        description: >-
+          Nightly run id that proved this SHA. Empty finds the latest successful
+          nightly run for the commit. Ignored for slop, which is merge-queue-proven.
+        required: false
         type: string
-      publish:
+        default: ""
+      review:
+        description: Run the advisory deepreview boundary report before building
         required: false
         type: boolean
-        default: true
+        default: false
+      revision:
+        description: Seven-character commit for a slop page; empty uses this run's SHA
+        required: false
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -110,65 +99,196 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  prove:
+    name: prove-sha
+    # Verification of the proof, not a second gate: the nightly owns the full
+    # `--fresh` tree and this job only reads the artifact it produced.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      revision: ${{ steps.commit.outputs.revision }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Resolve the commit
+        id: commit
+        run: |
+          set -euo pipefail
+          if [ "${{ inputs.channel }}" = "slop" ]; then
+            revision="${{ inputs.revision }}"
+            if [ -z "${revision}" ]; then revision="${GITHUB_SHA:0:7}"; fi
+            case "${revision}" in
+              [0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]) ;;
+              *) echo "revision must be seven hex characters, got ${revision}" >&2; exit 1 ;;
+            esac
+            echo "revision=${revision}" >> "${GITHUB_OUTPUT}"
+          else
+            echo "revision=${GITHUB_SHA:0:7}" >> "${GITHUB_OUTPUT}"
+          fi
+      - name: Slop is merge-queue-proven, not full-gate-proven
+        if: inputs.channel == 'slop'
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin main
+          if ! git merge-base --is-ancestor HEAD origin/main; then
+            echo "slop publishes only a commit on main, where the merge queue proved it" >&2
+            exit 1
+          fi
+          echo "merge-queue proof: ${GITHUB_SHA} is on origin/main"
+      - name: Find the nightly that proved this SHA
+        if: inputs.channel != 'slop'
+        id: run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PROOF_RUN: ${{ inputs.proof_run }}
+        run: |
+          set -euo pipefail
+          if [ -n "${PROOF_RUN}" ]; then
+            run_id="${PROOF_RUN}"
+            head="$(gh run view "${run_id}" --json headSha,status,conclusion \
+              --jq '.headSha + " " + .status + " " + (.conclusion // "")')"
+            case "${head}" in
+              "${GITHUB_SHA} completed success") ;;
+              *) echo "run ${run_id} is not a completed success for ${GITHUB_SHA}: ${head}" >&2; exit 1 ;;
+            esac
+          else
+            run_id="$(gh run list --workflow nightly.yml --commit "${GITHUB_SHA}" \
+              --status success --limit 1 --json databaseId --jq '.[0].databaseId // ""')"
+            if [ -z "${run_id}" ]; then
+              echo "No successful nightly run proves ${GITHUB_SHA}." >&2
+              echo "Run nightly.yml for this commit, or pass its run id as proof_run." >&2
+              exit 1
+            fi
+          fi
+          echo "run_id=${run_id}" >> "${GITHUB_OUTPUT}"
+      - name: Download the gate proof
+        if: inputs.channel != 'slop'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p .dev/proof
+          gh run download "${{ steps.run.outputs.run_id }}" --name gate-proof --dir .dev/proof
+          test -f .dev/proof/gate-status.json
+      - name: Verify the proof names this commit
+        if: inputs.channel != 'slop'
+        run: |
+          set -euo pipefail
+          node --input-type=module -e '
+            import { readFileSync } from "node:fs";
+            import { gateProblems } from "./scripts/release.mjs";
+            const status = JSON.parse(readFileSync(".dev/proof/gate-status.json", "utf8"));
+            const problems = gateProblems(status, process.env.GITHUB_SHA);
+            if (problems.length > 0) {
+              console.error(problems.join("\n"));
+              process.exit(1);
+            }
+            if (status.e2e !== true) {
+              console.warn("the nightly proof ran no e2e suite; no pipeline row marks one today");
+            }
+            console.log(`gate proof: ${status.commit} fresh=${status.fresh} e2e=${status.e2e}`);
+          '
+
   review:
-    name: ocr-review-${{ inputs.channel }}
-    # Advisory evidence for the channel boundary: nightly -> preview asks "is it
-    # shaped right?" and preview -> stable asks "is it a release?". A person
-    # still decides; OCR supplies a high-effort review of the range since the
-    # channel's last tag. It runs before approval so the approver can read it.
-    #
-    # Keep this out of `publish`: that job holds the signing keys and the
-    # release upload. The boundary workflow has `contents: read` and the model
-    # secret only. Its `advisory` default keeps a DeepRelay outage from blocking
-    # a signed release.
-    #
-    # Nightly publishes through this workflow call; a non-publishing nightly
-    # calls the same workflow from nightly.yml.
-    if: inputs.publish
-    uses: ./.github/workflows/ocr-boundary.yml
-    with:
-      channel: ${{ inputs.channel }}
-      effort: high
-      budget: "5000000"
-      max_tokens: "200000"
-    secrets:
-      DEEPRELAY_API_KEY: ${{ secrets.DEEPRELAY_API_KEY }}
+    name: ocr-review
+    # Folded from the retired reusable boundary workflow. Advisory only, and off
+    # by default so the release budget is not spent on a model call unless the
+    # operator asks for the evidence.
+    if: inputs.review && inputs.channel != 'slop'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    continue-on-error: true
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+      - name: Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - name: Install OCR
+        run: npm install -g @alibaba-group/open-code-review@1.14.3
+      - name: Configure DeepRelay
+        id: configure
+        env:
+          DEEPRELAY_API_KEY: ${{ secrets.DEEPRELAY_API_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "${DEEPRELAY_API_KEY}" ]; then
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "::warning title=OCR skipped::DEEPRELAY_API_KEY is not set; no boundary review was produced."
+            exit 0
+          fi
+          ocr config set provider deeprelay
+          ocr config set custom_providers.deeprelay.url https://api.deeprelay.ai/v1
+          ocr config set custom_providers.deeprelay.protocol openai
+          ocr config set custom_providers.deeprelay.model deeprelay/deepseek-v4.1-flash
+          ocr config set custom_providers.deeprelay.api_key_cmd 'printf "%s" "$DEEPRELAY_API_KEY"'
+          ocr llm test
+          echo "configured=true" >> "$GITHUB_OUTPUT"
+      - name: Review the channel range
+        if: steps.configure.outputs.configured == 'true'
+        env:
+          DEEPRELAY_API_KEY: ${{ secrets.DEEPRELAY_API_KEY }}
+          CHANNEL: ${{ inputs.channel }}
+        run: |
+          set -euo pipefail
+          base="$(git tag --list "suite-${CHANNEL}-*" --sort=-v:refname | head -1 || true)"
+          if [ "${CHANNEL}" = "stable" ]; then
+            base="$(git tag --list 'suite-*' --sort=-v:refname \
+              | grep -vE -- '-(nightly|preview|slop)-' | head -1 || true)"
+          fi
+          if [ -z "${base}" ] || [ "$(git rev-parse "${base}^{commit}")" = "$(git rev-parse HEAD)" ]; then
+            echo "No range for ${CHANNEL}; skipping the advisory review." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          node scripts/review.mjs --from "${base}" --effort high --budget 5000000 \
+            --max-tokens 200000 --output .dev/ocr/review.json
+      - name: Upload the review evidence
+        if: always() && hashFiles('.dev/ocr/review.json') != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ocr-${{ inputs.channel }}-${{ github.run_id }}
+          path: .dev/ocr/review.json
+          retention-days: 30
 
   approval:
     name: approve-${{ inputs.channel }}
-    # A schedule cannot wait for a reviewer. `preview` and `stable` can, and do.
-    # Approval waits for the advisory review so the report is available first;
-    # the boundary workflow's `advisory` default keeps a provider failure from
-    # blocking it, and `!cancelled()` keeps a skipped review from stranding the
-    # job.
-    needs: review
-    # `!cancelled()` is load-bearing: `review` is skipped for a rehearsal
-    # (`publish: false`), and a skipped dependency would otherwise skip
-    # approval and strand the publish job. It is not `always()`: a cancelled run
-    # must not queue an approval deployment for an operator who already stopped.
-    if: (!cancelled()) && inputs.channel != 'nightly'
+    # A per-commit publication cannot wait for a reviewer, so nightly and slop
+    # skip this. Preview and stable cannot reach the keys without a person
+    # approving the deployment.
+    needs: [prove, review]
+    if: >-
+      !cancelled() &&
+      needs.prove.result == 'success' &&
+      (inputs.channel == 'preview' || inputs.channel == 'stable')
     runs-on: ubuntu-latest
     environment: approval
     steps:
       - name: Approved
         run: echo "The ${{ inputs.channel }} publication was approved."
 
-
-  # The Windows installer is the third shipped form. It is unsigned (no
-  # Authenticode certificate yet), so it runs in parallel with the approval and
-  # the Linux publish rather than inside the key-holding job. Everything it
-  # needs is public: the tree, pnpm and the Windows runner. The publish job
-  # downloads the exact bytes it attested and attaches them to the draft.
   windows:
     name: windows-installer-${{ inputs.channel }}
+    needs: [prove]
     runs-on: windows-latest
-    timeout-minutes: 45
+    timeout-minutes: 30
     permissions:
       contents: read
       id-token: write
       attestations: write
     env:
       CHANNEL: ${{ inputs.channel }}
+      REVISION: ${{ needs.prove.outputs.revision }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -186,14 +306,9 @@ jobs:
       - name: Build the shared libraries and Desk
         run: pnpm --filter @suite/desk build:all
       - name: Package the unsigned installer
-        run: node superapps/desk/scripts/package-windows.mjs --channel $env:CHANNEL --revision $($env:GITHUB_SHA.Substring(0,7))
-      # P5.1 proves the installer starts the app; this proves the catalogue and
-      # update decisions the installed app depends on.
+        run: node superapps/desk/scripts/package-windows.mjs --channel $env:CHANNEL --revision $env:REVISION
       - name: Pack catalogue and update-feed smoke
         run: node superapps/desk/scripts/windows-smoke.mjs
-      # P5.1: install the package silently, start the installed binary and prove
-      # it is still running after ten seconds. The artifact is the installer
-      # this job already built, not a second one.
       - name: Install and launch smoke
         id: installer
         shell: pwsh
@@ -218,12 +333,15 @@ jobs:
           "path=$($installer.FullName)" >> $env:GITHUB_OUTPUT
           "name=$($installer.Name)" >> $env:GITHUB_OUTPUT
       - name: SBOM
+        if: inputs.channel != 'slop'
         run: pnpm sbom --sbom-format spdx --out suite-desk-windows-x64.spdx.json
       - name: Attest provenance
+        if: inputs.channel != 'slop'
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: superapps/desk/release/*Setup*.exe
       - name: Attest the SBOM
+        if: inputs.channel != 'slop'
         uses: actions/attest-sbom@c604332985a26aa8cf1bdc465b92731239ec6b9e # v4.1.0
         with:
           sbom-path: suite-desk-windows-x64.spdx.json
@@ -241,87 +359,67 @@ jobs:
 
   publish:
     name: publish-${{ inputs.channel }}
-    needs: [approval, windows]
+    needs: [prove, approval, windows]
     # `!cancelled()`, not `always()`: this job holds the signing keys, so a
-    # cancelled run must not start it after the operator stopped. A nightly has
-    # no approval job, so the channel check is what admits it.
-    if: (!cancelled()) && needs.windows.result == 'success' && (inputs.channel == 'nightly' || needs.approval.result == 'success')
+    # cancelled run must not start it. There is no gate and no e2e step in this
+    # job; the SHA was proved before it started.
+    if: >-
+      !cancelled() &&
+      needs.prove.result == 'success' &&
+      needs.windows.result == 'success' &&
+      (inputs.channel == 'nightly' || inputs.channel == 'slop' ||
+       needs.approval.result == 'success')
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 30
     environment: release
-    # This one job holds the keys and the release upload, so the write scope
-    # covers the whole job. It exists for `gh release create`/`upload` and the tag
-    # creation; the repository default stays `contents: read`.
     permissions:
       contents: write
       id-token: write
       attestations: write
     env:
+      CHANNEL: ${{ inputs.channel }}
+      REVISION: ${{ needs.prove.outputs.revision }}
       SUITE_FLATPAK_REPO: ${{ github.workspace }}/.dev/flatpak-repo
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # `release-status.mjs` finds the commit that added a changelog section
-          # with `git log -S`; a depth-1 clone cannot answer that.
           fetch-depth: 0
-
       - name: pnpm
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           version: 12.17.0
-
       - name: Node
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
           cache: pnpm
-
-      - name: Download the Windows installer
-        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
-        with:
-          name: suite-desk-windows
-          path: .dev/release/windows
-
       - name: Java
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: 21
-
       - name: Install
         run: pnpm install --frozen-lockfile
-
-      # The generated tables are the human mirror of this release. Check them
-      # before the draft so a stale README or RELEASES.md page stops the run
-      # before a tag or an asset is written.
+      - name: Download the Windows installer
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: suite-desk-windows
+          path: .dev/release/windows
       - name: Check the generated release tables
+        if: inputs.channel != 'slop'
         run: node scripts/release-status.mjs --check-readme
-
       - name: Stage the stable Windows alias
         if: inputs.publish && inputs.channel == 'stable'
         run: |
           set -euo pipefail
           windows="$(find .dev/release/windows -name '*Setup*.exe' -print -quit)"
           test -n "${windows}"
-          # The alias is a copy, not a second build: the stable table links
-          # releases/latest/download/Suite-Desk-Setup.exe, and these are the
-          # same bytes the manifest and attestation already name. Its checksum
-          # names the alias too, so the download and the check line agree.
           cp "$windows" .dev/release/Suite-Desk-Setup.exe
           cmp "$windows" .dev/release/Suite-Desk-Setup.exe
           sha="$(awk '{print $1}' "${windows}.sha256")"
           test -n "${sha}"
-          printf '%s  %s\n' "$sha" "Suite-Desk-Setup.exe" > .dev/release/Suite-Desk-Setup.exe.sha256
-
-      - name: Playwright chromium
-        # The UI row runs the story suite in a real browser, and this job has no
-        # cached browser from `ci.yml`. Install it before the gate so a scheduled
-        # release does not fail on a missing executable.
-        run: pnpm --filter @suite/ui exec playwright install --with-deps chromium
-
-      # The claims are public and short-lived; printing them turns an opaque
-      # AssumeRoleWithWebIdentity refusal into the exact sub and aud AWS saw.
+          printf '%s  %s\n' "${sha}" "Suite-Desk-Setup.exe" > .dev/release/Suite-Desk-Setup.exe.sha256
       - name: OIDC claims
         run: |
           set -euo pipefail
@@ -335,7 +433,6 @@ jobs:
               if (claims[key] !== undefined) console.log(`${key}: ${claims[key]}`);
             }
           ' "${token}"
-
       - name: Check the S3 publishing configuration
         if: inputs.publish
         env:
@@ -353,9 +450,6 @@ jobs:
             printf '  - %s\n' "${missing[@]}"
             exit 1
           fi
-
-      # Also on a rehearsal: assuming the role proves the trust policy without
-      # publishing anything.
       - name: AWS credentials (OIDC)
         if: vars.AWS_RELEASE_ROLE_ARN != ''
         uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
@@ -363,27 +457,21 @@ jobs:
           role-to-assume: ${{ vars.AWS_RELEASE_ROLE_ARN }}
           role-session-name: suite-release-${{ inputs.channel }}
           aws-region: ${{ vars.AWS_RELEASE_REGION || 'us-east-1' }}
-
-      - name: Gate tooling
+      - name: Flatpak tooling
         run: sudo apt-get update && sudo apt-get install -y xvfb dbus flatpak flatpak-builder ostree
-
       - name: Flatpak runtimes
         run: |
           flatpak remote-add --user --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
-          flatpak install --user -y --noninteractive --no-static-deltas flathub \
-            org.freedesktop.Platform//25.08 \
-            org.freedesktop.Sdk//25.08 \
-            org.electronjs.Electron2.BaseApp//25.08
-
-      # C1.3: the release runs the same command a person runs. `--fresh` proves
-      # the commit in a clean export and writes .dev/gate-status.json; the
-      # publishing scripts refuse without it.
-      - name: Fresh gate with e2e
-        run: node scripts/gate.mjs --fresh
-
-      # The release APK cannot be built or verified without the keystore, so the
-      # import runs for a rehearsal too. It fails early and loudly when the
-      # environment has no secrets.
+          for attempt in 1 2 3; do
+            if flatpak install --user -y --noninteractive --no-static-deltas flathub \
+              org.freedesktop.Platform//25.08 \
+              org.freedesktop.Sdk//25.08 \
+              org.electronjs.Electron2.BaseApp//25.08; then
+              exit 0
+            fi
+            sleep $((attempt * 15))
+          done
+          exit 1
       - name: Import the store and Android keys
         env:
           SUITE_STORE_KEY: ${{ secrets.SUITE_STORE_KEY }}
@@ -408,8 +496,6 @@ jobs:
           printf '%s\n' "${SUITE_STORE_KEY}" | gpg --batch --import
           gpg --batch --list-keys "${SUITE_STORE_KEY_ID}" >/dev/null
 
-          # The publish scripts sign with --batch. Prove the imported key can
-          # sign unattended before an hour of gate and build work happens.
           printf 'suite release\n' | \
             gpg --batch --yes --local-user "${SUITE_STORE_KEY_ID}" --armor --detach-sign >/dev/null
 
@@ -418,29 +504,19 @@ jobs:
           printf '%s' "${SUITE_GO_KEYSTORE_B64}" | base64 -d > "${keys}/suite-go-release.jks"
           chmod 600 "${keys}/suite-go-release.jks"
 
-          # GNUPGHOME and the keystore path are not secrets; the passwords are
-          # supplied only to the steps that need them.
           {
             echo "GNUPGHOME=${gnupg}"
             echo "SUITE_GO_KEYSTORE=${keys}/suite-go-release.jks"
           } >> "${GITHUB_ENV}"
-
-      - name: Build the Desk Flatpak (${{ inputs.channel }})
+      - name: Build the Desk Flatpak
         env:
-          CHANNEL: ${{ inputs.channel }}
           SUITE_STORE_KEY_ID: ${{ secrets.SUITE_STORE_KEY_ID }}
         run: |
           set -euo pipefail
           args=(--app desk)
           if [ "${CHANNEL}" != "stable" ]; then args+=(--channel "${CHANNEL}"); fi
           node scripts/flatpak.mjs "${args[@]}" --no-install
-
-      # The OSTree commit is the artifact the channel serves; the summary is
-      # metadata that is re-signed at publication. Record the commit and bundle
-      # it, so the attestation names bytes a verifier can check.
       - name: Record and bundle the Flatpak commit
-        env:
-          CHANNEL: ${{ inputs.channel }}
         run: |
           set -euo pipefail
           mkdir -p .dev/release
@@ -451,7 +527,6 @@ jobs:
             ref="run.suite.${CHANNEL}.desk"
             branch="${CHANNEL}"
           fi
-          # Flatpak refs live at app/<id>/<arch>/<branch>, not at refs/heads/<id>.
           arch="$(flatpak --default-arch)"
           commit="$(ostree --repo="${SUITE_FLATPAK_REPO}" \
             rev-parse "app/${ref}/${arch}/${branch}")"
@@ -459,44 +534,34 @@ jobs:
           cat ".dev/release/suite-desk-${CHANNEL}.commit"
           flatpak build-bundle "${SUITE_FLATPAK_REPO}" \
             ".dev/release/suite-desk-${CHANNEL}.flatpak" "${ref}" "${branch}"
-
-      - name: Build the Suite Go release APK (${{ inputs.channel }})
+      - name: Build the Suite Go release APK
         id: apk
         env:
-          CHANNEL: ${{ inputs.channel }}
-          # The versionCode preflight reads the newest published manifest with
-          # `gh` and fails closed without a token.
           GH_TOKEN: ${{ github.token }}
           SUITE_GO_KEYSTORE_PASSWORD: ${{ secrets.SUITE_GO_KEYSTORE_PASSWORD }}
           SUITE_GO_KEY_ALIAS: ${{ secrets.SUITE_GO_KEY_ALIAS }}
           SUITE_GO_KEY_PASSWORD: ${{ secrets.SUITE_GO_KEY_PASSWORD }}
         run: |
           set -euo pipefail
-          node scripts/android-release.mjs --channel "${CHANNEL}"
-
-          # The stable channel also writes the `suite-go.apk` alias; attest and
-          # upload the versioned file, not a second name for the same bytes.
+          args=(--channel "${CHANNEL}")
+          if [ "${CHANNEL}" = "slop" ]; then args+=(--revision "${REVISION}"); fi
+          node scripts/android-release.mjs "${args[@]}"
           apk="$(find superapps/go/.dev/release -maxdepth 1 -name 'suite-go-*.apk' ! -name 'suite-go.apk' -print -quit)"
           if [ -z "${apk}" ]; then
             echo "the APK build named no versioned suite-go-*.apk" >&2
             exit 1
           fi
           echo "path=${apk}" >> "${GITHUB_OUTPUT}"
-
       - name: Generate the SPDX SBOM
+        if: inputs.channel != 'slop'
         run: |
           set -euo pipefail
           mkdir -p .dev/release
           pnpm sbom --sbom-format spdx --out .dev/release/suite-apps.spdx.json
           test -s .dev/release/suite-apps.spdx.json
-
-      # D2.1: one manifest per publication, naming the commit, the lockfile and
-      # the artifact digests. It is attached to the draft before publication, so
-      # it becomes immutable with the release.
       - name: Write the release manifest
-        if: inputs.publish
+        if: inputs.publish && inputs.channel != 'slop'
         env:
-          CHANNEL: ${{ inputs.channel }}
           APK: ${{ steps.apk.outputs.path }}
           SUITE_STORE_KEY_ID: ${{ secrets.SUITE_STORE_KEY_ID }}
         run: |
@@ -526,18 +591,8 @@ jobs:
             --apk-id "${apk_id}" \
             --windows "${windows}" \
             --out .dev/release/release-manifest.json
-
-      # A pack is a release artifact only when a --build line below names one.
-      # All four packs are built by the same scripts their app gates use, into
-      # the directory the index reads, so an entry names the bytes this run
-      # built. Each build also writes its card sidecar beside the archive, and
-      # `release-index.mjs` publishes both or neither. A build that fails stops
-      # the job here, before anything is signed or uploaded; a run with no
-      # --build prints the skip sentence instead. The index reads only
-      # .dev/release/packs, so the sample packs under superapps/desk/packs stay
-      # fixtures and are never staged for publication.
       - name: Build the catalogue index
-        if: inputs.publish
+        if: inputs.publish && inputs.channel != 'slop'
         env:
           SUITE_INDEX_KEY: ${{ secrets.SUITE_INDEX_KEY }}
           SUITE_INDEX_KEY_FINGERPRINT: ${{ secrets.SUITE_INDEX_KEY_FINGERPRINT }}
@@ -553,59 +608,46 @@ jobs:
             --build "pnpm planner:pack --out .dev/release/packs/planner-${planner_version}.suitepack" \
             --build "pnpm canvas:pack --out .dev/release/packs/canvas-${canvas_version}.suitepack" \
             --build "pnpm help:pack --out .dev/release/packs/help-${help_version}.suitepack"
-
-      # Evidence before publication (D4.1 step 3, D5.4). A rehearsal changes
-      # nothing outside the runner, so it stops before these.
       - name: Attest the Flatpak provenance
-        if: inputs.publish
+        if: inputs.publish && inputs.channel != 'slop'
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: .dev/release/suite-desk-${{ inputs.channel }}.flatpak
-
       - name: Attest the APK provenance
-        if: inputs.publish
+        if: inputs.publish && inputs.channel != 'slop'
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: ${{ steps.apk.outputs.path }}
-
       - name: Attest the Flatpak SBOM
-        if: inputs.publish
+        if: inputs.publish && inputs.channel != 'slop'
         uses: actions/attest-sbom@c604332985a26aa8cf1bdc465b92731239ec6b9e # v4.1.0
         with:
           subject-path: .dev/release/suite-desk-${{ inputs.channel }}.flatpak
           sbom-path: .dev/release/suite-apps.spdx.json
-
       - name: Attest the APK SBOM
-        if: inputs.publish
+        if: inputs.publish && inputs.channel != 'slop'
         uses: actions/attest-sbom@c604332985a26aa8cf1bdc465b92731239ec6b9e # v4.1.0
         with:
           subject-path: ${{ steps.apk.outputs.path }}
           sbom-path: .dev/release/suite-apps.spdx.json
-
       - name: Attest the release manifest
-        if: inputs.publish
+        if: inputs.publish && inputs.channel != 'slop'
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: .dev/release/release-manifest.json
-
-      # Draft first: an immutable release cannot take an asset after it is
-      # published, so the APK and the body must be final while it is a draft.
       - name: Create or update the draft releases
         if: inputs.publish
         env:
           GH_TOKEN: ${{ github.token }}
-          CHANNEL: ${{ inputs.channel }}
-        run: node scripts/release-status.mjs --draft --channel "${CHANNEL}"
-
-      # The manifest (D2.1), the SBOM (D10 item 5) and the catalogue report are
-      # assets of the draft, so they become immutable with the release. The
-      # report is what a clean-checkout `--body` rerender reads; a release with
-      # no pack wrote none, so its absence is normal.
+        run: |
+          set -euo pipefail
+          args=(--draft --channel "${CHANNEL}")
+          if [ "${CHANNEL}" = "slop" ]; then args+=(--revision "${REVISION}"); fi
+          node scripts/release-status.mjs "${args[@]}"
       - name: Attach the manifest, SBOM and catalogue report to the draft
-        if: inputs.publish
+        if: inputs.publish && inputs.channel != 'slop'
         env:
           GH_TOKEN: ${{ github.token }}
-          CHANNEL: ${{ inputs.channel }}
         run: |
           set -euo pipefail
           tag="$(node --input-type=module \
@@ -616,25 +658,24 @@ jobs:
           if [ -f .dev/release/index-release.json ]; then
             gh release upload "${tag}" .dev/release/index-release.json --clobber
           fi
-
-      # The installer is built and attested by the windows job; this attaches
-      # the same bytes, never a second build.
       - name: Attach the Windows installer to the draft
         if: inputs.publish
         env:
           GH_TOKEN: ${{ github.token }}
-          CHANNEL: ${{ inputs.channel }}
         run: |
           set -euo pipefail
-          tag="$(node --input-type=module \
-            -e "import('./scripts/release-status.mjs').then((m) => console.log(m.currentAggregateTag({ channel: process.env.CHANNEL })))")"
+          tag="$(node --input-type=module -e "
+            import('./scripts/release-status.mjs').then((m) => console.log(
+              m.currentAggregateTag({
+                channel: process.env.CHANNEL,
+                revision: process.env.REVISION,
+              }),
+            ));
+          ")"
           test -n "${tag}"
           windows="$(find .dev/release/windows -name '*Setup*.exe' -print -quit)"
           test -n "${windows}"
           test -f "${windows}.sha256"
-          # Stable also carries the same bytes under the version-free alias the
-          # release table links through releases/latest. The versioned file and
-          # its checksum stay the published names.
           if [ "${CHANNEL}" = "stable" ]; then
             test -f .dev/release/Suite-Desk-Setup.exe
             test -f .dev/release/Suite-Desk-Setup.exe.sha256
@@ -642,24 +683,22 @@ jobs:
           else
             gh release upload "${tag}" "${windows}" "${windows}.sha256" --clobber
           fi
-
       - name: Upload the exact APK into the draft
         if: inputs.publish
         env:
           GH_TOKEN: ${{ github.token }}
-          CHANNEL: ${{ inputs.channel }}
           APK: ${{ steps.apk.outputs.path }}
           SUITE_GO_KEYSTORE_PASSWORD: ${{ secrets.SUITE_GO_KEYSTORE_PASSWORD }}
           SUITE_GO_KEY_ALIAS: ${{ secrets.SUITE_GO_KEY_ALIAS }}
           SUITE_GO_KEY_PASSWORD: ${{ secrets.SUITE_GO_KEY_PASSWORD }}
-        run: >-
-          node scripts/android-release.mjs --upload "${APK}" --channel "${CHANNEL}"
-          --publish
-
+        run: |
+          set -euo pipefail
+          args=(--upload "${APK}" --channel "${CHANNEL}" --publish)
+          if [ "${CHANNEL}" = "slop" ]; then args+=(--revision "${REVISION}"); fi
+          node scripts/android-release.mjs "${args[@]}"
       - name: Publish the signed Flatpak remote
         if: inputs.publish
         env:
-          CHANNEL: ${{ inputs.channel }}
           SUITE_STORE_KEY_ID: ${{ secrets.SUITE_STORE_KEY_ID }}
           SUITE_FLATPAK_S3_BUCKET: ${{ vars.SUITE_FLATPAK_S3_BUCKET }}
           SUITE_FLATPAK_CLOUDFRONT_DISTRIBUTION: ${{ vars.SUITE_FLATPAK_CLOUDFRONT_DISTRIBUTION }}
@@ -667,38 +706,28 @@ jobs:
           set -euo pipefail
           args=(--target s3 --from-repo "${SUITE_FLATPAK_REPO}")
           if [ "${CHANNEL}" != "stable" ]; then args+=(--channel "${CHANNEL}"); fi
+          if [ "${CHANNEL}" = "slop" ]; then args+=(--merge-queue-proven); fi
           node scripts/flatpak-remote.mjs "${args[@]}" --publish
-
       - name: Publish the catalogue index
-        if: inputs.publish
+        if: inputs.publish && inputs.channel != 'slop'
         env:
           SUITE_FLATPAK_S3_BUCKET: ${{ vars.SUITE_FLATPAK_S3_BUCKET }}
           SUITE_FLATPAK_CLOUDFRONT_DISTRIBUTION: ${{ vars.SUITE_FLATPAK_CLOUDFRONT_DISTRIBUTION }}
         run: node scripts/release-index.mjs --publish
-
-      # D4.1 step 5, D10 item 7, P5.1: install the ref a client would get, from
-      # the public URL, in an installation that has never seen this runner's
-      # repository. A failure stops here, so the drafts stay unpublished and
-      # nobody is told the build exists; the Flatpak branch can be repointed by
-      # the next publication (D1.5).
       - name: Verify the published Flatpak from a clean install
+        if: inputs.channel != 'slop'
         env:
-          CHANNEL: ${{ inputs.channel }}
           PUBLISH: ${{ inputs.publish }}
         run: |
           set -euo pipefail
 
           work="$(mktemp -d)"
-          # A throwaway user installation. The gate's remotes, the repository
-          # this job built and the S3 copy are all invisible from here.
           export FLATPAK_USER_DIR="${work}/user"
           export XDG_DATA_HOME="${work}/data"
           export FLATPAK_CONFIG_DIR="${work}/config"
           mkdir -p "${FLATPAK_USER_DIR}" "${XDG_DATA_HOME}" "${FLATPAK_CONFIG_DIR}"
           trap 'rm -rf "${work}"' EXIT
 
-          # The Suite remote carries apps, not their runtime; a clean host adds
-          # Flathub for that, exactly as the install instructions tell a person.
           flatpak remote-add --user --if-not-exists flathub \
             https://flathub.org/repo/flathub.flatpakrepo
           flatpak remote-add --user --if-not-exists --from suite \
@@ -717,9 +746,6 @@ jobs:
             test -s "${commit_file}"
             expected="$(cat "${commit_file}")"
           else
-            # A rehearsal published nothing, so the only ref it can prove is
-            # what the public remote serves on the stable branch today. No
-            # build published means nothing to install, and that is a skip.
             app=run.suite.desk
             branch=master
             if ! flatpak remote-ls --user suite --app \
@@ -747,13 +773,6 @@ jobs:
             exit 1
           fi
 
-          # The commit has to run, not just exist. A window that is still up
-          # after 25s is a pass: `timeout` kills it and exits 124.
-          #
-          # A hosted runner has no session bus, and zypak aborts Electron
-          # without one ("Failed to connect to session bus", exit 134), so the
-          # launch would fail on the environment rather than on the build.
-          # `platforms.yml` wraps its smoke test the same way.
           log="${work}/launch.log"
           status=0
           xvfb-run -a dbus-run-session -- timeout 25 flatpak run --branch="${branch}" "${app}" \
@@ -764,22 +783,25 @@ jobs:
             exit 1
           fi
           echo "clean install verified: ${installed_ref} at ${installed_commit} launched (exit ${status})"
-
       - name: Publish the drafts and write RELEASES.md
         if: inputs.publish
         env:
           GH_TOKEN: ${{ github.token }}
-          CHANNEL: ${{ inputs.channel }}
-        run: node scripts/release-status.mjs --publish --channel "${CHANNEL}"
-
-      # Nightly is frequent; keep the Releases page readable. Stable and preview
-      # are never pruned.
-      - name: Prune old nightly releases
-        if: inputs.publish && inputs.channel == 'nightly'
+        run: |
+          set -euo pipefail
+          args=(--publish --channel "${CHANNEL}")
+          if [ "${CHANNEL}" = "slop" ]; then args+=(--revision "${REVISION}"); fi
+          node scripts/release-status.mjs "${args[@]}"
+      - name: Prune old releases
+        if: inputs.publish && (inputs.channel == 'nightly' || inputs.channel == 'slop')
         env:
           GH_TOKEN: ${{ github.token }}
-        run: node scripts/release-status.mjs --prune --channel nightly --keep 14
-
+        run: |
+          if [ "${CHANNEL}" = "slop" ]; then
+            node scripts/release-status.mjs --prune --channel slop --keep 7
+          else
+            node scripts/release-status.mjs --prune --channel nightly --keep 14
+          fi
       - name: Upload the artifacts
         if: inputs.publish
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -791,24 +813,6 @@ jobs:
             .dev/release/suite-desk-${{ inputs.channel }}.commit
             .dev/release/suite-desk-${{ inputs.channel }}.flatpak
             ${{ steps.apk.outputs.path }}
-          include-hidden-files: true
-          retention-days: 90
-          if-no-files-found: error
-
-      # A release with no pack stages no index and prints the skip sentence
-      # above. Skip this artifact rather than fail a publication on files that
-      # correctly do not exist; a run that staged an index still demands them.
-      - name: Upload the catalogue index artifacts
-        if: inputs.publish && hashFiles('.dev/release/index.json') != ''
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: suite-${{ inputs.channel }}-catalogue-index
-          path: |
-            .dev/release/index.json
-            .dev/release/index.json.sig
-            .dev/release/index-release.json
-            .dev/release/packs/*.suitepack
-            .dev/release/packs/*.card.json
           include-hidden-files: true
           retention-days: 90
           if-no-files-found: error

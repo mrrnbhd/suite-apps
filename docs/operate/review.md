@@ -93,11 +93,9 @@ outside Orca's encrypted store.
 
 OCR runs at the three channel boundaries, **not on pull requests**. The review-only agent and the
 gate own PR review. Fewer runs are what make a high-effort review affordable: frequency is the main
-cost control, not the token cap. The shared workflow is `.github/workflows/ocr-boundary.yml`.
-
-- `nightly.yml` calls it after a green gate when `NIGHTLY_PUBLISH` is not `true`.
-- `release.yml` calls it before `approval` when `publish` is true, for `preview`, `stable`, and a
-  publishing `nightly`.
+cost control, not the token cap. The advisory review is a job in `.github/workflows/release.yml`,
+enabled with the `review` dispatch input before a build; the nightly no longer publishes, so it
+produces no boundary report.
 - The boundary workflow is advisory by default (`advisory: true` for callers): a DeepRelay outage
   never blocks a release. A manual dispatch sets `advisory: false` so a test fails visibly. The gate,
   approval and merge queue remain the decisions.
@@ -109,6 +107,6 @@ cost control, not the token cap. The shared workflow is `.github/workflows/ocr-b
 - Secret: `DEEPRELAY_API_KEY` (repository secret). No PR-triggered workflow uses it, so the secret is
   never exposed to a head-branch workflow.
 - Output: `review.json` as the `ocr-<channel>-<run_id>` workflow artifact.
-- Manual test or spot check: dispatch `ocr-boundary.yml` with `channel`, `effort`, `budget`, and an
-  optional `from` ref.
+- Manual test or spot check: dispatch `release.yml` with `review: true` and the `channel`; the review
+  job runs before the build and uploads the same `review.json` artifact.
 - Local pre-PR review stays available: `node scripts/review.mjs --from main`.

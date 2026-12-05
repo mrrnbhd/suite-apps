@@ -106,11 +106,10 @@ node scripts/flatpak-remote.mjs --target s3 --channel nightly --publish
 A pre-release build is only for the host now. Canvas, Planner, Budget and Help have no pre-release
 build at all: their Flatpak builds are retired and their signed packs carry the versions instead.
 
-Slop is the exception that does not wait for a person: every code push to `main` that changes a host
-publishes it. The `slop` workflow reads the push diff and builds only the host whose sources changed —
-the Desk host on `--channel slop` (`run.suite.slop.desk//slop`), the Suite Go slop APK, and the slop
-Windows installer — then writes the page. A docs or workflow-only push publishes nothing, and a
-shared-package or packaging change rebuilds both hosts.
+Slop is the exception that does not wait for a person: an operator dispatches `release.yml` with
+`channel: slop` after a host change lands on `main`, and that publishes the tip with the merge queue
+as its proof. The workflow builds the Desk host on `--channel slop` (`run.suite.slop.desk//slop`),
+the Suite Go slop APK, and the slop Windows installer, then writes the page.
 It runs no fresh gate, e2e, clean install, SBOM,
 attestation or pack index; the page says **merge-queue-proven, not full-gate-proven**. Its tag is
 `suite-slop-<YYYY.MM.DD>-<sha7>`, the APK is `suite-go-slop-<version>-<sha7>.apk` and the Windows
@@ -353,8 +352,8 @@ the bytes and uploads them for the publish job.
 The publish job adds the digest to `release-manifest.json` with `--windows`, attaches the installer
 and the checksum to the draft before publication, and the notes name the file.
 
-Slop has its own `windows` job in `.github/workflows/slop.yml`, gated on the Desk target and on the
-slop publish/rehearsal rule. It runs the same `package-windows.mjs --channel slop` and the same
+Slop uses the same `windows` job in `.github/workflows/release.yml`, dispatched with `channel: slop`.
+It runs the same `package-windows.mjs --channel slop` and the same
 silent install and ten-second launch smoke, then the pack-catalogue and update-feed smoke, writes the
 checksum and uploads the artifact; the slop
 publish job attaches `Suite-Desk-Slop-Setup-<version>-slop.exe` and its `.sha256` to the slop draft.

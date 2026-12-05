@@ -13,15 +13,16 @@ Status: draft 0.1. Target for packaging, channels and release. Today's state is 
 [superapp.md](superapp.md); the pipeline is [ci.md](ci.md); the platform matrix is [platforms.md](platforms.md).
 
 The publication workflow is `.github/workflows/release.yml`: a manual
-`workflow_dispatch` for the `preview` or `stable` channel, with no pull-request or tag trigger.
-`publish` is off by default, so a dispatch rehearses the same gate, build and bundle without touching
-a channel; it still needs the environment secrets, because the Android release APK cannot be built or
-verified without the release key. Turning it on runs in two environments: `approval` (required
-reviewers, restricted to `main` and release tags) gates `preview` and `stable`, and `release` (also
-restricted to `main` and release tags, no reviewers) holds the keys and publishes. The nightly skips
-`approval` and runs the same workflow for the nightly channel once the `NIGHTLY_PUBLISH` variable is
-set. Slop is separate: `.github/workflows/slop.yml` publishes on every code push to `main`, uses the
-`release` environment directly with no approval job, and runs no gate, e2e, clean install, SBOM,
+`workflow_dispatch` for the `preview`, `stable`, `nightly` or `slop` channel, with no pull-request or
+tag trigger. It is publication only: it downloads the `gate-proof` artifact a nightly run produced
+for the exact SHA and refuses to build when that proof is missing or names another commit. It runs
+no gate or e2e suite. `publish` is off by default, so a dispatch rehearses the build, signature and
+bundle without touching a channel; it still needs the environment secrets, because the Android
+release APK cannot be built or verified without the release key. Turning it on runs in two
+environments: `approval` (required reviewers, restricted to `main` and release tags) gates `preview`
+and `stable`, and `release` (also restricted to `main` and release tags, no reviewers) holds the
+keys and publishes. A `nightly` or `slop` dispatch skips `approval`: the nightly is proved by the
+nightly gate artifact, and slop is merge-queue-proven and runs no gate, e2e, clean install, SBOM,
 attestation or index (D3.1). Only the S3 target is wired; the `lan` target stays a workstation
 operation. An owner configures that environment with the secrets `SUITE_STORE_KEY`,
 `SUITE_STORE_KEY_ID`, `SUITE_GO_KEYSTORE`, `SUITE_GO_KEYSTORE_PASSWORD`, `SUITE_GO_KEY_ALIAS` and

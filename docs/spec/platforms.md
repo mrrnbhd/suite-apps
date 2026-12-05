@@ -6,9 +6,9 @@ audience: developer
 
 Status: draft 0.2. Target matrix. Today Linux Flatpak, Android APK and an unsigned Windows x64
 installer are the public forms; macOS remains a build/test target until signing exists.
-`.github/workflows/platforms.yml` builds the Windows installer and zip, and unsigned macOS arm64
-zips of Suite Desk at 03:30 UTC and on dispatch, attests an SBOM and provenance for each, and keeps
-the macOS artifact as a 14-day test artifact. The Windows installer is the same file the rolling
+`.github/workflows/nightly.yml` builds the Windows installer and zip, and unsigned macOS arm64
+zips of Suite Desk at 02:00 UTC and on dispatch, attests an SBOM and provenance for each, and keeps
+the macOS artifact as a 14-day test artifact. It publishes nothing. The Windows installer is the same file the rolling
 release attaches; it is unsigned, so SmartScreen warns, and stable, nightly and preview have no
 auto-update. A packaged slop build checks its own `suite-slop-*` release page and installs a newer
 unsigned installer after a checksum check and a confirmation. The same run builds the iOS simulator app from the
@@ -84,7 +84,7 @@ Revyl runs the emulator smoke.
 **Windows.** `windows-latest` runs the Electron build unsigned. The release artifact is a per-user
 NSIS installer with its own channel identity (`run.suite.desk`, or `run.suite.<channel>.desk` on a
 pre-release), a Start-menu entry and a checksum beside it. Every channel ships one: `release.yml`
-builds stable, nightly and preview, and `slop.yml` builds the slop installer. There is no Authenticode
+builds stable, nightly, preview and slop. There is no Authenticode
 signing and no Authenticode, so SmartScreen warns on first run and the release notes say so. Stable,
 nightly and preview have no app auto-update. A packaged slop build checks its own release page for a
 newer `Suite-Desk-Slop-Setup-*.exe`, verifies the `.sha256` beside it, and installs it after a
