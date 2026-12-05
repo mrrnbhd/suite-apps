@@ -159,9 +159,9 @@ export function decodeRecords(raw: string): Result.Result<BudgetSnapshot, Record
   return Result.succeed(snapshot);
 }
 
-/** A parsed JSON object, without narrowing the caller's `unknown` twice. */
+/** A parsed JSON object. `Object.prototype.toString` avoids the `typeof null` trap. */
 function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null;
+  return Object.prototype.toString.call(value) === "[object Object]";
 }
 
 /** The highest schema version the envelope or its meta claims, before decoding can drop fields. */
