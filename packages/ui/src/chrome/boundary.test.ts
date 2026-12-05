@@ -1,14 +1,14 @@
-import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 /**
- * Host chrome stays out of a pack.
+ * Superapp chrome stays out of a miniapp.
  *
- * `HostTabBar` and `NewTabPicker` draw the window a host owns. A pack that imported them could
- * draw a second bar, or depend on a surface its host does not offer. The root `@suite/ui` entry
- * no longer exports them at all — the subpath is the only door — and this guard makes sure a pack
+ * `SuperappTabBar` and `NewTabPicker` draw the window a superapp owns. A miniapp that imported them could
+ * draw a second bar, or depend on a surface its superapp does not offer. The root `@suite/ui` entry
+ * no longer exports them at all — the subpath is the only door — and this guard makes sure a miniapp
  * never walks through it, in any import form.
  */
 const SKIP = new Set(["node_modules", ".dev", "dist", "storybook-static", ".git"]);
@@ -24,7 +24,7 @@ function sourceFiles(directory: string): string[] {
 }
 
 /** Find `miniapps/` by walking up, so the guard does not depend on the caller's cwd. */
-function packsDirectory(): string {
+function miniappsDirectory(): string {
   let directory = dirname(fileURLToPath(import.meta.url));
   for (let step = 0; step < 8; step += 1) {
     const candidate = join(directory, "miniapps");
@@ -35,25 +35,25 @@ function packsDirectory(): string {
 }
 
 const CHROME_SUBPATH = /["']@suite\/ui\/chrome["']/u;
-const HOST_NAME =
-  /\b(?:HostTabBar|HostTab|HostTabKind|HostTabBarProps|NewTabPicker|NewTabPickerProps|NewTabPack|NewTabScreen|OpenDocumentRef)\b/u;
+const SUPERAPP_NAME =
+  /\b(?:SuperappTabBar|SuperappTab|SuperappTabKind|SuperappTabBarProps|NewTabPicker|NewTabPickerProps|NewTabMiniapp|NewTabScreen|OpenDocumentRef)\b/u;
 const ROOT_IMPORT = /(?:import|export)\s+(?:type\s+)?\{([^}]*)\}\s+from\s+["']@suite\/ui["']/gu;
 
-/** Every way a pack source file could reach host chrome. */
+/** Every way a miniapp source file could reach superapp chrome. */
 export function violationsIn(source: string): string[] {
   const found: string[] = [];
   if (CHROME_SUBPATH.test(source)) found.push("references @suite/ui/chrome");
   for (const match of source.matchAll(ROOT_IMPORT)) {
-    if (HOST_NAME.test(match[1] ?? "")) {
-      found.push(`imports host chrome from @suite/ui: ${match[0].trim()}`);
+    if (SUPERAPP_NAME.test(match[1] ?? "")) {
+      found.push(`imports superapp chrome from @suite/ui: ${match[0].trim()}`);
     }
   }
   return found;
 }
 
-describe("the pack surface", () => {
-  it("never reaches host chrome", () => {
-    const root = packsDirectory();
+describe("the miniapp surface", () => {
+  it("never reaches superapp chrome", () => {
+    const root = miniappsDirectory();
     const violations: string[] = [];
 
     for (const file of sourceFiles(root)) {
@@ -68,8 +68,8 @@ describe("the pack surface", () => {
 
 describe("the boundary guard", () => {
   it("sees every import form, not just a named import", () => {
-    expect(violationsIn('import { HostTabBar } from "@suite/ui";')).toHaveLength(1);
-    expect(violationsIn('import type { HostTab } from "@suite/ui";')).toHaveLength(1);
+    expect(violationsIn('import { SuperappTabBar } from "@suite/ui";')).toHaveLength(1);
+    expect(violationsIn('import type { SuperappTab } from "@suite/ui";')).toHaveLength(1);
     expect(violationsIn('export { NewTabPicker } from "@suite/ui";')).toHaveLength(1);
     expect(violationsIn('import * as chrome from "@suite/ui/chrome";')).toHaveLength(1);
     expect(violationsIn('const chrome = await import("@suite/ui/chrome");')).toHaveLength(1);

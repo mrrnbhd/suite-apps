@@ -199,7 +199,7 @@ describe("prepareSlopUpdate", () => {
     if (!prepared.ok) expect(prepared.message).toMatch(/does not match/u);
   });
 
-  it("refuses an installer over the host cap", async () => {
+  it("refuses an installer over the superapp cap", async () => {
     const root = await dataRoot();
     const prepared = await prepareSlopUpdate({
       candidate: candidate(),

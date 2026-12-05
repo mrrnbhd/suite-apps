@@ -2,20 +2,20 @@ import { z } from "zod";
 import { type ContractIssue, type ContractParse, parseWith } from "./parse.js";
 
 /**
- * Widgets — a host surface that shows one thing an app declares.
+ * Widgets — a superapp surface that shows one thing an app declares.
  *
  * The decision is [Widgets and the dashboard](../../../docs/reference/decisions.md#widgets-and-the-dashboard).
  * Two halves live here and nowhere else:
  *
  * 1. **The descriptor.** An app says what a widget is called, how big it may be and which
- *    fields it takes. It carries no code, no page and no document: the host renders the
- *    fields itself, which is what lets a host that never reads a document show a widget.
- * 2. **The capture.** The host hands over one record of strings; the app validates it
+ *    fields it takes. It carries no code, no page and no document: the superapp renders the
+ *    fields itself, which is what lets a superapp that never reads a document show a widget.
+ * 2. **The capture.** The superapp hands over one record of strings; the app validates it
  *    against its own schema, writes through its own document layer and answers with a
  *    sentence. Nothing in the shape names a file, a path or a document.
  *
- * A widget id is app-local — `quick-task` — and the host registers it as
- * `<app id>.<widget id>` so two apps cannot collide and a host widget such as `desk.apps`
+ * A widget id is app-local — `quick-task` — and the superapp registers it as
+ * `<app id>.<widget id>` so two apps cannot collide and a superapp widget such as `desk.apps`
  * is an ordinary entry in the same table.
  */
 
@@ -42,14 +42,14 @@ export type SuiteWidgetSize = (typeof SUITE_WIDGET_SIZES)[number];
  *
  * One capability in phase 1. It is listed *and* named by the action, and the descriptor
  * refuses the two disagreeing: a widget that declares a capture without the capability
- * would be a host granting itself a write path.
+ * would be a superapp granting itself a write path.
  */
 export const SUITE_WIDGET_CAPABILITIES = ["capture"] as const;
 export const suiteWidgetCapabilitySchema = z.enum(SUITE_WIDGET_CAPABILITIES);
 export type SuiteWidgetCapability = (typeof SUITE_WIDGET_CAPABILITIES)[number];
 
 /**
- * The input a declared field asks the host to draw.
+ * The input a declared field asks the superapp to draw.
  *
  * Deliberately three: a line of text, a calendar day, a whole number. A widget that
  * needs a richer editor opens the full app instead; growing this list is how a widget
@@ -66,7 +66,7 @@ export const suiteWidgetFieldSchema = z
     label: z.string().min(1).max(64),
     type: suiteWidgetFieldTypeSchema,
     required: z.boolean().default(false),
-    /** A ceiling the host enforces while typing. Text fields only: a day and a number have one. */
+    /** A ceiling the superapp enforces while typing. Text fields only: a day and a number have one. */
     maxLength: z.number().int().min(1).max(500).optional(),
   })
   .strict()
@@ -86,9 +86,9 @@ export type SuiteWidgetField = z.infer<typeof suiteWidgetFieldSchema>;
  * One instance setting a widget declares.
  *
  * A setting is descriptor data, not a capture value: it says how this placement of the
- * widget is configured, and it lives on the host's Screen beside the size. The shape is
+ * widget is configured, and it lives on the superapp's Screen beside the size. The shape is
  * deliberately the same three field types as a capture field, with one addition: a
- * `default` the host applies when the Screen has no value saved yet.
+ * `default` the superapp applies when the Screen has no value saved yet.
  */
 export const suiteWidgetSettingSchema = z
   .object({
@@ -99,7 +99,7 @@ export const suiteWidgetSettingSchema = z
     /** The value a Screen gets when it has not saved one. A string, like every instance value. */
     default: z.string().min(1).max(500).optional(),
     required: z.boolean().default(false),
-    /** A ceiling the host enforces while typing. Text settings only. */
+    /** A ceiling the superapp enforces while typing. Text settings only. */
     maxLength: z.number().int().min(1).max(500).optional(),
   })
   .strict()
@@ -162,7 +162,7 @@ function isCalendarDay(value: string): boolean {
  * Why one instance value does not fit its declared setting, or null when it does.
  *
  * Shared by the descriptor (a default must fit its own field) and by a capture parser,
- * so a host and an app cannot disagree about what `number` or `day` means. Values stay
+ * so a superapp and an app cannot disagree about what `number` or `day` means. Values stay
  * strings: the app parses the value it receives into its own type.
  */
 export function widgetSettingValueProblem(
@@ -184,7 +184,7 @@ export function widgetSettingValueProblem(
 /**
  * The one action phase 1 defines.
  *
- * `fields` is the whole form. The host draws it with its own components, so the app
+ * `fields` is the whole form. The superapp draws it with its own components, so the app
  * cannot style, script or lay it out; what it can do is say which values it needs and
  * what to call the button that sends them.
  */
@@ -217,7 +217,7 @@ export type SuiteWidgetCaptureAction = z.infer<typeof suiteWidgetCaptureActionSc
  *
  * Written as a union rather than a bare capture schema because the refusal an app needs
  * is "this build does not know that action", not "this field is missing". Adding `open`
- * or `status` later is a new member, and an older host refuses it at parse time.
+ * or `status` later is a new member, and an older superapp refuses it at parse time.
  */
 export const suiteWidgetActionSchema = z.discriminatedUnion("kind", [
   suiteWidgetCaptureActionSchema,
@@ -229,7 +229,7 @@ export const suiteWidgetSchema = z
   .object({
     id: suiteWidgetIdSchema,
     title: z.string().min(1).max(64),
-    /** The size the app would like. The layout may place it at any class the host allows. */
+    /** The size the app would like. The layout may place it at any class the superapp allows. */
     size: suiteWidgetSizeSchema,
     capabilities: z.array(suiteWidgetCapabilitySchema).max(8),
     action: suiteWidgetActionSchema,
@@ -276,7 +276,7 @@ export function widgetRegistryId(appId: string, widgetId: string): string {
  * Split a layout id back into its app and widget halves.
  *
  * Returns null for anything that is not exactly one dot between two valid ids, so a
- * layout file cannot smuggle a third segment or a host path into an id.
+ * layout file cannot smuggle a third segment or a superapp path into an id.
  */
 export function splitWidgetRegistryId(
   value: string,
@@ -290,16 +290,16 @@ export function splitWidgetRegistryId(
 }
 
 /**
- * What a host sends when a person submits a capture.
+ * What a superapp sends when a person submits a capture.
  *
- * `values` is keyed by declared field id and every value is a string: the host draws a
+ * `values` is keyed by declared field id and every value is a string: the superapp draws a
  * text input, a date input and a number input, and an app that needs a number parses it
  * itself rather than trusting a shape it did not write. `settings` is the same rule for
- * the instance: the host applies the descriptor's defaults and sends one string per
+ * the instance: the superapp applies the descriptor's defaults and sends one string per
  * declared setting, so the app can tell two placements of one widget apart.
  *
- * Both records default to empty, so a capture from a host that predates settings still
- * parses. The app named in the request is the one that owns the widget; the host never
+ * Both records default to empty, so a capture from a superapp that predates settings still
+ * parses. The app named in the request is the one that owns the widget; the superapp never
  * sends a document.
  */
 export const suiteWidgetCaptureSchema = z
@@ -316,8 +316,8 @@ export type SuiteWidgetCapture = z.infer<typeof suiteWidgetCaptureSchema>;
 /**
  * What the app answers.
  *
- * A refusal is a real answer with a sentence, not an error code: the host shows the
- * sentence and the person decides. `open` is a `suite://` link the host parses before
+ * A refusal is a real answer with a sentence, not an error code: the superapp shows the
+ * sentence and the person decides. `open` is a `suite://` link the superapp parses before
  * opening, so the app cannot hand over a different scheme and have it launched.
  */
 export const suiteWidgetCaptureResultSchema = z.union([
@@ -346,7 +346,7 @@ export function parseWidgetCaptureResult(value: unknown): ContractParse<SuiteWid
  * Validate a capture against the widget that declared it.
  *
  * Called by the app receiving the capture, beside its own document schema. The contract
- * can check the shape the host promised — the widget id, the declared fields and
+ * can check the shape the superapp promised — the widget id, the declared fields and
  * settings, what is required, the length ceiling, the setting's type — but it cannot
  * know what the values mean, and it does not try: `day` is still a string the app parses
  * into its own date type.

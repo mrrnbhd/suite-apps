@@ -1,20 +1,20 @@
-import { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { useState } from "react";
 import { expect, screen, userEvent, within } from "storybook/test";
 import { AppMark } from "../../../src/AppMark.js";
 import { Button } from "../../../src/Button.js";
 import {
+  type NewTabMiniapp,
   NewTabPicker,
-  type NewTabPack,
   type NewTabScreen,
   type OpenDocumentRef,
 } from "../../../src/chrome/NewTabPicker.js";
 
 /**
- * The new-tab pattern in a host frame.
+ * The new-tab pattern in a superapp frame.
  *
  * The picker owns no state: this fixture does, the same way Desk does. A story presses the
- * control the person presses, then reads the sentence the host would act on, so the pattern is
+ * control the person presses, then reads the sentence the superapp would act on, so the pattern is
  * checked end to end rather than drawn in one pose.
  */
 const mark = (paths: readonly string[]) => <AppMark viewBox="0 0 24 24" paths={[...paths]} />;
@@ -23,7 +23,7 @@ const canvasIcon = mark(["M4 4h7v7H4zM13 13h7v7h-7z"]);
 const plannerIcon = mark(["M5 4h14v3H5zM5 10h9v2H5zM5 15h11v2H5z"]);
 const budgetIcon = mark(["M4 6h16v12H4zM7 10h4v4H7z"]);
 
-const packs: readonly NewTabPack[] = [
+const miniapps: readonly NewTabMiniapp[] = [
   {
     id: "canvas",
     name: "Canvas",
@@ -66,14 +66,14 @@ const screens: readonly NewTabScreen[] = [
 
 interface PatternProps {
   readonly startOpen?: boolean;
-  readonly startPacks?: readonly NewTabPack[];
+  readonly startMiniapps?: readonly NewTabMiniapp[];
   readonly startScreens?: readonly NewTabScreen[];
   readonly openDocuments?: readonly OpenDocumentRef[];
 }
 
 function NewTabPattern({
   startOpen = true,
-  startPacks = packs,
+  startMiniapps = miniapps,
   startScreens = screens,
   openDocuments = [],
 }: PatternProps) {
@@ -99,21 +99,23 @@ function NewTabPattern({
 
       <NewTabPicker
         open={open}
-        packs={startPacks}
+        miniapps={startMiniapps}
         screens={startScreens}
         openDocuments={openDocuments}
         onClose={() => setOpen(false)}
-        onOpenPack={(id) => setOpened(`The host opens the ${id} pack.`)}
-        onOpenDocument={(packId, documentId) =>
-          setOpened(`The host opens ${packId} › ${documentId} in its own tab.`)
+        onOpenMiniapp={(id) => setOpened(`The superapp opens the ${id} miniapp.`)}
+        onOpenDocument={(miniappId, documentId) =>
+          setOpened(`The superapp opens ${miniappId} › ${documentId} in its own tab.`)
         }
-        onNewDocument={(packId) => setOpened(`The host asks ${packId} to create a document.`)}
-        onOpenScreen={(id) => setOpened(`The host opens the ${id} Screen.`)}
-        onNewScreen={() => setOpened("The host composes a new Screen.")}
+        onNewDocument={(miniappId) =>
+          setOpened(`The superapp asks ${miniappId} to create a document.`)
+        }
+        onOpenScreen={(id) => setOpened(`The superapp opens the ${id} Screen.`)}
+        onNewScreen={() => setOpened("The superapp composes a new Screen.")}
         onOpenSettings={(section) =>
-          setOpened(`The host opens Settings${section === undefined ? "" : `, ${section}`}.`)
+          setOpened(`The superapp opens Settings${section === undefined ? "" : `, ${section}`}.`)
         }
-        onOpenFile={() => setOpened("The host shows a file dialog.")}
+        onOpenFile={() => setOpened("The superapp shows a file dialog.")}
       />
     </div>
   );
@@ -122,14 +124,14 @@ function NewTabPattern({
 const meta = {
   title: "Workbench/Patterns/New tab",
   component: NewTabPattern,
-  tags: ["pack:suite", "layer:pattern", "status:experimental"],
+  tags: ["miniapp:suite", "layer:pattern", "status:experimental"],
   parameters: { layout: "fullscreen" },
 } satisfies Meta<typeof NewTabPattern>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** Recents, packs, Screens and host actions, before anything is typed. */
+/** Recents, miniapps, Screens and superapp actions, before anything is typed. */
 export const Default: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -142,7 +144,7 @@ export const Default: Story = {
   },
 };
 
-/** A pack's own level: its recent documents, the rest, and the action that creates one. */
+/** A miniapp's own level: its recent documents, the rest, and the action that creates one. */
 export const SecondLevel: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -153,7 +155,7 @@ export const SecondLevel: Story = {
     await expect(list.getByRole("option", { name: "New Canvas" })).toBeInTheDocument();
     await userEvent.click(list.getByRole("option", { name: "New Canvas" }));
     await expect(canvas.getByTestId("opened")).toHaveTextContent(
-      "The host asks canvas to create a document.",
+      "The superapp asks canvas to create a document.",
     );
   },
 };
@@ -166,19 +168,21 @@ export const KeyboardOnly: Story = {
     const input = within(dialog).getByRole("combobox");
     await userEvent.type(input, "home");
     await userEvent.keyboard("{ArrowDown}{Enter}");
-    await expect(canvas.getByTestId("opened")).toHaveTextContent("The host opens the home Screen.");
+    await expect(canvas.getByTestId("opened")).toHaveTextContent(
+      "The superapp opens the home Screen.",
+    );
   },
 };
 
 /** A document already in a tab is not offered again; the tab strip is one click away. */
 export const OpenDocumentSkipped: Story = {
-  args: { openDocuments: [{ packId: "canvas", documentId: "q3" }] },
+  args: { openDocuments: [{ miniappId: "canvas", documentId: "q3" }] },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const dialog = await screen.findByRole("dialog", { name: "New tab" });
-    const recents = within(
-      within(dialog).getByRole("group", { name: "Recents" }),
-    ).getAllByRole("option");
+    const recents = within(within(dialog).getByRole("group", { name: "Recents" })).getAllByRole(
+      "option",
+    );
     await expect(recents[0]).toHaveTextContent("Reading list");
     await expect(within(dialog).queryByRole("option", { name: /Q3 board/u })).toBeNull();
     await expect(canvas.getByTestId("opened")).toHaveTextContent("Nothing opened yet.");
@@ -187,22 +191,22 @@ export const OpenDocumentSkipped: Story = {
 
 /** Nothing installed: one sentence, and the action that changes it. */
 export const FirstRun: Story = {
-  args: { startPacks: [], startScreens: [] },
+  args: { startMiniapps: [], startScreens: [] },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const dialog = await screen.findByRole("dialog", { name: "New tab" });
-    await expect(within(dialog).getByText(/No packs are installed yet/u)).toBeInTheDocument();
-    await userEvent.click(within(dialog).getByRole("option", { name: /^Install a pack/u }));
+    await expect(within(dialog).getByText(/No miniapps are installed yet/u)).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole("option", { name: /^Install a miniapp/u }));
     await expect(canvas.getByTestId("opened")).toHaveTextContent(
-      "The host opens Settings, packs.",
+      "The superapp opens Settings, miniapps.",
     );
   },
 };
 
-/** A pack that declares documents but holds none yet still offers the way to make one. */
-export const EmptyPack: Story = {
+/** A miniapp that declares documents but holds none yet still offers the way to make one. */
+export const EmptyMiniapp: Story = {
   args: {
-    startPacks: [
+    startMiniapps: [
       {
         id: "canvas",
         name: "Canvas",
@@ -221,7 +225,7 @@ export const EmptyPack: Story = {
     await expect(list.getByText("No Canvases yet.")).toBeInTheDocument();
     await userEvent.click(list.getByRole("option", { name: "New Canvas" }));
     await expect(canvas.getByTestId("opened")).toHaveTextContent(
-      "The host asks canvas to create a document.",
+      "The superapp asks canvas to create a document.",
     );
   },
 };

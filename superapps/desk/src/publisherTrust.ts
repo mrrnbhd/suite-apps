@@ -9,7 +9,7 @@ import {
   type PublisherAddition,
   type PublisherAdditionRequest,
   type ResolvedPublisher,
-  SUITE_PACK_PUBLIC_KEY,
+  SUITE_MINIAPP_PUBLIC_KEY,
   SUITE_PUBLISHER_ID,
   type TrustedPublisher,
 } from "@suite/miniapp";
@@ -21,7 +21,7 @@ import {
 } from "./publisherRotation.js";
 
 /**
- * The host's publisher trust store (S2.1).
+ * The superapp's publisher trust store (S2.1).
  *
  * A local file, `<dataRoot>/trust/publishers.json` by default and
  * `SUITE_DESK_TRUST` when set. The first-party key is preinstalled and the pin
@@ -54,12 +54,12 @@ export function trustRootFor(
   return override !== undefined && override.length > 0 ? override : join(dataRoot, "trust");
 }
 
-/** The one key every Suite host trusts before a person does anything. */
+/** The one key every Suite superapp trusts before a person does anything. */
 export async function preinstalledPublisher(): Promise<TrustedPublisher> {
   return {
     id: SUITE_PUBLISHER_ID,
-    key: SUITE_PACK_PUBLIC_KEY,
-    fingerprint: await publisherKeyFingerprint(SUITE_PACK_PUBLIC_KEY),
+    key: SUITE_MINIAPP_PUBLIC_KEY,
+    fingerprint: await publisherKeyFingerprint(SUITE_MINIAPP_PUBLIC_KEY),
     source: "preinstalled",
   };
 }
@@ -232,7 +232,7 @@ export async function addTrustedPublisher(
 /** A rotation the person has confirmed by fingerprint (S2.3). */
 export interface PublisherRotationRequest {
   readonly statement: RotationStatement;
-  /** The fingerprint the host showed and the person confirmed. */
+  /** The fingerprint the superapp showed and the person confirmed. */
   readonly fingerprint: string;
 }
 

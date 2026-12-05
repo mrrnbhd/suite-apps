@@ -11,7 +11,7 @@ import { relaySocketFor } from "./relay.js";
 describe("the renderer sync entry", () => {
   it("keeps the Node pin sentences word for word", () => {
     // The core has no `node:` import, so the two lines a person reads are copied. A drift
-    // would make the same certificate problem read two ways depending on the host.
+    // would make the same certificate problem read two ways depending on the superapp.
     expect(PIN_REQUIRED_MESSAGE).toBe(NODE_PIN_REQUIRED);
     expect(PIN_MALFORMED_MESSAGE).toBe(NODE_PIN_MALFORMED);
   });

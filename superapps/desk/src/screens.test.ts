@@ -45,7 +45,7 @@ afterEach(async () => {
 });
 
 describe("the Home screen", () => {
-  it("starts with the host launcher on Home", async () => {
+  it("starts with the superapp launcher on Home", async () => {
     const store = await ScreenStore.open(path);
 
     expect(store.state()).toEqual({
@@ -461,7 +461,7 @@ describe("the portable .screen file", () => {
     return out;
   }
 
-  it("restores order, size, settings, a row, an unknown widget and Home on a clean host", async () => {
+  it("restores order, size, settings, a row, an unknown widget and Home on a clean superapp", async () => {
     const source = await setAt(join(root, "source"));
     const work = await source.create("Work");
     const store = source.store(work);

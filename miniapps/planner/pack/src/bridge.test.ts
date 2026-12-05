@@ -207,7 +207,7 @@ describe("the pack's Planner bridge", () => {
       host: {
         documents,
         files: memoryFiles(),
-        packId: "planner",
+        miniappId: "planner",
         projections: {
           register: (entry, next) => {
             expect(entry).toBe("reminders");

@@ -1,7 +1,11 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { checkPublisherTrust, generatePackKeyPair, publisherKeyFingerprint } from "@suite/miniapp";
+import {
+  checkPublisherTrust,
+  generateMiniappKeyPair,
+  publisherKeyFingerprint,
+} from "@suite/miniapp";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   checkPublisherRotation,
@@ -57,8 +61,8 @@ describe("publisher key rotation", () => {
   // spec: S2.3
   it("accepts a rotation signed by the outgoing key after the person confirms the new fingerprint", async () => {
     const root = await temporaryRoot();
-    const outgoing = await generatePackKeyPair();
-    const incoming = await generatePackKeyPair();
+    const outgoing = await generateMiniappKeyPair();
+    const incoming = await generateMiniappKeyPair();
     await addPublisher(root, "acme", outgoing.publicKeyBase64);
 
     const before = await openPublisherTrust(root);
@@ -132,9 +136,9 @@ describe("publisher key rotation", () => {
   // spec: S2.3
   it("refuses a replayed rotation whose sequence is not above the accepted one", async () => {
     const root = await temporaryRoot();
-    const first = await generatePackKeyPair();
-    const second = await generatePackKeyPair();
-    const third = await generatePackKeyPair();
+    const first = await generateMiniappKeyPair();
+    const second = await generateMiniappKeyPair();
+    const third = await generateMiniappKeyPair();
     await addPublisher(root, "acme", first.publicKeyBase64);
 
     const rotation = statement(
@@ -178,9 +182,9 @@ describe("publisher key rotation", () => {
   // spec: S2.3
   it("refuses a rotation not signed by the publisher's outgoing key", async () => {
     const root = await temporaryRoot();
-    const outgoing = await generatePackKeyPair();
-    const incoming = await generatePackKeyPair();
-    const stranger = await generatePackKeyPair();
+    const outgoing = await generateMiniappKeyPair();
+    const incoming = await generateMiniappKeyPair();
+    const stranger = await generateMiniappKeyPair();
     await addPublisher(root, "acme", outgoing.publicKeyBase64);
 
     // Claims the outgoing key, but the signature is by someone else.

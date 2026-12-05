@@ -6,5 +6,5 @@
   "entry": "index.html",
   "contractVersion": 1,
   "capabilities": ["documents"],
-  "description": "Demo pack for the host boundary: notes, no Node, no network."
+  "description": "Demo miniapp for the superapp boundary: notes, no Node, no network."
 }

@@ -53,6 +53,6 @@ catalogue or a file, and updates through the miniapp catalogue. The last `run.su
 on the signed remote for anyone who already has it, but its local manifest and build lane are gone
 with the shell.
 
-The renderer is served from `suite-pack://<container>.help/index.html` with hash routing: the superapp
+The renderer is served from `suite-miniapp://<container>.help/index.html` with hash routing: the superapp
 answers only files that exist, so a reload lands on the same view instead of asking for a page that
 was never written to disk. There is no loopback HTTP server and no `next start`.

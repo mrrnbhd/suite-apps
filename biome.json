@@ -15,7 +15,7 @@
       "superapps/*/scripts/**",
       "superapps/*/e2e/**",
       "miniapps/*/src/**",
-      "miniapps/*/pack/src/**",
+      "miniapps/*/miniapp/src/**",
       "miniapps/*/scripts/**",
       "services/**/src/**",
       "services/**/scripts/**",

@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 /**
- * Publish Suite Desk and Suite Go: package the host, build the Flatpak, publish the signed
+ * Publish Suite Desk and Suite Go: package the superapp, build the Flatpak, publish the signed
  * remote, refresh the rolling release, attach Suite Go's APK, and relink.
  *
- * The host is the top row of the rolling release and the only desktop artifact
+ * The superapp is the top row of the rolling release and the only desktop artifact
  * this sequence packages itself. The individual scripts each own one step;
  * this one runs them in the order that keeps every artifact on a commit the
  * gate proved:
@@ -12,7 +12,7 @@
  * 2. `pnpm --filter @suite/desk package:dir` — the Electron tree.
  * 3. `scripts/flatpak.mjs --app desk` — build, sign and install locally.
  * 4. `scripts/flatpak-remote.mjs --target <s3|lan> --publish` — the signed
- *    remote. `s3` is the public store; `lan` is the fallback test host.
+ *    remote. `s3` is the public store; `lan` is the fallback test superapp.
  * 5. `scripts/release-status.mjs --draft` — create or update the rolling
  *    `suite-YYYY.MM.DD` release as a draft.
  * 6. `scripts/android-release.mjs --publish` — attach `suite-go.apk` and its
@@ -31,7 +31,7 @@
  * Usage:
  *   node scripts/release-suite.mjs                            # dry run
  *   node scripts/release-suite.mjs --publish                  # publish to s3
- *   node scripts/release-suite.mjs --target lan --publish     # the fallback host
+ *   node scripts/release-suite.mjs --target lan --publish     # the fallback superapp
  *   node scripts/release-suite.mjs --skip-gate --publish      # reuse the proof
  *   node scripts/release-suite.mjs --skip-apk --publish       # desktop only
  *   node scripts/release-suite.mjs --help
@@ -53,13 +53,13 @@ export const APK_DIR = "superapps/go/.dev/release";
 /** The proof file the gate writes and every publish reads. */
 export const GATE_STATUS = ".dev/gate-status.json";
 
-/** The public store is the desktop update path; `lan` is the fallback host. */
+/** The public store is the desktop update path; `lan` is the fallback superapp. */
 export const DEFAULT_TARGET = "s3";
 
 const USAGE = `usage: node scripts/release-suite.mjs [options]
 
   --publish            run the steps and publish; without it this is a dry run
-  --target <place>     s3 (public store) or lan (local test host); default: ${DEFAULT_TARGET}
+  --target <place>     s3 (public store) or lan (local test superapp); default: ${DEFAULT_TARGET}
   --skip-gate          reuse .dev/gate-status.json instead of running the gate
   --skip-apk           do not build or attach Suite Go's APK
   --help               print this text
@@ -83,7 +83,7 @@ export function commandText(step) {
  * Parse the command line.
  *
  * `--target` is checked here, before any step can run, so a typo fails at once
- * rather than inside `flatpak-remote.mjs` after the host has been packaged.
+ * rather than inside `flatpak-remote.mjs` after the superapp has been packaged.
  */
 export function parseArgs(argv) {
   const options = {
@@ -151,7 +151,7 @@ export function releaseSteps({
     id: "package",
     command: "pnpm",
     args: ["--filter", "@suite/desk", "package:dir"],
-    note: "build the host's unpacked Electron tree",
+    note: "build the superapp's unpacked Electron tree",
   });
   steps.push({
     id: "flatpak",
@@ -162,16 +162,11 @@ export function releaseSteps({
   steps.push({
     id: "remote",
     command: "node",
-    args: [
-      "scripts/flatpak-remote.mjs",
-      "--target",
-      target,
-      ...(publish ? ["--publish"] : []),
-    ],
+    args: ["scripts/flatpak-remote.mjs", "--target", target, ...(publish ? ["--publish"] : [])],
     note:
       target === "s3"
         ? "publish the signed remote to the public store"
-        : "publish to the lan test host",
+        : "publish to the lan test superapp",
   });
   steps.push({
     id: "release-status",
@@ -248,7 +243,7 @@ function goVersion() {
 /**
  * The install lines a person runs after the release.
  *
- * The host installs from the signed remote. The APK lives outside Flatpak, so
+ * The superapp installs from the signed remote. The APK lives outside Flatpak, so
  * its path and the stable alias are both named: the versioned file is canonical
  * and `suite-go.apk` is what `releases/latest` always serves.
  */
@@ -306,7 +301,11 @@ async function main(argv) {
   const status = readGateStatus();
   const refusal = publishRefusal(status, head);
 
-  process.stdout.write(options.publish ? "\nSuite Desk + Suite Go release · publish\n" : "\nSuite Desk + Suite Go release · dry run\n");
+  process.stdout.write(
+    options.publish
+      ? "\nSuite Desk + Suite Go release · publish\n"
+      : "\nSuite Desk + Suite Go release · dry run\n",
+  );
   process.stdout.write(`\n  head        ${head}\n`);
   process.stdout.write(
     `  gate proof  ${

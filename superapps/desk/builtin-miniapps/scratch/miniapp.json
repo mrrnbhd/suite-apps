@@ -6,5 +6,5 @@
   "entry": "index.html",
   "contractVersion": 1,
   "capabilities": ["documents", "files"],
-  "description": "One scratch.txt document plus a cross-pack files probe, scoped to this pack."
+  "description": "One scratch.txt document plus a cross-miniapp files probe, scoped to this miniapp."
 }

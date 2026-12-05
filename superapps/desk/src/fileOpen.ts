@@ -4,13 +4,13 @@ import { extname, isAbsolute } from "node:path";
  * A file the OS handed this launch through a file association.
  *
  * Windows and Linux pass an associated file as an argument to a second launch;
- * macOS uses `open-file`. The host only recognizes the two extensions it owns,
- * and the pack path still goes through the same picker-grade verification: a
+ * macOS uses `open-file`. The superapp only recognizes the two extensions it owns,
+ * and the miniapp path still goes through the same picker-grade verification: a
  * file association is a way to choose a file, not a way to skip a signature or
  * a confirmation.
  */
 
-export type AssociatedFileKind = "pack" | "screen";
+export type AssociatedFileKind = "miniapp" | "screen";
 
 export interface AssociatedFile {
   readonly kind: AssociatedFileKind;
@@ -19,7 +19,7 @@ export interface AssociatedFile {
 }
 
 const EXTENSIONS: Readonly<Record<string, AssociatedFileKind>> = {
-  ".suiteminiapp": "pack",
+  ".suiteminiapp": "miniapp",
   ".screen": "screen",
 };
 

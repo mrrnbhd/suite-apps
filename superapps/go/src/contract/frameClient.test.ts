@@ -1,14 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { FRAME_PROTOCOL, type FrameEnvelope } from "./frame.js";
-import { createFrameHost } from "./frameClient.js";
+import { createFrameSuperapp } from "./frameClient.js";
 
 /**
- * What a pack actually asks the shell for.
+ * What a miniapp actually asks the shell for.
  *
  * These tests exist because of a shipped bug: `documents.list()` took a `moduleId` and dropped it
- * on the way to the wire, so a pack asking for its own documents received every domain's. A caller
+ * on the way to the wire, so a miniapp asking for its own documents received every domain's. A caller
  * then opened the first one and got somebody else's file. The type was right; the wire was not, and
- * neither the pack nor the shell could see it from their own side.
+ * neither the miniapp nor the shell could see it from their own side.
  */
 
 type Listener = (event: { data: unknown }) => void;
@@ -46,23 +46,23 @@ function answerWith(value: unknown): void {
   });
 }
 
-function frameHost(requestTimeoutMs?: number) {
+function frameSuperapp(requestTimeoutMs?: number) {
   const parent = {
     postMessage: (envelope: FrameEnvelope) => {
       sent.push(envelope);
     },
   } as unknown as Window;
-  return createFrameHost({
+  return createFrameSuperapp({
     moduleId: "planner",
     parent,
     ...(requestTimeoutMs === undefined ? {} : { requestTimeoutMs }),
   });
 }
 
-describe("the pack's half of the frame bridge", () => {
-  it("carries the module id when a pack asks for one domain's documents", async () => {
-    const host = frameHost();
-    const pending = host.documents.list("planner");
+describe("the miniapp's half of the frame bridge", () => {
+  it("carries the module id when a miniapp asks for one domain's documents", async () => {
+    const superapp = frameSuperapp();
+    const pending = superapp.documents.list("planner");
     await Promise.resolve();
     answerWith([]);
     await pending;
@@ -71,8 +71,8 @@ describe("the pack's half of the frame bridge", () => {
   });
 
   it("omits the module id for the recents query, which spans domains", async () => {
-    const host = frameHost();
-    const pending = host.documents.list();
+    const superapp = frameSuperapp();
+    const pending = superapp.documents.list();
     await Promise.resolve();
     answerWith([]);
     await pending;
@@ -81,8 +81,8 @@ describe("the pack's half of the frame bridge", () => {
   });
 
   it("hands back document bytes as a Uint8Array, not a base64 string (#149)", async () => {
-    const host = frameHost();
-    const pending = host.documents.open("doc-1");
+    const superapp = frameSuperapp();
+    const pending = superapp.documents.open("doc-1");
     await Promise.resolve();
     answerWith({
       id: "doc-1",
@@ -96,8 +96,8 @@ describe("the pack's half of the frame bridge", () => {
   });
 
   it("refuses a string document reply instead of decoding it as base64", async () => {
-    const host = frameHost();
-    const pending = host.documents.open("doc-1");
+    const superapp = frameSuperapp();
+    const pending = superapp.documents.open("doc-1");
     await Promise.resolve();
     answerWith({ id: "doc-1", moduleId: "planner", bytes: "aGVsbG8=" });
 
@@ -105,9 +105,9 @@ describe("the pack's half of the frame bridge", () => {
   });
 
   it("sends document bytes in the envelope and leaves payload for files", async () => {
-    const host = frameHost();
+    const superapp = frameSuperapp();
     const bytes = new TextEncoder().encode("snapshot");
-    const pending = host.documents.save("doc-1", { bytes });
+    const pending = superapp.documents.save("doc-1", { bytes });
     await Promise.resolve();
     answerWith({ id: "doc-1", moduleId: "planner", name: "p.planner", title: "p", savedAt: 1 });
     await pending;
@@ -126,24 +126,26 @@ describe("a request the shell never answers", () => {
     // Requests are serialised through one chain, so an unanswered one used to stall every later
     // request including the debounced save. A reply is dropped when the frame's window is gone,
     // which makes this reachable rather than theoretical.
-    const host = frameHost(20);
-    await expect(host.documents.list("planner")).rejects.toThrow(/did not answer documents\.list/u);
+    const superapp = frameSuperapp(20);
+    await expect(superapp.documents.list("planner")).rejects.toThrow(
+      /did not answer documents\.list/u,
+    );
   });
 
   it("names the method, so a log says which call hung", async () => {
-    const host = frameHost(20);
-    // `moduleId` is in the type because the host surface carries it, and the bridge drops it on the
+    const superapp = frameSuperapp(20);
+    // `moduleId` is in the type because the superapp surface carries it, and the bridge drops it on the
     // way out: the shell already knows which module it is serving.
     await expect(
-      host.documents.create({ moduleId: "planner", name: "Planner.planner" }),
+      superapp.documents.create({ moduleId: "planner", name: "Planner.planner" }),
     ).rejects.toThrow(/documents\.create/u);
   });
 
   it("lets the queue continue after one request fails", async () => {
-    const host = frameHost(20);
-    const stalled = host.documents.list("planner");
+    const superapp = frameSuperapp(20);
+    const stalled = superapp.documents.list("planner");
     // Answer the *second* request while the first is still waiting, then let the first expire.
-    const recovered = host.storage.get("k").then(
+    const recovered = superapp.storage.get("k").then(
       (value) => `resolved:${String(value)}`,
       (error: Error) => `rejected:${error.message}`,
     );
@@ -161,23 +163,23 @@ describe("a request the shell never answers", () => {
   });
 
   it("rejects everything pending when the module is released", async () => {
-    const host = frameHost(10_000);
-    const pendingCall = host.documents.list("planner");
+    const superapp = frameSuperapp(10_000);
+    const pendingCall = superapp.documents.list("planner");
     await Promise.resolve();
-    host.dispose();
+    superapp.dispose();
     await expect(pendingCall).rejects.toThrow(/released this module/u);
   });
 });
 
 describe("the shell's flush boundary", () => {
   it("runs every flush listener and answers the shell before tearing the frame down", async () => {
-    const host = frameHost();
+    const superapp = frameSuperapp();
     const order: string[] = [];
-    host.onFlush(async () => {
+    superapp.onFlush(async () => {
       await Promise.resolve();
       order.push("first");
     });
-    host.onFlush(() => {
+    superapp.onFlush(() => {
       order.push("second");
     });
 
@@ -192,8 +194,8 @@ describe("the shell's flush boundary", () => {
   });
 
   it("answers a failure rather than leaving the shell waiting", async () => {
-    const host = frameHost();
-    host.onFlush(() => {
+    const superapp = frameSuperapp();
+    superapp.onFlush(() => {
       throw new Error("disk full");
     });
 

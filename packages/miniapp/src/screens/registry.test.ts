@@ -51,7 +51,7 @@ describe("the widget registry", () => {
     expect(registry.resolve("planner.unknown")).toBeUndefined();
   });
 
-  it("registers a host widget with the same id shape", () => {
+  it("registers a superapp widget with the same id shape", () => {
     const resolved = resolveWidgets("desk", [apps]);
     expect(resolved.map((widget) => widget.registryId)).toEqual(["desk.apps"]);
   });

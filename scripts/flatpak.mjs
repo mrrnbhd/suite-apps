@@ -6,12 +6,12 @@
  * manifest packages what `package:dir` produced, so the binary under test is
  * the one the other artifact forms carry.
  *
- *   node scripts/flatpak.mjs --app desk      # Suite Desk (the host) stable, same path
+ *   node scripts/flatpak.mjs --app desk      # Suite Desk (the superapp) stable, same path
  *   node scripts/flatpak.mjs --no-build      # reuse the unpacked build
  *   node scripts/flatpak.mjs --app desk --channel slop
  *                                            # the slop id on the slop branch
  *   node scripts/flatpak.mjs --app desk --channel nightly
- *                                            # the host's nightly id on nightly
+ *                                            # the superapp's nightly id on nightly
  *   node scripts/flatpak.mjs --app desk --channel nightly --dry-run
  *                                            # write the generated files and print
  *                                            # the identity; no build or install
@@ -25,7 +25,7 @@
  * `run.suite.<channel>.<app>`, the branch is the channel, the display name names
  * the channel, and the desktop entry registers no MIME type and no scheme
  * handler. Each pre-release channel is its own id and data root, so stable,
- * slop, nightly and preview install and update side by side. The host has no
+ * slop, nightly and preview install and update side by side. The superapp has no
  * `suite.app.json`, so it rewrites its stable manifest to the channel's id
  * instead and lets the Flatpak sandbox keep its data apart. The stable flow reads
  * the committed manifest and is otherwise unchanged.
@@ -103,9 +103,9 @@ if (!app) {
 function metainfoVersionProblem(entry) {
   const packagePath = join(entry.project, "package.json");
   const version = JSON.parse(readFileSync(packagePath, "utf8")).version;
-  const versions = [...readFileSync(entry.metainfo, "utf8").matchAll(
-    /<release\s+version="([^"]+)"/gu,
-  )].map((match) => match[1]);
+  const versions = [
+    ...readFileSync(entry.metainfo, "utf8").matchAll(/<release\s+version="([^"]+)"/gu),
+  ].map((match) => match[1]);
   if (versions.length === 0) {
     return `${entry.metainfo} names no release version; it must name ${version}`;
   }
@@ -159,7 +159,7 @@ if (dryRun) {
     process.stdout.write(`metainfo · ${join(sourceDir, `${id}.metainfo.xml`)}\n`);
     process.stdout.write(`launcher · ${join(sourceDir, id)}\n`);
   }
-  // The host has no shared Documents folder; its data is the sandbox keyed by
+  // The superapp has no shared Documents folder; its data is the sandbox keyed by
   // the id, and each channel's id is what keeps its data apart.
   if (appName === "desk") process.stdout.write(`data · ${deskDataRoot(channel)}\n`);
   process.stdout.write("dry run: no build, no repository write, no install\n");
@@ -248,10 +248,7 @@ function generateDeskPreReleaseManifest() {
     stableId: app.id,
     id,
     name,
-  }).replace(
-    `<icon type="stock">${app.id}</icon>`,
-    `<icon type="stock">${id}</icon>`,
-  );
+  }).replace(`<icon type="stock">${app.id}</icon>`, `<icon type="stock">${id}</icon>`);
   writeFileSync(join(sourceDir, `${id}.metainfo.xml`), metainfo);
 
   writeFileSync(
@@ -283,7 +280,7 @@ function generateDeskPreReleaseManifest() {
 /**
  * Write the pre-release manifest and the files it packages.
  *
- * Only the host has a pre-release channel now: it ships no `suite.app.json`, and
+ * Only the superapp has a pre-release channel now: it ships no `suite.app.json`, and
  * its data is the Flatpak sandbox rather than a Documents folder, so the
  * generated manifest is the stable Desk manifest rewritten to the pre-release
  * id.
@@ -315,13 +312,7 @@ if (build) {
   // app's build with "Cannot find module @suite/…", which reads like a code
   // error rather than a missing step.
   run("pnpm", ["install", "--frozen-lockfile"]);
-  run("pnpm", [
-    "--filter",
-    "./packages/*",
-    "--workspace-concurrency=2",
-    "run",
-    "build",
-  ]);
+  run("pnpm", ["--filter", "./packages/*", "--workspace-concurrency=2", "run", "build"]);
   run("pnpm", ["--filter", app.package, "run", "package:dir"]);
 }
 
@@ -391,7 +382,10 @@ if (!hasRemote) {
 
 // Install through the named remote, not flatpak-builder's own `<id>-origin`,
 // so the app's updates come from the same place a marketplace client reads.
-const installed = (spawnSync("flatpak", ["list", "--user", "--app", "--columns=application"], { encoding: "utf8" }).stdout ?? "")
+const installed = (
+  spawnSync("flatpak", ["list", "--user", "--app", "--columns=application"], { encoding: "utf8" })
+    .stdout ?? ""
+)
   .split("\n")
   .includes(id);
 if (install) {
@@ -399,20 +393,18 @@ if (install) {
     // `--or-update` installs the channel's branch and updates the same channel's
     // existing install. Every channel has its own id, so moving from slop to
     // nightly installs a second pre-release rather than replacing the first.
-    run("flatpak", [
-      "install",
-      "--user",
-      "-y",
-      "--or-update",
-      "suite-local",
-      `${id}//${branch}`,
-    ]);
+    run("flatpak", ["install", "--user", "-y", "--or-update", "suite-local", `${id}//${branch}`]);
   } else {
-    run("flatpak", installed ? ["update", "--user", "-y", id] : ["install", "--user", "-y", "suite-local", id]);
+    run(
+      "flatpak",
+      installed ? ["update", "--user", "-y", id] : ["install", "--user", "-y", "suite-local", id],
+    );
   }
 }
 
-process.stdout.write(`\n${name} is in ${repo} as ${id}${preRelease ? ` on branch ${branch}` : ""}\n`);
+process.stdout.write(
+  `\n${name} is in ${repo} as ${id}${preRelease ? ` on branch ${branch}` : ""}\n`,
+);
 process.stdout.write(`run it with: flatpak run ${id}\n`);
 if (sessionDataHome !== undefined && sessionDataHome !== dataHome) {
   process.stdout.write(

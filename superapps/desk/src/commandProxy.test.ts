@@ -50,7 +50,7 @@ describe("the overlay command proxy", () => {
       method: "list",
       query: "task",
       mode: "command",
-      packId: null,
+      miniappId: null,
       scope: "global",
     } as const;
 
@@ -97,7 +97,7 @@ describe("the overlay command proxy", () => {
   it("captures the typed line under the title key", async () => {
     const ops = operations();
     await routeOverlayCommand(
-      { method: "capture", packId: "planner", scopeId: "today", text: "Buy milk" },
+      { method: "capture", miniappId: "planner", scopeId: "today", text: "Buy milk" },
       ops,
     );
 
@@ -119,7 +119,7 @@ describe("the overlay command proxy", () => {
   it("passes the item limit and routes the remaining operations", async () => {
     const ops = operations();
     await routeOverlayCommand(
-      { method: "items", packId: "planner", scopeId: "today", limit: 60 },
+      { method: "items", miniappId: "planner", scopeId: "today", limit: 60 },
       ops,
     );
     expect(ops.items).toHaveBeenCalledWith("planner", "today", 60);

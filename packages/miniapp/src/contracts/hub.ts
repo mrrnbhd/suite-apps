@@ -8,7 +8,7 @@ import { joinPath, suitePaths } from "./paths.js";
  *
  * The hub knows two things no app can work out for itself: whether it is running, and the
  * address a *device* would be given. That address is not the one the listener is bound to —
- * a host on `0.0.0.0` is reachable at an interface address, and only the machine knows which
+ * a superapp on `0.0.0.0` is reachable at an interface address, and only the machine knows which
  * one — so an app that guessed would hand out a link that works nowhere.
  *
  * This is the `suite.update-state` pattern rather than a shared store: the hub writes a report

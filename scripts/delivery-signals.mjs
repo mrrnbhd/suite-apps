@@ -466,25 +466,15 @@ export function renderTable(model) {
   lines.push("");
 
   lines.push("What these numbers do not measure");
-  lines.push(
-    "  releases     GitHub Releases only; the signed Flatpak remote is not read, and a",
-  );
+  lines.push("  releases     GitHub Releases only; the signed Flatpak remote is not read, and a");
   lines.push("               release that carries no new artifact still counts.");
-  lines.push(
-    "  lead time    time to a workflow run, not to an install; a manual nightly dispatch",
-  );
+  lines.push("  lead time    time to a workflow run, not to an install; a manual nightly dispatch");
   lines.push("               shortens it, and a commit keeps the date it was committed.");
-  lines.push(
-    "  change-fail  only main push and merge_group runs of this repository's",
-  );
-  lines.push(
-    "               workflows; a red nightly or release run is outside it, a",
-  );
+  lines.push("  change-fail  only main push and merge_group runs of this repository's");
+  lines.push("               workflows; a red nightly or release run is outside it, a");
   lines.push("               cancelled or in-flight run is not counted, and a Dependabot");
   lines.push("               or Pages run is not read at all.");
-  lines.push(
-    "  rework       a churn proxy, not a defect rate; it cannot see a fix that touches",
-  );
+  lines.push("  rework       a churn proxy, not a defect rate; it cannot see a fix that touches");
   lines.push("               a path only later, or never, in the window.");
   lines.push("");
   lines.push("Rules");
@@ -492,12 +482,8 @@ export function renderTable(model) {
   lines.push("               scheduled and dispatched runs both count.");
   lines.push("  change-fail  failed = failure, timed_out or startup_failure; completed runs only.");
   lines.push("               scope = workflows whose file is under .github/workflows/.");
-  lines.push(
-    "  rework       subject starts with revert, or with fix and the commit changes an",
-  );
-  lines.push(
-    "               exact path an earlier main commit in the window changed. Merge",
-  );
+  lines.push("  rework       subject starts with revert, or with fix and the commit changes an");
+  lines.push("               exact path an earlier main commit in the window changed. Merge");
   lines.push("               commits are neither rework nor in the denominator.");
   lines.push("");
   return `${lines.join("\n")}\n`;
@@ -574,7 +560,14 @@ function requireNotTruncated(items, limit, what) {
 export function fetchLive(sinceDays = DEFAULT_SINCE_DAYS) {
   const now = new Date().toISOString();
   const window = windowFor(now, sinceDays);
-  const repository = gh(["repo", "view", "--json", "nameWithOwner", "--jq", ".nameWithOwner"]).trim();
+  const repository = gh([
+    "repo",
+    "view",
+    "--json",
+    "nameWithOwner",
+    "--jq",
+    ".nameWithOwner",
+  ]).trim();
 
   const releaseLimit = 200;
   const releases = ghJson([
@@ -664,9 +657,10 @@ function main() {
     return;
   }
   try {
-    const input = options.fixture === null
-      ? fetchLive(options.since)
-      : { ...readFixture(options.fixture), sinceDays: options.since };
+    const input =
+      options.fixture === null
+        ? fetchLive(options.since)
+        : { ...readFixture(options.fixture), sinceDays: options.since };
     const model = computeSignals(input);
     process.stdout.write(options.json ? `${JSON.stringify(model, null, 2)}\n` : renderTable(model));
   } catch (error) {

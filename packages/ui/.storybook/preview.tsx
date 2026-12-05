@@ -4,10 +4,10 @@ import {
   applyTheme,
   DEFAULT_DENSITY,
   DEFAULT_LEGIBILITY,
-  defaultTheme,
   DENSITIES,
   DENSITY_LABELS,
   type Density,
+  defaultTheme,
   isThemeMode,
   LEGIBILITIES,
   LEGIBILITY_LABELS,
@@ -18,11 +18,16 @@ import {
 } from "@suite/theme";
 import { useLayoutEffect } from "react";
 import chromeCss from "../src/chrome/chrome.css?raw";
-import { HOST_LABELS, HOSTS, isFramedHost, withHostFrame } from "./hostFrame.js";
+import {
+  isFramedSuperapp,
+  SUPERAPP_LABELS,
+  SUPERAPPS,
+  withSuperappFrame,
+} from "./superappFrame.js";
 import "./storybook.css";
 
 /**
- * Paint the host's token layers on the story document before it is measured.
+ * Paint the superapp's token layers on the story document before it is measured.
  *
  * This is the piece that makes a story mean something: without it a component's colours are
  * whatever a fallback happened to be. The toolbar switches the whole surface between presets
@@ -41,11 +46,11 @@ const withTokens: Decorator = (Story, context) => {
   const legibility: Legibility = LEGIBILITIES.includes(rawLegibility as Legibility)
     ? (rawLegibility as Legibility)
     : DEFAULT_LEGIBILITY;
-  // A host frame is a window, not a cell in a document: it owns the whole viewport, so the
+  // A superapp frame is a window, not a cell in a document: it owns the whole viewport, so the
   // token layer must not add the workbench's page padding around it.
-  const framed = isFramedHost(context.globals.host);
-  // A host surface that owns its own frame (the first-run wizard) asks for the same
-  // full-viewport wrapper without drawing a host's chrome around it.
+  const framed = isFramedSuperapp(context.globals.superapp);
+  // A superapp surface that owns its own frame (the first-run wizard) asks for the same
+  // full-viewport wrapper without drawing a superapp's chrome around it.
   const ownFrame = context.parameters.ownFrame === true;
 
   useLayoutEffect(() => {
@@ -53,7 +58,7 @@ const withTokens: Decorator = (Story, context) => {
     applyTheme(presetById(preset) ?? defaultTheme(), mode, root);
     applyScale(density, root, legibility);
     root.classList.toggle("dark", mode === "dark");
-    // Native scrollbars and form controls follow the document's scheme, the way the host sets it.
+    // Native scrollbars and form controls follow the document's scheme, the way the superapp sets it.
     root.style.colorScheme = mode;
   }, [preset, mode, density, legibility]);
 
@@ -71,22 +76,22 @@ const withTokens: Decorator = (Story, context) => {
 };
 
 /**
- * Host chrome is styled by the package's own sheet, not by a host's copy of it.
+ * Superapp chrome is styled by the package's own sheet, not by a superapp's copy of it.
  *
  * `@scope` keeps every rule inside the story wrapper: `.grid`, `.card` and the rest are
- * real semantic classes, and a utility-only layout such as the host-shell fixture also
+ * real semantic classes, and a utility-only layout such as the superapp-shell fixture also
  * names `.grid` for Tailwind. Without the scope that fixture would inherit the chrome's
  * grid instead of its own utilities.
  */
-const HOST_CHROME_CSS = `@scope (.host-chrome) {\n${chromeCss}\n}`;
+const SUPERAPP_CHROME_CSS = `@scope (.superapp-chrome) {\n${chromeCss}\n}`;
 
-const withHostChrome: Decorator = (Story, context) => {
-  const hostChrome = context.parameters.hostChrome === true;
+const withSuperappChrome: Decorator = (Story, context) => {
+  const hostChrome = context.parameters.superappChrome === true;
   if (!context.title?.startsWith("Chrome/") && !hostChrome) return <Story />;
   return (
     <>
-      <style>{HOST_CHROME_CSS}</style>
-      <div className="host-chrome h-full">
+      <style>{SUPERAPP_CHROME_CSS}</style>
+      <div className="superapp-chrome h-full">
         <Story />
       </div>
     </>
@@ -94,23 +99,23 @@ const withHostChrome: Decorator = (Story, context) => {
 };
 
 const preview: Preview = {
-  // Order matters: the last project decorator is the outermost. The token layer wraps the host
+  // Order matters: the last project decorator is the outermost. The token layer wraps the superapp
   // frame so the frame paints from the same :root the story does, and the chrome sheet wraps
-  // only the story, so a `Chrome/*` surface is painted by the package rather than a host.
-  decorators: [withHostFrame, withHostChrome, withTokens],
+  // only the story, so a `Chrome/*` surface is painted by the package rather than a superapp.
+  decorators: [withSuperappFrame, withSuperappChrome, withTokens],
   initialGlobals: {
     theme: "suite",
     mode: "light",
     density: DEFAULT_DENSITY,
     legibility: DEFAULT_LEGIBILITY,
-    host: "bare",
+    superapp: "bare",
   },
   globalTypes: {
-    host: {
-      description: "Host frame: the window chrome a story runs inside",
+    superapp: {
+      description: "Superapp frame: the window chrome a story runs inside",
       toolbar: {
         icon: "browser",
-        items: HOSTS.map((value) => ({ value, title: HOST_LABELS[value] })),
+        items: SUPERAPPS.map((value) => ({ value, title: SUPERAPP_LABELS[value] })),
         dynamicTitle: true,
       },
     },
@@ -152,10 +157,10 @@ const preview: Preview = {
   },
   parameters: {
     // The four roots are a layer order, not an alphabet. Components are the vocabulary;
-    // Workbench holds the catalog and patterns; Chrome is the host edge; Packs are surfaces.
+    // Workbench holds the catalog and patterns; Chrome is the superapp edge; Miniapps are surfaces.
     options: {
       storySort: {
-        order: ["Components", "Workbench", "Chrome", "Packs"],
+        order: ["Components", "Workbench", "Chrome", "Miniapps"],
       },
     },
     // Every story is a test. An axe violation fails it instead of waiting for someone to open

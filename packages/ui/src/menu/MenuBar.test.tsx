@@ -253,7 +253,11 @@ describe("WAI-ARIA menubar keyboard traversal", () => {
       <MenuBar
         title="Workspace"
         onOpenSearch={() => {}}
-        actions={<button type="button" data-testid="bar-action">Actions</button>}
+        actions={
+          <button type="button" data-testid="bar-action">
+            Actions
+          </button>
+        }
       />,
     );
 

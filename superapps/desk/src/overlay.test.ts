@@ -15,13 +15,13 @@ const tabSwitch: OverlayDescriptor = {
   trigger: "tab-switch",
   anchor,
   payload: {
-    rows: [{ id: "canvas", title: "Canvas", kind: "pack", active: true }],
+    rows: [{ id: "canvas", title: "Canvas", kind: "miniapp", active: true }],
   },
 };
 
-const packFold: OverlayDescriptor = {
-  kind: "pack-fold",
-  trigger: "pack-fold",
+const miniappFold: OverlayDescriptor = {
+  kind: "miniapp-fold",
+  trigger: "miniapp-fold",
   anchor,
   payload: {
     groups: [
@@ -47,7 +47,7 @@ const newTab: OverlayDescriptor = {
   trigger: "new-tab",
   anchor,
   payload: {
-    packs: [
+    miniapps: [
       {
         id: "canvas",
         name: "Canvas",
@@ -58,7 +58,7 @@ const newTab: OverlayDescriptor = {
       },
     ],
     screens: [{ id: "home", name: "Home" }],
-    openDocuments: [{ packId: "canvas", documentId: "q3" }],
+    openDocuments: [{ miniappId: "canvas", documentId: "q3" }],
   },
 };
 
@@ -71,7 +71,7 @@ const settings: OverlayDescriptor = {
     themeChoices: [{ id: "suite", name: "Suite" }],
     screens: [{ id: "home", name: "Home", home: true, open: false, readable: true }],
     library: {
-      packs: [],
+      miniapps: [],
       catalogue: [],
       cataloguePresent: false,
       catalogueSource: "The local catalogue directory is in use.",
@@ -99,22 +99,22 @@ const sync: OverlayDescriptor = {
 const command: OverlayDescriptor = {
   kind: "command",
   trigger: "command",
-  payload: { activePackId: "canvas" },
+  payload: { activeMiniappId: "canvas" },
 };
 
 describe("the overlay descriptor", () => {
   it("accepts the three bar surfaces, the two full surfaces and the Command Surface", () => {
     expect(isOverlayDescriptor(tabSwitch)).toBe(true);
-    expect(isOverlayDescriptor(packFold)).toBe(true);
+    expect(isOverlayDescriptor(miniappFold)).toBe(true);
     expect(isOverlayDescriptor(newTab)).toBe(true);
     expect(isOverlayDescriptor(settings)).toBe(true);
     expect(isOverlayDescriptor(sync)).toBe(true);
     expect(isOverlayDescriptor(command)).toBe(true);
-    expect(isOverlayDescriptor({ ...command, payload: { activePackId: null } })).toBe(true);
+    expect(isOverlayDescriptor({ ...command, payload: { activeMiniappId: null } })).toBe(true);
   });
 
   it("refuses a command descriptor with a bad payload or trigger", () => {
-    expect(isOverlayDescriptor({ ...command, payload: { activePackId: 3 } })).toBe(false);
+    expect(isOverlayDescriptor({ ...command, payload: { activeMiniappId: 3 } })).toBe(false);
     expect(isOverlayDescriptor({ ...command, payload: {} })).toBe(false);
     expect(isOverlayDescriptor({ ...command, trigger: "settings" })).toBe(false);
   });
@@ -150,9 +150,9 @@ describe("the overlay descriptor", () => {
     expect(JSON.stringify(tabSwitch)).not.toContain("/");
   });
 
-  it("accepts a fold row only when it carries the pack's own id", () => {
+  it("accepts a fold row only when it carries the miniapp's own id", () => {
     const withoutAction = {
-      ...packFold,
+      ...miniappFold,
       payload: {
         groups: [{ key: "g", rows: [{ key: "one", label: "One", role: "command" }] }],
       },
@@ -165,10 +165,10 @@ describe("the overlay action", () => {
   it("accepts every choice a bar surface can make", () => {
     for (const action of [
       { type: "activate-tab", tabId: "canvas" },
-      { type: "pack-menu", action: { id: "canvas.explain" } },
-      { type: "open-pack", packId: "canvas" },
-      { type: "open-document", packId: "canvas", documentId: "q3" },
-      { type: "new-document", packId: "canvas" },
+      { type: "miniapp-menu", action: { id: "canvas.explain" } },
+      { type: "open-miniapp", miniappId: "canvas" },
+      { type: "open-document", miniappId: "canvas", documentId: "q3" },
+      { type: "new-document", miniappId: "canvas" },
       { type: "open-screen", screenId: "home" },
       { type: "new-screen" },
       { type: "open-settings" },
@@ -186,10 +186,10 @@ describe("the overlay action", () => {
       },
       { type: "settings-open-screen", screenId: "home" },
       { type: "settings-set-home", screenId: "home" },
-      { type: "settings-install", packId: "canvas", version: "1.0.0" },
-      { type: "settings-reask-consent", packId: "canvas", capability: "documents" },
-      { type: "settings-uninstall", packId: "canvas", version: "0.9.0" },
-      { type: "settings-add-pack" },
+      { type: "settings-install", miniappId: "canvas", version: "1.0.0" },
+      { type: "settings-reask-consent", miniappId: "canvas", capability: "documents" },
+      { type: "settings-uninstall", miniappId: "canvas", version: "0.9.0" },
+      { type: "settings-add-miniapp" },
       { type: "settings-rotate-publisher" },
       { type: "settings-import-revocation" },
       { type: "sync-start" },
@@ -198,10 +198,10 @@ describe("the overlay action", () => {
     for (const action of actions) expect(isOverlayAction(action)).toBe(true);
   });
 
-  it("refuses an unknown type or a malformed pack id", () => {
-    expect(isOverlayAction({ type: "install-pack", packId: "canvas" })).toBe(false);
+  it("refuses an unknown type or a malformed miniapp id", () => {
+    expect(isOverlayAction({ type: "install-miniapp", miniappId: "canvas" })).toBe(false);
     expect(isOverlayAction({ type: "activate-tab" })).toBe(false);
-    expect(isOverlayAction({ type: "pack-menu", action: {} })).toBe(false);
+    expect(isOverlayAction({ type: "miniapp-menu", action: {} })).toBe(false);
     expect(isOverlayAction({ type: "settings-section", section: "lost" })).toBe(false);
   });
 
@@ -209,7 +209,7 @@ describe("the overlay action", () => {
     expect(overlayActionKeepsOpen({ type: "settings-section", section: "home" })).toBe(true);
     expect(overlayActionKeepsOpen({ type: "sync-start" })).toBe(true);
     expect(overlayActionKeepsOpen({ type: "settings-open-screen", screenId: "home" })).toBe(false);
-    expect(overlayActionKeepsOpen({ type: "open-pack", packId: "canvas" })).toBe(false);
+    expect(overlayActionKeepsOpen({ type: "open-miniapp", miniappId: "canvas" })).toBe(false);
   });
 
   it("accepts only the close reasons the overlay page may send", () => {
@@ -218,6 +218,6 @@ describe("the overlay action", () => {
     expect(isOverlayCloseReason("close")).toBe(true);
     expect(isOverlayCloseReason("action")).toBe(true);
     expect(isOverlayCloseReason("blur")).toBe(true);
-    expect(isOverlayCloseReason("host")).toBe(false);
+    expect(isOverlayCloseReason("superapp")).toBe(false);
   });
 });

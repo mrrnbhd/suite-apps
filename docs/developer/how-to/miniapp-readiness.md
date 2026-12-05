@@ -10,7 +10,7 @@ shape check are [Miniapp authoring](../reference/miniapp-authoring.md); the wind
 [Desktop Proof of Changes](./proof-of-changes.md).
 
 ```sh
-mise exec -- node scripts/pack-readiness.mjs
+mise exec -- node scripts/miniapp-readiness.mjs
 ```
 
 It is on-demand, like `proof-of-changes`, not a gate row: it builds all four miniapps, compiles the
@@ -23,9 +23,9 @@ run wrote; `--json` prints the structured result. The command writes
 1. **The signed artifact.** The app's own builder writes
    `miniapps/<app>/.dev/<id>-<version>.suiteminiapp` and its `.sha256` sidecar. The command reads the
    archive, checks the sidecar digest, verifies the Ed25519 signature against
-   `SUITE_PACK_PUBLIC_KEY`, verifies every payload hash, and checks the entry's launch metadata: a
+   `SUITE_MINIAPP_PUBLIC_KEY`, verifies every payload hash, and checks the entry's launch metadata: a
    CSP that names `default-src 'self'` and `connect-src 'self'`, and a module script.
-2. **Installability.** It installs the archive through `superapps/desk/src/installedPacks.ts` into a
+2. **Installability.** It installs the archive through `superapps/desk/src/installedMiniapps.ts` into a
    temporary Desk data root, checks `<root>/<id>/<version>/`, the installed manifest, every file hash,
    the installed capabilities and contributions, then removes the version and scans the root again.
 3. **The primary path.** It runs the miniapp's own suite that mounts the miniapp the way the superapp does:
@@ -66,7 +66,7 @@ carries its whole payload, not only an entry page.
 | Fact | Evidence |
 | --- | --- |
 | Artifact | `miniapps/budget/.dev/budget-<version>.suiteminiapp`, built by `pnpm budget:miniapp`; version from [its manifest](../../../miniapps/budget/pack/miniapp.json) |
-| Signature | `SUITE_PACK_PUBLIC_KEY`, `.sha256` sidecar and every payload hash |
+| Signature | `SUITE_MINIAPP_PUBLIC_KEY`, `.sha256` sidecar and every payload hash |
 | Launch metadata | The entry has a CSP naming `default-src 'self'` and `connect-src 'self'` and a module script; this is not a rendered window |
 | Install/remove | Desk's verified path; installed tree, manifest and hashes checked; removal leaves no version and a clean scan |
 | Primary path | [`miniapps/budget/pack/src/PackRender.test.tsx`](../../../miniapps/budget/pack/src/PackRender.test.tsx): a budget opens through the launcher, an edit is flushed, the export is a `.budget` file and the re-import carries the edit |
@@ -80,7 +80,7 @@ carries its whole payload, not only an entry page.
 | Fact | Evidence |
 | --- | --- |
 | Artifact | `miniapps/planner/.dev/planner-<version>.suiteminiapp`, built by `pnpm planner:miniapp`; version from [its manifest](../../../miniapps/planner/pack/miniapp.json) |
-| Signature | `SUITE_PACK_PUBLIC_KEY`, `.sha256` sidecar and every payload hash |
+| Signature | `SUITE_MINIAPP_PUBLIC_KEY`, `.sha256` sidecar and every payload hash |
 | Launch metadata | The entry has a CSP naming `default-src 'self'` and `connect-src 'self'` and a module script; this is not a rendered window |
 | Install/remove | Desk's verified path; the installed view carries the optional `relay` and `commands` capabilities and the command/scope providers |
 | Primary path | [`miniapps/planner/pack/src/PackRender.test.tsx`](../../../miniapps/planner/pack/src/PackRender.test.tsx): the miniapp boots from the superapp, writes a task and a day page, then re-imports its own export |
@@ -94,7 +94,7 @@ carries its whole payload, not only an entry page.
 | Fact | Evidence |
 | --- | --- |
 | Artifact | `miniapps/canvas/.dev/canvas-<version>.suiteminiapp`, built by `pnpm canvas:miniapp`; version from [its manifest](../../../miniapps/canvas/pack/miniapp.json) |
-| Signature | `SUITE_PACK_PUBLIC_KEY`, `.sha256` sidecar and every payload hash |
+| Signature | `SUITE_MINIAPP_PUBLIC_KEY`, `.sha256` sidecar and every payload hash |
 | Launch metadata | The entry has a CSP naming `default-src 'self'` and `connect-src 'self'` and a module script; this is not a rendered window |
 | Install/remove | Desk's verified path; the installed view keeps the optional `relay` capability |
 | Primary path | [`miniapps/canvas/pack/src/PackRender.test.tsx`](../../../miniapps/canvas/pack/src/PackRender.test.tsx): a board opens from the superapp envelope, an edit reaches the document, the `.canvas` export re-imports with the same card |
@@ -108,7 +108,7 @@ carries its whole payload, not only an entry page.
 | Fact | Evidence |
 | --- | --- |
 | Artifact | `miniapps/help/.dev/help-<version>.suiteminiapp`, built by `pnpm help:miniapp`; version from [its manifest](../../../miniapps/help/pack/miniapp.json) |
-| Signature | `SUITE_PACK_PUBLIC_KEY`, `.sha256` sidecar and every payload hash |
+| Signature | `SUITE_MINIAPP_PUBLIC_KEY`, `.sha256` sidecar and every payload hash |
 | Launch metadata | The entry has a CSP naming `default-src 'self'` and `connect-src 'self'` and a module script; this is not a rendered window |
 | Install/remove | Desk's verified path; the archive carries the generated index and compiled handbook pages |
 | Primary path | [`PackExplorer.test.tsx`](../../../miniapps/help/pack/src/PackExplorer.test.tsx) and [`Handbook.test.tsx`](../../../miniapps/help/pack/src/Handbook.test.tsx): the explorer renders from the bundled data, searches the handbook and renders an article |

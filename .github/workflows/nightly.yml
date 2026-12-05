@@ -89,7 +89,7 @@ jobs:
         run: pnpm --filter @suite/desk build:all
       - name: Package the unsigned Windows installer and zip
         run: pnpm --filter @suite/desk exec electron-builder --win nsis zip --publish never
-      - name: Pack catalogue and update-feed smoke
+      - name: Miniapp catalogue and update-feed smoke
         run: node superapps/desk/scripts/windows-smoke.mjs
       - name: Install smoke
         shell: pwsh
@@ -352,7 +352,7 @@ jobs:
           fi
           test -x "${unpacked}/suite"
           ls -d "${unpacked}"
-      - name: Build the host Flatpak
+      - name: Build the superapp Flatpak
         run: node scripts/flatpak.mjs --app desk --no-build --no-install
       - name: Bundle the Flatpak
         run: |

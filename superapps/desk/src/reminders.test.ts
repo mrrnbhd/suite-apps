@@ -17,7 +17,7 @@ import {
   type ReminderTimer,
 } from "./reminders.js";
 
-const PACK = "planner";
+const MINIAPP = "planner";
 const NOW = Date.parse("2026-11-24T09:00:00.000Z");
 
 /** A clock the test advances, so no test waits for wall time. */
@@ -127,63 +127,63 @@ function projected(id = "a", at = NOW + 60_000) {
   return {
     id,
     title: "Draft the plan",
-    body: "Ship the pack",
+    body: "Ship the miniapp",
     at,
-    deepLink: `suite://${PACK}/task/${id}`,
+    deepLink: `suite://${MINIAPP}/task/${id}`,
   };
 }
 
 describe("the reminder queue", () => {
-  it("stores a pack's rows with the capture time and survives a reopen", async () => {
+  it("stores a miniapp's rows with the capture time and survives a reopen", async () => {
     const file = await queueFile();
     const queue = await ReminderQueue.open(file);
-    await queue.replacePack(PACK, [projected()], NOW);
+    await queue.replaceMiniapp(MINIAPP, [projected()], NOW);
 
     const reopened = await ReminderQueue.open(file);
     expect(reopened.rows()).toEqual([
       {
         ...projected(),
-        packId: PACK,
+        miniappId: MINIAPP,
         capturedAt: NOW,
       },
     ]);
   });
 
-  it("replaces one pack's rows, leaves another pack alone, and is idempotent", async () => {
+  it("replaces one miniapp's rows, leaves another miniapp alone, and is idempotent", async () => {
     const queue = await ReminderQueue.open(await queueFile());
-    await queue.replacePack(PACK, [projected()], NOW);
-    await queue.replacePack("budget", [projected("b", NOW + 120_000)], NOW);
+    await queue.replaceMiniapp(MINIAPP, [projected()], NOW);
+    await queue.replaceMiniapp("budget", [projected("b", NOW + 120_000)], NOW);
 
-    await queue.replacePack(PACK, [projected("c", NOW + 30_000)], NOW);
+    await queue.replaceMiniapp(MINIAPP, [projected("c", NOW + 30_000)], NOW);
     const after = queue.rows();
-    await queue.replacePack(PACK, [projected("c", NOW + 30_000)], NOW);
+    await queue.replaceMiniapp(MINIAPP, [projected("c", NOW + 30_000)], NOW);
 
     expect(queue.rows()).toEqual(after);
-    expect(after.filter((row) => row.packId === PACK).map((row) => row.id)).toEqual(["c"]);
-    expect(after.filter((row) => row.packId === "budget").map((row) => row.id)).toEqual(["b"]);
+    expect(after.filter((row) => row.miniappId === MINIAPP).map((row) => row.id)).toEqual(["c"]);
+    expect(after.filter((row) => row.miniappId === "budget").map((row) => row.id)).toEqual(["b"]);
   });
 
-  it("removes every row a pack owns", async () => {
+  it("removes every row a miniapp owns", async () => {
     const queue = await ReminderQueue.open(await queueFile());
-    await queue.replacePack(PACK, [projected("a"), projected("b", NOW + 120_000)], NOW);
-    await queue.replacePack("budget", [projected("c")], NOW);
+    await queue.replaceMiniapp(MINIAPP, [projected("a"), projected("b", NOW + 120_000)], NOW);
+    await queue.replaceMiniapp("budget", [projected("c")], NOW);
 
-    await queue.remove(PACK, "a");
-    expect(queue.rowsFor(PACK).map((row) => row.id)).toEqual(["b"]);
+    await queue.remove(MINIAPP, "a");
+    expect(queue.rowsFor(MINIAPP).map((row) => row.id)).toEqual(["b"]);
 
-    await queue.removePack(PACK);
-    expect(queue.rowsFor(PACK)).toEqual([]);
+    await queue.removeMiniapp(MINIAPP);
+    expect(queue.rowsFor(MINIAPP)).toEqual([]);
     expect(queue.rowsFor("budget")).toHaveLength(1);
   });
 
-  it("prunes a pack that is no longer installed or no longer declares notifications", async () => {
+  it("prunes a miniapp that is no longer installed or no longer declares notifications", async () => {
     const queue = await ReminderQueue.open(await queueFile());
-    await queue.replacePack(PACK, [projected()], NOW);
-    await queue.replacePack("budget", [projected("b")], NOW);
+    await queue.replaceMiniapp(MINIAPP, [projected()], NOW);
+    await queue.replaceMiniapp("budget", [projected("b")], NOW);
 
     await queue.prune(new Set(["budget"]));
 
-    expect(queue.rowsFor(PACK)).toEqual([]);
+    expect(queue.rowsFor(MINIAPP)).toEqual([]);
     expect(queue.rowsFor("budget")).toHaveLength(1);
   });
 
@@ -196,7 +196,7 @@ describe("the reminder queue", () => {
         version: 1,
         permission: "granted",
         askedAt: 1_000,
-        rows: [{ ...projected(), packId: PACK, capturedAt: NOW }],
+        rows: [{ ...projected(), miniappId: MINIAPP, capturedAt: NOW }],
       }),
       "utf8",
     );
@@ -213,19 +213,19 @@ describe("the reminder queue", () => {
     expect((await ReminderQueue.open(file)).legacyPermission()).toBeNull();
   });
 
-  it("validates the rows a pack projects", () => {
-    expect(parseProjectedReminders([projected()], PACK)).toEqual([projected()]);
+  it("validates the rows a miniapp projects", () => {
+    expect(parseProjectedReminders([projected()], MINIAPP)).toEqual([projected()]);
 
     expect(() =>
-      parseProjectedReminders([{ ...projected(), deepLink: "suite://canvas/task/a" }], PACK),
+      parseProjectedReminders([{ ...projected(), deepLink: "suite://canvas/task/a" }], MINIAPP),
     ).toThrow(ReminderProjectionError);
-    expect(() => parseProjectedReminders([{ ...projected(), at: Number.NaN }], PACK)).toThrow(
+    expect(() => parseProjectedReminders([{ ...projected(), at: Number.NaN }], MINIAPP)).toThrow(
       ReminderProjectionError,
     );
-    expect(() => parseProjectedReminders([{ ...projected(), title: "" }], PACK)).toThrow(
+    expect(() => parseProjectedReminders([{ ...projected(), title: "" }], MINIAPP)).toThrow(
       ReminderProjectionError,
     );
-    expect(() => parseProjectedReminders([projected(), projected()], PACK)).toThrow(
+    expect(() => parseProjectedReminders([projected(), projected()], MINIAPP)).toThrow(
       ReminderProjectionError,
     );
   });
@@ -240,12 +240,12 @@ describe("the reminder scheduler", () => {
     queue = await ReminderQueue.open(file);
   });
 
-  it("fires a due row with the pack closed, then removes it", async () => {
+  it("fires a due row with the miniapp closed, then removes it", async () => {
     const clock = new ManualClock(NOW);
     const fake = delivery();
     const gate = consent();
     const scheduler = new ReminderScheduler({ queue, clock, delivery: fake, consent: gate });
-    await queue.replacePack(PACK, [projected("a", NOW + 60_000)], NOW);
+    await queue.replaceMiniapp(MINIAPP, [projected("a", NOW + 60_000)], NOW);
     await scheduler.start();
 
     clock.advance(59_999);
@@ -265,7 +265,7 @@ describe("the reminder scheduler", () => {
     const fake = delivery();
     const gate = consent();
     const scheduler = new ReminderScheduler({ queue, clock, delivery: fake, consent: gate });
-    await queue.replacePack(PACK, [projected("a", NOW - 60_000)], NOW);
+    await queue.replaceMiniapp(MINIAPP, [projected("a", NOW - 60_000)], NOW);
 
     await scheduler.start();
     clock.advance(0);
@@ -280,7 +280,11 @@ describe("the reminder scheduler", () => {
     const fake = delivery();
     const gate = consent();
     const scheduler = new ReminderScheduler({ queue, clock, delivery: fake, consent: gate });
-    await queue.replacePack(PACK, [projected("a", NOW + 1_000), projected("b", NOW + 2_000)], NOW);
+    await queue.replaceMiniapp(
+      MINIAPP,
+      [projected("a", NOW + 1_000), projected("b", NOW + 2_000)],
+      NOW,
+    );
     await scheduler.start();
 
     clock.advance(1_000);
@@ -312,7 +316,7 @@ describe("the reminder scheduler", () => {
         delivery: fake,
         consent: gate,
       });
-      await queue.replacePack(PACK, [projected("a", NOW)], NOW);
+      await queue.replaceMiniapp(MINIAPP, [projected("a", NOW)], NOW);
 
       await scheduler.start();
       clock.advance(0);
@@ -352,7 +356,7 @@ describe("the reminder scheduler", () => {
       consent: gate,
       onPermission: (permission) => states.push(permission),
     });
-    await queue.replacePack(PACK, [projected("a", NOW + 60_000)], NOW);
+    await queue.replaceMiniapp(MINIAPP, [projected("a", NOW + 60_000)], NOW);
 
     await scheduler.start();
     expect(gate.requests).toBe(1);
@@ -368,12 +372,12 @@ describe("the reminder scheduler", () => {
     scheduler.stop();
   });
 
-  it("keeps a denied pack's rows for a later grant", async () => {
+  it("keeps a denied miniapp's rows for a later grant", async () => {
     const clock = new ManualClock(NOW);
     const fake = delivery();
     const gate = consent("denied", null);
     const scheduler = new ReminderScheduler({ queue, clock, delivery: fake, consent: gate });
-    await queue.replacePack(PACK, [projected("a", NOW + 60_000)], NOW);
+    await queue.replaceMiniapp(MINIAPP, [projected("a", NOW + 60_000)], NOW);
     await scheduler.start();
 
     gate.remember("granted");

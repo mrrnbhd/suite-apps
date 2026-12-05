@@ -1,27 +1,27 @@
 /**
- * The pack-side doubles, as one entry point.
+ * The miniapp-side doubles, as one entry point.
  *
- * `@suite/miniapp-runtime/testing` is the workbench's host bridge and the three
- * pack suites' shared doubles: the document store and picker from `fakeHost`,
- * and the full in-memory `PackHost` from `memoryHost`. It is a test surface, not
+ * `@suite/miniapp-runtime/testing` is the workbench's superapp bridge and the three
+ * miniapp suites' shared doubles: the document store and picker from `fakeSuperapp`,
+ * and the full in-memory `SuperappServices` from `memorySuperapp`. It is a test surface, not
  * part of the shipped `@suite/miniapp-runtime` entry.
  */
-export type { MemoryDocuments, MemoryFiles, MemoryRecents } from "./fakeHost.js";
-export { memoryDocuments, memoryFiles, memoryRecents, textOf } from "./fakeHost.js";
+export type { MemoryDocuments, MemoryFiles, MemoryRecents } from "./fakeSuperapp.js";
+export { memoryDocuments, memoryFiles, memoryRecents, textOf } from "./fakeSuperapp.js";
 export type {
   MemoryCommands,
   MemoryFileTree,
   MemoryLifecycle,
   MemoryMenuBar,
   MemoryNotifications,
-  MemoryPackHost,
-  MemoryPackHostOptions,
   MemoryProjections,
   MemoryStorage,
-} from "./memoryHost.js";
+  MemorySuperappServices,
+  MemorySuperappServicesOptions,
+} from "./memorySuperapp.js";
 export {
-  createMemoryPackHost,
-  MEMORY_HOST_CAPABILITIES,
+  createMemorySuperappServices,
+  MEMORY_SUPERAPP_CAPABILITIES,
   memoryCommands,
   memoryDocumentRecord,
   memoryFileTree,
@@ -34,4 +34,4 @@ export {
   memoryRecent,
   memoryStorage,
   memoryTheme,
-} from "./memoryHost.js";
+} from "./memorySuperapp.js";

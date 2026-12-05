@@ -19,7 +19,7 @@ export const REMINDER_PROJECTION = "reminders";
 export const REMINDER_PACK_ID = "planner";
 
 export interface ReminderProjectionOptions {
-  readonly packId: string;
+  readonly miniappId: string;
   readonly now: Date;
 }
 
@@ -47,24 +47,24 @@ export function projectReminders(
       title: task?.title.trim().length ? task.title.trim() : "Untitled task",
       body: project,
       at: reminder.at,
-      deepLink: reminderLink(options.packId, reminder.id),
+      deepLink: reminderLink(options.miniappId, reminder.id),
     };
   });
 }
 
-export function reminderLink(packId: string, taskId: string): string {
-  return `suite://${packId}/task/${encodeURIComponent(taskId)}`;
+export function reminderLink(miniappId: string, taskId: string): string {
+  return `suite://${miniappId}/task/${encodeURIComponent(taskId)}`;
 }
 
 /** The task id a `suite://<pack>/task/<id>` launch names, or null. */
-export function taskIdFromLaunch(url: string, packId: string): string | null {
+export function taskIdFromLaunch(url: string, miniappId: string): string | null {
   let parsed: URL;
   try {
     parsed = new URL(url);
   } catch {
     return null;
   }
-  if (parsed.protocol !== "suite:" || parsed.hostname.toLowerCase() !== packId.toLowerCase()) {
+  if (parsed.protocol !== "suite:" || parsed.hostname.toLowerCase() !== miniappId.toLowerCase()) {
     return null;
   }
   const match = /^\/task\/(.+)$/u.exec(parsed.pathname);

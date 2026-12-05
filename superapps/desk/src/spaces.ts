@@ -5,10 +5,10 @@ import { LoroDoc } from "loro-crdt";
 import { z } from "zod";
 
 /**
- * The host's own document.
+ * The superapp's own document.
  *
- * This is the one document the host may parse: the host's space document. It holds what the
- * host is showing, not what any pack means. App documents stay with their packs.
+ * This is the one document the superapp may parse: the superapp's space document. It holds what the
+ * superapp is showing, not what any miniapp means. App documents stay with their miniapps.
  *
  * The shape is deliberately container-ready. A tab carries a `spaceId`, and the
  * document carries a default space today, so adding containers and saved spaces
@@ -18,13 +18,13 @@ import { z } from "zod";
 /**
  * The tab schema is forward-compatible with the screen model.
  *
- * Version 1 wrote a pack tab with no `kind`. `kind` is optional here so those
- * tabs keep reading; a missing kind is a pack tab. A screen tab has a
- * `screenId` and no pack fields. The document is never rewritten on read.
+ * Version 1 wrote a miniapp tab with no `kind`. `kind` is optional here so those
+ * tabs keep reading; a missing kind is a miniapp tab. A screen tab has a
+ * `screenId` and no miniapp fields. The document is never rewritten on read.
  */
 const tabSchema = z.object({
-  kind: z.enum(["pack", "screen"]).optional(),
-  packId: z.string().optional(),
+  kind: z.enum(["miniapp", "screen"]).optional(),
+  miniappId: z.string().optional(),
   screenId: z.string().optional(),
   title: z.string(),
   entry: z.string().optional(),
@@ -41,10 +41,10 @@ const spacesSchema = z.object({
   "tab-order": z.array(z.string()),
 });
 
-export interface PackSpaceTab {
-  readonly kind: "pack";
+export interface MiniappSpaceTab {
+  readonly kind: "miniapp";
   readonly id: string;
-  readonly packId: string;
+  readonly miniappId: string;
   readonly title: string;
   readonly entry: string;
 }
@@ -56,16 +56,16 @@ export interface ScreenSpaceTab {
   readonly title: string;
 }
 
-export type SpaceTab = PackSpaceTab | ScreenSpaceTab;
+export type SpaceTab = MiniappSpaceTab | ScreenSpaceTab;
 
 export interface SpaceState {
   readonly tabs: readonly SpaceTab[];
   readonly activeTabId: string | null;
 }
 
-export interface OpenPackTabInput {
-  readonly kind?: "pack";
-  readonly packId: string;
+export interface OpenMiniappTabInput {
+  readonly kind?: "miniapp";
+  readonly miniappId: string;
   readonly title: string;
   readonly entry: string;
 }
@@ -76,19 +76,19 @@ export interface OpenScreenTabInput {
   readonly title: string;
 }
 
-export type OpenTabInput = OpenPackTabInput | OpenScreenTabInput;
+export type OpenTabInput = OpenMiniappTabInput | OpenScreenTabInput;
 
 /** Open a screen tab unless one for this screen already exists. */
 export interface EnsureScreenTabInput {
   readonly screenId: string;
   readonly title: string;
-  /** Put a new tab first, so Home precedes any restored pack tab. */
+  /** Put a new tab first, so Home precedes any restored miniapp tab. */
   readonly first?: boolean;
 }
 
 const DEFAULT_SPACE = "default";
 
-/** Version 1 wrote pack tabs without `kind`; version 2 writes the discriminated shape. */
+/** Version 1 wrote miniapp tabs without `kind`; version 2 writes the discriminated shape. */
 export const SPACE_VERSION = 2;
 
 /**
@@ -170,13 +170,13 @@ export class SpaceStore {
       tab.set("screenId", input.screenId);
       opened = { kind: "screen", id, screenId: input.screenId, title: input.title };
     } else {
-      tab.set("kind", "pack");
-      tab.set("packId", input.packId);
+      tab.set("kind", "miniapp");
+      tab.set("miniappId", input.miniappId);
       tab.set("entry", input.entry);
       opened = {
-        kind: "pack",
+        kind: "miniapp",
         id,
-        packId: input.packId,
+        miniappId: input.miniappId,
         title: input.title,
         entry: input.entry,
       };
@@ -192,7 +192,7 @@ export class SpaceStore {
    * Open the one screen tab for `screenId`, or return the tab that already shows it.
    *
    * Home is created once per space document. `first` inserts it before any restored
-   * pack tab. It becomes active only when the document had no tabs at all: that is the
+   * miniapp tab. It becomes active only when the document had no tabs at all: that is the
    * first run, and a restored session keeps whatever it was showing.
    */
   async ensureScreenTab(
@@ -295,15 +295,15 @@ export class SpaceStore {
 
 type StoredTab = z.infer<typeof tabSchema>;
 
-/** Read one stored tab, treating a missing `kind` as the version-1 pack tab. */
+/** Read one stored tab, treating a missing `kind` as the version-1 miniapp tab. */
 function readTab(id: string, tab: StoredTab): SpaceTab | null {
-  const kind = tab.kind ?? "pack";
+  const kind = tab.kind ?? "miniapp";
   if (kind === "screen") {
     if (tab.screenId === undefined) return null;
     return { kind: "screen", id, screenId: tab.screenId, title: tab.title };
   }
-  if (tab.packId === undefined || tab.entry === undefined) return null;
-  return { kind: "pack", id, packId: tab.packId, title: tab.title, entry: tab.entry };
+  if (tab.miniappId === undefined || tab.entry === undefined) return null;
+  return { kind: "miniapp", id, miniappId: tab.miniappId, title: tab.title, entry: tab.entry };
 }
 
 async function quarantine(path: string, reason: string, error?: unknown): Promise<void> {

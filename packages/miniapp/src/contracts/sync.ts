@@ -1,11 +1,11 @@
 import { z } from "zod";
 
 /**
- * `suite.sync` — the capability a host provides to an app or pack.
+ * `suite.sync` — the capability a superapp provides to an app or miniapp.
  *
- * The boundary is the whole point of this module. The app or pack owns the document and the
- * group keys: it seals an update before the host can see it and opens a frame after the host
- * has moved it. The host owns the socket, the relay address and the readable membership
+ * The boundary is the whole point of this module. The app or miniapp owns the document and the
+ * group keys: it seals an update before the superapp can see it and opens a frame after the superapp
+ * has moved it. The superapp owns the socket, the relay address and the readable membership
  * metadata, and it never holds a key that could open a frame.
  *
  * So there are exactly two things on the wire here: opaque sealed frames and the roster the
@@ -13,7 +13,7 @@ import { z } from "zod";
  * no plaintext payload and no key appears in either.
  *
  * This is a contract, not a service. Planner and Canvas implement it in their main processes
- * today over the sync service they already have; a host can implement the same surface later
+ * today over the sync service they already have; a superapp can implement the same surface later
  * without either app changing its UI or its document layer.
  */
 
@@ -31,8 +31,8 @@ export const SUITE_SYNC_STATUSES = [
 /**
  * What sync is doing, as one value.
  *
- * `syncing.count` is the host's frame count when this device joined. It is a liveness signal,
- * not a document version: a host's numbering is about its log, not about what the document
+ * `syncing.count` is the superapp's frame count when this device joined. It is a liveness signal,
+ * not a document version: a superapp's numbering is about its log, not about what the document
  * contains. `waiting` means a join was asked for and the welcome has not arrived; `removed`
  * means an owner decided this device is out, which is not a failure to retry.
  */
@@ -64,9 +64,9 @@ export const suiteSyncInviteRoleSchema = z.enum(["editor", "viewer"]);
 export type SuiteSyncInviteRole = z.infer<typeof suiteSyncInviteRoleSchema>;
 
 /**
- * One device the host's readable metadata names.
+ * One device the superapp's readable metadata names.
  *
- * A device id is a fingerprint, not a secret: the host already pins it at join. A name and a
+ * A device id is a fingerprint, not a secret: the superapp already pins it at join. A name and a
  * role are the only parts a person sees, because "which device may write" is a question a hex
  * string cannot answer.
  */
@@ -101,9 +101,9 @@ export const suiteSyncMembershipNoticeSchema = z
 export type SuiteSyncMembershipNotice = z.infer<typeof suiteSyncMembershipNoticeSchema>;
 
 /**
- * A sealed frame, as the host carries it.
+ * A sealed frame, as the superapp carries it.
  *
- * The app or pack produced it with its group key. The host may read the protocol's routing
+ * The app or miniapp produced it with its group key. The superapp may read the protocol's routing
  * header — enough to number and forward it — but not the payload, and it has no key to open.
  */
 export type SuiteSyncFrame = Uint8Array;
@@ -177,15 +177,15 @@ export class SuiteSyncCapabilityError extends Error implements SuiteSyncError {
 }
 
 /**
- * The host's surface for one workspace.
+ * The superapp's surface for one workspace.
  *
- * `enable` takes the workspace id explicitly rather than reading one from the host's open
- * document. That is what lets the same host serve a pack, whose document the host cannot read.
+ * `enable` takes the workspace id explicitly rather than reading one from the superapp's open
+ * document. That is what lets the same superapp serve a miniapp, whose document the superapp cannot read.
  * The id is the sync identity the document already owns, never a key.
  *
- * `send` and `onFrame` are the sealed-frame channel. The bytes are already sealed when a pack
+ * `send` and `onFrame` are the sealed-frame channel. The bytes are already sealed when a miniapp
  * is the caller; an implementation that owns the group key seals on entry and opens on exit,
- * and either way no frame reaches a host unsealed. Membership notices travel beside the frames,
+ * and either way no frame reaches a superapp unsealed. Membership notices travel beside the frames,
  * because the roster is readable metadata while the frames are not.
  */
 export interface SuiteSyncCapability {
@@ -204,13 +204,13 @@ export interface SuiteSyncCapability {
   /** Ask to join from a link somebody shared. */
   join(link: string): Promise<SuiteSyncStatus>;
 
-  /** Who the readable membership metadata names, as the host last said. */
+  /** Who the readable membership metadata names, as the superapp last said. */
   members(): Promise<readonly SuiteSyncMember[]>;
 
-  /** Hand one sealed frame to the host. The host stores and forwards it, never opens it. */
+  /** Hand one sealed frame to the superapp. The superapp stores and forwards it, never opens it. */
   send(frame: SuiteSyncFrame): Promise<void>;
 
-  /** Take one sealed frame the host delivered, in the order the host stored it. */
+  /** Take one sealed frame the superapp delivered, in the order the superapp stored it. */
   onFrame(listener: (frame: SuiteSyncFrame) => void): () => void;
 
   /** Act on a roster change. No document text travels with it. */

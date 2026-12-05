@@ -24,7 +24,7 @@ Ed25519 follows RFC 8032. The signature covers `canonical.json`, not the JSON te
 The canonical form is the S3.3 rule:
 
 - Fields appear in the fixed order `format`, `id`, `name`, `description`, `version`, `ring`, `entry`,
-  `contractVersion`, `minHost`, `minimumHostVersion`, `publisher`, `capabilities`,
+  `contractVersion`, `minSuperapp`, `minimumSuperappVersion`, `publisher`, `capabilities`,
   `optionalCapabilities`, `documents`, `blobs`, `sync`, `network`, `platforms`, `input`,
   `defaultLocale`, `locales`, `widgets`, `codeWidgets`, `components`, `contributions`,
   `subpackages`, `addons`, `export`, `license`, `source`, `deprecated`, `replacement`, `sunset`,
@@ -43,7 +43,7 @@ does not use.
 ## How it was produced
 
 A fresh throwaway Ed25519 key pair was generated. `@suite/miniapp`'s `canonicalManifestBytes` produced
-the canonical bytes and `signPackManifest` produced the signature. The secret half was discarded; it
+the canonical bytes and `signMiniappManifest` produced the signature. The secret half was discarded; it
 is not a release key and is not committed. The vector only has to verify, not to be re-signed.
 
 ## How to reproduce

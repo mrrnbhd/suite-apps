@@ -59,7 +59,7 @@ function DrawerPanel({ side }: { readonly side?: "left" | "right" }) {
 const meta = {
   title: "Components/Drawer",
   component: Drawer,
-  tags: ["pack:suite", "layer:primitive", "status:experimental"],
+  tags: ["miniapp:suite", "layer:primitive", "status:experimental"],
   args: {
     open: true,
     onClose: () => {},

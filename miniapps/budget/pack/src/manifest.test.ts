@@ -12,7 +12,7 @@ import manifestText from "../miniapp.json?raw";
  */
 const manifest = JSON.parse(manifestText) as {
   readonly ring?: string;
-  readonly minHost?: number;
+  readonly minSuperapp?: number;
   readonly capabilities?: readonly string[];
   readonly documents?: readonly {
     readonly id: string;
@@ -37,7 +37,7 @@ describe("Budget's declared document", () => {
 
   it("names its ring, host floor and capabilities for the catalogue", () => {
     expect(manifest.ring).toBe("stable");
-    expect(manifest.minHost).toBe(1);
+    expect(manifest.minSuperapp).toBe(1);
     expect(manifest.capabilities).toEqual(["documents", "files"]);
   });
 });

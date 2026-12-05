@@ -33,8 +33,8 @@ export interface RelaySyncLifecycleOptions extends SyncLifecycleOptions {
   /**
    * How to open a socket for a given certificate pin.
    *
-   * A pack does not open the socket itself: its host does, and hands back a connection that
-   * forwards opaque bytes. The pack's adapter turns that into the WebSocket shape the relay
+   * A miniapp does not open the socket itself: its superapp does, and hands back a connection that
+   * forwards opaque bytes. The miniapp's adapter turns that into the WebSocket shape the relay
    * client expects. A `null` fingerprint means a plaintext loopback relay.
    */
   readonly webSocketFor: OpenSyncWebSocket;
@@ -43,8 +43,8 @@ export interface RelaySyncLifecycleOptions extends SyncLifecycleOptions {
 /**
  * The renderer lifecycle: the shared core with a caller-supplied socket.
  *
- * This entry imports no `node:` module. It is the one a pack uses, because a pack has no
- * filesystem, no TLS stack and no certificate to hash — only the host's relay service.
+ * This entry imports no `node:` module. It is the one a miniapp uses, because a miniapp has no
+ * filesystem, no TLS stack and no certificate to hash — only the superapp's relay service.
  */
 export async function createRelaySyncLifecycle(
   options: RelaySyncLifecycleOptions,
@@ -53,7 +53,7 @@ export async function createRelaySyncLifecycle(
   return createSyncLifecycleCore(rest, webSocketFor);
 }
 
-/** A test seam, so a suite can hand the core a factory without a host. */
+/** A test seam, so a suite can hand the core a factory without a superapp. */
 export function relaySocketFor(factory: RelayWebSocketFactory): OpenSyncWebSocket {
   return () => factory;
 }

@@ -22,7 +22,7 @@ describe("Desk Reset Suite wiring", () => {
     expect(main).toContain(`onChrome(CHROME_IPC.reset, () => resetSuiteFromSettings())`);
     expect(main).toContain(`onOverlay(OVERLAY_IPC.reset, () => resetSuiteFromSettings())`);
     expect(main).toContain("resetSuite({ dataRoot: dataRootFor() })");
-    expect(main).toContain("closeAllPackViews");
+    expect(main).toContain("closeAllMiniappViews");
     expect(main).toContain("relaySupervisor?.stop()");
   });
 
@@ -48,9 +48,9 @@ describe("Desk Reset Suite wiring", () => {
     expect(overlay).toContain("setResetNotice(result.message)");
   });
 
-  it("closes pack views without finishing the overlay that owns Settings", () => {
+  it("closes miniapp views without finishing the overlay that owns Settings", () => {
     const method = windowSource.slice(
-      windowSource.indexOf("closeAllPackViews"),
+      windowSource.indexOf("closeAllMiniappViews"),
       windowSource.indexOf("async newTab"),
     );
     expect(method).toContain("this.#syncViewVisibility()");
@@ -58,7 +58,7 @@ describe("Desk Reset Suite wiring", () => {
     expect(method).not.toContain("#finishOverlay");
   });
 
-  it("stops the host when the old tree cannot be put back", () => {
+  it("stops the superapp when the old tree cannot be put back", () => {
     expect(main).toContain('error.code === "recovery-needed"');
     expect(main).toContain("app.exit(1)");
     expect(main).toContain("cleanupPending");

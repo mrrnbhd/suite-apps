@@ -43,7 +43,7 @@ offset 0    8 bytes   magic, the ASCII text "SUITEDOC"
 offset 8    2 bytes   envelope version, big-endian (1 today)
 offset 10   4 bytes   header length, big-endian
 offset 14   n bytes   header: canonical UTF-8 JSON, keys in this order —
-                      documentId, packId, payloadChecksum, payloadLength, publisher, schemaVersion
+                      documentId, miniappId, payloadChecksum, payloadLength, publisher, schemaVersion
 offset 14+n           payload: exactly payloadLength bytes and no trailer
 ```
 

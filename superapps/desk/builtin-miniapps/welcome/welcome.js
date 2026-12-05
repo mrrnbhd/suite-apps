@@ -1,8 +1,8 @@
-// window.suite is the host preload bridge. It is absent if this page is opened
-// outside the host, so every entry point checks for it before use.
+// window.suite is the superapp preload bridge. It is absent if this page is opened
+// outside the superapp, so every entry point checks for it before use.
 const api = window.suite;
 
-const packIdEl = document.getElementById("pack-id");
+const miniappIdEl = document.getElementById("miniapp-id");
 const notesEl = document.getElementById("notes");
 const nameEl = document.getElementById("note-name");
 const editorEl = document.getElementById("editor");
@@ -30,7 +30,7 @@ function formatDate(time) {
   return new Date(time).toLocaleString();
 }
 
-// The host stores opaque bytes; the pack owns the format.
+// The superapp stores opaque bytes; the miniapp owns the format.
 function encodeNote(text) {
   return encoder.encode(JSON.stringify({ text }));
 }
@@ -101,7 +101,7 @@ function setEditorEnabled(enabled) {
 
 async function openNote(id) {
   const doc = await api.documents.open(id);
-  if (!doc) throw new Error("host returned no document.");
+  if (!doc) throw new Error("superapp returned no document.");
 
   current = doc;
   editorEl.value = decodeNote(doc.bytes);
@@ -164,12 +164,12 @@ async function testSibling() {
   try {
     const doc = await api.documents.open("../scratch/scratch.txt");
     if (doc) {
-      setStatus("Host returned a document for a traversal path — unexpected.", "bad");
+      setStatus("Superapp returned a document for a traversal path — unexpected.", "bad");
     } else {
-      setStatus("Refused as expected: the host returned null.", "ok");
+      setStatus("Refused as expected: the superapp returned null.", "ok");
     }
   } catch (err) {
-    setStatus(`Refused as expected by the host: ${err.message}`, "ok");
+    setStatus(`Refused as expected by the superapp: ${err.message}`, "ok");
   }
 }
 
@@ -178,7 +178,7 @@ async function testFilesCapability() {
   try {
     const entries = await api.files.list("");
     setStatus(
-      `Host returned ${entries.length} entries without the files capability — unexpected.`,
+      `Superapp returned ${entries.length} entries without the files capability — unexpected.`,
       "bad",
     );
   } catch (err) {
@@ -213,19 +213,19 @@ async function init() {
   bind();
 
   if (!api) {
-    packIdEl.textContent = "unavailable";
-    setStatus("window.suite is missing — open this pack inside the host.", "bad");
+    miniappIdEl.textContent = "unavailable";
+    setStatus("window.suite is missing — open this miniapp inside the superapp.", "bad");
     return;
   }
 
-  packIdEl.textContent = api.packId;
+  miniappIdEl.textContent = api.miniappId;
 
   try {
     const notes = await refresh();
     const message =
       notes.length === 0
         ? "Ready. No notes yet — create one above."
-        : `Ready. ${notes.length} note(s) in this pack.`;
+        : `Ready. ${notes.length} note(s) in this miniapp.`;
     setStatus(message);
   } catch (err) {
     setStatus(`Could not list documents: ${err.message}`, "bad");

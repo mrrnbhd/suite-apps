@@ -57,7 +57,7 @@ const canvasSlots = {
 } as const;
 
 describe("menu-bar slots", () => {
-  it("accepts what a real pack publishes", () => {
+  it("accepts what a real miniapp publishes", () => {
     const parsed = parseMenuSlots(canvasSlots);
     expect(parsed.ok).toBe(true);
     if (!parsed.ok) return;
@@ -189,7 +189,7 @@ describe("menu-bar slots", () => {
     expect(longDescription.ok).toBe(false);
   });
 
-  it("describes an empty bar without any pack material", () => {
+  it("describes an empty bar without any miniapp material", () => {
     expect(parseMenuSlots(emptyMenuSlots()).ok).toBe(true);
     const empty = emptyMenuSlots();
     expect(empty.navigation).toEqual([]);
@@ -205,7 +205,7 @@ describe("menu-bar slots", () => {
     expect(parsed.ok).toBe(false);
   });
 
-  it("rejects an id that is not the pack-local dotted shape", () => {
+  it("rejects an id that is not the miniapp-local dotted shape", () => {
     for (const id of ["Canvas Share", "canvas/share", "../canvas", "", "canvas..share"]) {
       expect(isMenuSlotId(id), id).toBe(false);
     }
@@ -213,7 +213,7 @@ describe("menu-bar slots", () => {
     expect(isMenuSlotId("Canvas.Share")).toBe(false);
   });
 
-  it("rejects a control kind the host does not draw", () => {
+  it("rejects a control kind the superapp does not draw", () => {
     const parsed = parseMenuSlots({
       ...canvasSlots,
       navigation: [{ kind: "slider", id: "canvas.zoom", label: "Zoom" }],
@@ -221,7 +221,7 @@ describe("menu-bar slots", () => {
     expect(parsed.ok).toBe(false);
   });
 
-  it("rejects markup and fields it does not know, so a pack cannot smuggle styling", () => {
+  it("rejects markup and fields it does not know, so a miniapp cannot smuggle styling", () => {
     const withUnknown = parseMenuSlots({
       ...canvasSlots,
       actions: [{ id: "canvas.share", label: "Share", className: "text-red-500" }],
@@ -233,7 +233,7 @@ describe("menu-bar slots", () => {
       actions: [{ id: "canvas.share", label: "<img src=x onerror=alert(1)>" }],
     });
     // A label is text, not markup: it is accepted as a string and can never be parsed as
-    // HTML because the host renders it as a text node. Length is the only bound we need.
+    // HTML because the superapp renders it as a text node. Length is the only bound we need.
     expect(withHtml.ok).toBe(true);
   });
 
@@ -273,13 +273,13 @@ describe("menu-bar slots", () => {
   });
 });
 
-describe("the action a host echoes back", () => {
-  it("is a pack-local id, optionally naming the row inside it", () => {
+describe("the action a superapp echoes back", () => {
+  it("is a miniapp-local id, optionally naming the row inside it", () => {
     expect(isMenuSlotAction({ id: "canvas.explain" })).toBe(true);
     expect(isMenuSlotAction({ id: "canvas.boards", item: "canvas.board.q3" })).toBe(true);
   });
 
-  it("refuses a press the host could not have produced", () => {
+  it("refuses a press the superapp could not have produced", () => {
     expect(isMenuSlotAction(null)).toBe(false);
     expect(isMenuSlotAction({})).toBe(false);
     expect(isMenuSlotAction({ id: "Canvas Share" })).toBe(false);

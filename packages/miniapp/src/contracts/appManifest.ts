@@ -8,7 +8,7 @@ import { suiteWidgetsSchema } from "./widgets.js";
  *
  * The manifest deliberately carries **no executable path**. A file that names
  * the binary to run would let a stale or tampered manifest point a launcher at
- * anything; the host's own install record names what may run.
+ * anything; the superapp's own install record names what may run.
  */
 export const SUITE_APP_MANIFEST_FORMAT = "suite.app";
 
@@ -18,7 +18,7 @@ export const SUITE_PROTOCOL_PREFIX = "suite://";
 const APP_ID_PATTERN = /^[a-z][a-z0-9-]{0,31}$/u;
 const SEMVER_PATTERN = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/u;
 
-/** Lower kebab-case. It is also the deep-link host, the manifest directory name and the relay key. */
+/** Lower kebab-case. It is also the deep-link superapp, the manifest directory name and the relay key. */
 export const suiteAppIdSchema = z
   .string()
   .regex(APP_ID_PATTERN, "an app id is lower kebab-case, 1-32 characters");
@@ -26,7 +26,7 @@ export const suiteAppIdSchema = z
 export const suiteSemverSchema = z.string().regex(SEMVER_PATTERN, "expected a semver version");
 
 /**
- * What an app can do, stated positively so the host can say "this app is older than
+ * What an app can do, stated positively so the superapp can say "this app is older than
  * the hub expects" instead of failing at a missing route.
  */
 export const suiteCapabilitySchema = z.enum([
@@ -87,7 +87,7 @@ export const suiteAppManifestSchema = z
     update: suiteAppUpdateSchema.optional(),
     capabilities: z.array(suiteCapabilitySchema).max(16).default([]),
     /**
-     * The host surfaces this app offers. Absent means none, which is what every
+     * The superapp surfaces this app offers. Absent means none, which is what every
      * manifest written before widgets said — the default is how those apps stay
      * unchanged rather than gaining an empty field they never declared.
      */
@@ -120,8 +120,8 @@ export function parseAppManifest(value: unknown): ContractParse<SuiteAppManifest
 /**
  * Whether this app can be launched by a hub implementing `hubContract`.
  *
- * Called in both directions: the host asks "can I route to this app?", and the app
- * asks "did the host hand me a link in a shape I understand?".
+ * Called in both directions: the superapp asks "can I route to this app?", and the app
+ * asks "did the superapp hand me a link in a shape I understand?".
  */
 export function manifestFitsHub(
   manifest: Pick<SuiteAppManifest, "contractVersion">,

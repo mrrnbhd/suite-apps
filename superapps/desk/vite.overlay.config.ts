@@ -10,7 +10,7 @@ import { defineConfig } from "vite";
  * two pages share `chrome.css`, and one library build would force both entries onto one
  * asset name. `emptyOutDir` is false because this writes beside the chrome bundle and
  * `scripts/stage.mjs` copies the page's HTML there; `base` stays relative because the
- * host serves it from `suite-desk://`.
+ * superapp serves it from `suite-desk://`.
  */
 export default defineConfig({
   base: "./",

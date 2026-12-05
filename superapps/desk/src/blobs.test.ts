@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { PackBlob } from "@suite/miniapp";
+import type { MiniappBlob } from "@suite/miniapp";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { BlobError, BlobStores } from "./blobs.js";
 
@@ -21,20 +21,20 @@ afterEach(async () => {
 const encode = (text: string): Uint8Array => new TextEncoder().encode(text);
 const checksumOf = (bytes: Uint8Array): string => createHash("sha256").update(bytes).digest("hex");
 
-const scope = { containerId: "default", packId: "note-pack" };
-const otherScope = { containerId: "default", packId: "other-pack" };
+const scope = { containerId: "default", miniappId: "note-miniapp" };
+const otherScope = { containerId: "default", miniappId: "other-miniapp" };
 
-const declarations: readonly PackBlob[] = [
+const declarations: readonly MiniappBlob[] = [
   { store: "assets", class: "asset" },
   { store: "previews", class: "derived" },
   { store: "scratch", class: "cache" },
 ];
 
-const blobPath = (...parts: string[]): string => join(root, "default", "note-pack", ...parts);
+const blobPath = (...parts: string[]): string => join(root, "default", "note-miniapp", ...parts);
 
 describe("blob classes", () => {
   // spec: S6.7
-  it("keeps asset, derived and cache in separate pack-scoped stores", async () => {
+  it("keeps asset, derived and cache in separate miniapp-scoped stores", async () => {
     const asset = await stores.put(scope, declarations, "assets", encode("a photo"));
     const derived = await stores.put(scope, declarations, "previews", encode("a thumbnail"));
     const cache = await stores.put(scope, declarations, "scratch", encode("a search index"));
@@ -52,19 +52,19 @@ describe("blob classes", () => {
     );
     expect((await stores.get(scope, declarations, "scratch", cache.sha256))?.class).toBe("cache");
 
-    // A second pack at the same container has its own roots: the address alone
-    // is not enough to read another pack's blob.
+    // A second miniapp at the same container has its own roots: the address alone
+    // is not enough to read another miniapp's blob.
     expect(await stores.get(otherScope, declarations, "assets", asset.sha256)).toBeNull();
     expect(await stores.list(otherScope, declarations, "assets")).toEqual([]);
   });
 
   // spec: S2.2
-  it("keeps two publishers' blobs apart under one pack id", async () => {
+  it("keeps two publishers' blobs apart under one miniapp id", async () => {
     const alpha = { ...scope, publisherId: "alpha" };
     const beta = { ...scope, publisherId: "beta" };
 
     const photo = await stores.put(alpha, declarations, "assets", encode("alpha's photo"));
-    expect(await readdir(join(root, "default", "alpha~note-pack", "asset"))).toEqual([
+    expect(await readdir(join(root, "default", "alpha~note-miniapp", "asset"))).toEqual([
       photo.sha256,
     ]);
     expect(await stores.list(beta, declarations, "assets")).toEqual([]);
@@ -128,7 +128,7 @@ describe("blob classes", () => {
   });
 
   // spec: S6.7
-  it("refuses a store the pack did not declare", async () => {
+  it("refuses a store the miniapp did not declare", async () => {
     const refused = await stores
       .put(scope, declarations, "elsewhere", encode("bytes"))
       .catch((error) => error);

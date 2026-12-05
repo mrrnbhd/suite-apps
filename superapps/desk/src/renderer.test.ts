@@ -11,8 +11,8 @@ const read = (path: string): string => readFileSync(path, "utf8");
 const appSource = read(join(chromeDir, "App.tsx"));
 const screenSource = read(join(sharedChromeDir, "ScreensSurface.tsx"));
 const commandSource = read(join(sharedChromeDir, "CommandSurface.tsx"));
-const settingsSource = read(join(sharedChromeDir, "PackSettings.tsx"));
-const librarySource = read(join(sharedChromeDir, "PackLibrary.tsx"));
+const settingsSource = read(join(sharedChromeDir, "MiniappSettings.tsx"));
+const librarySource = read(join(sharedChromeDir, "MiniappLibrary.tsx"));
 const appShelfSource = read(join(sharedChromeDir, "AppShelf.tsx"));
 const pageSource = read(join(here, "renderer", "react", "chrome.tsx"));
 const pageHtml = read(join(here, "renderer", "index.html"));
@@ -25,20 +25,20 @@ const sharedCss = read(join(sharedChromeDir, "chrome.css"));
  *
  * They read the sources because the page cannot run in a Node test: every surface's
  * markup is proved by its own render test in `@suite/ui`, and these assert that Desk
- * composes the shared surfaces and wires them to the host's actions. Desk owns the
+ * composes the shared surfaces and wires them to the superapp's actions. Desk owns the
  * snapshot and the bridge; the surfaces live once in the package.
  */
 describe("the Home composition", () => {
   it("hands the desk.apps widget body to the launcher shelf", () => {
-    // Home draws the shelf; Settings keeps the full library, and PackHomeGrid stays
+    // Home draws the shelf; Settings keeps the full library, and MiniappHomeGrid stays
     // the card grid the Settings/Home work owns.
     expect(appSource).toContain('widget.registryId === "desk.apps"');
     expect(appSource).toContain("<AppShelf");
-    expect(appSource).not.toContain("<PackHomeGrid");
-    expect(appSource).toContain("<PackLibrary");
+    expect(appSource).not.toContain("<MiniappHomeGrid");
+    expect(appSource).toContain("<MiniappLibrary");
     expect(appShelfSource).toContain("Apps shelf");
     expect(appSource).not.toContain("function renderAppsWidget");
-    expect(screenSource).toContain("renderHostWidget");
+    expect(screenSource).toContain("renderSuperappWidget");
   });
 
   it("keeps the whole catalogue's presence separate from the uninstalled rows", () => {
@@ -94,7 +94,7 @@ describe("the Home composition", () => {
     });
   });
 
-  it("draws the Screens manager and calls the host actions it names", () => {
+  it("draws the Screens manager and calls the superapp actions it names", () => {
     expect(appSource).toContain("<ScreensSurface");
     expect(screenSource).toContain("function ScreensPanel");
     for (const action of [
@@ -112,11 +112,11 @@ describe("the Home composition", () => {
     expect(screenSource).not.toContain("screens.json");
   });
 
-  it("draws Settings over the same catalogue and calls the host's theme and Home actions", () => {
-    expect(appSource).toContain("<PackSettings");
+  it("draws Settings over the same catalogue and calls the superapp's theme and Home actions", () => {
+    expect(appSource).toContain("<MiniappSettings");
     expect(appSource).toContain("api.setTheme");
     expect(appSource).toContain("api.setHomeScreen");
-    expect(settingsSource).toContain("<PackLibrary");
+    expect(settingsSource).toContain("<MiniappLibrary");
     expect(screenSource).not.toContain("localStorage");
   });
 
@@ -144,7 +144,7 @@ describe("the Home composition", () => {
     expect(screenSource).toContain("matchesWidgetQuery");
   });
 
-  it("draws the Command Surface and calls the host actions it names", () => {
+  it("draws the Command Surface and calls the superapp actions it names", () => {
     expect(appSource).toContain("<CommandSurface");
     expect(commandSource).toContain("function CommandSurfaceView");
     expect(commandSource).toContain("const invokeSelected");
@@ -239,7 +239,7 @@ describe("the chrome's keyboard", () => {
 
 describe("the chrome's height", () => {
   it("reports the measured bar height instead of assuming 44px", () => {
-    // The bar is one row on a Screen and two when a pack published material, and both
+    // The bar is one row on a Screen and two when a miniapp published material, and both
     // rows follow density, so the main process has to be told what the bar really is.
     expect(appSource).toContain("getBoundingClientRect().height");
     expect(appSource).toContain("api.chromeHeight(height)");
@@ -266,7 +266,7 @@ describe("the overlay page", () => {
     expect(overlaySource).toContain("createRoot(container)");
     expect(overlaySource).toContain("suiteOverlay");
     expect(overlayApp).toContain("<NewTabPicker");
-    expect(overlayApp).toContain("<PackSettings");
+    expect(overlayApp).toContain("<MiniappSettings");
     expect(overlayApp).toContain("<SyncPanel");
     expect(overlayApp).toContain("<CommandSurface");
     expect(overlayApp).toContain("overlay-scrim");

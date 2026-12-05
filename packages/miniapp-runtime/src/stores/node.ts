@@ -8,7 +8,7 @@ import type { SyncStoreFiles } from "./port.js";
  *
  * A write goes through a temporary sibling and is renamed over the target, with mode 0600:
  * half a group is not a group, and a private key is not shared with the account's other
- * users. This is the path both Electron hosts already used, kept byte-for-byte in layout.
+ * users. This is the path both Electron superapps already used, kept byte-for-byte in layout.
  */
 export function createNodeStoreFiles(dataDir: string): SyncStoreFiles {
   const absolute = (path: string): string => join(dataDir, path);

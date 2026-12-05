@@ -1,11 +1,11 @@
 # AGENTS.md
 
 Suite Go is the mobile member of the Suite: one Android app that is the hub and quick surface for the
-suite, and a host for the full applications behind a narrow contract. Capacitor, React 19, TypeScript
+suite, and a superapp for the full applications behind a narrow contract. Capacitor, React 19, TypeScript
 strict, Loro CRDT documents, Tailwind-free hand-rolled CSS until the theme system lands. This file is
 the entry point for AI agents and the short version for humans.
 
-Read [docs/host/go/contract.md](../../docs/developer/reference/go/contract.md) before touching the module contract, and
+Read [docs/superapp/go/contract.md](../../docs/developer/reference/go/contract.md) before touching the module contract, and
 [docs/developer/how-to/add-a-miniapp.md](../../docs/developer/how-to/add-a-miniapp.md) before adding a surface to the shell.
 
 ## The two rules
@@ -31,12 +31,12 @@ Both are load-bearing. A change that needs a domain name to work belongs in that
 
 | Path                        | Purpose                                                                |
 | --------------------------- | ---------------------------------------------------------------------- |
-| `superapps/go/src/contract` | The module contract: declarations, routing, host interfaces, teardown  |
-| `src/host`                  | Container services: documents, storage, recents, pins, theme, routing  |
-| `src/shell`                 | The container, the module frame, and the pack bootstrap over the frame |
+| `superapps/go/src/contract` | The module contract: declarations, routing, superapp interfaces, teardown  |
+| `src/superapp`                  | Container services: documents, storage, recents, pins, theme, routing  |
+| `src/shell`                 | The container, the module frame, and the miniapp bootstrap over the frame |
 | `src/modules`               | Domain modules. `scratch` is a reference module and is disposable      |
 | `android`                   | The generated native project, plus the share intent                    |
-| `scripts`                   | `preflight`, the install/watch loop, `webeval`, and pack signing       |
+| `scripts`                   | `preflight`, the install/watch loop, `webeval`, and miniapp signing       |
 
 ## Commands
 
@@ -58,8 +58,8 @@ pnpm --dir ../.. planner:miniapp   # the one signed Planner artifact, from the r
 
 There is no Go-only Planner build. `miniapps/planner` builds the renderer and its bridge once, and
 Suite Desk and Suite Go install the same signed archive; the Go shell supplies `window.suite` from
-the frame transport before the pack's first script.
-[docs/host/go/planner.md](../../docs/developer/reference/go/planner.md) states what the pack owns and which
+the frame transport before the miniapp's first script.
+[docs/superapp/go/planner.md](../../docs/developer/reference/go/planner.md) states what the miniapp owns and which
 boundaries it writes at.
 
 ## Verify
@@ -91,7 +91,7 @@ when no accessibility service is bound — both of which read as defects that ar
 - Files are `camelCase.ts`, components are `PascalCase.tsx`, tests are co-located `*.test.ts`.
   Type-only imports use `import type`.
 - **UI copy says "app"; these docs say "domain".** The desktop launcher installs _apps_, so the shell
-  does too. "Domain" is the architecture word for the same three things, and "pack" is the file that
+  does too. "Domain" is the architecture word for the same three things, and "miniapp" is the file that
   carries one. Do not let a refactor rename the user-facing string to match the internal term.
 - Conventional commit messages.
 - All verification is local. Name the local command; never claim an external service gates `main`.

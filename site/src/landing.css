@@ -755,21 +755,21 @@ html[data-mode-choice="dark"] .mode-icon-dark {
   aspect-ratio: 4 / 3;
 }
 
-/* ---- Hosts -------------------------------------------------------------- */
+/* ---- Superapps -------------------------------------------------------------- */
 
-.hosts {
+.superapps {
   padding: clamp(4rem, 8vw, 7rem) 0;
   border-top: 1px solid var(--hairline);
 }
 
-.host-pair {
+.superapp-pair {
   display: grid;
   grid-template-columns: minmax(0, 1.16fr) minmax(0, 0.84fr);
   gap: clamp(2rem, 5vw, 4rem);
   align-items: end;
 }
 
-.host {
+.superapp {
   min-width: 0;
   margin: 0;
 }
@@ -810,7 +810,7 @@ html[data-mode-choice="dark"] .mode-icon-dark {
   color: var(--ink-faint);
 }
 
-.host-shot-desk {
+.superapp-shot-desk {
   aspect-ratio: 16 / 9;
   border: 0;
   border-radius: 0;
@@ -834,16 +834,16 @@ html[data-mode-choice="dark"] .mode-icon-dark {
   opacity: 0.55;
 }
 
-.host-shot-go {
+.superapp-shot-go {
   aspect-ratio: 9 / 17;
   border-radius: var(--phone-screen-radius);
 }
 
-.host-caption {
+.superapp-caption {
   padding-top: 1.1rem;
 }
 
-.host-caption h3 {
+.superapp-caption h3 {
   margin: 0;
   font-family: var(--font-display);
   font-size: 1.45rem;
@@ -851,7 +851,7 @@ html[data-mode-choice="dark"] .mode-icon-dark {
   letter-spacing: -0.02em;
 }
 
-.host-caption p {
+.superapp-caption p {
   max-width: 46ch;
   margin: 0.4rem 0 0.7rem;
   color: var(--ink-muted);
@@ -859,7 +859,7 @@ html[data-mode-choice="dark"] .mode-icon-dark {
   line-height: 1.6;
 }
 
-.host-meta {
+.superapp-meta {
   color: var(--ink-faint);
   font-size: 0.6875rem;
   font-weight: 600;
@@ -1735,7 +1735,7 @@ html[data-mode-choice="dark"] .mode-icon-dark {
 /* ---- Responsive --------------------------------------------------------- */
 
 @media (max-width: 1080px) {
-  .host-pair {
+  .superapp-pair {
     grid-template-columns: minmax(0, 1fr) minmax(0, 0.8fr);
   }
 
@@ -1777,7 +1777,7 @@ html[data-mode-choice="dark"] .mode-icon-dark {
   .why-grid,
   .section-head,
   .app-row,
-  .host-pair,
+  .superapp-pair,
   .install-grid,
   .docs-links {
     grid-template-columns: 1fr;
@@ -1812,12 +1812,12 @@ html[data-mode-choice="dark"] .mode-icon-dark {
     max-width: 50ch;
   }
 
-  .host-pair {
+  .superapp-pair {
     gap: 2.6rem;
     justify-items: start;
   }
 
-  .host-go {
+  .superapp-go {
     justify-self: center;
   }
 

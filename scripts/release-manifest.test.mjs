@@ -5,10 +5,10 @@
  * spec: D2.1
  */
 import assert from "node:assert/strict";
-import { mkdtempSync, writeFileSync, readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { spawnSync } from "node:child_process";
 import { describe, it } from "node:test";
 import { apkIdentityFor, buildManifest, sha256File, windowsAppId } from "./release-manifest.mjs";
 

@@ -34,7 +34,7 @@ describe("parseDeepLink", () => {
     expect(parsed("suite://canvas").segments).toEqual([]);
   });
 
-  it("lower-cases the app id, because opaque hosts keep their case", () => {
+  it("lower-cases the app id, because opaque superapps keep their case", () => {
     expect(parsed("suite://CANVAS/workspace/ws_1").app).toBe("canvas");
   });
 
@@ -69,7 +69,7 @@ describe("parseDeepLink", () => {
     expect(rejected("suite://budget/x", ["canvas"])).toBe("unknown-app");
   });
 
-  it("refuses an empty host", () => {
+  it("refuses an empty superapp", () => {
     expect(rejected("suite:///canvas/x")).toBe("unknown-app");
   });
 

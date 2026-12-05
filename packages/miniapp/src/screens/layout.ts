@@ -10,16 +10,16 @@ import {
 /**
  * The Screen's responsive composition, without a DOM.
  *
- * A host draws the same document on a wide window and a phone. The document owns the
+ * A superapp draws the same document on a wide window and a phone. The document owns the
  * order, the size class and each row's weights; this module turns those facts into a
- * layout a renderer can follow. It never reads a registry or pack code.
+ * layout a renderer can follow. It never reads a registry or miniapp code.
  *
  * The phone rule is deliberate: a row never squeezes two widgets into half width.
  * Below `SCREEN_LAYOUT_NARROW_WIDTH` every row becomes one horizontal, snapping line;
  * a row of two keeps readable cards and the person scrolls or pages between them.
  */
 
-/** The width below which the host uses one column and scrolls rows. */
+/** The width below which the superapp uses one column and scrolls rows. */
 export const SCREEN_LAYOUT_NARROW_WIDTH = 760;
 
 /** The wide layout is the document's four-cell grid; a row spans it by its size. */
@@ -134,7 +134,7 @@ export function screenLayout(screen: Screen, viewport: ScreenLayoutViewport): Sc
 }
 
 /**
- * A host that cannot draw a row still shows every placement, stacked, with a note.
+ * A superapp that cannot draw a row still shows every placement, stacked, with a note.
  *
  * This is the fallback the contract promises: nothing disappears because one build
  * lacks the row primitive. The children keep their order and settings.

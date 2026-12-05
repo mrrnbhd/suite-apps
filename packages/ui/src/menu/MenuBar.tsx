@@ -4,7 +4,7 @@ import { FOCUS_RING, MOTION } from "../tokens.js";
 import { menuBarKeyDown } from "./menuKeys.js";
 
 export interface MenuBarProps extends Omit<ComponentProps<"header">, "title"> {
-  /** Zone 1: Host branding / navigation anchor */
+  /** Zone 1: Superapp branding / navigation anchor */
   readonly mark?: ReactNode | undefined;
   /** Back to launcher or home destination URL */
   readonly homeHref?: string | undefined;
@@ -40,7 +40,7 @@ export interface MenuBarProps extends Omit<ComponentProps<"header">, "title"> {
   /** Zone 6: Domain contextual action buttons */
   readonly actions?: ReactNode | undefined;
 
-  /** Zone 7: Host controls (theme toggle, window controls, mobile capsule) */
+  /** Zone 7: Superapp controls (theme toggle, window controls, mobile capsule) */
   readonly controls?: ReactNode | undefined;
 
   /** Fallback slot for takeover content / children */
@@ -54,13 +54,13 @@ export interface MenuBarProps extends Omit<ComponentProps<"header">, "title"> {
  * Generalized cross-app top application bar ("Menu Bar").
  *
  * Implements the 7 semantic zones:
- * 1. `mark`: Host branding / navigation anchor with optional `onNavigateHome`.
+ * 1. `mark`: Superapp branding / navigation anchor with optional `onNavigateHome`.
  * 2. `context`: Title, subtitle, inline renaming, and document dropdown menu.
  * 3. `navigation`: Active mini-app takeover slot (tabs, board switcher, date nav).
  * 4. `search`: Universal search trigger (`⌘K`).
  * 5. `peers` & `sync`: Peer presence cluster and `<SyncPill />`.
  * 6. `actions`: Domain contextual action buttons.
- * 7. `controls`: Host controls (theme toggle, window controls, mobile capsule).
+ * 7. `controls`: Superapp controls (theme toggle, window controls, mobile capsule).
  */
 export const MenuBar = forwardRef<HTMLElement, MenuBarProps>(function MenuBar(
   {
@@ -166,7 +166,7 @@ export const MenuBar = forwardRef<HTMLElement, MenuBarProps>(function MenuBar(
       // Horizontal arrow traversal is a *menubar* behaviour. On a plain header it would
       // hijack the arrows from every control inside it — a text field, a tab strip, a
       // dropdown — which is the bug this gate removes. Composites that want their own
-      // arrows (the tab strip, a pack's tablist) keep them and stop propagation.
+      // arrows (the tab strip, a miniapp's tablist) keep them and stop propagation.
       onKeyDown={onKeyDown ?? (role === "menubar" ? menuBarKeyDown : undefined)}
       className={cx(
         "app-bar @container relative z-20 flex h-[var(--menu-bar-height,44px)] shrink-0 items-center gap-3 bg-[color-mix(in_srgb,var(--surface)_72%,transparent)] px-4 text-[length:var(--text-body,13px)] text-[var(--ink)] shadow-[inset_0_-1px_0_var(--hairline)] backdrop-blur-md",

@@ -13,13 +13,13 @@ import {
 } from "@suite/superapp-runtime/policy/backup";
 
 /**
- * The desktop host's encrypted backup adapter.
+ * The desktop superapp's encrypted backup adapter.
  *
  * The shared codec owns the bytes; this module owns the data root. It walks the
  * root once, keeps only the entries the shared classifier includes, adds a
- * synthetic `state/installed-packs.json` so the installed apps are recorded (the
+ * synthetic `state/installed-miniapps.json` so the installed apps are recorded (the
  * person reinstalls them; nothing restores the code automatically), and seals
- * the set with `createBackup` for host `desk`.
+ * the set with `createBackup` for superapp `desk`.
  *
  * Restore is deliberately conservative. The bundle is decrypted and every
  * checksum is verified in memory first. The entries are written to an owner-only
@@ -30,12 +30,12 @@ import {
  * data root untouched; a failure during it puts the old root back, and a crash
  * between the two renames is undone on the next start from the marker.
  *
- * A bundle records `host: "desk"`; the other host's bundle is refused before a
+ * A bundle records `superapp: "desk"`; the other superapp's bundle is refused before a
  * write. The device identity may replace this device's key, but declining keeps
  * the current key, and a bundle with no identity also leaves it alone.
  */
 
-export interface InstalledPackMetadata {
+export interface InstalledMiniappMetadata {
   readonly id: string;
   readonly publisher: string;
   readonly version: string;
@@ -46,10 +46,10 @@ export interface BackupSummary {
   readonly createdAt: number;
   readonly bytes: number;
   readonly documents: number;
-  readonly packFiles: number;
+  readonly miniappFiles: number;
   readonly state: number;
   readonly identity: number;
-  readonly installedPacks: readonly InstalledPackMetadata[];
+  readonly installedMiniapps: readonly InstalledMiniappMetadata[];
 }
 
 export type BackupRestoreErrorCode =
@@ -360,17 +360,17 @@ interface CollectedEntry extends BackupInputEntry {
 
 async function collectFromRoot(
   dataRoot: string,
-  installedPacks: readonly InstalledPackMetadata[] | undefined,
+  installedMiniapps: readonly InstalledMiniappMetadata[] | undefined,
 ): Promise<readonly CollectedEntry[]> {
   const collected: CollectedEntry[] = [];
   const rootStat = await stat(dataRoot).catch(() => null);
   if (rootStat === null || !rootStat.isDirectory()) {
-    if (installedPacks !== undefined) {
+    if (installedMiniapps !== undefined) {
       collected.push({
         kind: "state",
-        path: "state/installed-packs.json",
-        bytes: installedPacksBytes(installedPacks),
-        absolutePath: join(dataRoot, "state", "installed-packs.json"),
+        path: "state/installed-miniapps.json",
+        bytes: installedMiniappsBytes(installedMiniapps),
+        absolutePath: join(dataRoot, "state", "installed-miniapps.json"),
       });
     }
     return collected;
@@ -404,13 +404,13 @@ async function collectFromRoot(
   };
   await walk(dataRoot);
 
-  if (installedPacks !== undefined) {
-    const metadataPath = "state/installed-packs.json";
+  if (installedMiniapps !== undefined) {
+    const metadataPath = "state/installed-miniapps.json";
     const index = collected.findIndex((entry) => entry.path === metadataPath);
     const entry: CollectedEntry = {
       kind: "state",
       path: metadataPath,
-      bytes: installedPacksBytes(installedPacks),
+      bytes: installedMiniappsBytes(installedMiniapps),
       absolutePath: join(dataRoot, ...metadataPath.split("/")),
     };
     if (index === -1) collected.push(entry);
@@ -420,26 +420,26 @@ async function collectFromRoot(
   return collected;
 }
 
-function installedPacksBytes(packs: readonly InstalledPackMetadata[]): Uint8Array {
-  const sorted = [...packs].sort((left, right) => {
+function installedMiniappsBytes(miniapps: readonly InstalledMiniappMetadata[]): Uint8Array {
+  const sorted = [...miniapps].sort((left, right) => {
     if (left.id !== right.id) return left.id < right.id ? -1 : 1;
     return left.version < right.version ? -1 : left.version > right.version ? 1 : 0;
   });
   return new TextEncoder().encode(
     `${JSON.stringify({
       version: 1,
-      packs: sorted.map((pack) => ({
-        id: pack.id,
-        publisher: pack.publisher,
-        version: pack.version,
-        capabilities: [...pack.capabilities].sort(),
+      miniapps: sorted.map((miniapp) => ({
+        id: miniapp.id,
+        publisher: miniapp.publisher,
+        version: miniapp.version,
+        capabilities: [...miniapp.capabilities].sort(),
       })),
     })}\n`,
   );
 }
 
-/** Read the installed-pack metadata a bundle (or a data root) records. */
-export function parseInstalledPacks(bytes: Uint8Array): readonly InstalledPackMetadata[] {
+/** Read the installed-miniapp metadata a bundle (or a data root) records. */
+export function parseInstalledMiniapps(bytes: Uint8Array): readonly InstalledMiniappMetadata[] {
   let value: unknown;
   try {
     value = JSON.parse(new TextDecoder().decode(bytes));
@@ -448,9 +448,9 @@ export function parseInstalledPacks(bytes: Uint8Array): readonly InstalledPackMe
   }
   if (typeof value !== "object" || value === null || Array.isArray(value)) return [];
   const record = value as Record<string, unknown>;
-  if (!Array.isArray(record.packs)) return [];
-  const packs: InstalledPackMetadata[] = [];
-  for (const candidate of record.packs) {
+  if (!Array.isArray(record.miniapps)) return [];
+  const miniapps: InstalledMiniappMetadata[] = [];
+  for (const candidate of record.miniapps) {
     if (typeof candidate !== "object" || candidate === null) continue;
     const row = candidate as Record<string, unknown>;
     if (
@@ -461,36 +461,36 @@ export function parseInstalledPacks(bytes: Uint8Array): readonly InstalledPackMe
     ) {
       continue;
     }
-    packs.push({
+    miniapps.push({
       id: row.id,
       publisher: row.publisher,
       version: row.version,
       capabilities: row.capabilities.filter((value): value is string => typeof value === "string"),
     });
   }
-  return packs;
+  return miniapps;
 }
 
 /** Build a `.suitebackup` file from one data root. */
 export async function exportBackup(options: {
   readonly dataRoot: string;
   readonly passphrase: string;
-  readonly installedPacks: readonly InstalledPackMetadata[];
+  readonly installedMiniapps: readonly InstalledMiniappMetadata[];
   readonly now?: () => number;
 }): Promise<Uint8Array> {
-  const collected = await collectFromRoot(options.dataRoot, options.installedPacks);
+  const collected = await collectFromRoot(options.dataRoot, options.installedMiniapps);
   const bytes = await createBackup(
     collected.map(({ kind, path, bytes }) => ({ kind, path, bytes })),
     options.passphrase,
     {
-      host: "desk",
+      superapp: "desk",
       ...(options.now === undefined ? {} : { createdAt: options.now() }),
     },
   );
   if (bytes.byteLength > DEFAULT_BACKUP_LIMITS.maxContainerBytes) {
     throw new BackupError(
       "too-large",
-      "This installation is larger than this host's backup limit. Nothing was written.",
+      "This installation is larger than this superapp's backup limit. Nothing was written.",
     );
   }
   return bytes;
@@ -507,7 +507,7 @@ export async function backupExistingRoot(options: {
     collected.map(({ kind, path, bytes }) => ({ kind, path, bytes })),
     options.passphrase,
     {
-      host: "desk",
+      superapp: "desk",
       ...(options.now === undefined ? {} : { createdAt: options.now() }),
     },
   );
@@ -519,12 +519,12 @@ export function summarise(
     readonly createdAt: number;
     readonly entries: readonly { readonly kind: BackupEntryKind }[];
   },
-  installedPacks: readonly InstalledPackMetadata[],
+  installedMiniapps: readonly InstalledMiniappMetadata[],
   bytes: number,
 ): BackupSummary {
   const counts: Record<BackupEntryKind, number> = {
     document: 0,
-    "pack-file": 0,
+    "miniapp-file": 0,
     state: 0,
     identity: 0,
   };
@@ -533,20 +533,20 @@ export function summarise(
     createdAt: manifest.createdAt,
     bytes,
     documents: counts.document,
-    packFiles: counts["pack-file"],
+    miniappFiles: counts["miniapp-file"],
     state: counts.state,
     identity: counts.identity,
-    installedPacks,
+    installedMiniapps,
   };
 }
 
 /** Decrypt a bundle enough to describe it, without writing anything. */
 export async function inspectBackup(bytes: Uint8Array, passphrase: string): Promise<BackupSummary> {
-  const opened = await openBackup(bytes, passphrase, { expectedHost: "desk" });
-  const metadata = opened.entries.find((entry) => entry.path === "state/installed-packs.json");
+  const opened = await openBackup(bytes, passphrase, { expectedSuperapp: "desk" });
+  const metadata = opened.entries.find((entry) => entry.path === "state/installed-miniapps.json");
   return summarise(
     opened.manifest,
-    metadata === undefined ? [] : parseInstalledPacks(metadata.bytes),
+    metadata === undefined ? [] : parseInstalledMiniapps(metadata.bytes),
     bytes.byteLength,
   );
 }
@@ -597,7 +597,7 @@ async function hasData(directory: string): Promise<boolean> {
   }
 }
 
-/** Write one bundle to a host-chosen destination atomically. */
+/** Write one bundle to a superapp-chosen destination atomically. */
 export async function writeBackupFile(destination: string, bytes: Uint8Array): Promise<void> {
   const temporary = `${destination}.tmp-${randomUUID()}`;
   let handle: Awaited<ReturnType<typeof open>> | null = null;
@@ -630,20 +630,20 @@ export async function writeBackupFile(destination: string, bytes: Uint8Array): P
  * person who replaces the wrong identity still has the old state in one file.
  */
 export async function restoreBackup(options: RestoreOptions): Promise<RestoreResult> {
-  const opened = await openBackup(options.bytes, options.passphrase, { expectedHost: "desk" });
+  const opened = await openBackup(options.bytes, options.passphrase, { expectedSuperapp: "desk" });
   for (const entry of opened.entries) {
     if (classifyBackupPath(entry.path) !== entry.kind) {
       throw new BackupRestoreError(
         "invalid-bundle",
-        "This backup names an entry this host cannot restore. Nothing was changed.",
+        "This backup names an entry this superapp cannot restore. Nothing was changed.",
       );
     }
   }
 
-  const metadata = opened.entries.find((entry) => entry.path === "state/installed-packs.json");
+  const metadata = opened.entries.find((entry) => entry.path === "state/installed-miniapps.json");
   const summary = summarise(
     opened.manifest,
-    metadata === undefined ? [] : parseInstalledPacks(metadata.bytes),
+    metadata === undefined ? [] : parseInstalledMiniapps(metadata.bytes),
     options.bytes.byteLength,
   );
 
@@ -678,7 +678,7 @@ export async function restoreBackup(options: RestoreOptions): Promise<RestoreRes
   }
 
   // A declined identity keeps this device's key. A bundle with no identity also
-  // leaves the current key alone, so both hosts agree on "keep this device".
+  // leaves the current key alone, so both superapps agree on "keep this device".
   const bundleIdentity = opened.entries.filter((entry) => entry.kind === "identity");
   const useBundleIdentity = options.includeIdentity === true && bundleIdentity.length > 0;
   const entries: BackupInputEntry[] = opened.entries
@@ -839,11 +839,11 @@ export async function dataRootPresent(dataRoot: string): Promise<boolean> {
   return hasData(dataRoot);
 }
 
-/** The file names a data root keeps, for tests and for a host's own diagnostics. */
+/** The file names a data root keeps, for tests and for a superapp's own diagnostics. */
 export async function listBackupEntries(dataRoot: string): Promise<readonly string[]> {
   const collected = await collectFromRoot(dataRoot, undefined);
   return collected.map((entry) => `${entry.kind}:${entry.path}`).sort();
 }
 
-/** The shared error is re-exported so a host catches one class from its adapter. */
+/** The shared error is re-exported so a superapp catches one class from its adapter. */
 export { BackupError };

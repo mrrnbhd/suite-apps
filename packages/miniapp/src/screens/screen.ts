@@ -10,17 +10,17 @@ import {
 } from "../contracts/index.js";
 
 /**
- * A Screen — the host's composition of widget instances.
+ * A Screen — the superapp's composition of widget instances.
  *
  * The decision is [Widgets and Screens](../../../docs/reference/decisions.md#widgets-and-screens).
- * A Screen is the host's document, not an app's: it names which widgets are placed, at
+ * A Screen is the superapp's document, not an app's: it names which widgets are placed, at
  * what size and with which instance settings. It carries no app data, no code and no
  * path. The Loro half lives in `document.ts`; this module is the shape and its parser.
  *
  * Two rules shape the parser:
  *
  * - A registry id stays whatever the Screen says. This package does not know which apps
- *   are installed, so an id it cannot resolve is retained, not dropped. The host draws
+ *   are installed, so an id it cannot resolve is retained, not dropped. The superapp draws
  *   the unknown tile and keeps the entry.
  * - A newer version is refused with a sentence. Guessing at a shape written by a
  *   future build is how one field silently becomes another.
@@ -31,7 +31,7 @@ export const SUITE_SCREEN_FORMAT = "suite.screen";
 /** Bumped when the shape changes; an older reader refuses rather than guesses. */
 export const SUITE_SCREEN_VERSION = 3;
 
-/** The placement budget, rows included. Keeps one Screen bounded on every host. */
+/** The placement budget, rows included. Keeps one Screen bounded on every superapp. */
 export const MAX_SCREEN_PLACEMENTS = 64;
 
 /** How long one committed placement change stays undoable. */
@@ -82,7 +82,7 @@ export interface OccupiedPlacement {
 /**
  * The first free cell for a new placement, scanning left to right and top to bottom.
  *
- * A new widget has no coordinates until it is placed. The host asks for the first cell
+ * A new widget has no coordinates until it is placed. The superapp asks for the first cell
  * that fits, which is what keeps "Add widget" deterministic and non-overlapping. The
  * fallback appends below every occupied row rather than refusing the add.
  */
@@ -124,7 +124,7 @@ export interface PlacedWidget extends OccupiedPlacement {
   readonly registryId: string;
 }
 
-/** One placement the host must move before applying the requested one. */
+/** One placement the superapp must move before applying the requested one. */
 export interface PlacementMove {
   readonly registryId: string;
   readonly x: number;
@@ -155,7 +155,7 @@ export interface PlacementRequest {
 export interface PlacementOptions {
   /** True when the request adds a placement rather than moving an existing one. */
   readonly adding?: boolean;
-  /** The host's ceiling, normally `MAX_SCREEN_PLACEMENTS`. */
+  /** The superapp's ceiling, normally `MAX_SCREEN_PLACEMENTS`. */
   readonly limit?: number;
 }
 
@@ -198,7 +198,7 @@ function firstFreeBelow(
  * Resolve one drop or resize without ever writing an overlap.
  *
  * A requested placement keeps its target; an occupied neighbour is moved to the first
- * free cell at or below the target's bottom row. The host applies `moves` first, then
+ * free cell at or below the target's bottom row. The superapp applies `moves` first, then
  * the requested position, through the document's `place` primitive. The ceiling is the
  * Screen's placement budget; an add is refused whole rather than half-applied.
  */
@@ -271,7 +271,7 @@ export function screenPlacementCount(entries: readonly ScreenEntry[]): number {
   return entries.reduce((count, entry) => count + (isScreenRow(entry) ? entry.items.length : 1), 0);
 }
 
-/** A Screen's own id. The host chooses the file path; this is never a path itself. */
+/** A Screen's own id. The superapp chooses the file path; this is never a path itself. */
 const SCREEN_ID_PATTERN = /^[a-z0-9][a-z0-9-]{0,63}$/u;
 
 export const suiteScreenIdSchema = z
@@ -426,7 +426,7 @@ export type Screen = z.infer<typeof suiteScreenSchema>;
 
 export type ScreenRefusalReason = "corrupt" | "newer";
 
-/** The refusal a host shows. `message` is a complete sentence, not a code. */
+/** The refusal a superapp shows. `message` is a complete sentence, not a code. */
 export interface ScreenRefusal {
   readonly ok: false;
   readonly reason: ScreenRefusalReason;
@@ -443,7 +443,7 @@ export function corruptScreenRefusal(
   return { ok: false, reason: "corrupt", message, issues };
 }
 
-/** Build the refusal a host shows when a snapshot or state is not a Screen. */
+/** Build the refusal a superapp shows when a snapshot or state is not a Screen. */
 export function screenCorruption(
   message: string,
   issues: readonly ContractIssue[] = [],
@@ -456,7 +456,7 @@ export function screenCorruption(
  *
  * `format` is checked first so a dashboard or an app document says "not a screen"
  * rather than listing missing fields. A numeric version above this build's is the one
- * case that gets a distinct reason and sentence: the host can explain it and leave the
+ * case that gets a distinct reason and sentence: the superapp can explain it and leave the
  * file alone. An older version is migrated by `migration.ts`, not guessed at here.
  */
 export function parseScreen(value: unknown): ScreenParse {

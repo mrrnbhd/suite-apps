@@ -14,7 +14,7 @@ import { RelaySupervisor } from "./relaySupervisor.js";
  * `build:all` compiles `dist/relayWorker.js` and the relay it imports before
  * `check:full` runs, so the gate exercises it. A direct `vitest` run against an
  * unbuilt checkout skips rather than fails: the fake tests still cover the
- * contract there, and the supervisor no longer needs the host's executable.
+ * contract there, and the supervisor no longer needs the superapp's executable.
  */
 const deskRoot = process.cwd();
 const workerEntry = join(deskRoot, "dist", "relayWorker.js");

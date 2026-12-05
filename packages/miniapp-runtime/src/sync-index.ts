@@ -6,7 +6,7 @@
  * reconnect policy. Each app still owns its installation key, its contacts decision, its
  * capability surface, its IPC names and the events it raises from the shared core.
  *
- * A pack imports `@suite/miniapp-runtime/relay` instead: the same core, with a socket its host
+ * A miniapp imports `@suite/miniapp-runtime/relay` instead: the same core, with a socket its superapp
  * supplies, and no `node:` module in the graph.
  */
 export {

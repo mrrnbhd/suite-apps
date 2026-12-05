@@ -1,9 +1,9 @@
 /**
- * Slop host scoping: the decision that lets a docs or scripts push skip the
- * host builds must not skip one that changed.
+ * Slop superapp scoping: the decision that lets a docs or scripts push skip the
+ * superapp builds must not skip one that changed.
  *
  * The synthetic graph covers the rules; the last block reads this repository so
- * the two hosts are the pipeline's rows, not names this file remembers.
+ * the two superapps are the pipeline's rows, not names this file remembers.
  *
  * spec: C4.1 C4.2
  */
@@ -35,7 +35,7 @@ function selected(paths) {
   return computeSlopTargets({ paths, projects: PROJECTS, targets: TARGETS });
 }
 
-describe("slop host scoping", () => {
+describe("slop superapp scoping", () => {
   it("builds only Desk for a Desk source change", () => {
     assert.deepEqual(selected(["superapps/desk/src/main.ts"]), {
       desk: true,
@@ -54,7 +54,7 @@ describe("slop host scoping", () => {
     assert.equal(result.any, true);
   });
 
-  it("builds both when a shared package reaches both hosts", () => {
+  it("builds both when a shared package reaches both superapps", () => {
     const result = selected(["packages/ui/src/button.tsx"]);
     assert.equal(result.desk, true);
     assert.equal(result.go, true);
@@ -67,7 +67,7 @@ describe("slop host scoping", () => {
     assert.equal(result.go, true);
   });
 
-  it("builds only the host that depends on the package", () => {
+  it("builds only the superapp that depends on the package", () => {
     const result = selected(["packages/miniapp/src/contracts/index.ts"]);
     assert.equal(result.desk, true, "Desk reaches contracts through @suite/miniapp");
     assert.equal(result.go, false, "Go does not depend on contracts in this graph");
@@ -97,7 +97,7 @@ describe("slop host scoping", () => {
     assert.equal(result.any, true);
   });
 
-  it("publishes nothing for an app neither host depends on", () => {
+  it("publishes nothing for an app neither superapp depends on", () => {
     const result = selected(["miniapps/canvas/src/board.tsx"]);
     assert.equal(result.any, false);
   });
@@ -109,13 +109,13 @@ describe("slop host scoping", () => {
     assert.equal(classifySlopPath("superapps/desk/src/a.ts", PROJECTS).kind, "project");
   });
 
-  it("names the host rows from the pipeline", () => {
+  it("names the superapp rows from the pipeline", () => {
     assert.deepEqual(slopTargets(PIPELINE), TARGETS);
   });
 });
 
 describe("slop targets in this repository", () => {
-  it("finds both hosts in the workspace graph", () => {
+  it("finds both superapps in the workspace graph", () => {
     const projects = readProjects(ROOT);
     const names = new Set(projects.map((project) => project.name));
     for (const target of slopTargets(PIPELINE)) {
@@ -125,7 +125,7 @@ describe("slop targets in this repository", () => {
 
   it("scopes a real Desk change to Desk only", () => {
     const result = computeSlopTargets({
-      paths: ["superapps/desk/src/packs.ts"],
+      paths: ["superapps/desk/src/miniapps.ts"],
       projects: readProjects(ROOT),
       targets: slopTargets(PIPELINE),
     });
@@ -133,7 +133,7 @@ describe("slop targets in this repository", () => {
     assert.equal(result.go, false);
   });
 
-  it("scopes a real shared package change to both hosts", () => {
+  it("scopes a real shared package change to both superapps", () => {
     const result = computeSlopTargets({
       paths: ["packages/miniapp/src/catalogue.ts"],
       projects: readProjects(ROOT),
@@ -143,15 +143,15 @@ describe("slop targets in this repository", () => {
     assert.equal(result.go, true);
   });
 
-  it("keeps a shared package in each host's dependency closure", () => {
-    // A host-only build still has to produce @suite/miniapp's dist; the workflow
-    // cannot drop the dependency build when it drops one host (#448).
+  it("keeps a shared package in each superapp's dependency closure", () => {
+    // A superapp-only build still has to produce @suite/miniapp's dist; the workflow
+    // cannot drop the dependency build when it drops one superapp (#448).
     const projects = readProjects(ROOT);
     const byName = new Map(projects.map((project) => [project.name, project]));
     for (const target of slopTargets(PIPELINE)) {
-      const host = byName.get(target.package);
+      const superapp = byName.get(target.package);
       assert.ok(
-        host.dependencies.includes("@suite/miniapp"),
+        superapp.dependencies.includes("@suite/miniapp"),
         `${target.package} imports @suite/miniapp`,
       );
     }

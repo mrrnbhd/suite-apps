@@ -18,7 +18,7 @@ import { memoryDocuments, memoryFiles, textOf } from "./test/fakeHost";
  * same services the shell's preload exposes and then boots and renders Canvas's own app over a host
  * document. It proves the entry is not a blank frame, that a board opens from the host envelope,
  * that an edit reaches the file at a boundary, and that an export re-imports with the same content
- * through the host's file picker. The Electron window and `suite-pack://` protocol are exercised by
+ * through the host's file picker. The Electron window and `suite-miniapp://` protocol are exercised by
  * the shell's own tests; a window is not launched here.
  */
 

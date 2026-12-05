@@ -4,39 +4,39 @@ import { type ContractParse, parseWith } from "./parse.js";
 /**
  * The menu-bar slot vocabulary (`S11.3`, the bridge `bridges.md` specified).
  *
- * A pack that runs inside a host does not draw a top bar. The host owns the one physical
- * bar, and the active pack publishes the material for the zones it is allowed to fill:
- * its document's name, a takeover for its own view switching, and its actions. The host
+ * A miniapp that runs inside a superapp does not draw a top bar. The superapp owns the one physical
+ * bar, and the active miniapp publishes the material for the zones it is allowed to fill:
+ * its document's name, a takeover for its own view switching, and its actions. The superapp
  * draws them and sends an id back when one is chosen.
  *
  * ## Descriptors are opaque, on purpose
  *
- * The host does not know what "explain" means, or "board", or "reconcile". It receives a
+ * The superapp does not know what "explain" means, or "board", or "reconcile". It receives a
  * `kind` that says how to *draw* a control and an `id` that says *which* control it is,
- * and it echoes the id back. Every meaning stays in the pack.
+ * and it echoes the id back. Every meaning stays in the miniapp.
  *
  * That is not tidiness, it is the condition for the feature the owner wants next: one
- * explain/tutorial layer that works in every app. A host that understood "toggle explain"
- * would have to learn every app's vocabulary, and a new app would need a host change to
+ * explain/tutorial layer that works in every app. A superapp that understood "toggle explain"
+ * would have to learn every app's vocabulary, and a new app would need a superapp change to
  * be explainable. With opaque ids, an explainer walks the bar, asks each control what it
- * is (see `help`), and speaks about it — in a pack it has never seen.
+ * is (see `help`), and speaks about it — in a miniapp it has never seen.
  *
  * ## `help` is the seam, and it is deliberately optional
  *
  * Every control may carry `help: { title, body? }`. Nothing reads it yet. It is the one
- * field the future explainer needs that the host cannot invent, so it is in the contract
- * now: a pack author writes one sentence beside the control, and the control becomes
+ * field the future explainer needs that the superapp cannot invent, so it is in the contract
+ * now: a miniapp author writes one sentence beside the control, and the control becomes
  * explainable without a second mechanism.
  *
  * ## What is not here
  *
  * No DOM, no React, no callbacks across the wire — only data. No icon-name registry
- * either: a `glyph` is a short string the pack chooses, and a label is always present, so
+ * either: a `glyph` is a short string the miniapp chooses, and a label is always present, so
  * a control is never an unlabelled square. Free-form text is never markup.
  */
 export const SUITE_MENU_SLOTS_FORMAT = "suite.menu-slots";
 
-/** The id a host echoes back. Pack-local, dotted lower kebab-case, like a command id. */
+/** The id a superapp echoes back. Miniapp-local, dotted lower kebab-case, like a command id. */
 const SLOT_ID = /^[a-z0-9][a-z0-9-]*(?:\.[a-z0-9-]+)*$/u;
 
 export const MENU_SLOT_ID_MAX = 96;
@@ -75,7 +75,7 @@ const helpSchema = z
 /**
  * One row in a dropdown: a command, or a choice that is on or off.
  *
- * `separatorBefore` is how a menu groups itself without the host inventing sections, and
+ * `separatorBefore` is how a menu groups itself without the superapp inventing sections, and
  * `checked` is how an exclusive choice reports the current value. A row with `checked`
  * and no `disabled` is a live choice; a row with neither is a command.
  */
@@ -85,13 +85,13 @@ export interface MenuRow {
   readonly checked?: boolean;
   readonly disabled?: boolean;
   /**
-   * Why the row cannot be used, in the pack's own words.
+   * Why the row cannot be used, in the miniapp's own words.
    *
-   * A disabled row that says nothing is a dead control; this is how a pack answers "why is
-   * this greyed out" without the host having to guess.
+   * A disabled row that says nothing is a dead control; this is how a miniapp answers "why is
+   * this greyed out" without the superapp having to guess.
    */
   readonly disabledReason?: string;
-  /** A second line under the label, in the pack's words, when the label is terse. */
+  /** A second line under the label, in the miniapp's words, when the label is terse. */
   readonly description?: string;
   readonly shortcut?: string;
   readonly separatorBefore?: boolean;
@@ -174,7 +174,7 @@ export type MenuNavControl =
   | {
       readonly kind: "tabs";
       readonly id: string;
-      /** The tablist's accessible name, e.g. "Open boards". Never the host's word. */
+      /** The tablist's accessible name, e.g. "Open boards". Never the superapp's word. */
       readonly label: string;
       readonly items: readonly MenuTab[];
       readonly help?: MenuHelp;
@@ -285,7 +285,7 @@ const navControlSchema = z.discriminatedUnion("kind", [
 /**
  * A short state readout, such as Budget's unsaved-changes warning.
  *
- * `tone` is the only styling hint the host accepts, and it is a role name, not a colour.
+ * `tone` is the only styling hint the superapp accepts, and it is a role name, not a colour.
  */
 export interface MenuStatus {
   readonly id: string;
@@ -306,21 +306,21 @@ const statusSchema = z
   .strict();
 
 /**
- * Everything a hosted pack publishes for the bar.
+ * Everything a hosted miniapp publishes for the bar.
  *
- * A pack publishes this object whole, on every change, rather than patching a zone. One
+ * A miniapp publishes this object whole, on every change, rather than patching a zone. One
  * shape with one owner is easier to reason about than four partial updates that can
  * arrive out of order, and the payload is small: a bar has a handful of controls.
  */
 export interface MenuSlots {
   readonly format: typeof SUITE_MENU_SLOTS_FORMAT;
-  /** The open document's name, or null when the pack has no document. */
+  /** The open document's name, or null when the miniapp has no document. */
   readonly title: string | null;
-  /** A menu on the title: the pack's document switcher, when it has one. */
+  /** A menu on the title: the miniapp's document switcher, when it has one. */
   readonly titleMenu?: readonly MenuRow[];
   /** The takeover row, left to right. */
   readonly navigation: readonly MenuNavControl[];
-  /** The pack's own actions, drawn before the host's controls. */
+  /** The miniapp's own actions, drawn before the superapp's controls. */
   readonly actions: readonly MenuButton[];
   /** A state readout, drawn with the actions. */
   readonly status?: MenuStatus;
@@ -340,7 +340,7 @@ const menuSlotsSchema = z
 export type MenuSlotsInput = z.infer<typeof menuSlotsSchema>;
 
 /**
- * Parse what a pack published. A pack is not trusted, so this runs at the boundary.
+ * Parse what a miniapp published. A miniapp is not trusted, so this runs at the boundary.
  *
  * The shape is small and the whole object is replaced on every publish, so a rejected
  * publish leaves the previous slots in place rather than half-applying a broken one.
@@ -350,10 +350,10 @@ export function parseMenuSlots(value: unknown): ContractParse<MenuSlots> {
 }
 
 /**
- * The control a press names, as the pack receives it back.
+ * The control a press names, as the miniapp receives it back.
  *
- * `item` is present when the press was inside a menu or a tab row. The pack decides what
- * `id` and `item` mean together; the host only needs to know which bar control was used.
+ * `item` is present when the press was inside a menu or a tab row. The miniapp decides what
+ * `id` and `item` mean together; the superapp only needs to know which bar control was used.
  */
 export interface MenuSlotAction {
   readonly id: string;
@@ -368,7 +368,7 @@ export function isMenuSlotAction(value: unknown): value is MenuSlotAction {
   return typeof record.item === "string" && isMenuSlotId(record.item);
 }
 
-/** An empty publish: the bar keeps only the host's own zones. */
+/** An empty publish: the bar keeps only the superapp's own zones. */
 export function emptyMenuSlots(): MenuSlots {
   return {
     format: SUITE_MENU_SLOTS_FORMAT,

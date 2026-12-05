@@ -1,4 +1,4 @@
-import type { PackInstallProgressUpdate } from "@suite/miniapp/contracts";
+import type { MiniappInstallProgressUpdate } from "@suite/miniapp/contracts";
 import type {
   BackupActionResult,
   BackupInspectResult,
@@ -17,10 +17,10 @@ import type {
  *
  * The preload spells these methods out by hand and the main process answers them. The
  * page draws one descriptor, returns one action or one close reason, and never names a
- * document, a path or a pack.
+ * document, a path or a miniapp.
  */
 export interface OverlayApi {
-  /** The row the person chose. The host hides the overlay first, then acts. */
+  /** The row the person chose. The superapp hides the overlay first, then acts. */
   action(action: OverlayAction): Promise<unknown>;
   /** Escape, a click away, or a lost window. */
   closed(reason: OverlayClosedMessage["reason"]): Promise<unknown>;
@@ -39,5 +39,5 @@ export interface OverlayApi {
   onShow(listener: (descriptor: OverlayDescriptor) => void): void;
   onHide(listener: () => void): void;
   /** The stage of a Settings install; call the result to stop listening. */
-  onInstallProgress(listener: (update: PackInstallProgressUpdate) => void): () => void;
+  onInstallProgress(listener: (update: MiniappInstallProgressUpdate) => void): () => void;
 }

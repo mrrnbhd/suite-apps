@@ -1,18 +1,18 @@
 import { describe, expect, it } from "vitest";
 import {
-  createFrameHost,
+  createFrameSuperapp,
   type DocumentRecord,
-  derivePackKey,
+  deriveMiniappKey,
   type FileService,
   FRAME_PROTOCOL,
-  type FrameHost,
+  type FrameSuperapp,
   MAX_FRAME_BYTES,
-  type ModuleHost,
-  type PackIdentityService,
-  type PackManifest,
-  packIdentityView,
-  signPackRecord,
-  verifyPackRecord,
+  type MiniappIdentityService,
+  type MiniappManifest,
+  type ModuleSuperapp,
+  miniappIdentityView,
+  signMiniappRecord,
+  verifyMiniappRecord,
 } from "../contract/index.js";
 import { createFrameServer, type FrameServer } from "./frameBridge.js";
 
@@ -56,10 +56,10 @@ function fileService(): FileService {
   };
 }
 
-/** One document in memory, with the host surface the frame bridge calls. */
-function host(
-  identityService?: PackIdentityService,
-): ModuleHost & { readonly bytes: () => Uint8Array | null } {
+/** One document in memory, with the superapp surface the frame bridge calls. */
+function superapp(
+  identityService?: MiniappIdentityService,
+): ModuleSuperapp & { readonly bytes: () => Uint8Array | null } {
   let current: Uint8Array | null = null;
   const record = (): DocumentRecord => ({
     id: "doc-1",
@@ -104,7 +104,7 @@ function host(
       cancelAll: async () => undefined,
     },
     identity: identityService ?? {
-      pack: async () => {
+      miniapp: async () => {
         throw new Error("unused");
       },
       sign: async () => {
@@ -116,7 +116,7 @@ function host(
   };
 }
 
-function manifest(capabilities: PackManifest["capabilities"] = ["documents"]): PackManifest {
+function manifest(capabilities: MiniappManifest["capabilities"] = ["documents"]): MiniappManifest {
   return {
     format: "suite.miniapp",
     id: "planner",
@@ -133,19 +133,19 @@ function manifest(capabilities: PackManifest["capabilities"] = ["documents"]): P
 }
 
 interface Harness {
-  readonly client: FrameHost;
+  readonly client: FrameSuperapp;
   readonly server: FrameServer;
-  readonly host: ReturnType<typeof host>;
+  readonly superapp: ReturnType<typeof superapp>;
   readonly close: () => void;
 }
 
 function harness(
   options: {
-    readonly capabilities?: PackManifest["capabilities"];
-    readonly identity?: PackIdentityService;
+    readonly capabilities?: MiniappManifest["capabilities"];
+    readonly identity?: MiniappIdentityService;
   } = {},
 ): Harness {
-  const frameHost = host(options.identity);
+  const frameSuperapp = superapp(options.identity);
   let server: FrameServer;
   const parent = {
     postMessage(message: {
@@ -166,13 +166,13 @@ function harness(
   } as unknown as Window;
 
   server = createFrameServer({
-    host: frameHost,
+    superapp: frameSuperapp,
     manifest: () => manifest(options.capabilities),
     files: fileService(),
     theme: () => ({ scheme: "light", density: "comfortable", variables: {} }),
     target: () => null,
   });
-  const client = createFrameHost({
+  const client = createFrameSuperapp({
     moduleId: "planner",
     parent,
     requestTimeoutMs: 2_000,
@@ -180,7 +180,7 @@ function harness(
   return {
     client,
     server,
-    host: frameHost,
+    superapp: frameSuperapp,
     close: () => {
       client.dispose();
       server.dispose();
@@ -200,8 +200,8 @@ describe("a document across the frame bridge", () => {
 
       const snapshot = encoder.encode("a Loro snapshot is opaque bytes here");
       await frame.client.documents.save(created.id, { bytes: snapshot, title: "Plan" });
-      expect(frame.host.bytes()).toBeInstanceOf(Uint8Array);
-      expect(frame.host.bytes()).toEqual(snapshot);
+      expect(frame.superapp.bytes()).toBeInstanceOf(Uint8Array);
+      expect(frame.superapp.bytes()).toEqual(snapshot);
 
       const opened = await frame.client.documents.open(created.id);
       expect(opened?.bytes).toBeInstanceOf(Uint8Array);
@@ -212,7 +212,7 @@ describe("a document across the frame bridge", () => {
     }
   });
 
-  it("refuses an older pack that still sends documents.save as base64", async () => {
+  it("refuses an older miniapp that still sends documents.save as base64", async () => {
     const frame = harness();
     try {
       const reply = await frame.server.answer(
@@ -244,26 +244,26 @@ describe("a document across the frame bridge", () => {
 
 describe("identity across the frame bridge", () => {
   // spec: S4.7
-  it("gives the pack only its public identity and refuses a relay signature", async () => {
+  it("gives the miniapp only its public identity and refuses a relay signature", async () => {
     const device = {
       version: 1 as const,
       secretKey: "BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc=",
       publicKey: "",
     };
-    const key = derivePackKey(device, "suite", "planner");
-    const identity: PackIdentityService = {
-      pack: () => packIdentityView(key),
-      sign: async (purpose, bytes) => signPackRecord(purpose, bytes, key.secretKey),
+    const key = deriveMiniappKey(device, "suite", "planner");
+    const identity: MiniappIdentityService = {
+      miniapp: () => miniappIdentityView(key),
+      sign: async (purpose, bytes) => signMiniappRecord(purpose, bytes, key.secretKey),
     };
-    const frame = harness({ capabilities: ["documents", "identity.pack"], identity });
+    const frame = harness({ capabilities: ["documents", "identity.miniapp"], identity });
     try {
-      const view = await frame.client.identity.pack();
+      const view = await frame.client.identity.miniapp();
       expect(view.publicKey).toBe(key.publicKey);
       expect(JSON.stringify(view)).not.toContain(key.secretKey);
 
       const bytes = encoder.encode("planner data");
-      const signature = await frame.client.identity.sign("pack-data", bytes);
-      expect(await verifyPackRecord(bytes, signature, view.publicKey)).toBe(true);
+      const signature = await frame.client.identity.sign("miniapp-data", bytes);
+      expect(await verifyMiniappRecord(bytes, signature, view.publicKey)).toBe(true);
 
       await expect(frame.client.identity.sign("relay-frame", bytes)).rejects.toThrow(
         /relay frame/u,
@@ -273,10 +273,10 @@ describe("identity across the frame bridge", () => {
     }
   });
 
-  it("refuses identity calls when the pack did not declare identity.pack", async () => {
+  it("refuses identity calls when the miniapp did not declare identity.miniapp", async () => {
     const frame = harness();
     try {
-      await expect(frame.client.identity.pack()).rejects.toThrow(/does not declare it/u);
+      await expect(frame.client.identity.miniapp()).rejects.toThrow(/does not declare it/u);
     } finally {
       frame.close();
     }

@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
-  DEFAULT_TARGET,
   commandText,
+  DEFAULT_TARGET,
   installLines,
   parseArgs,
   publishRefusal,
@@ -20,7 +20,7 @@ describe("the release sequence", () => {
     );
   });
 
-  it("packages the host and builds run.suite.desk", () => {
+  it("packages the superapp and builds run.suite.desk", () => {
     const steps = releaseSteps({ publish: true });
     const byId = Object.fromEntries(steps.map((step) => [step.id, step]));
     assert.equal(commandText(byId.package), "pnpm --filter @suite/desk package:dir");
@@ -39,12 +39,7 @@ describe("the release sequence", () => {
   it("forwards --target to the remote publication", () => {
     const steps = releaseSteps({ publish: true, target: "lan" });
     const remote = steps.find((step) => step.id === "remote");
-    assert.deepEqual(remote.args, [
-      "scripts/flatpak-remote.mjs",
-      "--target",
-      "lan",
-      "--publish",
-    ]);
+    assert.deepEqual(remote.args, ["scripts/flatpak-remote.mjs", "--target", "lan", "--publish"]);
   });
 });
 
@@ -57,7 +52,9 @@ describe("the dry-run and publish distinction", () => {
 
   it("passes --publish only to the steps that act", () => {
     const steps = releaseSteps({ publish: true });
-    const publishing = steps.filter((step) => step.args.includes("--publish")).map((step) => step.id);
+    const publishing = steps
+      .filter((step) => step.args.includes("--publish"))
+      .map((step) => step.id);
     assert.deepEqual(publishing, ["remote", "apk", "relink"]);
     const gate = steps.find((step) => step.id === "gate");
     assert.ok(!gate.args.includes("--publish"));
@@ -123,13 +120,7 @@ describe("arguments", () => {
   });
 
   it("reads every flag", () => {
-    const options = parseArgs([
-      "--publish",
-      "--target",
-      "lan",
-      "--skip-gate",
-      "--skip-apk",
-    ]);
+    const options = parseArgs(["--publish", "--target", "lan", "--skip-gate", "--skip-apk"]);
     assert.equal(options.publish, true);
     assert.equal(options.target, "lan");
     assert.equal(options.skipGate, true);
@@ -144,13 +135,17 @@ describe("arguments", () => {
 });
 
 describe("the install commands", () => {
-  it("names the host install and the APK path and alias", () => {
+  it("names the superapp install and the APK path and alias", () => {
     const lines = installLines("0.1.0");
     assert.ok(lines.includes("Suite Desk (desktop):"));
     assert.ok(lines.some((line) => line.includes("flatpak install --user suite run.suite.desk")));
     assert.ok(lines.includes("Suite Go (mobile):"));
     assert.ok(lines.some((line) => line.includes("flatpak run run.suite.desk")));
-    assert.ok(lines.some((line) => line.includes("adb install -r -t superapps/go/.dev/release/suite-go-0.1.0.apk")));
+    assert.ok(
+      lines.some((line) =>
+        line.includes("adb install -r -t superapps/go/.dev/release/suite-go-0.1.0.apk"),
+      ),
+    );
     assert.match(lines.at(-1), /superapps\/go\/\.dev\/release\/suite-go\.apk/u);
   });
 });

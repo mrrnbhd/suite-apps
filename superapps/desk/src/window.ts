@@ -3,7 +3,7 @@ import { SUITE_PUBLISHER_ID } from "@suite/miniapp";
 import type {
   MenuSlotAction,
   MenuSlots,
-  PackInstallProgressUpdate,
+  MiniappInstallProgressUpdate,
 } from "@suite/miniapp/contracts";
 import {
   isWidgetRegistryId,
@@ -11,7 +11,7 @@ import {
   screenPlacementCount,
 } from "@suite/miniapp/screens";
 import { originKey } from "@suite/superapp-runtime/electron";
-import type { PackInstallNotice } from "@suite/ui/chrome";
+import type { MiniappInstallNotice } from "@suite/ui/chrome";
 import {
   app,
   BaseWindow,
@@ -33,17 +33,17 @@ import {
   shellSurface,
   shellWidgetRegistry,
 } from "./home.js";
-import { registerPackProtocol } from "./packProtocol.js";
+import { registerMiniappProtocol } from "./miniappProtocol.js";
 import {
   externalLinkFor,
-  type PackInfo,
-  packOrigin,
-  packPartition,
+  type MiniappInfo,
+  miniappOrigin,
+  miniappPartition,
   tabViewTarget,
-} from "./packs.js";
+} from "./miniapps.js";
 import { clearProjectionEntries } from "./reminderProjections.js";
 import type { ScreenSet } from "./screens.js";
-import { clearPackSender, setPackSender } from "./senders.js";
+import { clearMiniappSender, setMiniappSender } from "./senders.js";
 import {
   type CatalogueEntry,
   CHROME_INSTALL_PROGRESS,
@@ -55,17 +55,17 @@ import {
   CHROME_STATE,
   type InstalledVersionView,
   isOverlayDescriptor,
+  MINIAPP_EVENT,
+  MINIAPP_IPC,
+  type MiniappLaunchContext,
+  type MiniappShellTab,
   OVERLAY_IPC,
   type OverlayAction,
   type OverlayClosedMessage,
   type OverlayDescriptor,
   overlayActionKeepsOpen,
-  PACK_EVENT,
-  PACK_IPC,
-  type PackLaunchContext,
-  type PackShellTab,
   type PickerData,
-  type PickerPackView,
+  type PickerMiniappView,
   type RelayView,
   type ScreenView,
   type ShellState,
@@ -75,13 +75,15 @@ import type { SpaceState, SpaceStore } from "./spaces.js";
 import { paintThemeSurface, themeOptions } from "./theme.js";
 
 /**
- * What a pack calls one of its documents.
+ * What a miniapp calls one of its documents.
  *
- * A pack may declare several formats; the first one that names itself supplies the word, because
- * a list row can only carry one. A pack that names none keeps the neutral "document".
+ * A miniapp may declare several formats; the first one that names itself supplies the word, because
+ * a list row can only carry one. A miniapp that names none keeps the neutral "document".
  */
-function packNoun(pack: PackInfo): { readonly singular: string; readonly plural: string } | null {
-  for (const document of pack.documents ?? []) {
+function miniappNoun(
+  miniapp: MiniappInfo,
+): { readonly singular: string; readonly plural: string } | null {
+  for (const document of miniapp.documents ?? []) {
     if (document.name !== undefined) {
       return { singular: document.name.singular, plural: document.name.plural };
     }
@@ -92,37 +94,37 @@ function packNoun(pack: PackInfo): { readonly singular: string; readonly plural:
 /** The chrome's own height: the shared menu bar's 44px. The chrome page uses the same number. */
 export const TAB_BAR_HEIGHT = 44;
 
-/** The host state the one visibility rule reads. */
-export interface PackViewVisibilityState {
+/** The superapp state the one visibility rule reads. */
+export interface MiniappViewVisibilityState {
   readonly activeTabId: string | null;
   /** A chrome bar popover that can reach below the bar is drawn over the page. */
   readonly popoverOpen: boolean;
-  /** The first-run wizard owns the window; no pack is drawn behind it. */
+  /** The first-run wizard owns the window; no miniapp is drawn behind it. */
   readonly firstRun: boolean;
 }
 
 /**
- * Whether one tab's pack view may be drawn.
+ * Whether one tab's miniapp view may be drawn.
  *
- * A pack view is a native layer above the chrome page, and the bar's menus and the new-tab
- * picker are HTML inside that page. While a popover is up the active pack has to step aside
+ * A miniapp view is a native layer above the chrome page, and the bar's menus and the new-tab
+ * picker are HTML inside that page. While a popover is up the active miniapp has to step aside
  * or it cuts the menu off mid-row. A Screen tab, no tab and the first-run wizard have no
- * pack view of their own, so only the active tab is ever visible.
+ * miniapp view of their own, so only the active tab is ever visible.
  */
-function viewVisible(tabId: string, state: PackViewVisibilityState): boolean {
+function viewVisible(tabId: string, state: MiniappViewVisibilityState): boolean {
   return !state.firstRun && !state.popoverOpen && tabId === state.activeTabId;
 }
 
 /**
- * Show the active pack view and hide the rest, or hide them all for a popover.
+ * Show the active miniapp view and hide the rest, or hide them all for a popover.
  *
- * This is the only place the host decides a pack view's visibility, so every close route
+ * This is the only place the superapp decides a miniapp view's visibility, so every close route
  * comes back through the same answer: a menu that closed, a tab switch, a Screen, the
  * wizard, or the window itself losing focus.
  */
 export function applyViewVisibility(
   views: ReadonlyMap<string, Pick<WebContentsView, "setVisible">>,
-  state: PackViewVisibilityState,
+  state: MiniappViewVisibilityState,
 ): void {
   for (const [tabId, view] of views) view.setVisible(viewVisible(tabId, state));
 }
@@ -144,7 +146,7 @@ export function overlayClosedMessage(
 const configuredPartitions = new Set<string>();
 
 /**
- * One OS window: a full-window chrome view with pack views laid over its content
+ * One OS window: a full-window chrome view with miniapp views laid over its content
  * area. Closing a tab destroys its view; switching a tab only hides it, so a
  * half-typed note survives a trip through the launcher.
  */
@@ -152,10 +154,10 @@ export class ShellWindow {
   readonly window: BaseWindow;
   readonly #chrome: WebContentsView;
   /**
-   * The host's transparent overlay: one view above every pack, hidden when idle.
+   * The superapp's transparent overlay: one view above every miniapp, hidden when idle.
    *
    * It is created with the window and again after its renderer crashes. A bar surface
-   * opens it with a descriptor; while it is up it owns focus and input, so a pack is
+   * opens it with a descriptor; while it is up it owns focus and input, so a miniapp is
    * never focusable underneath it.
    */
   #overlay: WebContentsView;
@@ -169,7 +171,7 @@ export class ShellWindow {
   #overlayFailed = false;
   /** The overlay page loaded, so the chrome may ask it to draw a bar surface. */
   #overlayAvailable = false;
-  #packs: readonly PackInfo[];
+  #miniapps: readonly MiniappInfo[];
   #catalogue: readonly CatalogueEntry[];
   #catalogueSource: string;
   #installedVersions: readonly InstalledVersionView[];
@@ -180,7 +182,7 @@ export class ShellWindow {
   readonly #onViewClosed: ((tabId: string) => void) | undefined;
   readonly #views = new Map<string, WebContentsView>();
   /**
-   * The stylesheet each pack view currently has inserted.
+   * The stylesheet each miniapp view currently has inserted.
    *
    * `insertCSS` is additive, so a repaint removes the previous sheet after the new one is in
    * place. A view that loaded after the change starts with no key and simply gains the
@@ -189,35 +191,35 @@ export class ShellWindow {
   readonly #themeKeys = new Map<string, string>();
   /**
    * What each tab was opened with. It is stored here, keyed by the tab the main
-   * process derived from the sender, so a pack never parses a launch out of a URL
+   * process derived from the sender, so a miniapp never parses a launch out of a URL
    * or names another tab. A deep link updates the entry before the tab activates.
    */
-  readonly #launchContexts = new Map<string, PackLaunchContext>();
-  /** The document each pack tab was opened on, so the picker leaves it out of Recents. */
+  readonly #launchContexts = new Map<string, MiniappLaunchContext>();
+  /** The document each miniapp tab was opened on, so the picker leaves it out of Recents. */
   readonly #tabDocuments = new Map<
     string,
-    { readonly packId: string; readonly documentId: string }
+    { readonly miniappId: string; readonly documentId: string }
   >();
   /**
-   * The bar material each pack published, keyed by tab.
+   * The bar material each miniapp published, keyed by tab.
    *
-   * Kept per tab rather than as one value so switching tabs restores each pack's own bar
-   * immediately, without waiting for the pack to render and publish again. Cleared with the
-   * tab, so a closed pack cannot leave its title behind on the next one.
+   * Kept per tab rather than as one value so switching tabs restores each miniapp's own bar
+   * immediately, without waiting for the miniapp to render and publish again. Cleared with the
+   * tab, so a closed miniapp cannot leave its title behind on the next one.
    */
-  readonly #packMenus = new Map<string, MenuSlots>();
+  readonly #miniappMenus = new Map<string, MenuSlots>();
   readonly #listDocuments: (
-    packId: string,
+    miniappId: string,
   ) => Promise<readonly { readonly id: string; readonly name: string }[]>;
   readonly #recentRows: () => readonly {
-    readonly packId: string;
+    readonly miniappId: string;
     readonly documentId: string;
     readonly openedAt: number;
   }[];
   #theme: ThemeView;
   #firstRun: boolean;
   #notice: string | null = null;
-  #installNotice: PackInstallNotice | null = null;
+  #installNotice: MiniappInstallNotice | null = null;
   #reminderStatus: string | null = null;
   #relay: RelayView = {
     state: "off",
@@ -233,22 +235,22 @@ export class ShellWindow {
   /**
    * How tall the chrome actually is right now.
    *
-   * The host bar is one row on a Screen and two when a pack has material to show, and each
+   * The superapp bar is one row on a Screen and two when a miniapp has material to show, and each
    * row follows the density scale. The renderer measures the bar and reports the number, so
-   * pack views sit under whatever the bar really occupies instead of a fixed 44px.
+   * miniapp views sit under whatever the bar really occupies instead of a fixed 44px.
    */
   #chromeHeight = TAB_BAR_HEIGHT;
   /**
    * A chrome bar popover is up.
    *
-   * The bar's menus and the new-tab picker are HTML in the chrome page; a pack view is a
-   * layer above that page. While this is true the active pack view is hidden, not the tab:
+   * The bar's menus and the new-tab picker are HTML in the chrome page; a miniapp view is a
+   * layer above that page. While this is true the active miniapp view is hidden, not the tab:
    * its web contents stay alive, so closing the menu restores the same scroll and focus.
    */
   #popoverOpen = false;
 
   constructor(options: {
-    readonly packs: readonly PackInfo[];
+    readonly miniapps: readonly MiniappInfo[];
     readonly catalogue?: readonly CatalogueEntry[];
     readonly catalogueSource?: string;
     readonly installedVersions?: readonly InstalledVersionView[];
@@ -258,20 +260,20 @@ export class ShellWindow {
     readonly firstRun?: boolean;
     readonly relay?: RelayView;
     readonly containerId?: string;
-    /** The pack's documents, read from the store on each picker open. */
+    /** The miniapp's documents, read from the store on each picker open. */
     readonly listDocuments?: (
-      packId: string,
+      miniappId: string,
     ) => Promise<readonly { readonly id: string; readonly name: string }[]>;
-    /** The host's own recent rows, so the picker can order documents. */
+    /** The superapp's own recent rows, so the picker can order documents. */
     readonly recentRows?: () => readonly {
-      readonly packId: string;
+      readonly miniappId: string;
       readonly documentId: string;
       readonly openedAt: number;
     }[];
     readonly onViewClosed?: (tabId: string) => void;
     readonly onClosed?: () => void;
   }) {
-    this.#packs = options.packs;
+    this.#miniapps = options.miniapps;
     this.#catalogue = options.catalogue ?? [];
     this.#catalogueSource = options.catalogueSource ?? "";
     this.#installedVersions = options.installedVersions ?? [];
@@ -313,7 +315,7 @@ export class ShellWindow {
     this.window.contentView.addChildView(this.#chrome);
     this.window.on("resize", () => this.#layout());
     // Losing the window is a close route for every bar popover; the page closes its own
-    // menus on the same event, and this is the host-side guarantee that the pack returns.
+    // menus on the same event, and this is the superapp-side guarantee that the miniapp returns.
     this.window.on("blur", () => {
       this.setPopoverOpen(false);
       this.#finishOverlay("blur", null);
@@ -331,17 +333,17 @@ export class ShellWindow {
       if (originKey(url) !== originKey(CHROME_ORIGIN)) event.preventDefault();
     });
     // A reload of the chrome page drops every popover with it, so nothing will send the
-    // close that restores the pack. Treat the page's own navigation as that close.
+    // close that restores the miniapp. Treat the page's own navigation as that close.
     this.#chrome.webContents.on("did-start-navigation", (details) => {
       if (!details.isMainFrame || details.isSameDocument) return;
       this.setPopoverOpen(false);
     });
     this.#chrome.webContents.on("render-process-gone", () => {
-      // The page that owned the popover is gone; bring the active pack back rather than
+      // The page that owned the popover is gone; bring the active miniapp back rather than
       // leaving an empty content area with no menu to close. An overlay whose trigger
       // page is gone has nowhere to return focus, so it closes too.
       this.setPopoverOpen(false);
-      this.#finishOverlay("host", null);
+      this.#finishOverlay("superapp", null);
     });
     this.#chrome.webContents.on("did-fail-load", (_event, code, description, url, isMainFrame) => {
       if (!isMainFrame) return;
@@ -360,7 +362,7 @@ export class ShellWindow {
       this.#layout();
       this.window.show();
       // A restored space document can name an active tab. The tab strip draws it, but
-      // the pack view only exists after it is activated; do that once the chrome
+      // the miniapp view only exists after it is activated; do that once the chrome
       // can receive the state it produces.
       const active = this.#spaces.state().activeTabId;
       if (active === null) this.broadcast();
@@ -390,16 +392,16 @@ export class ShellWindow {
       })),
       homeScreenId: this.#screens.homeId,
       screenManagerNote: this.#screenManagerNote,
-      packs: this.#packs.map((pack) => ({
-        id: pack.id,
-        name: pack.name,
-        version: pack.version,
-        description: pack.description,
-        entry: pack.entry,
-        capabilities: pack.capabilities,
-        source: pack.source,
-        publisher: pack.publisher,
-        consent: pack.consent ?? [],
+      miniapps: this.#miniapps.map((miniapp) => ({
+        id: miniapp.id,
+        name: miniapp.name,
+        version: miniapp.version,
+        description: miniapp.description,
+        entry: miniapp.entry,
+        capabilities: miniapp.capabilities,
+        source: miniapp.source,
+        publisher: miniapp.publisher,
+        consent: miniapp.consent ?? [],
       })),
       catalogue: this.#catalogue,
       catalogueSource: this.#catalogueSource,
@@ -411,10 +413,10 @@ export class ShellWindow {
       reminderStatus: this.#reminderStatus,
       relay: this.#relay,
       overlayAvailable: this.#overlayAvailable,
-      packMenu:
+      miniappMenu:
         spaceState.activeTabId === null
           ? null
-          : (this.#packMenus.get(spaceState.activeTabId) ?? null),
+          : (this.#miniappMenus.get(spaceState.activeTabId) ?? null),
     };
   }
 
@@ -422,10 +424,10 @@ export class ShellWindow {
    * One view per screen tab the space document names.
    *
    * A tab whose Screen is no longer on this device stays in the strip and draws an
-   * unavailable placeholder instead of silently becoming a pack.
+   * unavailable placeholder instead of silently becoming a miniapp.
    */
   #screenViews(spaceState: SpaceState): readonly ScreenView[] {
-    const registry = shellWidgetRegistry(this.#packs);
+    const registry = shellWidgetRegistry(this.#miniapps);
     const width = this.window.getContentBounds().width;
     const views: ScreenView[] = [];
     const seen = new Set<string>();
@@ -436,7 +438,7 @@ export class ShellWindow {
       const screen = this.#screens.screen(tab.screenId);
       if (screen !== null) {
         views.push(
-          screenView(screen, this.#packs, registry, width, this.#screens.keys(tab.screenId)),
+          screenView(screen, this.#miniapps, registry, width, this.#screens.keys(tab.screenId)),
         );
         continue;
       }
@@ -463,137 +465,140 @@ export class ShellWindow {
     this.window.setTitle(active === undefined ? "Suite Desk" : `${active.title} — Suite Desk`);
   }
 
-  async openPack(packId: string, launch: PackLaunchContext = LAUNCHER_CONTEXT): Promise<void> {
-    const pack = this.#packs.find((candidate) => candidate.id === packId);
-    if (pack === undefined) {
-      this.#notice = `No pack named ${packId} is installed.`;
+  async openMiniapp(
+    miniappId: string,
+    launch: MiniappLaunchContext = LAUNCHER_CONTEXT,
+  ): Promise<void> {
+    const miniapp = this.#miniapps.find((candidate) => candidate.id === miniappId);
+    if (miniapp === undefined) {
+      this.#notice = `No miniapp named ${miniappId} is installed.`;
       this.broadcast();
       return;
     }
 
-    // A document pack is never opened on its own start page: the host owns the picker.
+    // A document miniapp is never opened on its own start page: the superapp owns the picker.
     // An ordinary open is the most recent document, then any document, then a new one.
-    if (launch.kind === "launcher" && (pack.documents?.length ?? 0) > 0) {
+    if (launch.kind === "launcher" && (miniapp.documents?.length ?? 0) > 0) {
       const recent = this.#recentRows()
-        .filter((row) => row.packId === packId)
+        .filter((row) => row.miniappId === miniappId)
         .sort((left, right) => right.openedAt - left.openedAt)[0];
       if (recent !== undefined) {
-        await this.openDocument(packId, recent.documentId);
+        await this.openDocument(miniappId, recent.documentId);
         return;
       }
-      const documents = await this.#listDocuments(packId).catch(() => []);
+      const documents = await this.#listDocuments(miniappId).catch(() => []);
       const first = documents[0];
       if (first !== undefined) {
-        await this.openDocument(packId, first.id);
+        await this.openDocument(miniappId, first.id);
         return;
       }
-      await this.newDocument(packId);
+      await this.newDocument(miniappId);
       return;
     }
 
-    await this.#openPackTab(pack, launch, pack.name);
+    await this.#openMiniappTab(miniapp, launch, miniapp.name);
   }
 
   /**
-   * Open one of a pack's documents in its own tab.
+   * Open one of a miniapp's documents in its own tab.
    *
    * A document already showing is focused instead of duplicated. The title is the document's own
    * name, because that is what the person chose in the picker.
    */
-  async openDocument(packId: string, documentId: string): Promise<void> {
-    const pack = this.#packs.find((candidate) => candidate.id === packId);
-    if (pack === undefined) {
-      this.#notice = `No pack named ${packId} is installed.`;
+  async openDocument(miniappId: string, documentId: string): Promise<void> {
+    const miniapp = this.#miniapps.find((candidate) => candidate.id === miniappId);
+    if (miniapp === undefined) {
+      this.#notice = `No miniapp named ${miniappId} is installed.`;
       this.broadcast();
       return;
     }
     const open = [...this.#tabDocuments.entries()].find(
-      ([, document]) => document.packId === packId && document.documentId === documentId,
+      ([, document]) => document.miniappId === miniappId && document.documentId === documentId,
     );
     if (open !== undefined) {
       await this.activateTab(open[0]);
       return;
     }
-    const title = await this.#documentTitle(packId, documentId);
-    await this.#openPackTab(pack, { kind: "document", documentId }, title, {
-      packId,
+    const title = await this.#documentTitle(miniappId, documentId);
+    await this.#openMiniappTab(miniapp, { kind: "document", documentId }, title, {
+      miniappId,
       documentId,
     });
   }
 
   /** The picker already listed the name; read it again rather than showing a file id. */
-  async #documentTitle(packId: string, documentId: string): Promise<string> {
+  async #documentTitle(miniappId: string, documentId: string): Promise<string> {
     try {
-      const documents = await this.#listDocuments(packId);
+      const documents = await this.#listDocuments(miniappId);
       return documents.find((document) => document.id === documentId)?.name ?? documentId;
     } catch {
       return documentId;
     }
   }
 
-  /** Ask a pack to make a document and open it. The tab is named before the pack answers. */
-  async newDocument(packId: string): Promise<void> {
-    const pack = this.#packs.find((candidate) => candidate.id === packId);
-    if (pack === undefined) {
-      this.#notice = `No pack named ${packId} is installed.`;
+  /** Ask a miniapp to make a document and open it. The tab is named before the miniapp answers. */
+  async newDocument(miniappId: string): Promise<void> {
+    const miniapp = this.#miniapps.find((candidate) => candidate.id === miniappId);
+    if (miniapp === undefined) {
+      this.#notice = `No miniapp named ${miniappId} is installed.`;
       this.broadcast();
       return;
     }
-    const noun = packNoun(pack)?.singular ?? "document";
-    await this.#openPackTab(pack, { kind: "create" }, `New ${noun}`);
+    const noun = miniappNoun(miniapp)?.singular ?? "document";
+    await this.#openMiniappTab(miniapp, { kind: "create" }, `New ${noun}`);
   }
 
-  /** The picker's data: packs, their documents, Screens and what already has a tab. */
+  /** The picker's data: miniapps, their documents, Screens and what already has a tab. */
   async picker(): Promise<PickerData> {
     const recents = new Map<string, number>();
     for (const row of this.#recentRows()) {
-      recents.set(`${row.packId}\u0000${row.documentId}`, row.openedAt);
+      recents.set(`${row.miniappId}\u0000${row.documentId}`, row.openedAt);
     }
 
-    const packs: PickerPackView[] = [];
-    for (const pack of this.#packs) {
-      const declared = pack.documents ?? [];
-      let documents: PickerData["packs"][number]["documents"] = null;
+    const miniapps: PickerMiniappView[] = [];
+    for (const miniapp of this.#miniapps) {
+      const declared = miniapp.documents ?? [];
+      let documents: PickerData["miniapps"][number]["documents"] = null;
       if (declared.length > 0) {
         try {
-          documents = (await this.#listDocuments(pack.id)).map((document) => ({
+          documents = (await this.#listDocuments(miniapp.id)).map((document) => ({
             id: document.id,
             name: document.name,
-            openedAt: recents.get(`${pack.id}\u0000${document.id}`) ?? null,
+            openedAt: recents.get(`${miniapp.id}\u0000${document.id}`) ?? null,
           }));
         } catch {
-          // An unreadable list is an empty one; the pack can still be opened.
+          // An unreadable list is an empty one; the miniapp can still be opened.
           documents = [];
         }
       }
-      packs.push({
-        id: pack.id,
-        name: pack.name,
-        description: pack.description ?? null,
-        noun: packNoun(pack),
+      miniapps.push({
+        id: miniapp.id,
+        name: miniapp.name,
+        description: miniapp.description ?? null,
+        noun: miniappNoun(miniapp),
         documents,
         unavailable: false,
       });
     }
 
     return {
-      packs,
+      miniapps,
       screens: this.#screens.summaries().map((screen) => ({ id: screen.id, name: screen.name })),
       openDocuments: [...this.#tabDocuments.values()],
     };
   }
 
-  async #openPackTab(
-    pack: PackInfo,
-    launch: PackLaunchContext,
+  async #openMiniappTab(
+    miniapp: MiniappInfo,
+    launch: MiniappLaunchContext,
     title: string,
-    document?: { readonly packId: string; readonly documentId: string },
+    document?: { readonly miniappId: string; readonly documentId: string },
   ): Promise<void> {
     const tab = await this.#spaces.openTab({
-      kind: "pack",
-      packId: pack.id,
+      kind: "miniapp",
+      miniappId: miniapp.id,
       title,
-      entry: pack.entry,
+      entry: miniapp.entry,
     });
     this.#launchContexts.set(tab.id, launch);
     if (document !== undefined) this.#tabDocuments.set(tab.id, document);
@@ -602,44 +607,44 @@ export class ShellWindow {
   }
 
   /**
-   * Route a `suite://` link to its installed pack.
+   * Route a `suite://` link to its installed miniapp.
    *
    * The link never installs or updates. An unknown or malformed link returns to
    * the launcher so the refusal sentence is visible. An already-open tab for the
-   * pack is focused and receives the new context; otherwise a tab opens with the
+   * miniapp is focused and receives the new context; otherwise a tab opens with the
    * context stored before its view is created.
    */
   async openDeepLink(link: string): Promise<void> {
-    const parsed = parseSuiteLink(link, this.#packs);
+    const parsed = parseSuiteLink(link, this.#miniapps);
     if (!parsed.ok) {
       this.#notice = parsed.message;
-      // Home is where a host sentence is visible; the launcher is no longer a second
-      // copy of the pack grid.
+      // Home is where a superapp sentence is visible; the launcher is no longer a second
+      // copy of the miniapp grid.
       await this.openHome().catch(() => undefined);
       this.broadcast();
       return;
     }
 
-    const { pack, launch } = parsed.value;
+    const { miniapp, launch } = parsed.value;
     const open = this.#spaces
       .state()
-      .tabs.find((tab) => tab.kind === "pack" && tab.packId === pack.id);
+      .tabs.find((tab) => tab.kind === "miniapp" && tab.miniappId === miniapp.id);
     if (open !== undefined) {
       this.#launchContexts.set(open.id, launch);
       this.#notice = null;
       await this.activateTab(open.id);
       const view = this.#views.get(open.id);
       if (view !== undefined && !view.webContents.isDestroyed()) {
-        view.webContents.send(PACK_EVENT.deepLink, parsed.value.url);
+        view.webContents.send(MINIAPP_EVENT.deepLink, parsed.value.url);
       }
       return;
     }
 
     const tab = await this.#spaces.openTab({
-      kind: "pack",
-      packId: pack.id,
-      title: pack.name,
-      entry: pack.entry,
+      kind: "miniapp",
+      miniappId: miniapp.id,
+      title: miniapp.name,
+      entry: miniapp.entry,
     });
     this.#launchContexts.set(tab.id, launch);
     this.#notice = null;
@@ -647,13 +652,13 @@ export class ShellWindow {
   }
 
   /** The launch context for a tab the main process derived from the sender. */
-  launchFor(tabId: string): PackLaunchContext {
+  launchFor(tabId: string): MiniappLaunchContext {
     return this.#launchContexts.get(tabId) ?? LAUNCHER_CONTEXT;
   }
 
   async activateTab(tabId: string | null): Promise<void> {
     // A tab change is a different surface; a bar overlay belongs to the one that opened it.
-    this.#finishOverlay("host", null);
+    this.#finishOverlay("superapp", null);
     await this.#spaces.activateTab(tabId);
     const state = this.#spaces.state();
     const tab = tabId === null ? undefined : state.tabs.find((entry) => entry.id === tabId);
@@ -664,8 +669,8 @@ export class ShellWindow {
       return;
     }
 
-    // The wizard is the only surface until the host records completion. Keeping a restored
-    // pack view hidden means an upgrade cannot show a pack over setup with no tab strip to
+    // The wizard is the only surface until the superapp records completion. Keeping a restored
+    // miniapp view hidden means an upgrade cannot show a miniapp over setup with no tab strip to
     // leave it. Completion activates the tab that is current again.
     if (this.#firstRun) {
       this.#syncViewVisibility();
@@ -674,9 +679,9 @@ export class ShellWindow {
       return;
     }
 
-    // A screen tab is host chrome, not a pack view. The chrome page draws the
-    // composition in the same content area; hiding every pack view is what makes it
-    // visible, because a pack view is layered over that area.
+    // A screen tab is superapp chrome, not a miniapp view. The chrome page draws the
+    // composition in the same content area; hiding every miniapp view is what makes it
+    // visible, because a miniapp view is layered over that area.
     if (tab.kind === "screen") {
       this.#syncViewVisibility();
       this.#chrome.webContents.focus();
@@ -690,7 +695,7 @@ export class ShellWindow {
     } catch (error) {
       this.#notice = error instanceof Error ? error.message : String(error);
       // The tab stays in the strip for the person to close; Home is where the
-      // sentence can be read, and it is the host's own surface rather than a second
+      // sentence can be read, and it is the superapp's own surface rather than a second
       // copy of the launcher.
       await this.openHome().catch(() => undefined);
       this.broadcast();
@@ -707,13 +712,13 @@ export class ShellWindow {
     const next = await this.#spaces.closeTab(tabId);
     this.#launchContexts.delete(tabId);
     this.#tabDocuments.delete(tabId);
-    this.#packMenus.delete(tabId);
+    this.#miniappMenus.delete(tabId);
     const view = this.#views.get(tabId);
     if (view !== undefined) {
       this.#views.delete(tabId);
       this.window.contentView.removeChildView(view);
       if (!view.webContents.isDestroyed()) {
-        clearPackSender(view.webContents.id);
+        clearMiniappSender(view.webContents.id);
         clearProjectionEntries(view.webContents.id);
         clearCommandEntries(view.webContents.id);
         // A page's `beforeunload` may cancel `window.close`, leaving a token
@@ -733,7 +738,7 @@ export class ShellWindow {
   }
 
   /**
-   * Close every open pack view before a reset.
+   * Close every open miniapp view before a reset.
    *
    * This does not activate another tab: `activateTab` finishes the overlay, and
    * an overlay Settings surface must stay open so a failed reset can show its
@@ -741,15 +746,15 @@ export class ShellWindow {
    * late write from racing the wipe. The chrome keeps its tabs; activating one
    * again builds a view from whatever data root is in place.
    */
-  closeAllPackViews(): void {
+  closeAllMiniappViews(): void {
     for (const [tabId, view] of [...this.#views]) {
       this.#views.delete(tabId);
       this.#launchContexts.delete(tabId);
       this.#tabDocuments.delete(tabId);
-      this.#packMenus.delete(tabId);
+      this.#miniappMenus.delete(tabId);
       this.window.contentView.removeChildView(view);
       if (!view.webContents.isDestroyed()) {
-        clearPackSender(view.webContents.id);
+        clearMiniappSender(view.webContents.id);
         clearProjectionEntries(view.webContents.id);
         clearCommandEntries(view.webContents.id);
         view.webContents.close({ waitForBeforeUnload: false });
@@ -771,7 +776,7 @@ export class ShellWindow {
   /**
    * Show one bar surface in the transparent overlay.
    *
-   * The view is raised above every pack, laid over the whole content area and made
+   * The view is raised above every miniapp, laid over the whole content area and made
    * visible only now. A descriptor that another surface already replaced simply redraws:
    * the overlay renderer renders exactly one surface at a time, so there is no stack to
    * unwind.
@@ -779,8 +784,8 @@ export class ShellWindow {
   openOverlay(descriptor: OverlayDescriptor): void {
     if (this.#closed || !isOverlayDescriptor(descriptor)) return;
     if (this.#overlay.webContents.isDestroyed()) return;
-    // A page that failed to load would be an invisible scrim over the pack. Keep the
-    // view hidden and say so; the pack stays usable instead of losing input to nothing.
+    // A page that failed to load would be an invisible scrim over the miniapp. Keep the
+    // view hidden and say so; the miniapp stays usable instead of losing input to nothing.
     if (this.#overlayFailed) {
       this.#notice = "A menu could not open: the overlay page failed to load.";
       this.broadcast();
@@ -795,8 +800,8 @@ export class ShellWindow {
     this.#overlay.webContents.focus();
   }
 
-  /** Close the overlay from the host side, for instance when the active tab changes. */
-  closeOverlay(reason: OverlayClosedMessage["reason"] = "host"): void {
+  /** Close the overlay from the superapp side, for instance when the active tab changes. */
+  closeOverlay(reason: OverlayClosedMessage["reason"] = "superapp"): void {
     this.#finishOverlay(reason, null);
   }
 
@@ -807,7 +812,7 @@ export class ShellWindow {
    * message. A change that belongs to the surface still being used — a section, a theme,
    * a relay control — reaches the same chrome handler on the overlay-action channel and
    * stays open. The chrome holds the descriptor and its callbacks, so the main process
-   * never has to know what a pack's own control id means.
+   * never has to know what a miniapp's own control id means.
    */
   overlayChose(action: OverlayAction): void {
     if (overlayActionKeepsOpen(action)) {
@@ -826,7 +831,7 @@ export class ShellWindow {
    * stage while it is the visible surface. A closed overlay or the sender itself is not
    * sent a second copy.
    */
-  installProgress(update: PackInstallProgressUpdate, source: WebContents): void {
+  installProgress(update: MiniappInstallProgressUpdate, source: WebContents): void {
     if (!this.#overlayOpen || this.#overlay.webContents.isDestroyed()) return;
     if (this.#overlay.webContents.id === source.id) return;
     this.#overlay.webContents.send(CHROME_INSTALL_PROGRESS, update);
@@ -836,7 +841,7 @@ export class ShellWindow {
    * Hide the overlay and tell the chrome where focus belongs.
    *
    * The chrome page owns the trigger element, so the close message names it and the page
-   * focuses it. The pack is never hidden for this route, which is the point of the view.
+   * focuses it. The miniapp is never hidden for this route, which is the point of the view.
    */
   #finishOverlay(reason: OverlayClosedMessage["reason"], action: OverlayAction | null): void {
     const descriptor = this.#overlayDescriptor;
@@ -870,7 +875,7 @@ export class ShellWindow {
       },
     });
     // A WebContentsView paints its own background by default. Transparent is what lets
-    // the pack show through everywhere the surface and its scrim are not drawn.
+    // the miniapp show through everywhere the surface and its scrim are not drawn.
     view.setBackgroundColor("#00000000");
     view.setVisible(false);
     view.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
@@ -909,7 +914,7 @@ export class ShellWindow {
     if (this.#closed || this.#overlayRecreating) return;
     this.#overlayRecreating = true;
     try {
-      this.#finishOverlay("host", null);
+      this.#finishOverlay("superapp", null);
       const previous = this.#overlay;
       if (this.#overlayAttached) {
         this.window.contentView.removeChildView(previous);
@@ -935,9 +940,9 @@ export class ShellWindow {
   }
 
   /**
-   * Put the overlay back on top after a pack view was appended.
+   * Put the overlay back on top after a miniapp view was appended.
    *
-   * Child views have no z-index, so adding a pack puts it above the overlay. Removing and
+   * Child views have no z-index, so adding a miniapp puts it above the overlay. Removing and
    * re-adding the same view is the only reorder Electron offers; the view keeps its page.
    */
   #raiseOverlay(): void {
@@ -962,14 +967,14 @@ export class ShellWindow {
    * The overlay page did not load.
    *
    * Its fallback is to stay hidden: an open is closed (so any surface already asked for
-   * gets its trigger back) and later opens are refused with a host notice. The pack keeps
+   * gets its trigger back) and later opens are refused with a superapp notice. The miniapp keeps
    * input; a blank view never becomes a scrim that eats clicks and then does nothing.
    */
   #overlayLoadFailed(): void {
     this.#overlayReady = false;
     this.#overlayFailed = true;
     this.#overlayAvailable = false;
-    this.#finishOverlay("host", null);
+    this.#finishOverlay("superapp", null);
     if (!this.#overlay.webContents.isDestroyed()) this.#overlay.setVisible(false);
     this.#notice = "A menu could not open: the overlay page failed to load.";
     if (!this.#closed && !this.#chrome.webContents.isDestroyed()) {
@@ -1029,7 +1034,7 @@ export class ShellWindow {
       this.broadcast();
       return false;
     }
-    const registry = shellWidgetRegistry(this.#packs);
+    const registry = shellWidgetRegistry(this.#miniapps);
     const added = await store.add({
       registryId,
       size: preferredWidgetSize(registryId, registry),
@@ -1152,7 +1157,7 @@ export class ShellWindow {
   /**
    * The context menu for one tab.
    *
-   * A Screen tab can become Home; a pack tab can reload. Both close, and Close is the menu's
+   * A Screen tab can become Home; a miniapp tab can reload. Both close, and Close is the menu's
    * last item so the destructive choice is not where a hurried click lands first.
    */
   showTabMenu(tabId: string): void {
@@ -1199,7 +1204,7 @@ export class ShellWindow {
   }
 
   /** Ask the chrome to draw Settings; the page owns the surface and its section. */
-  openSettings(section?: "appearance" | "home" | "packs"): void {
+  openSettings(section?: "appearance" | "home" | "miniapps"): void {
     if (this.#closed) return;
     this.#chrome.webContents.send(CHROME_SETTINGS, section ?? null);
   }
@@ -1216,9 +1221,9 @@ export class ShellWindow {
   }
 
   reloadTab(tabId: string): void {
-    // Reload is a command for the pack, so the pack has to be the layer in front first.
+    // Reload is a command for the miniapp, so the miniapp has to be the layer in front first.
     // A bar menu is already gone by the time its row or a native item is chosen; this is
-    // the host-side guarantee for a command that needs the view it is reloading.
+    // the superapp-side guarantee for a command that needs the view it is reloading.
     this.setPopoverOpen(false);
     this.#views.get(tabId)?.webContents.reload();
   }
@@ -1229,28 +1234,28 @@ export class ShellWindow {
   }
 
   /**
-   * Hold the bar material one pack published.
+   * Hold the bar material one miniapp published.
    *
    * The value was validated at the IPC boundary; this records it against the tab the
    * sender was mapped to and repaints the chrome. Only the active tab's slots reach the
-   * bar, so a background pack publishing does not move the bar.
+   * bar, so a background miniapp publishing does not move the bar.
    */
-  setPackMenu(tabId: string, slots: MenuSlots): void {
-    this.#packMenus.set(tabId, slots);
+  setMiniappMenu(tabId: string, slots: MenuSlots): void {
+    this.#miniappMenus.set(tabId, slots);
     this.broadcast();
   }
 
   /**
-   * Send a press on the bar back to the pack that published the control.
+   * Send a press on the bar back to the miniapp that published the control.
    *
-   * The host never interprets the id, so it stays the pack's own word for its own
-   * behaviour. A view that is gone, or a pack that published nothing, simply gets nothing:
+   * The superapp never interprets the id, so it stays the miniapp's own word for its own
+   * behaviour. A view that is gone, or a miniapp that published nothing, simply gets nothing:
    * a stale press is not an error worth a notice.
    */
-  packMenuAction(tabId: string, action: MenuSlotAction): void {
+  miniappMenuAction(tabId: string, action: MenuSlotAction): void {
     const view = this.#views.get(tabId);
     if (view === undefined || view.webContents.isDestroyed()) return;
-    view.webContents.send(PACK_IPC.menuAction, action);
+    view.webContents.send(MINIAPP_IPC.menuAction, action);
   }
 
   setTheme(theme: ThemeView): void {
@@ -1260,9 +1265,9 @@ export class ShellWindow {
     this.#chrome.setBackgroundColor(canvas);
     for (const view of this.#views.values()) view.setBackgroundColor(canvas);
     this.broadcast();
-    // A theme is host state, so every open pack moves with it instead of waiting for a
+    // A theme is superapp state, so every open miniapp moves with it instead of waiting for a
     // reload. The chrome is repainted by the broadcast above.
-    for (const [tabId, view] of this.#views) this.#paintPackTheme(tabId, view);
+    for (const [tabId, view] of this.#views) this.#paintMiniappTheme(tabId, view);
     // The overlay keeps a transparent background; only its tokens and attributes move.
     this.#paintOverlayTheme();
   }
@@ -1271,7 +1276,7 @@ export class ShellWindow {
     if (this.#firstRun === firstRun) return;
     this.#firstRun = firstRun;
     if (!firstRun) {
-      // Completion may have opened Home behind the wizard, or a restored/deep-linked pack may
+      // Completion may have opened Home behind the wizard, or a restored/deep-linked miniapp may
       // still be the active tab. Activating it now is what paints a view for the first time.
       const active = this.#spaces.state().activeTabId;
       if (active !== null) {
@@ -1288,13 +1293,13 @@ export class ShellWindow {
   }
 
   /**
-   * Paint the host's resolved tokens onto one pack view.
+   * Paint the superapp's resolved tokens onto one miniapp view.
    *
    * Two halves: the stylesheet carries the values and `color-scheme`, and a constant script
-   * carries the attributes a stylesheet may key off. Neither reads anything from the pack,
+   * carries the attributes a stylesheet may key off. Neither reads anything from the miniapp,
    * and both are replaced rather than appended on the next change.
    */
-  #paintPackTheme(tabId: string, view: WebContentsView): void {
+  #paintMiniappTheme(tabId: string, view: WebContentsView): void {
     if (view.webContents.isDestroyed()) return;
     void paintThemeSurface(view.webContents, this.#theme, this.#themeKeys.get(tabId))
       .then((key) => this.#themeKeys.set(tabId, key))
@@ -1302,27 +1307,27 @@ export class ShellWindow {
   }
 
   /** Replace the launcher's data without rebuilding the window. */
-  setPackData(
-    packs: readonly PackInfo[],
+  setMiniappData(
+    miniapps: readonly MiniappInfo[],
     catalogue: readonly CatalogueEntry[] = this.#catalogue,
     installedVersions: readonly InstalledVersionView[] = this.#installedVersions,
     catalogueSource: string = this.#catalogueSource,
   ): void {
-    this.#packs = packs;
+    this.#miniapps = miniapps;
     this.#catalogue = catalogue;
     this.#installedVersions = installedVersions;
     this.#catalogueSource = catalogueSource;
     this.broadcast();
   }
 
-  /** Show a host-owned message, such as the result of an install. */
+  /** Show a superapp-owned message, such as the result of an install. */
   setNotice(message: string | null): void {
     this.#notice = message;
     this.broadcast();
   }
 
-  /** Show the result of a verified install as the host toast. */
-  setInstallNotice(notice: PackInstallNotice | null): void {
+  /** Show the result of a verified install as the superapp toast. */
+  setInstallNotice(notice: MiniappInstallNotice | null): void {
     this.#installNotice = notice;
     // A successful install replaces whatever the previous refusal left on the page.
     if (notice !== null) this.#notice = null;
@@ -1353,10 +1358,10 @@ export class ShellWindow {
   }
 
   /**
-   * Show a file the host owns in the platform file manager.
+   * Show a file the superapp owns in the platform file manager.
    *
-   * The path is resolved by the document store in the main process; no pack ever
-   * sees it. The window is host chrome, so the action is the host's.
+   * The path is resolved by the document store in the main process; no miniapp ever
+   * sees it. The window is superapp chrome, so the action is the superapp's.
    */
   revealFile(path: string): void {
     shell.showItemInFolder(path);
@@ -1369,20 +1374,24 @@ export class ShellWindow {
     this.window.focus();
   }
 
-  #viewFor(tab: PackShellTab): WebContentsView {
+  #viewFor(tab: MiniappShellTab): WebContentsView {
     const existing = this.#views.get(tab.id);
     if (existing !== undefined) return existing;
 
-    const target = tabViewTarget(this.#packs, tab, this.#containerId);
-    if (target === null) throw new Error(`pack ${tab.packId} is no longer installed`);
-    const { pack } = target;
+    const target = tabViewTarget(this.#miniapps, tab, this.#containerId);
+    if (target === null) throw new Error(`miniapp ${tab.miniappId} is no longer installed`);
+    const { miniapp } = target;
 
-    configurePackSession(pack, this.#containerId);
+    configureMiniappSession(miniapp, this.#containerId);
     const view = new WebContentsView({
       webPreferences: {
-        preload: join(app.getAppPath(), "dist", "preload", "pack.cjs"),
+        preload: join(app.getAppPath(), "dist", "preload", "miniapp.cjs"),
         session: session.fromPartition(
-          packPartition(pack.id, this.#containerId, pack.publisher?.id ?? SUITE_PUBLISHER_ID),
+          miniappPartition(
+            miniapp.id,
+            this.#containerId,
+            miniapp.publisher?.id ?? SUITE_PUBLISHER_ID,
+          ),
         ),
         contextIsolation: true,
         nodeIntegration: false,
@@ -1398,22 +1407,22 @@ export class ShellWindow {
     // next surface opens; doing it here keeps the order true for the window's lifetime.
     this.#raiseOverlay();
     this.#views.set(tab.id, view);
-    setPackSender(webContentsId, {
+    setMiniappSender(webContentsId, {
       containerId: this.#containerId,
-      packId: pack.id,
+      miniappId: miniapp.id,
       tabId: tab.id,
-      pack,
+      miniapp,
       webContentsId,
       webContents: view.webContents,
     });
 
     view.webContents.setWindowOpenHandler(({ url }) => {
-      const link = externalLinkFor(pack, url);
+      const link = externalLinkFor(miniapp, url);
       if (link !== null) this.openExternal(link);
       return { action: "deny" };
     });
     view.webContents.on("will-navigate", (event, url) => {
-      if (originKey(url) !== originKey(packOrigin(pack.id, this.#containerId))) {
+      if (originKey(url) !== originKey(miniappOrigin(miniapp.id, this.#containerId))) {
         event.preventDefault();
       }
     });
@@ -1422,14 +1431,14 @@ export class ShellWindow {
     });
     view.webContents.on("did-fail-load", (_event, code, description, url, isMainFrame) => {
       if (!isMainFrame) return;
-      this.#notice = `${pack.name} failed to load ${url}: ${description} (${code}).`;
+      this.#notice = `${miniapp.name} failed to load ${url}: ${description} (${code}).`;
       this.broadcast();
     });
     view.webContents.on("did-finish-load", () => {
-      // Theme tokens are host-provided. A pack may style itself from them, but it does not
+      // Theme tokens are superapp-provided. A miniapp may style itself from them, but it does not
       // ship a copy of the palette and it cannot choose a different one.
-      this.#paintPackTheme(tab.id, view);
-      if (this.#notice?.startsWith(pack.name) === true) {
+      this.#paintMiniappTheme(tab.id, view);
+      if (this.#notice?.startsWith(miniapp.name) === true) {
         this.#notice = null;
         this.broadcast();
       }
@@ -1439,29 +1448,29 @@ export class ShellWindow {
       // the tab's locks. Same-document navigation keeps that page alive.
       if (!navigationReleasesLocks(details.isMainFrame, details.isSameDocument)) return;
       // The bar's material belonged to the document that is being replaced. Dropping it
-      // now means the bar shows the host's own zones until the new page publishes, rather
+      // now means the bar shows the superapp's own zones until the new page publishes, rather
       // than keeping the previous page's controls live over a page they cannot reach.
-      this.#packMenus.delete(tab.id);
+      this.#miniappMenus.delete(tab.id);
       this.#onViewClosed?.(tab.id);
     });
     view.webContents.on("render-process-gone", (_event, details) => {
       // The page that held the tokens is gone even though the view may reload.
       this.#onViewClosed?.(tab.id);
-      this.#notice = `${pack.name} stopped: ${details.reason}.`;
+      this.#notice = `${miniapp.name} stopped: ${details.reason}.`;
       this.broadcast();
     });
     view.webContents.once("destroyed", () => {
-      clearPackSender(webContentsId);
+      clearMiniappSender(webContentsId);
       clearProjectionEntries(webContentsId);
       clearCommandEntries(webContentsId);
       this.#themeKeys.delete(tab.id);
       // Locks are owned by the tab id. A destroyed view cannot release its own
-      // writer, so the host does it here.
+      // writer, so the superapp does it here.
       this.#onViewClosed?.(tab.id);
     });
 
     void view.webContents.loadURL(target.url).catch((error: unknown) => {
-      this.#notice = `${pack.name} failed to load: ${error instanceof Error ? error.message : String(error)}`;
+      this.#notice = `${miniapp.name} failed to load: ${error instanceof Error ? error.message : String(error)}`;
       this.broadcast();
     });
     return view;
@@ -1484,9 +1493,9 @@ export class ShellWindow {
   /**
    * Report the chrome's measured height.
    *
-   * The bar is one row on a Screen and two when the active pack published material, and
+   * The bar is one row on a Screen and two when the active miniapp published material, and
    * the rows follow density, so the main process cannot assume 44px. The chrome page is
-   * trusted host code; the value is still clamped to a sane band.
+   * trusted superapp code; the value is still clamped to a sane band.
    */
   setChromeHeight(height: number): void {
     if (!Number.isFinite(height)) return;
@@ -1499,9 +1508,9 @@ export class ShellWindow {
   /**
    * A chrome bar popover that can reach below the bar is up, or has closed.
    *
-   * The bar's menus and the new-tab picker are HTML in this page, and a pack view is a
+   * The bar's menus and the new-tab picker are HTML in this page, and a miniapp view is a
    * native layer above it. Hiding the view is what lets them draw past the bar; the tab and
-   * its web contents stay untouched, so the pack keeps its scroll and focus when restored.
+   * its web contents stay untouched, so the miniapp keeps its scroll and focus when restored.
    */
   setPopoverOpen(open: boolean): void {
     if (this.#popoverOpen === open) return;
@@ -1523,7 +1532,7 @@ export class ShellWindow {
     this.#closed = true;
     for (const view of this.#views.values()) {
       if (!view.webContents.isDestroyed()) {
-        clearPackSender(view.webContents.id);
+        clearMiniappSender(view.webContents.id);
         clearProjectionEntries(view.webContents.id);
         clearCommandEntries(view.webContents.id);
         view.webContents.close({ waitForBeforeUnload: false });
@@ -1540,30 +1549,34 @@ export class ShellWindow {
 }
 
 /**
- * A pack's session is its storage boundary and its network policy.
+ * A miniapp's session is its storage boundary and its network policy.
  *
- * Permissions are denied wholesale. A pack without `network` may reach only its
- * own `suite-pack://` origin; a pack with the capability may also reach HTTPS and
+ * Permissions are denied wholesale. A miniapp without `network` may reach only its
+ * own `suite-miniapp://` origin; a miniapp with the capability may also reach HTTPS and
  * WSS. The CSP set by the protocol handler is the second line.
  */
-function configurePackSession(pack: PackInfo, containerId: string): void {
-  const partition = packPartition(pack.id, containerId, pack.publisher?.id ?? SUITE_PUBLISHER_ID);
+function configureMiniappSession(miniapp: MiniappInfo, containerId: string): void {
+  const partition = miniappPartition(
+    miniapp.id,
+    containerId,
+    miniapp.publisher?.id ?? SUITE_PUBLISHER_ID,
+  );
   if (configuredPartitions.has(partition)) return;
   configuredPartitions.add(partition);
 
-  const packSession = session.fromPartition(partition);
-  registerPackProtocol(packSession, pack, containerId);
-  packSession.setPermissionRequestHandler((_contents, _permission, callback) => {
+  const miniappSession = session.fromPartition(partition);
+  registerMiniappProtocol(miniappSession, miniapp, containerId);
+  miniappSession.setPermissionRequestHandler((_contents, _permission, callback) => {
     callback(false);
   });
-  packSession.setPermissionCheckHandler(() => false);
-  // A download writes outside the pack's document root and has no size cap. A
-  // pack that needs to export a file must use the host's file service (later).
-  packSession.on("will-download", (event) => event.preventDefault());
+  miniappSession.setPermissionCheckHandler(() => false);
+  // A download writes outside the miniapp's document root and has no size cap. A
+  // miniapp that needs to export a file must use the superapp's file service (later).
+  miniappSession.on("will-download", (event) => event.preventDefault());
 
-  const network = pack.capabilities.includes("network");
-  const ownOrigin = packOrigin(pack.id, containerId);
-  packSession.webRequest.onBeforeRequest((details, callback) => {
+  const network = miniapp.capabilities.includes("network");
+  const ownOrigin = miniappOrigin(miniapp.id, containerId);
+  miniappSession.webRequest.onBeforeRequest((details, callback) => {
     const url = details.url;
     const local =
       url.startsWith(`${ownOrigin}/`) ||

@@ -3,12 +3,12 @@ import type { ReminderDelivery, ReminderRow, ReminderShowResult } from "./remind
 /**
  * The OS half of reminder delivery, kept away from Electron.
  *
- * A platform creates one notification handle per row. The host owns the policy:
+ * A platform creates one notification handle per row. The superapp owns the policy:
  * a click routes the row's deep link, and a failed show is reported rather than
  * swallowed. The real platform is a thin wrapper over Electron's `Notification`
  * in `main.ts`; tests use a fake one, so no window opens in the gate.
  */
-export interface HostNotification {
+export interface SuperappNotification {
   onClick(listener: () => void): void;
   onFailed(listener: (message: string) => void): void;
   show(): void;
@@ -17,7 +17,7 @@ export interface HostNotification {
 export interface ReminderPlatform {
   /** False when the OS has no notification channel at all. */
   isSupported(): boolean;
-  create(row: ReminderRow): HostNotification;
+  create(row: ReminderRow): SuperappNotification;
 }
 
 export interface ReminderDeliveryHooks {

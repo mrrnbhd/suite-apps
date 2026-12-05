@@ -2,10 +2,10 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
-  generatePackKeyPair,
+  generateMiniappKeyPair,
   isSafePublisherId,
   publisherKeyFingerprint,
-  SUITE_PACK_PUBLIC_KEY,
+  SUITE_MINIAPP_PUBLIC_KEY,
   SUITE_PUBLISHER_ID,
 } from "@suite/miniapp";
 import { afterEach, describe, expect, it } from "vitest";
@@ -38,11 +38,11 @@ describe("the publisher trust store", () => {
     expect(store.publishers).toHaveLength(1);
     expect(store.publishers[0]).toMatchObject({
       id: SUITE_PUBLISHER_ID,
-      key: SUITE_PACK_PUBLIC_KEY,
+      key: SUITE_MINIAPP_PUBLIC_KEY,
       source: "preinstalled",
     });
     expect(store.publishers[0]?.fingerprint).toBe(
-      await publisherKeyFingerprint(SUITE_PACK_PUBLIC_KEY),
+      await publisherKeyFingerprint(SUITE_MINIAPP_PUBLIC_KEY),
     );
 
     const file = JSON.parse(await readFile(join(root, TRUST_STORE_FILE), "utf8")) as {
@@ -56,7 +56,7 @@ describe("the publisher trust store", () => {
   // spec: S2.1
   it("adds a key only after the person confirms the fingerprint that key actually has", async () => {
     const root = await temporaryRoot();
-    const keys = await generatePackKeyPair();
+    const keys = await generateMiniappKeyPair();
     const fingerprint = await publisherKeyFingerprint(keys.publicKeyBase64);
 
     const wrong = await addTrustedPublisher(root, {
@@ -90,7 +90,7 @@ describe("the publisher trust store", () => {
   // spec: S2.1
   it("keeps the pinned key when the file omits, edits or duplicates it", async () => {
     const root = await temporaryRoot();
-    const keys = await generatePackKeyPair();
+    const keys = await generateMiniappKeyPair();
     await writeFile(
       join(root, TRUST_STORE_FILE),
       JSON.stringify({
@@ -106,7 +106,7 @@ describe("the publisher trust store", () => {
     expect(store.publishers).toHaveLength(2);
     expect(store.publishers[0]).toMatchObject({
       id: SUITE_PUBLISHER_ID,
-      key: SUITE_PACK_PUBLIC_KEY,
+      key: SUITE_MINIAPP_PUBLIC_KEY,
       source: "preinstalled",
     });
     expect(store.publishers[1]?.id).toBe("other");
@@ -134,6 +134,6 @@ describe("the publisher trust store", () => {
   it("builds an in-memory preinstalled store when the file cannot be opened", async () => {
     const store = await preinstalledTrustStore();
     expect(store.publishers).toHaveLength(1);
-    expect(store.publishers[0]?.key).toBe(SUITE_PACK_PUBLIC_KEY);
+    expect(store.publishers[0]?.key).toBe(SUITE_MINIAPP_PUBLIC_KEY);
   });
 });

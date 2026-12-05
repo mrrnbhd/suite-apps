@@ -103,7 +103,7 @@ function harness(overrides: Partial<RelaySupervisorOptions> = {}): Harness {
       SUITE_DESK_DATA: "/home/person/.config/Suite Desk/desk",
       SUITE_DESK_DOCUMENTS: "/home/person/.config/Suite Desk/desk/documents",
       SUITE_DESK_TRUST: "/home/person/.config/Suite Desk/desk/trust",
-      PACK_SECRET: "do-not-carry",
+      MINIAPP_SECRET: "do-not-carry",
     },
     spawnWorker,
     restartDelayMs: 2,
@@ -137,12 +137,12 @@ describe("the relay worker environment", () => {
       SUITE_DESK_DATA: "/home/person/desk",
       SUITE_DESK_DOCUMENTS: "/home/person/desk/documents",
       SUITE_DESK_TRUST: "/home/person/desk/trust",
-      PACK_SECRET: "do-not-carry",
+      MINIAPP_SECRET: "do-not-carry",
     });
     expect(env).toEqual({ PATH: "/usr/bin", LANG: "en_GB.UTF-8" });
     expect(JSON.stringify(env)).not.toContain("/documents");
     // The Electron switch was the child-process launch's fingerprint. A worker
-    // thread is Node code in this process, and the packaged host fuses
+    // thread is Node code in this process, and the packaged superapp fuses
     // `runAsNode` off, so the switch must not come back.
     expect(env.ELECTRON_RUN_AS_NODE).toBeUndefined();
   });
@@ -162,7 +162,7 @@ describe("the relay worker environment", () => {
 describe("the supervisor", () => {
   it("starts a worker thread with only its store, never the host's own executable", () => {
     const { supervisor, spawns } = harness();
-    // A host object that carries a document path must not leak into the worker.
+    // A superapp object that carries a document path must not leak into the worker.
     (supervisor as unknown as { documentRoot?: string }).documentRoot =
       "/home/person/desk/documents/secret.canvas";
     supervisor.start();
@@ -175,11 +175,11 @@ describe("the supervisor", () => {
     expect(JSON.stringify(spawn.argv)).not.toContain("documents");
     expect(spawn.env.SUITE_DESK_DATA).toBeUndefined();
     expect(spawn.env.SUITE_DESK_DOCUMENTS).toBeUndefined();
-    expect(spawn.env.PACK_SECRET).toBeUndefined();
+    expect(spawn.env.MINIAPP_SECRET).toBeUndefined();
     expect(spawn.env.HOME).toBeUndefined();
 
     // The regression tripwire: a process launch needs `child_process` and the
-    // host's executable path, which is the zypak-wrapped Electron binary under
+    // superapp's executable path, which is the zypak-wrapped Electron binary under
     // Flatpak. Neither may return to this module.
     const source = readFileSync(
       fileURLToPath(new URL("./relaySupervisor.ts", import.meta.url)),

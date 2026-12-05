@@ -59,9 +59,7 @@ export function pruneGateExports(gateDir, inUse, keep = KEEP_EXPORTS) {
 
   exports.sort((left, right) => right.mtime - left.mtime);
 
-  const keepNames = new Set(
-    exports.slice(0, Math.max(0, keep)).map((entry) => entry.name),
-  );
+  const keepNames = new Set(exports.slice(0, Math.max(0, keep)).map((entry) => entry.name));
   if (inUse) keepNames.add(basename(resolve(inUse)));
 
   const removed = [];

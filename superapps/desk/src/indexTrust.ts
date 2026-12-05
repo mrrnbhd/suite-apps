@@ -5,37 +5,37 @@ import {
   isSafeArchiveUrl,
   isSha256Hex,
   MAX_INDEX_BYTES,
-  type PackIndex,
-  type PackIndexEntry,
-  type PackIndexFailureReason,
-  parsePackIndexJson,
+  type MiniappIndex,
+  type MiniappIndexEntry,
+  type MiniappIndexFailureReason,
+  parseMiniappIndexJson,
   SUITE_INDEX_PUBLIC_KEY,
-  verifyPackIndex,
+  verifyMiniappIndex,
 } from "@suite/miniapp";
-import type { VerifiedCatalogueIndex, VerifiedIndexPack } from "./catalogue.js";
+import type { VerifiedCatalogueIndex, VerifiedIndexMiniapp } from "./catalogue.js";
 import { retryFs } from "./fsRetry.js";
-import { MAX_ARCHIVE_BYTES } from "./installedPacks.js";
+import { MAX_ARCHIVE_BYTES } from "./installedMiniapps.js";
 
 /**
  * The published catalogue index (S12.2).
  *
- * The index is a second trust root, separate from a pack's publisher key. Its operator key is
- * pinned once in `@suite/miniapp`, beside the pack pin (`packages/miniapp/src/pinnedKey.ts`), and
- * imported here: a constant compiled into the host, never a value the network supplies, and never
+ * The index is a second trust root, separate from a miniapp's publisher key. Its operator key is
+ * pinned once in `@suite/miniapp`, beside the miniapp pin (`packages/miniapp/src/pinnedKey.ts`), and
+ * imported here: a constant compiled into the superapp, never a value the network supplies, and never
  * a second copy. An index that names its own trust set proves only that a signature matches
  * whatever the caller was handed, so the key this module verifies against is fixed in source and
  * a caller cannot replace it.
  *
  * The private half is `SUITE_INDEX_KEY` in the release environment; only the public half belongs
  * in this repository. `scripts/release-index.mjs` signs with it, and
- * `SUITE_INDEX_KEY_FINGERPRINT` is the same key's fingerprint. What a host trusts and what the
+ * `SUITE_INDEX_KEY_FINGERPRINT` is the same key's fingerprint. What a superapp trusts and what the
  * publisher signs with stay separate values on purpose.
  *
  * Fetching is read-only: one request for the index and one per archive, each carrying only an
  * `accept` header. Nothing about the machine, the user or the install is sent.
  */
 
-/** The variable that points a host at a different index, or turns it off. */
+/** The variable that points a superapp at a different index, or turns it off. */
 export const CATALOGUE_INDEX_URL_VARIABLE = "SUITE_DESK_INDEX";
 
 /**
@@ -103,8 +103,8 @@ export type CatalogueIndexLoad =
  * Fetch, verify and expose one index.
  *
  * Nothing is listed unless the whole index verified against the pin and against
- * the last head this host recorded: an unsigned or tampered index, a signature
- * from a key this host does not pin, an expired index, a lower sequence and a
+ * the last head this superapp recorded: an unsigned or tampered index, a signature
+ * from a key this superapp does not pin, an expired index, a lower sequence and a
  * `previous` that names another index are all refusals before the entries are
  * returned. The first fetch has no head to chain to; its signature and expiry
  * still have to pass, and every later fetch must extend the head it records. The
@@ -127,7 +127,7 @@ export async function loadCatalogueIndex(
     };
   }
 
-  const parsed = parsePackIndexJson(text);
+  const parsed = parseMiniappIndexJson(text);
   if (!parsed.ok) {
     return {
       ok: false,
@@ -153,7 +153,7 @@ export async function loadCatalogueIndex(
     };
   }
 
-  const verified = await verifyPackIndex(parsed.value, {
+  const verified = await verifyMiniappIndex(parsed.value, {
     operatorKeys,
     ...(options.now === undefined ? {} : { now: options.now }),
     head,
@@ -181,7 +181,7 @@ export async function loadCatalogueIndex(
 
   return {
     ok: true,
-    index: { packs: parsed.value.entries.map((entry) => indexPack(entry, fetchImpl)) },
+    index: { miniapps: parsed.value.entries.map((entry) => indexMiniapp(entry, fetchImpl)) },
     sequence: parsed.value.sequence,
     digest: verified.digest,
   };
@@ -191,12 +191,12 @@ export async function loadCatalogueIndex(
  * Turn a refusal into the sentence a person sees.
  *
  * Each branch names the rule, not just "invalid": a changed index, an index
- * signed by a key this host does not pin, an expired index, a lower sequence and
+ * signed by a key this superapp does not pin, an expired index, a lower sequence and
  * a broken chain are different facts and lead to different next steps.
  */
 function describeVerification(
-  index: PackIndex,
-  reason: PackIndexFailureReason,
+  index: MiniappIndex,
+  reason: MiniappIndexFailureReason,
   message: string,
   operatorKeys: readonly string[],
 ): string {
@@ -206,7 +206,7 @@ function describeVerification(
   if (reason === "threshold") {
     const pinned = new Set(operatorKeys);
     if (!index.signatures.some((signature) => pinned.has(signature.key))) {
-      return "This catalogue index is signed by an operator key this host does not pin, so it was refused.";
+      return "This catalogue index is signed by an operator key this superapp does not pin, so it was refused.";
     }
     return `This catalogue index carries fewer valid operator signatures than its threshold of ${index.threshold}.`;
   }
@@ -254,7 +254,7 @@ async function fetchIndexText(url: string, fetchImpl: CatalogueFetch): Promise<s
 }
 
 /** One index entry's archive, fetched only when the catalogue inspects or installs it. */
-function indexPack(entry: PackIndexEntry, fetchImpl: CatalogueFetch): VerifiedIndexPack {
+function indexMiniapp(entry: MiniappIndexEntry, fetchImpl: CatalogueFetch): VerifiedIndexMiniapp {
   return {
     id: entry.id,
     name: entry.name,
@@ -269,7 +269,7 @@ function indexPack(entry: PackIndexEntry, fetchImpl: CatalogueFetch): VerifiedIn
 
 async function readArchive(url: string, fetchImpl: CatalogueFetch): Promise<Uint8Array> {
   if (!isSafeArchiveUrl(url)) {
-    throw new Error("The catalogue entry names an archive URL this host will not fetch.");
+    throw new Error("The catalogue entry names an archive URL this superapp will not fetch.");
   }
   const response = await fetchImpl(url, {
     headers: { accept: "application/octet-stream" },
@@ -281,11 +281,11 @@ async function readArchive(url: string, fetchImpl: CatalogueFetch): Promise<Uint
   if (!response.ok) throw new Error(`the archive server answered ${response.status}`);
   const declared = Number(response.headers.get("content-length"));
   if (Number.isFinite(declared) && declared > MAX_ARCHIVE_BYTES) {
-    throw new Error("the archive is larger than this host will read");
+    throw new Error("the archive is larger than this superapp will read");
   }
   const bytes = new Uint8Array(await response.arrayBuffer());
   if (bytes.byteLength > MAX_ARCHIVE_BYTES) {
-    throw new Error("the archive is larger than this host will read");
+    throw new Error("the archive is larger than this superapp will read");
   }
   return bytes;
 }

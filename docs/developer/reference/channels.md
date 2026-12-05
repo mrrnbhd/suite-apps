@@ -622,7 +622,7 @@ The card is one JSON object, format `suite.miniapp.card`, version `1`:
 | Field | What it is |
 | --- | --- |
 | `format`, `version` | `"suite.miniapp.card"` and the card format version, `1`. |
-| `id`, `packVersion` | The miniapp id and the archive version the card describes. |
+| `id`, `miniappVersion` | The miniapp id and the archive version the card describes. |
 | `name`, `description` | The catalogue name and the manifest's one-line description. |
 | `shelf` | The suite Home order: Canvas 1, Planner 2, Budget 3, Help 4. |
 | `icon` | A base64 `data:image/svg+xml` or `data:image/png` URI. |

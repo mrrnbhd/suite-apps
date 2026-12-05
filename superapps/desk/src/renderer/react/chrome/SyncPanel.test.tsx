@@ -122,7 +122,7 @@ describe("the Sync panel", () => {
     expect(markup({ relay: EMPTY, visible: true })).not.toMatch(/id="sync-panel"[^>]*hidden/u);
   });
 
-  it("draws a close control only when the host supplies one", () => {
+  it("draws a close control only when the superapp supplies one", () => {
     expect(markup({ relay: EMPTY, visible: true })).not.toContain('id="sync-close"');
     expect(markup({ relay: EMPTY, visible: true }, vi.fn())).toContain('id="sync-close"');
   });

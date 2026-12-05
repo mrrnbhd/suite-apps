@@ -36,17 +36,17 @@ export const label = (tag) => tag.slice(tag.indexOf(":") + 1);
 This page is generated from the story files by `scripts/index-stories.mjs`. It is the catalog, not
 a second hand-written list: a story without a home here is a story without the right tags.
 
-The workbench is one place for the shared primitives, the host chrome, the task patterns and the
-pack surfaces. It is the design system's preview and the place a screen is drawn before it is wired
+The workbench is one place for the shared primitives, the superapp chrome, the task patterns and the
+miniapp surfaces. It is the design system's preview and the place a screen is drawn before it is wired
 into Desk or Go.
 
 ## Facets
 
 <div className="grid gap-4 sm:grid-cols-3">
   <div>
-    <h3>Pack</h3>
+    <h3>Miniapp</h3>
     <ul>
-      {facets("pack").map(([tag, count]) => (
+      {facets("miniapp").map(([tag, count]) => (
         <li key={tag}>
           <code>{label(tag)}</code> · {count}
         </li>
@@ -94,7 +94,7 @@ screenshot, and a short keyboard/screen-reader note. The checklist lives in
       <thead>
         <tr>
           <th>Story</th>
-          <th>Pack</th>
+          <th>Miniapp</th>
           <th>Layer</th>
           <th>Status</th>
         </tr>
@@ -105,7 +105,7 @@ screenshot, and a short keyboard/screen-reader note. The checklist lives in
             <td>
               <a href={`?path=/story/${story.id}`}>{story.name}</a>
             </td>
-            <td><code>{label(facetOf(story, "pack"))}</code></td>
+            <td><code>{label(facetOf(story, "miniapp"))}</code></td>
             <td><code>{label(facetOf(story, "layer"))}</code></td>
             <td><code>{label(facetOf(story, "status"))}</code></td>
           </tr>
@@ -120,8 +120,8 @@ screenshot, and a short keyboard/screen-reader note. The checklist lives in
 Patterns are task-shaped pages that compose components. They live beside the stories as MDX:
 
 - **New tab** — the searchable picker, its keyboard model and its empty states.
-- **Home** — what a person lands on, and what a Screen and a pack each own.
-- **Settings** — appearance, packs, sync, backups and the advanced trust controls.
+- **Home** — what a person lands on, and what a Screen and a miniapp each own.
+- **Settings** — appearance, miniapps, sync, backups and the advanced trust controls.
 - **Sync** — one panel for start, stop, address, code and the relay's state.
 - **First run** — an empty workbench with a clear next action.
 

@@ -44,7 +44,7 @@ from the workspace key; membership is what joins them.
 - The root signs one record: the genesis. It carries the workspace id, the creation time, the
   creating device's id and public key, and the relay address the workspace was created against. It is
   the first record in the workspace's local history, before any role record. It is not a frame, and
-  the relay never receives it: `HostStore` stores frames, roles, invites, pinned keys and removals,
+  the relay never receives it: `SuperappStore` stores frames, roles, invites, pinned keys and removals,
   and has no genesis record type. The creating device's root file
   (`dataDir/sync/roots/<workspaceId>.json`) owns it, and the recovery kit carries it.
 - The root private key is never copied to another device, never wrapped into the group, never sent to

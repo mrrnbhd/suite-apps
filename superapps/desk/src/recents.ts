@@ -2,19 +2,19 @@ import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import type { RecentDocument } from "@suite/miniapp-runtime";
 import { isSafeDocumentId } from "./documents.js";
-import { isSafePackId } from "./packs.js";
+import { isSafeMiniappId } from "./miniapps.js";
 
 /**
- * The host's recent documents.
+ * The superapp's recent documents.
  *
- * The host is the only party that knows a document was opened, so it keeps the
- * record: one list spanning every pack, written under the profile as host state.
- * A pack reads metadata only — never content, never a path — and its own rows
+ * The superapp is the only party that knows a document was opened, so it keeps the
+ * record: one list spanning every miniapp, written under the profile as superapp state.
+ * A miniapp reads metadata only — never content, never a path — and its own rows
  * are the only ones it may resolve. "Forget" removes a row and means it; it does
  * not delete the document.
  *
- * The record deliberately outlives a pack removal. It is the person's history,
- * not the pack's data, so uninstalling an app does not erase where they have
+ * The record deliberately outlives a miniapp removal. It is the person's history,
+ * not the miniapp's data, so uninstalling an app does not erase where they have
  * been; the row keeps the publisher id so a later install by another publisher
  * under the same id is a different app. The person removes a row with forget.
  *
@@ -25,39 +25,39 @@ import { isSafePackId } from "./packs.js";
  */
 
 export const RECENTS_VERSION = 2;
-/** The host keeps a bounded list; the oldest row falls off first. */
+/** The superapp keeps a bounded list; the oldest row falls off first. */
 export const MAX_RECENTS = 200;
 
 const MAX_INSTANT = 8_640_000_000_000_000;
 // biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are what this rejects.
 const CONTROL_CHARACTER = /[\u0000-\u001f\u007f]/u;
 
-/** Which pack is asking. Derived by the host from the sender, never by the pack. */
+/** Which miniapp is asking. Derived by the superapp from the sender, never by the miniapp. */
 export interface RecentsScope {
   readonly containerId: string;
   readonly publisherId: string;
-  readonly packId: string;
+  readonly miniappId: string;
 }
 
-/** One open the host recorded. `publisherId` keeps a reused pack id separate (S2.2). */
+/** One open the superapp recorded. `publisherId` keeps a reused miniapp id separate (S2.2). */
 export interface RecentRow {
   readonly containerId: string;
   readonly publisherId: string;
-  readonly packId: string;
+  readonly miniappId: string;
   readonly documentId: string;
-  /** Epoch milliseconds when the host saw the open. */
+  /** Epoch milliseconds when the superapp saw the open. */
   readonly openedAt: number;
 }
 
 /**
  * One answer from a version-1 file, before the consent record owned it. The old
- * shape had a container, publisher and pack but no version; the migration
+ * shape had a container, publisher and miniapp but no version; the migration
  * attaches it to the installed version or re-asks.
  */
 export interface LegacyRecentsPermission {
   readonly containerId: string;
   readonly publisherId: string;
-  readonly packId: string;
+  readonly miniappId: string;
   readonly state: "granted" | "denied";
   readonly askedAt: number;
 }
@@ -76,7 +76,7 @@ function isRow(value: unknown): value is RecentRow {
   const row = value as Record<string, unknown>;
   if (typeof row.containerId !== "string" || !isContainerId(row.containerId)) return false;
   if (typeof row.publisherId !== "string" || row.publisherId.length === 0) return false;
-  if (typeof row.packId !== "string" || !isSafePackId(row.packId)) return false;
+  if (typeof row.miniappId !== "string" || !isSafeMiniappId(row.miniappId)) return false;
   if (typeof row.documentId !== "string" || !isSafeDocumentId(row.documentId)) return false;
   return (
     typeof row.openedAt === "number" &&
@@ -91,7 +91,7 @@ function parseRows(value: unknown): readonly RecentRow[] {
   return value.filter(isRow).slice(0, MAX_RECENTS);
 }
 
-/** The version-1 permission map, keyed as `container:publisher:pack`. */
+/** The version-1 permission map, keyed as `container:publisher:miniapp`. */
 function parseLegacyPermissions(value: unknown): readonly LegacyRecentsPermission[] {
   if (typeof value !== "object" || value === null) return [];
   const permissions: LegacyRecentsPermission[] = [];
@@ -107,13 +107,14 @@ function parseLegacyPermissions(value: unknown): readonly LegacyRecentsPermissio
     ) {
       continue;
     }
-    const [containerId, publisherId, packId] = key.split(":");
-    if (containerId === undefined || publisherId === undefined || packId === undefined) continue;
-    if (!isContainerId(containerId) || publisherId.length === 0 || !isSafePackId(packId)) continue;
+    const [containerId, publisherId, miniappId] = key.split(":");
+    if (containerId === undefined || publisherId === undefined || miniappId === undefined) continue;
+    if (!isContainerId(containerId) || publisherId.length === 0 || !isSafeMiniappId(miniappId))
+      continue;
     permissions.push({
       containerId,
       publisherId,
-      packId,
+      miniappId,
       state: entry.state,
       askedAt: entry.askedAt,
     });
@@ -151,8 +152,8 @@ function parseData(value: unknown): ParsedRecents {
 /**
  * The recent list on disk, with a serialised writer.
  *
- * It is disposable host state: a file that does not parse is moved aside and the
- * host starts empty rather than refusing to boot. Losing it costs the person a
+ * It is disposable superapp state: a file that does not parse is moved aside and the
+ * superapp starts empty rather than refusing to boot. Losing it costs the person a
  * list, not a document.
  */
 export class RecentsStore {
@@ -227,7 +228,7 @@ export class RecentsStore {
     if (!isSafeDocumentId(documentId)) throw new Error("invalid document name");
     if (!Number.isInteger(at) || at <= 0 || at > MAX_INSTANT) throw new Error("invalid time");
 
-    if (!isContainerId(scope.containerId) || !isSafePackId(scope.packId)) {
+    if (!isContainerId(scope.containerId) || !isSafeMiniappId(scope.miniappId)) {
       throw new Error("invalid recent scope");
     }
     if (scope.publisherId.length === 0) throw new Error("invalid recent scope");
@@ -235,7 +236,7 @@ export class RecentsStore {
     const row: RecentRow = {
       containerId: scope.containerId,
       publisherId: scope.publisherId,
-      packId: scope.packId,
+      miniappId: scope.miniappId,
       documentId,
       openedAt: at,
     };
@@ -246,7 +247,7 @@ export class RecentsStore {
     await this.#persist();
   }
 
-  /** Remove this pack's row. A row another pack owns is never touched. */
+  /** Remove this miniapp's row. A row another miniapp owns is never touched. */
   async forget(scope: RecentsScope, documentId: string): Promise<void> {
     if (!isSafeDocumentId(documentId)) throw new Error("invalid document name");
     const rows = this.#data.rows.filter(
@@ -254,7 +255,7 @@ export class RecentsStore {
         !(
           row.containerId === scope.containerId &&
           row.publisherId === scope.publisherId &&
-          row.packId === scope.packId &&
+          row.miniappId === scope.miniappId &&
           row.documentId === documentId
         ),
     );
@@ -264,21 +265,21 @@ export class RecentsStore {
   }
 
   /**
-   * The list a pack may read.
+   * The list a miniapp may read.
    *
-   * The caller has already checked the `recents` consent through the host's one
+   * The caller has already checked the `recents` consent through the superapp's one
    * consent surface. A denial is answered with a sentence there, not an empty
-   * list here. The caller's own rows carry a document id; another pack's row
-   * carries its pack id and time only, because a pack may not enumerate another
-   * pack's documents (S11.1).
+   * list here. The caller's own rows carry a document id; another miniapp's row
+   * carries its miniapp id and time only, because a miniapp may not enumerate another
+   * miniapp's documents (S11.1).
    */
   list(scope: RecentsScope): readonly RecentDocument[] {
     return this.#data.rows
       .filter((row) => row.containerId === scope.containerId)
       .map((row): RecentDocument => {
-        const owned = row.publisherId === scope.publisherId && row.packId === scope.packId;
+        const owned = row.publisherId === scope.publisherId && row.miniappId === scope.miniappId;
         return {
-          packId: row.packId,
+          miniappId: row.miniappId,
           documentId: owned ? row.documentId : null,
           name: owned ? row.documentId : null,
           openedAt: row.openedAt,
@@ -305,7 +306,7 @@ function sameRow(left: RecentRow, right: RecentRow): boolean {
   return (
     left.containerId === right.containerId &&
     left.publisherId === right.publisherId &&
-    left.packId === right.packId &&
+    left.miniappId === right.miniappId &&
     left.documentId === right.documentId
   );
 }

@@ -1,7 +1,7 @@
 /**
  * The Android release key: where it lives, whether it is the one this tree pins, and how to make one.
  *
- * The pack and update keys are Ed25519 keypairs in the same directory, but an Android release key
+ * The miniapp and update keys are Ed25519 keypairs in the same directory, but an Android release key
  * cannot join them: it is a JKS/PKCS#12 keystore with a password, and Android identifies it by the
  * SHA-256 digest of its certificate. Folding it into `KEYS` would mean teaching `inspectKey` a second
  * algorithm and a secret the file itself does not carry. It is a separate check instead:
@@ -26,14 +26,7 @@
  */
 import { spawnSync } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
-import {
-  chmodSync,
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  statSync,
-  writeFileSync,
-} from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { keysDir } from "./keys.mjs";
 
@@ -137,15 +130,7 @@ export function pinnedFingerprint() {
 export function certificateSha256({ keytool, keystore, password, alias }) {
   const result = spawnSync(
     keytool,
-    [
-      "-exportcert",
-      "-keystore",
-      keystore,
-      "-storepass",
-      password,
-      "-alias",
-      alias,
-    ],
+    ["-exportcert", "-keystore", keystore, "-storepass", password, "-alias", alias],
     { encoding: "buffer", maxBuffer: 16 * 1024 * 1024 },
   );
 

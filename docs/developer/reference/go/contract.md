@@ -19,7 +19,7 @@ interface SuiteGoModule {
   readonly icon: string; // an icon key the shell resolves; never a URL
   readonly capabilities: readonly SuiteGoCapability[]; // "capture" | "documents"
   readonly accepts: readonly CaptureKind[]; // "text" | "url" | "file"
-  register(superapp: ModuleHost): SuiteGoModuleRegistration;
+  register(superapp: ModuleSuperapp): SuiteGoModuleRegistration;
 }
 ```
 
@@ -28,7 +28,7 @@ and returns:
 
 ```ts
 interface SuiteGoModuleRegistration {
-  readonly view: ComponentType<{ superapp: ModuleHost }>;
+  readonly view: ComponentType<{ superapp: ModuleSuperapp }>;
   readonly capture?: CaptureHandler; // required when the module claims "capture"
   dispose(): void | Promise<void>; // must release listeners, timers and handles
 }
@@ -53,14 +53,14 @@ nobody can reproduce.
 
 ## One superapp, two faces
 
-An in-document module receives `ModuleHost` directly. An installed miniapp runs in its own iframe, so it
+An in-document module receives `ModuleSuperapp` directly. An installed miniapp runs in its own iframe, so it
 receives `window.suite` instead: the same document, file, storage, recents, notification and identity
-services, built by `@suite/miniapp-runtime` from a `PackTransport` and installed before the miniapp's own
+services, built by `@suite/miniapp-runtime` from a `MiniappTransport` and installed before the miniapp's own
 script. Go's transport is `suite.frame.v1` over `postMessage`; Desk's is the contextBridge preload.
 
 A miniapp asks `window.suite.supports(capability)` when it needs to know whether this superapp serves
 something, and reads `capabilities` for the full list. The list is the superapp's declaration intersected
-with the miniapp's manifest, so the answer is what _this pack_ may use, not what the superapp could give
+with the miniapp's manifest, so the answer is what _this miniapp_ may use, not what the superapp could give
 some other miniapp. A capability that is absent is refused with a sentence; a surface below the
 capability line (a menu bar, a reveal action, a document watch, a save destination) is absent so a
 miniapp can check for it rather than draw a control that does nothing.
@@ -81,7 +81,7 @@ payload is exactly the `null` case; the desktop bridge always opens a file and n
 
 ## What the superapp provides, and what it refuses to
 
-`ModuleHost` gives a mounted module these services:
+`ModuleSuperapp` gives a mounted module these services:
 
 | Service         | Shape                                                                                     | The refusal                                                                                               |
 | --------------- | ----------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
@@ -95,7 +95,7 @@ payload is exactly the `null` case; the desktop bridge always opens a file and n
 | `sync`          | **Reserved, not implemented.** status, enable, disable, invite, join, sealed frames       | A future superapp moves sealed frames and readable membership only; keys and the document stay in the miniapp    |
 
 `sync` is a reserved row, not a shipped service. No Go build implements it, no miniapp can call it
-through `ModuleHost` today, and it is not a claim that sync works on mobile. It is named here so the
+through `ModuleSuperapp` today, and it is not a claim that sync works on mobile. It is named here so the
 boundary can be reviewed before an implementation exists; [the sync capability](../sync/capability.md)
 states the operations, states and failure shape a future superapp would have to honour.
 
@@ -107,7 +107,7 @@ half plus a superapp-mediated sign call; the derived secret stays in the superap
 `miniapp-data` and refuses a relay frame, a role record and a membership change (S4.7). The derivation
 is shared with the desktop superapp, so one identity works on both.
 
-A miniapp that declares a capability does not get it for free. `superapps/go/src/host/consent.ts` keeps one
+A miniapp that declares a capability does not get it for free. `superapps/go/src/superapp/consent.ts` keeps one
 record keyed by `(publisher, miniapp, version, capability)`, at the spec's tier: install, first use,
 every use or a thirty-day token. A remembered denial is an entry, not a missing row, and is shown in
 Settings → Apps. An update with a new capability has no answer and pauses on a fresh question. A miniapp
@@ -151,7 +151,7 @@ carries one. The frame bridge resolves the sender's frame to the manifest the sh
 so a message cannot name another miniapp's store.
 
 The rule is shared with the desktop: `@suite/superapp-runtime/files/core` owns the path check, the error
-vocabulary, the in-process lock table and the byte cap. The desktop's `PackFileStore` is Node-backed
+vocabulary, the in-process lock table and the byte cap. The desktop's `MiniappFileStore` is Node-backed
 and cannot be bundled into a WebView, so Go enforces the same rules over Capacitor's Filesystem
 plugin. Both refuse:
 

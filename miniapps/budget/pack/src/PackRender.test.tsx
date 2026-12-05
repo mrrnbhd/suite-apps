@@ -12,7 +12,7 @@ import { memoryDocuments, memoryFiles } from "./test/fakeHost";
  * then renders Budget's own app. It proves the entry is not a blank frame, that
  * a budget opens through the launcher, that an edit is written at a durability
  * boundary, and that the export re-imports as a working budget. The Electron
- * window and the `suite-pack://` protocol are exercised by the host's own tests;
+ * window and the `suite-miniapp://` protocol are exercised by the host's own tests;
  * a window is not launched here.
  */
 describe("Budget as a pack", () => {

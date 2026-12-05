@@ -2,9 +2,9 @@
  * The overlay bridge.
  *
  * CommonJS because a sandboxed preload cannot use ESM. This page draws one bar surface
- * over the packs; it gets the descriptor to draw, one call for the chosen row, one call
+ * over the miniapps; it gets the descriptor to draw, one call for the chosen row, one call
  * for the close and one validated proxy request for the live Command Surface. It never
- * names a path, a document or a pack.
+ * names a path, a document or a miniapp.
  *
  * Channel names are spelled out; `channels.test.ts` fails if they drift from `src/shared.ts`.
  */

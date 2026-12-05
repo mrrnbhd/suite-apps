@@ -2,7 +2,7 @@ import { Meta } from "@storybook/addon-docs/blocks";
 import index from "../stories.index.json";
 
 export const matrix = index.stories.filter(
-  (story) => story.title.startsWith("Packs/") && story.name !== "Default",
+  (story) => story.title.startsWith("Miniapps/") && story.name !== "Default",
 );
 
 export const label = (tag) => tag.slice(tag.indexOf(":") + 1);
@@ -11,10 +11,10 @@ export const label = (tag) => tag.slice(tag.indexOf(":") + 1);
 
 # Theme matrix
 
-Every pack's workbench surface is one story per preset and mode, except Help: its handbook note
+Every miniapp's workbench surface is one story per preset and mode, except Help: its handbook note
 carries the theme matrix, and its explorer shell has phone, tablet and desktop stories instead. The
-matrix is the set of stories, not a single grid, because a host paints the tokens on `:root` and a
-pack's `@theme` aliases are computed there. A wrapper that overrides the tokens below the root does
+matrix is the set of stories, not a single grid, because a superapp paints the tokens on `:root` and a
+miniapp's `@theme` aliases are computed there. A wrapper that overrides the tokens below the root does
 not reach those aliases; the first matrix build proved it with Planner's `text-faint`.
 
 Use the **theme**, **mode** and **density** toolbar globals to compare a surface. The story's own
@@ -25,7 +25,7 @@ globals pin the combination, so every cell is also a separate axe test.
 <table>
   <thead>
     <tr>
-      <th>Pack</th>
+      <th>Miniapp</th>
       <th>Surface</th>
       <th>Presets and modes</th>
     </tr>
@@ -60,16 +60,16 @@ globals pin the combination, so every cell is also a separate axe test.
   <p key={story.id}>
     <a href={`?path=/story/${story.id}`}>{story.title} — {story.name}</a>
     {" · "}
-    <code>{label(story.tags.find((tag) => tag.startsWith("pack:")))}</code>
+    <code>{label(story.tags.find((tag) => tag.startsWith("miniapp:")))}</code>
   </p>
 ))}
 
 ## What the first pass found
 
-- The per-cell wrapper could not repaint a pack alias, because the alias is computed at `:root`.
-  The host's root-level application is the correct model, and the story globals mirror it.
-- The pack surfaces compile against their own `@theme` aliases; the workbench imports each
-  pack's stylesheet with the slice. Canvas, Planner and Help each bring a Tailwind sheet, so the
+- The per-cell wrapper could not repaint a miniapp alias, because the alias is computed at `:root`.
+  The superapp's root-level application is the correct model, and the story globals mirror it.
+- The miniapp surfaces compile against their own `@theme` aliases; the workbench imports each
+  miniapp's stylesheet with the slice. Canvas, Planner and Help each bring a Tailwind sheet, so the
   workbench is measuring the real build cost rather than a mock.
-- The next pass is the theme fix: each pack should read the host's tokens rather than its
+- The next pass is the theme fix: each miniapp should read the superapp's tokens rather than its
   `prefers-color-scheme` fallback. The matrix is the proof of which one still does.

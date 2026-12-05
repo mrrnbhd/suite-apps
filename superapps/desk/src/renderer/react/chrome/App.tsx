@@ -1,4 +1,4 @@
-import type { PackInstallProgress } from "@suite/miniapp/contracts";
+import type { MiniappInstallProgress } from "@suite/miniapp/contracts";
 import {
   AppShelf,
   type AppShelfProps,
@@ -7,22 +7,22 @@ import {
   type CommandSurfaceSource,
   FirstRun,
   type FirstRunCatalogueState,
-  type FirstRunPack,
+  type FirstRunMiniapp,
   type FirstRunTheme,
-  HostMenuBar,
-  type HostMenuBarActions,
-  type HostMenuBarOverlayRequest,
-  type PackInstallNotice,
-  type PackLibraryProps,
-  PackSettings,
-  type PackSettingsDataProps,
-  type PackSettingsSection,
-  PackToast,
-  packMenuZones,
-  packSettingsSections,
+  type MiniappInstallNotice,
+  type MiniappLibraryProps,
+  MiniappSettings,
+  type MiniappSettingsDataProps,
+  type MiniappSettingsSection,
+  MiniappToast,
+  miniappMenuZones,
+  miniappSettingsSections,
   type ScreensActions,
   ScreensSurface,
   type ScreenWidget,
+  SuperappMenuBar,
+  type SuperappMenuBarActions,
+  type SuperappMenuBarOverlayRequest,
 } from "@suite/ui/chrome";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -34,9 +34,8 @@ import {
   type ShellState,
 } from "../../../shared.js";
 import { compareVersions } from "../../catalogueReducer.js";
-import { syncPresentation, toHostPack, toHostTabs } from "../state.js";
+import { syncPresentation, toSuperappMiniapp, toSuperappTabs } from "../state.js";
 import type { ChromeActions, ChromeApi } from "./bridge.js";
-import { refusalActionLabel, toCatalogueRows, toPackRows } from "./hostProps.js";
 import { LauncherEmpty } from "./LauncherEmpty.js";
 import { chromeOverlayOpen, overlayReporter } from "./overlay.js";
 import { commandDescriptor, settingsDescriptor, syncDescriptor } from "./overlayDescriptors.js";
@@ -47,14 +46,15 @@ import {
   routeOverlayClose,
 } from "./overlayDispatch.js";
 import { EMPTY_RELAY, SyncPanel } from "./SyncPanel.js";
+import { refusalActionLabel, toCatalogueRows, toMiniappRows } from "./superappProps.js";
 
 /**
  * The chrome page as one React tree.
  *
  * It is a read-only view of the state the main process pushes: it never reads a file,
- * keeps no document state, and every action answers with the new state. The host owns
+ * keeps no document state, and every action answers with the new state. The superapp owns
  * the tabs, the Screens, the catalogue, the theme and the notice. The surfaces themselves
- * live in `@suite/ui/chrome`; this page maps the host's snapshot into their props.
+ * live in `@suite/ui/chrome`; this page maps the superapp's snapshot into their props.
  */
 
 /** The page before the first push. A fresh data root is behind the first-run wizard. */
@@ -67,7 +67,7 @@ const DEFAULT_STATE: ShellState = {
   screenList: [],
   homeScreenId: "",
   screenManagerNote: null,
-  packs: [],
+  miniapps: [],
   catalogue: [],
   catalogueSource: "",
   installedVersions: [],
@@ -84,7 +84,7 @@ const DEFAULT_STATE: ShellState = {
   reminderStatus: null,
   relay: EMPTY_RELAY,
   overlayAvailable: false,
-  packMenu: null,
+  miniappMenu: null,
 };
 
 function message(error: unknown, fallback: string): string {
@@ -98,7 +98,7 @@ function message(error: unknown, fallback: string): string {
  * person never sees duplicate rows or starts two installs for one id. Status comes from the
  * active install, which also keeps a resumed wizard from calling an installed app "available".
  */
-export function firstRunPacks(state: ShellState): readonly FirstRunPack[] {
+export function firstRunMiniapps(state: ShellState): readonly FirstRunMiniapp[] {
   const current = new Map(
     state.installedVersions
       .filter((version) => version.current)
@@ -146,20 +146,20 @@ export function firstRunTheme(state: ShellState): FirstRunTheme {
 }
 
 /** The exact first-run row the review drew for an id; the install names its version. */
-export function reviewedFirstRunPack(
-  packs: readonly FirstRunPack[],
+export function reviewedFirstRunMiniapp(
+  miniapps: readonly FirstRunMiniapp[],
   id: string,
-): FirstRunPack | undefined {
-  return packs.find((pack) => pack.id === id);
+): FirstRunMiniapp | undefined {
+  return miniapps.find((miniapp) => miniapp.id === id);
 }
 
 /** The wizard's view of the catalogue fetch, before and after a Retry. */
 export type DeskCatalogueState = "unknown" | "loading" | "ready" | "failed";
 
 export interface DeskCatalogueView {
-  /** The host's sentence naming the source it used. */
+  /** The superapp's sentence naming the source it used. */
   readonly source: string;
-  /** A full state has arrived from the host at least once. */
+  /** A full state has arrived from the superapp at least once. */
   readonly received: boolean;
   /** A Retry is in flight. */
   readonly retrying: boolean;
@@ -189,7 +189,7 @@ export function catalogueFetchFailed(source: string): boolean {
 
 /**
  * The wizard's state: unknown before the first push, loading while a retry runs,
- * failed only when the host says the index could not be read, and ready otherwise.
+ * failed only when the superapp says the index could not be read, and ready otherwise.
  * An unknown or failed catalogue is never an empty catalogue.
  */
 export function deskCatalogueState(view: DeskCatalogueView): DeskCatalogueState {
@@ -207,7 +207,7 @@ export function applyCatalogueRefresh<T extends Pick<ShellState, "catalogue" | "
   return { ...current, catalogue: next.catalogue, catalogueSource: next.catalogueSource };
 }
 
-/** One catalogue retry request, passing the host's answer to the caller that draws it. */
+/** One catalogue retry request, passing the superapp's answer to the caller that draws it. */
 export async function requestCatalogueRefresh(
   api: Pick<ChromeApi, "refreshCatalogue">,
   apply: (next: CatalogueRefreshView) => void,
@@ -221,13 +221,13 @@ export interface ChromeAppProps {
 }
 
 /**
- * Whether the host-corner toast is drawn.
+ * Whether the superapp-corner toast is drawn.
  *
  * The overlay Settings surface owns the toast while it is up; the inline dialog owns
- * it when the overlay is unavailable. The host corner only draws when neither Settings
+ * it when the overlay is unavailable. The superapp corner only draws when neither Settings
  * route is on screen, so one install never announces twice.
  */
-export function hostToastVisible(input: {
+export function superappToastVisible(input: {
   readonly settingsOpen: boolean;
   readonly overlaySurface: "settings" | "sync" | null;
   readonly firstRun: boolean;
@@ -240,7 +240,7 @@ export function ChromeApp({ api }: ChromeAppProps) {
   const [syncOpen, setSyncOpen] = useState(false);
   const [commandOpen, setCommandOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [settingsSection, setSettingsSection] = useState<PackSettingsSection>("appearance");
+  const [settingsSection, setSettingsSection] = useState<MiniappSettingsSection>("appearance");
   const [backupBusy, setBackupBusy] = useState(false);
   const [backupNotice, setBackupNotice] = useState<string | null>(null);
   const [resetBusy, setResetBusy] = useState(false);
@@ -251,23 +251,23 @@ export function ChromeApp({ api }: ChromeAppProps) {
     readonly summary: BackupSummaryView | null;
   } | null>(null);
   const [query, setQuery] = useState("");
-  /** The stage each catalogue install the host is running has reached, by pack id. */
-  const [installProgress, setInstallProgress] = useState<ReadonlyMap<string, PackInstallProgress>>(
-    () => new Map(),
-  );
+  /** The stage each catalogue install the superapp is running has reached, by miniapp id. */
+  const [installProgress, setInstallProgress] = useState<
+    ReadonlyMap<string, MiniappInstallProgress>
+  >(() => new Map());
   const [compose, setCompose] = useState(0);
   const [localNotice, setLocalNotice] = useState<string | null>(null);
-  const [installNotices, setInstallNotices] = useState<readonly PackInstallNotice[]>([]);
-  const [focusPackId, setFocusPackId] = useState<string | null>(null);
+  const [installNotices, setInstallNotices] = useState<readonly MiniappInstallNotice[]>([]);
+  const [focusMiniappId, setFocusMiniappId] = useState<string | null>(null);
   const seenInstall = useRef<number | null>(null);
   const lastInstallAt = useRef(0);
-  const [hostBar, setHostBar] = useState<HTMLDivElement | null>(null);
+  const [superappBar, setSuperappBar] = useState<HTMLDivElement | null>(null);
   const [openPicker, setOpenPicker] = useState(0);
-  /** The bar's menus and picker, reported by `HostMenuBar`. */
+  /** The bar's menus and picker, reported by `SuperappMenuBar`. */
   const [barPopover, setBarPopover] = useState(false);
-  /** Which bar surface or full surface the host's overlay is drawing, or null. */
+  /** Which bar surface or full surface the superapp's overlay is drawing, or null. */
   const [overlayKind, setOverlayKind] = useState<
-    "tab-switch" | "pack-fold" | "new-tab" | "command" | null
+    "tab-switch" | "miniapp-fold" | "new-tab" | "command" | null
   >(null);
   /** Which full surface the overlay is drawing. It is not a bar menu, so it is separate. */
   const [overlaySurface, setOverlaySurface] = useState<"settings" | "sync" | null>(null);
@@ -283,7 +283,7 @@ export function ChromeApp({ api }: ChromeAppProps) {
   /** The bar's sync pill, so closing the sync panel can focus it again. */
   const syncTrigger = useRef<HTMLElement | null>(null);
 
-  /** Show the page's own notice; the next host push replaces it. */
+  /** Show the page's own notice; the next superapp push replaces it. */
   const notify = useCallback((text: string) => {
     setLocalNotice(text);
   }, []);
@@ -291,7 +291,7 @@ export function ChromeApp({ api }: ChromeAppProps) {
   const run = useCallback(
     (action: Promise<unknown> | unknown) => {
       Promise.resolve(action).catch((error: unknown) => {
-        notify(message(error, "The host refused that action."));
+        notify(message(error, "The superapp refused that action."));
       });
     },
     [notify],
@@ -304,11 +304,11 @@ export function ChromeApp({ api }: ChromeAppProps) {
         .then((next) => {
           if (!next || !Array.isArray(next.tabs)) return;
           setState(next);
-          // A new state is the host's own notice; the page's refusal is spent.
+          // A new state is the superapp's own notice; the page's refusal is spent.
           setLocalNotice(null);
         })
         .catch((error: unknown) => {
-          notify(message(error, "The host refused that action."));
+          notify(message(error, "The superapp refused that action."));
         });
     },
     [notify],
@@ -325,7 +325,7 @@ export function ChromeApp({ api }: ChromeAppProps) {
         }
         return result?.changed === true;
       } catch (error: unknown) {
-        notify(message(error, "The host refused that action."));
+        notify(message(error, "The superapp refused that action."));
         return false;
       }
     },
@@ -343,7 +343,7 @@ export function ChromeApp({ api }: ChromeAppProps) {
           }
         })
         .catch((error: unknown) => {
-          notify(message(error, "The host refused that action."));
+          notify(message(error, "The superapp refused that action."));
         });
     },
     [notify],
@@ -375,7 +375,7 @@ export function ChromeApp({ api }: ChromeAppProps) {
       .finally(() => setCatalogueRetrying(false));
   }, [api, notify]);
 
-  const backupData = useMemo<PackSettingsDataProps>(
+  const backupData = useMemo<MiniappSettingsDataProps>(
     () => ({
       busy: backupBusy,
       notice: backupNotice,
@@ -500,12 +500,12 @@ export function ChromeApp({ api }: ChromeAppProps) {
   }, []);
 
   /**
-   * Every chrome surface that can cover the pack area, as one boolean.
+   * Every chrome surface that can cover the miniapp area, as one boolean.
    *
-   * The bar's menus, the picker and the Command Surface draw inside this page; a pack view
-   * is a native layer above it. The host hides the active view while one is up and restores
+   * The bar's menus, the picker and the Command Surface draw inside this page; a miniapp view
+   * is a native layer above it. The superapp hides the active view while one is up and restores
    * it only when the last one closes. Settings and the sync panel are drawn by the overlay
-   * view above every pack, so they are not in this answer.
+   * view above every miniapp, so they are not in this answer.
    */
   const overlayOpen = chromeOverlayOpen({
     bar: barPopover,
@@ -525,7 +525,7 @@ export function ChromeApp({ api }: ChromeAppProps) {
   }, [overlayOpen, reportOverlay]);
 
   // The inline surfaces are the failed-overlay fallback. Once the overlay page reports
-  // ready, close the fallback Command Surface so it cannot keep the pack hidden.
+  // ready, close the fallback Command Surface so it cannot keep the miniapp hidden.
   useEffect(() => {
     if (state.overlayAvailable) setCommandOpen(false);
   }, [state.overlayAvailable]);
@@ -534,7 +534,7 @@ export function ChromeApp({ api }: ChromeAppProps) {
    * Losing the window closes the surfaces the bar does not own.
    *
    * The bar menus and the picker close themselves; Settings, the Command Surface and the
-   * sync panel are this page's own state, and the host restores the pack on a lost window.
+   * sync panel are this page's own state, and the superapp restores the miniapp on a lost window.
    * Closing them keeps the two sides agreeing about what is on screen.
    */
   useEffect(() => {
@@ -571,21 +571,21 @@ export function ChromeApp({ api }: ChromeAppProps) {
   }, [syncOpen]);
 
   const nextSection = useCallback(
-    (section?: string): PackSettingsSection => {
+    (section?: string): MiniappSettingsSection => {
       return typeof section === "string" &&
-        packSettingsSections.includes(section as PackSettingsSection)
-        ? (section as PackSettingsSection)
+        miniappSettingsSections.includes(section as MiniappSettingsSection)
+        ? (section as MiniappSettingsSection)
         : settingsSection;
     },
     [settingsSection],
   );
 
   /**
-   * Open Settings above the packs.
+   * Open Settings above the miniapps.
    *
-   * The overlay is a layer above every pack, so the active view is never hidden for it.
+   * The overlay is a layer above every miniapp, so the active view is never hidden for it.
    * The inline surface is the fallback only when the overlay page failed to load and there
-   * is no pack to cover (a Screen tab or Home); with a pack up, the host says why instead
+   * is no miniapp to cover (a Screen tab or Home); with a miniapp up, the superapp says why instead
    * of drawing a panel behind it.
    */
   const openSettings = useCallback(
@@ -601,7 +601,7 @@ export function ChromeApp({ api }: ChromeAppProps) {
         run(api.overlayOpen(settingsDescriptor(state, target)));
         return;
       }
-      if (state.surface === "pack") {
+      if (state.surface === "miniapp") {
         notify("Settings could not open: the overlay page is unavailable.");
         return;
       }
@@ -610,7 +610,7 @@ export function ChromeApp({ api }: ChromeAppProps) {
     [api, nextSection, notify, run, state],
   );
 
-  /** Open the relay panel above the packs, or say why it cannot be drawn. */
+  /** Open the relay panel above the miniapps, or say why it cannot be drawn. */
   const openSync = useCallback(
     (trigger?: HTMLElement) => {
       syncTrigger.current = trigger ?? null;
@@ -620,7 +620,7 @@ export function ChromeApp({ api }: ChromeAppProps) {
         run(api.overlayOpen(syncDescriptor(state.relay)));
         return;
       }
-      if (state.surface === "pack") {
+      if (state.surface === "miniapp") {
         notify("Sync could not open: the overlay page is unavailable.");
         return;
       }
@@ -630,12 +630,12 @@ export function ChromeApp({ api }: ChromeAppProps) {
   );
 
   /**
-   * Open the Command Surface above the packs, or close it on the same route again.
+   * Open the Command Surface above the miniapps, or close it on the same route again.
    *
    * With the overlay page up, the surface is live in the overlay: the descriptor names
-   * the active pack and the surface asks main for everything else. The inline surface is
+   * the active miniapp and the surface asks main for everything else. The inline surface is
    * only the failed-overlay fallback, so `commandOpen` stays false here and the chrome
-   * never hides the pack for the live surface. The same route toggles it closed.
+   * never hides the miniapp for the live surface. The same route toggles it closed.
    */
   const openCommands = useCallback(() => {
     if (state.firstRun) return;
@@ -648,10 +648,11 @@ export function ChromeApp({ api }: ChromeAppProps) {
       return;
     }
     const active = state.tabs.find((tab) => tab.id === state.activeTabId);
-    const activePackId = active !== undefined && active.kind === "pack" ? active.packId : null;
+    const activeMiniappId =
+      active !== undefined && active.kind === "miniapp" ? active.miniappId : null;
     setOverlaySurface(null);
     setOverlayKind("command");
-    run(api.overlayOpen(commandDescriptor(activePackId)));
+    run(api.overlayOpen(commandDescriptor(activeMiniappId)));
   }, [
     api,
     overlayKind,
@@ -663,20 +664,20 @@ export function ChromeApp({ api }: ChromeAppProps) {
   ]);
 
   /**
-   * Hand one bar surface to the host's transparent overlay.
+   * Hand one bar surface to the superapp's transparent overlay.
    *
    * The bar stays presentational: it describes the rows it would have drawn, and this
-   * page turns that into the host's descriptor. The pack is never hidden for it; the
-   * overlay is a layer above every pack.
+   * page turns that into the superapp's descriptor. The miniapp is never hidden for it; the
+   * overlay is a layer above every miniapp.
    */
   const requestOverlay = useCallback(
-    (request: HostMenuBarOverlayRequest) => {
+    (request: SuperappMenuBarOverlayRequest) => {
       const base = { trigger: request.trigger, anchor: request.anchor };
       let descriptor: OverlayDescriptor;
       if (request.kind === "tab-switch") {
         descriptor = { ...base, kind: "tab-switch", payload: { rows: request.rows } };
-      } else if (request.kind === "pack-fold") {
-        descriptor = { ...base, kind: "pack-fold", payload: { groups: request.groups } };
+      } else if (request.kind === "miniapp-fold") {
+        descriptor = { ...base, kind: "miniapp-fold", payload: { groups: request.groups } };
       } else {
         descriptor = { ...base, kind: "new-tab", payload: request.data };
       }
@@ -691,22 +692,22 @@ export function ChromeApp({ api }: ChromeAppProps) {
   const overlayTargets = useMemo<OverlayActionTargets>(
     () => ({
       activateTab: (tabId) => run(api.activateTab(tabId)),
-      packMenu: (action) => {
-        void api.packMenuAction(action);
+      miniappMenu: (action) => {
+        void api.miniappMenuAction(action);
       },
-      openPack: (packId) => run(api.openPack(packId)),
-      openDocument: (packId, documentId) => run(api.openDocument(packId, documentId)),
-      newDocument: (packId) => run(api.newDocument(packId)),
+      openMiniapp: (miniappId) => run(api.openMiniapp(miniappId)),
+      openDocument: (miniappId, documentId) => run(api.openDocument(miniappId, documentId)),
+      newDocument: (miniappId) => run(api.newDocument(miniappId)),
       openScreen: (screenId) => run(api.openScreen(screenId)),
       newScreen: composeScreen,
       openSettings: (section) => openSettings(section),
       settingsSection: setSettingsSection,
       settingsTheme: (choice) => run(api.setTheme(choice)),
       settingsSetHome: (screenId) => run(api.setHomeScreen(screenId)),
-      installPack: (packId, version) => run(api.installCataloguePack(packId, version)),
-      reaskConsent: (packId, capability) => run(api.reaskConsent(packId, capability)),
-      uninstallPack: (packId, version) => run(api.uninstallPack(packId, version)),
-      addPack: () => run(api.installPack()),
+      installMiniapp: (miniappId, version) => run(api.installCatalogueMiniapp(miniappId, version)),
+      reaskConsent: (miniappId, capability) => run(api.reaskConsent(miniappId, capability)),
+      uninstallMiniapp: (miniappId, version) => run(api.uninstallMiniapp(miniappId, version)),
+      addMiniapp: () => run(api.installMiniapp()),
       rotatePublisher: () => run(api.rotatePublisher()),
       importRevocation: () => run(api.importRevocation()),
       syncStart: () => runRelay(api.relayStart()),
@@ -722,7 +723,7 @@ export function ChromeApp({ api }: ChromeAppProps) {
       sync: syncTrigger.current,
     });
     if (trigger !== null) trigger.focus();
-    else document.getElementById("host-bar")?.querySelector<HTMLElement>("button")?.focus();
+    else document.getElementById("superapp-bar")?.querySelector<HTMLElement>("button")?.focus();
   }, []);
 
   /**
@@ -760,28 +761,30 @@ export function ChromeApp({ api }: ChromeAppProps) {
   }, [state.installNotice]);
 
   const installProgressFor = useCallback(
-    (packId: string) => installProgress.get(packId) ?? null,
+    (miniappId: string) => installProgress.get(miniappId) ?? null,
     [installProgress],
   );
 
-  const library = useMemo<PackLibraryProps>(
+  const library = useMemo<MiniappLibraryProps>(
     () => ({
-      packs: toPackRows(state),
+      miniapps: toMiniappRows(state),
       catalogue: toCatalogueRows(state),
       cataloguePresent: state.catalogue.length > 0,
       catalogueSource: state.catalogueSource,
       refusalLabel: refusalActionLabel,
       query,
       onQuery: setQuery,
-      openPackIds: state.tabs.filter((tab) => tab.kind === "pack").map((tab) => tab.packId),
-      onOpenPack: (id) => run(api.openPack(id)),
-      onInstallPack: (id, version) => api.installCataloguePack(id, version),
-      onReaskConsent: (packId, capability) => run(api.reaskConsent(packId, capability)),
-      onUninstallPack: (id, version) => run(api.uninstallPack(id, version)),
-      onAddPack: () => api.installPack(),
+      openMiniappIds: state.tabs
+        .filter((tab) => tab.kind === "miniapp")
+        .map((tab) => tab.miniappId),
+      onOpenMiniapp: (id) => run(api.openMiniapp(id)),
+      onInstallMiniapp: (id, version) => api.installCatalogueMiniapp(id, version),
+      onReaskConsent: (miniappId, capability) => run(api.reaskConsent(miniappId, capability)),
+      onUninstallMiniapp: (id, version) => run(api.uninstallMiniapp(id, version)),
+      onAddMiniapp: () => api.installMiniapp(),
       onRotateKey: () => api.rotatePublisher(),
       onAddRevocation: () => api.importRevocation(),
-      onError: (error) => notify(message(error, "The host refused that action.")),
+      onError: (error) => notify(message(error, "The superapp refused that action.")),
       installProgress: installProgressFor,
     }),
     [api, installProgressFor, notify, query, run, state],
@@ -791,20 +794,20 @@ export function ChromeApp({ api }: ChromeAppProps) {
    * Home's launcher body: installed apps as marks, plus the catalogue path.
    *
    * The catalogue and preview stay in Settings; Home is a shelf, not a second
-   * library. Every action is the host's existing one.
+   * library. Every action is the superapp's existing one.
    */
   const homeGrid = useMemo<AppShelfProps>(
     () => ({
-      packs: library.packs,
-      onOpen: library.onOpenPack,
-      onAddApps: () => openSettings("packs"),
-      ...(library.onAddPack === undefined ? {} : { onAddPack: library.onAddPack }),
+      miniapps: library.miniapps,
+      onOpen: library.onOpenMiniapp,
+      onAddApps: () => openSettings("miniapps"),
+      ...(library.onAddMiniapp === undefined ? {} : { onAddMiniapp: library.onAddMiniapp }),
       ...(library.onError === undefined ? {} : { onError: library.onError }),
     }),
     [library, openSettings],
   );
 
-  const hostBarActions = useMemo<HostMenuBarActions>(
+  const superappBarActions = useMemo<SuperappMenuBarActions>(
     () => ({
       activate: (id) => run(api.activateTab(id)),
       close: (id) => run(api.closeTab(id)),
@@ -819,16 +822,16 @@ export function ChromeApp({ api }: ChromeAppProps) {
       // The bar's own control keeps the section the person last opened; Appearance is the
       // initial one, so a first press lands there. The element comes back on close.
       openSettings: (trigger) => openSettings(undefined, trigger),
-      // The pack's own control was used. The id is the pack's word for it, so the host
+      // The miniapp's own control was used. The id is the miniapp's word for it, so the superapp
       // forwards it unchanged and never decides what it means.
-      packMenuAction: (action) => {
-        void api.packMenuAction(action);
+      miniappMenuAction: (action) => {
+        void api.miniappMenuAction(action);
       },
       picker: {
         load: () => api.picker(),
-        openPack: (id) => run(api.openPack(id)),
-        openDocument: (packId, documentId) => run(api.openDocument(packId, documentId)),
-        newDocument: (packId) => run(api.newDocument(packId)),
+        openMiniapp: (id) => run(api.openMiniapp(id)),
+        openDocument: (miniappId, documentId) => run(api.openDocument(miniappId, documentId)),
+        newDocument: (miniappId) => run(api.newDocument(miniappId)),
         openScreen: (id) => run(api.openScreen(id)),
         newScreen: composeScreen,
       },
@@ -854,21 +857,21 @@ export function ChromeApp({ api }: ChromeAppProps) {
       reorderWidget: (registryId, beforeRegistryId) =>
         runScreenAction(api.reorderWidget(registryId, beforeRegistryId)),
       undoScreen: () => runScreenAction(api.undoScreenWidget()),
-      openCatalogue: () => openSettings("packs"),
+      openCatalogue: () => openSettings("miniapps"),
       newTab: () => run(api.newTab()),
-      installPack: () => run(api.installPack()),
-      openPack: (id) => run(api.openPack(id)),
-      newDocument: (packId) => run(api.newDocument(packId)),
+      installMiniapp: () => run(api.installMiniapp()),
+      openMiniapp: (id) => run(api.openMiniapp(id)),
+      newDocument: (miniappId) => run(api.newDocument(miniappId)),
     }),
     [api, openSettings, run, runAction, runScreenAction],
   );
 
   const commandSource = useMemo<CommandSurfaceSource>(
     () => ({
-      list: (commandQuery, mode, packId, scope) =>
-        api.commandList(commandQuery, mode, packId, scope),
+      list: (commandQuery, mode, miniappId, scope) =>
+        api.commandList(commandQuery, mode, miniappId, scope),
       search: (commandQuery, scope) => api.commandSearch(commandQuery, scope),
-      items: (packId, scopeId, limit) => api.commandItems(packId, scopeId, limit),
+      items: (miniappId, scopeId, limit) => api.commandItems(miniappId, scopeId, limit),
       invoke: async (command, text) => {
         const outcome = await api.commandInvoke(
           command.id,
@@ -877,23 +880,24 @@ export function ChromeApp({ api }: ChromeAppProps) {
         );
         return { outcome, clearQuery: commandClearsQuery(command.id, outcome) };
       },
-      capture: (packId, scopeId, text) => api.commandCapture(packId, scopeId, { title: text }),
-      openItem: (packId, scopeId, itemId) => api.commandOpen(packId, scopeId, itemId),
+      capture: (miniappId, scopeId, text) =>
+        api.commandCapture(miniappId, scopeId, { title: text }),
+      openItem: (miniappId, scopeId, itemId) => api.commandOpen(miniappId, scopeId, itemId),
       openHit: (hit) => api.commandOpenLink(hit.open),
       clearRecents: () => api.commandClearRecents(),
     }),
     [api],
   );
 
-  const renderHostWidget = useCallback(
+  const renderSuperappWidget = useCallback(
     (widget: ScreenWidget) =>
-      widget.source === "host" && widget.registryId === "desk.apps" ? (
+      widget.source === "superapp" && widget.registryId === "desk.apps" ? (
         <AppShelf {...homeGrid} />
       ) : null,
     [homeGrid],
   );
 
-  // The host's pushes, the picker request and the View menu's Settings item.
+  // The superapp's pushes, the picker request and the View menu's Settings item.
   useEffect(() => {
     api.onPick(() => setOpenPicker((count) => count + 1));
     api.onOpenSettings((section) => openSettings(section));
@@ -913,7 +917,7 @@ export function ChromeApp({ api }: ChromeAppProps) {
         }
       })
       .catch((error: unknown) => {
-        notify(message(error, "The host did not answer."));
+        notify(message(error, "The superapp did not answer."));
       });
   }, [api, openSettings, notify]);
 
@@ -923,19 +927,19 @@ export function ChromeApp({ api }: ChromeAppProps) {
     return api.onInstallProgress((update) => {
       setInstallProgress((current) => {
         if (update.progress === null || update.progress.stage === "done") {
-          if (!current.has(update.packId)) return current;
+          if (!current.has(update.miniappId)) return current;
           const next = new Map(current);
-          next.delete(update.packId);
+          next.delete(update.miniappId);
           return next;
         }
         const next = new Map(current);
-        next.set(update.packId, update.progress);
+        next.set(update.miniappId, update.progress);
         return next;
       });
     });
   }, [api]);
 
-  // The page's own keyboard, unchanged: Escape closes a surface, Mod+T/W/K are the host's.
+  // The page's own keyboard, unchanged: Escape closes a surface, Mod+T/W/K are the superapp's.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
       if (event.key === "Escape" && settingsOpen) {
@@ -971,7 +975,7 @@ export function ChromeApp({ api }: ChromeAppProps) {
     return () => document.removeEventListener("keydown", onKeyDown);
   }, [api, commandOpen, openCommands, openHomeTab, run, settingsOpen, state.activeTabId, syncOpen]);
 
-  // The host applies one theme to every open app and every pack opened later.
+  // The superapp applies one theme to every open app and every miniapp opened later.
   useEffect(() => {
     const root = document.documentElement;
     const theme = state.theme;
@@ -988,7 +992,7 @@ export function ChromeApp({ api }: ChromeAppProps) {
   /*
    * Keep the full surfaces in step with the state they draw.
    *
-   * The overlay holds the descriptor it was given; when the relay, the pack rows or the
+   * The overlay holds the descriptor it was given; when the relay, the miniapp rows or the
    * Screen list changes, the chrome sends the same surface a fresh descriptor. The key
    * makes a no-op broadcast a no-op redraw, so typing in the library's search keeps its
    * focus. The section is part of the key because the chrome owns it once chosen.
@@ -1002,23 +1006,23 @@ export function ChromeApp({ api }: ChromeAppProps) {
   const libraryKey = useMemo(
     () =>
       JSON.stringify({
-        packs: state.packs,
+        miniapps: state.miniapps,
         catalogue: state.catalogue,
         catalogueSource: state.catalogueSource,
         screens: state.screenList,
       }),
-    [state.packs, state.catalogue, state.catalogueSource, state.screenList],
+    [state.miniapps, state.catalogue, state.catalogueSource, state.screenList],
   );
   const latestState = useRef(state);
   latestState.current = state;
   const lastSettingsPush = useRef<string | null>(null);
-  const settingsPushKey = `${settingsSection}:${focusPackId ?? ""}:${libraryKey}`;
+  const settingsPushKey = `${settingsSection}:${focusMiniappId ?? ""}:${libraryKey}`;
   useEffect(() => {
     if (overlaySurface !== "settings") return;
     if (lastSettingsPush.current === settingsPushKey) return;
     lastSettingsPush.current = settingsPushKey;
-    run(api.overlayOpen(settingsDescriptor(latestState.current, settingsSection, focusPackId)));
-  }, [api, focusPackId, overlaySurface, run, settingsPushKey, settingsSection]);
+    run(api.overlayOpen(settingsDescriptor(latestState.current, settingsSection, focusMiniappId)));
+  }, [api, focusMiniappId, overlaySurface, run, settingsPushKey, settingsSection]);
 
   const active = state.tabs.find((tab) => tab.id === state.activeTabId);
   useEffect(() => {
@@ -1026,12 +1030,12 @@ export function ChromeApp({ api }: ChromeAppProps) {
     document.title = active ? `${active.title} — Suite Desk` : "Suite Desk";
   }, [active, state.surface]);
 
-  // The bar is one row on a Screen and two when a pack published material, and both rows
+  // The bar is one row on a Screen and two when a miniapp published material, and both rows
   // follow density, so the main process is told what the bar really is.
   useEffect(() => {
-    if (hostBar === null) return;
+    if (superappBar === null) return;
     const report = (): void => {
-      const height = Math.ceil(hostBar.getBoundingClientRect().height);
+      const height = Math.ceil(superappBar.getBoundingClientRect().height);
       if (!Number.isFinite(height) || height <= 0 || height === reportedHeight.current) return;
       reportedHeight.current = height;
       void api.chromeHeight(height);
@@ -1039,22 +1043,25 @@ export function ChromeApp({ api }: ChromeAppProps) {
     report();
     if (typeof ResizeObserver !== "function") return;
     const observer = new ResizeObserver(report);
-    observer.observe(hostBar);
+    observer.observe(superappBar);
     return () => observer.disconnect();
-  }, [api, hostBar]);
+  }, [api, superappBar]);
 
-  const activePackId = active !== undefined && active.kind === "pack" ? active.packId : null;
+  const activeMiniappId =
+    active !== undefined && active.kind === "miniapp" ? active.miniappId : null;
   const sync = syncPresentation(state.relay);
-  const pack = toHostPack(packMenuZones(state.packMenu, hostBarActions.packMenuAction));
+  const miniapp = toSuperappMiniapp(
+    miniappMenuZones(state.miniappMenu, superappBarActions.miniappMenuAction),
+  );
   const noticeState: ShellState = localNotice === null ? state : { ...state, notice: localNotice };
 
-  const toast = (placement: "host" | "dialog"): ReactNode => (
-    <PackToast
+  const toast = (placement: "superapp" | "dialog"): ReactNode => (
+    <MiniappToast
       notices={installNotices}
       placement={placement}
       onDetails={(notice) => {
-        openSettings("packs");
-        setFocusPackId(notice.id);
+        openSettings("miniapps");
+        setFocusMiniappId(notice.id);
         setInstallNotices([]);
       }}
       onDismiss={() => setInstallNotices([])}
@@ -1063,10 +1070,10 @@ export function ChromeApp({ api }: ChromeAppProps) {
 
   const closeSettings = (): void => {
     setSettingsOpen(false);
-    setFocusPackId(null);
+    setFocusMiniappId(null);
   };
 
-  const wizardPacks = firstRunPacks(state);
+  const wizardMiniapps = firstRunMiniapps(state);
 
   const catalogueState = deskCatalogueState({
     source: state.catalogueSource,
@@ -1081,32 +1088,32 @@ export function ChromeApp({ api }: ChromeAppProps) {
 
   return (
     <>
-      <div id="host-bar" hidden={state.firstRun} ref={setHostBar}>
-        <HostMenuBar
-          tabs={toHostTabs(state.tabs)}
+      <div id="superapp-bar" hidden={state.firstRun} ref={setSuperappBar}>
+        <SuperappMenuBar
+          tabs={toSuperappTabs(state.tabs)}
           activeTabId={state.activeTabId}
           sync={{ ...sync, open: syncOpen }}
           commandOpen={commandOpen}
-          {...(pack === undefined ? {} : { pack })}
-          packKey={state.activeTabId ?? "none"}
+          {...(miniapp === undefined ? {} : { miniapp })}
+          miniappKey={state.activeTabId ?? "none"}
           openPicker={openPicker}
           syncPanelId="sync-panel"
           onPopoverChange={setBarPopover}
           {...(state.overlayAvailable ? { onOverlay: requestOverlay } : {})}
           overlayOpen={overlayKind}
-          actions={hostBarActions}
+          actions={superappBarActions}
         />
       </div>
 
       <div id="first-run" hidden={state.firstRun !== true}>
         {state.firstRun ? (
           <FirstRun
-            packs={wizardPacks}
+            miniapps={wizardMiniapps}
             theme={firstRunTheme(state)}
             onThemeChange={(theme) => run(api.setTheme(theme))}
             installProgress={installProgressFor}
             onInstall={async (id) => {
-              const reviewed = reviewedFirstRunPack(wizardPacks, id);
+              const reviewed = reviewedFirstRunMiniapp(wizardMiniapps, id);
               if (reviewed?.version === undefined) {
                 return {
                   id,
@@ -1116,7 +1123,7 @@ export function ChromeApp({ api }: ChromeAppProps) {
               }
               // The install names the exact version the review drew, so a second
               // catalogue row for the same id cannot install a different archive.
-              const result = await api.installFirstRunPack(id, reviewed.version);
+              const result = await api.installFirstRunMiniapp(id, reviewed.version);
               return {
                 id,
                 ok: result?.ok === true,
@@ -1145,19 +1152,19 @@ export function ChromeApp({ api }: ChromeAppProps) {
 
       <CommandSurface
         open={commandOpen && !state.firstRun}
-        activePackId={activePackId}
+        activeMiniappId={activeMiniappId}
         source={commandSource}
         onClose={() => setCommandOpen(false)}
       />
 
-      <PackSettings
+      <MiniappSettings
         open={settingsOpen && !state.firstRun}
         section={settingsSection}
         theme={state.theme}
         themeChoices={state.themeChoices}
         screens={state.screenList}
         library={library}
-        focusPackId={focusPackId}
+        focusMiniappId={focusMiniappId}
         toast={settingsOpen && !state.overlayAvailable ? toast("dialog") : undefined}
         data={backupData}
         onSection={setSettingsSection}
@@ -1168,17 +1175,17 @@ export function ChromeApp({ api }: ChromeAppProps) {
         onSetHomeScreen={(id) => run(api.setHomeScreen(id))}
       />
 
-      {hostToastVisible({
+      {superappToastVisible({
         settingsOpen,
         overlaySurface,
         firstRun: state.firstRun,
       })
-        ? toast("host")
+        ? toast("superapp")
         : null}
 
       <main className="content" hidden={state.firstRun}>
         <ScreensSurface
-          hostLabel="Suite Desk"
+          superappLabel="Suite Desk"
           view={{
             tabs: state.tabs,
             activeTabId: state.activeTabId,
@@ -1190,11 +1197,14 @@ export function ChromeApp({ api }: ChromeAppProps) {
             screenManagerNote: state.screenManagerNote,
             notice: noticeState.notice,
             reminderStatus: noticeState.reminderStatus,
-            packs: state.packs.map((packView) => ({ id: packView.id, name: packView.name })),
+            miniapps: state.miniapps.map((miniappView) => ({
+              id: miniappView.id,
+              name: miniappView.name,
+            })),
             compose,
           }}
           actions={screenActions}
-          renderHostWidget={renderHostWidget}
+          renderSuperappWidget={renderSuperappWidget}
         />
         <LauncherEmpty
           visible={state.surface === "launcher" && !state.firstRun}

@@ -7,29 +7,29 @@ import type {
 } from "@suite/miniapp/contracts";
 
 export type {
-  PackInstallFailedStage,
-  PackInstallProgress,
-  PackInstallProgressUpdate,
-  PackInstallStage,
+  MiniappInstallFailedStage,
+  MiniappInstallProgress,
+  MiniappInstallProgressUpdate,
+  MiniappInstallStage,
 } from "@suite/miniapp/contracts";
 
 /**
- * The vocabulary the shared host surfaces draw.
+ * The vocabulary the shared superapp surfaces draw.
  *
- * Every type is a view: the host owns the state, the document and the services, and maps
+ * Every type is a view: the superapp owns the state, the document and the services, and maps
  * them into these shapes. Desk and Go can therefore mount the same surface from their own
  * data model without sharing a store, a route or an IPC bridge.
  */
 
-/** What the chrome paints below the host bar. */
-export type ChromeSurface = "launcher" | "pack" | "screen";
+/** What the chrome paints below the superapp bar. */
+export type ChromeSurface = "launcher" | "miniapp" | "screen";
 
-/** One open tab, as the surfaces need it. A pack tab is a pack; a screen tab is host chrome. */
+/** One open tab, as the surfaces need it. A miniapp tab is a miniapp; a screen tab is superapp chrome. */
 export type ChromeTab =
   | {
-      readonly kind: "pack";
+      readonly kind: "miniapp";
       readonly id: string;
-      readonly packId: string;
+      readonly miniappId: string;
       readonly title: string;
     }
   | {
@@ -48,7 +48,7 @@ export interface ScreenSummary {
   readonly readable: boolean;
 }
 
-/** One field a widget declares. The host draws it; the app never supplies DOM. */
+/** One field a widget declares. The superapp draws it; the app never supplies DOM. */
 export interface ScreenWidgetField {
   readonly id: string;
   readonly label: string;
@@ -73,11 +73,11 @@ export interface ScreenWidget {
   readonly y?: number;
   readonly w?: number;
   readonly h?: number;
-  readonly source: "host" | "app" | "unknown";
+  readonly source: "superapp" | "app" | "unknown";
   readonly title: string;
   readonly appId: string | null;
   readonly appName: string | null;
-  /** A sentence for an unknown widget or a write path this host cannot serve yet. */
+  /** A sentence for an unknown widget or a write path this superapp cannot serve yet. */
   readonly note: string | null;
   readonly fields: readonly ScreenWidgetField[];
   readonly settings: readonly ScreenWidgetSetting[];
@@ -93,7 +93,7 @@ export interface ScreenRowItem {
   readonly widget: ScreenWidget;
 }
 
-/** A row or carousel the document placed. The host draws its children in order. */
+/** A row or carousel the document placed. The superapp draws its children in order. */
 export interface ScreenRow {
   readonly kind: "row";
   /** The document's stable `#row-` key. One row is one placement and one edit target. */
@@ -115,7 +115,7 @@ export type ScreenEntry = ScreenWidget | ScreenRow;
 export interface ScreenChoice {
   readonly registryId: string;
   readonly title: string;
-  readonly source: "host" | "app";
+  readonly source: "superapp" | "app";
   readonly appId: string;
   readonly appName: string;
   readonly size: SuiteWidgetSize;
@@ -134,26 +134,26 @@ export interface ScreenDetail {
   readonly placementLimit: number;
 }
 
-/** The smallest pack shape the empty Home reads. */
-export interface ScreenPack {
+/** The smallest miniapp shape the empty Home reads. */
+export interface ScreenMiniapp {
   readonly id: string;
   readonly name: string;
 }
 
-/** Who signed a pack, as the chrome shows it. The fingerprint is the key's SHA-256. */
-export interface PackPublisher {
+/** Who signed a miniapp, as the chrome shows it. The fingerprint is the key's SHA-256. */
+export interface MiniappPublisher {
   readonly id: string;
   readonly fingerprint: string;
 }
 
-/** One denied capability, with the sentence word the host uses for it. */
-export interface PackDenial {
+/** One denied capability, with the sentence word the superapp uses for it. */
+export interface MiniappDenial {
   readonly capability: string;
   readonly label: string;
 }
 
-/** What the host just did to a pack, in the shape the toast and Details both read. */
-export interface PackInstallNotice {
+/** What the superapp just did to a miniapp, in the shape the toast and Details both read. */
+export interface MiniappInstallNotice {
   readonly kind: "install" | "update" | "reinstall";
   readonly id: string;
   readonly name: string;
@@ -161,14 +161,14 @@ export interface PackInstallNotice {
   readonly opened: boolean;
   readonly kept: boolean;
   /**
-   * Host time. A repeated shell push carries the same value, so the renderer can tell a
+   * Superapp time. A repeated shell push carries the same value, so the renderer can tell a
    * new install from a redraw of the old one.
    */
   readonly at: number;
 }
 
-/** One installed pack, ready for the library row. The host resolves its update. */
-export interface PackRow {
+/** One installed miniapp, ready for the library row. The superapp resolves its update. */
+export interface MiniappRow {
   readonly id: string;
   readonly name: string;
   readonly version: string;
@@ -176,26 +176,26 @@ export interface PackRow {
   readonly capabilities: readonly string[];
   readonly source: "development" | "installed";
   /** Null only for an unsigned development directory. */
-  readonly publisher: PackPublisher | null;
+  readonly publisher: MiniappPublisher | null;
   /** The highest trusted catalogue version newer than this one, or null. */
   readonly update: { readonly id: string; readonly version: string } | null;
   /** Older installed versions of the same id that can be removed one by one. */
   readonly olderVersions: readonly string[];
   /** Denied capability answers, shown on the card and re-askable there. */
-  readonly denials: readonly PackDenial[];
+  readonly denials: readonly MiniappDenial[];
 }
 
 /** One catalogue entry, ready for the library's install row. */
-export interface CataloguePackRow {
+export interface CatalogueMiniappRow {
   readonly id: string;
   readonly name: string;
   readonly version: string;
   readonly description: string | null;
   readonly trusted: boolean;
   readonly refusal: string | null;
-  readonly publisher: PackPublisher | null;
+  readonly publisher: MiniappPublisher | null;
   readonly capabilities: readonly string[];
-  /** The pack's `platforms` intersected with what this host serves. */
+  /** The miniapp's `platforms` intersected with what this superapp serves. */
   readonly platform: {
     readonly state: "available" | "unavailable" | "unknown";
     readonly reason: string | null;
@@ -210,12 +210,12 @@ export interface CommandRow {
   readonly title: string;
   readonly subtitle: string | null;
   readonly scope: string;
-  readonly source: "host" | "pack";
-  readonly packId: string | null;
-  readonly packName: string;
+  readonly source: "superapp" | "miniapp";
+  readonly miniappId: string | null;
+  readonly miniappName: string;
 }
 
-/** A pack the surface can switch to. A host command has no app. */
+/** A miniapp the surface can switch to. A superapp command has no app. */
 export interface CommandAppRow {
   readonly id: string | null;
   readonly name: string;
@@ -242,17 +242,17 @@ export interface CommandScopeView {
   readonly message: string | null;
 }
 
-/** One search result. The host opens it through `open`; it never indexes the content. */
+/** One search result. The superapp opens it through `open`; it never indexes the content. */
 export interface CommandSearchHit {
-  readonly packId: string;
-  readonly packName: string;
+  readonly miniappId: string;
+  readonly miniappName: string;
   readonly id: string;
   readonly title: string;
   readonly subtitle: string | null;
   readonly open: string;
 }
 
-/** The open packs' search providers, as one result list. */
+/** The open miniapps' search providers, as one result list. */
 export interface CommandSearchView {
   readonly ok: boolean;
   readonly hits: readonly CommandSearchHit[];
@@ -277,7 +277,7 @@ export interface ChromeTheme {
   readonly density: string;
 }
 
-/** One palette the host offers. */
+/** One palette the superapp offers. */
 export interface ThemeChoiceRow {
   readonly id: string;
   readonly name: string;

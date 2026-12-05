@@ -18,21 +18,21 @@ and functional packages that are installed and removed on demand.
 
 | Step                                | Where                                           | Verified                                                                   |
 | ----------------------------------- | ----------------------------------------------- | -------------------------------------------------------------------------- |
-| Build a directory of files          | `scripts/pack.mjs --dir`                        | 3 files, 0.3 KiB                                                           |
+| Build a directory of files          | `scripts/miniapp.mjs --dir`                        | 3 files, 0.3 KiB                                                           |
 | Hash every file, canonicalise, sign | `miniapp.mjs` + `canonicalManifestBytes`           | Ed25519 over the manifest, SHA-256 per file                                |
-| Install from bytes                  | `readPackArchive` + `src/superapp/miniapps.ts`         | Signature and every hash checked, files written to `miniapps/<id>/<version>/` |
+| Install from bytes                  | `readMiniappArchive` + `src/superapp/miniapps.ts`         | Signature and every hash checked, files written to `miniapps/<id>/<version>/` |
 | Import the installed entry          | `import(entryUrl)`                              | `probe-miniapp-loaded` exported and read back                                 |
 | Re-verify before offering a miniapp    | `discover()`                                    | Every installed file re-hashed; a tampered miniapp is not listed              |
 | Its relative assets resolve         | `fetch(new URL('./assets/note.txt', entryUrl))` | `hello from a miniapp asset`                                                  |
 | Its WASM instantiates               | `WebAssembly.instantiate` on a relative `.wasm` | 8 bytes, instantiated                                                      |
 | Uninstall returns the space         | `Filesystem.rmdir` on `miniapps/<id>`              | 38 KiB → 4 KiB                                                             |
-| An untrusted signer is refused      | `verifyPackSignature`                           | `reason: "unsigned"`                                                       |
-| A tampered file is refused          | `verifyPackFiles`                               | `reason: "hash"`                                                           |
+| An untrusted signer is refused      | `verifyMiniappSignature`                           | `reason: "unsigned"`                                                       |
+| A tampered file is refused          | `verifyMiniappFiles`                               | `reason: "hash"`                                                           |
 
 ## The archive is untrusted
 
 `install` no longer hands the bytes to `unzipSync`. It calls the shared
-`readPackArchive` from `@suite/superapp-runtime/archive`, the same reader the desktop superapp uses. The
+`readMiniappArchive` from `@suite/superapp-runtime/archive`, the same reader the desktop superapp uses. The
 reader streams the zip, checks each entry's declared size before decompressing it and the bytes
 actually produced after, and refuses unsafe paths, duplicate names, symlinks and other non-regular
 entries, too many files, and totals past its caps. The loader then refuses an archive with no
@@ -44,7 +44,7 @@ entries — plus `MAX_ARCHIVE_BYTES`, which the store passes explicitly. Only fi
 lists are written, so an extra entry in the archive never reaches the disk.
 
 **One manifest form, not two.** `canonicalManifestBytes` is imported from `@suite/miniapp`, the same
-function `scripts/pack.mjs` signs with. Go used to rebuild the canonical bytes from the fields it
+function `scripts/miniapp.mjs` signs with. Go used to rebuild the canonical bytes from the fields it
 parsed, which agreed with the desktop only for miniapps a Go build had signed: `description`,
 `optionalCapabilities`, `documents` and `contributions` were dropped on the way in. The shared
 function is why a `.suiteminiapp` built once verifies with the same signature on either superapp.
@@ -64,14 +64,14 @@ Desk or Go. On Go the shell writes the wrapper beside the verified entry and loa
 same `/_capacitor_file_/` URL, so relative assets still resolve. The wrapper puts `miniapp-bootstrap.js`
 ahead of the miniapp's first script; that bootstrap reads its miniapp id, capability list and theme from
 the tag, opens a `suite.frame.v1` channel, and installs `window.suite` from
-`@suite/miniapp-runtime`'s `createPackHost`. The verified entry itself is untouched, so its digest and
+`@suite/miniapp-runtime`'s `createSuperappServices`. The verified entry itself is untouched, so its digest and
 its Content-Security-Policy still hold.
 
 ## The catalogue reads the same index as the desktop
 
 **Browse apps** on home shows what the published index offers next to what is installed. The
 index is `https://flatpak.suite.run/index.json`, the same URL the desktop shell reads, and it is
-verified by `@suite/miniapp`'s `parsePackIndexJson` and `verifyPackIndex` — Go does not implement a
+verified by `@suite/miniapp`'s `parseMiniappIndexJson` and `verifyMiniappIndex` — Go does not implement a
 second parser. The operator key is pinned once in `packages/miniapp/src/pinnedKey.ts` and imported by
 both superapps, so a rotation is one constant and one release rather than two edits that can disagree.
 
@@ -79,7 +79,7 @@ Every one of these is a refusal before a row appears, not a warning beside it:
 
 | Refusal                             | Check                                 |
 | ----------------------------------- | ------------------------------------- |
-| unsigned or malformed               | `parsePackIndexJson`                  |
+| unsigned or malformed               | `parseMiniappIndexJson`                  |
 | changed after signing               | an operator signature does not verify |
 | a key this superapp does not pin        | the pinned operator key               |
 | expired                             | `expires` against the phone's clock   |
@@ -138,7 +138,7 @@ path>` to the real filesystem (`WebViewLocalServer.java:682`), so an installed m
 `https://localhost` like the shell's own bundle. `import.meta.url` inside a miniapp is the miniapp's URL, so a
 relative `./assets/x.wasm` resolves to the miniapp. No second server, no custom scheme, no `blob:` origin.
 
-## Hosting modes, and what "isolated" means
+## Superapping modes, and what "isolated" means
 
 `isolation: "shared" | "isolated"` on the manifest. An `isolated` miniapp's entry is an HTML page and it
 renders in its own `<iframe>`; a `shared` miniapp's entry is a module.
@@ -234,9 +234,9 @@ answers and they are the same fork as the isolation question:
 The second is the shape Canvas needs, and it is why the isolation spike is not optional. **Not decided
 here**, because it changes how every miniapp is built.
 
-**3. The key is the trust boundary.** `SUITE_PACK_PUBLIC_KEY` in `packages/miniapp/src/pinnedKey.ts` is
+**3. The key is the trust boundary.** `SUITE_MINIAPP_PUBLIC_KEY` in `packages/miniapp/src/pinnedKey.ts` is
 pinned and never fetched: a feed that could hand over a new key has handed over the app.
-`PACK_PUBLIC_KEY` in `superapps/go/src/host/packs.ts` only re-exports it, because a second copy is a second
+`MINIAPP_PUBLIC_KEY` in `superapps/go/src/superapp/miniapps.ts` only re-exports it, because a second copy is a second
 trust root, and a rotation edits the shared pin and rebuilds every miniapp. The value in the repository
 today is a **development key** that exists so the pipeline could be exercised before there is a release
 process. The release key replaces it in the same change that signs miniapps in CI, and its private half
@@ -245,11 +245,11 @@ never enters this repository.
 ## What a miniapp may not do
 
 - Name a file outside itself. `.`/`..`, absolute paths, backslashes and control characters are refused
-  by `isSafePackPath`, a path that appears twice is refused, a symlink or other non-regular entry is
+  by `isSafeMiniappPath`, a path that appears twice is refused, a symlink or other non-regular entry is
   refused, and an `entry` the manifest does not list is refused too.
 - Carry a file the manifest does not list, or omit one it does. Both are refused before anything is
   written, and the installed directory is checked against the manifest again on every load.
-- Claim a contract the superapp does not implement. `contractVersion` and `minimumHostVersion` produce a
+- Claim a contract the superapp does not implement. `contractVersion` and `minimumSuperappVersion` produce a
   sentence a person can act on, not a crash at the first missing method.
 - Arrive without a signature. An unsigned or damaged miniapp is refused whole; the installed version stays.
 - Reach the network it did not declare. A miniapp without the `network` capability must ship a

@@ -1,25 +1,30 @@
 import type { MenuSlots } from "@suite/miniapp/contracts";
 import type { SyncSituation } from "@suite/ui";
-import { type HostTab, hasPackMark, PackMark, type PackMenuControl } from "@suite/ui/chrome";
+import {
+  hasMiniappMark,
+  MiniappMark,
+  type MiniappMenuControl,
+  type SuperappTab,
+} from "@suite/ui/chrome";
 import { createElement, type ReactNode } from "react";
 import type { RelayView, ShellTab } from "../../shared.js";
 
 /**
- * The page's view of the host state.
+ * The page's view of the superapp state.
  *
  * `ChromeApp` keeps the state and passes a snapshot on every paint; this module only
  * maps it into the shared components' vocabulary. It is pure so the mapping can be
  * tested without a browser.
  */
-export interface HostBarSnapshot {
+export interface SuperappBarSnapshot {
   readonly tabs: readonly ShellTab[];
   readonly activeTabId: string | null;
   readonly syncOpen: boolean;
-  /** The command surface is a host-owned dialog; the trigger reports its state. */
+  /** The command surface is a superapp-owned dialog; the trigger reports its state. */
   readonly commandOpen: boolean;
   readonly relay: RelayView;
-  /** The active pack's bar material, or null for a Screen tab or a pack that published none. */
-  readonly packMenu: MenuSlots | null;
+  /** The active miniapp's bar material, or null for a Screen tab or a miniapp that published none. */
+  readonly miniappMenu: MenuSlots | null;
 }
 
 export interface SyncPresentation {
@@ -31,23 +36,23 @@ export interface SyncPresentation {
 /**
  * A tab's stable identity colour, chosen from the theme's hue roles rather than a literal.
  *
- * Go draws the same strip with the same list and the same hash, so a pack keeps one colour
- * across hosts, and the theme decides what that colour is in each mode.
+ * Go draws the same strip with the same list and the same hash, so a miniapp keeps one colour
+ * across superapps, and the theme decides what that colour is in each mode.
  */
 
 /**
- * A pack tab wears the app's own mark; a Screen keeps the strip's fallback dot.
+ * A miniapp tab wears the app's own mark; a Screen keeps the strip's fallback dot.
  *
- * The shared `PackMark` owns the tile, so the strip cannot disagree with the
- * Home card about what an app looks like. A third-party pack has no official
+ * The shared `MiniappMark` owns the tile, so the strip cannot disagree with the
+ * Home card about what an app looks like. A third-party miniapp has no official
  * artwork, so it keeps the dot rather than an invented one.
  */
 function tabIcon(tab: ShellTab) {
-  if (tab.kind !== "pack" || !hasPackMark(tab.packId)) return undefined;
-  return createElement(PackMark, { id: tab.packId, size: "xs" });
+  if (tab.kind !== "miniapp" || !hasMiniappMark(tab.miniappId)) return undefined;
+  return createElement(MiniappMark, { id: tab.miniappId, size: "xs" });
 }
 
-export function toHostTabs(tabs: readonly ShellTab[]): readonly HostTab[] {
+export function toSuperappTabs(tabs: readonly ShellTab[]): readonly SuperappTab[] {
   return tabs.map((tab) => {
     const icon = tabIcon(tab);
     return {
@@ -60,22 +65,22 @@ export function toHostTabs(tabs: readonly ShellTab[]): readonly HostTab[] {
 }
 
 /**
- * Decide whether the active pack published a row at all.
+ * Decide whether the active miniapp published a row at all.
  *
- * A pack can publish only its document name and no controls. Treating that as "nothing"
+ * A miniapp can publish only its document name and no controls. Treating that as "nothing"
  * silently dropped the title, so all three zones count as material.
  */
-export function toHostPack(zones: {
+export function toSuperappMiniapp(zones: {
   readonly context?: ReactNode;
   readonly navigation: ReactNode | null;
   readonly actions?: ReactNode;
-  readonly controls?: readonly PackMenuControl[];
+  readonly controls?: readonly MiniappMenuControl[];
 }):
   | {
       readonly context?: ReactNode;
       readonly navigation: ReactNode;
       readonly actions?: ReactNode;
-      readonly controls?: readonly PackMenuControl[];
+      readonly controls?: readonly MiniappMenuControl[];
     }
   | undefined {
   if (zones.navigation === null && zones.actions === undefined && zones.context === undefined) {

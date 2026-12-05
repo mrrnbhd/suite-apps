@@ -15,7 +15,7 @@ describe("the launcher empty state", () => {
       'class="empty-state"',
       "One window, many apps",
       "Nothing is open",
-      "Home shows the packs on this device and the widgets they declare.",
+      "Home shows the miniapps on this device and the widgets they declare.",
       'id="open-home"',
       'class="install"',
       "Open Home",

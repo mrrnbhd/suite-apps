@@ -11,8 +11,8 @@ import {
 function targets(): OverlayActionTargets {
   return {
     activateTab: vi.fn(),
-    packMenu: vi.fn(),
-    openPack: vi.fn(),
+    miniappMenu: vi.fn(),
+    openMiniapp: vi.fn(),
     openDocument: vi.fn(),
     newDocument: vi.fn(),
     openScreen: vi.fn(),
@@ -21,10 +21,10 @@ function targets(): OverlayActionTargets {
     settingsSection: vi.fn(),
     settingsTheme: vi.fn(),
     settingsSetHome: vi.fn(),
-    installPack: vi.fn(),
+    installMiniapp: vi.fn(),
     reaskConsent: vi.fn(),
-    uninstallPack: vi.fn(),
-    addPack: vi.fn(),
+    uninstallMiniapp: vi.fn(),
+    addMiniapp: vi.fn(),
     rotatePublisher: vi.fn(),
     importRevocation: vi.fn(),
     syncStart: vi.fn(),
@@ -36,7 +36,7 @@ function targets(): OverlayActionTargets {
  * The overlay closes before its action runs.
  *
  * The trigger lives in the chrome page and the action may move focus again (a new tab),
- * so the host focuses the control the descriptor named first. This test sets a real
+ * so the superapp focuses the control the descriptor named first. This test sets a real
  * focused element, then asserts it still owns focus at the instant the action runs.
  */
 describe("the overlay close route", () => {
@@ -73,7 +73,7 @@ describe("the overlay close route", () => {
 
     const order: string[] = [];
     routeOverlayClose(
-      { trigger: "command", action: { type: "open-pack", packId: "planner" } },
+      { trigger: "command", action: { type: "open-miniapp", miniappId: "planner" } },
       (name) => {
         const target = resolveOverlayTrigger(name, { settings: null, sync: null });
         target?.focus();
@@ -85,7 +85,7 @@ describe("the overlay close route", () => {
       },
     );
 
-    expect(order).toEqual(["focus:command", "action:open-pack"]);
+    expect(order).toEqual(["focus:command", "action:open-miniapp"]);
   });
 
   it("does not run an action when the overlay was dismissed", () => {
@@ -136,17 +136,17 @@ describe("the overlay action route", () => {
   const cases: ReadonlyArray<[OverlayAction, keyof OverlayActionTargets, readonly unknown[]]> = [
     [{ type: "activate-tab", tabId: "canvas" }, "activateTab", ["canvas"]],
     [
-      { type: "pack-menu", action: { id: "canvas.explain" } },
-      "packMenu",
+      { type: "miniapp-menu", action: { id: "canvas.explain" } },
+      "miniappMenu",
       [{ id: "canvas.explain" }],
     ],
-    [{ type: "open-pack", packId: "canvas" }, "openPack", ["canvas"]],
+    [{ type: "open-miniapp", miniappId: "canvas" }, "openMiniapp", ["canvas"]],
     [
-      { type: "open-document", packId: "canvas", documentId: "q3" },
+      { type: "open-document", miniappId: "canvas", documentId: "q3" },
       "openDocument",
       ["canvas", "q3"],
     ],
-    [{ type: "new-document", packId: "canvas" }, "newDocument", ["canvas"]],
+    [{ type: "new-document", miniappId: "canvas" }, "newDocument", ["canvas"]],
     [{ type: "open-screen", screenId: "home" }, "openScreen", ["home"]],
     [{ type: "new-screen" }, "newScreen", []],
     [{ type: "open-settings", section: "home" }, "openSettings", ["home"]],
@@ -162,21 +162,21 @@ describe("the overlay action route", () => {
     [{ type: "settings-open-screen", screenId: "home" }, "openScreen", ["home"]],
     [{ type: "settings-set-home", screenId: "home" }, "settingsSetHome", ["home"]],
     [
-      { type: "settings-install", packId: "canvas", version: "1.0.0" },
-      "installPack",
+      { type: "settings-install", miniappId: "canvas", version: "1.0.0" },
+      "installMiniapp",
       ["canvas", "1.0.0"],
     ],
     [
-      { type: "settings-reask-consent", packId: "canvas", capability: "documents" },
+      { type: "settings-reask-consent", miniappId: "canvas", capability: "documents" },
       "reaskConsent",
       ["canvas", "documents"],
     ],
     [
-      { type: "settings-uninstall", packId: "canvas", version: "0.9.0" },
-      "uninstallPack",
+      { type: "settings-uninstall", miniappId: "canvas", version: "0.9.0" },
+      "uninstallMiniapp",
       ["canvas", "0.9.0"],
     ],
-    [{ type: "settings-add-pack" }, "addPack", []],
+    [{ type: "settings-add-miniapp" }, "addMiniapp", []],
     [{ type: "settings-rotate-publisher" }, "rotatePublisher", []],
     [{ type: "settings-import-revocation" }, "importRevocation", []],
     [{ type: "sync-start" }, "syncStart", []],

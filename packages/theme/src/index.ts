@@ -15,7 +15,7 @@
  *   bug that only appears after sunset.
  * - `presets` — the themes that ship. Suite first, so the default changes nothing.
  * - `scale` — type, density, legibility, radius, elevation and motion as custom properties, so
- *   a host can publish one record and a pack's utilities follow it. Legibility is the additive
+ *   a superapp can publish one record and a miniapp's utilities follow it. Legibility is the additive
  *   tablet axis; density stays room-only.
  * - `apply` — the one function an app calls.
  */
@@ -70,10 +70,10 @@ export {
   DENSITY_SCALE,
   type Density,
   type DensityMetrics,
-  densityVariables,
-  DURATIONS,
   DURATION_SCALE,
+  DURATIONS,
   type Duration,
+  densityVariables,
   EASE_STANDARD,
   LEGIBILITIES,
   LEGIBILITY_LABELS,
@@ -86,10 +86,10 @@ export {
   RADIUS_SCALE,
   type RadiusRole,
   radiusVariables,
-  scaleVariables,
   SHADOW_ROLES,
   SHADOW_SCALE,
   type ShadowRole,
+  scaleVariables,
   shadowVariables,
   TYPE_ROLES,
   TYPE_SCALE,

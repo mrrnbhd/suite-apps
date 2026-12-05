@@ -4,7 +4,7 @@ import { homeGridAppearance } from "../../.storybook/workbench/chromeFixtures.js
 import { AppShelf, type AppShelfProps } from "./AppShelf.js";
 
 /**
- * The launcher shelf, in the two hosts that mount it.
+ * The launcher shelf, in the two superapps that mount it.
  *
  * The frame is Home's own tile; the body is the installed apps and Add apps. The
  * catalogue and the install record are Settings surfaces, so they are deliberately
@@ -12,16 +12,16 @@ import { AppShelf, type AppShelfProps } from "./AppShelf.js";
  */
 
 interface GridStoryProps extends AppShelfProps {
-  readonly host: "desk" | "go";
+  readonly superapp: "desk" | "go";
 }
 
-function GridFrame({ host, ...grid }: GridStoryProps) {
+function GridFrame({ superapp, ...grid }: GridStoryProps) {
   return (
     <div className="mx-auto flex w-[min(1120px,100%)] flex-col gap-4 rounded-xl border border-[var(--hairline)] bg-[var(--surface)] p-5 text-[var(--ink)]">
       <div className="flex flex-wrap items-baseline gap-2">
         <h2 className="m-0 text-[length:var(--text-title,15px)]">Apps</h2>
         <span className="text-[length:var(--text-caption,11px)] text-[var(--ink-faint)]">
-          {host === "desk" ? "Suite Desk" : "Suite Go"}
+          {superapp === "desk" ? "Suite Desk" : "Suite Go"}
         </span>
       </div>
       <AppShelf {...grid} />
@@ -32,26 +32,26 @@ function GridFrame({ host, ...grid }: GridStoryProps) {
 const meta = {
   title: "Chrome/AppShelf",
   component: GridFrame,
-  tags: ["pack:suite", "layer:host", "status:experimental"],
-  args: { ...homeGridAppearance, host: "desk" },
+  tags: ["miniapp:suite", "layer:superapp", "status:experimental"],
+  args: { ...homeGridAppearance, superapp: "desk" },
 } satisfies Meta<typeof GridFrame>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-function story(packs: AppShelfProps["packs"], host: "desk" | "go"): Story {
+function story(miniapps: AppShelfProps["miniapps"], superapp: "desk" | "go"): Story {
   return {
-    args: { ...homeGridAppearance, packs, host },
+    args: { ...homeGridAppearance, miniapps, superapp },
     globals: {
-      viewport: { value: host === "go" ? "phone" : "desktop" },
-      density: host === "go" ? "comfortable" : "cozy",
+      viewport: { value: superapp === "go" ? "phone" : "desktop" },
+      density: superapp === "go" ? "comfortable" : "cozy",
     },
   };
 }
 
 /** Installed apps draw their official marks and open on press. */
 export const InstalledDesktop: Story = {
-  ...story(homeGridAppearance.packs, "desk"),
+  ...story(homeGridAppearance.miniapps, "desk"),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole("group", { name: "Apps shelf, 3 apps" })).toBeInTheDocument();
@@ -61,12 +61,12 @@ export const InstalledDesktop: Story = {
 };
 
 export const InstalledTablet: Story = {
-  ...story(homeGridAppearance.packs, "desk"),
+  ...story(homeGridAppearance.miniapps, "desk"),
   globals: { viewport: { value: "tablet" } },
 };
 
 export const InstalledPhone: Story = {
-  ...story(homeGridAppearance.packs, "go"),
+  ...story(homeGridAppearance.miniapps, "go"),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole("button", { name: "Open Canvas" }));

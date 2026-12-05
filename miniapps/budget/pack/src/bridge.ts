@@ -1,12 +1,12 @@
 import type { DocumentSummary } from "@suite/miniapp-runtime";
 import {
-  type PackBridgeHost,
-  PackFilePickerError,
+  type MiniappBridgeSuperapp,
+  MiniappFilePickerError,
   createEmitter,
-  createPackBridge,
+  createMiniappBridge,
   dateStamp,
   describeError,
-  hostPlatform,
+  superappPlatform,
   safeFileName,
   withPickedFile,
   withSaveFile,
@@ -73,7 +73,7 @@ const SOURCE_FILTERS = [
  * at all; calling a budget method without it throws the sentence a person sees
  * in the app's error modal.
  */
-export type BudgetPackHost = PackBridgeHost;
+export type BudgetPackHost = MiniappBridgeSuperapp;
 
 export interface BudgetPackOptions {
   readonly host: BudgetPackHost;
@@ -131,10 +131,10 @@ export function createBudgetPack(options: BudgetPackOptions): BudgetPack {
   const clock = options.now ?? (() => new Date());
   const withBoundaries = options.boundaries !== false;
 
-  const runtime = createPackBridge<OpenDocument>({
+  const runtime = createMiniappBridge<OpenDocument>({
     app: "Suite Budget",
     noun: "budget",
-    host,
+    superapp: host,
     boundaries: withBoundaries,
     pageBoundaries: true,
     debounceMs: 0,
@@ -483,7 +483,7 @@ export function createBudgetPack(options: BudgetPackOptions): BudgetPack {
     } catch (error) {
       // The renderer shows this sentence in its error modal; a picker that
       // simply failed above stays a cancellation with a notice instead.
-      if (error instanceof PackFilePickerError) {
+      if (error instanceof MiniappFilePickerError) {
         runtime.notice(error.message);
         return { canceled: true };
       }
@@ -522,7 +522,7 @@ export function createBudgetPack(options: BudgetPackOptions): BudgetPack {
     } catch (error) {
       // The import wizard has no error boundary around this call, so a failed
       // read is a notice and a cancellation rather than an unhandled rejection.
-      if (error instanceof PackFilePickerError) {
+      if (error instanceof MiniappFilePickerError) {
         runtime.notice(error.message);
       } else {
         runtime.notice(`That file could not be read: ${describeError(error)}`);
@@ -573,7 +573,7 @@ export function createBudgetPack(options: BudgetPackOptions): BudgetPack {
     // No contributions exist yet; the surface stays so the renderer's one
     // subscription does not need a branch.
     onCommand: () => () => undefined,
-    platform: async () => hostPlatform(host.info, "unknown", runtime.fail),
+    platform: async () => superappPlatform(host.info, "unknown", runtime.fail),
   };
 
   return {

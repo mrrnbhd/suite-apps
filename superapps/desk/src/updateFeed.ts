@@ -34,7 +34,7 @@ export interface UpdateAsset {
   readonly size: number | null;
 }
 
-/** A slop release with the tag fields this host reads. */
+/** A slop release with the tag fields this superapp reads. */
 export interface SlopRelease {
   readonly tag: string;
   readonly revision: string;
@@ -167,7 +167,7 @@ function compareUpdateCandidates(left: SlopUpdateCandidate, right: SlopUpdateCan
  *
  * A slop page carries the same app version for every push, so the revision is
  * what changes. An equal version is only newer when the build recorded its own
- * commit and package time; without both, a host cannot prove an order and says
+ * commit and package time; without both, a superapp cannot prove an order and says
  * so rather than reinstalling forever. A different revision with an older
  * `published_at` is not an update (a re-published or clock-skewed page).
  */
@@ -197,8 +197,8 @@ export function decideUpdate(
 /**
  * Compare two app versions with semver precedence.
  *
- * The manifest comparator does the same job for packs, but the app version is
- * not a pack version: this module must not pull the pack installer in just to
+ * The manifest comparator does the same job for miniapps, but the app version is
+ * not a miniapp version: this module must not pull the miniapp installer in just to
  * order two strings. Build metadata is ignored; a prerelease sorts below its
  * release, numeric identifiers compare numerically.
  */

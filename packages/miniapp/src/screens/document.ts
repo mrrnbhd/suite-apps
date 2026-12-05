@@ -28,9 +28,9 @@ import {
 /**
  * The Loro half of a Screen.
  *
- * The host owns the file: it reads the bytes, calls `ScreenDocument.open`, and writes
+ * The superapp owns the file: it reads the bytes, calls `ScreenDocument.open`, and writes
  * `export()` through its own atomic writer. This module never touches a path, a clock or
- * the filesystem, which is what lets the desktop host and a test share it.
+ * the filesystem, which is what lets the desktop superapp and a test share it.
  *
  * The document is three containers:
  *
@@ -56,7 +56,7 @@ const MAX_SETTING_LENGTH = 500;
 /** Where one instance goes relative to another. */
 export type ScreenPlacement = { readonly before: string } | { readonly after: string };
 
-/** A new flat widget: the host may omit where it goes, and the document finds a cell. */
+/** A new flat widget: the superapp may omit where it goes, and the document finds a cell. */
 export type NewScreenWidget = Omit<SuiteScreenWidget, "x" | "y"> & {
   readonly x?: number;
   readonly y?: number;
@@ -291,13 +291,13 @@ export class ScreenDocument {
    *
    * A flat widget's key is its registry id; a row's key is the internal `#row-` key.
    * The key is the row's stable placement identity for move, resize and remove, and the
-   * host maps it into the view; it is never written as a widget registry id.
+   * superapp maps it into the view; it is never written as a widget registry id.
    */
   keys(): readonly string[] {
     return this.#order();
   }
 
-  /** The bytes the host writes. The host owns the atomic write and the backup. */
+  /** The bytes the superapp writes. The superapp owns the atomic write and the backup. */
   export(): Uint8Array {
     this.#doc.commit();
     return this.#doc.export({ mode: "snapshot" });

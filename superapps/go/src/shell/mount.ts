@@ -1,4 +1,8 @@
-import type { ModuleHost, SuiteGoModule, SuiteGoModuleRegistration } from "../contract/index.js";
+import type {
+  ModuleSuperapp,
+  SuiteGoModule,
+  SuiteGoModuleRegistration,
+} from "../contract/index.js";
 
 /**
  * Mounting a module: register, install its bridge, and hand back one cleanup.
@@ -23,10 +27,10 @@ export type MountOutcome =
     }
   | { readonly ok: false; readonly stage: "register" | "install"; readonly message: string };
 
-export function mountModule(module: SuiteGoModule, host: ModuleHost): MountOutcome {
+export function mountModule(module: SuiteGoModule, superapp: ModuleSuperapp): MountOutcome {
   let registration: SuiteGoModuleRegistration;
   try {
-    registration = module.register(host);
+    registration = module.register(superapp);
   } catch (error) {
     return { ok: false, stage: "register", message: messageOf(error) };
   }
@@ -34,7 +38,7 @@ export function mountModule(module: SuiteGoModule, host: ModuleHost): MountOutco
   let uninstall: (() => void) | undefined;
   if (registration.install) {
     try {
-      uninstall = registration.install(host);
+      uninstall = registration.install(superapp);
     } catch (error) {
       // The registration exists but was never usable. Dispose it so a half-built
       // domain does not hold a document open behind a view nobody will see.

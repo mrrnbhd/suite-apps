@@ -4,7 +4,7 @@
   "productName": "Suite Desk",
   "desktopName": "run.suite.desk",
   "private": true,
-  "description": "Suite Desk, the Suite host: one window that opens signed, sandboxed packs as tabs. The host owns the chrome, its space document and the capability boundary; packs own their documents.",
+  "description": "Suite Desk, the Suite superapp: one window that opens signed, sandboxed miniapps as tabs. The superapp owns the chrome, its space document and the capability boundary; miniapps own their documents.",
   "type": "module",
   "main": "./dist/main.js",
   "scripts": {
@@ -13,7 +13,7 @@
     "package:dir": "pnpm build:all && electron-builder --dir",
     "package:windows": "node scripts/package-windows.mjs",
     "start": "electron .",
-    "dev": "SUITE_DESK_DEV_PACKS=1 pnpm build:all && SUITE_DESK_DEV_PACKS=1 pnpm start",
+    "dev": "SUITE_DESK_DEV_MINIAPPS=1 pnpm build:all && SUITE_DESK_DEV_MINIAPPS=1 pnpm start",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "build:all": "pnpm --filter @suite/sync run build && pnpm --filter @suite/sync-server run build && pnpm --filter @suite/miniapp --filter @suite/miniapp-runtime --filter @suite/superapp-runtime --filter @suite/theme --filter @suite/ui --filter @suite/desk --workspace-concurrency=1 run build",
     "typecheck:all": "pnpm --filter @suite/desk --filter @suite/miniapp --filter @suite/miniapp-runtime --filter @suite/superapp-runtime --filter @suite/theme --filter @suite/ui run typecheck",

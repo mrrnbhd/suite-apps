@@ -1,17 +1,22 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { FileStoreError } from "@suite/superapp-runtime/host";
+import { FileStoreError } from "@suite/superapp-runtime/superapp";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { type FilesScope, filesScope, navigationReleasesLocks, PackFilesService } from "./files.js";
-import type { PackCapability } from "./shared.js";
+import {
+  type FilesScope,
+  filesScope,
+  MiniappFilesService,
+  navigationReleasesLocks,
+} from "./files.js";
+import type { MiniappCapability } from "./shared.js";
 
 let root: string;
-let service: PackFilesService;
+let service: MiniappFilesService;
 
 beforeEach(async () => {
   root = await mkdtemp(join(tmpdir(), "suite-desk-files-"));
-  service = new PackFilesService(root);
+  service = new MiniappFilesService(root);
 });
 
 afterEach(async () => {
@@ -26,25 +31,25 @@ function codeOf(value: unknown): string | undefined {
 }
 
 function scope(
-  packId: string,
+  miniappId: string,
   options: {
     readonly owner?: string;
     readonly containerId?: string;
-    readonly capabilities?: readonly PackCapability[];
+    readonly capabilities?: readonly MiniappCapability[];
   } = {},
 ): FilesScope {
   const found = filesScope({
     containerId: options.containerId ?? "default",
-    packId,
+    miniappId,
     tabId: options.owner ?? "tab-1",
-    pack: { capabilities: options.capabilities ?? ["files"] },
+    miniapp: { capabilities: options.capabilities ?? ["files"] },
   });
   if (found === null) throw new Error("expected a files scope");
   return found;
 }
 
 describe("the files service", () => {
-  it("writes, lists, reads, renames, backs up and removes inside one pack", async () => {
+  it("writes, lists, reads, renames, backs up and removes inside one miniapp", async () => {
     const welcome = scope("welcome");
 
     await service.write(welcome, "notes/first.txt", encode("hello"));
@@ -69,7 +74,7 @@ describe("the files service", () => {
     expect(await service.stat(welcome, "notes/second.txt")).toBeNull();
   });
 
-  it("does not let one pack read another pack's file", async () => {
+  it("does not let one miniapp read another miniapp's file", async () => {
     const welcome = scope("welcome");
     const scratch = scope("scratch");
 
@@ -82,7 +87,7 @@ describe("the files service", () => {
     );
   });
 
-  it("keeps containers apart even for the same pack id", async () => {
+  it("keeps containers apart even for the same miniapp id", async () => {
     const personal = scope("welcome", { containerId: "default" });
     const work = scope("welcome", { containerId: "work" });
 
@@ -94,7 +99,7 @@ describe("the files service", () => {
     );
   });
 
-  it("refuses a path that climbs out of the pack", async () => {
+  it("refuses a path that climbs out of the miniapp", async () => {
     const welcome = scope("welcome");
 
     for (const attempt of ["../outside.txt", "/etc/passwd", "notes/../../outside.txt"]) {
@@ -107,31 +112,31 @@ describe("the files service", () => {
     }
   });
 
-  it("gives no scope to a pack that did not declare files", () => {
+  it("gives no scope to a miniapp that did not declare files", () => {
     const denied = filesScope({
       containerId: "default",
-      packId: "welcome",
+      miniappId: "welcome",
       tabId: "tab-1",
-      pack: { capabilities: ["documents"] },
+      miniapp: { capabilities: ["documents"] },
     });
     expect(denied).toBeNull();
   });
 
-  it("gives no scope to an invalid container or pack id", () => {
+  it("gives no scope to an invalid container or miniapp id", () => {
     expect(
       filesScope({
         containerId: "../default",
-        packId: "welcome",
+        miniappId: "welcome",
         tabId: "tab-1",
-        pack: { capabilities: ["files"] },
+        miniapp: { capabilities: ["files"] },
       }),
     ).toBeNull();
     expect(
       filesScope({
         containerId: "default",
-        packId: "../welcome",
+        miniappId: "../welcome",
         tabId: "tab-1",
-        pack: { capabilities: ["files"] },
+        miniapp: { capabilities: ["files"] },
       }),
     ).toBeNull();
   });

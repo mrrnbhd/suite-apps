@@ -93,7 +93,7 @@ type ClientMessage =
   | { type: "removal"; record }
   | { type: "ephemeral"; workspaceId; deviceId; payload; signature };
 
-type HostMessage =
+type SuperappMessage =
   | { type: "joined"; protocolVersion; workspaceId; newestEpoch; frames; oldestIndex; members }
   | { type: "frame"; index; frame }
   | { type: "applied"; deviceId; role; seq }

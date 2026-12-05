@@ -1,123 +1,124 @@
 /**
- * Host-only chrome.
+ * Superapp-only chrome.
  *
- * `HostTabBar` and `NewTabPicker` belong to a host's window, not to a pack's content. Packs
- * import the pack-safe entry (`@suite/ui`); Desk and Go import this subpath. Keeping the
- * boundary in the package map means a pack cannot reach host chrome by accident, and the
+ * `SuperappTabBar` and `NewTabPicker` belong to a superapp's window, not to a miniapp's content. Miniapps
+ * import the miniapp-safe entry (`@suite/ui`); Desk and Go import this subpath. Keeping the
+ * boundary in the package map means a miniapp cannot reach superapp chrome by accident, and the
  * import is visible in review.
  *
- * The superapp surfaces — library, settings, Screens, Command Surface, notices and the host
+ * The superapp surfaces — library, settings, Screens, Command Surface, notices and the superapp
  * bar — live here once. Each is presentational: props in, callbacks out, no store, route,
- * document or host service, so both hosts mount the same surface from their own model.
+ * document or superapp service, so both superapps mount the same surface from their own model.
  */
+
+export { AppShelf, type AppShelfProps } from "./AppShelf.js";
 export {
   CommandSurface,
-  CommandSurfaceView,
   type CommandSurfaceProps,
   type CommandSurfaceSource,
   type CommandSurfaceState,
+  CommandSurfaceView,
   type CommandSurfaceViewProps,
 } from "./CommandSurface.js";
 export {
   FirstRun,
   type FirstRunCatalogueState,
   type FirstRunInstall,
-  type FirstRunPack,
+  type FirstRunMiniapp,
   type FirstRunProps,
   type FirstRunRow,
   type FirstRunStep,
   type FirstRunTheme,
 } from "./FirstRun.js";
 export {
-  HostMenuBar,
-  type HostMenuBarActions,
-  type HostMenuBarOverlayRequest,
-  type HostMenuBarPickerData,
-  type HostMenuBarPickerDocument,
-  type HostMenuBarPickerPack,
-  type HostMenuBarPickerScreen,
-  type HostMenuBarProps,
-  type HostMenuBarSync,
-} from "./HostMenuBar.js";
-export {
-  type HostBarOverlayAnchor,
-  type HostBarOverlayFoldGroup,
-  type HostBarOverlayFoldRow,
-  type HostBarOverlayRequest,
-  type HostBarOverlayTab,
-  HostTabBar,
-  type HostTab,
-  type HostTabBarProps,
-  type HostTabKind,
-} from "./HostTabBar.js";
-export { NoticeBar, type NoticeBarProps } from "./NoticeBar.js";
+  MiniappCard,
+  type MiniappCardProps,
+  type MiniappStatus,
+} from "./MiniappCard.js";
+export { MiniappHomeGrid, type MiniappHomeGridProps } from "./MiniappHomeGrid.js";
 export {
   formatBytes,
   installProgressFraction,
   installProgressText,
-  PackInstallProgress,
-  type PackInstallProgressProps,
-} from "./PackInstallProgress.js";
-export { PackLibrary, type PackLibraryProps } from "./PackLibrary.js";
-export { PackRecord, type PackRecordProps } from "./PackRecord.js";
-export { PackToast, type PackToastProps } from "./PackToast.js";
+  MiniappInstallProgress,
+  type MiniappInstallProgressProps,
+} from "./MiniappInstallProgress.js";
+export { MiniappLibrary, type MiniappLibraryProps } from "./MiniappLibrary.js";
 export {
-  packMenuZones,
-  type PackMenuControl,
-  type PackMenuFoldRow,
-  type PackMenuZones,
-} from "./PackMenuSlots.js";
+  hasMiniappMark,
+  MINIAPP_MARK_ARTWORK,
+  MiniappMark,
+  type MiniappMarkArtwork,
+  type MiniappMarkProps,
+  type MiniappMarkSize,
+} from "./MiniappMark.js";
 export {
-  NewTabPicker,
+  type MiniappMenuControl,
+  type MiniappMenuFoldRow,
+  type MiniappMenuZones,
+  miniappMenuZones,
+} from "./MiniappMenuSlots.js";
+export {
+  MiniappRail,
+  type MiniappRailAction,
+  type MiniappRailDetail,
+  type MiniappRailMiniapp,
+  type MiniappRailProps,
+  type MiniappRailScreenshot,
+} from "./MiniappRail.js";
+export { MiniappRecord, type MiniappRecordProps } from "./MiniappRecord.js";
+export {
+  type BackupInstalledMiniappView,
+  type BackupSummaryView,
+  MiniappSettings,
+  type MiniappSettingsDataProps,
+  type MiniappSettingsProps,
+  type MiniappSettingsSection,
+  miniappSettingsSections,
+} from "./MiniappSettings.js";
+export { MiniappToast, type MiniappToastProps } from "./MiniappToast.js";
+export {
   type NewTabDocument,
-  type NewTabPack,
+  type NewTabMiniapp,
+  NewTabPicker,
   type NewTabPickerProps,
   type NewTabScreen,
 } from "./NewTabPicker.js";
+export { NoticeBar, type NoticeBarProps } from "./NoticeBar.js";
 export {
-  PackCard,
-  type PackCardProps,
-  type PackStatus,
-} from "./PackCard.js";
-export {
-  hasPackMark,
-  PACK_MARK_ARTWORK,
-  PackMark,
-  type PackMarkArtwork,
-  type PackMarkProps,
-  type PackMarkSize,
-} from "./PackMark.js";
-export { AppShelf, type AppShelfProps } from "./AppShelf.js";
-export { PackHomeGrid, type PackHomeGridProps } from "./PackHomeGrid.js";
-export {
-  PackRail,
-  type PackRailAction,
-  type PackRailDetail,
-  type PackRailPack,
-  type PackRailProps,
-  type PackRailScreenshot,
-} from "./PackRail.js";
-export {
-  PackSettings,
-  type BackupInstalledPackView,
-  type BackupSummaryView,
-  type PackSettingsDataProps,
-  type PackSettingsProps,
-  type PackSettingsSection,
-  packSettingsSections,
-} from "./PackSettings.js";
-export { SuiteMark, type SuiteMarkProps, type SuiteMarkSize } from "./SuiteMark.js";
-export {
+  type ScreensActions,
   ScreensPanel,
   ScreensSurface,
-  WidgetTile,
-  type ScreensActions,
   type ScreensSurfaceProps,
   type ScreensSurfaceView,
   type WidgetContext,
+  WidgetTile,
 } from "./ScreensSurface.js";
+export { SuiteMark, type SuiteMarkProps, type SuiteMarkSize } from "./SuiteMark.js";
+export {
+  SuperappMenuBar,
+  type SuperappMenuBarActions,
+  type SuperappMenuBarOverlayRequest,
+  type SuperappMenuBarPickerData,
+  type SuperappMenuBarPickerDocument,
+  type SuperappMenuBarPickerMiniapp,
+  type SuperappMenuBarPickerScreen,
+  type SuperappMenuBarProps,
+  type SuperappMenuBarSync,
+} from "./SuperappMenuBar.js";
+export {
+  type SuperappBarOverlayAnchor,
+  type SuperappBarOverlayFoldGroup,
+  type SuperappBarOverlayFoldRow,
+  type SuperappBarOverlayRequest,
+  type SuperappBarOverlayTab,
+  type SuperappTab,
+  SuperappTabBar,
+  type SuperappTabBarProps,
+  type SuperappTabKind,
+} from "./SuperappTabBar.js";
 export type {
-  CataloguePackRow,
+  CatalogueMiniappRow,
   ChromeSurface,
   ChromeTab,
   ChromeTheme,
@@ -129,17 +130,17 @@ export type {
   CommandScopeView,
   CommandSearchHit,
   CommandSearchView,
-  PackDenial,
-  PackInstallFailedStage,
-  PackInstallNotice,
-  PackInstallProgressUpdate,
-  PackInstallStage,
-  PackPublisher,
-  PackRow,
+  MiniappDenial,
+  MiniappInstallFailedStage,
+  MiniappInstallNotice,
+  MiniappInstallProgressUpdate,
+  MiniappInstallStage,
+  MiniappPublisher,
+  MiniappRow,
   ScreenChoice,
   ScreenDetail,
   ScreenEntry,
-  ScreenPack,
+  ScreenMiniapp,
   ScreenRow,
   ScreenRowItem,
   ScreenSummary,

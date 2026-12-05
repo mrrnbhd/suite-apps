@@ -1,49 +1,49 @@
 import { z } from "zod";
 import { canonicalJsonValue, compareCodeUnits, findDuplicateJsonKey } from "./canonical.js";
-import { PACK_CAPABILITIES, type PackCapability } from "./capabilities.js";
+import { MINIAPP_CAPABILITIES, type MiniappCapability } from "./capabilities.js";
 import {
-  packCommandContributionSchema,
-  packProviderContributionSchema,
+  miniappCommandContributionSchema,
+  miniappProviderContributionSchema,
 } from "./contracts/commands.js";
 import { type SuiteWidget, suiteWidgetsSchema } from "./contracts/widgets.js";
-import type { PackContributions } from "./contributions.js";
-import { isSafePackPlatform, type PackPlatform } from "./platforms.js";
+import type { MiniappContributions } from "./contributions.js";
+import { isSafeMiniappPlatform, type MiniappPlatform } from "./platforms.js";
 
-export type { PackContributions } from "./contributions.js";
+export type { MiniappContributions } from "./contributions.js";
 
 /**
- * A Suite pack.
+ * A Suite miniapp.
  *
- * The manifest is the whole declaration: what the pack is, which entry the host
+ * The manifest is the whole declaration: what the miniapp is, which entry the superapp
  * loads, what capabilities it may ask for, what it contributes to the chrome, and
  * the hash of every file. The Ed25519 signature covers the canonical bytes of
  * this manifest; the per-file hashes cover the bytes on disk. Both are required.
  *
- * The same shape is intended for desktop and mobile. A field a host does not know
- * is a reason to refuse the pack, not a reason to ignore it.
+ * The same shape is intended for desktop and mobile. A field a superapp does not know
+ * is a reason to refuse the miniapp, not a reason to ignore it.
  */
-export const PACK_FORMAT = "suite.miniapp";
-export const PACK_CONTRACT_VERSION = 1;
+export const MINIAPP_FORMAT = "suite.miniapp";
+export const MINIAPP_CONTRACT_VERSION = 1;
 
 /**
- * The rings a pack may declare (S3.11).
+ * The rings a miniapp may declare (S3.11).
  *
- * A ring is the pack's own stability, not a host channel (S12.8). The channel names `slop` and
- * `nightly` describe the host build, so they are deliberately not in this list: a manifest that
+ * A ring is the miniapp's own stability, not a superapp channel (S12.8). The channel names `slop` and
+ * `nightly` describe the superapp build, so they are deliberately not in this list: a manifest that
  * names one is refused rather than treated as some future ring. The vocabulary is closed, like a
- * capability, not open like a host kind.
+ * capability, not open like a superapp kind.
  */
-export const PACK_RINGS = ["stable", "preview"] as const;
-export type PackRing = (typeof PACK_RINGS)[number];
+export const MINIAPP_RINGS = ["stable", "preview"] as const;
+export type MiniappRing = (typeof MINIAPP_RINGS)[number];
 
 /** What an absent `ring` means. It is never written into the canonical bytes. */
-export const DEFAULT_PACK_RING: PackRing = "stable";
+export const DEFAULT_MINIAPP_RING: MiniappRing = "stable";
 
-export function isPackRing(value: string): value is PackRing {
-  return (PACK_RINGS as readonly string[]).includes(value);
+export function isMiniappRing(value: string): value is MiniappRing {
+  return (MINIAPP_RINGS as readonly string[]).includes(value);
 }
 
-const PACK_ID = /^[a-z0-9][a-z0-9-]{0,31}$/u;
+const MINIAPP_ID = /^[a-z0-9][a-z0-9-]{0,31}$/u;
 const SEMVER = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/u;
 const SHA256_HEX = /^[a-f0-9]{64}$/u;
 const COMMAND_ID = /^[a-z0-9][a-z0-9-]*(?:\.[a-z0-9-]+)*$/u;
@@ -56,37 +56,37 @@ const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/u;
 // biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are what this rejects.
 const CONTROL_CHARACTER = /[\u0000-\u001f\u007f]/u;
 
-export function isSafePackId(value: string): boolean {
-  return PACK_ID.test(value);
+export function isSafeMiniappId(value: string): boolean {
+  return MINIAPP_ID.test(value);
 }
 
 /** A manifest or index version: semver, including a pre-release or build suffix. */
-export function isSafePackVersion(value: string): boolean {
+export function isSafeMiniappVersion(value: string): boolean {
   return SEMVER.test(value);
 }
 
-/** A lower-case hex SHA-256, the only digest form a pack or an index carries. */
+/** A lower-case hex SHA-256, the only digest form a miniapp or an index carries. */
 export function isSha256Hex(value: string): boolean {
   return SHA256_HEX.test(value);
 }
 
 /**
- * The one order pack paths are compared in: UTF-16 code units.
+ * The one order miniapp paths are compared in: UTF-16 code units.
  *
  * `localeCompare` puts `ä` beside `a` in one locale and after `z` in another, so a manifest signed
  * on one machine was refused as untrusted on the next. Code-unit order is the same everywhere and
  * needs no collation data, which is what makes canonical bytes canonical. The catalogue index uses
  * the same rule through `compareCodeUnits`.
  */
-export const comparePackPaths = compareCodeUnits;
+export const compareMiniappPaths = compareCodeUnits;
 
-/** A relative HTML path that cannot leave the pack. */
+/** A relative HTML path that cannot leave the miniapp. */
 function isSafeHtmlPath(value: string): boolean {
-  return isSafePackPath(value) && value.toLowerCase().endsWith(".html");
+  return isSafeMiniappPath(value) && value.toLowerCase().endsWith(".html");
 }
 
-/** A relative, slash-separated path that cannot leave the pack. */
-export function isSafePackPath(value: string): boolean {
+/** A relative, slash-separated path that cannot leave the miniapp. */
+export function isSafeMiniappPath(value: string): boolean {
   if (value.length === 0 || value.length > 512) return false;
   if (value.startsWith("/") || value.startsWith("\\")) return false;
   if (CONTROL_CHARACTER.test(value)) return false;
@@ -97,7 +97,7 @@ export function isSafePackPath(value: string): boolean {
     );
 }
 
-export interface PackFile {
+export interface MiniappFile {
   readonly path: string;
   /** Lower-case hex. */
   readonly sha256: string;
@@ -105,33 +105,33 @@ export interface PackFile {
 }
 
 /**
- * The publisher whose key signed the pack.
+ * The publisher whose key signed the miniapp.
  *
- * The schema requires it. The desktop host still installs manifests signed by the
+ * The schema requires it. The desktop superapp still installs manifests signed by the
  * one pinned Suite key and has no publisher trust store, so this parser accepts the
  * field without requiring it until that seam lands.
  */
-export interface PackPublisher {
+export interface MiniappPublisher {
   readonly key: string;
   readonly id?: string;
 }
 
-export interface PackDocumentMigration {
+export interface MiniappDocumentMigration {
   readonly from: number;
   readonly to: number;
-  /** A relative HTML path inside the pack. */
+  /** A relative HTML path inside the miniapp. */
   readonly entry: string;
 }
 
-/** One document format the pack declares, with its migrations and projection. */
-export interface PackDocument {
+/** One document format the miniapp declares, with its migrations and projection. */
+export interface MiniappDocument {
   readonly id: string;
   readonly format: string;
   readonly version: number;
   /**
-   * The noun a host shows for this document ("Canvas" / "Canvases").
+   * The noun a superapp shows for this document ("Canvas" / "Canvases").
    *
-   * Absent means the host says "document". The field is display only; it never reaches a path
+   * Absent means the superapp says "document". The field is display only; it never reaches a path
    * or a document id.
    */
   readonly name?: {
@@ -139,46 +139,46 @@ export interface PackDocument {
     readonly plural: string;
   };
   readonly mode?: "single" | "multi";
-  readonly migrations?: readonly PackDocumentMigration[];
+  readonly migrations?: readonly MiniappDocumentMigration[];
   readonly projection?: string;
   readonly criticalFields?: readonly string[];
 }
 
-export type PackBlobClass = "asset" | "derived" | "cache";
+export type MiniappBlobClass = "asset" | "derived" | "cache";
 
-export interface PackBlob {
+export interface MiniappBlob {
   readonly store: string;
-  readonly class: PackBlobClass;
+  readonly class: MiniappBlobClass;
 }
 
-export interface PackSync {
+export interface MiniappSync {
   readonly documents?: readonly string[];
   readonly blobs?: readonly string[];
 }
 
-export interface PackNetwork {
+export interface MiniappNetwork {
   readonly allow: readonly string[];
 }
 
-export type { PackPlatform } from "./platforms.js";
-export type PackInput = "pointer" | "touch" | "keyboard";
+export type { MiniappPlatform } from "./platforms.js";
+export type MiniappInput = "pointer" | "touch" | "keyboard";
 
 /** The slice of a document a widget may read or write. */
-export interface PackWidgetData {
+export interface MiniappWidgetData {
   readonly scope: "projection" | "scoped" | "full";
   readonly read?: readonly string[];
   readonly write?: readonly string[];
 }
 
 /** A widget whose interface is signed code, with a declarative fallback. */
-export interface PackCodeWidget {
+export interface MiniappCodeWidget {
   readonly id: string;
   readonly title: string;
   readonly size: "1x1" | "2x1" | "full";
   readonly capabilities: readonly "capture"[];
   readonly action: Readonly<Record<string, unknown>>;
   readonly settings?: readonly Readonly<Record<string, unknown>>[];
-  readonly data?: PackWidgetData;
+  readonly data?: MiniappWidgetData;
   readonly entry: string;
   readonly sha256: string;
   readonly fallback: {
@@ -188,37 +188,37 @@ export interface PackCodeWidget {
     readonly capabilities: readonly "capture"[];
     readonly action: Readonly<Record<string, unknown>>;
     readonly settings?: readonly Readonly<Record<string, unknown>>[];
-    readonly data?: PackWidgetData;
+    readonly data?: MiniappWidgetData;
   };
 }
 
-export type PackComponentKind = "map" | "video" | "camera" | "model3d" | "ar.surface";
+export type MiniappComponentKind = "map" | "video" | "camera" | "model3d" | "ar.surface";
 
-/** A native surface the host may draw, or fall back to the web. */
-export interface PackComponent {
-  readonly kind: PackComponentKind;
+/** A native surface the superapp may draw, or fall back to the web. */
+export interface MiniappComponent {
+  readonly kind: MiniappComponentKind;
   readonly fallback: "web" | "none";
 }
 
-/** A lazy entry that shares this pack's signature, origin and capabilities. */
-export interface PackSubpackage {
+/** A lazy entry that shares this miniapp's signature, origin and capabilities. */
+export interface MiniappSubpackage {
   readonly id: string;
   readonly entry: string;
 }
 
-/** A separately signed artifact this pack pins. */
-export interface PackAddon {
+/** A separately signed artifact this miniapp pins. */
+export interface MiniappAddon {
   readonly id: string;
   readonly version: string;
   readonly sha256: string;
 }
 
-export interface PackExport {
+export interface MiniappExport {
   readonly entry: string;
 }
 
-export interface PackManifestCore {
-  readonly format: typeof PACK_FORMAT;
+export interface MiniappManifestCore {
+  readonly format: typeof MINIAPP_FORMAT;
   readonly id: string;
   readonly name: string;
   /**
@@ -228,71 +228,71 @@ export interface PackManifestCore {
   readonly description?: string;
   readonly version: string;
   /**
-   * The pack's own stability: `stable` when absent, or `preview`. Part of the
+   * The miniapp's own stability: `stable` when absent, or `preview`. Part of the
    * signed version, so it cannot be changed without a new signature (S12.10).
    */
-  readonly ring?: PackRing;
+  readonly ring?: MiniappRing;
   readonly entry: string;
   readonly contractVersion: number;
-  /** The lowest host version that can run this pack. Absent means no floor. */
-  readonly minHost?: number;
+  /** The lowest superapp version that can run this miniapp. Absent means no floor. */
+  readonly minSuperapp?: number;
   /**
-   * The pre-S3.11 spelling of `minHost`. A manifest signed before the field was
+   * The pre-S3.11 spelling of `minSuperapp`. A manifest signed before the field was
    * named carries it, so the parser still accepts it; a manifest may carry one
    * spelling or the other, never both.
    */
-  readonly minimumHostVersion?: number;
-  readonly publisher?: PackPublisher;
-  readonly capabilities: readonly PackCapability[];
-  readonly optionalCapabilities?: readonly PackCapability[];
-  readonly documents?: readonly PackDocument[];
-  readonly blobs?: readonly PackBlob[];
-  readonly sync?: PackSync;
-  readonly network?: PackNetwork;
-  readonly platforms?: readonly PackPlatform[];
-  readonly input?: readonly PackInput[];
+  readonly minimumSuperappVersion?: number;
+  readonly publisher?: MiniappPublisher;
+  readonly capabilities: readonly MiniappCapability[];
+  readonly optionalCapabilities?: readonly MiniappCapability[];
+  readonly documents?: readonly MiniappDocument[];
+  readonly blobs?: readonly MiniappBlob[];
+  readonly sync?: MiniappSync;
+  readonly network?: MiniappNetwork;
+  readonly platforms?: readonly MiniappPlatform[];
+  readonly input?: readonly MiniappInput[];
   readonly defaultLocale?: string;
   readonly locales?: readonly string[];
-  readonly contributions?: PackContributions;
+  readonly contributions?: MiniappContributions;
   readonly widgets?: readonly SuiteWidget[];
-  readonly codeWidgets?: readonly PackCodeWidget[];
-  readonly components?: readonly PackComponent[];
-  readonly subpackages?: readonly PackSubpackage[];
-  readonly addons?: readonly PackAddon[];
-  readonly export?: PackExport;
+  readonly codeWidgets?: readonly MiniappCodeWidget[];
+  readonly components?: readonly MiniappComponent[];
+  readonly subpackages?: readonly MiniappSubpackage[];
+  readonly addons?: readonly MiniappAddon[];
+  readonly export?: MiniappExport;
   readonly license?: string;
   readonly source?: string;
   readonly deprecated?: boolean;
   readonly replacement?: string;
   readonly sunset?: string;
-  readonly files: readonly PackFile[];
+  readonly files: readonly MiniappFile[];
 }
 
-export interface PackManifest extends PackManifestCore {
+export interface MiniappManifest extends MiniappManifestCore {
   /** Base64 Ed25519 signature over `canonicalManifestBytes(manifest)`. */
   readonly signature: string;
 }
 
-export interface PackIssue {
+export interface MiniappIssue {
   readonly path: string;
   readonly message: string;
 }
 
-export type PackParse =
-  | { readonly ok: true; readonly value: PackManifest }
-  | { readonly ok: false; readonly issues: readonly PackIssue[] };
+export type MiniappParse =
+  | { readonly ok: true; readonly value: MiniappManifest }
+  | { readonly ok: false; readonly issues: readonly MiniappIssue[] };
 
 const fileSchema = z
   .object({
-    path: z.string().refine(isSafePackPath, "a relative path inside the pack"),
+    path: z.string().refine(isSafeMiniappPath, "a relative path inside the miniapp"),
     sha256: z.string().regex(SHA256_HEX),
     bytes: z.number().int().nonnegative(),
   })
   .strict();
 
-const commandSchema = packCommandContributionSchema;
+const commandSchema = miniappCommandContributionSchema;
 
-const providerSchema = packProviderContributionSchema;
+const providerSchema = miniappProviderContributionSchema;
 
 const menuSchema = z
   .object({
@@ -326,10 +326,10 @@ const publisherSchema = z
   .strict();
 
 /**
- * The noun a host shows for one of a pack's documents.
+ * The noun a superapp shows for one of a miniapp's documents.
  *
- * A host's picker needs a word for "New <thing>" and "Recent <things>", and only the pack knows
- * it. A pack that declares none keeps the host's neutral "document", so every pack that shipped
+ * A superapp's picker needs a word for "New <thing>" and "Recent <things>", and only the miniapp knows
+ * it. A miniapp that declares none keeps the superapp's neutral "document", so every miniapp that shipped
  * before this field still parses.
  *
  * Surrounding whitespace is refused rather than trimmed: the manifest that is signed must be the
@@ -343,10 +343,10 @@ const documentNameSchema = z
   })
   .strict();
 
-/** One declared document. A host validates this shape before it looks for an entry. */
-export const packDocumentSchema = z
+/** One declared document. A superapp validates this shape before it looks for an entry. */
+export const miniappDocumentSchema = z
   .object({
-    id: z.string().regex(PACK_ID),
+    id: z.string().regex(MINIAPP_ID),
     format: z.string().min(1),
     version: z.number().int().positive(),
     name: documentNameSchema.optional(),
@@ -369,7 +369,7 @@ export const packDocumentSchema = z
 
 const blobSchema = z
   .object({
-    store: z.string().regex(PACK_ID),
+    store: z.string().regex(MINIAPP_ID),
     class: z.enum(["asset", "derived", "cache"]),
   })
   .strict();
@@ -394,9 +394,9 @@ const networkSchema = z
   .strict();
 
 // Deliberately a string, not an enum: see `platforms.ts` and the schema's
-// `$comment`. A pack may name a kind this host has never heard of.
+// `$comment`. A miniapp may name a kind this superapp has never heard of.
 const platformsSchema = z
-  .array(z.string().refine(isSafePackPlatform, "a lower-case host kind"))
+  .array(z.string().refine(isSafeMiniappPlatform, "a lower-case superapp kind"))
   .min(1)
   .refine(unique, "duplicate item");
 
@@ -413,18 +413,18 @@ const localesSchema = z.array(z.string().regex(LOCALE)).refine(unique, "duplicat
  * name is not one: `JSON.stringify` is what a manifest author can search for.
  */
 const ringSchema = z
-  .custom<PackRing>((value) => typeof value === "string" && isPackRing(value), {
+  .custom<MiniappRing>((value) => typeof value === "string" && isMiniappRing(value), {
     error: (issue) =>
-      `a pack ring: "stable" or "preview"; ${describeRejected(issue.input)} is not one (a channel is a host property, never a pack ring)`,
+      `a miniapp ring: "stable" or "preview"; ${describeRejected(issue.input)} is not one (a channel is a superapp property, never a miniapp ring)`,
   })
   .optional();
 
-/** A host version is a whole number from 1, under either spelling of the field. */
-const hostFloorSchema = z.custom<number>(
+/** A superapp version is a whole number from 1, under either spelling of the field. */
+const superappFloorSchema = z.custom<number>(
   (value) => typeof value === "number" && Number.isInteger(value) && value >= 1,
   {
     error: (issue) =>
-      `a whole host version of 1 or more; ${describeRejected(issue.input)} is not one`,
+      `a whole superapp version of 1 or more; ${describeRejected(issue.input)} is not one`,
   },
 );
 
@@ -448,7 +448,7 @@ const widgetDataSchema = z
 
 const widgetDescriptorSchema = z
   .object({
-    id: z.string().regex(PACK_ID),
+    id: z.string().regex(MINIAPP_ID),
     title: z.string().min(1).max(60),
     size: z.enum(["1x1", "2x1", "full"]),
     capabilities: z.array(z.enum(["capture"])),
@@ -460,7 +460,7 @@ const widgetDescriptorSchema = z
 
 const codeWidgetSchema = widgetDescriptorSchema
   .extend({
-    entry: z.string().refine(isSafeHtmlPath, "a relative HTML path inside the pack"),
+    entry: z.string().refine(isSafeHtmlPath, "a relative HTML path inside the miniapp"),
     sha256: z.string().regex(SHA256_HEX),
     fallback: widgetDescriptorSchema,
   })
@@ -475,14 +475,14 @@ const componentSchema = z
 
 const subpackageSchema = z
   .object({
-    id: z.string().regex(PACK_ID),
-    entry: z.string().refine(isSafeHtmlPath, "a relative HTML path inside the pack"),
+    id: z.string().regex(MINIAPP_ID),
+    entry: z.string().refine(isSafeHtmlPath, "a relative HTML path inside the miniapp"),
   })
   .strict();
 
 const addonSchema = z
   .object({
-    id: z.string().regex(PACK_ID),
+    id: z.string().regex(MINIAPP_ID),
     version: z.string().regex(SEMVER),
     sha256: z.string().regex(SHA256_HEX),
   })
@@ -497,20 +497,20 @@ const exportSchema = z
 function manifestSchema(requireSignature: boolean) {
   return z
     .object({
-      format: z.literal(PACK_FORMAT),
-      id: z.string().regex(PACK_ID),
+      format: z.literal(MINIAPP_FORMAT),
+      id: z.string().regex(MINIAPP_ID),
       name: z.string().min(1).max(64),
       description: z.string().min(1).max(200).optional(),
       version: z.string().regex(SEMVER),
       ring: ringSchema,
-      entry: z.string().refine(isSafePackPath, "a relative path inside the pack"),
+      entry: z.string().refine(isSafeMiniappPath, "a relative path inside the miniapp"),
       contractVersion: z.number().int().positive(),
-      minHost: hostFloorSchema.optional(),
-      minimumHostVersion: hostFloorSchema.optional(),
+      minSuperapp: superappFloorSchema.optional(),
+      minimumSuperappVersion: superappFloorSchema.optional(),
       publisher: publisherSchema.optional(),
-      capabilities: z.array(z.enum(PACK_CAPABILITIES)).default([]),
-      optionalCapabilities: z.array(z.enum(PACK_CAPABILITIES)).optional(),
-      documents: z.array(packDocumentSchema).max(64).optional(),
+      capabilities: z.array(z.enum(MINIAPP_CAPABILITIES)).default([]),
+      optionalCapabilities: z.array(z.enum(MINIAPP_CAPABILITIES)).optional(),
+      documents: z.array(miniappDocumentSchema).max(64).optional(),
       blobs: z.array(blobSchema).max(64).optional(),
       sync: syncSchema.optional(),
       network: networkSchema.optional(),
@@ -540,11 +540,11 @@ function manifestSchema(requireSignature: boolean) {
     .superRefine((value, context) => {
       // Two spellings of one fact would sign the same floor twice and leave a
       // reader to choose; a manifest carries exactly one (S3.11).
-      if (value.minHost !== undefined && value.minimumHostVersion !== undefined) {
+      if (value.minSuperapp !== undefined && value.minimumSuperappVersion !== undefined) {
         context.addIssue({
           code: "custom",
-          path: ["minHost"],
-          message: `minHost (${value.minHost}) and minimumHostVersion (${value.minimumHostVersion}) are the same host floor; carry one spelling, not both`,
+          path: ["minSuperapp"],
+          message: `minSuperapp (${value.minSuperapp}) and minimumSuperappVersion (${value.minimumSuperappVersion}) are the same superapp floor; carry one spelling, not both`,
         });
       }
 
@@ -570,7 +570,7 @@ function manifestSchema(requireSignature: boolean) {
         context.addIssue({
           code: "custom",
           path: ["entry"],
-          message: "a pack entry is an HTML document",
+          message: "a miniapp entry is an HTML document",
         });
       }
 
@@ -663,7 +663,7 @@ function uniqueStrings(
   });
 }
 
-export function parsePackManifest(value: unknown): PackParse {
+export function parseMiniappManifest(value: unknown): MiniappParse {
   const parsed = manifestSchema(true).safeParse(value);
   if (!parsed.success) {
     return {
@@ -674,7 +674,7 @@ export function parsePackManifest(value: unknown): PackParse {
       })),
     };
   }
-  return { ok: true, value: parsed.data as PackManifest };
+  return { ok: true, value: parsed.data as MiniappManifest };
 }
 
 /**
@@ -685,7 +685,7 @@ export function parsePackManifest(value: unknown): PackParse {
  * bypass, not a formatting wart. The scan walks the raw text, decodes string escapes, and reports
  * the second key with its path; only a text with no duplicate keys reaches the parser.
  */
-export function parsePackManifestJson(text: string): PackParse {
+export function parseMiniappManifestJson(text: string): MiniappParse {
   const duplicate = findDuplicateJsonKey(text);
   if (duplicate !== null) {
     return {
@@ -713,7 +713,7 @@ export function parsePackManifestJson(text: string): PackParse {
       ],
     };
   }
-  return parsePackManifest(value);
+  return parseMiniappManifest(value);
 }
 
 /**
@@ -723,7 +723,7 @@ export function parsePackManifestJson(text: string): PackParse {
  * so a reader can compare the two lists directly. Nested objects are rebuilt with code-unit-sorted
  * keys for the same reason: a signature may not depend on the order a JSON author happened to use.
  */
-const MANIFEST_FIELD_ORDER: readonly (keyof PackManifestCore)[] = [
+const MANIFEST_FIELD_ORDER: readonly (keyof MiniappManifestCore)[] = [
   "format",
   "id",
   "name",
@@ -732,8 +732,8 @@ const MANIFEST_FIELD_ORDER: readonly (keyof PackManifestCore)[] = [
   "ring",
   "entry",
   "contractVersion",
-  "minHost",
-  "minimumHostVersion",
+  "minSuperapp",
+  "minimumSuperappVersion",
   "publisher",
   "capabilities",
   "optionalCapabilities",
@@ -764,28 +764,28 @@ const MANIFEST_FIELD_ORDER: readonly (keyof PackManifestCore)[] = [
  * The exact bytes a signature covers.
  *
  * Built field by field in the schema's order, not by `JSON.stringify(manifest)`, so a signature
- * verifies on every host. An optional field that is absent contributes no key at all: `null` is not
+ * verifies on every superapp. An optional field that is absent contributes no key at all: `null` is not
  * a value the schema accepts, and emitting it would sign a different document from the one that was
  * written. Capabilities (required and optional) and files are sorted by code unit, never by locale;
  * command, menu, document and widget order is preserved because it is an authoring decision.
  *
  * Ed25519 over these bytes follows RFC 8032 and the signature travels as standard base64; see
- * `signPackManifest` and `verifyPackSignature`.
+ * `signMiniappManifest` and `verifyMiniappSignature`.
  */
-export function canonicalManifestBytes(manifest: PackManifestCore): Uint8Array {
+export function canonicalManifestBytes(manifest: MiniappManifestCore): Uint8Array {
   const canonical: Record<string, unknown> = {};
   for (const field of MANIFEST_FIELD_ORDER) {
     const value = manifest[field];
     if (value === undefined) continue;
 
     if (field === "capabilities" || field === "optionalCapabilities") {
-      canonical[field] = [...new Set(value as readonly string[])].sort(comparePackPaths);
+      canonical[field] = [...new Set(value as readonly string[])].sort(compareMiniappPaths);
     } else if (field === "files") {
-      canonical.files = (value as readonly PackFile[])
+      canonical.files = (value as readonly MiniappFile[])
         .map((file) => canonicalJsonValue(file) as { path: string })
-        .sort((left, right) => comparePackPaths(left.path, right.path));
+        .sort((left, right) => compareMiniappPaths(left.path, right.path));
     } else if (field === "contributions") {
-      canonical.contributions = canonicalContributions(value as PackContributions);
+      canonical.contributions = canonicalContributions(value as MiniappContributions);
     } else {
       canonical[field] = canonicalJsonValue(value);
     }
@@ -794,79 +794,86 @@ export function canonicalManifestBytes(manifest: PackManifestCore): Uint8Array {
 }
 
 /** Contribution order is authored, except the two path sets, which are sorted like files. */
-function canonicalContributions(contributions: PackContributions): Record<string, unknown> {
+function canonicalContributions(contributions: MiniappContributions): Record<string, unknown> {
   const canonical = canonicalJsonValue(contributions) as Record<string, unknown>;
   for (const field of ["fileExtensions", "deepLinks"]) {
     const list = canonical[field];
     if (Array.isArray(list)) {
-      canonical[field] = [...new Set(list)].sort(comparePackPaths);
+      canonical[field] = [...new Set(list)].sort(compareMiniappPaths);
     }
   }
   return canonical;
 }
 
-export interface HostContract {
+export interface SuperappContract {
   readonly contractVersion: number;
-  readonly hostVersion: number;
+  readonly superappVersion: number;
   /**
-   * The rings this host offers. Absent means `stable` alone: a preview pack is
-   * not offered until a person turns its ring on (S12.10). The set is the host's
-   * preference, never something a pack can widen.
+   * The rings this superapp offers. Absent means `stable` alone: a preview miniapp is
+   * not offered until a person turns its ring on (S12.10). The set is the superapp's
+   * preference, never something a miniapp can widen.
    */
-  readonly rings?: readonly PackRing[];
+  readonly rings?: readonly MiniappRing[];
 }
 
-export type HostFit =
+export type SuperappFit =
   | { readonly ok: true }
-  | { readonly ok: false; readonly reason: "contract" | "host" | "ring"; readonly message: string };
+  | {
+      readonly ok: false;
+      readonly reason: "contract" | "superapp" | "ring";
+      readonly message: string;
+    };
 
 /**
  * The ring a manifest declares, with the absent case defaulted to `stable`.
  * Reading the default here, rather than parsing it into the manifest, is what
  * keeps a manifest without a ring byte-identical to the one that was signed.
  */
-export function packRing(manifest: Pick<PackManifestCore, "ring">): PackRing {
-  return manifest.ring ?? DEFAULT_PACK_RING;
+export function miniappRing(manifest: Pick<MiniappManifestCore, "ring">): MiniappRing {
+  return manifest.ring ?? DEFAULT_MINIAPP_RING;
 }
 
-/** The host floor a manifest declares, under either spelling. */
-export function packMinimumHost(
-  manifest: Pick<PackManifestCore, "minHost" | "minimumHostVersion">,
+/** The superapp floor a manifest declares, under either spelling. */
+export function miniappMinimumSuperapp(
+  manifest: Pick<MiniappManifestCore, "minSuperapp" | "minimumSuperappVersion">,
 ): number | undefined {
-  return manifest.minHost ?? manifest.minimumHostVersion;
+  return manifest.minSuperapp ?? manifest.minimumSuperappVersion;
 }
 
-export function packFitsHost(manifest: PackManifestCore, host: HostContract): HostFit {
-  if (manifest.contractVersion > host.contractVersion) {
+export function miniappFitsSuperapp(
+  manifest: MiniappManifestCore,
+  superapp: SuperappContract,
+): SuperappFit {
+  if (manifest.contractVersion > superapp.contractVersion) {
     return {
       ok: false,
       reason: "contract",
-      message: `${manifest.name} needs pack contract ${manifest.contractVersion}; this host implements ${host.contractVersion}.`,
+      message: `${manifest.name} needs miniapp contract ${manifest.contractVersion}; this superapp implements ${superapp.contractVersion}.`,
     };
   }
-  const minimumHost = packMinimumHost(manifest);
-  if (minimumHost !== undefined && minimumHost > host.hostVersion) {
+  const minimumSuperapp = miniappMinimumSuperapp(manifest);
+  if (minimumSuperapp !== undefined && minimumSuperapp > superapp.superappVersion) {
     return {
       ok: false,
-      reason: "host",
-      message: `${manifest.name} needs host ${minimumHost}; this host is ${host.hostVersion}.`,
+      reason: "superapp",
+      message: `${manifest.name} needs superapp ${minimumSuperapp}; this superapp is ${superapp.superappVersion}.`,
     };
   }
-  const ring = packRing(manifest);
-  const offered = host.rings ?? [DEFAULT_PACK_RING];
+  const ring = miniappRing(manifest);
+  const offered = superapp.rings ?? [DEFAULT_MINIAPP_RING];
   if (!offered.includes(ring)) {
     return {
       ok: false,
       reason: "ring",
-      message: `${manifest.name} is a ${ring} ring pack; this host offers ${offered.join(" and ") || "no ring"}.`,
+      message: `${manifest.name} is a ${ring} ring miniapp; this superapp offers ${offered.join(" and ") || "no ring"}.`,
     };
   }
   return { ok: true };
 }
 
-export function packAllows(
-  manifest: Pick<PackManifestCore, "capabilities">,
-  capability: PackCapability,
+export function miniappAllows(
+  manifest: Pick<MiniappManifestCore, "capabilities">,
+  capability: MiniappCapability,
 ): boolean {
   return manifest.capabilities.includes(capability);
 }

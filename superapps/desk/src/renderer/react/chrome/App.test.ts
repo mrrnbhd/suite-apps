@@ -4,11 +4,11 @@ import {
   applyCatalogueRefresh,
   catalogueFetchFailed,
   deskCatalogueState,
-  firstRunPacks,
+  firstRunMiniapps,
   firstRunTheme,
-  hostToastVisible,
   requestCatalogueRefresh,
-  reviewedFirstRunPack,
+  reviewedFirstRunMiniapp,
+  superappToastVisible,
 } from "./App.js";
 
 const entry = (overrides: Partial<CatalogueEntry> = {}): CatalogueEntry => ({
@@ -37,7 +37,7 @@ function state(overrides: Partial<ShellState> = {}): ShellState {
     screenList: [],
     homeScreenId: "",
     screenManagerNote: null,
-    packs: [],
+    miniapps: [],
     catalogue: [],
     catalogueSource: "",
     installedVersions: [],
@@ -63,7 +63,7 @@ function state(overrides: Partial<ShellState> = {}): ShellState {
       lastError: null,
     },
     overlayAvailable: true,
-    packMenu: null,
+    miniappMenu: null,
     ...overrides,
   } as ShellState;
 }
@@ -74,26 +74,26 @@ const current = (id: string, version: string): InstalledVersionView => ({
   current: true,
 });
 
-describe("the host install toast", () => {
+describe("the superapp install toast", () => {
   it("hides the corner toast while either Settings route owns it", () => {
-    expect(hostToastVisible({ settingsOpen: false, overlaySurface: null, firstRun: false })).toBe(
-      true,
-    );
-    expect(hostToastVisible({ settingsOpen: true, overlaySurface: null, firstRun: false })).toBe(
-      false,
-    );
     expect(
-      hostToastVisible({ settingsOpen: false, overlaySurface: "settings", firstRun: false }),
+      superappToastVisible({ settingsOpen: false, overlaySurface: null, firstRun: false }),
+    ).toBe(true);
+    expect(
+      superappToastVisible({ settingsOpen: true, overlaySurface: null, firstRun: false }),
     ).toBe(false);
-    expect(hostToastVisible({ settingsOpen: false, overlaySurface: null, firstRun: true })).toBe(
-      false,
-    );
+    expect(
+      superappToastVisible({ settingsOpen: false, overlaySurface: "settings", firstRun: false }),
+    ).toBe(false);
+    expect(
+      superappToastVisible({ settingsOpen: false, overlaySurface: null, firstRun: true }),
+    ).toBe(false);
   });
 });
 
 describe("the first-run wizard's catalogue", () => {
   it("offers the highest version once per app id", () => {
-    const packs = firstRunPacks(
+    const miniapps = firstRunMiniapps(
       state({
         catalogue: [
           entry({ id: "planner", name: "Planner", version: "0.9.0", description: null }),
@@ -102,14 +102,14 @@ describe("the first-run wizard's catalogue", () => {
         ],
       }),
     );
-    expect(packs.map((pack) => [pack.id, pack.version])).toEqual([
+    expect(miniapps.map((miniapp) => [miniapp.id, miniapp.version])).toEqual([
       ["planner", "0.10.0"],
       ["canvas", "1.0.0"],
     ]);
   });
 
   it("installs the exact reviewed row when two versions and keys exist", () => {
-    const packs = firstRunPacks(
+    const miniapps = firstRunMiniapps(
       state({
         catalogue: [
           entry({
@@ -126,13 +126,13 @@ describe("the first-run wizard's catalogue", () => {
       }),
     );
 
-    expect(packs).toHaveLength(1);
-    expect(packs[0]).toMatchObject({ version: "0.5.2", publisherFingerprint: "key-a" });
-    expect(reviewedFirstRunPack(packs, "planner")).toBe(packs[0]);
+    expect(miniapps).toHaveLength(1);
+    expect(miniapps[0]).toMatchObject({ version: "0.5.2", publisherFingerprint: "key-a" });
+    expect(reviewedFirstRunMiniapp(miniapps, "planner")).toBe(miniapps[0]);
   });
 
   it("skips an untrusted entry and one with no publisher", () => {
-    const packs = firstRunPacks(
+    const miniapps = firstRunMiniapps(
       state({
         catalogue: [
           entry({ id: "canvas", trusted: false }),
@@ -140,38 +140,38 @@ describe("the first-run wizard's catalogue", () => {
         ],
       }),
     );
-    expect(packs).toEqual([]);
+    expect(miniapps).toEqual([]);
   });
 
   it("names the publisher and its key fingerprint separately", () => {
-    const [pack] = firstRunPacks(state({ catalogue: [entry()] }));
-    expect(pack?.publisher).toBe("suite");
-    expect(pack?.publisherFingerprint).toBe("aa:bb");
-    expect(pack?.capabilities).toEqual(["documents"]);
-    expect(pack?.description).toBe("Draw things.");
+    const [miniapp] = firstRunMiniapps(state({ catalogue: [entry()] }));
+    expect(miniapp?.publisher).toBe("suite");
+    expect(miniapp?.publisherFingerprint).toBe("aa:bb");
+    expect(miniapp?.capabilities).toEqual(["documents"]);
+    expect(miniapp?.description).toBe("Draw things.");
   });
 
   it("calls an installed app installed, and a newer one an update", () => {
-    const packs = firstRunPacks(
+    const miniapps = firstRunMiniapps(
       state({
         catalogue: [entry(), entry({ id: "planner", version: "2.0.0", description: null })],
         installedVersions: [current("canvas", "1.0.0"), current("planner", "1.0.0")],
       }),
     );
-    const statuses = new Map(packs.map((pack) => [pack.id, pack.status]));
+    const statuses = new Map(miniapps.map((miniapp) => [miniapp.id, miniapp.status]));
     expect(statuses.get("canvas")).toBe("installed");
     expect(statuses.get("planner")).toBe("update");
-    expect(packs[0]?.status).toBeDefined();
+    expect(miniapps[0]?.status).toBeDefined();
   });
 
   it("does not count an older installed version as current", () => {
-    const [pack] = firstRunPacks(
+    const [miniapp] = firstRunMiniapps(
       state({
         catalogue: [entry()],
         installedVersions: [{ id: "canvas", version: "1.0.0", current: false }],
       }),
     );
-    expect(pack?.status).toBe("available");
+    expect(miniapp?.status).toBe("available");
   });
 });
 
@@ -180,7 +180,7 @@ describe("the first-run wizard's theme", () => {
     expect(firstRunTheme(state())).toEqual({ preset: "suite", mode: "system", density: "cozy" });
   });
 
-  it("uses the fixed choice when the host is not following the system", () => {
+  it("uses the fixed choice when the superapp is not following the system", () => {
     const theme = firstRunTheme(
       state({
         theme: {

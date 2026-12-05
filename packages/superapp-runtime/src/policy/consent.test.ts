@@ -32,7 +32,7 @@ describe("the install-tier first-use rule", () => {
     const handle = await memory.open();
     const request = {
       publisherId: "suite",
-      packId: "planner",
+      miniappId: "planner",
       version: "0.5.2",
       capability: "commands" as const,
       reason: "run commands",

@@ -22,5 +22,5 @@ restores byte-for-byte.
 [A first document](../first-document.md) is the longer walkthrough.
 [Back up and restore](../back-up-and-restore.md) covers the file and its export.
 
-The [Canvas pack source](../../../miniapps/canvas/pack/README.md) owns the current feature list and the build
+The [Canvas miniapp source](../../../miniapps/canvas/pack/README.md) owns the current feature list and the build
 commands. Sync joins a second device; [Sync two devices](../sync-two-devices.md) is the walkthrough.

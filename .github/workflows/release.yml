@@ -32,7 +32,7 @@
 #      job built and attested into that draft. The Flatpak remote is published
 #      from the repository this job built.
 #   3. The published remote is installed in a throwaway user installation and
-#      launched, on a host that knows nothing but the public URL.
+#      launched, on a superapp that knows nothing but the public URL.
 #   4. `release-status.mjs --publish` flips the drafts and writes RELEASES.md.
 #
 # Signing keys are environment secrets, never repository secrets:
@@ -41,7 +41,7 @@
 #   SUITE_STORE_KEY_ID            its fingerprint, so the scripts sign with it
 #   SUITE_INDEX_KEY               Ed25519 operator key for the catalogue index
 #   SUITE_INDEX_KEY_FINGERPRINT   its pinned fingerprint; a mismatch fails the index step
-#   SUITE_PACK_KEY                Ed25519 publisher key, when a pack build needs it
+#   SUITE_MINIAPP_KEY                Ed25519 publisher key, when a miniapp build needs it
 #   SUITE_GO_KEYSTORE             base64 of the Android release keystore
 #   SUITE_GO_KEYSTORE_PASSWORD    its store password
 #   SUITE_GO_KEY_ALIAS            its key alias (the scripts default to suite-go)
@@ -307,7 +307,7 @@ jobs:
         run: pnpm --filter @suite/desk build:all
       - name: Package the unsigned installer
         run: node superapps/desk/scripts/package-windows.mjs --channel $env:CHANNEL --revision $env:REVISION
-      - name: Pack catalogue and update-feed smoke
+      - name: Miniapp catalogue and update-feed smoke
         run: node superapps/desk/scripts/windows-smoke.mjs
       - name: Install and launch smoke
         id: installer
@@ -596,7 +596,7 @@ jobs:
         env:
           SUITE_INDEX_KEY: ${{ secrets.SUITE_INDEX_KEY }}
           SUITE_INDEX_KEY_FINGERPRINT: ${{ secrets.SUITE_INDEX_KEY_FINGERPRINT }}
-          SUITE_PACK_KEY: ${{ secrets.SUITE_PACK_KEY }}
+          SUITE_MINIAPP_KEY: ${{ secrets.SUITE_MINIAPP_KEY }}
         run: |
           set -euo pipefail
           budget_version="$(node -p 'require("./miniapps/budget/pack/manifest.json").version')"
@@ -604,10 +604,10 @@ jobs:
           canvas_version="$(node -p 'require("./miniapps/canvas/pack/manifest.json").version')"
           help_version="$(node -p 'require("./miniapps/help/pack/manifest.json").version')"
           node scripts/release-index.mjs \
-            --build "pnpm budget:miniapp --out .dev/release/packs/budget-${budget_version}.suiteminiapp" \
-            --build "pnpm planner:miniapp --out .dev/release/packs/planner-${planner_version}.suiteminiapp" \
-            --build "pnpm canvas:miniapp --out .dev/release/packs/canvas-${canvas_version}.suiteminiapp" \
-            --build "pnpm help:miniapp --out .dev/release/packs/help-${help_version}.suiteminiapp"
+            --build "pnpm budget:miniapp --out .dev/release/miniapps/budget-${budget_version}.suiteminiapp" \
+            --build "pnpm planner:miniapp --out .dev/release/miniapps/planner-${planner_version}.suiteminiapp" \
+            --build "pnpm canvas:miniapp --out .dev/release/miniapps/canvas-${canvas_version}.suiteminiapp" \
+            --build "pnpm help:miniapp --out .dev/release/miniapps/help-${help_version}.suiteminiapp"
       - name: Attest the Flatpak provenance
         if: inputs.publish && inputs.channel != 'slop'
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2

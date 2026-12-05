@@ -1,4 +1,4 @@
-import type { PackPublisher } from "./manifest.js";
+import type { MiniappPublisher } from "./manifest.js";
 import { SUITE_PUBLISHER_ID } from "./pinnedKey.js";
 import { base64ToBytes } from "./signature.js";
 
@@ -8,13 +8,13 @@ export { SUITE_PUBLISHER_ID } from "./pinnedKey.js";
  * Publisher trust (S2.1, S2.2).
  *
  * A manifest names the Ed25519 key that signed it. That key is only meaningful
- * when a *local trust store* already holds it: a signature proves the pack came
+ * when a *local trust store* already holds it: a signature proves the miniapp came
  * from whoever owns a key, not that the person ever chose to trust that owner.
  * This module is the pure half of that decision. It computes the fingerprint a
- * person reads, matches a manifest against the keys a host trusts, and refuses
+ * person reads, matches a manifest against the keys a superapp trusts, and refuses
  * an addition whose fingerprint is not the one the person confirmed.
  *
- * The store itself is host policy and lives in the host (the shell keeps it in
+ * The store itself is superapp policy and lives in the superapp (the shell keeps it in
  * `<dataRoot>/trust/publishers.json`). Keeping the decision here means the phone
  * and the desktop can agree on what a fingerprint is without agreeing on where
  * the file sits.
@@ -81,7 +81,7 @@ export interface RetiredPublisherKey {
   readonly sequence: number;
 }
 
-/** One key a host has chosen to trust, and the stable id it belongs to. */
+/** One key a superapp has chosen to trust, and the stable id it belongs to. */
 export interface TrustedPublisher {
   readonly id: string;
   /** Standard base64 of the raw 32-byte Ed25519 public key. */
@@ -89,7 +89,7 @@ export interface TrustedPublisher {
   /** The digest at the time the key was added. Recomputed when it matters. */
   readonly fingerprint?: string;
   readonly source?: "preinstalled" | "added";
-  /** The last rotation sequence this host accepted for the id (S2.3). */
+  /** The last rotation sequence this superapp accepted for the id (S2.3). */
   readonly sequence?: number;
   /**
    * Keys this id rotated away from. They verify installed versions, never a new
@@ -98,7 +98,7 @@ export interface TrustedPublisher {
   readonly retiredKeys?: readonly RetiredPublisherKey[];
 }
 
-/** A publisher resolved through the store, with the fingerprint this host computes. */
+/** A publisher resolved through the store, with the fingerprint this superapp computes. */
 export interface ResolvedPublisher {
   readonly id: string;
   readonly key: string;
@@ -126,7 +126,7 @@ export interface PublisherTrustOptions {
   /**
    * Accept a manifest that names no publisher, resolving it to the preinstalled
    * first-party key. Only a scan of an install from before S2.1 passes this; a
-   * new install never does, so a pack cannot skip the publisher field.
+   * new install never does, so a miniapp cannot skip the publisher field.
    */
   readonly allowMissingPublisher?: boolean;
   /** The id the preinstalled first-party key carries. Defaults to `suite`. */
@@ -147,7 +147,7 @@ async function resolve(entry: TrustedPublisher): Promise<ResolvedPublisher> {
 }
 
 /**
- * Decide whether a manifest's publisher key is one this host trusts.
+ * Decide whether a manifest's publisher key is one this superapp trusts.
  *
  * A trusted key and a matching id are not the same as a good signature: the
  * caller still verifies the signature against the returned key. An unknown key
@@ -155,7 +155,7 @@ async function resolve(entry: TrustedPublisher): Promise<ResolvedPublisher> {
  * actionable: it is what a person compares before adding the key.
  */
 export async function checkPublisherTrust(
-  publisher: PackPublisher | undefined,
+  publisher: MiniappPublisher | undefined,
   store: readonly TrustedPublisher[],
   options: PublisherTrustOptions = {},
 ): Promise<PublisherTrust> {
@@ -169,7 +169,7 @@ export async function checkPublisherTrust(
         fingerprint: null,
         key: null,
         id: null,
-        message: "This pack does not name a publisher key, and a new install must carry one.",
+        message: "This miniapp does not name a publisher key, and a new install must carry one.",
       };
     }
     const firstParty = store.find((entry) => entry.id === firstPartyId);
@@ -180,7 +180,7 @@ export async function checkPublisherTrust(
         fingerprint: null,
         key: null,
         id: null,
-        message: `This pack does not name a publisher key, and this host has no ${firstPartyId} key to fall back to.`,
+        message: `This miniapp does not name a publisher key, and this superapp has no ${firstPartyId} key to fall back to.`,
       };
     }
     return { ok: true, legacy: true, publisher: await resolve(firstParty) };
@@ -193,7 +193,7 @@ export async function checkPublisherTrust(
       fingerprint: null,
       key: publisher.key,
       id: publisher.id ?? null,
-      message: "This pack names a publisher key that is not a 32-byte base64 Ed25519 key.",
+      message: "This miniapp names a publisher key that is not a 32-byte base64 Ed25519 key.",
     };
   }
 
@@ -214,7 +214,7 @@ export async function checkPublisherTrust(
       fingerprint,
       key: publisher.key,
       id: publisher.id ?? null,
-      message: `This pack is signed by publisher ${named} with key fingerprint ${fingerprint}, which is not in this host's trust store.`,
+      message: `This miniapp is signed by publisher ${named} with key fingerprint ${fingerprint}, which is not in this superapp's trust store.`,
     };
   }
 
@@ -225,7 +225,7 @@ export async function checkPublisherTrust(
       fingerprint,
       key: publisher.key,
       id: publisher.id,
-      message: `This pack claims publisher id ${publisher.id}, but that key belongs to ${entry.id}. A pack cannot claim another publisher's id.`,
+      message: `This miniapp claims publisher id ${publisher.id}, but that key belongs to ${entry.id}. A miniapp cannot claim another publisher's id.`,
     };
   }
 
@@ -272,7 +272,7 @@ export interface PublisherAdditionRequest {
   readonly key: string;
   /** The fingerprint the person was shown. It must be this key's fingerprint. */
   readonly fingerprint: string;
-  /** The id the pack claims, when it names one. */
+  /** The id the miniapp claims, when it names one. */
   readonly id?: string;
 }
 

@@ -12,14 +12,14 @@ import {
 } from "../contracts/index.js";
 
 /**
- * The host-side registry.
+ * The superapp-side registry.
  *
- * Start and the shell both need the same answers: which descriptors this host can draw,
+ * Start and the shell both need the same answers: which descriptors this superapp can draw,
  * what a registry id resolves to, what an instance's settings become after defaults, and
  * what a capture looks like. None of that needs a window, so it lives here.
  *
- * A descriptor is registered under `<app id>.<widget id>`. A host widget is the same
- * shape with the host's own app id: `desk.apps` and `canvas.recent-cards` are ordinary
+ * A descriptor is registered under `<app id>.<widget id>`. A superapp widget is the same
+ * shape with the superapp's own app id: `desk.apps` and `canvas.recent-cards` are ordinary
  * entries, not a second table.
  */
 
@@ -84,7 +84,7 @@ export function resolveWidgets(
 }
 
 /**
- * Build a registry from host widgets and app declarations.
+ * Build a registry from superapp widgets and app declarations.
  *
  * The first descriptor for a registry id wins. A duplicate means two sources claim the
  * same id, which is a manifest mistake rather than something to merge; keeping the first
@@ -178,7 +178,7 @@ function uniqueIssues(issues: readonly ContractIssue[]): readonly ContractIssue[
  * Declared defaults are applied, and only declared settings are sent. An unknown setting
  * stays on the Screen: the receiving app cannot use a key its descriptor does not name,
  * and sending it would make a strict parser refuse the whole capture. It is reported
- * instead, so the host can show that the saved value is not in use.
+ * instead, so the superapp can show that the saved value is not in use.
  */
 export function buildWidgetCapture(
   widget: SuiteWidget,

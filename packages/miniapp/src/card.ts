@@ -1,41 +1,41 @@
-import { isSafePackId, isSafePackVersion } from "./manifest.js";
+import { isSafeMiniappId, isSafeMiniappVersion } from "./manifest.js";
 
 /**
  * The card sidecar published beside a `.suiteminiapp` archive.
  *
  * The signed catalogue index carries no presentation fields: its entry schema
- * is strict, and a host written before cards existed would refuse an index that
+ * is strict, and a superapp written before cards existed would refuse an index that
  * grew one. A card is therefore a second, unsigned document at a URL derived
  * from the entry's own archive URL:
  *
- *   https://flatpak.suite.run/packs/canvas-0.1.13.suiteminiapp
- *   https://flatpak.suite.run/packs/canvas-0.1.13.card.json
+ *   https://flatpak.suite.run/miniapps/canvas-0.1.13.suiteminiapp
+ *   https://flatpak.suite.run/miniapps/canvas-0.1.13.card.json
  *
- * A host that has verified the index entry can fetch the card for an
+ * A superapp that has verified the index entry can fetch the card for an
  * uninstalled shadow tile without downloading the archive. The card is
  * presentation only: the archive's signature and file hashes remain the proof,
- * and nothing here decides whether a pack may install.
+ * and nothing here decides whether a miniapp may install.
  *
  * This module is pure, like the rest of `@suite/miniapp`: the release build reads
- * the icon asset, writes the JSON and stages the file; a host parses what it
+ * the icon asset, writes the JSON and stages the file; a superapp parses what it
  * fetched.
  */
 
-export const PACK_CARD_FORMAT = "suite.miniapp.card";
-export const PACK_CARD_VERSION = 1;
+export const MINIAPP_CARD_FORMAT = "suite.miniapp.card";
+export const MINIAPP_CARD_VERSION = 1;
 export const CARD_SUFFIX = ".card.json";
 
 /** A card is presentation; this cap keeps a malformed one from becoming a payload. */
 export const MAX_CARD_BYTES = 64 * 1024;
 
-/** One card sidecar, as a host reads it. */
-export interface PackCard {
-  readonly format: typeof PACK_CARD_FORMAT;
-  /** The card format version, not the pack's version. */
-  readonly version: typeof PACK_CARD_VERSION;
+/** One card sidecar, as a superapp reads it. */
+export interface MiniappCard {
+  readonly format: typeof MINIAPP_CARD_FORMAT;
+  /** The card format version, not the miniapp's version. */
+  readonly version: typeof MINIAPP_CARD_VERSION;
   readonly id: string;
   /** The archive version the card describes. */
-  readonly packVersion: string;
+  readonly miniappVersion: string;
   readonly name: string;
   /** One line; a card has no room for a paragraph. */
   readonly description: string;
@@ -45,20 +45,20 @@ export interface PackCard {
   readonly icon: string;
 }
 
-export interface PackCardIssue {
+export interface MiniappCardIssue {
   readonly path: string;
   readonly message: string;
 }
 
-export type PackCardParse =
-  | { readonly ok: true; readonly value: PackCard }
-  | { readonly ok: false; readonly issues: readonly PackCardIssue[] };
+export type MiniappCardParse =
+  | { readonly ok: true; readonly value: MiniappCard }
+  | { readonly ok: false; readonly issues: readonly MiniappCardIssue[] };
 
 const CARD_KEYS = new Set([
   "format",
   "version",
   "id",
-  "packVersion",
+  "miniappVersion",
   "name",
   "description",
   "shelf",
@@ -80,7 +80,7 @@ export function cardFileNameFor(archiveName: string): string {
 /**
  * The card URL for an archive URL, in the same directory.
  *
- * The signed index entry's `url` is the only input, so a host needs no new
+ * The signed index entry's `url` is the only input, so a superapp needs no new
  * field and no second base URL. A query string is preserved and the fragment is
  * dropped with the path, matching the archive URL rules in `./catalogue.ts`.
  */
@@ -106,11 +106,11 @@ function isObject(value: unknown): value is Record<string, unknown> {
 /**
  * Parse and validate a card. Accepts the JSON text or the decoded object.
  *
- * Mirrors `parsePackIndexJson` in `./catalogue.ts`: a closed field set, safe ids
+ * Mirrors `parseMiniappIndexJson` in `./catalogue.ts`: a closed field set, safe ids
  * and versions, and one issue sentence per problem so a refusal names what to
  * fix rather than "invalid card".
  */
-export function parsePackCard(input: unknown): PackCardParse {
+export function parseMiniappCard(input: unknown): MiniappCardParse {
   let value: unknown = input;
   if (typeof input === "string") {
     const bytes = new TextEncoder().encode(input).byteLength;
@@ -134,7 +134,7 @@ export function parsePackCard(input: unknown): PackCardParse {
     return { ok: false, issues: [{ path: "", message: "a card must be a JSON object" }] };
   }
 
-  const issues: PackCardIssue[] = [];
+  const issues: MiniappCardIssue[] = [];
   for (const key of Object.keys(value)) {
     if (!CARD_KEYS.has(key)) {
       issues.push({ path: key, message: "an unknown card field" });
@@ -147,20 +147,20 @@ export function parsePackCard(input: unknown): PackCardParse {
   }
   if (issues.length > 0) return { ok: false, issues };
 
-  if (value.format !== PACK_CARD_FORMAT) {
-    issues.push({ path: "format", message: `must be ${JSON.stringify(PACK_CARD_FORMAT)}` });
+  if (value.format !== MINIAPP_CARD_FORMAT) {
+    issues.push({ path: "format", message: `must be ${JSON.stringify(MINIAPP_CARD_FORMAT)}` });
   }
-  if (value.version !== PACK_CARD_VERSION) {
+  if (value.version !== MINIAPP_CARD_VERSION) {
     issues.push({
       path: "version",
-      message: `this host implements card version ${PACK_CARD_VERSION}`,
+      message: `this superapp implements card version ${MINIAPP_CARD_VERSION}`,
     });
   }
-  if (typeof value.id !== "string" || !isSafePackId(value.id)) {
-    issues.push({ path: "id", message: "a lower-case pack id" });
+  if (typeof value.id !== "string" || !isSafeMiniappId(value.id)) {
+    issues.push({ path: "id", message: "a lower-case miniapp id" });
   }
-  if (typeof value.packVersion !== "string" || !isSafePackVersion(value.packVersion)) {
-    issues.push({ path: "packVersion", message: "a semver version" });
+  if (typeof value.miniappVersion !== "string" || !isSafeMiniappVersion(value.miniappVersion)) {
+    issues.push({ path: "miniappVersion", message: "a semver version" });
   }
   if (typeof value.name !== "string" || value.name.trim().length === 0 || value.name.length > 64) {
     issues.push({ path: "name", message: "a non-empty name of at most 64 characters" });
@@ -189,5 +189,5 @@ export function parsePackCard(input: unknown): PackCardParse {
   }
 
   if (issues.length > 0) return { ok: false, issues };
-  return { ok: true, value: value as unknown as PackCard };
+  return { ok: true, value: value as unknown as MiniappCard };
 }

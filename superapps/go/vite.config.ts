@@ -18,14 +18,14 @@ export default defineConfig({
     rollupOptions: {
       input: {
         index: fileURLToPath(new URL("index.html", import.meta.url)),
-        // The pack bootstrap is a second entry: the shell writes its URL into
-        // each pack wrapper, so its name is stable while the app's own chunks
+        // The miniapp bootstrap is a second entry: the shell writes its URL into
+        // each miniapp wrapper, so its name is stable while the app's own chunks
         // keep their content hash.
-        "pack-bootstrap": fileURLToPath(new URL("src/shell/packBootstrap.ts", import.meta.url)),
+        "miniapp-bootstrap": fileURLToPath(new URL("src/shell/miniappBootstrap.ts", import.meta.url)),
       },
       output: {
         entryFileNames: (chunk) =>
-          chunk.name === "pack-bootstrap" ? "pack-bootstrap.js" : "assets/[name]-[hash].js",
+          chunk.name === "miniapp-bootstrap" ? "miniapp-bootstrap.js" : "assets/[name]-[hash].js",
         chunkFileNames: "assets/[name]-[hash].js",
         assetFileNames: "assets/[name]-[hash][extname]",
       },

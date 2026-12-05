@@ -76,7 +76,7 @@ function MasterDetailPanel({
 const meta = {
   title: "Components/MasterDetail",
   component: MasterDetail,
-  tags: ["pack:suite", "layer:primitive", "status:experimental"],
+  tags: ["miniapp:suite", "layer:primitive", "status:experimental"],
   args: {
     master: null,
     onBack: () => {},

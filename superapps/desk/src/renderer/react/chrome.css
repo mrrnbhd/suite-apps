@@ -30,7 +30,7 @@
  * `base` sits below `utilities`, so a component's own `border`, `bg-*`, `px-*` and
  * `text-*` still win. It also sits below `legacy`, and `shell.css` is unlayered, so every
  * legacy control that declares its own border, background or padding keeps it. The scope
- * is the document rather than the bar because `Modal` portals outside `#host-bar`.
+ * is the document rather than the bar because `Modal` portals outside `#superapp-bar`.
  */
 @layer base {
   :is(button, input, select, textarea) {

@@ -4,12 +4,12 @@
  * The shape here is the whole architecture in one file: a module *declares* what
  * it claims, and the container routes on that declaration without running the
  * module's code. Everything a module needs at runtime arrives through
- * `ModuleHost`, which is described in `host.ts` — and which deliberately cannot
+ * `ModuleSuperapp`, which is described in `superapp.ts` — and which deliberately cannot
  * read a document.
  */
 import type { ComponentType } from "react";
 import type { CaptureHandler, CaptureKind } from "./capture.js";
-import type { ModuleHost } from "./host.js";
+import type { ModuleSuperapp } from "./superapp.js";
 
 /** Lower kebab-case. The same rule Start uses for suite app ids, so an id can carry over. */
 const MODULE_ID_PATTERN = /^[a-z][a-z0-9-]{0,31}$/u;
@@ -44,14 +44,14 @@ export interface SuiteGoModuleRegistration {
    *
    * This is the seam a full application uses. Planner's renderer reads
    * `window.suitePlanner` and refuses to boot without it; the *Planer module* builds
-   * that object out of the host and installs it here. The container never learns the
+   * that object out of the superapp and installs it here. The container never learns the
    * global's name, and there is no table of app ids anywhere in `superapps/go`.
    *
    * Runs before the view renders, and the returned function runs exactly once on
    * leave. A module whose install throws is reported and not mounted, because a view
    * that boots without its bridge would fail in a way that looks like a domain bug.
    */
-  readonly install?: (host: ModuleHost) => InstallCleanup;
+  readonly install?: (superapp: ModuleSuperapp) => InstallCleanup;
 
   /**
    * Persist whatever is pending, without releasing anything.
@@ -73,7 +73,7 @@ export interface SuiteGoModuleRegistration {
 export type InstallCleanup = (() => void) | undefined;
 
 export interface ModuleViewProps {
-  readonly host: ModuleHost;
+  readonly superapp: ModuleSuperapp;
 }
 
 /**
@@ -93,5 +93,5 @@ export interface SuiteGoModule {
   readonly capabilities: readonly SuiteGoCapability[];
   readonly accepts: readonly CaptureKind[];
   /** Called once, when the person opens this module. Never at registration. */
-  register(host: ModuleHost): SuiteGoModuleRegistration;
+  register(superapp: ModuleSuperapp): SuiteGoModuleRegistration;
 }

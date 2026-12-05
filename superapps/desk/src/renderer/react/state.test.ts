@@ -1,11 +1,11 @@
-import { PackMark } from "@suite/ui/chrome";
+import { MiniappMark } from "@suite/ui/chrome";
 import type { ReactElement } from "react";
 import { describe, expect, it } from "vitest";
 import type { RelayView, ShellTab } from "../../shared.js";
-import { syncPresentation, toHostPack, toHostTabs } from "./state.js";
+import { syncPresentation, toSuperappMiniapp, toSuperappTabs } from "./state.js";
 
 const tabs: readonly ShellTab[] = [
-  { kind: "pack", id: "tab-1", packId: "canvas", title: "Canvas", entry: "index.html" },
+  { kind: "miniapp", id: "tab-1", miniappId: "canvas", title: "Canvas", entry: "index.html" },
   { kind: "screen", id: "tab-2", screenId: "home", title: "Home" },
 ];
 
@@ -23,23 +23,23 @@ function relay(overrides: Partial<RelayView> = {}): RelayView {
   };
 }
 
-describe("the host bar's state mapping", () => {
-  it("gives a pack tab the app's official mark and a Screen the fallback dot", () => {
-    const mapped = toHostTabs(tabs);
+describe("the superapp bar's state mapping", () => {
+  it("gives a miniapp tab the app's official mark and a Screen the fallback dot", () => {
+    const mapped = toSuperappTabs(tabs);
     expect(mapped.map(({ id, title, kind }) => ({ id, title, kind }))).toEqual([
-      { id: "tab-1", title: "Canvas", kind: "pack" },
+      { id: "tab-1", title: "Canvas", kind: "miniapp" },
       { id: "tab-2", title: "Home", kind: "screen" },
     ]);
 
-    const packIcon = mapped[0]?.icon as ReactElement<{ id: string; size: string }>;
-    expect(packIcon.type).toBe(PackMark);
-    expect(packIcon.props).toMatchObject({ id: "canvas", size: "xs" });
+    const miniappIcon = mapped[0]?.icon as ReactElement<{ id: string; size: string }>;
+    expect(miniappIcon.type).toBe(MiniappMark);
+    expect(miniappIcon.props).toMatchObject({ id: "canvas", size: "xs" });
     expect(mapped[1]?.icon).toBeUndefined();
   });
 
-  it("keeps the dot for a third-party pack with no official artwork", () => {
-    const mapped = toHostTabs([
-      { kind: "pack", id: "tab-3", packId: "notes", title: "Notes", entry: "index.html" },
+  it("keeps the dot for a third-party miniapp with no official artwork", () => {
+    const mapped = toSuperappTabs([
+      { kind: "miniapp", id: "tab-3", miniappId: "notes", title: "Notes", entry: "index.html" },
     ]);
     expect(mapped[0]?.icon).toBeUndefined();
   });
@@ -64,19 +64,21 @@ describe("the host bar's state mapping", () => {
     );
   });
 
-  it("gives the pack a row whenever it published anything, including only a title", () => {
-    // A pack with a document name and no controls used to be treated as nothing, so its
+  it("gives the miniapp a row whenever it published anything, including only a title", () => {
+    // A miniapp with a document name and no controls used to be treated as nothing, so its
     // title vanished. Every published zone counts as material.
-    expect(toHostPack({ navigation: null })).toBeUndefined();
-    expect(toHostPack({ navigation: null, context: "Autumn plan" })).toEqual({
+    expect(toSuperappMiniapp({ navigation: null })).toBeUndefined();
+    expect(toSuperappMiniapp({ navigation: null, context: "Autumn plan" })).toEqual({
       context: "Autumn plan",
       navigation: null,
     });
-    expect(toHostPack({ navigation: null, actions: "Export" })).toEqual({
+    expect(toSuperappMiniapp({ navigation: null, actions: "Export" })).toEqual({
       navigation: null,
       actions: "Export",
     });
-    expect(toHostPack({ navigation: "View", context: "Autumn plan", actions: "Export" })).toEqual({
+    expect(
+      toSuperappMiniapp({ navigation: "View", context: "Autumn plan", actions: "Export" }),
+    ).toEqual({
       context: "Autumn plan",
       navigation: "View",
       actions: "Export",

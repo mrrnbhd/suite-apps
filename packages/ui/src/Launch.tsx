@@ -154,10 +154,7 @@ export function Launch({
                   <button
                     type="button"
                     onClick={() => onOpenRecent?.(recent.id)}
-                    className={cx(
-                      "flex min-w-0 flex-1 flex-col items-start text-left",
-                      FOCUS_RING,
-                    )}
+                    className={cx("flex min-w-0 flex-1 flex-col items-start text-left", FOCUS_RING)}
                   >
                     <span className="truncate text-[length:var(--text-body,13px)] font-medium">
                       {recent.name}

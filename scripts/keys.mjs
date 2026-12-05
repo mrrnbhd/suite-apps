@@ -2,7 +2,7 @@
 /**
  * The signing keys: where they are, whether they match what this tree trusts, and how to make one.
  *
- * Why a command rather than a paragraph: a pack signed by the wrong key installs nowhere, and an
+ * Why a command rather than a paragraph: a miniapp signed by the wrong key installs nowhere, and an
  * update feed signed by the wrong key is refused by every app that is already installed. Both
  * failures are discovered late — after a build, in a device log or on somebody else's machine.
  * `pnpm keys status` answers the question in one line, before anything is signed.
@@ -10,14 +10,14 @@
  * Usage:
  *   pnpm keys status            what exists, its fingerprint, and whether the pin accepts it
  *   pnpm keys status --strict   also fail when a key is absent, for a machine that signs
- *   pnpm keys generate pack     a new pack signing keypair
+ *   pnpm keys generate miniapp     a new miniapp signing keypair
  *   pnpm keys generate update   a new update signing keypair
  *   pnpm keys --help
  *
  * Nothing here prints a private key. `generate` writes one file, owned and readable by its owner
  * alone, in a directory outside the repository.
  */
-import { KEYS, generateKey, groupedFingerprint, inspectKey, keysDir } from "./lib/keys.mjs";
+import { generateKey, groupedFingerprint, inspectKey, KEYS, keysDir } from "./lib/keys.mjs";
 
 const args = process.argv.slice(2);
 
@@ -25,14 +25,14 @@ function help() {
   process.stdout.write(`Suite signing keys
 
   pnpm keys status [--strict]      presence, fingerprint, and the pin each key must match
-  pnpm keys generate pack          make the shared desktop and mobile pack signing key
+  pnpm keys generate miniapp          make the shared desktop and mobile miniapp signing key
   pnpm keys generate update        make the update feed signing key
 
 The private keys live outside the repository, at
 ${keysDir()}
 or wherever SUITE_KEYS_DIR points. Public halves are pinned in the source that verifies them:
 
-  pack     ${KEYS.pack.pinFile}  ${KEYS.pack.pinName}
+  miniapp     ${KEYS.miniapp.pinFile}  ${KEYS.miniapp.pinName}
   update   ${KEYS.update.pinFile}  ${KEYS.update.pinName}
 
 A key that is absent is a warning, not a failure: a clean checkout does not sign anything.
@@ -48,9 +48,7 @@ function status() {
   const labels = Object.values(KEYS).map((spec) => spec.label);
   const width = Math.max(...labels.map((label) => label.length));
   const line = (mark, label, first, second = "") => {
-    process.stdout.write(
-      `${mark} ${label.padEnd(width)}  ${first.padEnd(41)}${second}\n`,
-    );
+    process.stdout.write(`${mark} ${label.padEnd(width)}  ${first.padEnd(41)}${second}\n`);
   };
 
   for (const name of Object.keys(KEYS)) {
@@ -63,7 +61,12 @@ function status() {
     }
 
     if (result.state === "matches") {
-      line("ok", result.spec.label, groupedFingerprint(result.fingerprint), `matches ${result.spec.pinName}`);
+      line(
+        "ok",
+        result.spec.label,
+        groupedFingerprint(result.fingerprint),
+        `matches ${result.spec.pinName}`,
+      );
       continue;
     }
 
@@ -95,7 +98,9 @@ function status() {
 function generate(name) {
   const spec = KEYS[name];
   if (spec === undefined) {
-    process.stderr.write(`No key named ${name ?? "(missing)"}. Keys: ${Object.keys(KEYS).join(", ")}\n`);
+    process.stderr.write(
+      `No key named ${name ?? "(missing)"}. Keys: ${Object.keys(KEYS).join(", ")}\n`,
+    );
     process.exitCode = 1;
     return;
   }
@@ -103,9 +108,11 @@ function generate(name) {
   const result = generateKey(name, { force: args.includes("--force") });
 
   process.stdout.write(`wrote ${result.path}\n`);
-  process.stdout.write(`      ${spec.algorithm}, ${spec.encoding}, readable by its owner alone\n\n`);
+  process.stdout.write(
+    `      ${spec.algorithm}, ${spec.encoding}, readable by its owner alone\n\n`,
+  );
 
-  if (name === "pack") {
+  if (name === "miniapp") {
     process.stdout.write(`Pin this public half in ${spec.pinFile}:\n\n`);
     process.stdout.write(`  export const ${spec.pinName} = "${result.publicText}";\n\n`);
   } else {

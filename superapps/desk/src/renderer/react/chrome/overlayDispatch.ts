@@ -1,5 +1,5 @@
 import type { MenuSlotAction } from "@suite/miniapp/contracts";
-import type { PackSettingsSection, ThemeChoice } from "@suite/ui/chrome";
+import type { MiniappSettingsSection, ThemeChoice } from "@suite/ui/chrome";
 import type { OverlayAction, OverlayClosedMessage } from "../../../shared.js";
 
 /**
@@ -45,20 +45,20 @@ export function resolveOverlayTrigger(
  */
 export interface OverlayActionTargets {
   readonly activateTab: (tabId: string) => void;
-  readonly packMenu: (action: MenuSlotAction) => void;
-  readonly openPack: (packId: string) => void;
-  readonly openDocument: (packId: string, documentId: string) => void;
-  readonly newDocument: (packId: string) => void;
+  readonly miniappMenu: (action: MenuSlotAction) => void;
+  readonly openMiniapp: (miniappId: string) => void;
+  readonly openDocument: (miniappId: string, documentId: string) => void;
+  readonly newDocument: (miniappId: string) => void;
   readonly openScreen: (screenId: string) => void;
   readonly newScreen: () => void;
   readonly openSettings: (section?: string) => void;
-  readonly settingsSection: (section: PackSettingsSection) => void;
+  readonly settingsSection: (section: MiniappSettingsSection) => void;
   readonly settingsTheme: (choice: ThemeChoice) => void;
   readonly settingsSetHome: (screenId: string) => void;
-  readonly installPack: (packId: string, version: string) => void;
-  readonly reaskConsent: (packId: string, capability: string) => void;
-  readonly uninstallPack: (packId: string, version: string) => void;
-  readonly addPack: () => void;
+  readonly installMiniapp: (miniappId: string, version: string) => void;
+  readonly reaskConsent: (miniappId: string, capability: string) => void;
+  readonly uninstallMiniapp: (miniappId: string, version: string) => void;
+  readonly addMiniapp: () => void;
   readonly rotatePublisher: () => void;
   readonly importRevocation: () => void;
   readonly syncStart: () => void;
@@ -70,17 +70,17 @@ export function routeOverlayAction(action: OverlayAction, targets: OverlayAction
     case "activate-tab":
       targets.activateTab(action.tabId);
       break;
-    case "pack-menu":
-      targets.packMenu(action.action);
+    case "miniapp-menu":
+      targets.miniappMenu(action.action);
       break;
-    case "open-pack":
-      targets.openPack(action.packId);
+    case "open-miniapp":
+      targets.openMiniapp(action.miniappId);
       break;
     case "open-document":
-      targets.openDocument(action.packId, action.documentId);
+      targets.openDocument(action.miniappId, action.documentId);
       break;
     case "new-document":
-      targets.newDocument(action.packId);
+      targets.newDocument(action.miniappId);
       break;
     case "open-screen":
       targets.openScreen(action.screenId);
@@ -104,16 +104,16 @@ export function routeOverlayAction(action: OverlayAction, targets: OverlayAction
       targets.settingsSetHome(action.screenId);
       break;
     case "settings-install":
-      targets.installPack(action.packId, action.version);
+      targets.installMiniapp(action.miniappId, action.version);
       break;
     case "settings-reask-consent":
-      targets.reaskConsent(action.packId, action.capability);
+      targets.reaskConsent(action.miniappId, action.capability);
       break;
     case "settings-uninstall":
-      targets.uninstallPack(action.packId, action.version);
+      targets.uninstallMiniapp(action.miniappId, action.version);
       break;
-    case "settings-add-pack":
-      targets.addPack();
+    case "settings-add-miniapp":
+      targets.addMiniapp();
       break;
     case "settings-rotate-publisher":
       targets.rotatePublisher();

@@ -7,8 +7,8 @@
  *
  * 1. the published catalogue index is fetched over HTTPS, verifies against the
  *    pinned operator key, and one of its archives downloads, verifies and
- *    installs into a temporary pack root;
- * 2. a generated signed pack installs 0.1.0, then 0.2.0, and the scan selects
+ *    installs into a temporary miniapp root;
+ * 2. a generated signed miniapp installs 0.1.0, then 0.2.0, and the scan selects
  *    the newer version while both stay on disk (an update, not an overwrite);
  * 3. the update-feed parser and decision order a same-version slop build by
  *    revision and package time;
@@ -24,23 +24,27 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
-  digestPackFiles,
-  generatePackKeyPair,
-  parsePackManifest,
+  digestMiniappFiles,
+  generateMiniappKeyPair,
+  parseMiniappManifest,
   publisherKeyFingerprint,
-  signPackManifest,
+  signMiniappManifest,
 } from "@suite/miniapp";
-import { buildPackArchive } from "@suite/superapp-runtime/host";
+import { buildMiniappArchive } from "@suite/superapp-runtime/superapp";
 import { checkForSlopUpdate, prepareSlopUpdate, silentInstallerArgs } from "../dist/appUpdater.js";
 import { catalogueEntry } from "../dist/catalogue.js";
 import { catalogueIndexUrlFor, loadCatalogueIndex } from "../dist/indexTrust.js";
 import {
-  checkPackArchive,
-  installPackArchive,
-  loadInstalledPacks,
-  uninstallPackVersion,
-} from "../dist/installedPacks.js";
-import { HOST_CAPABILITIES, HOST_CONTRACT_VERSION, HOST_VERSION } from "../dist/packs.js";
+  checkMiniappArchive,
+  installMiniappArchive,
+  loadInstalledMiniapps,
+  uninstallMiniappVersion,
+} from "../dist/installedMiniapps.js";
+import {
+  SUPERAPP_CAPABILITIES,
+  SUPERAPP_CONTRACT_VERSION,
+  SUPERAPP_VERSION,
+} from "../dist/miniapps.js";
 import { preinstalledTrustStore } from "../dist/publisherTrust.js";
 import { decideUpdate, newestSlopUpdate, parseSlopReleases } from "../dist/updateFeed.js";
 
@@ -60,34 +64,34 @@ async function signedArchive(keyPair, version) {
   };
   const core = {
     format: "suite.miniapp",
-    id: "smoke-pack",
-    name: "Smoke pack",
+    id: "smoke-miniapp",
+    name: "Smoke miniapp",
     version,
     entry: "index.html",
     contractVersion: 1,
     publisher: { id: "smoke-publisher", key: keyPair.publicKeyBase64 },
     capabilities: [],
     platforms: ["desktop"],
-    files: await digestPackFiles(files),
+    files: await digestMiniappFiles(files),
   };
-  const manifest = { ...core, signature: signPackManifest(core, keyPair.secretKeyBase64) };
-  const parsed = parsePackManifest(manifest);
+  const manifest = { ...core, signature: signMiniappManifest(core, keyPair.secretKeyBase64) };
+  const parsed = parseMiniappManifest(manifest);
   assert.equal(parsed.ok, true, "the smoke manifest is valid");
-  return buildPackArchive(parsed.value, files);
+  return buildMiniappArchive(parsed.value, files);
 }
 
 function trustFor(publisher, extra = {}) {
   return {
     publishers: [publisher],
-    hostContractVersion: HOST_CONTRACT_VERSION,
-    hostVersion: HOST_VERSION,
-    hostCapabilities: HOST_CAPABILITIES,
+    superappContractVersion: SUPERAPP_CONTRACT_VERSION,
+    superappVersion: SUPERAPP_VERSION,
+    superappCapabilities: SUPERAPP_CAPABILITIES,
     ...extra,
   };
 }
 
 async function proveInstallAndUpdate(root) {
-  const keyPair = await generatePackKeyPair();
+  const keyPair = await generateMiniappKeyPair();
   const publisher = {
     id: "smoke-publisher",
     key: keyPair.publicKeyBase64,
@@ -95,28 +99,28 @@ async function proveInstallAndUpdate(root) {
     source: "added",
   };
   const trust = trustFor(publisher);
-  const packsRoot = join(root, "packs");
+  const miniappsRoot = join(root, "miniapps");
 
-  await installPackArchive(await signedArchive(keyPair, "0.1.0"), packsRoot, trust);
-  await installPackArchive(await signedArchive(keyPair, "0.2.0"), packsRoot, trust);
+  await installMiniappArchive(await signedArchive(keyPair, "0.1.0"), miniappsRoot, trust);
+  await installMiniappArchive(await signedArchive(keyPair, "0.2.0"), miniappsRoot, trust);
 
-  const scan = await loadInstalledPacks(packsRoot, trust);
+  const scan = await loadInstalledMiniapps(miniappsRoot, trust);
   assert.equal(scan.issues.length, 0, `no refused versions: ${JSON.stringify(scan.issues)}`);
-  assert.equal(scan.packs.length, 1, "one pack id is loaded");
-  assert.equal(scan.packs[0]?.version, "0.2.0", "the newer version is selected");
+  assert.equal(scan.miniapps.length, 1, "one miniapp id is loaded");
+  assert.equal(scan.miniapps[0]?.version, "0.2.0", "the newer version is selected");
   assert.equal(scan.versions.length, 2, "the old version stays on disk");
 
   // A version-only removal is the last lifecycle step. The newer version and
-  // its id directory stay, so the pack remains loadable after the old one goes.
-  await uninstallPackVersion(packsRoot, "smoke-pack", "0.1.0");
-  const afterRemove = await loadInstalledPacks(packsRoot, trust);
+  // its id directory stay, so the miniapp remains loadable after the old one goes.
+  await uninstallMiniappVersion(miniappsRoot, "smoke-miniapp", "0.1.0");
+  const afterRemove = await loadInstalledMiniapps(miniappsRoot, trust);
   assert.equal(afterRemove.versions.length, 1, "only the removed version left the disk");
-  assert.equal(afterRemove.packs[0]?.version, "0.2.0", "the newer version still loads");
+  assert.equal(afterRemove.miniapps[0]?.version, "0.2.0", "the newer version still loads");
 
   const installedView = catalogueEntry(
     {
-      id: "smoke-pack",
-      name: "Smoke pack",
+      id: "smoke-miniapp",
+      name: "Smoke miniapp",
       version: "0.2.0",
       description: null,
       entry: "index.html",
@@ -135,7 +139,7 @@ async function proveInstallAndUpdate(root) {
     "0.1.0",
   );
   assert.equal(installedView.updateAvailable, true, "an older install sees an update");
-  log("signed pack install, update and remove: 0.2.0 remains after 0.1.0 is removed");
+  log("signed miniapp install, update and remove: 0.2.0 remains after 0.1.0 is removed");
 }
 
 async function provePublishedCatalogue(root) {
@@ -147,12 +151,12 @@ async function provePublishedCatalogue(root) {
     fetch: (input, init) => fetch(input, init),
   });
   assert.equal(loaded.ok, true, loaded.ok ? "" : loaded.message);
-  log(`published index sequence ${loaded.sequence}: ${loaded.index.packs.length} entries`);
+  log(`published index sequence ${loaded.sequence}: ${loaded.index.miniapps.length} entries`);
 
   // The smallest archive is enough to prove fetch -> digest -> signature ->
-  // install. A large pack would spend minutes of runner time for no new fact.
-  const candidates = [...loaded.index.packs]
-    .filter((pack) => pack.sizeBytes > 0 && pack.sizeBytes <= 8 * 1024 * 1024)
+  // install. A large miniapp would spend minutes of runner time for no new fact.
+  const candidates = [...loaded.index.miniapps]
+    .filter((miniapp) => miniapp.sizeBytes > 0 && miniapp.sizeBytes <= 8 * 1024 * 1024)
     .sort((left, right) => left.sizeBytes - right.sizeBytes)
     .slice(0, 4);
   assert.ok(candidates.length > 0, "the index names at least one small archive");
@@ -172,17 +176,17 @@ async function provePublishedCatalogue(root) {
       log(`skipped ${candidate.id}: size differs from the index`);
       continue;
     }
-    const checked = await checkPackArchive(bytes, trust);
+    const checked = await checkMiniappArchive(bytes, trust);
     if (!checked.ok) {
       log(`skipped ${candidate.id} ${candidate.version}: ${checked.error.message}`);
       continue;
     }
-    installed = await installPackArchive(bytes, join(root, "published-packs"), trust);
+    installed = await installMiniappArchive(bytes, join(root, "published-miniapps"), trust);
     break;
   }
   assert.ok(installed, "one published first-party archive verified and installed");
-  const scan = await loadInstalledPacks(join(root, "published-packs"), trust);
-  assert.equal(scan.packs[0]?.id, installed.id, "the installed archive is found on disk");
+  const scan = await loadInstalledMiniapps(join(root, "published-miniapps"), trust);
+  assert.equal(scan.miniapps[0]?.id, installed.id, "the installed archive is found on disk");
   log(`published catalogue install: ${installed.id} ${installed.version}`);
 }
 

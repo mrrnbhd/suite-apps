@@ -10,17 +10,17 @@ import {
 const command: OverlayDescriptor = {
   kind: "command",
   trigger: "command",
-  payload: { activePackId: "planner" },
+  payload: { activeMiniappId: "planner" },
 };
 
 describe("the command descriptor", () => {
-  it("accepts the display-only payload, with or without an active pack", () => {
+  it("accepts the display-only payload, with or without an active miniapp", () => {
     expect(isOverlayDescriptor(command)).toBe(true);
-    expect(isOverlayDescriptor({ ...command, payload: { activePackId: null } })).toBe(true);
+    expect(isOverlayDescriptor({ ...command, payload: { activeMiniappId: null } })).toBe(true);
   });
 
-  it("rejects a non-string, non-null active pack and a different trigger", () => {
-    expect(isOverlayDescriptor({ ...command, payload: { activePackId: 7 } })).toBe(false);
+  it("rejects a non-string, non-null active miniapp and a different trigger", () => {
+    expect(isOverlayDescriptor({ ...command, payload: { activeMiniappId: 7 } })).toBe(false);
     expect(isOverlayDescriptor({ ...command, payload: {} })).toBe(false);
     expect(isOverlayDescriptor({ ...command, payload: null })).toBe(false);
     expect(isOverlayDescriptor({ ...command, trigger: "settings" })).toBe(false);
@@ -31,14 +31,14 @@ describe("the command descriptor", () => {
 describe("the overlay command request", () => {
   it("accepts every request the surface can send", () => {
     for (const request of [
-      { method: "list", query: "task", mode: "command", packId: null, scope: "global" },
+      { method: "list", query: "task", mode: "command", miniappId: null, scope: "global" },
       { method: "search", query: "task", scope: "global" },
-      { method: "items", packId: "planner", scopeId: "today", limit: 20 },
+      { method: "items", miniappId: "planner", scopeId: "today", limit: 20 },
       { method: "invoke", commandId: "planner.quick-task", scope: "today", text: "Buy milk" },
-      { method: "capture", packId: "planner", scopeId: "today", text: "Buy milk" },
+      { method: "capture", miniappId: "planner", scopeId: "today", text: "Buy milk" },
       {
         method: "open-item",
-        packId: "planner",
+        miniappId: "planner",
         scopeId: "today",
         itemId: "planner.item.1",
       },
@@ -54,14 +54,14 @@ describe("the overlay command request", () => {
       null,
       {},
       { method: "unknown" },
-      { method: "list", query: 1, mode: "command", packId: null, scope: "global" },
-      { method: "list", query: "task", mode: "lost", packId: null, scope: "global" },
+      { method: "list", query: 1, mode: "command", miniappId: null, scope: "global" },
+      { method: "list", query: "task", mode: "lost", miniappId: null, scope: "global" },
       { method: "search", query: "task" },
-      { method: "items", packId: "planner", scopeId: "today", limit: "20" },
-      { method: "items", packId: "planner", scopeId: "today", limit: Number.NaN },
+      { method: "items", miniappId: "planner", scopeId: "today", limit: "20" },
+      { method: "items", miniappId: "planner", scopeId: "today", limit: Number.NaN },
       { method: "invoke", commandId: "planner.quick-task", scope: "today" },
-      { method: "capture", packId: "planner", scopeId: "today" },
-      { method: "open-item", packId: "planner", scopeId: "today", itemId: 4 },
+      { method: "capture", miniappId: "planner", scopeId: "today" },
+      { method: "open-item", miniappId: "planner", scopeId: "today", itemId: 4 },
       { method: "open-hit", link: "https://example.com" },
     ]) {
       expect(isOverlayCommand(request)).toBe(false);

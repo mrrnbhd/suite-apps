@@ -6,7 +6,7 @@ steps live in [the pack authoring reference](../../../docs/developer/reference/m
 
 - `manifest.json` is the source manifest. Its `version` tracks Budget's app version, and its
   `documents` entry declares the snapshot format at `SCHEMA_VERSION` from `miniapps/budget/pack/src/core`.
-  It also names its `ring` (`stable`), the `minHost` it needs and the capabilities it uses.
+  It also names its `ring` (`stable`), the `minSuperapp` it needs and the capabilities it uses.
 - `src/renderer/` is Budget's one renderer source: styles, tests and test setup. The Electron shell
   is retired; the pack is the app, its version lives in `miniapps/budget/package.json`, and there is no
   second copy. `../packages/core` is `miniapps/budget/pack/src/core`, the schema and document layer this pack

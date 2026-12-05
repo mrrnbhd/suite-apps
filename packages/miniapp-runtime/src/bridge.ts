@@ -7,63 +7,63 @@ import type {
 } from "./services.js";
 
 /**
- * The part of a pack bridge every app shares.
+ * The part of a miniapp bridge every app shares.
  *
- * The three pack adapters differ in their document format, their projection and
+ * The three miniapp adapters differ in their document format, their projection and
  * their launch hook. Everything around that is the same: edits coalesce, a
  * boundary flushes, a picker writes an export, a notice explains a refusal, and
  * disposal removes the listeners. This module owns that half once.
  *
  * The app still owns its envelope. Canvas writes a `.canvas` JSON envelope,
  * Planner a `.planner` file and Budget a `.budget` snapshot; the helpers here
- * move bytes through the host's picker and never parse an app document.
+ * move bytes through the superapp's picker and never parse an app document.
  *
- * No host policy lives here. `PackBridgeHost` names the same services a pack
- * already receives, and every call is scoped to the pack's own document store
+ * No superapp policy lives here. `MiniappBridgeSuperapp` names the same services a miniapp
+ * already receives, and every call is scoped to the miniapp's own document store
  * or a person-consented file handle.
  */
 
 const NOTICE_LIMIT = 20;
 
-/** The part of `window.suite.info()` a pack relies on. */
-export interface PackHostInfo {
+/** The part of `window.suite.info()` a miniapp relies on. */
+export interface SuperappInfo {
   readonly platform?: string | undefined;
   readonly [key: string]: unknown;
 }
 
-/** The lifecycle surface a host may expose. */
-export interface PackLifecycle {
+/** The lifecycle surface a superapp may expose. */
+export interface MiniappLifecycle {
   onFlush?(listener: () => void | Promise<void>): () => void;
   onSuspend?(listener: () => void | Promise<void>): () => void;
 }
 
 /**
- * The host services every pack adapter uses.
+ * The superapp services every miniapp adapter uses.
  *
- * `files` is optional so a host without the grant gives a sentence rather than a
+ * `files` is optional so a superapp without the grant gives a sentence rather than a
  * crash. The document service is required to do anything at all; a method
  * called without it throws the sentence a person sees.
  */
-export interface PackBridgeHost {
+export interface MiniappBridgeSuperapp {
   readonly documents?: DocumentsService | undefined;
   readonly files?: Partial<FilesService> | undefined;
-  readonly info?: (() => Promise<PackHostInfo>) | undefined;
-  readonly lifecycle?: PackLifecycle | undefined;
+  readonly info?: (() => Promise<SuperappInfo>) | undefined;
+  readonly lifecycle?: MiniappLifecycle | undefined;
 }
 
-/** How a pack saves its current document. Called with the runtime's current value. */
-export type PackWriter<Document> = (document: Document) => Promise<void>;
+/** How a miniapp saves its current document. Called with the runtime's current value. */
+export type MiniappWriter<Document> = (document: Document) => Promise<void>;
 
 /** The app's public log hook. */
-export type PackFail = (context: string, error: unknown) => void;
+export type MiniappFail = (context: string, error: unknown) => void;
 
-export interface PackBridgeOptions<Document> {
+export interface MiniappBridgeOptions<Document> {
   /** Console and notice label, e.g. `Suite Canvas`. */
   readonly app: string;
   /** Person-facing object noun, e.g. `canvas`; used in shared sentences. */
   readonly noun: string;
-  readonly host: PackBridgeHost;
-  /** Install host lifecycle and page boundaries. Defaults to true. */
+  readonly superapp: MiniappBridgeSuperapp;
+  /** Install superapp lifecycle and page boundaries. Defaults to true. */
   readonly boundaries?: boolean | undefined;
   /** Coalesce edits for this long. `0` writes only at an explicit boundary. */
   readonly debounceMs?: number | undefined;
@@ -81,13 +81,13 @@ export interface PackBridgeOptions<Document> {
   readonly retryOnFailure?: boolean | undefined;
   /** Log context for a debounced write that fails. */
   readonly scheduleFailure?: string | undefined;
-  readonly write: PackWriter<Document>;
+  readonly write: MiniappWriter<Document>;
 }
 
-export interface PackBridge<Document> {
+export interface MiniappBridge<Document> {
   notice(message: string): void;
   notices(): readonly string[];
-  fail: PackFail;
+  fail: MiniappFail;
   documents(): DocumentsService;
   files(): Partial<FilesService> | null;
   current(): Document | null;
@@ -113,13 +113,13 @@ interface BoundaryTarget {
 }
 
 /** A picker refusal, so an adapter can choose between a throw and a notice. */
-export class PackFilePickerError extends Error {
+export class MiniappFilePickerError extends Error {
   constructor(
     message: string,
     readonly reason: "unavailable" | "failed",
   ) {
     super(message);
-    this.name = "PackFilePickerError";
+    this.name = "MiniappFilePickerError";
   }
 }
 
@@ -128,7 +128,7 @@ export function describeError(error: unknown): string {
 }
 
 /**
- * A name the host's file picker can show.
+ * A name the superapp's file picker can show.
  *
  * Canvas keeps dots in a `.canvas` name; Planner and Budget strip them from the
  * budget title before appending the extension. The fallback is the app's.
@@ -147,11 +147,11 @@ export function dateStamp(now: Date): string {
   return now.toISOString().slice(0, 10);
 }
 
-/** Ask the host for its platform, falling back without turning it into an error. */
-export async function hostPlatform(
-  info: (() => Promise<PackHostInfo>) | undefined,
+/** Ask the superapp for its platform, falling back without turning it into an error. */
+export async function superappPlatform(
+  info: (() => Promise<SuperappInfo>) | undefined,
   fallback: string,
-  fail: PackFail,
+  fail: MiniappFail,
 ): Promise<string> {
   try {
     const value = await info?.();
@@ -159,7 +159,7 @@ export async function hostPlatform(
       return value.platform;
     }
   } catch (error) {
-    fail("could not read the host's platform", error);
+    fail("could not read the superapp's platform", error);
   }
   return fallback;
 }
@@ -168,26 +168,26 @@ export async function hostPlatform(
  * Open a person-consented file and hand its handle to `use`.
  *
  * The handle is closed even when `use` throws. A cancelled picker answers
- * `null`; a host without the picker or a picker refusal throws a
- * `PackFilePickerError` with a sentence the adapter can show.
+ * `null`; a superapp without the picker or a picker refusal throws a
+ * `MiniappFilePickerError` with a sentence the adapter can show.
  */
 export async function withPickedFile<T>(
   files: Partial<FilesService> | null,
   filters: readonly FileFilter[],
   missing: string,
-  fail: PackFail,
+  fail: MiniappFail,
   use: (handle: FileHandle) => Promise<T>,
 ): Promise<T | null> {
   const pickOpen = files?.pickOpen;
   if (files === null || typeof pickOpen !== "function") {
-    throw new PackFilePickerError(missing, "unavailable");
+    throw new MiniappFilePickerError(missing, "unavailable");
   }
 
   let handle: FileHandle | null;
   try {
     handle = await pickOpen.call(files, filters);
   } catch (error) {
-    throw new PackFilePickerError(
+    throw new MiniappFilePickerError(
       `The file picker could not open: ${describeError(error)}`,
       "failed",
     );
@@ -206,19 +206,19 @@ export async function withSaveFile<T>(
   files: Partial<FilesService> | null,
   suggestedName: string,
   missing: string,
-  fail: PackFail,
+  fail: MiniappFail,
   use: (handle: FileHandle) => Promise<T>,
 ): Promise<T | null> {
   const pickSave = files?.pickSave;
   if (files === null || typeof pickSave !== "function") {
-    throw new PackFilePickerError(missing, "unavailable");
+    throw new MiniappFilePickerError(missing, "unavailable");
   }
 
   let handle: FileHandle | null;
   try {
     handle = await pickSave.call(files, suggestedName);
   } catch (error) {
-    throw new PackFilePickerError(
+    throw new MiniappFilePickerError(
       `The file picker could not open: ${describeError(error)}`,
       "failed",
     );
@@ -245,7 +245,7 @@ export async function writeTextToHandle(
   }
 }
 
-/** Copy a person-chosen folder into the pack's own root. */
+/** Copy a person-chosen folder into the miniapp's own root. */
 export async function pickFolder(
   files: Partial<FilesService> | null,
   missing: string,
@@ -255,14 +255,14 @@ export async function pickFolder(
   return importFolder.call(files);
 }
 
-export interface PackEmitter<T> {
+export interface MiniappEmitter<T> {
   add(listener: (value: T) => void): () => void;
-  emit(value: T, fail: PackFail, context: string): void;
+  emit(value: T, fail: MiniappFail, context: string): void;
   clear(): void;
 }
 
 /** A tiny listener set whose one failure never stops the other listeners. */
-export function createEmitter<T>(): PackEmitter<T> {
+export function createEmitter<T>(): MiniappEmitter<T> {
   const listeners = new Set<(value: T) => void>();
   return {
     add(listener) {
@@ -286,10 +286,10 @@ export function createEmitter<T>(): PackEmitter<T> {
   };
 }
 
-export function createPackBridge<Document>(
-  options: PackBridgeOptions<Document>,
-): PackBridge<Document> {
-  const { app, host, noun } = options;
+export function createMiniappBridge<Document>(
+  options: MiniappBridgeOptions<Document>,
+): MiniappBridge<Document> {
+  const { app, superapp, noun } = options;
   const debounceMs = options.debounceMs ?? 0;
   const captureFailure = options.captureFailure ?? false;
   const retryOnFailure = options.retryOnFailure ?? true;
@@ -303,26 +303,26 @@ export function createPackBridge<Document>(
   const cleanups: Array<() => void> = [];
 
   function notice(message: string): void {
-    console.warn(`${app} pack: ${message}`);
+    console.warn(`${app} miniapp: ${message}`);
     noticeLog.push(message);
     if (noticeLog.length > NOTICE_LIMIT) noticeLog.shift();
   }
 
   function fail(context: string, error: unknown): void {
-    console.error(`${app} pack: ${context}`, error);
+    console.error(`${app} miniapp: ${context}`, error);
   }
 
   function documents(): DocumentsService {
-    if (host.documents === undefined) {
+    if (superapp.documents === undefined) {
       throw new Error(
-        `This host does not provide the documents service, so ${app} cannot open a ${noun}.`,
+        `This superapp does not provide the documents service, so ${app} cannot open a ${noun}.`,
       );
     }
-    return host.documents;
+    return superapp.documents;
   }
 
   function files(): Partial<FilesService> | null {
-    return host.files ?? null;
+    return superapp.files ?? null;
   }
 
   function cancelTimer(): void {
@@ -447,7 +447,7 @@ export function createPackBridge<Document>(
       }
     }
 
-    const lifecycle = host.lifecycle;
+    const lifecycle = superapp.lifecycle;
     if (lifecycle?.onFlush !== undefined) {
       addCleanup(lifecycle.onFlush(() => flushBoundary("flush")));
     }

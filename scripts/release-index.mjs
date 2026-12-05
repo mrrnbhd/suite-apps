@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 /**
- * Build and publish the signed catalogue index from the packs a release built.
+ * Build and publish the signed catalogue index from the miniapps a release built.
  *
- * The release job ships Flatpaks and an APK; a pack is published separately.
- * Each pack build command this script is given writes its `.suiteminiapp` into
- * `.dev/release/packs`, and the index is then built from exactly those bytes
- * with `scripts/pack-index.mjs`, so an entry hash describes what shipped.
+ * The release job ships Flatpaks and an APK; a miniapp is published separately.
+ * Each miniapp build command this script is given writes its `.suiteminiapp` into
+ * `.dev/release/miniapps`, and the index is then built from exactly those bytes
+ * with `scripts/miniapp-index.mjs`, so an entry hash describes what shipped.
  *
  *   node scripts/release-index.mjs [--build "<command>"]… [options]
  *   node scripts/release-index.mjs --publish
@@ -15,9 +15,9 @@
  *
  * With no `--build`, nothing is staged and the step says so:
  *
- *   no packs to index; index not published
+ *   no miniapps to index; index not published
  *
- * That is a true statement about a release with no pack artifact, not a
+ * That is a true statement about a release with no miniapp artifact, not a
  * misconfiguration, so it does not fail. A **build that produces no archive**,
  * a **missing operator key**, or a **fingerprint that does not match the pin**
  * fails loudly before anything is signed.
@@ -28,11 +28,11 @@
  * (a detached signature over the exact file bytes) and
  * `.dev/release/index-release.json` for the release notes. With `--publish` it
  * uploads the index, the signature and the archives to the Flatpak remote's own
- * bucket, under `/packs/`, and invalidates only the two mutable names.
+ * bucket, under `/miniapps/`, and invalidates only the two mutable names.
  *
- * The operator key is a trust root separate from the pack publisher key. It is
+ * The operator key is a trust root separate from the miniapp publisher key. It is
  * `SUITE_INDEX_KEY` (or `--key`), and `SUITE_INDEX_KEY_FINGERPRINT` (or
- * `--fingerprint`) is the value a host pins. Only the fingerprint is printed;
+ * `--fingerprint`) is the value a superapp pins. Only the fingerprint is printed;
  * the private key never is.
  *
  * Usage:
@@ -41,43 +41,43 @@
  *   node scripts/release-index.mjs --help
  */
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { basename, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
+  miniappIndexDigest,
   normalisePublisherFingerprint,
-  packIndexDigest,
-  parsePackIndexJson,
+  parseMiniappIndexJson,
   publicKeyFromSecret,
   publisherKeyFingerprint,
   signBytes,
   verifyBytes,
-  verifyPackIndex,
+  verifyMiniappIndex,
 } from "@suite/miniapp";
 import {
+  commandText,
   DEFAULT_PUBLIC_URL,
   INDEX_FILE,
   INDEX_SIGNATURE_FILE,
-  commandText,
   indexSignatureUrl,
   indexUrl,
 } from "./lib/flatpakRemote.mjs";
+import { ROOT } from "./lib/keys.mjs";
+import { cardPathForArchive } from "./lib/miniappCard.mjs";
 import {
   DEFAULT_EXPIRES_DAYS,
   INDEX_METADATA_FILE,
-  PACKS_DIR,
   indexUploadCommands,
+  MINIAPPS_DIR,
+  miniappUrlBase,
   nextIndexState,
-  packUrlBase,
 } from "./lib/releaseIndex.mjs";
-import { buildPackIndex, seedBase64, archiveEntry } from "./pack-index.mjs";
-import { ROOT } from "./lib/keys.mjs";
-import { cardPathForArchive } from "./lib/packCard.mjs";
+import { archiveEntry, buildMiniappIndex, seedBase64 } from "./miniapp-index.mjs";
 
-export { INDEX_FILE, INDEX_SIGNATURE_FILE, INDEX_METADATA_FILE };
+export { INDEX_FILE, INDEX_METADATA_FILE, INDEX_SIGNATURE_FILE };
 
-/** The sentence a release with no pack artifact prints, and a publish checks for. */
-export const NO_PACKS_MESSAGE = "no packs to index; index not published";
+/** The sentence a release with no miniapp artifact prints, and a publish checks for. */
+export const NO_MINIAPPS_MESSAGE = "no miniapps to index; index not published";
 
 const OUT_DIR = ".dev/release";
 
@@ -171,15 +171,13 @@ export function splitCommandLine(command) {
   return args;
 }
 
-/** Run one pack build as a program and argument list, never through a shell. */
+/** Run one miniapp build as a program and argument list, never through a shell. */
 function runBuild(build) {
   const [command, ...args] = splitCommandLine(build);
   const result = spawnSync(command, args, { stdio: "inherit", cwd: ROOT });
   if (result.error !== undefined) throw result.error;
   if (result.status !== 0) {
-    throw new Error(
-      `pack build failed: ${build} exited ${result.status}; nothing was signed`,
-    );
+    throw new Error(`miniapp build failed: ${build} exited ${result.status}; nothing was signed`);
   }
 }
 
@@ -194,7 +192,7 @@ function archivesIn(directory) {
 /**
  * The card beside every staged archive.
  *
- * A card is part of the pack build's output, not an optional extra: an index
+ * A card is part of the miniapp build's output, not an optional extra: an index
  * whose entry has no card gives a Home a tile it cannot draw, so a missing card
  * fails the publication instead of shipping the archive alone.
  */
@@ -203,7 +201,7 @@ function cardsForArchives(archives) {
     const card = cardPathForArchive(archive);
     if (!existsSync(card)) {
       throw new Error(
-        `${archive} has no card at ${card}; the pack build writes it beside the archive, ` +
+        `${archive} has no card at ${card}; the miniapp build writes it beside the archive, ` +
           "and the catalogue publishes both or neither.",
       );
     }
@@ -222,10 +220,10 @@ function clearOutputs(outDir) {
  * Verify the index the remote serves today and reduce it to what the chain
  * needs. It is verified at its own generation time so an index that lapsed
  * while nobody published can still be succeeded; the new `expires` is what a
- * host checks.
+ * superapp checks.
  */
 async function priorState(text, publicKey) {
-  const parsed = parsePackIndexJson(text);
+  const parsed = parseMiniappIndexJson(text);
   if (!parsed.ok) {
     throw new Error(
       `the published index does not parse: ${parsed.issues
@@ -233,7 +231,7 @@ async function priorState(text, publicKey) {
         .join("; ")}`,
     );
   }
-  const verified = await verifyPackIndex(parsed.value, {
+  const verified = await verifyMiniappIndex(parsed.value, {
     operatorKeys: [publicKey],
     now: new Date(parsed.value.generatedAt),
   });
@@ -242,7 +240,7 @@ async function priorState(text, publicKey) {
   }
   return {
     sequence: parsed.value.sequence,
-    digest: await packIndexDigest(parsed.value),
+    digest: await miniappIndexDigest(parsed.value),
     // The full verified entries are reusable verbatim when a rebuild produces
     // the same bytes for a version that is already published.
     entries: parsed.value.entries,
@@ -250,7 +248,7 @@ async function priorState(text, publicKey) {
 }
 
 /** Compare two dotted numeric versions; a prerelease tag never sorts above its release. */
-export function comparePackVersions(left, right) {
+export function compareMiniappVersions(left, right) {
   const a = String(left).split("-")[0].split(".").map(Number);
   const b = String(right).split("-")[0].split(".").map(Number);
   for (let index = 0; index < Math.max(a.length, b.length); index += 1) {
@@ -262,25 +260,25 @@ export function comparePackVersions(left, right) {
 }
 
 /**
- * A pack version names its bytes, because the archive URL is cached as
+ * A miniapp version names its bytes, because the archive URL is cached as
  * immutable. Publishing different bytes under a published version leaves every
  * cached client refusing an archive the index says it should accept, and moving
  * backwards re-offers something a rollback already retired.
  *
  * The build is deterministic, so an unchanged source produces the same digest;
- * a difference here means the pack changed without a version bump.
+ * a difference here means the miniapp changed without a version bump.
  */
-export function packVersionProblems(priorEntries, nextEntries) {
+export function miniappVersionProblems(priorEntries, nextEntries) {
   const published = new Map(priorEntries.map((entry) => [entry.id, entry]));
   const problems = [];
   for (const next of nextEntries) {
     const before = published.get(next.id);
     if (before === undefined) continue;
-    const order = comparePackVersions(next.version, before.version);
+    const order = compareMiniappVersions(next.version, before.version);
     if (order < 0) {
       problems.push(
         `${next.id} ${next.version} is older than the published ${before.version}; ` +
-          "a catalogue publish never moves a pack backwards",
+          "a catalogue publish never moves a miniapp backwards",
       );
       continue;
     }
@@ -288,7 +286,7 @@ export function packVersionProblems(priorEntries, nextEntries) {
       problems.push(
         `${next.id} ${next.version} is already published with different bytes ` +
           `(${before.archive.sha256.slice(0, 12)} -> ${next.archive.sha256.slice(0, 12)}); ` +
-          "bump the pack version before publishing",
+          "bump the miniapp version before publishing",
       );
     }
   }
@@ -303,7 +301,7 @@ export function packVersionProblems(priorEntries, nextEntries) {
  */
 export async function prepareIndex({
   builds,
-  packsDir = join(ROOT, PACKS_DIR),
+  miniappsDir = join(ROOT, MINIAPPS_DIR),
   outDir = join(ROOT, OUT_DIR),
   privateKey,
   expectedFingerprint,
@@ -317,20 +315,20 @@ export async function prepareIndex({
 }) {
   if (!Array.isArray(builds) || builds.length === 0) {
     clearOutputs(outDir);
-    rmSync(packsDir, { recursive: true, force: true });
-    log(`${NO_PACKS_MESSAGE}\n`);
-    return { prepared: false, reason: NO_PACKS_MESSAGE };
+    rmSync(miniappsDir, { recursive: true, force: true });
+    log(`${NO_MINIAPPS_MESSAGE}\n`);
+    return { prepared: false, reason: NO_MINIAPPS_MESSAGE };
   }
 
   if (typeof privateKey !== "string" || privateKey.trim().length === 0) {
     throw new Error(
       "SUITE_INDEX_KEY (or --key) is required: a catalogue index is signed by the " +
-        "operator key, never by a pack publisher key, and is not skipped.",
+        "operator key, never by a miniapp publisher key, and is not skipped.",
     );
   }
   if (typeof expectedFingerprint !== "string" || expectedFingerprint.trim().length === 0) {
     throw new Error(
-      "SUITE_INDEX_KEY_FINGERPRINT (or --fingerprint) is required, so a host can pin the " +
+      "SUITE_INDEX_KEY_FINGERPRINT (or --fingerprint) is required, so a superapp can pin the " +
         "operator key deliberately.",
     );
   }
@@ -347,17 +345,17 @@ export async function prepareIndex({
   }
   log(`catalogue operator fingerprint ${fingerprint}\n`);
 
-  rmSync(packsDir, { recursive: true, force: true });
-  mkdirSync(packsDir, { recursive: true });
+  rmSync(miniappsDir, { recursive: true, force: true });
+  mkdirSync(miniappsDir, { recursive: true });
   for (const build of builds) {
-    log(`building pack: ${build}\n`);
+    log(`building miniapp: ${build}\n`);
     run(build);
   }
 
-  const archives = archivesIn(packsDir);
+  const archives = archivesIn(miniappsDir);
   if (archives.length === 0) {
     throw new Error(
-      `The ${builds.length} pack build command(s) produced no .suiteminiapp in ${packsDir}; ` +
+      `The ${builds.length} miniapp build command(s) produced no .suiteminiapp in ${miniappsDir}; ` +
         "refusing to publish an index that describes nothing.",
     );
   }
@@ -367,13 +365,13 @@ export async function prepareIndex({
       ? null
       : await priorState(priorIndex, publicKey);
 
-  // A pack version names its bytes. When a rebuild of a version that is already
-  // published produces the same digest, the pack is unchanged and the lane
+  // A miniapp version names its bytes. When a rebuild of a version that is already
+  // published produces the same digest, the miniapp is unchanged and the lane
   // reuses the published entry instead of uploading the same bytes again. A
   // different digest is still a refusal: the immutable URL cannot serve two
   // meanings for one version.
   const published = new Map((prior?.entries ?? []).map((entry) => [entry.id, entry]));
-  const archiveBase = packUrlBase(urlBase);
+  const archiveBase = miniappUrlBase(urlBase);
   const freshArchives = [];
   const entries = [];
   const reused = [];
@@ -382,7 +380,7 @@ export async function prepareIndex({
     const before = published.get(entry.id);
     if (
       before !== undefined &&
-      comparePackVersions(entry.version, before.version) === 0 &&
+      compareMiniappVersions(entry.version, before.version) === 0 &&
       entry.archive.sha256 === before.archive.sha256
     ) {
       reused.push({ archive: basename(archive), entry: before });
@@ -393,10 +391,10 @@ export async function prepareIndex({
     entries.push(entry);
   }
   const cards = cardsForArchives(freshArchives);
-  for (const pack of reused) {
+  for (const miniapp of reused) {
     log(
-      `reusing published ${pack.entry.id} ${pack.entry.version} ` +
-        `(${pack.entry.archive.sha256.slice(0, 12)}): ${pack.archive} is unchanged\n`,
+      `reusing published ${miniapp.entry.id} ${miniapp.entry.version} ` +
+        `(${miniapp.entry.archive.sha256.slice(0, 12)}): ${miniapp.archive} is unchanged\n`,
     );
   }
 
@@ -404,7 +402,7 @@ export async function prepareIndex({
 
   mkdirSync(outDir, { recursive: true });
   const indexPath = join(outDir, INDEX_FILE);
-  const built = await buildPackIndex({
+  const built = await buildMiniappIndex({
     entries,
     urlBase: archiveBase,
     sequence: state.sequence,
@@ -417,17 +415,15 @@ export async function prepareIndex({
   });
 
   if (prior !== null) {
-    const problems = packVersionProblems(prior.entries, built.index.entries);
+    const problems = miniappVersionProblems(prior.entries, built.index.entries);
     if (problems.length > 0) {
-      throw new Error(
-        `the catalogue cannot publish these packs:\n  ${problems.join("\n  ")}`,
-      );
+      throw new Error(`the catalogue cannot publish these miniapps:\n  ${problems.join("\n  ")}`);
     }
   }
 
   // A detached signature over the exact file bytes lets a mirror prove the
   // download before it parses it; the document's own signatures verify the
-  // canonical bytes the host actually reads.
+  // canonical bytes the superapp actually reads.
   const signaturePath = join(outDir, INDEX_SIGNATURE_FILE);
   const fileBytes = new TextEncoder().encode(built.json);
   const signature = signBytes(fileBytes, seed);
@@ -449,9 +445,9 @@ export async function prepareIndex({
         signatureUrl: indexSignatureUrl(urlBase),
         fingerprint,
         digest: built.digest,
-        packs: archives.map((path) => basename(path)),
-        packPaths: freshArchives.map((path) => relative(ROOT, path)),
-        reusedPacks: reused.map((pack) => pack.archive),
+        miniapps: archives.map((path) => basename(path)),
+        miniappPaths: freshArchives.map((path) => relative(ROOT, path)),
+        reusedMiniapps: reused.map((miniapp) => miniapp.archive),
         cards: cards.map((path) => basename(path)),
         cardPaths: cards.map((path) => relative(ROOT, path)),
       },
@@ -461,7 +457,7 @@ export async function prepareIndex({
   );
 
   log(
-    `index sequence ${built.index.sequence}, ${built.index.entries.length} pack(s), ` +
+    `index sequence ${built.index.sequence}, ${built.index.entries.length} miniapp(s), ` +
       `expires ${state.expires}\n`,
   );
   log(
@@ -479,7 +475,7 @@ export async function prepareIndex({
     metadataPath,
     archives,
     cards,
-    reused: reused.map((pack) => pack.archive),
+    reused: reused.map((miniapp) => miniapp.archive),
   };
 }
 
@@ -495,8 +491,8 @@ export function publishPrepared({
   const signaturePath = join(outDir, INDEX_SIGNATURE_FILE);
   const metadataPath = join(outDir, INDEX_METADATA_FILE);
   if (!existsSync(indexPath) || !existsSync(signaturePath) || !existsSync(metadataPath)) {
-    log(`${NO_PACKS_MESSAGE}\n`);
-    return { published: false, reason: NO_PACKS_MESSAGE };
+    log(`${NO_MINIAPPS_MESSAGE}\n`);
+    return { published: false, reason: NO_MINIAPPS_MESSAGE };
   }
 
   if (typeof bucket !== "string" || bucket.trim().length === 0) {
@@ -509,17 +505,17 @@ export function publishPrepared({
   }
 
   const metadata = JSON.parse(readFileSync(metadataPath, "utf8"));
-  const packPaths = Array.isArray(metadata.packPaths)
-    ? metadata.packPaths.map((path) => join(ROOT, path))
-    : (Array.isArray(metadata.packs) ? metadata.packs : []).map((name) =>
-        join(ROOT, PACKS_DIR, name),
+  const miniappPaths = Array.isArray(metadata.miniappPaths)
+    ? metadata.miniappPaths.map((path) => join(ROOT, path))
+    : (Array.isArray(metadata.miniapps) ? metadata.miniapps : []).map((name) =>
+        join(ROOT, MINIAPPS_DIR, name),
       );
   const cardPaths = Array.isArray(metadata.cardPaths)
     ? metadata.cardPaths.map((path) => join(ROOT, path))
     : (Array.isArray(metadata.cards) ? metadata.cards : []).map((name) =>
-        join(ROOT, PACKS_DIR, name),
+        join(ROOT, MINIAPPS_DIR, name),
       );
-  for (const path of [...packPaths, ...cardPaths]) {
+  for (const path of [...miniappPaths, ...cardPaths]) {
     if (!existsSync(path)) {
       throw new Error(
         `${path} was staged but is gone; refusing to publish an index with a dead entry.`,
@@ -532,7 +528,7 @@ export function publishPrepared({
     distribution,
     indexPath,
     signaturePath,
-    packPaths,
+    miniappPaths,
     cardPaths,
   });
   for (const step of commands) {
@@ -575,12 +571,12 @@ function usage() {
   node scripts/release-index.mjs [--build "<command>"]… [options]
   node scripts/release-index.mjs --publish
 
-  --build <command>       build one pack and write its .suiteminiapp into
-                          ${PACKS_DIR}; repeatable, all four packs today. The
+  --build <command>       build one miniapp and write its .suiteminiapp into
+                          ${MINIAPPS_DIR}; repeatable, all four miniapps today. The
                           value is a program and arguments, not shell syntax:
                           quote an argument that contains spaces.
   --publish               upload the staged index and archives
-  --packs-dir <dir>       where the build commands write archives
+  --miniapps-dir <dir>       where the build commands write archives
   --out-dir <dir>         where index.json, index.json.sig and metadata go
   --key <base64>          operator signing key; default $SUITE_INDEX_KEY
   --fingerprint <value>   the pinned fingerprint; default $SUITE_INDEX_KEY_FINGERPRINT
@@ -595,7 +591,7 @@ function usage() {
   --help                  print this text
 
 A missing operator key or a mismatched fingerprint fails the step. No --build
-prints "${NO_PACKS_MESSAGE}" and stages nothing.
+prints "${NO_MINIAPPS_MESSAGE}" and stages nothing.
 `;
 }
 
@@ -608,7 +604,7 @@ export async function main(argv, { fetchImpl = fetch } = {}) {
   const known = new Set([
     "--build",
     "--publish",
-    "--packs-dir",
+    "--miniapps-dir",
     "--out-dir",
     "--key",
     "--fingerprint",
@@ -628,12 +624,9 @@ export async function main(argv, { fetchImpl = fetch } = {}) {
   }
 
   const outDir = resolve(argumentValue(argv, "--out-dir") ?? join(ROOT, OUT_DIR));
-  const bucket =
-    commandValue(argv, "--bucket") ?? process.env.SUITE_FLATPAK_S3_BUCKET ?? "";
+  const bucket = commandValue(argv, "--bucket") ?? process.env.SUITE_FLATPAK_S3_BUCKET ?? "";
   const distribution =
-    commandValue(argv, "--distribution") ??
-    process.env.SUITE_FLATPAK_CLOUDFRONT_DISTRIBUTION ??
-    "";
+    commandValue(argv, "--distribution") ?? process.env.SUITE_FLATPAK_CLOUDFRONT_DISTRIBUTION ?? "";
 
   if (argv.includes("--publish")) {
     publishPrepared({ outDir, bucket, distribution });
@@ -643,7 +636,7 @@ export async function main(argv, { fetchImpl = fetch } = {}) {
   const builds = valuesOf(argv, "--build");
   if (builds.length === 0) {
     clearOutputs(outDir);
-    process.stdout.write(`${NO_PACKS_MESSAGE}\n`);
+    process.stdout.write(`${NO_MINIAPPS_MESSAGE}\n`);
     return 0;
   }
 
@@ -657,13 +650,11 @@ export async function main(argv, { fetchImpl = fetch } = {}) {
 
   await prepareIndex({
     builds,
-    packsDir: resolve(argumentValue(argv, "--packs-dir") ?? join(ROOT, PACKS_DIR)),
+    miniappsDir: resolve(argumentValue(argv, "--miniapps-dir") ?? join(ROOT, MINIAPPS_DIR)),
     outDir,
     privateKey: argumentValue(argv, "--key") ?? process.env.SUITE_INDEX_KEY ?? "",
     expectedFingerprint:
-      argumentValue(argv, "--fingerprint") ??
-      process.env.SUITE_INDEX_KEY_FINGERPRINT ??
-      "",
+      argumentValue(argv, "--fingerprint") ?? process.env.SUITE_INDEX_KEY_FINGERPRINT ?? "",
     priorIndex,
     now: now === undefined ? new Date() : new Date(now),
     expiresDays:

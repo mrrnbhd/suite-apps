@@ -26,9 +26,9 @@ const state: MonthState = {
 };
 
 const meta = {
-  title: "Packs/Budget/Month header",
+  title: "Miniapps/Budget/Month header",
   component: MonthHeader,
-  tags: ["pack:budget", "layer:surface", "status:experimental"],
+  tags: ["miniapp:budget", "layer:surface", "status:experimental"],
   args: {
     state,
     currency: "USD",

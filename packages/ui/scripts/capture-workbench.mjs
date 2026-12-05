@@ -23,7 +23,7 @@ if (!existsSync(indexPath)) {
 
 const { stories } = JSON.parse(readFileSync(indexPath, "utf8"));
 const targets = stories.filter(
-  (story) => story.title.startsWith("Packs/") && story.name !== "Default",
+  (story) => story.title.startsWith("Miniapps/") && story.name !== "Default",
 );
 
 mkdirSync(outDir, { recursive: true });

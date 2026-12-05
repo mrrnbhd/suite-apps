@@ -5,9 +5,9 @@ import {
   parseSuiteLink,
   suiteLinkFromArgv,
 } from "./deepLink.js";
-import type { PackInfo } from "./packs.js";
+import type { MiniappInfo } from "./miniapps.js";
 
-const packs: readonly PackInfo[] = [
+const miniapps: readonly MiniappInfo[] = [
   {
     id: "welcome",
     name: "Welcome",
@@ -16,7 +16,7 @@ const packs: readonly PackInfo[] = [
     entry: "index.html",
     capabilities: ["documents"],
     publisher: { id: "suite", fingerprint: "AA:BB" },
-    root: "/packs/welcome/1.0.0",
+    root: "/miniapps/welcome/1.0.0",
     source: "installed",
   },
   {
@@ -27,18 +27,18 @@ const packs: readonly PackInfo[] = [
     entry: "  ",
     capabilities: [],
     publisher: { id: "suite", fingerprint: "AA:BB" },
-    root: "/packs/empty/1.0.0",
+    root: "/miniapps/empty/1.0.0",
     source: "installed",
   },
 ];
 
 describe("suite link parsing", () => {
-  it("routes a link to the installed pack and carries a deep-link launch context", () => {
-    const result = parseSuiteLink("suite://welcome/notes/today", packs);
+  it("routes a link to the installed miniapp and carries a deep-link launch context", () => {
+    const result = parseSuiteLink("suite://welcome/notes/today", miniapps);
     expect(result.ok).toBe(true);
     if (!result.ok) return;
 
-    expect(result.value.pack.id).toBe("welcome");
+    expect(result.value.miniapp.id).toBe("welcome");
     expect(result.value.path).toBe("notes/today");
     expect(result.value.launch).toEqual({
       kind: "deep-link",
@@ -46,37 +46,37 @@ describe("suite link parsing", () => {
     });
   });
 
-  it("refuses a malformed pack id", () => {
-    expect(parseSuiteLink("suite://Not_A_Pack/notes", packs)).toMatchObject({
+  it("refuses a malformed miniapp id", () => {
+    expect(parseSuiteLink("suite://Not_A_Miniapp/notes", miniapps)).toMatchObject({
       ok: false,
       reason: "malformed-id",
     });
   });
 
-  it("refuses an unknown or uninstalled pack", () => {
-    expect(parseSuiteLink("suite://planner/workspace/x.planner", packs)).toMatchObject({
+  it("refuses an unknown or uninstalled miniapp", () => {
+    expect(parseSuiteLink("suite://planner/workspace/x.planner", miniapps)).toMatchObject({
       ok: false,
-      reason: "unknown-pack",
+      reason: "unknown-miniapp",
     });
   });
 
-  it("refuses a pack with no entry", () => {
-    expect(parseSuiteLink("suite://empty/notes", packs)).toMatchObject({
+  it("refuses a miniapp with no entry", () => {
+    expect(parseSuiteLink("suite://empty/notes", miniapps)).toMatchObject({
       ok: false,
       reason: "no-entry",
     });
   });
 
   it("refuses a link that is not a Suite link", () => {
-    expect(parseSuiteLink("https://example.com", packs)).toMatchObject({ ok: false });
-    expect(parseSuiteLink("suite-pack://default.welcome/index.html", packs)).toMatchObject({
+    expect(parseSuiteLink("https://example.com", miniapps)).toMatchObject({ ok: false });
+    expect(parseSuiteLink("suite-miniapp://default.welcome/index.html", miniapps)).toMatchObject({
       ok: false,
       reason: "not-a-suite-url",
     });
   });
 
   it("refuses credentials or a port", () => {
-    expect(parseSuiteLink("suite://user:welcome@welcome/notes", packs)).toMatchObject({
+    expect(parseSuiteLink("suite://user:welcome@welcome/notes", miniapps)).toMatchObject({
       ok: false,
       reason: "credentials-or-port",
     });

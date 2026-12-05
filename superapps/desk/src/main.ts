@@ -4,13 +4,13 @@ import { existsSync, readFileSync } from "node:fs";
 import { mkdir, readFile, stat } from "node:fs/promises";
 import { basename, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { isPublisherKeyTrusted, type PackDocument, SUITE_PUBLISHER_ID } from "@suite/miniapp";
-import { isPackCapability, type PackCapability } from "@suite/miniapp/capabilities";
+import { isPublisherKeyTrusted, type MiniappDocument, SUITE_PUBLISHER_ID } from "@suite/miniapp";
+import { isMiniappCapability, type MiniappCapability } from "@suite/miniapp/capabilities";
 import {
   type CommandOutcome,
   isMenuSlotAction,
-  type PackInstallProgress,
-  type PackInstallProgressUpdate,
+  type MiniappInstallProgress,
+  type MiniappInstallProgressUpdate,
   parseMenuSlots,
 } from "@suite/miniapp/contracts";
 import {
@@ -25,7 +25,7 @@ import {
 } from "@suite/superapp-runtime/electron";
 import { DEFAULT_BACKUP_LIMITS } from "@suite/superapp-runtime/policy/backup";
 import { DENSITIES, DENSITY_LABELS } from "@suite/theme";
-import type { PackInstallNotice } from "@suite/ui/chrome";
+import type { MiniappInstallNotice } from "@suite/ui/chrome";
 import {
   app,
   dialog,
@@ -57,17 +57,17 @@ import {
   BackupRestoreError,
   defaultBackupName,
   exportBackup,
-  type InstalledPackMetadata,
+  type InstalledMiniappMetadata,
   inspectBackup,
   recoverInterruptedRestore,
   restoreBackup,
   writeBackupFile,
 } from "./backup.js";
 import {
-  type CataloguePack,
+  type CatalogueMiniapp,
   catalogueEntry,
   catalogueRootFor,
-  installCataloguePack,
+  installCatalogueMiniapp,
   loadCatalogue,
 } from "./catalogue.js";
 import {
@@ -78,9 +78,9 @@ import {
 import {
   CommandBroker,
   type CommandListing,
-  type HostCommand,
   type ScopeView,
   type SearchView,
+  type SuperappCommand,
 } from "./commandBroker.js";
 import { invokeProvider, registerCommandChannels } from "./commandInvocation.js";
 import { type CommandProxyOperations, routeOverlayCommand } from "./commandProxy.js";
@@ -91,7 +91,7 @@ import {
   CAPABILITY_TITLES,
   CONSENT_FILE,
   ConsentDeniedError,
-  type ConsentPackVersion,
+  type ConsentMiniappVersion,
   type ConsentRecord,
   type ConsentRequest,
   consentTierFor,
@@ -103,7 +103,7 @@ import { DocumentMigrations, findDocument } from "./documentMigrations.js";
 import { DocumentStore, declaredDocumentSchemaVersion } from "./documents.js";
 import { type ExternalDialog, ExternalFilesService } from "./external.js";
 import { type AssociatedFile, associatedFileFromArgv } from "./fileOpen.js";
-import { type FilesScope, filesScope, PackFilesService } from "./files.js";
+import { type FilesScope, filesScope, MiniappFilesService } from "./files.js";
 import {
   installConsentInput,
   reviewedArchiveChange,
@@ -112,54 +112,58 @@ import {
 import { migrateHome } from "./home.js";
 import { catalogueIndexUrlFor, loadCatalogueIndex } from "./indexTrust.js";
 import {
-  checkPackArchive,
-  comparePackVersions,
-  describePackInstall,
-  InstalledPackError,
-  type InstalledPackInfo,
+  checkMiniappArchive,
+  compareMiniappVersions,
+  describeMiniappInstall,
+  InstalledMiniappError,
+  type InstalledMiniappInfo,
   type InstalledVersion,
-  installPackArchive,
-  loadInstalledPacks,
+  installMiniappArchive,
+  loadInstalledMiniapps,
   MAX_ARCHIVE_BYTES,
-  type PackInstallSummary,
-  type PackTrustOptions,
-  packInstallSummary,
-  uninstallPackVersion,
-} from "./installedPacks.js";
+  type MiniappInstallSummary,
+  type MiniappTrustOptions,
+  miniappInstallSummary,
+  uninstallMiniappVersion,
+} from "./installedMiniapps.js";
 import { type LibraryScope, LibraryWatch, revealDocument } from "./library.js";
 import { planUninstall } from "./lifecycle.js";
+import { documentScopeLabel, documentsRootFor } from "./miniappIdentity.js";
+import {
+  type DeviceKey,
+  deriveMiniappKey,
+  miniappIdentityView,
+  openDeviceKey,
+  signMiniappRecord,
+} from "./miniappIdentityKey.js";
+import {
+  devMiniappsEnabled,
+  mergeMiniappSources,
+  shouldOpenAfterInstall,
+} from "./miniappRegistry.js";
+import {
+  importRevocationAdvisory,
+  openRevocations,
+  type RevocationAdvisory,
+} from "./miniappRevocation.js";
+import {
+  discoverMiniapps,
+  externalLinkFor,
+  type MiniappInfo,
+  miniappAllows,
+  miniappOrigin,
+  miniappsRootFor,
+  SUPERAPP_CAPABILITIES,
+  SUPERAPP_CONTRACT_VERSION,
+  SUPERAPP_VERSION,
+  superappRingsFor,
+} from "./miniapps.js";
 import {
   completeOnboarding,
   isFirstRun,
   needsHomeLauncherMigration,
   recordHomeLauncherMigration,
 } from "./onboarding.js";
-import { documentScopeLabel, documentsRootFor } from "./packIdentity.js";
-import {
-  type DeviceKey,
-  derivePackKey,
-  openDeviceKey,
-  packIdentityView,
-  signPackRecord,
-} from "./packIdentityKey.js";
-import { devPacksEnabled, mergePackSources, shouldOpenAfterInstall } from "./packRegistry.js";
-import {
-  importRevocationAdvisory,
-  openRevocations,
-  type RevocationAdvisory,
-} from "./packRevocation.js";
-import {
-  discoverPacks,
-  externalLinkFor,
-  HOST_CAPABILITIES,
-  HOST_CONTRACT_VERSION,
-  HOST_VERSION,
-  hostRingsFor,
-  type PackInfo,
-  packAllows,
-  packOrigin,
-  packsRootFor,
-} from "./packs.js";
 import { checkPublisherRotation, parseRotationStatement } from "./publisherRotation.js";
 import {
   addTrustedPublisher,
@@ -186,7 +190,7 @@ import {
 } from "./reminders.js";
 import { ResetSuiteError, recoverInterruptedReset, resetSuite } from "./reset.js";
 import { SCREENS_INDEX_FILENAME, ScreenSet, writeScreenFile } from "./screens.js";
-import { type PackSender, packSender, packSenderForPack } from "./senders.js";
+import { type MiniappSender, miniappSender, miniappSenderForMiniapp } from "./senders.js";
 import {
   type BackupActionResult,
   type BackupInspectResult,
@@ -208,13 +212,13 @@ import {
   isOverlayAction,
   isOverlayCloseReason,
   isOverlayDescriptor,
+  MINIAPP_EVENT,
+  MINIAPP_IPC,
+  MINIAPP_SCHEME,
+  type MiniappConsentView,
+  type MiniappInfoView,
+  type MiniappLaunchContext,
   OVERLAY_IPC,
-  PACK_EVENT,
-  PACK_IPC,
-  PACK_SCHEME,
-  type PackConsentView,
-  type PackInfoView,
-  type PackLaunchContext,
   type RelayLifecycle,
   type RelayView,
   type ResetSuiteResult,
@@ -223,11 +227,11 @@ import {
 import { SpaceStore } from "./spaces.js";
 import {
   DEFAULT_THEME_CHOICE,
-  type HostThemeChoice,
-  isHostThemeChoice,
+  isSuperappThemeChoice,
   loadThemeChoice,
   presetFor,
   resolveThemeView,
+  type SuperappThemeChoice,
   saveThemeChoice,
   themeOptions,
 } from "./theme.js";
@@ -281,9 +285,9 @@ function packagedMetadata(): PackagedMetadata {
 /**
  * Suite.
  *
- * The host is deliberately small: it owns windows, tabs, the space document,
- * pack installation and the capability broker. It never imports a pack, parses an
- * app document or reads a sync key. Everything a pack may do crosses one of the
+ * The superapp is deliberately small: it owns windows, tabs, the space document,
+ * miniapp installation and the capability broker. It never imports a miniapp, parses an
+ * app document or reads a sync key. Everything a miniapp may do crosses one of the
  * handlers below, and every handler scopes the request to the sender.
  *
  * The product name is also the Electron data directory on Windows: a
@@ -311,7 +315,7 @@ protocol.registerSchemesAsPrivileged([
     privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true },
   },
   {
-    scheme: PACK_SCHEME,
+    scheme: MINIAPP_SCHEME,
     privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true },
   },
 ]);
@@ -319,7 +323,7 @@ protocol.registerSchemesAsPrivileged([
 let window: ShellWindow | null = null;
 let spaceStore: SpaceStore | null = null;
 let screenStore: ScreenSet | null = null;
-/** The Windows tray, created once the host can answer; null on every other platform. */
+/** The Windows tray, created once the superapp can answer; null on every other platform. */
 let tray: Tray | null = null;
 /** The slop update preference. Loaded before the first check, written by the menu. */
 let updatePreferences: UpdatePreferences = { version: 1, autoUpdate: true };
@@ -330,65 +334,65 @@ const updateTimers = new Set<NodeJS.Timeout>();
 /** A file association that arrived before the window existed. */
 let pendingFile: AssociatedFile | null = null;
 /**
- * The Command Surface (#225). Discovery reads the loaded packs; the broker owns
+ * The Command Surface (#225). Discovery reads the loaded miniapps; the broker owns
  * consent and the scoped channel. Recency and display-row cache are in-memory
- * host session state, never telemetry and never written to a profile.
+ * superapp session state, never telemetry and never written to a profile.
  */
 let commandBroker: CommandBroker | null = null;
 let commandRecency: CommandRecency | null = null;
 /**
- * The host's theme choice. Loaded from the profile before the first window and written back
- * whenever the View menu changes it, so every pack opened later starts in the same theme.
+ * The superapp's theme choice. Loaded from the profile before the first window and written back
+ * whenever the View menu changes it, so every miniapp opened later starts in the same theme.
  */
-let themeChoice: HostThemeChoice = DEFAULT_THEME_CHOICE;
+let themeChoice: SuperappThemeChoice = DEFAULT_THEME_CHOICE;
 /** The first-run wizard replaces the chrome until this data root records completion. */
 let firstRun = true;
 /**
  * One document store per publisher. The first-party publisher keeps the
- * `documents/<container>/<pack>` layout; any other publisher has its own root,
- * so the same pack id cannot read the previous owner's documents (S2.2).
+ * `documents/<container>/<miniapp>` layout; any other publisher has its own root,
+ * so the same miniapp id cannot read the previous owner's documents (S2.2).
  */
 const documentStores = new Map<string, DocumentStore>();
-let files: PackFilesService | null = null;
+let files: MiniappFilesService | null = null;
 let externalFiles: ExternalFilesService | null = null;
 /**
- * The host's device key (S2.6). It is the derivation root for `identity.pack`
+ * The superapp's device key (S2.6). It is the derivation root for `identity.miniapp`
  * and never crosses the bridge. A malformed file leaves it null and identity
- * calls refuse; the host does not mint a new key over one it could not read.
+ * calls refuse; the superapp does not mint a new key over one it could not read.
  */
 let deviceKey: DeviceKey | null = null;
 let trustStore: PublisherTrustStore | null = null;
 /** The one consent record (S4.2, S4.3), beside the publisher trust store. */
 let consentRecord: ConsentRecord | null = null;
-/** Advisories that refuse a new install. They never disable an installed pack. */
+/** Advisories that refuse a new install. They never disable an installed miniapp. */
 let revocations: readonly RevocationAdvisory[] = [];
-let packs: readonly PackInfo[] = [];
-let catalogue: readonly CataloguePack[] = [];
+let miniapps: readonly MiniappInfo[] = [];
+let catalogue: readonly CatalogueMiniapp[] = [];
 /** The sentence the catalogue shows about where its entries came from. */
 let catalogueSource = "The local catalogue directory is in use.";
 let installedVersions: readonly InstalledVersion[] = [];
 let pendingDeepLink: string | null = null;
-/** The host-owned reminder queue. A pack's rows outlive the pack being closed. */
+/** The superapp-owned reminder queue. A miniapp's rows outlive the miniapp being closed. */
 let reminderQueue: ReminderQueue | null = null;
 let reminderScheduler: ReminderScheduler | null = null;
-/** The host's recent list and the seen fingerprints its document watch compares. */
+/** The superapp's recent list and the seen fingerprints its document watch compares. */
 let recentsStore: RecentsStore | null = null;
 let libraryWatch: LibraryWatch | null = null;
-/** The supervised relay worker and the pack-facing broker over its socket. */
+/** The supervised relay worker and the miniapp-facing broker over its socket. */
 let relaySupervisor: RelaySupervisor | null = null;
 let relayBroker: RelayBroker | null = null;
 /** The one backup file chosen in the restore dialog, held behind an opaque token. */
 let selectedBackup: { token: string; path: string; name: string } | null = null;
-/** The largest file this host will read as a backup. */
+/** The largest file this superapp will read as a backup. */
 const MAX_BACKUP_BYTES = DEFAULT_BACKUP_LIMITS.maxContainerBytes;
 /** The quit hook prevents the first `before-quit`, stops the relay, then quits again. */
 let shuttingDown = false;
 
-/** The compressed archive cap this host opens from the picker. The reader enforces its own entry limits too. */
+/** The compressed archive cap this superapp opens from the picker. The reader enforces its own entry limits too. */
 const MAX_INSTALL_BYTES = MAX_ARCHIVE_BYTES;
 /** A rotation statement or a revocation advisory is a small JSON file. */
 const MAX_ADVISORY_BYTES = 64 * 1024;
-/** One host-mediated pack signature. Keep in sync with the preload's guard. */
+/** One superapp-mediated miniapp signature. Keep in sync with the preload's guard. */
 const MAX_IDENTITY_BYTES = 16 * 1024 * 1024;
 
 const gotLock = app.requestSingleInstanceLock();
@@ -398,7 +402,7 @@ if (!gotLock) {
   registerSuiteProtocol();
 
   // A second launch is how Linux and Windows deliver a `suite://` link or an
-  // associated `.suiteminiapp`/`.screen`. The lock keeps one host; this event
+  // associated `.suiteminiapp`/`.screen`. The lock keeps one superapp; this event
   // focuses it and routes the argument it arrived with. A file association is a
   // way to choose a file, not to skip the verification and confirmation path.
   app.on("second-instance", (_event, argv) => {
@@ -520,20 +524,20 @@ async function bootstrap(): Promise<void> {
   const loadedUpdates = await loadUpdatePreferences(dataRoot);
   updatePreferences = loadedUpdates.preferences;
   if (loadedUpdates.problem !== null) console.warn(`[desk] ${loadedUpdates.problem}`);
-  // The theme is profile state, like the device key: one answer for every pack this host
-  // opens, including a pack installed after the choice was made.
+  // The theme is profile state, like the device key: one answer for every miniapp this superapp
+  // opens, including a miniapp installed after the choice was made.
   themeChoice = await loadThemeChoice(dataRoot);
   firstRun = await isFirstRun(dataRoot);
   nativeTheme.themeSource = themeChoice.mode;
   installApplicationMenu();
-  // The device key is host data, not pack data. A missing file is a first run
+  // The device key is superapp data, not miniapp data. A missing file is a first run
   // and gets a fresh key; a malformed one is reported and leaves identity
-  // calls refused rather than silently changing every pack's identity.
+  // calls refused rather than silently changing every miniapp's identity.
   deviceKey = await openDeviceKey(join(dataRoot, "identity")).catch((error: unknown) => {
     console.warn("[desk] the device key could not be opened", error);
     return null;
   });
-  // The trust store is read before any pack: a pack is verified against it, so a
+  // The trust store is read before any miniapp: a miniapp is verified against it, so a
   // failure here must fall back to the preinstalled key, never to "trust all".
   trustStore = await openPublisherTrust(trustRootFor(dataRoot, process.env)).catch(
     (error: unknown) => {
@@ -544,7 +548,7 @@ async function bootstrap(): Promise<void> {
   // One consent record for every capability, beside the publisher trust store
   // (S4.3). A malformed file starts empty, so each capability is asked again.
   consentRecord = await openConsentRecord(join(trustRootFor(dataRoot, process.env), CONSENT_FILE));
-  // A malformed advisory file is reported and treated as empty; it is host
+  // A malformed advisory file is reported and treated as empty; it is superapp
   // state, not a trust root, so it does not fail the launch.
   revocations = await openRevocations(trustRootFor(dataRoot, process.env))
     .then((store) => store.revocations)
@@ -552,11 +556,11 @@ async function bootstrap(): Promise<void> {
       console.warn("[desk] the revocation advisories could not be opened", error);
       return [];
     });
-  // The reminder queue is host state under the profile, not pack data. Opening it
-  // before the pack scan lets a removed pack's rows be pruned in the same pass.
+  // The reminder queue is superapp state under the profile, not miniapp data. Opening it
+  // before the miniapp scan lets a removed miniapp's rows be pruned in the same pass.
   reminderQueue = await ReminderQueue.open(join(dataRoot, "reminders.json"));
-  // The recent list and the seen fingerprints are host state too. Both are
-  // opened before the pack scan so a pack that is gone leaves no live watch.
+  // The recent list and the seen fingerprints are superapp state too. Both are
+  // opened before the miniapp scan so a miniapp that is gone leaves no live watch.
   recentsStore = await RecentsStore.open(join(dataRoot, "recents.json"));
   libraryWatch = await LibraryWatch.open(join(dataRoot, "library.json"));
   // The catalogue is a drop directory. Creating it is a convenience; an absent
@@ -568,10 +572,10 @@ async function bootstrap(): Promise<void> {
   );
 
   await refreshCatalogue();
-  await refreshPacks();
+  await refreshMiniapps();
   await migrateLegacyConsentRecords();
   spaceStore = await SpaceStore.open(join(dataRoot, "spaces.loro"));
-  // The host's own Screens. Home is a role, so launch does not force a Home tab: a restored
+  // The superapp's own Screens. Home is a role, so launch does not force a Home tab: a restored
   // session keeps the tabs it saved, and a fresh data root shows the first-run wizard instead.
   // Opening Home is the Suite mark, the picker, or the wizard's last step.
   screenStore = await ScreenSet.open({
@@ -582,17 +586,17 @@ async function bootstrap(): Promise<void> {
     await migrateHome(screenStore);
     await recordHomeLauncherMigration(dataRoot);
   }
-  // One store per (container, pack) under the publisher's root. This is host
-  // data, deliberately separate from the pack's code root.
-  const fileService = new PackFilesService(join(dataRoot, "files"));
+  // One store per (container, miniapp) under the publisher's root. This is superapp
+  // data, deliberately separate from the miniapp's code root.
+  const fileService = new MiniappFilesService(join(dataRoot, "files"));
   files = fileService;
-  // The dialogs are host chrome; the absolute path a person picks stays here.
-  // `external.ts` turns it into an opaque, tab-scoped token for the pack.
+  // The dialogs are superapp chrome; the absolute path a person picks stays here.
+  // `external.ts` turns it into an opaque, tab-scoped token for the miniapp.
   externalFiles = new ExternalFilesService(externalDialog(), fileService);
 
   // The relay is a supervised worker, not a module in this process and not a
   // second copy of the Electron binary. It gets its own store and nothing else:
-  // no document root, no pack root, no device key.
+  // no document root, no miniapp root, no device key.
   relaySupervisor = new RelaySupervisor({
     worker: relayWorkerUrl(),
     store: join(dataRoot, "relay"),
@@ -600,8 +604,8 @@ async function bootstrap(): Promise<void> {
     logger: (line) => console.info(`[desk] ${line}`),
     onStatus: (status) => window?.setRelayStatus(relayView(status)),
   });
-  // The pack-facing side opens the socket and forwards bytes. It refuses any
-  // address or pin other than the relay this host supervises.
+  // The miniapp-facing side opens the socket and forwards bytes. It refuses any
+  // address or pin other than the relay this superapp supervises.
   relayBroker = new RelayBroker({
     runtime: () => ({
       ready: relaySupervisor?.ready ?? false,
@@ -613,13 +617,13 @@ async function bootstrap(): Promise<void> {
       frame: (webContentsId, token, frame) => {
         const contents = webContents.fromId(webContentsId);
         if (contents !== undefined && !contents.isDestroyed()) {
-          contents.send(PACK_EVENT.relayFrame, token, frame);
+          contents.send(MINIAPP_EVENT.relayFrame, token, frame);
         }
       },
       close: (webContentsId, token, reason) => {
         const contents = webContents.fromId(webContentsId);
         if (contents !== undefined && !contents.isDestroyed()) {
-          contents.send(PACK_EVENT.relayClosed, token, reason);
+          contents.send(MINIAPP_EVENT.relayClosed, token, reason);
         }
       },
     },
@@ -660,9 +664,9 @@ function dataRootFor(): string {
  * thread's imports of `@suite/sync-server` come from the app's own
  * `node_modules`. `SUITE_DESK_RELAY_WORKER` names a different file for a test.
  *
- * It must not be the host's executable. Under Flatpak that binary is
+ * It must not be the superapp's executable. Under Flatpak that binary is
  * zypak-wrapped, and a child started with `ELECTRON_RUN_AS_NODE=1` aborts in
- * zypak when the whitelisted environment has no session bus; the packaged host
+ * zypak when the whitelisted environment has no session bus; the packaged superapp
  * also fuses `runAsNode` off. A worker thread is Node code in this process.
  */
 function relayWorkerUrl(): URL {
@@ -677,7 +681,7 @@ function relayLifecycle(state: RelaySupervisorStatus["state"]): RelayLifecycle {
   return state;
 }
 
-/** The relay state the chrome draws. No frame, no document and no pack data. */
+/** The relay state the chrome draws. No frame, no document and no miniapp data. */
 function relayView(status: RelaySupervisorStatus): RelayView {
   return {
     state: relayLifecycle(status.state),
@@ -705,17 +709,17 @@ function currentRelayView(): RelayView {
   };
 }
 
-function relayScopeFor(sender: PackSender): RelayBrokerScope {
+function relayScopeFor(sender: MiniappSender): RelayBrokerScope {
   return {
     webContentsId: sender.webContentsId,
     tabId: sender.tabId,
-    packId: sender.packId,
-    allowed: packAllows(sender.pack, "relay"),
+    miniappId: sender.miniappId,
+    allowed: miniappAllows(sender.miniapp, "relay"),
   };
 }
 
 /**
- * Claim `suite://` for this host.
+ * Claim `suite://` for this superapp.
  *
  * A packaged app registers itself. A checkout runs through the Electron binary,
  * so the executable and the app path are passed explicitly; without them the
@@ -747,9 +751,9 @@ function handleDeepLink(url: string): void {
 /**
  * Route one associated file through the same verified path as the picker.
  *
- * A pack is still read, signature-checked and confirmed before anything is
+ * A miniapp is still read, signature-checked and confirmed before anything is
  * written; a Screen is validated before the store is touched. The OS chose the
- * file, not the pack, so this is a host action like **Add from a file…**.
+ * file, not the miniapp, so this is a superapp action like **Add from a file…**.
  */
 async function handleAssociatedFile(file: AssociatedFile): Promise<void> {
   const absolute = resolve(file.path);
@@ -765,7 +769,7 @@ async function handleAssociatedFile(file: AssociatedFile): Promise<void> {
     return;
   }
   if (window === null) {
-    // Before bootstrap finishes there is no store to open a pack into; hold the
+    // Before bootstrap finishes there is no store to open a miniapp into; hold the
     // request and let the drain after `openWindow` route it.
     if (spaceStore === null || screenStore === null) {
       pendingFile = { kind: file.kind, path: absolute };
@@ -775,8 +779,8 @@ async function handleAssociatedFile(file: AssociatedFile): Promise<void> {
     openWindow();
     pendingFile = null;
   }
-  if (file.kind === "pack") {
-    await installPackFromPath(absolute);
+  if (file.kind === "miniapp") {
+    await installMiniappFromPath(absolute);
     return;
   }
   await importScreenPath(absolute);
@@ -953,7 +957,7 @@ function packagedIconPath(): string | null {
 /**
  * Create the Windows tray once.
  *
- * The tray is a way back to the one host window, not a second chrome: no pack
+ * The tray is a way back to the one superapp window, not a second chrome: no miniapp
  * or document is named in it. Every other platform keeps the window as the only
  * surface, matching the Linux Flatpak.
  */
@@ -1027,13 +1031,13 @@ function trayAction(id: TrayItemId): void {
   }
 }
 
-function packTrustOptions(): PackTrustOptions {
+function miniappTrustOptions(): MiniappTrustOptions {
   return {
     publishers: trustStore?.publishers ?? [],
-    hostContractVersion: HOST_CONTRACT_VERSION,
-    hostVersion: HOST_VERSION,
-    hostCapabilities: HOST_CAPABILITIES,
-    rings: hostRingsFor(process.env.SUITE_DESK_RINGS),
+    superappContractVersion: SUPERAPP_CONTRACT_VERSION,
+    superappVersion: SUPERAPP_VERSION,
+    superappCapabilities: SUPERAPP_CAPABILITIES,
+    rings: superappRingsFor(process.env.SUITE_DESK_RINGS),
     revocations,
   };
 }
@@ -1048,20 +1052,20 @@ async function reloadRevocations(): Promise<void> {
 }
 
 /**
- * A sender's derived pack key, or a rejection.
+ * A sender's derived miniapp key, or a rejection.
  *
- * The capability is checked at the call, the same way `filesFor` answers: a pack
- * that did not declare `identity.pack` gets a refused call, not an empty key.
- * The tuple is `(publisher id, pack id)`; both come from the host's mapping, so
+ * The capability is checked at the call, the same way `filesFor` answers: a miniapp
+ * that did not declare `identity.miniapp` gets a refused call, not an empty key.
+ * The tuple is `(publisher id, miniapp id)`; both come from the superapp's mapping, so
  * a renderer cannot name either.
  */
-function identityFor(sender: PackSender) {
-  if (!packAllows(sender.pack, "identity.pack")) {
-    throw new Error("the identity.pack capability is not enabled for this pack");
+function identityFor(sender: MiniappSender) {
+  if (!miniappAllows(sender.miniapp, "identity.miniapp")) {
+    throw new Error("the identity.miniapp capability is not enabled for this miniapp");
   }
-  if (deviceKey === null) throw new Error("the host device key is not ready");
-  const publisherId = sender.pack.publisher?.id ?? SUITE_PUBLISHER_ID;
-  return derivePackKey(deviceKey, publisherId, sender.packId);
+  if (deviceKey === null) throw new Error("the superapp device key is not ready");
+  const publisherId = sender.miniapp.publisher?.id ?? SUITE_PUBLISHER_ID;
+  return deriveMiniappKey(deviceKey, publisherId, sender.miniappId);
 }
 
 /** The document store for a sender's publisher, created on first use. */
@@ -1075,8 +1079,8 @@ function documentsForPublisher(publisherId: string): DocumentStore {
   return store;
 }
 
-function documentsFor(sender: PackSender): DocumentStore {
-  return documentsForPublisher(sender.pack.publisher?.id ?? SUITE_PUBLISHER_ID);
+function documentsFor(sender: MiniappSender): DocumentStore {
+  return documentsForPublisher(sender.miniapp.publisher?.id ?? SUITE_PUBLISHER_ID);
 }
 
 function recentsService(): RecentsStore {
@@ -1092,10 +1096,10 @@ function consentService(): ConsentRecord {
 /**
  * Move the two hand-rolled answers into the one record, once.
  *
- * The old recents answer carries a publisher and pack; it is attached to the
+ * The old recents answer carries a publisher and miniapp; it is attached to the
  * version installed today and marked `recents-v1`. The old notification answer
- * was host-wide and names no pack, so it is not copied: notifications are asked
- * per pack at the token tier, and this log says why a person sees that question
+ * was superapp-wide and names no miniapp, so it is not copied: notifications are asked
+ * per miniapp at the token tier, and this log says why a person sees that question
  * again. Both legacy files are rewritten only after the record has been written.
  */
 async function migrateLegacyConsentRecords(): Promise<void> {
@@ -1104,10 +1108,10 @@ async function migrateLegacyConsentRecords(): Promise<void> {
   const reminders = reminderQueue;
   if (record === null || recents === null || reminders === null) return;
 
-  const installed: ConsentPackVersion[] = packs.map((pack) => ({
-    publisherId: pack.publisher?.id ?? SUITE_PUBLISHER_ID,
-    packId: pack.id,
-    version: pack.version,
+  const installed: ConsentMiniappVersion[] = miniapps.map((miniapp) => ({
+    publisherId: miniapp.publisher?.id ?? SUITE_PUBLISHER_ID,
+    miniappId: miniapp.id,
+    version: miniapp.version,
   }));
 
   try {
@@ -1120,7 +1124,7 @@ async function migrateLegacyConsentRecords(): Promise<void> {
     await reminders.discardLegacyPermission();
     if (result.notifications === "reasked") {
       console.info(
-        "[desk] the old notification permission named no pack; each pack is asked at its next reminder",
+        "[desk] the old notification permission named no miniapp; each miniapp is asked at its next reminder",
       );
     }
   } catch (error) {
@@ -1128,47 +1132,47 @@ async function migrateLegacyConsentRecords(): Promise<void> {
   }
 }
 
-function consentRequestFor(pack: PackInfo, capability: PackCapability): ConsentRequest {
+function consentRequestFor(miniapp: MiniappInfo, capability: MiniappCapability): ConsentRequest {
   return {
-    publisherId: pack.publisher?.id ?? SUITE_PUBLISHER_ID,
-    packId: pack.id,
-    version: pack.version,
+    publisherId: miniapp.publisher?.id ?? SUITE_PUBLISHER_ID,
+    miniappId: miniapp.id,
+    version: miniapp.version,
     capability,
     reason: CAPABILITY_REASONS[capability] ?? capability,
   };
 }
 
-/** Only this pack's answers, for its card. No other pack's entry is read here. */
-function consentViewsFor(pack: PackInfo): readonly PackConsentView[] {
+/** Only this miniapp's answers, for its card. No other miniapp's entry is read here. */
+function consentViewsFor(miniapp: MiniappInfo): readonly MiniappConsentView[] {
   if (consentRecord === null) return [];
   return consentRecord.viewsFor({
-    publisherId: pack.publisher?.id ?? SUITE_PUBLISHER_ID,
-    packId: pack.id,
-    version: pack.version,
+    publisherId: miniapp.publisher?.id ?? SUITE_PUBLISHER_ID,
+    miniappId: miniapp.id,
+    version: miniapp.version,
   });
 }
 
-/** The pack list the chrome paints, with each pack's own answers attached. */
-function packViews(): readonly PackInfo[] {
-  return packs.map((pack) => ({ ...pack, consent: consentViewsFor(pack) }));
+/** The miniapp list the chrome paints, with each miniapp's own answers attached. */
+function miniappViews(): readonly MiniappInfo[] {
+  return miniapps.map((miniapp) => ({ ...miniapp, consent: consentViewsFor(miniapp) }));
 }
 
 /**
  * The one consent surface (S4.2).
  *
  * Every capability asks here, in the moment, at the tier the spec names for it.
- * The dialog names the pack, the capability, the tier and the pack's stated
+ * The dialog names the miniapp, the capability, the tier and the miniapp's stated
  * reason; `ConsentRecord` remembers the answer and stops a remembered denial
  * from opening this dialog again.
  */
-async function askConsent(pack: PackInfo, capability: PackCapability): Promise<boolean> {
+async function askConsent(miniapp: MiniappInfo, capability: MiniappCapability): Promise<boolean> {
   if (window === null) return false;
   const tier = consentTierFor(capability);
   const reason = CAPABILITY_REASONS[capability] ?? capability;
   const answer = await dialog.showMessageBox(window.window, {
     type: "question",
     title: CAPABILITY_TITLES[capability] ?? `Allow ${capability}?`,
-    message: `${pack.name} wants to ${reason}.`,
+    message: `${miniapp.name} wants to ${reason}.`,
     detail: consentDetail(tier),
     buttons: ["Don't allow", "Allow"],
     defaultId: 0,
@@ -1189,9 +1193,12 @@ function consentDetail(tier: ReturnType<typeof consentTierFor>): string {
   return "Suite Desk asks once for this version and remembers your answer, including a refusal.";
 }
 
-async function ensurePackConsent(pack: PackInfo, capability: PackCapability): Promise<boolean> {
-  const request = consentRequestFor(pack, capability);
-  return consentService().ensure(request, () => askConsent(pack, capability));
+async function ensureMiniappConsent(
+  miniapp: MiniappInfo,
+  capability: MiniappCapability,
+): Promise<boolean> {
+  const request = consentRequestFor(miniapp, capability);
+  return consentService().ensure(request, () => askConsent(miniapp, capability));
 }
 
 function libraryService(): LibraryWatch {
@@ -1199,27 +1206,27 @@ function libraryService(): LibraryWatch {
   return libraryWatch;
 }
 
-function recentsScopeFor(sender: PackSender): RecentsScope {
+function recentsScopeFor(sender: MiniappSender): RecentsScope {
   return {
     containerId: sender.containerId,
-    publisherId: sender.pack.publisher?.id ?? SUITE_PUBLISHER_ID,
-    packId: sender.packId,
+    publisherId: sender.miniapp.publisher?.id ?? SUITE_PUBLISHER_ID,
+    miniappId: sender.miniappId,
   };
 }
 
-function libraryScopeFor(sender: PackSender): LibraryScope {
+function libraryScopeFor(sender: MiniappSender): LibraryScope {
   return recentsScopeFor(sender);
 }
 
 /**
- * Record a document the pack opened.
+ * Record a document the miniapp opened.
  *
- * The recent row is host state and the seen fingerprint keeps the watch honest,
+ * The recent row is superapp state and the seen fingerprint keeps the watch honest,
  * so neither is allowed to fail the open itself: a person losing a list is not a
  * reason to lose the document.
  */
 async function rememberOpened(
-  sender: PackSender,
+  sender: MiniappSender,
   document: Pick<DocumentSummary, "id" | "size" | "updatedAt">,
 ): Promise<void> {
   try {
@@ -1230,9 +1237,9 @@ async function rememberOpened(
   }
 }
 
-/** A save by the pack is not an external change, so it is marked seen. */
+/** A save by the miniapp is not an external change, so it is marked seen. */
 async function markSeen(
-  sender: PackSender,
+  sender: MiniappSender,
   document: Pick<DocumentSummary, "id" | "size" | "updatedAt">,
 ): Promise<void> {
   try {
@@ -1242,7 +1249,7 @@ async function markSeen(
   }
 }
 
-async function forgetDocument(sender: PackSender, id: string): Promise<void> {
+async function forgetDocument(sender: MiniappSender, id: string): Promise<void> {
   await Promise.all([
     libraryService()
       .forget(libraryScopeFor(sender), id)
@@ -1270,7 +1277,7 @@ async function refreshCatalogue(): Promise<void> {
   const root = catalogueRootFor(dataRootFor(), process.env);
   const url = catalogueIndexUrlFor(process.env);
   if (url === null) {
-    catalogue = await loadCatalogue(root, packTrustOptions(), null);
+    catalogue = await loadCatalogue(root, miniappTrustOptions(), null);
     catalogueSource = "The local catalogue directory is in use; no catalogue index is configured.";
     return;
   }
@@ -1281,15 +1288,15 @@ async function refreshCatalogue(): Promise<void> {
     fetch: (input, init) => net.fetch(input, init),
   });
   if (loaded.ok) {
-    catalogue = await loadCatalogue(root, packTrustOptions(), loaded.index);
+    catalogue = await loadCatalogue(root, miniappTrustOptions(), loaded.index);
     catalogueSource = `The published catalogue index is in use (sequence ${loaded.sequence}).`;
     console.info(
-      `[desk] catalogue index sequence ${loaded.sequence} verified; ${loaded.index.packs.length} entry(ies)`,
+      `[desk] catalogue index sequence ${loaded.sequence} verified; ${loaded.index.miniapps.length} entry(ies)`,
     );
     return;
   }
 
-  catalogue = await loadCatalogue(root, packTrustOptions(), null);
+  catalogue = await loadCatalogue(root, miniappTrustOptions(), null);
   catalogueSource =
     loaded.reason === "refused"
       ? `The local catalogue directory is in use; the published index was refused. ${loaded.message}`
@@ -1298,7 +1305,7 @@ async function refreshCatalogue(): Promise<void> {
 }
 
 /**
- * Rebuild the host's pack list.
+ * Rebuild the superapp's miniapp list.
  *
  * Verified installs under the data root are the load path. An unsigned directory
  * beside the checkout is added only when the dev switch opened; its issues are
@@ -1307,44 +1314,44 @@ async function refreshCatalogue(): Promise<void> {
  * Concurrent first-run installs each ask for a refresh. They queue instead of scanning over
  * each other, so the last scan sees every install that finished before it.
  */
-let packRefreshChain: Promise<void> = Promise.resolve();
+let miniappRefreshChain: Promise<void> = Promise.resolve();
 
-function refreshPacks(): Promise<void> {
-  const next = packRefreshChain.then(() => scanPacks());
-  packRefreshChain = next.catch(() => undefined);
+function refreshMiniapps(): Promise<void> {
+  const next = miniappRefreshChain.then(() => scanMiniapps());
+  miniappRefreshChain = next.catch(() => undefined);
   return next;
 }
 
-async function scanPacks(): Promise<void> {
-  const scan = await loadInstalledPacks(join(dataRootFor(), "packs"), packTrustOptions());
+async function scanMiniapps(): Promise<void> {
+  const scan = await loadInstalledMiniapps(join(dataRootFor(), "miniapps"), miniappTrustOptions());
   for (const issue of scan.issues) {
     const label = [issue.id ?? "unknown", issue.version ?? ""].join(" ").trim();
-    console.warn(`[desk] refused pack ${label}: ${issue.message}`);
+    console.warn(`[desk] refused miniapp ${label}: ${issue.message}`);
   }
 
-  const development = devPacksEnabled({ isPackaged: app.isPackaged, env: process.env })
-    ? discoverPacks(packsRootFor(app.getAppPath()), {
-        rings: hostRingsFor(process.env.SUITE_DESK_RINGS),
+  const development = devMiniappsEnabled({ isPackaged: app.isPackaged, env: process.env })
+    ? discoverMiniapps(miniappsRootFor(app.getAppPath()), {
+        rings: superappRingsFor(process.env.SUITE_DESK_RINGS),
       })
     : [];
 
-  packs = mergePackSources({ installed: scan.packs, development });
+  miniapps = mergeMiniappSources({ installed: scan.miniapps, development });
   installedVersions = scan.versions;
   await pruneReminders();
   console.info(
-    `[desk] ${packs.length} pack(s) available; ${catalogue.length} catalogue archive(s)`,
+    `[desk] ${miniapps.length} miniapp(s) available; ${catalogue.length} catalogue archive(s)`,
   );
 }
 
 /** What the chrome sees: no archive paths and no refusal codes. */
 function catalogueView(): readonly CatalogueEntry[] {
-  const active = new Map(packs.map((pack) => [pack.id, pack.version]));
-  return catalogue.map((pack) => catalogueEntry(pack, active.get(pack.id) ?? null));
+  const active = new Map(miniapps.map((miniapp) => [miniapp.id, miniapp.version]));
+  return catalogue.map((miniapp) => catalogueEntry(miniapp, active.get(miniapp.id) ?? null));
 }
 
 /** Every valid version with the loader's current choice marked. */
 function installedVersionViews(): readonly InstalledVersionView[] {
-  const current = new Map(packs.map((pack) => [pack.id, pack.version]));
+  const current = new Map(miniapps.map((miniapp) => [miniapp.id, miniapp.version]));
   return installedVersions.map((entry) => ({
     id: entry.id,
     version: entry.version,
@@ -1352,9 +1359,9 @@ function installedVersionViews(): readonly InstalledVersionView[] {
   }));
 }
 
-/** Replace the window's pack data from the module's last scan. */
-function publishPackData(): void {
-  window?.setPackData(packViews(), catalogueView(), installedVersionViews(), catalogueSource);
+/** Replace the window's miniapp data from the module's last scan. */
+function publishMiniappData(): void {
+  window?.setMiniappData(miniappViews(), catalogueView(), installedVersionViews(), catalogueSource);
 }
 
 function themeView(): ThemeView {
@@ -1362,15 +1369,18 @@ function themeView(): ThemeView {
 }
 
 /**
- * The View menu: the one place a person looks for how the host draws.
+ * The View menu: the one place a person looks for how the superapp draws.
  *
  * Brightness is `nativeTheme.themeSource`, so choosing Light, Dark or Follow the system also
- * tells every renderer what `prefers-color-scheme` answers — the same signal a pack's own CSS
+ * tells every renderer what `prefers-color-scheme` answers — the same signal a miniapp's own CSS
  * already understands. The theme list is the package's list, first entry first, so the menu
  * cannot drift from `PRESETS`.
  */
 function installApplicationMenu(): void {
-  const modeItem = (mode: HostThemeChoice["mode"], label: string): MenuItemConstructorOptions => ({
+  const modeItem = (
+    mode: SuperappThemeChoice["mode"],
+    label: string,
+  ): MenuItemConstructorOptions => ({
     label,
     type: "radio",
     checked: themeChoice.mode === mode,
@@ -1441,8 +1451,8 @@ function installApplicationMenu(): void {
 }
 
 /** Apply one menu choice: repaint every open view now and remember it for the next launch. */
-async function chooseTheme(next: Partial<HostThemeChoice>): Promise<void> {
-  const choice: HostThemeChoice = {
+async function chooseTheme(next: Partial<SuperappThemeChoice>): Promise<void> {
+  const choice: SuperappThemeChoice = {
     preset: presetFor(next.preset ?? themeChoice.preset),
     mode: next.mode ?? themeChoice.mode,
     density: next.density ?? themeChoice.density,
@@ -1467,11 +1477,11 @@ async function chooseTheme(next: Partial<HostThemeChoice>): Promise<void> {
 
 function openWindow(): void {
   if (spaceStore === null || screenStore === null) {
-    throw new Error("the host is not ready");
+    throw new Error("the superapp is not ready");
   }
   let created: ShellWindow | null = null;
   created = new ShellWindow({
-    packs: packViews(),
+    miniapps: miniappViews(),
     catalogue: catalogueView(),
     catalogueSource,
     installedVersions: installedVersionViews(),
@@ -1480,11 +1490,11 @@ function openWindow(): void {
     theme: themeView(),
     firstRun,
     relay: currentRelayView(),
-    listDocuments: async (packId) => {
-      const pack = packViews().find((candidate) => candidate.id === packId);
-      if (pack === undefined) return [];
-      const store = documentsForPublisher(pack.publisher?.id ?? SUITE_PUBLISHER_ID);
-      return (await store.list(DEFAULT_CONTAINER_ID, packId)).map((document) => ({
+    listDocuments: async (miniappId) => {
+      const miniapp = miniappViews().find((candidate) => candidate.id === miniappId);
+      if (miniapp === undefined) return [];
+      const store = documentsForPublisher(miniapp.publisher?.id ?? SUITE_PUBLISHER_ID);
+      return (await store.list(DEFAULT_CONTAINER_ID, miniappId)).map((document) => ({
         id: document.id,
         name: document.name,
       }));
@@ -1494,7 +1504,7 @@ function openWindow(): void {
         .rows()
         .filter((row) => row.containerId === DEFAULT_CONTAINER_ID)
         .map((row) => ({
-          packId: row.packId,
+          miniappId: row.miniappId,
           documentId: row.documentId,
           openedAt: row.openedAt,
         })),
@@ -1529,10 +1539,10 @@ function serveProtocols(): void {
 }
 
 /**
- * The host's own commands. They are listed beside installed packs' commands and
- * run in the main process; no pack is called.
+ * The superapp's own commands. They are listed beside installed miniapps' commands and
+ * run in the main process; no miniapp is called.
  */
-function hostCommands(): readonly HostCommand[] {
+function superappCommands(): readonly SuperappCommand[] {
   return [
     {
       id: "desk.open-home",
@@ -1549,7 +1559,7 @@ function hostCommands(): readonly HostCommand[] {
       id: "desk.new-tab",
       title: "New tab",
       subtitle: "Suite Desk",
-      keywords: ["new", "tab", "document", "pack"],
+      keywords: ["new", "tab", "document", "miniapp"],
       run: async () => {
         if (window === null) return { ok: false, message: "Suite Desk is not ready." };
         await window.newTab();
@@ -1557,12 +1567,12 @@ function hostCommands(): readonly HostCommand[] {
       },
     },
     {
-      id: "desk.install-pack",
-      title: "Install a pack",
+      id: "desk.install-miniapp",
+      title: "Install a miniapp",
       subtitle: "Suite Desk",
-      keywords: ["install", "add", "pack", "suiteminiapp"],
+      keywords: ["install", "add", "miniapp", "suiteminiapp"],
       run: async () => {
-        await installPackFromFile();
+        await installMiniappFromFile();
         return { ok: true, message: "The install dialog closed." };
       },
     },
@@ -1584,10 +1594,10 @@ function hostCommands(): readonly HostCommand[] {
 }
 
 /**
- * The Command Surface broker, created once the host can answer.
+ * The Command Surface broker, created once the superapp can answer.
  *
- * Consent is the same `ensurePackConsent` every other capability uses, so a
- * denial is remembered on the pack card and the surface refuses with a sentence.
+ * Consent is the same `ensureMiniappConsent` every other capability uses, so a
+ * denial is remembered on the miniapp card and the surface refuses with a sentence.
  * The channel is the separate command IPC, never the document or file bridge.
  */
 function commandService(): CommandBroker {
@@ -1595,20 +1605,20 @@ function commandService(): CommandBroker {
     commandRecency ??= new CommandRecency();
     const recency = commandRecency;
     commandBroker = new CommandBroker({
-      packs: () => packs,
-      hostCommands: hostCommands(),
-      findSender: (packId) => packSenderForPack(packId),
-      ensureConsent: async (pack) => {
-        if (!packAllows(pack, "commands")) return false;
-        const allowed = await ensurePackConsent(pack, "commands");
-        publishPackData();
+      miniapps: () => miniapps,
+      superappCommands: superappCommands(),
+      findSender: (miniappId) => miniappSenderForMiniapp(miniappId),
+      ensureConsent: async (miniapp) => {
+        if (!miniappAllows(miniapp, "commands")) return false;
+        const allowed = await ensureMiniappConsent(miniapp, "commands");
+        publishMiniappData();
         return allowed;
       },
       channel: {
         invoke: async (sender, entry, request) => {
-          const live = packSenderForPack(sender.packId);
+          const live = miniappSenderForMiniapp(sender.miniappId);
           if (live === null || live.webContentsId !== sender.webContentsId) {
-            throw new Error(`${sender.packId} closed before the command could run`);
+            throw new Error(`${sender.miniappId} closed before the command could run`);
           }
           return invokeProvider(live, entry, request);
         },
@@ -1625,19 +1635,19 @@ function commandListing(query: string): CommandListing {
   return commandService().listing(query);
 }
 
-/** Ask the open packs' search providers. The broker owns aggregation and ranking. */
+/** Ask the open miniapps' search providers. The broker owns aggregation and ranking. */
 function commandSearch(query: string, scope: string): Promise<SearchView> {
   return commandService().search(query, scope);
 }
 
 /** One scope's rows, clamped the same way the chrome channel clamps its limit. */
 function commandItems(
-  packId: string,
+  miniappId: string,
   scopeId: string,
   limit: number | undefined,
 ): Promise<ScopeView> {
   const bounded = limit === undefined ? 20 : Math.min(50, Math.max(1, limit));
-  return commandService().items(packId, scopeId, bounded);
+  return commandService().items(miniappId, scopeId, bounded);
 }
 
 /** Run one command and route any `suite://` link its provider answered with. */
@@ -1653,22 +1663,22 @@ async function commandInvoke(
 
 /** Capture into one scope and route any `suite://` link its provider answered with. */
 async function commandCapture(
-  packId: string,
+  miniappId: string,
   scopeId: string,
   values: unknown,
 ): Promise<CommandOutcome> {
-  const outcome = await commandService().capture(packId, scopeId, values);
+  const outcome = await commandService().capture(miniappId, scopeId, values);
   await commandOpenLink(outcome.open);
   return outcome;
 }
 
 /** Open one scope row, or the whole scope when no item is named. */
 async function commandOpenItem(
-  packId: string,
+  miniappId: string,
   scopeId: string,
   itemId: string | undefined,
 ): Promise<CommandOutcome> {
-  const outcome = await commandService().open(packId, scopeId, itemId);
+  const outcome = await commandService().open(miniappId, scopeId, itemId);
   await commandOpenLink(outcome.open);
   return outcome;
 }
@@ -1708,17 +1718,17 @@ function registerIpc(): void {
   /**
    * A chrome bar popover is up or closed.
    *
-   * The bar's menus and the new-tab picker are HTML in the chrome page; the active pack is
-   * a native view above it. The host hides that view while a popover is up and restores it
+   * The bar's menus and the new-tab picker are HTML in the chrome page; the active miniapp is
+   * a native view above it. The superapp hides that view while a popover is up and restores it
    * on the close, leaving the tab and its page untouched.
    */
   onChrome(CHROME_IPC.popover, (open) => {
     if (typeof open !== "boolean") return;
     window?.setPopoverOpen(open);
   });
-  onChrome(CHROME_IPC.openPack, async (packId) => {
-    if (typeof packId !== "string") return;
-    await window?.openPack(packId);
+  onChrome(CHROME_IPC.openMiniapp, async (miniappId) => {
+    if (typeof miniappId !== "string") return;
+    await window?.openMiniapp(miniappId);
   });
   onChrome(CHROME_IPC.activateTab, async (tabId) => {
     if (tabId !== null && typeof tabId !== "string") return;
@@ -1740,17 +1750,17 @@ function registerIpc(): void {
   });
   onChrome(CHROME_IPC.picker, async () => window?.picker());
   /**
-   * The bar asks for one surface over the pack, instead of hiding the pack for it.
+   * The bar asks for one surface over the miniapp, instead of hiding the miniapp for it.
    *
-   * The descriptor is the chrome's own display rows: a switch list, a pack's folded
-   * controls or the new-tab picker's data. It names no document, path or pack internals.
+   * The descriptor is the chrome's own display rows: a switch list, a miniapp's folded
+   * controls or the new-tab picker's data. It names no document, path or miniapp internals.
    */
   onChrome(OVERLAY_IPC.open, (descriptor) => {
     if (!isOverlayDescriptor(descriptor)) return;
     window?.openOverlay(descriptor);
   });
   onChrome(OVERLAY_IPC.close, () => {
-    window?.closeOverlay("host");
+    window?.closeOverlay("superapp");
   });
   onOverlay(OVERLAY_IPC.action, (action) => {
     if (!isOverlayAction(action)) return;
@@ -1765,56 +1775,56 @@ function registerIpc(): void {
   /**
    * The Command Surface's live source proxy.
    *
-   * The overlay page draws the surface; it has no broker and no pack. One request names
+   * The overlay page draws the surface; it has no broker and no miniapp. One request names
    * the operation and the ids it was given in rows, and this channel validates the shape
    * before the same helpers the chrome's command channels call do any work.
    */
   onOverlay(OVERLAY_IPC.command, (request) => routeOverlayCommand(request, commandProxyOperations));
-  onChrome(CHROME_IPC.openDocument, async (packId, documentId) => {
-    if (typeof packId !== "string" || typeof documentId !== "string") return;
-    await window?.openDocument(packId, documentId);
+  onChrome(CHROME_IPC.openDocument, async (miniappId, documentId) => {
+    if (typeof miniappId !== "string" || typeof documentId !== "string") return;
+    await window?.openDocument(miniappId, documentId);
   });
-  onChrome(CHROME_IPC.newDocument, async (packId) => {
-    if (typeof packId !== "string") return;
-    await window?.newDocument(packId);
+  onChrome(CHROME_IPC.newDocument, async (miniappId) => {
+    if (typeof miniappId !== "string") return;
+    await window?.newDocument(miniappId);
   });
   onChrome(CHROME_IPC.reloadTab, (tabId) => {
     if (typeof tabId !== "string") return;
     window?.reloadTab(tabId);
   });
   /**
-   * A press on the bar's pack zones, on its way back to the pack.
+   * A press on the bar's miniapp zones, on its way back to the miniapp.
    *
-   * The chrome names the active tab and the id the pack itself published; the host adds
+   * The chrome names the active tab and the id the miniapp itself published; the superapp adds
    * nothing and interprets nothing. The tab is checked against the active one so a stale
-   * click cannot drive a background pack.
+   * click cannot drive a background miniapp.
    */
-  onChrome(CHROME_IPC.packMenuAction, (action) => {
+  onChrome(CHROME_IPC.miniappMenuAction, (action) => {
     if (!isMenuSlotAction(action)) return;
     const state = window?.state();
     if (state === undefined || state.activeTabId === null) return;
-    window?.packMenuAction(state.activeTabId, action);
+    window?.miniappMenuAction(state.activeTabId, action);
   });
   onChrome(CHROME_IPC.openExternal, (url) => {
     if (typeof url === "string") window?.openExternal(url);
   });
-  onChrome(CHROME_IPC.installPack, async () => {
-    await installPackFromFile();
+  onChrome(CHROME_IPC.installMiniapp, async () => {
+    await installMiniappFromFile();
   });
-  onChromeFrom(CHROME_IPC.installCataloguePack, async (sender, id, version) => {
+  onChromeFrom(CHROME_IPC.installCatalogueMiniapp, async (sender, id, version) => {
     if (typeof id !== "string" || typeof version !== "string") return;
-    await installPackFromCatalogue(id, version, installProgressFor(sender, id, version));
+    await installMiniappFromCatalogue(id, version, installProgressFor(sender, id, version));
   });
   onChrome(CHROME_IPC.setTheme, async (choice) => {
-    if (!isHostThemeChoice(choice)) return;
+    if (!isSuperappThemeChoice(choice)) return;
     await chooseTheme(choice);
   });
-  onChromeFrom(CHROME_IPC.installFirstRunPack, async (sender, id, version) => {
+  onChromeFrom(CHROME_IPC.installFirstRunMiniapp, async (sender, id, version) => {
     if (typeof id !== "string" || typeof version !== "string") {
       return { ok: false, detail: "No app and version were named." };
     }
     if (!firstRun) return { ok: false, detail: "The first-run wizard is closed." };
-    return installFirstRunPack(id, version, installProgressFor(sender, id, version));
+    return installFirstRunMiniapp(id, version, installProgressFor(sender, id, version));
   });
   onChrome(CHROME_IPC.completeFirstRun, async () => {
     await completeFirstRun();
@@ -1824,19 +1834,19 @@ function registerIpc(): void {
     // rows and sentence the chrome would have drawn. A failure falls back to the local
     // directory exactly as the launch path does, and its sentence says so.
     await refreshCatalogue();
-    publishPackData();
+    publishMiniappData();
     return { catalogue: catalogueView(), catalogueSource };
   });
   onChrome(CHROME_IPC.reaskConsent, async (id, capability) => {
-    if (typeof id !== "string" || !isPackCapability(capability)) return;
-    const pack = packs.find((candidate) => candidate.id === id);
-    if (pack === undefined) return;
+    if (typeof id !== "string" || !isMiniappCapability(capability)) return;
+    const miniapp = miniapps.find((candidate) => candidate.id === id);
+    if (miniapp === undefined) return;
     // The person cleared the answer by choosing this on the card, so the next
-    // `ensure` asks. A pack has no path to this call. The answer is not a gate
+    // `ensure` asks. A miniapp has no path to this call. The answer is not a gate
     // here; the card repaint shows it and the capability's next use decides.
-    await consentService().forget(consentRequestFor(pack, capability));
-    await ensurePackConsent(pack, capability);
-    publishPackData();
+    await consentService().forget(consentRequestFor(miniapp, capability));
+    await ensureMiniappConsent(miniapp, capability);
+    publishMiniappData();
     await reminderScheduler?.refresh();
     return window?.state();
   });
@@ -1846,9 +1856,9 @@ function registerIpc(): void {
   onChrome(CHROME_IPC.rotatePublisher, async () => {
     await rotatePublisherFromFile();
   });
-  onChrome(CHROME_IPC.uninstallPack, async (id, version) => {
+  onChrome(CHROME_IPC.uninstallMiniapp, async (id, version) => {
     if (typeof id !== "string" || typeof version !== "string") return;
-    await uninstallPackVersionFrom(id, version);
+    await uninstallMiniappVersionFrom(id, version);
   });
   onChrome(CHROME_IPC.addWidget, async (registryId) => {
     if (typeof registryId !== "string") return undefined;
@@ -1945,22 +1955,22 @@ function registerIpc(): void {
     if (typeof scope !== "string") return undefined;
     return commandInvoke(commandId, scope, args);
   });
-  onChrome(CHROME_IPC.commandScopes, (packId) => {
-    if (typeof packId !== "string") return undefined;
-    return commandService().scopes(packId);
+  onChrome(CHROME_IPC.commandScopes, (miniappId) => {
+    if (typeof miniappId !== "string") return undefined;
+    return commandService().scopes(miniappId);
   });
-  onChrome(CHROME_IPC.commandItems, (packId, scopeId, limit) => {
-    if (typeof packId !== "string" || typeof scopeId !== "string") return undefined;
-    return commandItems(packId, scopeId, typeof limit === "number" ? limit : undefined);
+  onChrome(CHROME_IPC.commandItems, (miniappId, scopeId, limit) => {
+    if (typeof miniappId !== "string" || typeof scopeId !== "string") return undefined;
+    return commandItems(miniappId, scopeId, typeof limit === "number" ? limit : undefined);
   });
-  onChrome(CHROME_IPC.commandCapture, async (packId, scopeId, values) => {
-    if (typeof packId !== "string" || typeof scopeId !== "string") return undefined;
-    return commandCapture(packId, scopeId, values);
+  onChrome(CHROME_IPC.commandCapture, async (miniappId, scopeId, values) => {
+    if (typeof miniappId !== "string" || typeof scopeId !== "string") return undefined;
+    return commandCapture(miniappId, scopeId, values);
   });
-  onChrome(CHROME_IPC.commandOpen, async (packId, scopeId, itemId) => {
-    if (typeof packId !== "string" || typeof scopeId !== "string") return undefined;
+  onChrome(CHROME_IPC.commandOpen, async (miniappId, scopeId, itemId) => {
+    if (typeof miniappId !== "string" || typeof scopeId !== "string") return undefined;
     if (itemId !== undefined && typeof itemId !== "string") return undefined;
-    return commandOpenItem(packId, scopeId, itemId);
+    return commandOpenItem(miniappId, scopeId, itemId);
   });
   onChrome(CHROME_IPC.commandSearch, (query, scope) => {
     if (typeof query !== "string") return undefined;
@@ -1980,7 +1990,7 @@ function registerIpc(): void {
   onChrome(CHROME_IPC.backupRestore, (request) => restoreSelectedBackup(request));
   onChrome(CHROME_IPC.reset, () => resetSuiteFromSettings());
 
-  // The overlay is the Settings surface above a pack, so it needs the same
+  // The overlay is the Settings surface above a miniapp, so it needs the same
   // calls. Its channels stay separate so the chrome bridge cannot invoke
   // an overlay action and the overlay cannot pretend to be the chrome.
   onOverlay(OVERLAY_IPC.backupExport, (passphrase) => exportBackupFromDialog(passphrase));
@@ -1991,111 +2001,113 @@ function registerIpc(): void {
   onOverlay(OVERLAY_IPC.backupRestore, (request) => restoreSelectedBackup(request));
   onOverlay(OVERLAY_IPC.reset, () => resetSuiteFromSettings());
 
-  onPack(PACK_IPC.launch, (sender): PackLaunchContext => {
+  onMiniapp(MINIAPP_IPC.launch, (sender): MiniappLaunchContext => {
     return window?.launchFor(sender.tabId) ?? LAUNCHER_CONTEXT;
   });
-  onPack(PACK_IPC.info, (sender): PackInfoView => {
+  onMiniapp(MINIAPP_IPC.info, (sender): MiniappInfoView => {
     return {
-      id: sender.pack.id,
-      name: sender.pack.name,
+      id: sender.miniapp.id,
+      name: sender.miniapp.name,
       containerId: sender.containerId,
-      capabilities: sender.pack.capabilities,
+      capabilities: sender.miniapp.capabilities,
     };
   });
-  onPack(PACK_IPC.identityPack, async (sender) => packIdentityView(identityFor(sender)));
-  onPack(PACK_IPC.signPackData, (sender, bytes) => {
+  onMiniapp(MINIAPP_IPC.identityMiniapp, async (sender) =>
+    miniappIdentityView(identityFor(sender)),
+  );
+  onMiniapp(MINIAPP_IPC.signMiniappData, (sender, bytes) => {
     if (!(bytes instanceof Uint8Array) || bytes.byteLength > MAX_IDENTITY_BYTES) {
       throw new Error("invalid identity payload");
     }
-    // Only the pack's own data reaches this call. A relay frame, a role record
-    // or a membership change would be refused by `signPackRecord` itself.
-    return signPackRecord("pack-data", bytes, identityFor(sender).secretKey);
+    // Only the miniapp's own data reaches this call. A relay frame, a role record
+    // or a membership change would be refused by `signMiniappRecord` itself.
+    return signMiniappRecord("miniapp-data", bytes, identityFor(sender).secretKey);
   });
 
-  // The narrow sync transport. The host opens the pinned socket to the relay it
-  // supervises; the pack sends and receives opaque frames. No frame is parsed
+  // The narrow sync transport. The superapp opens the pinned socket to the relay it
+  // supervises; the miniapp sends and receives opaque frames. No frame is parsed
   // here and no document id, handle or path is in the request.
-  onPack(PACK_IPC.relayConnect, async (sender, options) => {
-    if (!packAllows(sender.pack, "relay")) {
-      throw new Error("the relay capability is not enabled for this pack");
+  onMiniapp(MINIAPP_IPC.relayConnect, async (sender, options) => {
+    if (!miniappAllows(sender.miniapp, "relay")) {
+      throw new Error("the relay capability is not enabled for this miniapp");
     }
     if (relayBroker === null) throw new Error("the relay service is not ready");
     await requireRelayConsent(async () => {
-      const allowed = await ensurePackConsent(sender.pack, "relay");
-      publishPackData();
+      const allowed = await ensureMiniappConsent(sender.miniapp, "relay");
+      publishMiniappData();
       return allowed;
     });
     return relayBroker.connect(relayScopeFor(sender), options);
   });
-  onPack(PACK_IPC.relaySend, (sender, token, frame) => {
-    if (!packAllows(sender.pack, "relay")) {
-      throw new Error("the relay capability is not enabled for this pack");
+  onMiniapp(MINIAPP_IPC.relaySend, (sender, token, frame) => {
+    if (!miniappAllows(sender.miniapp, "relay")) {
+      throw new Error("the relay capability is not enabled for this miniapp");
     }
     if (relayBroker === null) throw new Error("the relay service is not ready");
     relayBroker.send(relayScopeFor(sender), token, frame);
   });
-  onPack(PACK_IPC.relayClose, (sender, token) => {
-    if (!packAllows(sender.pack, "relay")) return;
+  onMiniapp(MINIAPP_IPC.relayClose, (sender, token) => {
+    if (!miniappAllows(sender.miniapp, "relay")) return;
     relayBroker?.close(relayScopeFor(sender), token);
   });
-  onPack(PACK_IPC.listDocuments, (sender) => {
+  onMiniapp(MINIAPP_IPC.listDocuments, (sender) => {
     // An empty list is a kinder fail-closed answer than `undefined` for the one
     // method whose contract is a list.
-    if (!packAllows(sender.pack, "documents")) return [];
-    return documentsFor(sender).list(sender.containerId, sender.packId);
+    if (!miniappAllows(sender.miniapp, "documents")) return [];
+    return documentsFor(sender).list(sender.containerId, sender.miniappId);
   });
-  onPack(PACK_IPC.createDocument, async (sender, name) => {
-    if (!packAllows(sender.pack, "documents") || typeof name !== "string") return undefined;
-    const created = await documentsFor(sender).create(sender.containerId, sender.packId, name, {
-      schemaVersion: declaredDocumentSchemaVersion(sender.pack.documents, name),
+  onMiniapp(MINIAPP_IPC.createDocument, async (sender, name) => {
+    if (!miniappAllows(sender.miniapp, "documents") || typeof name !== "string") return undefined;
+    const created = await documentsFor(sender).create(sender.containerId, sender.miniappId, name, {
+      schemaVersion: declaredDocumentSchemaVersion(sender.miniapp.documents, name),
     });
     await rememberOpened(sender, created);
     return created;
   });
-  onPack(PACK_IPC.openDocument, async (sender, id) => {
-    if (!packAllows(sender.pack, "documents") || typeof id !== "string") return undefined;
-    const opened = await documentsFor(sender).open(sender.containerId, sender.packId, id, {
-      schemaVersion: declaredDocumentSchemaVersion(sender.pack.documents, id),
+  onMiniapp(MINIAPP_IPC.openDocument, async (sender, id) => {
+    if (!miniappAllows(sender.miniapp, "documents") || typeof id !== "string") return undefined;
+    const opened = await documentsFor(sender).open(sender.containerId, sender.miniappId, id, {
+      schemaVersion: declaredDocumentSchemaVersion(sender.miniapp.documents, id),
     });
     if (opened !== null) {
       await rememberOpened(sender, opened);
-      await refreshPackReminders(sender, id);
+      await refreshMiniappReminders(sender, id);
     }
     return opened;
   });
-  onPack(PACK_IPC.saveDocument, async (sender, id, bytes) => {
-    if (!packAllows(sender.pack, "documents")) return undefined;
+  onMiniapp(MINIAPP_IPC.saveDocument, async (sender, id, bytes) => {
+    if (!miniappAllows(sender.miniapp, "documents")) return undefined;
     if (typeof id !== "string" || !(bytes instanceof Uint8Array)) return undefined;
-    const saved = await documentsFor(sender).save(sender.containerId, sender.packId, id, bytes, {
-      schemaVersion: declaredDocumentSchemaVersion(sender.pack.documents, id),
+    const saved = await documentsFor(sender).save(sender.containerId, sender.miniappId, id, bytes, {
+      schemaVersion: declaredDocumentSchemaVersion(sender.miniapp.documents, id),
     });
     await markSeen(sender, saved);
-    await refreshPackReminders(sender, id);
+    await refreshMiniappReminders(sender, id);
     return saved;
   });
-  onPack(PACK_IPC.removeDocument, async (sender, id) => {
-    if (!packAllows(sender.pack, "documents") || typeof id !== "string") return undefined;
-    await documentsFor(sender).remove(sender.containerId, sender.packId, id);
+  onMiniapp(MINIAPP_IPC.removeDocument, async (sender, id) => {
+    if (!miniappAllows(sender.miniapp, "documents") || typeof id !== "string") return undefined;
+    await documentsFor(sender).remove(sender.containerId, sender.miniappId, id);
     await forgetDocument(sender, id);
   });
 
   // The four halves of the person's file and library surface. Each answers with
   // ids or relative paths; the absolute path of a document stays in this process.
-  onPack(PACK_IPC.revealDocument, async (sender, id) => {
-    if (!packAllows(sender.pack, "documents") || typeof id !== "string") return undefined;
+  onMiniapp(MINIAPP_IPC.revealDocument, async (sender, id) => {
+    if (!miniappAllows(sender.miniapp, "documents") || typeof id !== "string") return undefined;
     return revealDocument(
       documentsFor(sender),
-      { containerId: sender.containerId, packId: sender.packId },
+      { containerId: sender.containerId, miniappId: sender.miniappId },
       id,
       (path) => window?.revealFile(path),
     );
   });
-  onPack(PACK_IPC.pendingDocumentChanges, async (sender) => {
-    if (!packAllows(sender.pack, "documents")) return [];
+  onMiniapp(MINIAPP_IPC.pendingDocumentChanges, async (sender) => {
+    if (!miniappAllows(sender.miniapp, "documents")) return [];
     return libraryService().pending(documentsFor(sender), libraryScopeFor(sender));
   });
-  onPack(PACK_IPC.watchDocuments, async (sender, watching) => {
-    if (!packAllows(sender.pack, "documents")) return;
+  onMiniapp(MINIAPP_IPC.watchDocuments, async (sender, watching) => {
+    if (!miniappAllows(sender.miniapp, "documents")) return;
     if (watching === true) {
       await libraryService().subscribe(
         documentsFor(sender),
@@ -2103,7 +2115,7 @@ function registerIpc(): void {
         sender.tabId,
         (documentIds) => {
           if (!sender.webContents.isDestroyed()) {
-            sender.webContents.send(PACK_EVENT.documentsChanged, [...documentIds]);
+            sender.webContents.send(MINIAPP_EVENT.documentsChanged, [...documentIds]);
           }
         },
       );
@@ -2111,12 +2123,12 @@ function registerIpc(): void {
       libraryService().unsubscribe(sender.tabId);
     }
   });
-  onPack(PACK_IPC.listRecents, async (sender) => {
-    if (!packAllows(sender.pack, "recents")) {
-      throw new Error("the recents capability is not enabled for this pack");
+  onMiniapp(MINIAPP_IPC.listRecents, async (sender) => {
+    if (!miniappAllows(sender.miniapp, "recents")) {
+      throw new Error("the recents capability is not enabled for this miniapp");
     }
-    const allowed = await ensurePackConsent(sender.pack, "recents");
-    publishPackData();
+    const allowed = await ensureMiniappConsent(sender.miniapp, "recents");
+    publishMiniappData();
     if (!allowed) {
       throw new ConsentDeniedError(
         "recents",
@@ -2125,91 +2137,95 @@ function registerIpc(): void {
     }
     return recentsService().list(recentsScopeFor(sender));
   });
-  onPack(PACK_IPC.forgetRecent, async (sender, id) => {
-    if (!packAllows(sender.pack, "recents") || typeof id !== "string") return;
+  onMiniapp(MINIAPP_IPC.forgetRecent, async (sender, id) => {
+    if (!miniappAllows(sender.miniapp, "recents") || typeof id !== "string") return;
     await recentsService().forget(recentsScopeFor(sender), id);
   });
 
-  onPack(PACK_IPC.listFiles, (sender, path) => {
+  onMiniapp(MINIAPP_IPC.listFiles, (sender, path) => {
     const { scope, service } = filesFor(sender);
     if (path !== undefined && typeof path !== "string") {
       throw new Error("invalid path");
     }
     return service.list(scope, path ?? "");
   });
-  onPack(PACK_IPC.statFile, (sender, path) => {
+  onMiniapp(MINIAPP_IPC.statFile, (sender, path) => {
     const { scope, service } = filesFor(sender);
     return service.stat(scope, requirePath(path));
   });
-  onPack(PACK_IPC.makeFileDirectory, async (sender, path) => {
+  onMiniapp(MINIAPP_IPC.makeFileDirectory, async (sender, path) => {
     const { scope, service } = filesFor(sender);
     await service.mkdir(scope, requirePath(path));
   });
-  onPack(PACK_IPC.readFile, (sender, path, options) => {
+  onMiniapp(MINIAPP_IPC.readFile, (sender, path, options) => {
     const { scope, service } = filesFor(sender);
     return service.read(scope, requirePath(path), readOptions(options));
   });
-  onPack(PACK_IPC.writeFile, (sender, path, bytes, options) => {
+  onMiniapp(MINIAPP_IPC.writeFile, (sender, path, bytes, options) => {
     const { scope, service } = filesFor(sender);
     return service.write(scope, requirePath(path), requireBytes(bytes), writeOptions(options));
   });
-  onPack(PACK_IPC.renameFile, async (sender, from, to) => {
+  onMiniapp(MINIAPP_IPC.renameFile, async (sender, from, to) => {
     const { scope, service } = filesFor(sender);
     await service.rename(scope, requirePath(from), requirePath(to));
   });
-  onPack(PACK_IPC.removeFile, async (sender, path, options) => {
+  onMiniapp(MINIAPP_IPC.removeFile, async (sender, path, options) => {
     const { scope, service } = filesFor(sender);
     await service.remove(scope, requirePath(path), removeOptions(options));
   });
-  onPack(PACK_IPC.backupFile, (sender, path) => {
+  onMiniapp(MINIAPP_IPC.backupFile, (sender, path) => {
     const { scope, service } = filesFor(sender);
     return service.backup(scope, requirePath(path));
   });
-  onPack(PACK_IPC.lockFile, async (sender, path) => {
+  onMiniapp(MINIAPP_IPC.lockFile, async (sender, path) => {
     const { scope, service } = filesFor(sender);
     const issued = await service.lock(scope, requirePath(path));
     return issued.token;
   });
-  onPack(PACK_IPC.unlockFile, async (sender, token) => {
+  onMiniapp(MINIAPP_IPC.unlockFile, async (sender, token) => {
     const { scope, service } = filesFor(sender);
     if (typeof token !== "string") throw new Error("invalid lock token");
     await service.unlock(scope, token);
   });
 
-  onPack(PACK_IPC.pickExternalFile, (sender, filters) => {
+  onMiniapp(MINIAPP_IPC.pickExternalFile, (sender, filters) => {
     return externalService().pickOpen(sender, filters);
   });
-  onPack(PACK_IPC.pickExternalSave, (sender, suggestedName) => {
+  onMiniapp(MINIAPP_IPC.pickExternalSave, (sender, suggestedName) => {
     return externalService().pickSave(sender, suggestedName);
   });
-  onPack(PACK_IPC.readExternalFile, (sender, token) => {
+  onMiniapp(MINIAPP_IPC.readExternalFile, (sender, token) => {
     return externalService().read(sender, token);
   });
-  onPack(PACK_IPC.writeExternalFile, (sender, token, bytes) => {
+  onMiniapp(MINIAPP_IPC.writeExternalFile, (sender, token, bytes) => {
     return externalService().write(sender, token, bytes);
   });
-  onPack(PACK_IPC.closeExternalFile, (sender, token) => {
+  onMiniapp(MINIAPP_IPC.closeExternalFile, (sender, token) => {
     return externalService().close(sender, token);
   });
-  onPack(PACK_IPC.importExternalFile, (sender, token, name) => {
+  onMiniapp(MINIAPP_IPC.importExternalFile, (sender, token, name) => {
     return externalService().importFile(sender, token, name);
   });
-  onPack(PACK_IPC.importExternalFolder, (sender, destination) => {
+  onMiniapp(MINIAPP_IPC.importExternalFolder, (sender, destination) => {
     return externalService().importFolder(sender, destination);
   });
 
-  onPack(PACK_IPC.openExternal, (sender, url) => {
+  onMiniapp(MINIAPP_IPC.openExternal, (sender, url) => {
     if (typeof url !== "string") return;
-    // The OS browser is outside the pack's session and CSP, so it is egress
-    // under the same capability. A pack without `network` gets no browser open.
-    const link = externalLinkFor(sender.pack, url);
+    // The OS browser is outside the miniapp's session and CSP, so it is egress
+    // under the same capability. A miniapp without `network` gets no browser open.
+    const link = externalLinkFor(sender.miniapp, url);
     if (link !== null) window?.openExternal(link);
   });
 
-  ipcMain.on(PACK_IPC.setTitle, (event, title) => {
-    const sender = packSender(event.sender.id);
+  ipcMain.on(MINIAPP_IPC.setTitle, (event, title) => {
+    const sender = miniappSender(event.sender.id);
     if (sender === undefined) return;
-    if (!isTrustedSender(event.senderFrame?.url, [packOrigin(sender.packId, sender.containerId)])) {
+    if (
+      !isTrustedSender(event.senderFrame?.url, [
+        miniappOrigin(sender.miniappId, sender.containerId),
+      ])
+    ) {
       return;
     }
     if (typeof title !== "string") return;
@@ -2219,43 +2235,47 @@ function registerIpc(): void {
   });
 
   /**
-   * A hosted pack publishes the material for the host's one menu bar.
+   * A hosted miniapp publishes the material for the superapp's one menu bar.
    *
-   * The pack is not trusted, so the value is parsed here rather than at render time: a
-   * malformed publish is dropped and the bar keeps what it had. The host never reads an
+   * The miniapp is not trusted, so the value is parsed here rather than at render time: a
+   * malformed publish is dropped and the bar keeps what it had. The superapp never reads an
    * id's meaning, which is what lets the same descriptors be explained in any app later.
    */
-  ipcMain.on(PACK_IPC.setMenuSlots, (event, value) => {
-    const sender = packSender(event.sender.id);
+  ipcMain.on(MINIAPP_IPC.setMenuSlots, (event, value) => {
+    const sender = miniappSender(event.sender.id);
     if (sender === undefined) return;
-    if (!isTrustedSender(event.senderFrame?.url, [packOrigin(sender.packId, sender.containerId)])) {
+    if (
+      !isTrustedSender(event.senderFrame?.url, [
+        miniappOrigin(sender.miniappId, sender.containerId),
+      ])
+    ) {
       return;
     }
     const parsed = parseMenuSlots(value);
     if (!parsed.ok) {
       const first = parsed.issues[0];
       console.warn(
-        `[desk] ${sender.packId} published menu slots that were refused: ${first?.path ?? ""} ${first?.message ?? "invalid"}`.trim(),
+        `[desk] ${sender.miniappId} published menu slots that were refused: ${first?.path ?? ""} ${first?.message ?? "invalid"}`.trim(),
       );
       return;
     }
-    window?.setPackMenu(sender.tabId, parsed.value);
+    window?.setMiniappMenu(sender.tabId, parsed.value);
   });
 }
 
 /**
  * The platform pickers the external file surface uses.
  *
- * The dialog is parented to the host window and returns an absolute path to the
- * main process only. `external.ts` immediately turns that into a token; a pack
+ * The dialog is parented to the superapp window and returns an absolute path to the
+ * main process only. `external.ts` immediately turns that into a token; a miniapp
  * never sees this value or the picker itself.
  */
-function backupInstalledPacks(): readonly InstalledPackMetadata[] {
-  return packs.map((pack) => ({
-    id: pack.id,
-    publisher: pack.publisher?.id ?? "suite",
-    version: pack.version,
-    capabilities: [...pack.capabilities],
+function backupInstalledMiniapps(): readonly InstalledMiniappMetadata[] {
+  return miniapps.map((miniapp) => ({
+    id: miniapp.id,
+    publisher: miniapp.publisher?.id ?? "suite",
+    version: miniapp.version,
+    capabilities: [...miniapp.capabilities],
   }));
 }
 
@@ -2313,7 +2333,7 @@ async function exportBackupFromDialog(passphrase: unknown): Promise<BackupAction
     const bytes = await exportBackup({
       dataRoot: dataRootFor(),
       passphrase,
-      installedPacks: backupInstalledPacks(),
+      installedMiniapps: backupInstalledMiniapps(),
     });
     await writeBackupFile(destination, bytes);
     return { ok: true, message: `Wrote ${basename(destination)}.` };
@@ -2395,7 +2415,7 @@ async function restoreSelectedBackup(request: unknown): Promise<BackupRestoreRes
   } catch (error) {
     if (error instanceof BackupRestoreError && error.code === "swap-failed") {
       // The old root is at `.replaced-*` and the new root did not take its place.
-      // Do not keep running: a host store would recreate the data root and the
+      // Do not keep running: a superapp store would recreate the data root and the
       // next start would mistake it for a completed swap.
       dialog.showErrorBox("Suite could not finish restoring", error.message);
       app.exit(1);
@@ -2411,7 +2431,7 @@ async function restoreSelectedBackup(request: unknown): Promise<BackupRestoreRes
 /**
  * Clear the installation and restart into first run.
  *
- * Pack views close and the relay stops before the root moves, so no live writer
+ * Miniapp views close and the relay stops before the root moves, so no live writer
  * can recreate the old data. The adapter keeps the previous tree beside the
  * root until the fresh one exists; a failure returns a sentence and Settings
  * stays usable. A success is followed by the same delayed relaunch a restore uses.
@@ -2424,13 +2444,13 @@ async function resetSuiteFromSettings(): Promise<ResetSuiteResult> {
     await relaySupervisor?.stop().catch((error: unknown) => {
       console.warn("[desk] the relay worker could not be stopped before reset", error);
     });
-    await window?.closeAllPackViews();
+    await window?.closeAllMiniappViews();
     result = await resetSuite({ dataRoot: dataRootFor() });
   } catch (error) {
     if (error instanceof ResetSuiteError && error.code === "recovery-needed") {
       // The old tree is detached and the marker says so. A store flush here
       // would recreate the root and the next launch would discard the only
-      // complete copy, so stop rather than leave the host running.
+      // complete copy, so stop rather than leave the superapp running.
       dialog.showErrorBox("Suite could not finish resetting", error.message);
       app.exit(1);
     }
@@ -2501,7 +2521,7 @@ function externalDialog(): ExternalDialog {
  * Ask for a destination and write one portable `.screen` file.
  *
  * The picker and the path stay in the main process. The file is the person's copy;
- * the host keeps its own document and its backups exactly as they were.
+ * the superapp keeps its own document and its backups exactly as they were.
  */
 async function exportScreenToFile(screenId: string): Promise<void> {
   if (window === null || screenStore === null) return;
@@ -2598,28 +2618,28 @@ async function importScreenPath(file: string): Promise<void> {
 /**
  * Ask for one archive, verify it, install it, and redraw the launcher.
  *
- * The picker is host chrome. A pack never gets a path, and this IPC is not in the
- * pack preload or `PACK_IPC`. The dialog keeps the absolute path; only the bytes
- * cross into `installPackArchive`, and a refusal is a short notice.
+ * The picker is superapp chrome. A miniapp never gets a path, and this IPC is not in the
+ * miniapp preload or `MINIAPP_IPC`. The dialog keeps the absolute path; only the bytes
+ * cross into `installMiniappArchive`, and a refusal is a short notice.
  *
  * An archive is checked before anything is written, so an unknown publisher can
  * be shown with its fingerprint and added by the person who chose the file
  * (S2.1). A trusted archive is then shown with its publisher, id, version and
  * capabilities before the installer runs (S2.5).
  */
-async function installPackFromFile(): Promise<void> {
+async function installMiniappFromFile(): Promise<void> {
   if (window === null) return;
 
   const selection = await dialog.showOpenDialog(window.window, {
-    title: "Install a pack",
+    title: "Install a miniapp",
     buttonLabel: "Install",
     properties: ["openFile"],
-    filters: [{ name: "Suite pack", extensions: ["suiteminiapp"] }],
+    filters: [{ name: "Suite miniapp", extensions: ["suiteminiapp"] }],
   });
   if (selection.canceled) return;
   const file = selection.filePaths[0];
   if (file === undefined) return;
-  await installPackFromPath(file);
+  await installMiniappFromPath(file);
 }
 
 /**
@@ -2630,28 +2650,28 @@ async function installPackFromFile(): Promise<void> {
  * and the person still confirms the install. A file association is a shortcut
  * to the picker, not to the installer.
  */
-async function installPackFromPath(file: string): Promise<void> {
+async function installMiniappFromPath(file: string): Promise<void> {
   if (window === null) return;
 
   let bytes: Uint8Array;
   try {
     const metadata = await stat(file);
     if (!metadata.isFile() || metadata.size > MAX_INSTALL_BYTES) {
-      window.setNotice("That file is too large to be a Suite pack.");
+      window.setNotice("That file is too large to be a Suite miniapp.");
       return;
     }
     bytes = await readFile(file);
   } catch {
-    window.setNotice("The pack file could not be read.");
+    window.setNotice("The miniapp file could not be read.");
     return;
   }
   if (bytes.byteLength > MAX_INSTALL_BYTES) {
-    window.setNotice("That file is too large to be a Suite pack.");
+    window.setNotice("That file is too large to be a Suite miniapp.");
     return;
   }
 
   const current = window;
-  let check = await checkPackArchive(bytes, packTrustOptions());
+  let check = await checkMiniappArchive(bytes, miniappTrustOptions());
   if (!check.ok && check.error.reason === "publisher" && check.manifest !== null) {
     const manifest = check.manifest;
     const key = manifest.publisher?.key;
@@ -2662,7 +2682,7 @@ async function installPackFromPath(file: string): Promise<void> {
         current.setNotice(installRefusal(check.error));
         return;
       }
-      check = await checkPackArchive(bytes, packTrustOptions());
+      check = await checkMiniappArchive(bytes, miniappTrustOptions());
     }
   }
   if (!check.ok) {
@@ -2670,25 +2690,25 @@ async function installPackFromPath(file: string): Promise<void> {
     return;
   }
 
-  const summary = packInstallSummary(check.value.manifest, check.value.publisher);
-  const updating = packs.some((pack) => pack.id === summary.id);
+  const summary = miniappInstallSummary(check.value.manifest, check.value.publisher);
+  const updating = miniapps.some((miniapp) => miniapp.id === summary.id);
   if (!(await confirmInstall(current, summary, updating ? "update" : "install"))) {
     current.setNotice("The install was cancelled.");
     return;
   }
 
   try {
-    const installed = await installPackArchive(
+    const installed = await installMiniappArchive(
       bytes,
-      join(dataRootFor(), "packs"),
-      packTrustOptions(),
+      join(dataRootFor(), "miniapps"),
+      miniappTrustOptions(),
     );
     await recordInstallConsent(installed);
-    await refreshPacks();
-    publishPackData();
+    await refreshMiniapps();
+    publishMiniappData();
     const opened = shouldOpenAfterInstall(current.state().tabs, installed.id);
     if (opened) {
-      await current.openPack(installed.id).catch((error: unknown) => {
+      await current.openMiniapp(installed.id).catch((error: unknown) => {
         console.warn(`[desk] could not open ${installed.id} after install`, error);
       });
     }
@@ -2705,10 +2725,10 @@ async function installPackFromPath(file: string): Promise<void> {
  * `install`-tier capability is answered. First-use and token capabilities are
  * deliberately left unanswered; they are asked where they are used.
  */
-async function recordInstallConsent(pack: InstalledPackInfo): Promise<void> {
+async function recordInstallConsent(miniapp: InstalledMiniappInfo): Promise<void> {
   if (consentRecord === null) return;
   try {
-    await consentRecord.recordInstall(installConsentInput(pack));
+    await consentRecord.recordInstall(installConsentInput(miniapp));
   } catch (error) {
     console.warn("[desk] the install consent could not be recorded", error);
   }
@@ -2780,7 +2800,7 @@ async function rotatePublisherFromFile(): Promise<void> {
     type: "warning",
     title: "Rotate this publisher key?",
     message: `Publisher ${check.preview.publisherId} would move to a new key.`,
-    detail: `New key fingerprint: ${check.preview.newFingerprint}\nCurrent key fingerprint: ${check.preview.previousFingerprint}\nSequence: ${check.preview.sequence}\n\nOnly confirm if this is the fingerprint the publisher gave you. Installed packs keep running.`,
+    detail: `New key fingerprint: ${check.preview.newFingerprint}\nCurrent key fingerprint: ${check.preview.previousFingerprint}\nSequence: ${check.preview.sequence}\n\nOnly confirm if this is the fingerprint the publisher gave you. Installed miniapps keep running.`,
     buttons: ["Cancel", "Rotate this key"],
     defaultId: 0,
     cancelId: 0,
@@ -2801,10 +2821,10 @@ async function rotatePublisherFromFile(): Promise<void> {
   }
 
   trustStore = await openPublisherTrust(trustRootFor(dataRootFor())).catch(() => trustStore);
-  await refreshPacks();
-  publishPackData();
+  await refreshMiniapps();
+  publishMiniappData();
   current.setNotice(
-    `Publisher ${applied.publisher.id} now trusts key fingerprint ${applied.publisher.fingerprint}. Installed packs keep running; the next update must use the new key.`,
+    `Publisher ${applied.publisher.id} now trusts key fingerprint ${applied.publisher.fingerprint}. Installed miniapps keep running; the next update must use the new key.`,
   );
 }
 
@@ -2812,7 +2832,7 @@ async function rotatePublisherFromFile(): Promise<void> {
  * Record a signed revocation advisory from a file (S2.4).
  *
  * The file is checked against the trust store before it is written. A recorded
- * advisory refuses a new install; it never closes a running pack.
+ * advisory refuses a new install; it never closes a running miniapp.
  */
 async function importRevocationFromFile(): Promise<void> {
   if (window === null) return;
@@ -2830,10 +2850,10 @@ async function importRevocationFromFile(): Promise<void> {
   }
 
   await reloadRevocations();
-  await refreshPacks();
-  publishPackData();
+  await refreshMiniapps();
+  publishMiniappData();
   current.setNotice(
-    `Recorded a revocation for ${result.advisory.publisher} ${result.advisory.pack}. New installs are blocked; an installed copy keeps running.`,
+    `Recorded a revocation for ${result.advisory.publisher} ${result.advisory.miniapp}. New installs are blocked; an installed copy keeps running.`,
   );
 }
 
@@ -2842,11 +2862,11 @@ function isKeyTrusted(key: string): boolean {
 }
 
 /**
- * Show the key a pack names and offer to add it.
+ * Show the key a miniapp names and offer to add it.
  *
  * The person sees the fingerprint before the key exists in the store; only the
  * response that follows that display adds it. The manifest's claimed id is the
- * id the key gets, so a pack that claims the first-party id is refused by the
+ * id the key gets, so a miniapp that claims the first-party id is refused by the
  * store rather than silently aliased to it.
  */
 async function offerUnknownPublisher(
@@ -2863,7 +2883,7 @@ async function offerUnknownPublisher(
   const answer = await dialog.showMessageBox(current.window, {
     type: "warning",
     title: "Unknown publisher",
-    message: `${manifest.name} ${manifest.version} is signed by a publisher this host does not trust.`,
+    message: `${manifest.name} ${manifest.version} is signed by a publisher this superapp does not trust.`,
     detail: `Publisher id: ${manifest.publisher?.id ?? "(none named)"}\nKey fingerprint: ${fingerprint}\n\nOnly add this key if you know who owns it.`,
     buttons: ["Cancel", "Trust this publisher"],
     defaultId: 0,
@@ -2899,14 +2919,14 @@ type InstallAction = "install" | "update" | "reinstall";
 /** The four facts S2.5 requires, before the installer writes anything. */
 async function confirmInstall(
   current: ShellWindow,
-  summary: PackInstallSummary,
+  summary: MiniappInstallSummary,
   action: InstallAction,
 ): Promise<boolean> {
   const answer = await dialog.showMessageBox(current.window, {
     type: "info",
-    title: `${action === "install" ? "Install" : action === "update" ? "Update" : "Reinstall"} this pack?`,
-    message: describePackInstall(summary, action),
-    detail: `Publisher id: ${summary.publisher.id}\nKey fingerprint: ${summary.publisher.fingerprint}\nPack id: ${summary.id}\nVersion: ${summary.version}\nCapabilities: ${summary.capabilities.length === 0 ? "none" : summary.capabilities.join(", ")}`,
+    title: `${action === "install" ? "Install" : action === "update" ? "Update" : "Reinstall"} this miniapp?`,
+    message: describeMiniappInstall(summary, action),
+    detail: `Publisher id: ${summary.publisher.id}\nKey fingerprint: ${summary.publisher.fingerprint}\nMiniapp id: ${summary.id}\nVersion: ${summary.version}\nCapabilities: ${summary.capabilities.length === 0 ? "none" : summary.capabilities.join(", ")}`,
     buttons: [
       "Cancel",
       action === "install" ? "Install" : action === "update" ? "Update" : "Reinstall",
@@ -2926,10 +2946,10 @@ async function confirmInstall(
  * line. `kept` is the reinstall fact; older versions are a record row.
  */
 function installedNotice(
-  installed: InstalledPackInfo,
+  installed: InstalledMiniappInfo,
   opened: boolean,
   action: InstallAction,
-): PackInstallNotice {
+): MiniappInstallNotice {
   return {
     kind: action,
     id: installed.id,
@@ -2942,22 +2962,22 @@ function installedNotice(
 }
 
 function installRefusal(error: unknown): string {
-  if (error instanceof InstalledPackError) return `The pack was refused: ${error.message}`;
-  console.warn("[desk] pack install failed", error);
-  return "The pack could not be installed.";
+  if (error instanceof InstalledMiniappError) return `The miniapp was refused: ${error.message}`;
+  console.warn("[desk] miniapp install failed", error);
+  return "The miniapp could not be installed.";
 }
 
 /**
  * Install one trusted archive the catalogue listed.
  *
- * The entry is looked up again by id and version, and `installCataloguePack`
+ * The entry is looked up again by id and version, and `installCatalogueMiniapp`
  * re-reads and re-verifies the bytes. A stale or swapped file is refused by the
  * same rules as the file picker. An update is just a newer version directory;
  * the older one stays until the person removes it from the launcher. The card
  * already showed the publisher fingerprint and capabilities; the confirmation
  * repeats them at the moment of install (S2.5).
  */
-async function installPackFromCatalogue(
+async function installMiniappFromCatalogue(
   id: string,
   version: string,
   onProgress: InstallProgressSink = () => {},
@@ -2977,14 +2997,14 @@ async function installPackFromCatalogue(
   }
 
   const current = window;
-  const summary: PackInstallSummary = {
+  const summary: MiniappInstallSummary = {
     id: entry.id,
     name: entry.name,
     version: entry.version,
     capabilities: entry.capabilities,
     publisher: entry.publisher,
   };
-  const previous = packs.find((pack) => pack.id === id) ?? null;
+  const previous = miniapps.find((miniapp) => miniapp.id === id) ?? null;
   const action = catalogueActionFor(id, version, previous);
   if (!(await confirmInstall(current, summary, action))) {
     onProgress(null);
@@ -2993,20 +3013,20 @@ async function installPackFromCatalogue(
   }
 
   try {
-    const installed = await installCataloguePack(
+    const installed = await installCatalogueMiniapp(
       entry,
-      join(dataRootFor(), "packs"),
-      packTrustOptions(),
+      join(dataRootFor(), "miniapps"),
+      miniappTrustOptions(),
       { replace: action === "reinstall" },
       onProgress,
     );
     await recordInstallConsent(installed);
-    await refreshPacks();
-    publishPackData();
+    await refreshMiniapps();
+    publishMiniappData();
 
     const opened = shouldOpenAfterInstall(current.state().tabs, installed.id);
     if (opened) {
-      await current.openPack(installed.id).catch((error: unknown) => {
+      await current.openMiniapp(installed.id).catch((error: unknown) => {
         console.warn(`[desk] could not open ${installed.id} after install`, error);
       });
     }
@@ -3020,10 +3040,10 @@ async function installPackFromCatalogue(
  * Install one catalogue app from the first-run wizard.
  *
  * The wizard's explicit selection is the consent: the person saw the catalogue cards and chose
- * the app, so the host verifies and installs without a second per-app dialog. The archive is
+ * the app, so the superapp verifies and installs without a second per-app dialog. The archive is
  * still re-read and re-verified by the installer, and only a trusted catalogue entry is named.
  */
-async function installFirstRunPack(
+async function installFirstRunMiniapp(
   id: string,
   version: string,
   onProgress: InstallProgressSink = () => {},
@@ -3035,16 +3055,16 @@ async function installFirstRunPack(
   if (entry.publisher === null) {
     return { ok: false, detail: `No publisher was resolved for ${id} ${version}.` };
   }
-  const previous = packs.find((pack) => pack.id === id) ?? null;
+  const previous = miniapps.find((miniapp) => miniapp.id === id) ?? null;
   if (previous !== null && previous.version === entry.version) {
     return { ok: true, detail: "Already installed" };
   }
   const action = catalogueActionFor(id, entry.version, previous);
   try {
-    const installed = await installCataloguePack(
+    const installed = await installCatalogueMiniapp(
       entry,
-      join(dataRootFor(), "packs"),
-      packTrustOptions(),
+      join(dataRootFor(), "miniapps"),
+      miniappTrustOptions(),
       { replace: action === "reinstall" },
       onProgress,
     );
@@ -3054,15 +3074,15 @@ async function installFirstRunPack(
     // nobody saw.
     const changed = reviewedArchiveChange(entry, installed);
     if (changed !== null) {
-      const removed = await uninstallPackVersion(
-        join(dataRootFor(), "packs"),
+      const removed = await uninstallMiniappVersion(
+        join(dataRootFor(), "miniapps"),
         installed.id,
         installed.version,
       )
         .then(() => true)
         .catch(() => false);
-      await refreshPacks();
-      publishPackData();
+      await refreshMiniapps();
+      publishMiniappData();
       const label = changed === "capabilities" ? "capabilities" : "publisher key";
       return {
         ok: false,
@@ -3072,8 +3092,8 @@ async function installFirstRunPack(
       };
     }
     await recordInstallConsent(installed);
-    await refreshPacks();
-    publishPackData();
+    await refreshMiniapps();
+    publishMiniappData();
     return { ok: true, detail: "Installed" };
   } catch (error) {
     return { ok: false, detail: installRefusal(error) };
@@ -3097,13 +3117,17 @@ async function completeFirstRun(): Promise<void> {
  * beside the active one is an update; an older or absent one is an install.
  * Document and file roots are untouched by every one of them.
  */
-function catalogueActionFor(id: string, version: string, active: PackInfo | null): InstallAction {
+function catalogueActionFor(
+  id: string,
+  version: string,
+  active: MiniappInfo | null,
+): InstallAction {
   if (installedVersions.some((entry) => entry.id === id && entry.version === version)) {
     return "reinstall";
   }
   if (active === null) return "install";
   try {
-    return comparePackVersions(version, active.version) > 0 ? "update" : "install";
+    return compareMiniappVersions(version, active.version) > 0 ? "update" : "install";
   } catch {
     return "install";
   }
@@ -3115,9 +3139,9 @@ function catalogueActionFor(id: string, version: string, active: PackInfo | null
  * If the removed version is the one open tabs are running, those tabs close
  * first; the notice says how many. An older version left behind by an update is
  * removed without touching the tabs running the new one. Documents and files
- * live outside the pack root and are never part of this operation.
+ * live outside the miniapp root and are never part of this operation.
  */
-async function uninstallPackVersionFrom(id: string, version: string): Promise<void> {
+async function uninstallMiniappVersionFrom(id: string, version: string): Promise<void> {
   if (window === null) return;
 
   const plan = planUninstall(window.state().tabs, id);
@@ -3126,31 +3150,31 @@ async function uninstallPackVersionFrom(id: string, version: string): Promise<vo
   }
 
   try {
-    await uninstallPackVersion(join(dataRootFor(), "packs"), id, version);
+    await uninstallMiniappVersion(join(dataRootFor(), "miniapps"), id, version);
   } catch (error) {
     window.setNotice(
-      error instanceof InstalledPackError
-        ? `The pack version was not removed: ${error.message}`
-        : "The pack version could not be removed.",
+      error instanceof InstalledMiniappError
+        ? `The miniapp version was not removed: ${error.message}`
+        : "The miniapp version could not be removed.",
     );
     // A failed removal may still have changed the disk; re-read rather than keep
     // a stale list. The tabs are already closed, which is safe either way.
-    await refreshPacks();
-    publishPackData();
+    await refreshMiniapps();
+    publishMiniappData();
     return;
   }
 
-  await refreshPacks();
-  // A pack id with no version left is removed, so its consent goes too. An
+  await refreshMiniapps();
+  // A miniapp id with no version left is removed, so its consent goes too. An
   // older version kept after an update still holds the record it was granted.
   if (!installedVersions.some((entry) => entry.id === id)) {
     await consentService()
-      .clearForPack(id)
+      .clearForMiniapp(id)
       .catch((error: unknown) => {
-        console.warn("[desk] the consent record could not be cleared for a removed pack", error);
+        console.warn("[desk] the consent record could not be cleared for a removed miniapp", error);
       });
   }
-  publishPackData();
+  publishMiniappData();
   const closed =
     plan.closeTabs.length > 0
       ? ` ${plan.closeTabs.length} open tab${plan.closeTabs.length === 1 ? "" : "s"} closed first.`
@@ -3174,30 +3198,30 @@ const reminderClock: ReminderClock = {
  *
  * `prompt` means unanswered or past the token's thirty days; the scheduler asks
  * through the one consent surface. A denial is returned and shown, never
- * re-asked by the pack.
+ * re-asked by the miniapp.
  */
-function reminderPermissionFor(packId: string): ReminderPermission {
+function reminderPermissionFor(miniappId: string): ReminderPermission {
   if (!Notification.isSupported()) return "unsupported";
-  const pack = packs.find((candidate) => candidate.id === packId);
-  if (pack === undefined) return "denied";
-  const state = consentService().state(consentRequestFor(pack, "notifications"));
+  const miniapp = miniapps.find((candidate) => candidate.id === miniappId);
+  if (miniapp === undefined) return "denied";
+  const state = consentService().state(consentRequestFor(miniapp, "notifications"));
   if (state === "granted") return "granted";
   if (state === "denied") return "denied";
   return "prompt";
 }
 
-async function ensureReminderConsent(packId: string): Promise<ReminderPermission> {
+async function ensureReminderConsent(miniappId: string): Promise<ReminderPermission> {
   if (!Notification.isSupported()) return "unsupported";
-  const pack = packs.find((candidate) => candidate.id === packId);
-  if (pack === undefined) return "denied";
-  return (await ensurePackConsent(pack, "notifications")) ? "granted" : "denied";
+  const miniapp = miniapps.find((candidate) => candidate.id === miniappId);
+  if (miniapp === undefined) return "denied";
+  return (await ensureMiniappConsent(miniapp, "notifications")) ? "granted" : "denied";
 }
 
 /**
- * Start the host scheduler.
+ * Start the superapp scheduler.
  *
  * It reads only the queue. A denied or unsupported permission is a sentence on
- * Home and a refusal on the pack's card, not a silently lost reminder; the rows
+ * Home and a refusal on the miniapp's card, not a silently lost reminder; the rows
  * stay queued until the person asks again from that card.
  */
 function startReminderScheduler(): void {
@@ -3225,7 +3249,7 @@ function startReminderScheduler(): void {
     },
     onPermission: (permission) => {
       window?.setReminderStatus(reminderSentence(permission));
-      publishPackData();
+      publishMiniappData();
     },
     onFailed: (row, error) => {
       console.warn(`[desk] the reminder “${row.title}” failed`, error);
@@ -3280,20 +3304,20 @@ function reminderSentence(permission: ReminderPermission): string | null {
 }
 
 /**
- * Refresh one pack's rows from its declared projection.
+ * Refresh one miniapp's rows from its declared projection.
  *
  * Called on save and on open, and nowhere else: a background refresh would be
- * the pack running by another name. A transport failure keeps the last good
- * rows; a projection that returns an invalid row removes them, because the host
+ * the miniapp running by another name. A transport failure keeps the last good
+ * rows; a projection that returns an invalid row removes them, because the superapp
  * will not schedule a row it cannot trust.
  */
-async function refreshPackReminders(sender: PackSender, documentId: string): Promise<void> {
+async function refreshMiniappReminders(sender: MiniappSender, documentId: string): Promise<void> {
   const queue = reminderQueue;
-  if (queue === null || !packAllows(sender.pack, "notifications")) return;
+  if (queue === null || !miniappAllows(sender.miniapp, "notifications")) return;
 
-  let declaration: PackDocument | null = null;
+  let declaration: MiniappDocument | null = null;
   try {
-    declaration = findDocument(sender.pack.documents ?? [], documentId);
+    declaration = findDocument(sender.miniapp.documents ?? [], documentId);
   } catch {
     return;
   }
@@ -3302,36 +3326,38 @@ async function refreshPackReminders(sender: PackSender, documentId: string): Pro
   let projected: Uint8Array;
   try {
     projected = await new DocumentMigrations(documentsFor(sender)).project(
-      { containerId: sender.containerId, packId: sender.packId },
-      sender.pack.documents ?? [],
+      { containerId: sender.containerId, miniappId: sender.miniappId },
+      sender.miniapp.documents ?? [],
       documentId,
       new RendererProjectionRunner(sender),
     );
   } catch (error) {
-    console.warn(`[desk] ${sender.packId} did not project its reminders`, error);
+    console.warn(`[desk] ${sender.miniappId} did not project its reminders`, error);
     return;
   }
 
   let rows: readonly ProjectedReminder[];
   try {
-    rows = parseProjectedReminders(decodeProjection(projected), sender.packId);
+    rows = parseProjectedReminders(decodeProjection(projected), sender.miniappId);
   } catch (error) {
-    console.warn(`[desk] ${sender.packId} projected an invalid reminder row`, error);
-    await queue.removePack(sender.packId);
+    console.warn(`[desk] ${sender.miniappId} projected an invalid reminder row`, error);
+    await queue.removeMiniapp(sender.miniappId);
     await reminderScheduler?.refresh();
     return;
   }
 
-  await queue.replacePack(sender.packId, rows, Date.now());
+  await queue.replaceMiniapp(sender.miniappId, rows, Date.now());
   await reminderScheduler?.refresh();
 }
 
-/** Drop rows for packs that are gone, or that no longer declare notifications. */
+/** Drop rows for miniapps that are gone, or that no longer declare notifications. */
 async function pruneReminders(): Promise<void> {
   const queue = reminderQueue;
   if (queue === null) return;
   const allowed = new Set(
-    packs.filter((pack) => pack.capabilities.includes("notifications")).map((pack) => pack.id),
+    miniapps
+      .filter((miniapp) => miniapp.capabilities.includes("notifications"))
+      .map((miniapp) => miniapp.id),
   );
   await queue.prune(allowed);
   await reminderScheduler?.refresh();
@@ -3369,16 +3395,16 @@ function onChromeFrom<T>(
   });
 }
 
-/** A progress callback scoped to one pack and one requesting renderer. */
-type InstallProgressSink = (progress: PackInstallProgress | null) => void;
+/** A progress callback scoped to one miniapp and one requesting renderer. */
+type InstallProgressSink = (progress: MiniappInstallProgress | null) => void;
 
 function installProgressFor(
   sender: WebContents,
-  packId: string,
+  miniappId: string,
   version: string,
 ): InstallProgressSink {
   return (progress) => {
-    const update: PackInstallProgressUpdate = { packId, version, progress };
+    const update: MiniappInstallProgressUpdate = { miniappId, version, progress };
     if (!sender.isDestroyed()) sender.send(CHROME_INSTALL_PROGRESS, update);
     // Settings keeps the overlay open while it installs; it draws the same library,
     // so the visible surface receives the same stage.
@@ -3402,11 +3428,18 @@ function onOverlay<T>(channel: string, handler: (...args: unknown[]) => T): void
   });
 }
 
-function onPack<T>(channel: string, handler: (sender: PackSender, ...args: unknown[]) => T): void {
+function onMiniapp<T>(
+  channel: string,
+  handler: (sender: MiniappSender, ...args: unknown[]) => T,
+): void {
   ipcMain.handle(channel, (event, ...args) => {
-    const sender = packSender(event.sender.id);
+    const sender = miniappSender(event.sender.id);
     if (sender === undefined) return undefined;
-    if (!isTrustedSender(event.senderFrame?.url, [packOrigin(sender.packId, sender.containerId)])) {
+    if (
+      !isTrustedSender(event.senderFrame?.url, [
+        miniappOrigin(sender.miniappId, sender.containerId),
+      ])
+    ) {
       return undefined;
     }
     return handler(sender, ...args);
@@ -3416,12 +3449,12 @@ function onPack<T>(channel: string, handler: (sender: PackSender, ...args: unkno
 /**
  * The store and scope for a sender that declared `files`.
  *
- * Throwing here is the capability answer: a pack without the capability gets a
+ * Throwing here is the capability answer: a miniapp without the capability gets a
  * rejected call, not a silent empty result that looks like a real file.
  */
-function filesFor(sender: PackSender): { scope: FilesScope; service: PackFilesService } {
+function filesFor(sender: MiniappSender): { scope: FilesScope; service: MiniappFilesService } {
   const scope = filesScope(sender);
-  if (scope === null) throw new Error("the files capability is not enabled for this pack");
+  if (scope === null) throw new Error("the files capability is not enabled for this miniapp");
   if (files === null) throw new Error("the files service is not ready");
   return { scope, service: files };
 }

@@ -5,52 +5,37 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
 import {
-  APPS,
   AGGREGATE_TABLE_HEADER,
-  MANIFEST_FILE,
+  APPS,
   aggregateDate,
   aggregateReleaseBody,
-  channelCallout,
-  channelRow,
-  channelTable,
-  channelsBlock,
-  readmeChannelsDrift,
-  readmeTables,
   aggregateReleaseCommands,
   aggregateSection,
   aggregateTag,
   alreadyPublishedMessage,
+  artifactsSection,
   changelogDate,
   changelogDateProblem,
+  channelCallout,
   channelLabel,
+  channelRow,
+  channelsBlock,
+  channelTable,
   channelTagPattern,
   collectReleases,
   currentAggregateTag,
   defaultKeepFor,
+  desktopEntriesFor,
+  desktopWindowsNote,
   draftAction,
   draftRefusalMessage,
   draftReleaseArgs,
   draftTargetProblem,
   draftTargetStateProblem,
-  rerenderBody,
-  revisionFromTag,
-  tagDateFromTag,
   flatpakrepoUrl,
   goApkName,
   goApkUrl,
-  windowsInstallerName,
-  windowsInstallerUrl,
-  windowsInstallerAliasUrl,
-  WINDOWS_INSTALLER_ALIAS,
-  WINDOWS_INSTALLER_CHANNELS,
-  windowsLiveFromAssets,
-  desktopWindowsNote,
-  desktopEntriesFor,
   hasWindowsRow,
-  releasesTablesDrift,
-  releasesTablesRange,
-  releaseTagFromPage,
-  artifactsSection,
   INDEX_RELEASE_FILE,
   installCell,
   installCommand,
@@ -59,36 +44,51 @@ import {
   isRevision,
   LOGO_PATH,
   LOGO_URL,
+  MANIFEST_FILE,
   maturityLabel,
+  newestPages,
   otherChannels,
   ownChannelHeading,
   parseArgs,
   planTag,
-  README_FILE,
-  README_PRE_RELEASE_ORDER,
-  ROOT,
-  newestPages,
   pruneCandidates,
   publishAction,
   publishedCheck,
   publishReleaseArgs,
+  README_FILE,
+  README_PRE_RELEASE_ORDER,
+  ROOT,
   readIndexRelease,
   readManifest,
+  readmeChannelsDrift,
+  readmeTables,
   readPublishedIndex,
   readPublishedManifest,
   releaseAssetUrl,
   releaseDates,
   releaseFor,
   releaseLabels,
-  resolveTargetCommit,
   releasePhase,
-  releaseTitle,
   releasesPage,
+  releasesTablesDrift,
+  releasesTablesRange,
+  releaseTagFromPage,
+  releaseTitle,
   remoteLookupProblem,
+  rerenderBody,
+  resolveTargetCommit,
+  revisionFromTag,
   revisionHeadProblem,
   revisionProblem,
   slopRevisionRelease,
   superappEntries,
+  tagDateFromTag,
+  WINDOWS_INSTALLER_ALIAS,
+  WINDOWS_INSTALLER_CHANNELS,
+  windowsInstallerAliasUrl,
+  windowsInstallerName,
+  windowsInstallerUrl,
+  windowsLiveFromAssets,
   workflowInputDate,
   writeModeProblem,
   writesReleasesPage,
@@ -102,7 +102,7 @@ const deskEntry = {
   app: desk,
   version: "0.2.0",
   date: "2026-11-22",
-  section: "### Added\n\n- **The host.** It exists.",
+  section: "### Added\n\n- **The superapp.** It exists.",
 };
 
 /** The Windows form of the same Desk version, a second Desktop row. */
@@ -110,7 +110,7 @@ const windowsEntry = {
   app: deskWindows,
   version: "0.2.0",
   date: "2026-11-22",
-  section: "### Added\n\n- **The host.** It exists.",
+  section: "### Added\n\n- **The superapp.** It exists.",
 };
 
 /** The mobile superapp entry. */
@@ -751,9 +751,7 @@ describe("per-app releases are retired", () => {
     assert.equal(commands.length, 1);
     assert.ok(
       commands.every((step) =>
-        step.args.every(
-          (arg) => !/(?:desk|start|go|canvas|planner|budget|sync|help)-v/u.test(arg),
-        ),
+        step.args.every((arg) => !/(?:desk|start|go|canvas|planner|budget|sync|help)-v/u.test(arg)),
       ),
     );
   });
@@ -764,8 +762,7 @@ describe("per-app releases are retired", () => {
     const files = {};
     for (const app of APPS) {
       files[app.packageJson] = JSON.stringify({ version: "1.0.0" });
-      files[app.changelog] =
-        "## [1.0.0] - 2026-11-23\n\n### Added\n\n- **It exists.**\n";
+      files[app.changelog] = "## [1.0.0] - 2026-11-23\n\n### Added\n\n- **It exists.**\n";
     }
     const collected = collectReleases({ load: (path) => files[path] ?? "" });
     assert.deepEqual(collected.problems, []);
@@ -794,20 +791,23 @@ describe("channels and maturity", () => {
     assert.equal(maturityLabel(desk), "alpha");
     assert.equal(channelLabel(goApp), "stable");
     assert.equal(maturityLabel(goApp), "pre-alpha");
-    assert.deepEqual(releaseLabels(desk), [
-      "- **Channel:** stable",
-      "- **Maturity:** alpha",
-    ]);
+    assert.deepEqual(releaseLabels(desk), ["- **Channel:** stable", "- **Maturity:** alpha"]);
   });
 
   it("retires every legacy shell from the release table", () => {
     for (const id of ["canvas", "planner", "budget", "help"]) {
-      assert.equal(APPS.find((row) => row.id === id), undefined);
+      assert.equal(
+        APPS.find((row) => row.id === id),
+        undefined,
+      );
     }
   });
 
   it("retires Suite Sync from the release table and still checks every row it keeps", () => {
-    assert.equal(APPS.find((row) => row.id === "sync"), undefined);
+    assert.equal(
+      APPS.find((row) => row.id === "sync"),
+      undefined,
+    );
     assert.ok(
       APPS.every((row) => row.channel !== undefined),
       "every row is a superapp",
@@ -851,10 +851,7 @@ describe("release bodies", () => {
     assert.match(body, /Suite Desk/u);
     assert.match(body, /Suite Go/u);
     assert.match(body, /\| \[Suite Desk\]\([^)]*\) \| stable \| alpha \| 0\.2\.0 \|/u);
-    assert.match(
-      body,
-      /\| \[Suite Desk \(Windows\)\]\([^)]*\) \| stable \| alpha \| 0\.2\.0 \|/u,
-    );
+    assert.match(body, /\| \[Suite Desk \(Windows\)\]\([^)]*\) \| stable \| alpha \| 0\.2\.0 \|/u);
     assert.match(body, /\| \[Suite Go\]\([^)]*\) \| stable \| pre-alpha \| 0\.1\.0 \|/u);
     assert.match(body, /flatpak install --user suite run\.suite\.desk/u);
     assert.match(body, new RegExp(flatpakrepoUrl().replaceAll(".", "\\."), "u"));
@@ -943,13 +940,12 @@ describe("release bodies", () => {
         assert.match(body, /Any number of channels can be installed side by side/u);
       }
 
-      // A pack is installed from the Desk catalogue; a page never invents a
+      // A miniapp is installed from the Desk catalogue; a page never invents a
       // per-app install line or table row for one.
       assert.doesNotMatch(body, /run\.suite\.(?:canvas|planner|budget|help)/iu);
       assert.doesNotMatch(body, /^\| \[Suite (?:Canvas|Planner|Budget|Help)\]/mu);
     }
   });
-
 
   it("writes RELEASES.md as the mirror of the rolling release once published", () => {
     const page = releasesPage(entries, {
@@ -1006,7 +1002,11 @@ describe("rerendering a published page", () => {
     assert.match(body, /## Latest Release/u);
     assert.ok(body.includes("this page (`suite-2026.11.24`)"));
     assert.ok(body.includes("[`suite-preview-2026.11.24`]"));
-    assert.ok(body.includes("| [Suite Desk](https://github.com/mrrnbhd/suite-apps/blob/main/superapps/desk/CHANGELOG.md) | stable | alpha | 0.2.0 |"));
+    assert.ok(
+      body.includes(
+        "| [Suite Desk](https://github.com/mrrnbhd/suite-apps/blob/main/superapps/desk/CHANGELOG.md) | stable | alpha | 0.2.0 |",
+      ),
+    );
     assert.ok(body.includes("suite-go-0.1.0.apk"));
   });
 
@@ -1119,7 +1119,7 @@ describe("sections and the Suite Go APK", () => {
     assert.equal(go.kind, "apk");
   });
 
-  it("carries the host as Suite Desk, first in the desktop table", () => {
+  it("carries the superapp as Suite Desk, first in the desktop table", () => {
     assert.equal(desk.name, "Suite Desk");
     assert.equal(desk.packageJson, "superapps/desk/package.json");
     assert.equal(desk.changelog, "superapps/desk/CHANGELOG.md");
@@ -1269,14 +1269,17 @@ describe("arguments", () => {
     const options = parseArgs(["--check-published", "--channel", "nightly"]);
     assert.equal(options.checkPublished, true);
     assert.equal(options.channel, "nightly");
-    assert.throws(
-      () => parseArgs(["--check-published", "--draft"]),
-      /pick different modes/u,
-    );
+    assert.throws(() => parseArgs(["--check-published", "--draft"]), /pick different modes/u);
   });
 
   it("reads --body with the tag it re-renders and refuses a half pair", () => {
-    const options = parseArgs(["--body", "--tag", "suite-preview-2026.11.25", "--channel", "preview"]);
+    const options = parseArgs([
+      "--body",
+      "--tag",
+      "suite-preview-2026.11.25",
+      "--channel",
+      "preview",
+    ]);
     assert.equal(options.body, true);
     assert.equal(options.tag, "suite-preview-2026.11.25");
     assert.equal(options.channel, "preview");
@@ -1315,7 +1318,10 @@ describe("arguments", () => {
 describe("channel-aware notes", () => {
   it("names the preview APK on the rolling release", () => {
     assert.equal(goApkName("0.1.0", "preview"), "suite-go-preview-0.1.0.apk");
-    assert.match(goApkUrl("suite-2026.11.21", "0.1.0", "preview"), /suite-go-preview-0\.1\.0\.apk$/u);
+    assert.match(
+      goApkUrl("suite-2026.11.21", "0.1.0", "preview"),
+      /suite-go-preview-0\.1\.0\.apk$/u,
+    );
     assert.equal(goApkName("0.1.0"), "suite-go-0.1.0.apk");
   });
 
@@ -1340,10 +1346,7 @@ describe("arguments", () => {
 
   it("parses --manifest and defaults it to no override", () => {
     assert.equal(parseArgs([]).manifest, null);
-    assert.equal(
-      parseArgs(["--manifest", "some/manifest.json"]).manifest,
-      "some/manifest.json",
-    );
+    assert.equal(parseArgs(["--manifest", "some/manifest.json"]).manifest, "some/manifest.json");
     assert.throws(() => parseArgs(["--manifest"]), /--manifest needs a value/u);
   });
 });
@@ -1736,14 +1739,12 @@ describe("release notes name their channel", () => {
       "- **Channel:** preview",
       "- **Maturity:** alpha",
     ]);
-    assert.deepEqual(releaseLabels(desk), [
-      "- **Channel:** stable",
-      "- **Maturity:** alpha",
-    ]);
+    assert.deepEqual(releaseLabels(desk), ["- **Channel:** stable", "- **Maturity:** alpha"]);
   });
 });
 
-describe("the Artifacts section", () => {  const flatpakCommit = "c".repeat(64);
+describe("the Artifacts section", () => {
+  const flatpakCommit = "c".repeat(64);
   const flatpakSha = "d".repeat(64);
   const apkSha = "e".repeat(64);
   const manifest = {
@@ -1867,10 +1868,7 @@ describe("the Artifacts section", () => {  const flatpakCommit = "c".repeat(64);
     assert.doesNotMatch(body, /## Artifacts/u);
     assert.doesNotMatch(body, /sha256sum/u);
     assert.doesNotMatch(body, /release-manifest\.json/u);
-    assert.equal(
-      readManifest(join(tmpdir(), "suite-no-such-manifest", MANIFEST_FILE)),
-      null,
-    );
+    assert.equal(readManifest(join(tmpdir(), "suite-no-such-manifest", MANIFEST_FILE)), null);
     assert.equal(readPublishedManifest("suite-2026.11.23", { download: () => null }), null);
     assert.deepEqual(
       readPublishedManifest("suite-2026.11.23", { download: () => JSON.stringify(manifest) }),
@@ -1879,7 +1877,6 @@ describe("the Artifacts section", () => {  const flatpakCommit = "c".repeat(64);
     assert.equal(readPublishedManifest("suite-2026.11.23", { download: () => "not json" }), null);
   });
 });
-
 
 describe("the slop publication", () => {
   const revision = "abc1234";
@@ -1967,7 +1964,10 @@ describe("the slop publication", () => {
     assert.match(body, /only the seven newest slop pages are kept/u);
     assert.doesNotMatch(body, /## Catalogue index/u);
     // The callout points a reader at stable; the install block below it is slop.
-    const install = body.slice(body.indexOf("```sh"), body.indexOf("```", body.indexOf("```sh") + 3));
+    const install = body.slice(
+      body.indexOf("```sh"),
+      body.indexOf("```", body.indexOf("```sh") + 3),
+    );
     assert.ok(install.includes("flatpak install --user suite run.suite.slop.desk//slop"));
     assert.doesNotMatch(install, /install --user suite run\.suite\.desk/u);
   });
@@ -2105,10 +2105,7 @@ describe("the slop publication", () => {
     assert.equal(options.channel, "slop");
     assert.equal(options.revision, revision);
     assert.equal(parseArgs([]).revision, null);
-    assert.throws(
-      () => parseArgs(["--revision", "ABC1234"]),
-      /not a lower-case sha7/u,
-    );
+    assert.throws(() => parseArgs(["--revision", "ABC1234"]), /not a lower-case sha7/u);
     assert.throws(() => parseArgs(["--revision"]), /--revision needs a value/u);
   });
 
@@ -2142,10 +2139,7 @@ describe("Windows installer", () => {
 
   it("names the installer per channel", () => {
     assert.equal(windowsInstallerName(version), "Suite-Desk-Setup-0.7.0.exe");
-    assert.equal(
-      windowsInstallerName(version, "slop"),
-      "Suite-Desk-Slop-Setup-0.7.0-slop.exe",
-    );
+    assert.equal(windowsInstallerName(version, "slop"), "Suite-Desk-Slop-Setup-0.7.0-slop.exe");
     assert.equal(
       windowsInstallerName(version, "nightly"),
       "Suite-Desk-Nightly-Setup-0.7.0-nightly.exe",
@@ -2255,7 +2249,10 @@ describe("Windows installer", () => {
       windowsAliasLive: true,
     });
     assert.match(body, /## Desktop/u);
-    assert.match(body, /\[Suite-Desk-Setup\.exe\]\([^)]*releases\/latest\/download\/Suite-Desk-Setup\.exe\)/u);
+    assert.match(
+      body,
+      /\[Suite-Desk-Setup\.exe\]\([^)]*releases\/latest\/download\/Suite-Desk-Setup\.exe\)/u,
+    );
     assert.doesNotMatch(body, /## Suite Desk \(Windows\)/u);
   });
 

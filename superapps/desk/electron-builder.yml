@@ -1,6 +1,6 @@
-# The host's own package.
+# The superapp's own package.
 #
-# One installed app per OS. Packs are data, not resources: a packaged build loads
+# One installed app per OS. Miniapps are data, not resources: a packaged build loads
 # only verified installs under the user's data directory. Unsigned development
 # directories beside the checkout are never packed into the app.
 appId: run.suite.desk
@@ -53,21 +53,21 @@ extraResources:
   - from: build/icon.png
     to: icon.png
 
-# `suite://<pack-id>/<path>` is claimed by the installer, so a link reaches the
-# host without depending on a runtime registration that only a packaged app can
+# `suite://<miniapp-id>/<path>` is claimed by the installer, so a link reaches the
+# superapp without depending on a runtime registration that only a packaged app can
 # complete. The runtime call in `main.ts` stays as the checkout path.
 protocols:
   - name: Suite link
     schemes:
       - suite
 
-# Opening a pack or a Screen file is an install/import request, never a silent
+# Opening a miniapp or a Screen file is an install/import request, never a silent
 # one: `main.ts` routes the argument through the same verified, confirmed path as
-# the file picker. A pack file is signed and checked before anything is written.
+# the file picker. A miniapp file is signed and checked before anything is written.
 fileAssociations:
   - ext: suiteminiapp
-    name: Suite pack
-    description: A signed Suite app pack
+    name: Suite miniapp
+    description: A signed Suite app miniapp
     role: Editor
   - ext: screen
     name: Suite screen
@@ -76,7 +76,7 @@ fileAssociations:
 
 # Loro's Node build loads a WebAssembly file through the filesystem. Keeping the
 # package unpacked makes that a real file rather than an asar read, which is the
-# conservative choice while the host is a spike.
+# conservative choice while the superapp is a spike.
 asarUnpack:
   - node_modules/loro-crdt/**
 
@@ -119,5 +119,5 @@ linux:
   target:
     - dir
   category: Utility
-  synopsis: Suite Desk — the desktop Suite host
-  description: "Suite Desk: one window that opens sandboxed Suite packs as tabs."
+  synopsis: Suite Desk — the desktop Suite superapp
+  description: "Suite Desk: one window that opens sandboxed Suite miniapps as tabs."

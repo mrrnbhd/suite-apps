@@ -1,7 +1,7 @@
 import { defineConfig } from "vitest/config";
 
 /**
- * The host's own gate. The workspace store, the pack resolver and the document
+ * The superapp's own gate. The workspace store, the miniapp resolver and the document
  * scoping are pure enough to test in Node; no window and no Electron runtime.
  * The shared packages' suites run in the gate prelude.
  */

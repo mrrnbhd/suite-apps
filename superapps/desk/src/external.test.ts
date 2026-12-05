@@ -8,14 +8,14 @@ import {
   fileFilters,
   isSafeSuggestedName,
 } from "./external.js";
-import { type FilesScope, type FilesSender, filesScope, PackFilesService } from "./files.js";
-import type { PackCapability } from "./shared.js";
+import { type FilesScope, type FilesSender, filesScope, MiniappFilesService } from "./files.js";
+import type { MiniappCapability } from "./shared.js";
 
 const encode = (text: string): Uint8Array => new TextEncoder().encode(text);
 const decode = (bytes: Uint8Array): string => new TextDecoder().decode(bytes);
 
 let root: string;
-let files: PackFilesService;
+let files: MiniappFilesService;
 let service: ExternalFilesService;
 let chosenOpen: string | null;
 let chosenSave: string | null;
@@ -41,7 +41,7 @@ const dialog: ExternalDialog = {
 
 beforeEach(async () => {
   root = await mkdtemp(join(tmpdir(), "suite-desk-external-"));
-  files = new PackFilesService(join(root, "files"));
+  files = new MiniappFilesService(join(root, "files"));
   service = new ExternalFilesService(dialog, files);
   chosenOpen = null;
   chosenSave = null;
@@ -56,18 +56,18 @@ afterEach(async () => {
 });
 
 function sender(
-  packId: string,
+  miniappId: string,
   options: {
     readonly owner?: string;
     readonly containerId?: string;
-    readonly capabilities?: readonly PackCapability[];
+    readonly capabilities?: readonly MiniappCapability[];
   } = {},
 ): FilesSender {
   return {
     containerId: options.containerId ?? "default",
-    packId,
+    miniappId,
     tabId: options.owner ?? "tab-1",
-    pack: { capabilities: options.capabilities ?? ["files"] },
+    miniapp: { capabilities: options.capabilities ?? ["files"] },
   };
 }
 
@@ -168,7 +168,7 @@ describe("the external file service", () => {
     expect(await service.pickSave(sender("welcome"), "note.txt")).toBeNull();
   });
 
-  it("does not create or truncate a save destination until the pack writes", async () => {
+  it("does not create or truncate a save destination until the miniapp writes", async () => {
     const path = await sourceFile("existing.txt", "keep");
     chosenSave = path;
 
@@ -181,7 +181,7 @@ describe("the external file service", () => {
     expect(await readFile(path, "utf8")).toBe("replaced");
   });
 
-  it("creates a new save destination only when the pack writes", async () => {
+  it("creates a new save destination only when the miniapp writes", async () => {
     const path = join(root, "new.txt");
     chosenSave = path;
 
@@ -235,7 +235,7 @@ describe("the external file service", () => {
     },
   );
 
-  it("refuses a pack that did not declare files, before the dialog opens", async () => {
+  it("refuses a miniapp that did not declare files, before the dialog opens", async () => {
     chosenOpen = await sourceFile("note.txt", "hello");
     const denied = sender("welcome", { capabilities: ["documents"] });
 
@@ -245,25 +245,25 @@ describe("the external file service", () => {
     expect(saveCalls).toBe(0);
   });
 
-  it("refuses another pack's token and does not let it close the handle", async () => {
+  it("refuses another miniapp's token and does not let it close the handle", async () => {
     chosenOpen = await sourceFile("note.txt", "hello");
     const owner = sender("welcome", { owner: "tab-a" });
     const issued = await service.pickOpen(owner, undefined);
     if (issued === null) throw new Error("expected a handle");
 
-    const otherPack = sender("other", { owner: "tab-a" });
-    await expect(service.read(otherPack, issued.token)).rejects.toThrow("not available");
-    await expect(service.write(otherPack, issued.token, encode("no"))).rejects.toThrow(
+    const otherMiniapp = sender("other", { owner: "tab-a" });
+    await expect(service.read(otherMiniapp, issued.token)).rejects.toThrow("not available");
+    await expect(service.write(otherMiniapp, issued.token, encode("no"))).rejects.toThrow(
       "not available",
     );
-    await expect(service.importFile(otherPack, issued.token)).rejects.toThrow("not available");
+    await expect(service.importFile(otherMiniapp, issued.token)).rejects.toThrow("not available");
 
-    // A cross-pack close is a no-op, so the real owner still holds the file.
-    await service.close(otherPack, issued.token);
+    // A cross-miniapp close is a no-op, so the real owner still holds the file.
+    await service.close(otherMiniapp, issued.token);
     expect(decode(await service.read(owner, issued.token))).toBe("hello");
   });
 
-  it("refuses a token from another tab of the same pack", async () => {
+  it("refuses a token from another tab of the same miniapp", async () => {
     chosenOpen = await sourceFile("note.txt", "hello");
     const issued = await service.pickOpen(sender("welcome", { owner: "tab-a" }), undefined);
     if (issued === null) throw new Error("expected a handle");
@@ -292,7 +292,7 @@ describe("the external file service", () => {
     );
   });
 
-  it("imports an open file into the pack's own files root", async () => {
+  it("imports an open file into the miniapp's own files root", async () => {
     chosenOpen = await sourceFile("budget.csv", "amount\n12\n");
     const who = sender("welcome");
     const issued = await service.pickOpen(who, undefined);
@@ -309,7 +309,7 @@ describe("the external file service", () => {
     expect(decode(await files.read(scopeOf(who), entry.path))).toBe("amount\n12\n");
   });
 
-  it("imports under a pack-provided relative name", async () => {
+  it("imports under a miniapp-provided relative name", async () => {
     chosenOpen = await sourceFile("budget.csv", "amount\n12\n");
     const who = sender("welcome");
     const issued = await service.pickOpen(who, undefined);
@@ -320,7 +320,7 @@ describe("the external file service", () => {
     expect(entry.name).toBe("budget.csv");
   });
 
-  it("refuses an import that would leave the pack root", async () => {
+  it("refuses an import that would leave the miniapp root", async () => {
     chosenOpen = await sourceFile("budget.csv", "amount\n12\n");
     const who = sender("welcome");
     const issued = await service.pickOpen(who, undefined);
@@ -374,7 +374,7 @@ describe("folder import", () => {
     return directory;
   }
 
-  it("copies a nested folder into the pack root and returns relative entries", async () => {
+  it("copies a nested folder into the miniapp root and returns relative entries", async () => {
     chosenFolder = await folder("vault", {
       "Home.md": "# Home",
       "notes/Alpha.md": "alpha",
@@ -414,7 +414,7 @@ describe("folder import", () => {
     expect(await service.importFolder(sender("canvas"))).toBeNull();
   });
 
-  it("refuses a pack without files before the folder dialog opens", async () => {
+  it("refuses a miniapp without files before the folder dialog opens", async () => {
     chosenFolder = await folder("vault", { "Home.md": "# Home" });
     await expect(
       service.importFolder(sender("canvas", { capabilities: ["documents"] })),
@@ -434,7 +434,7 @@ describe("folder import", () => {
       "too many bytes",
       { maxTotalBytes: 6 },
       { "a.md": "1234", "b.md": "5678" },
-      "larger than this host",
+      "larger than this superapp",
     ],
   ])("refuses %s and writes nothing", async (_label, limits, contents, message) => {
     chosenFolder = await folder("bounded", contents);
@@ -455,7 +455,7 @@ describe("folder import", () => {
     expect(await files.stat(scopeOf(who), "imports/linked")).toBeNull();
   });
 
-  it("refuses a destination that leaves the pack root", async () => {
+  it("refuses a destination that leaves the miniapp root", async () => {
     chosenFolder = await folder("vault", { "Home.md": "# Home" });
     const who = sender("canvas");
 

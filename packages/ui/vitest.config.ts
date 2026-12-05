@@ -25,7 +25,7 @@ export default defineConfig({
     },
   },
   optimizeDeps: {
-    // Loro ships a wasm-bindgen entry; pre-bundling it breaks the wasm URL on the pack
+    // Loro ships a wasm-bindgen entry; pre-bundling it breaks the wasm URL on the miniapp
     // workbench stories.
     exclude: ["loro-crdt"],
   },

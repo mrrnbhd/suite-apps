@@ -26,7 +26,7 @@ from one miniapp to another, and there is no surface that turns "this is a task"
 miniapp owns tasks".
 
 Two declarations are already shaped for that job and are simply unresolved: `fileExtensions` and
-`deepLinks` in `PackContributions` are parsed at [`packs.ts:140`](../../../superapps/desk/src/packs.ts) and routed
+`deepLinks` in `MiniappContributions` are parsed at [`miniapps.ts:140`](../../../superapps/desk/src/miniapps.ts) and routed
 nowhere, and `format: "suite.planner"` names a document format that no superapp surface can resolve to an
 owner. Extension routing to the operating system is deliberately dropped
 ([#314](../reference/decisions.md)); the missing piece is the in-superapp router, not the
@@ -101,7 +101,7 @@ reproduce". The same rule belongs in the superapp.
 
 A document id is not a capability. `documents.open(id)` returns bytes, because the document bridge
 carries an id plus bytes and nothing else. Where a miniapp must reach a thing the person chose, the
-pattern is already written in [`preload/pack.cjs`](../../../superapps/desk/src/preload/pack.cjs): `files.pickOpen`
+pattern is already written in [`preload/miniapp.cjs`](../../../superapps/desk/src/preload/miniapp.cjs): `files.pickOpen`
 returns a token kept in a `WeakMap`, so "the miniapp can call, but it cannot read the token out, copy it,
 or mint a handle of its own" (line 33). Any future shared document (S11.4) takes that shape rather
 than an id lookup.

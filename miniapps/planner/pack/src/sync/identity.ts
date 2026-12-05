@@ -15,7 +15,7 @@ hashes.sha512 = sha512;
 /**
  * The installation key this pack signs relay frames with.
  *
- * The host's `identity.pack` key is not this key: a pack key signs the pack's own
+ * The host's `identity.miniapp` key is not this key: a pack key signs the pack's own
  * data and is refused for a relay frame or a membership record (S2.6, S4.7).
  * Sync needs its own Ed25519 key, held by the pack itself, in the pack's scoped
  * files root. The device id is the SHA-256 of the raw public key, the same value

@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 /**
  * The shell names no colour.
  *
- * Suite Go is a host: it resolves the preset, hands every role to `@suite/theme` and paints
+ * Suite Go is a superapp: it resolves the preset, hands every role to `@suite/theme` and paints
  * the result onto the document. A literal in this stylesheet would therefore be the one
  * value the theme cannot change, and in the wrong mode it paints light ink on a dark page.
  * The guard is a source scan because the failure is invisible to a unit test otherwise.
@@ -59,6 +59,6 @@ describe("the shell stylesheet", () => {
     expect(css).toMatch(
       /@media \(max-width: 767px\)[\s\S]*?\.menu-bar-navigation[\s\S]*?flex: 1 0 100%/u,
     );
-    expect(css).toMatch(/\.host-bar \.menu-bar-navigation \{\s*order: 10;/u);
+    expect(css).toMatch(/\.superapp-bar \.menu-bar-navigation \{\s*order: 10;/u);
   });
 });

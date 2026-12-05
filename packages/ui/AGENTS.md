@@ -13,16 +13,16 @@ the contract; this package implements it.
 - **Tokens, never literals.** Every colour, radius, shadow and duration is a `var(--role)` from
   `@suite/theme`. `src/tokenLiterals.test.ts` enforces it; do not add a `bg-black`, `rounded-2xl`,
   `shadow-lg` or `duration-200`.
-- **One surface, one owner.** `HostTabBar` and `NewTabPicker` are host chrome, not pack primitives.
-  Packs import `@suite/ui`; host-only code belongs behind the `@suite/ui/chrome` subpath.
+- **One surface, one owner.** `SuperappTabBar` and `NewTabPicker` are superapp chrome, not miniapp primitives.
+  Miniapps import `@suite/ui`; superapp-only code belongs behind the `@suite/ui/chrome` subpath.
 - **Status is part of the API.** Tag a story `status:experimental`, `status:ready` or
   `status:deprecated`. A deprecation names its replacement. A pattern is tagged `layer:pattern`.
 - **The title root is the layer.** `Components/<Name>` is `layer:primitive`, `Workbench/…` is
-  `layer:workbench` or `layer:pattern`, `Chrome/<Name>` is `layer:host`, and `Packs/<pack>/…` is
-  `layer:surface` with a matching `pack:<pack>` tag. The indexer fails when an explicit layer
+  `layer:workbench` or `layer:pattern`, `Chrome/<Name>` is `layer:superapp`, and `Miniapps/<miniapp>/…` is
+  `layer:surface` with a matching `miniapp:<miniapp>` tag. The indexer fails when an explicit layer
   disagrees with the root.
 - **No app knowledge.** A primitive takes nodes, data and callbacks. It does not read a store, a
-  route, a document or a host service.
+  route, a document or a superapp service.
 - **Use the Storybook MCP before guessing props.** Query `docs-list` / `docs-show`, and run
   `test-run` to check the result. The endpoint is `http://localhost:6007/mcp` while Storybook runs.
 

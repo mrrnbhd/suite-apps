@@ -19,7 +19,7 @@ mise exec -- pnpm planner:miniapp            # renderer + bridge prelude + signe
 mise exec -- pnpm --filter @suite/planner build   # prove the renderer still builds
 ```
 
-`miniapps/planner/pack/vite.config.ts` writes `miniapps/planner/.dev/pack`; `scripts/planner-pack.mjs`
+`miniapps/planner/pack/vite.config.ts` writes `miniapps/planner/.dev/pack`; `scripts/planner-miniapp.mjs`
 signs that directory. The miniapp's `index.html` loads one module, `src/main.ts`, which installs
 `window.suitePlanner` from the superapp's `window.suite` before it imports the renderer.
 
@@ -37,7 +37,7 @@ Node builtins, no Electron import, and its only machine access is `window.suiteP
 
 Two settings are needed and are worth remembering:
 
-- the build output and Vite's cache live outside `pack/`, because `pack/` is source;
+- the build output and Vite's cache live outside `miniapp/`, because `miniapp/` is source;
 - `vite-plugin-wasm` resolves `loro-crdt`'s `.wasm`, and `optimizeDeps.exclude` keeps it from being
   pre-bundled and losing its URL.
 
@@ -98,9 +98,9 @@ mise exec -- pnpm planner:miniapp    # the one artifact, from the repository roo
 mise exec -- pnpm android:install # the shell; install the miniapp from the catalogue or a file
 ```
 
-The public half of the signing key is `SUITE_PACK_PUBLIC_KEY` in
-`packages/miniapp/src/pinnedKey.ts`, the one pin every superapp imports; `PACK_PUBLIC_KEY` in
-`superapps/go/src/host/packs.ts` only re-exports it. A rotation edits that shared pin and rebuilds every
+The public half of the signing key is `SUITE_MINIAPP_PUBLIC_KEY` in
+`packages/miniapp/src/pinnedKey.ts`, the one pin every superapp imports; `MINIAPP_PUBLIC_KEY` in
+`superapps/go/src/superapp/miniapps.ts` only re-exports it. A rotation edits that shared pin and rebuilds every
 miniapp — editing the re-export would reintroduce a second trust source. `pnpm keys status` says whether
 the key on this machine agrees with the pin — a miniapp signed by any other key is refused on the device
 as `untrusted`. [Manage signing keys](../../how-to/manage-signing-keys.md) records where the private half

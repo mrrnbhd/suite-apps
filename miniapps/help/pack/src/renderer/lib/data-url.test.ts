@@ -28,7 +28,7 @@ describe("a pack data file", () => {
   });
 
   it("follows Desk's pack origin the same way", () => {
-    baseAt("suite-pack://container.help/index.html");
-    expect(dataUrl("docs.json")).toBe("suite-pack://container.help/data/docs.json");
+    baseAt("suite-miniapp://container.help/index.html");
+    expect(dataUrl("docs.json")).toBe("suite-miniapp://container.help/data/docs.json");
   });
 });

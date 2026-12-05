@@ -13,7 +13,7 @@ import { createRelayConfigStore, type RelayConfigStore } from "./relayConfig.js"
  * `sync/contacts.json`), so an existing workspace opens exactly where it did before. Contacts
  * stay in the app's own root: sharing the mechanics is not sharing the trust decision.
  *
- * This module imports no `node:` module. The Electron hosts add `createSyncStores` next door.
+ * This module imports no `node:` module. The Electron superapps add `createSyncStores` next door.
  */
 export interface SyncStores {
   readonly group: GroupStore;

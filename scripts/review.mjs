@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { execFileSync } from "node:child_process";
-import { mkdirSync, readFileSync, existsSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 
 const EXCLUDES = [
@@ -56,21 +56,48 @@ function parseArgs(argv) {
       return value;
     };
     switch (arg) {
-      case "--from": out.from = next(); break;
-      case "--to": out.to = next(); break;
-      case "--commit": out.commit = next(); break;
-      case "--workspace": out.workspace = true; break;
-      case "--effort": out.effort = next(); break;
-      case "--budget": out.budget = Number(next()); break;
-      case "--max-tokens": out.maxTokens = Number(next()); break;
-      case "--provider": out.provider = next(); break;
-      case "--model": out.model = next(); break;
-      case "--output": out.output = next(); break;
-      case "--print-preview": out.printPreview = true; break;
-      case "--check": out.check = true; break;
+      case "--from":
+        out.from = next();
+        break;
+      case "--to":
+        out.to = next();
+        break;
+      case "--commit":
+        out.commit = next();
+        break;
+      case "--workspace":
+        out.workspace = true;
+        break;
+      case "--effort":
+        out.effort = next();
+        break;
+      case "--budget":
+        out.budget = Number(next());
+        break;
+      case "--max-tokens":
+        out.maxTokens = Number(next());
+        break;
+      case "--provider":
+        out.provider = next();
+        break;
+      case "--model":
+        out.model = next();
+        break;
+      case "--output":
+        out.output = next();
+        break;
+      case "--print-preview":
+        out.printPreview = true;
+        break;
+      case "--check":
+        out.check = true;
+        break;
       case "-h":
-      case "--help": out.help = true; break;
-      default: throw new Error(`Unknown option: ${arg}`);
+      case "--help":
+        out.help = true;
+        break;
+      default:
+        throw new Error(`Unknown option: ${arg}`);
     }
   }
   if (out.workspace && (out.commit || out.to || out.from !== "main")) {
@@ -166,7 +193,7 @@ function providerFailure(stderr, stdout) {
     "403",
     "provider",
     "connection refused",
-    "no such host",
+    "no such superapp",
     "llm request timeout",
   ].some((needle) => text.includes(needle));
 }
@@ -180,7 +207,10 @@ function main() {
     usage();
     process.exit(1);
   }
-  if (args.help) { usage(); return; }
+  if (args.help) {
+    usage();
+    return;
+  }
 
   for (const [cmd, argsList] of [
     ["ocr", ["--version"]],
@@ -188,13 +218,19 @@ function main() {
   ]) {
     const result = tryRun(cmd, argsList);
     if (!result.ok) {
-      console.error(`${cmd} is required. ${cmd === "ocr" ? "Install: npm install -g @alibaba-group/open-code-review" : ""}`);
+      console.error(
+        `${cmd} is required. ${cmd === "ocr" ? "Install: npm install -g @alibaba-group/open-code-review" : ""}`,
+      );
       process.exit(1);
     }
   }
 
   const gitVersion = run("git", ["--version"]).match(/(\d+)\.(\d+)/);
-  if (!gitVersion || Number(gitVersion[1]) < 2 || (Number(gitVersion[1]) === 2 && Number(gitVersion[2]) < 41)) {
+  if (
+    !gitVersion ||
+    Number(gitVersion[1]) < 2 ||
+    (Number(gitVersion[1]) === 2 && Number(gitVersion[2]) < 41)
+  ) {
     console.error("OCR requires Git >= 2.41");
     process.exit(1);
   }
@@ -210,7 +246,17 @@ function main() {
   }
 
   const mode = modeArgs(args);
-  const previewArgs = ["review", "--preview", "--format", "json", "--audience", "agent", ...mode, "--exclude", EXCLUDES];
+  const previewArgs = [
+    "review",
+    "--preview",
+    "--format",
+    "json",
+    "--audience",
+    "agent",
+    ...mode,
+    "--exclude",
+    EXCLUDES,
+  ];
   const preview = tryRun("ocr", previewArgs);
   if (!preview.ok) {
     process.stderr.write(preview.stderr);
@@ -230,7 +276,8 @@ function main() {
   console.log(`Reviewable: ${reviewable}/${total} changed files`);
   if (args.printPreview) {
     const files = (previewJson?.files ?? []).filter((file) => file.will_review);
-    for (const file of files) console.log(`  ${file.path} (${file.status}, +${file.insertions} -${file.deletions})`);
+    for (const file of files)
+      console.log(`  ${file.path} (${file.status}, +${file.insertions} -${file.deletions})`);
     return;
   }
 
@@ -242,17 +289,27 @@ function main() {
 
   const reviewArgs = [
     "review",
-    "--format", "json",
-    "--audience", "agent",
-    "--output", outFile,
-    "--effort", args.effort,
-    "--max-tokens-budget", String(args.budget),
-    "--max-tokens", String(args.maxTokens ?? DEFAULTS.maxTokens),
-    "--concurrency", String(DEFAULTS.concurrency),
-    "--max-git-procs", String(DEFAULTS.gitProcs),
-    "--timeout", String(DEFAULTS.timeout),
+    "--format",
+    "json",
+    "--audience",
+    "agent",
+    "--output",
+    outFile,
+    "--effort",
+    args.effort,
+    "--max-tokens-budget",
+    String(args.budget),
+    "--max-tokens",
+    String(args.maxTokens ?? DEFAULTS.maxTokens),
+    "--concurrency",
+    String(DEFAULTS.concurrency),
+    "--max-git-procs",
+    String(DEFAULTS.gitProcs),
+    "--timeout",
+    String(DEFAULTS.timeout),
     ...mode,
-    "--exclude", EXCLUDES,
+    "--exclude",
+    EXCLUDES,
   ];
   if (args.provider) reviewArgs.push("--provider", args.provider);
   if (args.model) reviewArgs.push("--model", args.model);
@@ -264,7 +321,7 @@ function main() {
     if (providerFailure(review.stderr, review.stdout)) {
       console.error(
         "\nOCR provider failed. No automatic retry: a quota loop burns the budget.\n" +
-          "Fallback is delegation mode with the host model:\n" +
+          "Fallback is delegation mode with the superapp model:\n" +
           `  ocr delegate preview --format json --exclude "${EXCLUDES}" ${mode.join(" ")}\n` +
           `  ocr delegate rule ${mode.join(" ")} --format json <paths>\n` +
           "then review the diffs per docs/operate/review.md.",

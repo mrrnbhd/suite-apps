@@ -18,8 +18,8 @@ afterEach(async () => {
   await rm(root, { recursive: true, force: true });
 });
 
-function scope(packId: string, publisherId = "suite"): RecentsScope {
-  return { containerId: "default", publisherId, packId };
+function scope(miniappId: string, publisherId = "suite"): RecentsScope {
+  return { containerId: "default", publisherId, miniappId };
 }
 
 function at(): number {
@@ -28,7 +28,7 @@ function at(): number {
 }
 
 describe("the recent list", () => {
-  it("records opens per pack and returns the caller's rows with an id", async () => {
+  it("records opens per miniapp and returns the caller's rows with an id", async () => {
     const store = await RecentsStore.open(file);
     await store.record(scope("canvas"), "board-a", at());
     await store.record(scope("canvas"), "board-b", at());
@@ -36,13 +36,13 @@ describe("the recent list", () => {
     const rows = await store.list(scope("canvas"));
     expect(rows).toEqual([
       {
-        packId: "canvas",
+        miniappId: "canvas",
         documentId: "board-b",
         name: "board-b",
         openedAt: expect.any(Number),
       },
       {
-        packId: "canvas",
+        miniappId: "canvas",
         documentId: "board-a",
         name: "board-a",
         openedAt: expect.any(Number),
@@ -50,22 +50,22 @@ describe("the recent list", () => {
     ]);
   });
 
-  it("keeps a cross-pack record but gives another pack no document id", async () => {
+  it("keeps a cross-miniapp record but gives another miniapp no document id", async () => {
     const store = await RecentsStore.open(file);
     await store.record(scope("canvas"), "board-a", at());
     await store.record(scope("planner"), "week-1", at());
 
     const rows = await store.list(scope("canvas"));
-    const foreign = rows.find((row) => row.packId === "planner");
+    const foreign = rows.find((row) => row.miniappId === "planner");
     expect(foreign).toEqual({
-      packId: "planner",
+      miniappId: "planner",
       documentId: null,
       name: null,
       openedAt: expect.any(Number),
     });
-    // The host keeps the whole row, so its own launcher can still explain it.
+    // The superapp keeps the whole row, so its own launcher can still explain it.
     expect(
-      store.rows().some((row) => row.packId === "planner" && row.documentId === "week-1"),
+      store.rows().some((row) => row.miniappId === "planner" && row.documentId === "week-1"),
     ).toBe(true);
   });
 
@@ -86,7 +86,7 @@ describe("the recent list", () => {
     ]);
   });
 
-  it("does not let one pack forget another pack's row", async () => {
+  it("does not let one miniapp forget another miniapp's row", async () => {
     const store = await RecentsStore.open(file);
     await store.record(scope("canvas"), "board-a", at());
 
@@ -94,7 +94,7 @@ describe("the recent list", () => {
     expect(store.rows()).toHaveLength(1);
   });
 
-  it("keys a row by publisher, so a reused pack id is a different app", async () => {
+  it("keys a row by publisher, so a reused miniapp id is a different app", async () => {
     const store = await RecentsStore.open(file);
     await store.record(scope("canvas", "publisher-a"), "board-a", at());
 
@@ -133,7 +133,7 @@ describe("the recent list", () => {
           {
             containerId: "default",
             publisherId: "suite",
-            packId: "canvas",
+            miniappId: "canvas",
             documentId: "board-a",
             openedAt: 2_000,
           },
@@ -147,7 +147,7 @@ describe("the recent list", () => {
       {
         containerId: "default",
         publisherId: "suite",
-        packId: "canvas",
+        miniappId: "canvas",
         state: "granted",
         askedAt: 1_000,
       },

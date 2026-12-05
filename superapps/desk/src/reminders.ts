@@ -2,12 +2,12 @@ import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 
 /**
- * The host's reminder queue.
+ * The superapp's reminder queue.
  *
- * A pack does not run at 09:00, so it cannot format or deliver a reminder then.
+ * A miniapp does not run at 09:00, so it cannot format or deliver a reminder then.
  * It projects display rows while it is open; this module keeps those rows as
- * host data, scoped to the pack that produced them. The scheduler below reads
- * only these rows, so a reminder still arrives with the pack closed.
+ * superapp data, scoped to the miniapp that produced them. The scheduler below reads
+ * only these rows, so a reminder still arrives with the miniapp closed.
  *
  * Nothing here imports Electron: the queue, the projection parser and the
  * scheduler are driven by a fake clock and a fake delivery in tests. The OS
@@ -16,26 +16,26 @@ import { dirname } from "node:path";
 
 /**
  * What the consent record says about the notification token, in the scheduler's
- * vocabulary. `prompt` means unanswered or expired, so the host may ask; a
+ * vocabulary. `prompt` means unanswered or expired, so the superapp may ask; a
  * remembered `denied` is never asked again until the person clears it.
  */
 export type ReminderPermission = "prompt" | "granted" | "denied" | "unsupported";
 
-/** A display row a pack projects. The host adds the pack id and capture time. */
+/** A display row a miniapp projects. The superapp adds the miniapp id and capture time. */
 export interface ProjectedReminder {
   readonly id: string;
   readonly title: string;
   readonly body: string;
   /** Epoch milliseconds, not a wall-clock string. */
   readonly at: number;
-  /** A `suite://<pack-id>/...` link the host routes on click. */
+  /** A `suite://<miniapp-id>/...` link the superapp routes on click. */
   readonly deepLink: string;
 }
 
-/** One row as the host stores it. */
+/** One row as the superapp stores it. */
 export interface ReminderRow extends ProjectedReminder {
-  readonly packId: string;
-  /** Epoch milliseconds when the host replaced the pack's rows. */
+  readonly miniappId: string;
+  /** Epoch milliseconds when the superapp replaced the miniapp's rows. */
   readonly capturedAt: number;
 }
 
@@ -45,9 +45,9 @@ export interface ReminderQueueData {
 }
 
 /**
- * The one host-wide answer a version-1 file carried. It had no pack, publisher
- * or version, so it cannot become a per-pack grant; `consent.ts` records that
- * fact and the notification capability is asked again at a pack's next use.
+ * The one superapp-wide answer a version-1 file carried. It had no miniapp, publisher
+ * or version, so it cannot become a per-miniapp grant; `consent.ts` records that
+ * fact and the notification capability is asked again at a miniapp's next use.
  */
 export interface LegacyNotificationPermission {
   readonly state: "granted" | "denied";
@@ -55,7 +55,7 @@ export interface LegacyNotificationPermission {
 }
 
 export const REMINDER_QUEUE_VERSION = 2;
-export const MAX_REMINDERS_PER_PACK = 200;
+export const MAX_REMINDERS_PER_MINIAPP = 200;
 /**
  * How long a failed delivery waits before the scheduler re-evaluates.
  *
@@ -95,8 +95,8 @@ function text(value: unknown, name: string, max: number, allowEmpty: boolean): s
   return value;
 }
 
-/** Validate the rows a pack projected. A malformed row refuses the whole refresh. */
-export function parseProjectedReminders(value: unknown, packId: string): ProjectedReminder[] {
+/** Validate the rows a miniapp projected. A malformed row refuses the whole refresh. */
+export function parseProjectedReminders(value: unknown, miniappId: string): ProjectedReminder[] {
   if (!Array.isArray(value)) {
     throw new ReminderProjectionError("a reminder projection returns a list of rows");
   }
@@ -135,9 +135,9 @@ export function parseProjectedReminders(value: unknown, packId: string): Project
       parsed.username.length > 0 ||
       parsed.password.length > 0 ||
       parsed.port.length > 0 ||
-      parsed.hostname.toLowerCase() !== packId.toLowerCase()
+      parsed.hostname.toLowerCase() !== miniappId.toLowerCase()
     ) {
-      throw new ReminderProjectionError(`reminder ${id} does not link to ${packId}`);
+      throw new ReminderProjectionError(`reminder ${id} does not link to ${miniappId}`);
     }
 
     rows.push({ id, title, body, at, deepLink: parsed.toString() });
@@ -146,11 +146,11 @@ export function parseProjectedReminders(value: unknown, packId: string): Project
   return rows;
 }
 
-/** True when the row belongs to an installed pack that still declares notifications. */
+/** True when the row belongs to an installed miniapp that still declares notifications. */
 export function isReminderRow(value: unknown): value is ReminderRow {
   if (typeof value !== "object" || value === null) return false;
   const record = value as Record<string, unknown>;
-  if (typeof record.packId !== "string" || record.packId.length === 0) return false;
+  if (typeof record.miniappId !== "string" || record.miniappId.length === 0) return false;
   if (
     typeof record.capturedAt !== "number" ||
     !Number.isInteger(record.capturedAt) ||
@@ -159,7 +159,7 @@ export function isReminderRow(value: unknown): value is ReminderRow {
     return false;
   }
   try {
-    parseProjectedReminders([record], record.packId);
+    parseProjectedReminders([record], record.miniappId);
   } catch {
     return false;
   }
@@ -169,8 +169,8 @@ export function isReminderRow(value: unknown): value is ReminderRow {
 /**
  * The queue file, with a serialised writer.
  *
- * A reminder queue is disposable host state: if the file cannot be read it is
- * moved aside and the host starts empty rather than refusing to boot. The rows
+ * A reminder queue is disposable superapp state: if the file cannot be read it is
+ * moved aside and the superapp starts empty rather than refusing to boot. The rows
  * are refreshed on the next save or open.
  */
 export class ReminderQueue {
@@ -228,43 +228,43 @@ export class ReminderQueue {
     return this.#data.rows;
   }
 
-  rowsFor(packId: string): readonly ReminderRow[] {
-    return this.#data.rows.filter((row) => row.packId === packId);
+  rowsFor(miniappId: string): readonly ReminderRow[] {
+    return this.#data.rows.filter((row) => row.miniappId === miniappId);
   }
 
-  /** Replace one pack's rows. The same projection twice leaves the queue unchanged. */
-  async replacePack(
-    packId: string,
+  /** Replace one miniapp's rows. The same projection twice leaves the queue unchanged. */
+  async replaceMiniapp(
+    miniappId: string,
     rows: readonly ProjectedReminder[],
     capturedAt: number,
   ): Promise<void> {
-    const kept = this.#data.rows.filter((row) => row.packId !== packId);
+    const kept = this.#data.rows.filter((row) => row.miniappId !== miniappId);
     const next = rows
-      .map((row) => ({ ...row, packId, capturedAt }))
+      .map((row) => ({ ...row, miniappId, capturedAt }))
       .sort((left, right) => left.at - right.at)
-      .slice(0, MAX_REMINDERS_PER_PACK);
+      .slice(0, MAX_REMINDERS_PER_MINIAPP);
     this.#data = { ...this.#data, rows: [...kept, ...next] };
     await this.#persist();
   }
 
-  async remove(packId: string, id: string): Promise<void> {
-    const rows = this.#data.rows.filter((row) => !(row.packId === packId && row.id === id));
+  async remove(miniappId: string, id: string): Promise<void> {
+    const rows = this.#data.rows.filter((row) => !(row.miniappId === miniappId && row.id === id));
     if (rows.length === this.#data.rows.length) return;
     this.#data = { ...this.#data, rows };
     await this.#persist();
   }
 
-  /** Remove every row a pack owns. A removed pack leaves no reminder behind. */
-  async removePack(packId: string): Promise<void> {
-    const rows = this.#data.rows.filter((row) => row.packId !== packId);
+  /** Remove every row a miniapp owns. A removed miniapp leaves no reminder behind. */
+  async removeMiniapp(miniappId: string): Promise<void> {
+    const rows = this.#data.rows.filter((row) => row.miniappId !== miniappId);
     if (rows.length === this.#data.rows.length) return;
     this.#data = { ...this.#data, rows };
     await this.#persist();
   }
 
-  /** Drop rows for packs that are no longer installed, or no longer hold the capability. */
-  async prune(allowedPackIds: ReadonlySet<string>): Promise<void> {
-    const rows = this.#data.rows.filter((row) => allowedPackIds.has(row.packId));
+  /** Drop rows for miniapps that are no longer installed, or no longer hold the capability. */
+  async prune(allowedMiniappIds: ReadonlySet<string>): Promise<void> {
+    const rows = this.#data.rows.filter((row) => allowedMiniappIds.has(row.miniappId));
     if (rows.length === this.#data.rows.length) return;
     this.#data = { ...this.#data, rows };
     await this.#persist();
@@ -343,15 +343,15 @@ export interface ReminderDelivery {
 }
 
 /**
- * The host's consent surface, seen from the scheduler.
+ * The superapp's consent surface, seen from the scheduler.
  *
  * `state` never opens a dialog; `ensure` asks at the token tier only when the
  * record says unanswered or expired. A remembered denial is returned by both and
  * is never asked again.
  */
 export interface ReminderConsent {
-  state(packId: string): ReminderPermission;
-  ensure(packId: string): Promise<ReminderPermission>;
+  state(miniappId: string): ReminderPermission;
+  ensure(miniappId: string): Promise<ReminderPermission>;
 }
 
 export interface ReminderSchedulerOptions {
@@ -366,9 +366,9 @@ export interface ReminderSchedulerOptions {
 }
 
 /**
- * The host scheduler.
+ * The superapp scheduler.
  *
- * It never asks a pack anything: it reads the queue and arms one timer for the
+ * It never asks a miniapp anything: it reads the queue and arms one timer for the
  * earliest row. A row is removed only after the OS accepted it, so a failed
  * delivery is retried after `REMINDER_RETRY_MS` rather than lost — and never in
  * the same tick, which would spin on a row that is still due.
@@ -387,7 +387,7 @@ export class ReminderScheduler {
   #working: Promise<void> = Promise.resolve();
   /** One permission ask at a time; a second save must not open a second prompt. */
   #ensuring: Promise<void> | null = null;
-  /** The packs whose token is granted in this run. A denied pack is never retried by a timer. */
+  /** The miniapps whose token is granted in this run. A denied miniapp is never retried by a timer. */
   #granted = new Set<string>();
 
   constructor(options: ReminderSchedulerOptions) {
@@ -440,18 +440,18 @@ export class ReminderScheduler {
     const rows = this.#queue.rows();
     if (rows.length === 0) return;
 
-    // One ask per refresh at most, for the pack with the earliest row that has
+    // One ask per refresh at most, for the miniapp with the earliest row that has
     // no answer yet. A remembered answer costs nothing; a denial stops here,
     // and its rows stay queued for the person's deliberate re-ask.
     let askedOne = false;
-    for (const packId of packOrder(rows)) {
-      let state = this.#consent.state(packId);
+    for (const miniappId of miniappOrder(rows)) {
+      let state = this.#consent.state(miniappId);
       if (state === "prompt" && !askedOne) {
-        state = await this.#consent.ensure(packId);
+        state = await this.#consent.ensure(miniappId);
         askedOne = true;
       }
       if (state === "granted") {
-        this.#granted.add(packId);
+        this.#granted.add(miniappId);
       } else {
         this.#permissionChanged(state);
       }
@@ -465,7 +465,7 @@ export class ReminderScheduler {
   #arm(): void {
     this.#cancel();
     const next = [...this.#queue.rows()]
-      .filter((row) => this.#granted.has(row.packId))
+      .filter((row) => this.#granted.has(row.miniappId))
       .sort((left, right) => left.at - right.at)[0];
     if (next === undefined) return;
     const at = Math.max(this.#clock.now(), next.at);
@@ -489,7 +489,7 @@ export class ReminderScheduler {
     const now = this.#clock.now();
     const due = this.#queue
       .rows()
-      .filter((row) => row.at <= now && this.#granted.has(row.packId))
+      .filter((row) => row.at <= now && this.#granted.has(row.miniappId))
       .sort((left, right) => left.at - right.at);
 
     for (const row of due) {
@@ -503,7 +503,7 @@ export class ReminderScheduler {
       }
 
       if (result === "shown") {
-        await this.#queue.remove(row.packId, row.id);
+        await this.#queue.remove(row.miniappId, row.id);
         this.#onDelivered?.(row);
         continue;
       }
@@ -514,7 +514,7 @@ export class ReminderScheduler {
         return;
       }
 
-      // The OS refused after the host had consent. That is not a person's answer,
+      // The OS refused after the superapp had consent. That is not a person's answer,
       // so it is reported but not written into the consent record. The row stays
       // queued, and the backoff keeps one refusal from re-arming it this tick.
       this.#permissionChanged(result);
@@ -522,8 +522,8 @@ export class ReminderScheduler {
       return;
     }
 
-    // Re-evaluate so a second pack with no answer is asked after the first
-    // pack's due rows are gone, rather than only on the next save.
+    // Re-evaluate so a second miniapp with no answer is asked after the first
+    // miniapp's due rows are gone, rather than only on the next save.
     await this.#ensure();
   }
 
@@ -553,14 +553,14 @@ export class ReminderScheduler {
   }
 }
 
-/** Pack ids in the order of their earliest live row, so the first prompt is the most urgent. */
-function packOrder(rows: readonly ReminderRow[]): readonly string[] {
+/** Miniapp ids in the order of their earliest live row, so the first prompt is the most urgent. */
+function miniappOrder(rows: readonly ReminderRow[]): readonly string[] {
   const earliest = new Map<string, number>();
   for (const row of rows) {
-    const current = earliest.get(row.packId);
-    if (current === undefined || row.at < current) earliest.set(row.packId, row.at);
+    const current = earliest.get(row.miniappId);
+    if (current === undefined || row.at < current) earliest.set(row.miniappId, row.at);
   }
   return [...earliest.entries()]
     .sort((left, right) => left[1] - right[1])
-    .map(([packId]) => packId);
+    .map(([miniappId]) => miniappId);
 }

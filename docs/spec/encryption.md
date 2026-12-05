@@ -69,7 +69,7 @@ Envelope v2 keeps the v1 prefix, so one reader recognises both forms.
 | 14 + `n` | rest | one AES-256-GCM ciphertext, including the 16-byte tag |
 
 The payload's additional authenticated data is the **payload descriptor**: the header's immutable
-core, canonical JSON with exactly `cipher`, `ciphertextLength`, `documentId`, `iv`, `keyId`, `packId`,
+core, canonical JSON with exactly `cipher`, `ciphertextLength`, `documentId`, `iv`, `keyId`, `miniappId`,
 `payloadChecksum`, `payloadLength`, `publisher`, `schemaVersion` and `workspaceId`, in that order. A
 changed core byte — the document id, the payload IV, a length, the checksum, the workspace id — fails
 authentication instead of opening under a different key.
@@ -94,7 +94,7 @@ with padding.
 | `iv` | base64 | 12 random bytes, unique per payload write |
 | `kdf` | object | `algorithm`, `N`, `r`, `p`, `dkLen` in that order, matching the backup header |
 | `keyId` | base64 | First 16 bytes of `SHA-256(workspace key)`; a routing hint and check value, never a secret or a trust decision |
-| `packId` | string | The owning miniapp |
+| `miniappId` | string | The owning miniapp |
 | `passphraseWrap` | object | `iv`, `key`: AES-256-GCM of the workspace key under the scrypt key and the passphrase context |
 | `payloadChecksum` | string | `sha256:<64 lowercase hex>` over the plaintext payload, as in v1 |
 | `payloadLength` | integer | Plaintext length in bytes |
@@ -148,7 +148,7 @@ opens. `maxmem` is 128 MiB, so a hostile header cannot force an unbounded alloca
 6. Require `cipher`, the KDF bounds, the IV and salt lengths, `ciphertextLength === payloadLength + 16`
    and `ciphertextLength` equal to the bytes after the header. Rebuild the payload descriptor from
    the parsed core fields.
-7. Require `documentId`, `packId` and `publisher` to match the document the caller asked for;
+7. Require `documentId`, `miniappId` and `publisher` to match the document the caller asked for;
    otherwise `mismatch`. Check `schemaVersion` against the caller's ceiling; a greater one is
    `newer-schema`.
 8. Resolve the key. If the workspace is unlocked and `keyId` matches the session key, use the session
@@ -233,13 +233,13 @@ keyId = base64(SHA-256(W)[0..16])
   key order (the nested `kdf` keeps its own order):
 
   ```
-  {"documentId":"<id>","kdf":{"algorithm":"scrypt","N":<n>,"r":<r>,"p":<p>,"dkLen":32},"packId":"<miniapp>","publisher":"<publisher>","salt":"<base64>","v":1,"workspaceId":"<32 hex>"}
+  {"documentId":"<id>","kdf":{"algorithm":"scrypt","N":<n>,"r":<r>,"p":<p>,"dkLen":32},"miniappId":"<miniapp>","publisher":"<publisher>","salt":"<base64>","v":1,"workspaceId":"<32 hex>"}
   ```
 
 - **The recovery context** is the same idea without the KDF and salt:
 
   ```
-  {"documentId":"<id>","packId":"<miniapp>","publisher":"<publisher>","v":1,"workspaceId":"<32 hex>"}
+  {"documentId":"<id>","miniappId":"<miniapp>","publisher":"<publisher>","v":1,"workspaceId":"<32 hex>"}
   ```
 
   The separate recovery context is deliberate: if a `salt` or `kdf` field is damaged, the passphrase
@@ -387,7 +387,7 @@ an editor's temporary file — are outside the superapp's reach and are not reca
 deserves its own confirmation, threat model and migration; it is a later clause. A person who wants a
 plaintext copy uses export and is told what that copy is.
 
-**Go** has no document envelope today: `superapps/go/src/host/documents.ts` stores a miniapp's bytes directly
+**Go** has no document envelope today: `superapps/go/src/superapp/documents.ts` stores a miniapp's bytes directly
 in IndexedDB. Enabling on Go therefore introduces the envelope and wraps each legacy record's bytes in
 v2. Its stored `title` is superapp metadata outside the payload and MUST NOT remain in the clear in an
 encrypted workspace; the picker shows the document name until a miniapp reports a title, and the title
@@ -501,25 +501,25 @@ Expected:
 The header is exactly:
 
 ```json
-{"cipher":"AES-256-GCM","ciphertextLength":57,"documentId":"Test Canvas","iv":"UFFSU1RVVldYWVpb","kdf":{"algorithm":"scrypt","N":32768,"r":8,"p":1,"dkLen":32},"keyId":"Yw3NKWbEM2aRElRIu7JbTw==","packId":"canvas","passphraseWrap":{"iv":"YGFiY2RlZmdoaWpr","key":"sSO2Q/8QGMkAJYtmsu6pRmrRK81wLPMNpek/2NCkbFiLiCH09T1f+XnfF/jA9/qC"},"payloadChecksum":"sha256:6fe137893b793f53b5e40b55eed3b78b1d1345dd9128d7634390c2b15f078c30","payloadLength":41,"publisher":"suite","recoveryWrap":{"iv":"cHFyc3R1dnd4eXp7","key":"aX9gaNOtwVkgEipLZP8OHHha0rwdDXbo2fh7U8hyhwJC99xeRbogrWknk47IIxL+"},"salt":"QEFCQ0RFRkdISUpLTE1OTw==","schemaVersion":6,"workspaceId":"808182838485868788898a8b8c8d8e8f"}
+{"cipher":"AES-256-GCM","ciphertextLength":57,"documentId":"Test Canvas","iv":"UFFSU1RVVldYWVpb","kdf":{"algorithm":"scrypt","N":32768,"r":8,"p":1,"dkLen":32},"keyId":"Yw3NKWbEM2aRElRIu7JbTw==","miniappId":"canvas","passphraseWrap":{"iv":"YGFiY2RlZmdoaWpr","key":"sSO2Q/8QGMkAJYtmsu6pRmrRK81wLPMNpek/2NCkbFiLiCH09T1f+XnfF/jA9/qC"},"payloadChecksum":"sha256:6fe137893b793f53b5e40b55eed3b78b1d1345dd9128d7634390c2b15f078c30","payloadLength":41,"publisher":"suite","recoveryWrap":{"iv":"cHFyc3R1dnd4eXp7","key":"aX9gaNOtwVkgEipLZP8OHHha0rwdDXbo2fh7U8hyhwJC99xeRbogrWknk47IIxL+"},"salt":"QEFCQ0RFRkdISUpLTE1OTw==","schemaVersion":6,"workspaceId":"808182838485868788898a8b8c8d8e8f"}
 ```
 
 The payload descriptor is exactly:
 
 ```
-{"cipher":"AES-256-GCM","ciphertextLength":57,"documentId":"Test Canvas","iv":"UFFSU1RVVldYWVpb","keyId":"Yw3NKWbEM2aRElRIu7JbTw==","packId":"canvas","payloadChecksum":"sha256:6fe137893b793f53b5e40b55eed3b78b1d1345dd9128d7634390c2b15f078c30","payloadLength":41,"publisher":"suite","schemaVersion":6,"workspaceId":"808182838485868788898a8b8c8d8e8f"}
+{"cipher":"AES-256-GCM","ciphertextLength":57,"documentId":"Test Canvas","iv":"UFFSU1RVVldYWVpb","keyId":"Yw3NKWbEM2aRElRIu7JbTw==","miniappId":"canvas","payloadChecksum":"sha256:6fe137893b793f53b5e40b55eed3b78b1d1345dd9128d7634390c2b15f078c30","payloadLength":41,"publisher":"suite","schemaVersion":6,"workspaceId":"808182838485868788898a8b8c8d8e8f"}
 ```
 
 The passphrase context is exactly:
 
 ```
-{"documentId":"Test Canvas","kdf":{"algorithm":"scrypt","N":32768,"r":8,"p":1,"dkLen":32},"packId":"canvas","publisher":"suite","salt":"QEFCQ0RFRkdISUpLTE1OTw==","v":1,"workspaceId":"808182838485868788898a8b8c8d8e8f"}
+{"documentId":"Test Canvas","kdf":{"algorithm":"scrypt","N":32768,"r":8,"p":1,"dkLen":32},"miniappId":"canvas","publisher":"suite","salt":"QEFCQ0RFRkdISUpLTE1OTw==","v":1,"workspaceId":"808182838485868788898a8b8c8d8e8f"}
 ```
 
 The recovery context is exactly:
 
 ```
-{"documentId":"Test Canvas","packId":"canvas","publisher":"suite","v":1,"workspaceId":"808182838485868788898a8b8c8d8e8f"}
+{"documentId":"Test Canvas","miniappId":"canvas","publisher":"suite","v":1,"workspaceId":"808182838485868788898a8b8c8d8e8f"}
 ```
 
 The file begins `5355495445444f430002000002a27b22636970686572223a224145532d323536`.
@@ -533,7 +533,7 @@ The file begins `5355495445444f430002000002a27b22636970686572223a224145532d32353
 | Tampered core header | Change one hex digit of `payloadChecksum` | `corrupt` from the descriptor AAD; no payload |
 | Moved wrap | Use the passphrase wrap with `documentId` = `Other Canvas` in the passphrase context | `wrong-passphrase` |
 | Wrong kit | Use R = bytes `00`–`1f` | `wrong-recovery-key` |
-| Canonical form | Reorder `packId` before `keyId` | `not-canonical`; no payload |
+| Canonical form | Reorder `miniappId` before `keyId` | `not-canonical`; no payload |
 | Duplicate key | Add a second `payloadLength` | `not-canonical`; no payload |
 | Newer envelope | Set version to 3 | `newer-envelope`; file untouched |
 | Plaintext in workspace | Put a v1 envelope in an encrypted workspace | `plaintext-in-encrypted-workspace`; file untouched |

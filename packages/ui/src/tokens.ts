@@ -60,7 +60,7 @@ export const FOCUS_RING =
 /**
  * The one transition every primitive uses.
  *
- * The duration and curve come from the host's motion layer, with the values that shipped as
+ * The duration and curve come from the superapp's motion layer, with the values that shipped as
  * fallbacks. `transition-colors` alone would silently keep Tailwind's static 150ms and a preset
  * could never slow or quicken it.
  */

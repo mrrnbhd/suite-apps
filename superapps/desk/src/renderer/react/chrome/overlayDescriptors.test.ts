@@ -15,13 +15,13 @@ import {
 const state: ShellState = {
   tabs: [],
   activeTabId: null,
-  surface: "pack",
+  surface: "miniapp",
   firstRun: false,
   screens: [],
   screenList: [{ id: "desk-home", name: "Home", home: true, open: false, readable: true }],
   homeScreenId: "desk-home",
   screenManagerNote: null,
-  packs: [
+  miniapps: [
     {
       id: "canvas",
       name: "Canvas",
@@ -58,7 +58,7 @@ const state: ShellState = {
     lastError: "The worker exited.",
   },
   overlayAvailable: true,
-  packMenu: null,
+  miniappMenu: null,
 };
 
 describe("the full-surface descriptors", () => {
@@ -76,7 +76,7 @@ describe("the full-surface descriptors", () => {
     });
     expect(descriptor.payload.themeChoices).toEqual([{ id: "suite", name: "Suite" }]);
     expect(descriptor.payload.screens.map((screen) => screen.name)).toEqual(["Home"]);
-    expect(descriptor.payload.library.packs.map((pack) => pack.name)).toEqual(["Canvas"]);
+    expect(descriptor.payload.library.miniapps.map((miniapp) => miniapp.name)).toEqual(["Canvas"]);
     expect(descriptor.payload.library.cataloguePresent).toBe(false);
   });
 
@@ -85,16 +85,16 @@ describe("the full-surface descriptors", () => {
     expect(JSON.stringify(payload)).not.toContain("function");
     expect(JSON.stringify(payload)).not.toContain("/documents");
     expect(Object.keys(payload.library)).toEqual([
-      "packs",
+      "miniapps",
       "catalogue",
       "cataloguePresent",
       "catalogueSource",
-      "openPackIds",
+      "openMiniappIds",
       "refusalLabels",
     ]);
   });
 
-  it("carries the host's refusal sentence for each catalogue row as text", () => {
+  it("carries the superapp's refusal sentence for each catalogue row as text", () => {
     const stateWithRefusal: ShellState = {
       ...state,
       catalogue: [
@@ -115,18 +115,18 @@ describe("the full-surface descriptors", () => {
       ],
     };
 
-    const descriptor = settingsDescriptor(stateWithRefusal, "packs");
+    const descriptor = settingsDescriptor(stateWithRefusal, "miniapps");
     expect(descriptor.payload.library.refusalLabels.planner).toBe("Publisher not trusted");
     expect(JSON.stringify(descriptor.payload.library)).not.toContain("function");
   });
 
-  it("names the command surface and the active pack, with no anchor", () => {
+  it("names the command surface and the active miniapp, with no anchor", () => {
     expect(commandDescriptor("canvas")).toEqual({
       kind: "command",
       trigger: "command",
-      payload: { activePackId: "canvas" },
+      payload: { activeMiniappId: "canvas" },
     });
-    expect(commandDescriptor(null).payload.activePackId).toBeNull();
+    expect(commandDescriptor(null).payload.activeMiniappId).toBeNull();
     expect(commandDescriptor("canvas")).not.toHaveProperty("anchor");
   });
 

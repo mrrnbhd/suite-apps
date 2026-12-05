@@ -1,7 +1,7 @@
 # Copilot instructions — Suite Go
 
 Read [AGENTS.md](../AGENTS.md) for the repo map, the two rules and the sharp edges, and
-[docs/host/go/contract.md](../../../docs/developer/reference/go/contract.md) for what a module may do.
+[docs/superapp/go/contract.md](../../../docs/developer/reference/go/contract.md) for what a module may do.
 
 ## Always
 

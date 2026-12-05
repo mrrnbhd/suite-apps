@@ -4,7 +4,7 @@ import { SuiteMark } from "./SuiteMark.js";
 const meta = {
   title: "Chrome/SuiteMark",
   component: SuiteMark,
-  tags: ["pack:suite", "layer:host", "status:ready"],
+  tags: ["miniapp:suite", "layer:superapp", "status:ready"],
 } satisfies Meta<typeof SuiteMark>;
 
 export default meta;

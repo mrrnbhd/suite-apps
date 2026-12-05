@@ -2,41 +2,41 @@ import { type KeyboardEvent, type ReactNode, useEffect, useId, useRef, useState 
 import { cx } from "../cx.js";
 import { Modal } from "../Modal.js";
 import { FOCUS_RING, INK, MOTION, SURFACE } from "../tokens.js";
-import { hasPackMark, PackMark } from "./PackMark.js";
+import { hasMiniappMark, MiniappMark } from "./MiniappMark.js";
 
 /** How many documents a Recent section shows. */
 const RECENT_LIMIT = 5;
 
-/** One document the host can open. */
+/** One document the superapp can open. */
 export interface NewTabDocument {
   readonly id: string;
   readonly name: string;
   readonly description?: string;
-  /** Epoch milliseconds when the host recorded the open. Absent means it has none. */
+  /** Epoch milliseconds when the superapp recorded the open. Absent means it has none. */
   readonly openedAt?: number;
 }
 
-/** What a pack calls one of its documents. */
+/** What a miniapp calls one of its documents. */
 export interface NewTabNoun {
   readonly singular: string;
   readonly plural: string;
 }
 
-export interface NewTabPack {
+export interface NewTabMiniapp {
   readonly id: string;
   readonly name: string;
   readonly description?: string;
-  /** The pack's mark, or an `AppMark`. */
+  /** The miniapp's mark, or an `AppMark`. */
   readonly icon?: ReactNode;
   /** Installed, but this build cannot draw it. It stays visible and refuses activation. */
   readonly unavailable?: boolean;
   /**
-   * The word this pack uses for a document ("Canvas" / "Canvases"), declared in its manifest.
+   * The word this miniapp uses for a document ("Canvas" / "Canvases"), declared in its manifest.
    * Absent means the neutral "document".
    */
   readonly noun?: NewTabNoun;
   /**
-   * Every document the host can list for this pack. Empty or absent means the pack opens
+   * Every document the superapp can list for this miniapp. Empty or absent means the miniapp opens
    * directly and the picker never shows a second level for it.
    */
   readonly documents?: readonly NewTabDocument[];
@@ -50,27 +50,27 @@ export interface NewTabScreen {
 
 /** A document that already has a tab. It is left out of Recents. */
 export interface OpenDocumentRef {
-  readonly packId: string;
+  readonly miniappId: string;
   readonly documentId: string;
 }
 
-export type NewTabSettingsSection = "appearance" | "packs" | "sync" | "backups";
+export type NewTabSettingsSection = "appearance" | "miniapps" | "sync" | "backups";
 
 export interface NewTabPickerProps {
   readonly open: boolean;
-  readonly packs: readonly NewTabPack[];
+  readonly miniapps: readonly NewTabMiniapp[];
   readonly screens: readonly NewTabScreen[];
   /** Documents already open; Recents skips them because the tab strip is one click away. */
   readonly openDocuments?: readonly OpenDocumentRef[];
   readonly onClose: () => void;
-  readonly onOpenPack: (id: string) => void;
-  readonly onOpenDocument: (packId: string, documentId: string) => void;
-  readonly onNewDocument: (packId: string) => void;
+  readonly onOpenMiniapp: (id: string) => void;
+  readonly onOpenDocument: (miniappId: string, documentId: string) => void;
+  readonly onNewDocument: (miniappId: string) => void;
   readonly onOpenScreen: (id: string) => void;
   readonly onNewScreen: () => void;
-  /** `section` lets the first-run row land on the packs list rather than the top of Settings. */
+  /** `section` lets the first-run row land on the miniapps list rather than the top of Settings. */
   readonly onOpenSettings: (section?: NewTabSettingsSection) => void;
-  /** Present when the host can hand a file to a pack. */
+  /** Present when the superapp can hand a file to a miniapp. */
   readonly onOpenFile?: () => void;
   /** A query to start from, for a story or a test. The list is filtered from the first paint. */
   readonly initialQuery?: string;
@@ -90,19 +90,19 @@ interface PickerItem {
   readonly disabled: boolean;
   /** A note at the end of the row: a count, or "unavailable". */
   readonly hint?: string;
-  /** A pack whose second level this row opens instead of running. */
+  /** A miniapp whose second level this row opens instead of running. */
   readonly drill?: string;
   readonly run: () => void;
 }
 
 const NEUTRAL_NOUN: NewTabNoun = { singular: "document", plural: "documents" };
 
-function nounFor(pack: NewTabPack): NewTabNoun {
-  return pack.noun ?? NEUTRAL_NOUN;
+function nounFor(miniapp: NewTabMiniapp): NewTabNoun {
+  return miniapp.noun ?? NEUTRAL_NOUN;
 }
 
-function documentKey(packId: string, documentId: string): string {
-  return `${packId}\u0000${documentId}`;
+function documentKey(miniappId: string, documentId: string): string {
+  return `${miniappId}\u0000${documentId}`;
 }
 
 function byRecent(left: NewTabDocument, right: NewTabDocument): number {
@@ -117,24 +117,24 @@ function byName(left: NewTabDocument, right: NewTabDocument): number {
  * The new-tab picker.
  *
  * A new tab is a question — which surface? — and, when that surface holds documents, which one?
- * The answer is one dialog in two levels: packs, Screens and the host's own actions at the root;
- * a pack's documents at the second level. That shape comes from how the host stores documents:
- * the pack owns many, and opening a pack is almost always opening one of them.
+ * The answer is one dialog in two levels: miniapps, Screens and the superapp's own actions at the root;
+ * a miniapp's documents at the second level. That shape comes from how the superapp stores documents:
+ * the miniapp owns many, and opening a miniapp is almost always opening one of them.
  *
  * Focus never leaves the input. The list is an ARIA listbox driven by `aria-activedescendant`,
- * so typing and arrows never compete; Enter opens the active row. A pack with no documents opens
+ * so typing and arrows never compete; Enter opens the active row. A miniapp with no documents opens
  * directly, which is how Help stays a single level without the picker knowing what Help is.
  *
- * The picker is presentation only. The host owns the tab list, the document store, the recents
+ * The picker is presentation only. The superapp owns the tab list, the document store, the recents
  * record and what "open" means.
  */
 export function NewTabPicker({
   open,
-  packs,
+  miniapps,
   screens,
   openDocuments,
   onClose,
-  onOpenPack,
+  onOpenMiniapp,
   onOpenDocument,
   onNewDocument,
   onOpenScreen,
@@ -151,11 +151,11 @@ export function NewTabPicker({
   const listId = useId();
 
   const openKeys = new Set(
-    (openDocuments ?? []).map((entry) => documentKey(entry.packId, entry.documentId)),
+    (openDocuments ?? []).map((entry) => documentKey(entry.miniappId, entry.documentId)),
   );
-  const pack = level === null ? undefined : packs.find((row) => row.id === level);
-  const noun = pack === undefined ? NEUTRAL_NOUN : nounFor(pack);
-  const documents = pack?.documents ?? [];
+  const miniapp = level === null ? undefined : miniapps.find((row) => row.id === level);
+  const noun = miniapp === undefined ? NEUTRAL_NOUN : nounFor(miniapp);
+  const documents = miniapp?.documents ?? [];
 
   useEffect(() => {
     if (!open) return;
@@ -174,9 +174,9 @@ export function NewTabPicker({
   /**
    * Losing the window is losing the dialog.
    *
-   * The picker draws over the page; a host that draws it inline may hide the pack beneath
-   * it while it is open. Desk passes `onOverlay` and draws it above the pack instead.
-   * Without this a window switch would leave the pack hidden behind a dialog nobody is
+   * The picker draws over the page; a superapp that draws it inline may hide the miniapp beneath
+   * it while it is open. Desk passes `onOverlay` and draws it above the miniapp instead.
+   * Without this a window switch would leave the miniapp hidden behind a dialog nobody is
    * looking at, and the next focus would find the wrong surface.
    */
   useEffect(() => {
@@ -191,7 +191,7 @@ export function NewTabPicker({
     const needle = query.trim().toLowerCase();
 
     if (needle.length === 0) {
-      const recents = packs
+      const recents = miniapps
         .filter((owner) => owner.unavailable !== true)
         .flatMap((owner) =>
           (owner.documents ?? [])
@@ -223,11 +223,11 @@ export function NewTabPicker({
       }
     }
 
-    for (const row of packs) {
+    for (const row of miniapps) {
       const count = (row.documents ?? []).length;
       items.push({
-        key: `pack:${row.id}`,
-        group: "Packs",
+        key: `miniapp:${row.id}`,
+        group: "Miniapps",
         rank: 2,
         label: row.name,
         description: row.description,
@@ -237,19 +237,17 @@ export function NewTabPicker({
         ...(row.documents !== undefined && row.unavailable !== true
           ? { drill: row.id, hint: `${String(count)} ${nounFor(row).plural}` }
           : {}),
-        run: () => onOpenPack(row.id),
+        run: () => onOpenMiniapp(row.id),
       });
     }
 
     if (needle.length > 0) {
       // The root only lists recent documents, so a query is the one way to reach the rest
-      // without choosing a pack first. Each hit carries its pack, because the row alone would
+      // without choosing a miniapp first. Each hit carries its miniapp, because the row alone would
       // not say which app it belongs to.
-      const hits = packs
+      const hits = miniapps
         .filter((owner) => owner.unavailable !== true)
-        .flatMap((owner) =>
-          (owner.documents ?? []).map((document) => ({ owner, document })),
-        )
+        .flatMap((owner) => (owner.documents ?? []).map((document) => ({ owner, document })))
         .sort((left, right) => byRecent(left.document, right.document));
 
       for (const { owner, document } of hits) {
@@ -294,7 +292,7 @@ export function NewTabPicker({
     if (onOpenFile !== undefined) {
       items.push({
         key: "action:open-file",
-        group: "Host",
+        group: "Superapp",
         rank: 5,
         label: "Open a file…",
         description: "Open a file this machine already holds",
@@ -304,38 +302,37 @@ export function NewTabPicker({
     }
     items.push({
       key: "action:settings",
-      group: "Host",
+      group: "Superapp",
       rank: 5,
       label: "Settings",
-      description: "Appearance, packs, sync and backups",
+      description: "Appearance, miniapps, sync and backups",
       disabled: false,
       run: () => onOpenSettings(),
     });
 
-    if (packs.length === 0) {
+    if (miniapps.length === 0) {
       items.push({
-        key: "action:install-pack",
+        key: "action:install-miniapp",
         group: "Start",
         rank: 0,
-        label: "Install a pack",
+        label: "Install a miniapp",
         description: "Choose a .suiteminiapp this machine already holds",
         disabled: false,
-        run: () => onOpenSettings("packs"),
+        run: () => onOpenSettings("miniapps"),
       });
     }
 
     return items;
   }
 
-  function packItems(owner: NewTabPack): PickerItem[] {
+  function miniappItems(owner: NewTabMiniapp): PickerItem[] {
     const items: PickerItem[] = [];
     const ownerNoun = nounFor(owner);
     const all = owner.documents ?? [];
     const recents = all
       .filter(
         (document) =>
-          document.openedAt !== undefined &&
-          !openKeys.has(documentKey(owner.id, document.id)),
+          document.openedAt !== undefined && !openKeys.has(documentKey(owner.id, document.id)),
       )
       .sort(byRecent)
       .slice(0, RECENT_LIMIT);
@@ -362,7 +359,7 @@ export function NewTabPicker({
 
     items.push({
       key: `new:${owner.id}`,
-      group: "Host",
+      group: "Superapp",
       rank: 3,
       label: `New ${ownerNoun.singular}`,
       disabled: false,
@@ -372,7 +369,7 @@ export function NewTabPicker({
     return items;
   }
 
-  const source = pack === undefined ? rootItems() : packItems(pack);
+  const source = miniapp === undefined ? rootItems() : miniappItems(miniapp);
   const needle = query.trim().toLowerCase();
   const visible = (
     needle.length === 0
@@ -401,8 +398,8 @@ export function NewTabPicker({
     input.current?.focus();
   }
 
-  function drillInto(packId: string): void {
-    setLevel(packId);
+  function drillInto(miniappId: string): void {
+    setLevel(miniappId);
     setQuery("");
     setActive(0);
     input.current?.focus();
@@ -463,18 +460,16 @@ export function NewTabPicker({
       activate(activeItem);
       return;
     }
-    if (pack !== undefined && event.key === "Backspace" && query.length === 0) {
+    if (miniapp !== undefined && event.key === "Backspace" && query.length === 0) {
       event.preventDefault();
       goBack();
     }
   }
 
   const placeholder =
-    pack === undefined
-      ? "Search packs, Screens and documents"
-      : `Search ${noun.plural}`;
+    miniapp === undefined ? "Search miniapps, Screens and documents" : `Search ${noun.plural}`;
   const escapeHint =
-    query.length > 0 ? "Esc to clear" : pack === undefined ? "Esc to close" : "Esc to go back";
+    query.length > 0 ? "Esc to clear" : miniapp === undefined ? "Esc to close" : "Esc to go back";
   const empty = visible.length === 0;
 
   return (
@@ -489,7 +484,7 @@ export function NewTabPicker({
           setActive(0);
           return;
         }
-        if (pack === undefined) return;
+        if (miniapp === undefined) return;
         event.preventDefault();
         goBack();
       }}
@@ -497,10 +492,10 @@ export function NewTabPicker({
       size="lg"
       header={
         <div className="flex items-center gap-2" data-testid={testId}>
-          {pack === undefined ? null : (
+          {miniapp === undefined ? null : (
             <button
               type="button"
-              aria-label="Back to packs"
+              aria-label="Back to miniapps"
               onClick={goBack}
               className={cx(
                 "flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-[var(--ink-muted)] hover:bg-[var(--surface-sunk)] hover:text-[var(--ink)]",
@@ -563,23 +558,21 @@ export function NewTabPicker({
       footer={
         <p className="text-[length:var(--text-caption,11px)] text-[var(--ink-faint)]">
           <span aria-hidden="true">{"\u2191\u2193"}</span> to move · Enter to open · {escapeHint}
-          {pack === undefined ? null : " · Backspace goes back"}
+          {miniapp === undefined ? null : " · Backspace goes back"}
         </p>
       }
     >
       {/* The level change is the one thing a screen reader cannot infer from the list, which
           keeps its role. Polite, and it never repeats on each keystroke. */}
       <p aria-live="polite" className="sr-only">
-        {pack === undefined
-          ? ""
-          : `${pack.name}, ${String(documents.length)} ${noun.plural}`}
+        {miniapp === undefined ? "" : `${miniapp.name}, ${String(documents.length)} ${noun.plural}`}
       </p>
-      {packs.length === 0 && needle.length === 0 ? (
+      {miniapps.length === 0 && needle.length === 0 ? (
         <p className="px-2 pb-2 text-[length:var(--text-body,13px)] text-[var(--ink-muted)]">
-          No packs are installed yet. Install one to open its documents, or compose a Screen.
+          No miniapps are installed yet. Install one to open its documents, or compose a Screen.
         </p>
       ) : null}
-      {pack !== undefined && documents.length === 0 && needle.length === 0 ? (
+      {miniapp !== undefined && documents.length === 0 && needle.length === 0 ? (
         <p className="px-2 pb-2 text-[length:var(--text-body,13px)] text-[var(--ink-muted)]">
           No {noun.plural} yet.
         </p>
@@ -624,16 +617,16 @@ export function NewTabPicker({
                         >
                           {item.icon}
                         </span>
-                      ) : item.markId !== undefined && hasPackMark(item.markId) ? (
-                        // The pack menu shows the same official mark as its tab, so an
+                      ) : item.markId !== undefined && hasMiniappMark(item.markId) ? (
+                        // The miniapp menu shows the same official mark as its tab, so an
                         // app is one drawing wherever a person meets it.
-                        <PackMark id={item.markId} size="sm" />
+                        <MiniappMark id={item.markId} size="sm" />
                       ) : (
                         <span
                           aria-hidden="true"
                           className={cx(
                             "h-1.5 w-1.5 shrink-0 rounded-full",
-                            item.group === "Packs" || item.group === "Recents"
+                            item.group === "Miniapps" || item.group === "Recents"
                               ? "bg-[var(--accent)]"
                               : "bg-[var(--ink-faint)]",
                           )}
@@ -684,8 +677,8 @@ export function NewTabPicker({
           role="status"
           className="px-2 py-3 text-[length:var(--text-body,13px)] text-[var(--ink-muted)]"
         >
-          {pack === undefined
-            ? `Nothing matches “${query.trim()}”. Try a pack, a Screen or “Settings”.`
+          {miniapp === undefined
+            ? `Nothing matches “${query.trim()}”. Try a miniapp, a Screen or “Settings”.`
             : `Nothing matches “${query.trim()}” in ${noun.plural}.`}
         </p>
       ) : null}

@@ -1,18 +1,18 @@
 import type {
   CommandsService,
-  PackLaunchContext,
+  MiniappLaunchContext,
   ProjectionsService,
   RecentDocument,
   RecentsService,
   RelayService,
 } from "@suite/miniapp-runtime";
 import {
-  type PackBridgeHost,
+  type MiniappBridgeSuperapp,
   createEmitter,
-  createPackBridge,
+  createMiniappBridge,
   dateStamp,
   describeError,
-  hostPlatform,
+  superappPlatform,
   safeFileName,
   withPickedFile,
   withSaveFile,
@@ -78,9 +78,9 @@ const PLANNER_FILTERS = [{ name: "Suite Planner", extensions: ["planner"] }] as 
  * service is required to do anything at all; a method called without it throws the sentence a
  * person sees in the app's error modal.
  */
-export interface PlannerPackHost extends PackBridgeHost {
-  readonly packId?: string | undefined;
-  readonly launch?: (() => Promise<PackLaunchContext>) | undefined;
+export interface PlannerPackHost extends MiniappBridgeSuperapp {
+  readonly miniappId?: string | undefined;
+  readonly launch?: (() => Promise<MiniappLaunchContext>) | undefined;
   /** A link the host routes to this tab while it is already open. */
   readonly onDeepLink?: ((listener: (url: string) => void) => () => void) | undefined;
   /** The declared-projection seam. The host calls the entry the manifest names. */
@@ -140,10 +140,10 @@ export function createPlannerPack(options: PlannerPackOptions): PlannerPack {
   const clock = options.now ?? (() => new Date());
   const withBoundaries = options.boundaries !== false;
 
-  const runtime = createPackBridge<OpenDocument>({
+  const runtime = createMiniappBridge<OpenDocument>({
     app: "Suite Planner",
     noun: "workspace",
-    host,
+    superapp: host,
     boundaries: withBoundaries,
     pageBoundaries: true,
     debounceMs: FLUSH_DEBOUNCE_MS,
@@ -158,7 +158,7 @@ export function createPlannerPack(options: PlannerPackOptions): PlannerPack {
   /** True once the pack has a document in hand, whether it read one or the app adopted one. */
   let hasDocument = false;
   const replacements = createEmitter<Uint8Array>();
-  const packId = host.packId ?? REMINDER_PACK_ID;
+  const miniappId = host.miniappId ?? REMINDER_PACK_ID;
 
   // The manifest names `reminders`. The pack binds that entry; the host supplies
   // a read-only handle for the document it already resolved. A projection that
@@ -167,7 +167,7 @@ export function createPlannerPack(options: PlannerPackOptions): PlannerPack {
     runtime.addCleanup(
       host.projections.register(REMINDER_PROJECTION, async (projected) => {
         const bytes = await projected.read();
-        return projectReminders(bytes, { packId, now: clock() });
+        return projectReminders(bytes, { miniappId, now: clock() });
       }),
     );
   }
@@ -331,7 +331,7 @@ export function createPlannerPack(options: PlannerPackOptions): PlannerPack {
     const seen = new Set<string>();
     const entries: RecentDocument[] = [];
     for (const row of rows) {
-      if (row.packId !== packId || row.documentId === null) continue;
+      if (row.miniappId !== miniappId || row.documentId === null) continue;
       if (row.documentId === open || seen.has(row.documentId)) continue;
       seen.add(row.documentId);
       entries.push(row);
@@ -515,7 +515,7 @@ export function createPlannerPack(options: PlannerPackOptions): PlannerPack {
     },
 
     async platform(): Promise<string> {
-      return hostPlatform(host.info, "suite-desk", runtime.fail);
+      return superappPlatform(host.info, "suite-desk", runtime.fail);
     },
 
     exportWorkspace,

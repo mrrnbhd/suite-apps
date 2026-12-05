@@ -3,7 +3,7 @@ import { type ChromeOverlaySources, chromeOverlayOpen, overlayReporter } from ".
 
 /**
  * Settings and the sync panel are drawn by the transparent overlay view, so only the
- * bar's own surfaces and the Command Surface still hide the active pack.
+ * bar's own surfaces and the Command Surface still hide the active miniapp.
  */
 const closed: ChromeOverlaySources = {
   bar: false,
@@ -13,7 +13,7 @@ const closed: ChromeOverlaySources = {
 const surfaces = ["bar", "command"] as const;
 
 describe("the chrome overlays as one signal", () => {
-  it.each(surfaces)("counts the %s surface as covering the pack area", (surface) => {
+  it.each(surfaces)("counts the %s surface as covering the miniapp area", (surface) => {
     expect(chromeOverlayOpen({ ...closed, [surface]: true })).toBe(true);
   });
 
@@ -22,7 +22,7 @@ describe("the chrome overlays as one signal", () => {
     expect(chromeOverlayOpen({ bar: true, command: true })).toBe(true);
   });
 
-  it("tells the host once on the first open and once on the last close", () => {
+  it("tells the superapp once on the first open and once on the last close", () => {
     const report = vi.fn();
     const send = overlayReporter(report);
     let sources = closed;
@@ -35,7 +35,7 @@ describe("the chrome overlays as one signal", () => {
     expect(report.mock.calls).toEqual([[true]]);
 
     // A second surface opening is not a second message, and closing the first must not
-    // send `false` while the second is still covering the pack.
+    // send `false` while the second is still covering the miniapp.
     update({ bar: true });
     update({ command: false });
     expect(report.mock.calls).toEqual([[true]]);

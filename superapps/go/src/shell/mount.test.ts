@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
-import type { ModuleHost, SuiteGoModule } from "../contract/index.js";
-import { unsupportedNotifications } from "../host/notifications.js";
+import type { ModuleSuperapp, SuiteGoModule } from "../contract/index.js";
+import { unsupportedNotifications } from "../superapp/notifications.js";
 import { mountModule } from "./mount.js";
 
-function host(): ModuleHost {
+function superapp(): ModuleSuperapp {
   return {
     moduleId: "any",
     documents: {
@@ -41,7 +41,7 @@ function host(): ModuleHost {
       share: async () => ({ ok: false, reason: "cancelled" }),
     },
     identity: {
-      pack: async () => {
+      miniapp: async () => {
         throw new Error("unused");
       },
       sign: async () => {
@@ -78,7 +78,7 @@ describe("mountModule", () => {
           dispose: () => void order.push("dispose"),
         }),
       }),
-      host(),
+      superapp(),
     );
 
     expect(outcome.ok).toBe(true);
@@ -92,7 +92,7 @@ describe("mountModule", () => {
           throw new Error("no document");
         },
       }),
-      host(),
+      superapp(),
     );
 
     expect(outcome).toEqual({ ok: false, stage: "register", message: "no document" });
@@ -110,7 +110,7 @@ describe("mountModule", () => {
           dispose,
         }),
       }),
-      host(),
+      superapp(),
     );
 
     expect(outcome).toEqual({ ok: false, stage: "install", message: "bridge refused" });
@@ -127,7 +127,7 @@ describe("mountModule", () => {
           dispose: () => void order.push("dispose"),
         }),
       }),
-      host(),
+      superapp(),
     );
 
     if (!outcome.ok) throw new Error("expected a mount");
@@ -146,7 +146,7 @@ describe("mountModule", () => {
           dispose,
         }),
       }),
-      host(),
+      superapp(),
     );
 
     if (!outcome.ok) throw new Error("expected a mount");
@@ -169,7 +169,7 @@ describe("mountModule", () => {
           dispose,
         }),
       }),
-      host(),
+      superapp(),
     );
 
     if (!outcome.ok) throw new Error("expected a mount");
@@ -182,7 +182,7 @@ describe("mountModule", () => {
     const dispose = vi.fn();
     const outcome = mountModule(
       moduleWith({ register: () => ({ view: () => null, dispose }) }),
-      host(),
+      superapp(),
     );
 
     if (!outcome.ok) throw new Error("expected a mount");

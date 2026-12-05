@@ -66,7 +66,7 @@
       }
     },
     "entry": {
-      "description": "One signed miniapp version. `version`, `ring`, `contractVersion` and `minHost` equal the manifest's effective values: an absent `ring` is `stable`, and a manifest that carries `minimumHostVersion` matches a `minHost` entry (S12.9).",
+      "description": "One signed miniapp version. `version`, `ring`, `contractVersion` and `minSuperapp` equal the manifest's effective values: an absent `ring` is `stable`, and a manifest that carries `minimumSuperappVersion` matches a `minSuperapp` entry (S12.9).",
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -97,7 +97,7 @@
           "type": "integer",
           "minimum": 1
         },
-        "minHost": {
+        "minSuperapp": {
           "description": "The superapp floor, copied from the manifest's effective floor. Omitted when the manifest declares none.",
           "type": "integer",
           "minimum": 1

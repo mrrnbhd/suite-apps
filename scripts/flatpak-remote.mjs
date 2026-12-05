@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Publish the local Flatpak OSTree repository to the public store or the lab host.
+ * Publish the local Flatpak OSTree repository to the public store or the lab superapp.
  *
  * `scripts/flatpak.mjs` builds one signed repository at `~/suite-flatpak/repo`
  * and installs from it on this machine. This script publishes that same
@@ -60,8 +60,8 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
-  readFileSync,
   readdirSync,
+  readFileSync,
   rmSync,
   statSync,
   writeFileSync,
@@ -71,20 +71,20 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { branchFor, channelProblem } from "./lib/channel.mjs";
 import {
-  DEFAULT_PUBLIC_URL,
-  DEFAULT_TARGET,
-  REMOTE_NAME,
   buildUpdateRepoArguments,
   commandText,
   commitFileText,
+  DEFAULT_PUBLIC_URL,
+  DEFAULT_TARGET,
   flatpakrepoUrl,
   foreignRefs,
-  listingHasObjects,
   invalidationCommand,
+  listingHasObjects,
   normalizeRemoteUrl,
   preservedRefs,
-  restoreRefCommands,
+  REMOTE_NAME,
   refsFromSummaryView,
+  restoreRefCommands,
   s3ConfigProblems,
   s3MergeCommands,
   s3UploadCommands,
@@ -102,10 +102,10 @@ export { REMOTE_NAME };
 /** The branch the stable apps carry today. A tier names its own with `--branch`. */
 export const DEFAULT_BRANCH = "master";
 
-/** The dedicated port on the host; nothing else listens there. */
+/** The dedicated port on the superapp; nothing else listens there. */
 export const PORT = 8088;
 
-/** Where the local test host serves from, and the URL that directory answers on. */
+/** Where the local test superapp serves from, and the URL that directory answers on. */
 export const DEFAULT_HOST = "suite-dev";
 export const DEFAULT_REMOTE_DIR = "/home/aurora/flatpak/repo";
 export const DEFAULT_REMOTE_URL = `http://10.28.20.200:${PORT}`;
@@ -280,7 +280,9 @@ function staticDeltas(repo) {
   const listed = spawnSync("ostree", [`--repo=${repo}`, "static-delta", "list"], {
     encoding: "utf8",
   });
-  const deltas = (listed.stdout ?? "").split(/\r?\n/u).filter((line) => line.trim().length > 0).length;
+  const deltas = (listed.stdout ?? "")
+    .split(/\r?\n/u)
+    .filter((line) => line.trim().length > 0).length;
   return { files, bytes, deltas };
 }
 
@@ -379,7 +381,11 @@ function branchRefs(appRefs, branch) {
 function verifySignedSummary(repo) {
   const summaryPath = join(repo, "summary");
   const signaturePath = join(repo, "summary.sig");
-  if (!existsSync(summaryPath) || !existsSync(signaturePath) || statSync(signaturePath).size === 0) {
+  if (
+    !existsSync(summaryPath) ||
+    !existsSync(signaturePath) ||
+    statSync(signaturePath).size === 0
+  ) {
     throw new Error(`${repo} has no summary.sig; refusing to publish an unsigned summary`);
   }
 
@@ -457,11 +463,7 @@ export function proofModeProblem({ channel = null, mergeQueueProven = false } = 
 }
 
 /** The gate or merge-queue proof problems for one publication, and nothing when it may proceed. */
-export function proofProblems(
-  status,
-  head,
-  { channel = null, mergeQueueProven = false } = {},
-) {
+export function proofProblems(status, head, { channel = null, mergeQueueProven = false } = {}) {
   const modeProblem = proofModeProblem({ channel, mergeQueueProven });
   if (modeProblem !== null) return [modeProblem];
   if (mergeQueueProven) return [];
@@ -549,28 +551,22 @@ async function main() {
 
   const host = options.host?.trim() || process.env.SUITE_FLATPAK_HOST?.trim() || DEFAULT_HOST;
   const remoteDir = process.env.SUITE_FLATPAK_REMOTE_DIR?.trim() || DEFAULT_REMOTE_DIR;
-  const bucket =
-    options.bucket?.trim() || process.env.SUITE_FLATPAK_S3_BUCKET?.trim() || "";
+  const bucket = options.bucket?.trim() || process.env.SUITE_FLATPAK_S3_BUCKET?.trim() || "";
   const distribution =
-    options.distribution?.trim() ||
-    process.env.SUITE_FLATPAK_CLOUDFRONT_DISTRIBUTION?.trim() ||
-    "";
+    options.distribution?.trim() || process.env.SUITE_FLATPAK_CLOUDFRONT_DISTRIBUTION?.trim() || "";
   const url = normalizeRemoteUrl(
     options.url?.trim() ||
       process.env.SUITE_FLATPAK_URL?.trim() ||
       (target === "s3" ? DEFAULT_PUBLIC_URL : DEFAULT_REMOTE_URL),
   );
   const repo = resolve(
-    options.fromRepo?.trim() ||
-      process.env.SUITE_FLATPAK_REPO?.trim() ||
-      join(stateDir, "repo"),
+    options.fromRepo?.trim() || process.env.SUITE_FLATPAK_REPO?.trim() || join(stateDir, "repo"),
   );
 
   // A dry run prints commands with placeholders, so it needs neither the bucket
   // nor a credential; --publish refuses before it signs anything.
   const bucketForCommands = bucket || "<SUITE_FLATPAK_S3_BUCKET>";
-  const distributionForCommands =
-    distribution || "<SUITE_FLATPAK_CLOUDFRONT_DISTRIBUTION>";
+  const distributionForCommands = distribution || "<SUITE_FLATPAK_CLOUDFRONT_DISTRIBUTION>";
   const awsReady = target === "s3" && options.publish ? awsOnPath() : true;
   if (target === "s3" && options.publish) {
     const problems = s3ConfigProblems({
@@ -589,8 +585,7 @@ async function main() {
   const mergeQueueProven = options.mergeQueueProven === true;
   const proofModeMiss = proofModeProblem({ channel, mergeQueueProven });
   if (proofModeMiss !== null) throw new Error(proofModeMiss);
-  const requestedBranch =
-    channel !== null ? branchFor(channel) : (options.branch?.trim() || null);
+  const requestedBranch = channel !== null ? branchFor(channel) : options.branch?.trim() || null;
 
   const { keyId, publicKey } = storeKey();
   const { refs, appRefs, branches } = repositoryRefs(repo);
@@ -622,8 +617,7 @@ async function main() {
   const { files, bytes } = treeStats(repo);
   const deltas = staticDeltas(repo);
 
-  const targetLine =
-    target === "s3" ? `s3 s3://${bucketForCommands}/` : `${host}:${remoteDir}`;
+  const targetLine = target === "s3" ? `s3 s3://${bucketForCommands}/` : `${host}:${remoteDir}`;
 
   process.stdout.write("\nsuite Flatpak remote\n\n");
   process.stdout.write(`  repository  ${repo}\n`);
@@ -765,9 +759,7 @@ async function main() {
       process.stdout.write("\nfirst publication: the bucket has no refs to merge\n");
     }
   } else if (target === "s3") {
-    process.stdout.write(
-      "\n--no-merge-published: the summary will name only this run's refs\n",
-    );
+    process.stdout.write("\n--no-merge-published: the summary will name only this run's refs\n");
   }
 
   process.stdout.write("\n=== sign summary ===\n");

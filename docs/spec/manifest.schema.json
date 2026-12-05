@@ -6,8 +6,8 @@
   "type": "object",
   "additionalProperties": false,
   "not": {
-    "description": "`minHost` and `minimumHostVersion` are the same superapp floor in two spellings (S3.11). A manifest carries one or the other, never both.",
-    "required": ["minHost", "minimumHostVersion"]
+    "description": "`minSuperapp` and `minimumSuperappVersion` are the same superapp floor in two spellings (S3.11). A manifest carries one or the other, never both.",
+    "required": ["minSuperapp", "minimumSuperappVersion"]
   },
   "required": [
     "format",
@@ -40,13 +40,13 @@
       "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.?/)(?!.*\\\\)[^\\u0000-\\u001f\\u007f]+\\.html$"
     },
     "contractVersion": { "type": "integer", "minimum": 1 },
-    "minHost": {
+    "minSuperapp": {
       "description": "The lowest superapp version that can run this miniapp. Absent means no floor.",
-      "$comment": "`minimumHostVersion` is the same fact in the spelling a manifest signed before S3.11 carries. A manifest MUST NOT carry both; see the S3.11 clause.",
+      "$comment": "`minimumSuperappVersion` is the same fact in the spelling a manifest signed before S3.11 carries. A manifest MUST NOT carry both; see the S3.11 clause.",
       "type": "integer",
       "minimum": 1
     },
-    "minimumHostVersion": { "type": "integer", "minimum": 1 },
+    "minimumSuperappVersion": { "type": "integer", "minimum": 1 },
     "publisher": {
       "type": "object",
       "additionalProperties": false,
@@ -208,7 +208,7 @@
         "network",
         "relay",
         "commands",
-        "identity.pack",
+        "identity.miniapp",
         "sync",
         "widget.code",
         "media.map",

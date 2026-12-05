@@ -9,8 +9,8 @@
       "importPath": "src/chrome/AppShelf.stories.tsx",
       "module": "packages/ui/src/chrome/AppShelf.stories.tsx",
       "tags": [
-        "pack:suite",
-        "layer:host",
+        "miniapp:suite",
+        "layer:superapp",
         "status:experimental",
         "play-fn"
       ]
@@ -23,8 +23,8 @@
       "importPath": "src/chrome/AppShelf.stories.tsx",
       "module": "packages/ui/src/chrome/AppShelf.stories.tsx",
       "tags": [
-        "pack:suite",
-        "layer:host",
+        "miniapp:suite",
+        "layer:superapp",
         "status:experimental"
       ]
     },
@@ -36,8 +36,8 @@
       "importPath": "src/chrome/AppShelf.stories.tsx",
       "module": "packages/ui/src/chrome/AppShelf.stories.tsx",
       "tags": [
-        "pack:suite",
-        "layer:host",
+        "miniapp:suite",
+        "layer:superapp",
         "status:experimental",
         "play-fn"
       ]
@@ -50,8 +50,8 @@
       "importPath": "src/chrome/AppShelf.stories.tsx",
       "module": "packages/ui/src/chrome/AppShelf.stories.tsx",
       "tags": [
-        "pack:suite",
-        "layer:host",
+        "miniapp:suite",
+        "layer:superapp",
         "status:experimental",
         "play-fn"
       ]
@@ -64,8 +64,8 @@
       "importPath": "src/chrome/AppShelf.stories.tsx",
       "module": "packages/ui/src/chrome/AppShelf.stories.tsx",
       "tags": [
-        "pack:suite",
-        "layer:host",
+        "miniapp:suite",
+        "layer:superapp",
         "status:experimental"
       ]
     },
@@ -77,8 +77,8 @@
       "importPath": "src/chrome/CommandSurface.stories.tsx",
       "module": "packages/ui/src/chrome/CommandSurface.stories.tsx",
       "tags": [
-        "pack:suite",
-        "layer:host",
+        "miniapp:suite",
+        "layer:superapp",
         "status:experimental",
         "play-fn"
       ]
@@ -91,8 +91,8 @@
       "importPath": "src/chrome/CommandSurface.stories.tsx",
       "module": "packages/ui/src/chrome/CommandSurface.stories.tsx",
       "tags": [
-        "pack:suite",
-        "layer:host",
+        "miniapp:suite",
+        "layer:superapp",
         "status:experimental",
         "play-fn"
       ]
@@ -105,8 +105,8 @@
       "importPath": "src/chrome/CommandSurface.stories.tsx",
       "module": "packages/ui/src/chrome/CommandSurface.stories.tsx",
       "tags": [
-        "pack:suite",
-        "layer:host",
+        "miniapp:suite",
+        "layer:superapp",
         "status:experimental",
         "play-fn"
       ]
@@ -119,8 +119,8 @@
       "importPath": "src/chrome/FirstRun.stories.tsx",
       "module": "packages/ui/src/chrome/FirstRun.stories.tsx",
       "tags": [
-        "pack:suite",
-        "layer:host",
+        "miniapp:suite",
+        "layer:superapp",
         "status:ready"
       ]
     },
@@ -132,8 +132,8 @@
       "importPath": "src/chrome/FirstRun.stories.tsx",
       "module": "packages/ui/src/chrome/FirstRun.stories.tsx",
       "tags": [
-        "pack:suite",
-        "layer:host",
+        "miniapp:suite",
+        "layer:superapp",
         "status:ready"
       ]
     },
@@ -145,8 +145,8 @@
       "importPath": "src/chrome/FirstRun.stories.tsx",
       "module": "packages/ui/src/chrome/FirstRun.stories.tsx",
       "tags": [
-        "pack:suite",
-        "layer:host",
+        "miniapp:suite",
+        "layer:superapp",
         "status:ready",
         "play-fn"
       ]
@@ -159,227 +159,1110 @@
       "importPath": "src/chrome/FirstRun.stories.tsx",
       "module": "packages/ui/src/chrome/FirstRun.stories.tsx",
       "tags": [
-        "pack:suite",
-        "layer:host",
+        "miniapp:suite",
+        "layer:superapp",
         "status:ready"
       ]
     },
     {
-      "id": "chrome-hostmenubar--desktop",
-      "title": "Chrome/HostMenuBar",
+      "id": "chrome-miniappcard--available",
+      "title": "Chrome/MiniappCard",
       "root": "Chrome",
-      "name": "Desktop",
-      "importPath": "src/chrome/HostMenuBar.stories.tsx",
-      "module": "packages/ui/src/chrome/HostMenuBar.stories.tsx",
+      "name": "Available",
+      "importPath": "src/chrome/MiniappCard.stories.tsx",
+      "module": "packages/ui/src/chrome/MiniappCard.stories.tsx",
       "tags": [
-        "pack:suite",
-        "layer:host",
-        "status:experimental",
-        "play-fn"
-      ]
-    },
-    {
-      "id": "chrome-hostmenubar--phone",
-      "title": "Chrome/HostMenuBar",
-      "root": "Chrome",
-      "name": "Phone",
-      "importPath": "src/chrome/HostMenuBar.stories.tsx",
-      "module": "packages/ui/src/chrome/HostMenuBar.stories.tsx",
-      "tags": [
-        "pack:suite",
-        "layer:host",
-        "status:experimental",
-        "play-fn"
-      ]
-    },
-    {
-      "id": "chrome-hostmenubar--picker-signals-the-host",
-      "title": "Chrome/HostMenuBar",
-      "root": "Chrome",
-      "name": "Picker Signals The Host",
-      "importPath": "src/chrome/HostMenuBar.stories.tsx",
-      "module": "packages/ui/src/chrome/HostMenuBar.stories.tsx",
-      "tags": [
-        "pack:suite",
-        "layer:host",
-        "status:experimental",
-        "play-fn"
-      ]
-    },
-    {
-      "id": "chrome-hostmenubar--settings",
-      "title": "Chrome/HostMenuBar",
-      "root": "Chrome",
-      "name": "Settings",
-      "importPath": "src/chrome/HostMenuBar.stories.tsx",
-      "module": "packages/ui/src/chrome/HostMenuBar.stories.tsx",
-      "tags": [
-        "pack:suite",
-        "layer:host",
-        "status:experimental",
-        "play-fn"
-      ]
-    },
-    {
-      "id": "chrome-hostmenubar--tablet",
-      "title": "Chrome/HostMenuBar",
-      "root": "Chrome",
-      "name": "Tablet",
-      "importPath": "src/chrome/HostMenuBar.stories.tsx",
-      "module": "packages/ui/src/chrome/HostMenuBar.stories.tsx",
-      "tags": [
-        "pack:suite",
-        "layer:host",
-        "status:experimental",
-        "play-fn"
-      ]
-    },
-    {
-      "id": "chrome-hosttabbar--default",
-      "title": "Chrome/HostTabBar",
-      "root": "Chrome",
-      "name": "Default",
-      "importPath": "src/chrome/HostTabBar.stories.tsx",
-      "module": "packages/ui/src/chrome/HostTabBar.stories.tsx",
-      "tags": [
-        "pack:suite",
-        "layer:host",
+        "miniapp:suite",
+        "layer:superapp",
         "status:experimental"
       ]
     },
     {
-      "id": "chrome-hosttabbar--first-run",
-      "title": "Chrome/HostTabBar",
+      "id": "chrome-miniappcard--installed",
+      "title": "Chrome/MiniappCard",
       "root": "Chrome",
-      "name": "First Run",
-      "importPath": "src/chrome/HostTabBar.stories.tsx",
-      "module": "packages/ui/src/chrome/HostTabBar.stories.tsx",
+      "name": "Installed",
+      "importPath": "src/chrome/MiniappCard.stories.tsx",
+      "module": "packages/ui/src/chrome/MiniappCard.stories.tsx",
       "tags": [
-        "pack:suite",
-        "layer:host",
+        "miniapp:suite",
+        "layer:superapp",
         "status:experimental"
       ]
     },
     {
-      "id": "chrome-hosttabbar--folded-pack-row",
-      "title": "Chrome/HostTabBar",
+      "id": "chrome-miniappcard--no-icon",
+      "title": "Chrome/MiniappCard",
       "root": "Chrome",
-      "name": "Folded Pack Row",
-      "importPath": "src/chrome/HostTabBar.stories.tsx",
-      "module": "packages/ui/src/chrome/HostTabBar.stories.tsx",
+      "name": "No Icon",
+      "importPath": "src/chrome/MiniappCard.stories.tsx",
+      "module": "packages/ui/src/chrome/MiniappCard.stories.tsx",
       "tags": [
-        "pack:suite",
-        "layer:host",
-        "status:experimental",
-        "play-fn"
-      ]
-    },
-    {
-      "id": "chrome-hosttabbar--home-is-one-row",
-      "title": "Chrome/HostTabBar",
-      "root": "Chrome",
-      "name": "Home Is One Row",
-      "importPath": "src/chrome/HostTabBar.stories.tsx",
-      "module": "packages/ui/src/chrome/HostTabBar.stories.tsx",
-      "tags": [
-        "pack:suite",
-        "layer:host",
+        "miniapp:suite",
+        "layer:superapp",
         "status:experimental"
       ]
     },
     {
-      "id": "chrome-hosttabbar--host-overlay",
-      "title": "Chrome/HostTabBar",
+      "id": "chrome-miniappcard--selected",
+      "title": "Chrome/MiniappCard",
       "root": "Chrome",
-      "name": "Host Overlay",
-      "importPath": "src/chrome/HostTabBar.stories.tsx",
-      "module": "packages/ui/src/chrome/HostTabBar.stories.tsx",
+      "name": "Selected",
+      "importPath": "src/chrome/MiniappCard.stories.tsx",
+      "module": "packages/ui/src/chrome/MiniappCard.stories.tsx",
       "tags": [
-        "pack:suite",
-        "layer:host",
-        "status:experimental",
-        "play-fn"
-      ]
-    },
-    {
-      "id": "chrome-hosttabbar--many-tabs",
-      "title": "Chrome/HostTabBar",
-      "root": "Chrome",
-      "name": "Many Tabs",
-      "importPath": "src/chrome/HostTabBar.stories.tsx",
-      "module": "packages/ui/src/chrome/HostTabBar.stories.tsx",
-      "tags": [
-        "pack:suite",
-        "layer:host",
+        "miniapp:suite",
+        "layer:superapp",
         "status:experimental"
       ]
     },
     {
-      "id": "chrome-hosttabbar--switch-list-open",
-      "title": "Chrome/HostTabBar",
-      "root": "Chrome",
-      "name": "Switch List Open",
-      "importPath": "src/chrome/HostTabBar.stories.tsx",
-      "module": "packages/ui/src/chrome/HostTabBar.stories.tsx",
-      "tags": [
-        "pack:suite",
-        "layer:host",
-        "status:experimental",
-        "play-fn"
-      ]
-    },
-    {
-      "id": "chrome-hosttabbar--switch-list-signals-the-host",
-      "title": "Chrome/HostTabBar",
-      "root": "Chrome",
-      "name": "Switch List Signals The Host",
-      "importPath": "src/chrome/HostTabBar.stories.tsx",
-      "module": "packages/ui/src/chrome/HostTabBar.stories.tsx",
-      "tags": [
-        "pack:suite",
-        "layer:host",
-        "status:experimental",
-        "play-fn"
-      ]
-    },
-    {
-      "id": "chrome-hosttabbar--two-rows",
-      "title": "Chrome/HostTabBar",
-      "root": "Chrome",
-      "name": "Two Rows",
-      "importPath": "src/chrome/HostTabBar.stories.tsx",
-      "module": "packages/ui/src/chrome/HostTabBar.stories.tsx",
-      "tags": [
-        "pack:suite",
-        "layer:host",
-        "status:experimental"
-      ]
-    },
-    {
-      "id": "chrome-hosttabbar--two-rows-with-menu",
-      "title": "Chrome/HostTabBar",
-      "root": "Chrome",
-      "name": "Two Rows With Menu",
-      "importPath": "src/chrome/HostTabBar.stories.tsx",
-      "module": "packages/ui/src/chrome/HostTabBar.stories.tsx",
-      "tags": [
-        "pack:suite",
-        "layer:host",
-        "status:experimental",
-        "play-fn"
-      ]
-    },
-    {
-      "id": "chrome-hosttabbar--unavailable",
-      "title": "Chrome/HostTabBar",
+      "id": "chrome-miniappcard--unavailable",
+      "title": "Chrome/MiniappCard",
       "root": "Chrome",
       "name": "Unavailable",
-      "importPath": "src/chrome/HostTabBar.stories.tsx",
-      "module": "packages/ui/src/chrome/HostTabBar.stories.tsx",
+      "importPath": "src/chrome/MiniappCard.stories.tsx",
+      "module": "packages/ui/src/chrome/MiniappCard.stories.tsx",
       "tags": [
-        "pack:suite",
-        "layer:host",
+        "miniapp:suite",
+        "layer:superapp",
         "status:experimental"
+      ]
+    },
+    {
+      "id": "chrome-miniappcard--uneven-descriptions",
+      "title": "Chrome/MiniappCard",
+      "root": "Chrome",
+      "name": "Uneven Descriptions",
+      "importPath": "src/chrome/MiniappCard.stories.tsx",
+      "module": "packages/ui/src/chrome/MiniappCard.stories.tsx",
+      "tags": [
+        "miniapp:suite",
+        "layer:superapp",
+        "status:experimental"
+      ]
+    },
+    {
+      "id": "chrome-miniappcard--update-available",
+      "title": "Chrome/MiniappCard",
+      "root": "Chrome",
+      "name": "Update Available",
+      "importPath": "src/chrome/MiniappCard.stories.tsx",
+      "module": "packages/ui/src/chrome/MiniappCard.stories.tsx",
+      "tags": [
+        "miniapp:suite",
+        "layer:superapp",
+        "status:experimental"
+      ]
+    },
+    {
+      "id": "chrome-miniapphomegrid--available-desktop",
+      "title": "Chrome/MiniappHomeGrid",
+      "root": "Chrome",
+      "name": "Available Desktop",
+      "importPath": "src/chrome/MiniappHomeGrid.stories.tsx",
+      "module": "packages/ui/src/chrome/MiniappHomeGrid.stories.tsx",
+      "tags": [
+        "miniapp:suite",
+        "layer:superapp",
+        "status:experimental"
+      ]
+    },
+    {
+      "id": "chrome-miniapphomegrid--available-phone",
+      "title": "Chrome/MiniappHomeGrid",
+      "root": "Chrome",
+      "name": "Available Phone",
+      "importPath": "src/chrome/MiniappHomeGrid.stories.tsx",
+      "module": "packages/ui/src/chrome/MiniappHomeGrid.stories.tsx",
+      "tags": [
+        "miniapp:suite",
+        "layer:superapp",
+        "status:experimental",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "chrome-miniapphomegrid--available-tablet",
+      "title": "Chrome/MiniappHomeGrid",
+      "root": "Chrome",
+      "name": "Available Tablet",
+      "importPath": "src/chrome/MiniappHomeGrid.stories.tsx",
+      "module": "packages/ui/src/chrome/MiniappHomeGrid.stories.tsx",
+      "tags": [
+        "miniapp:suite",
+        "layer:superapp",
+        "status:experimental"
+      ]
+    },
+    {
+      "id": "chrome-miniapphomegrid--empty",
+      "title": "Chrome/MiniappHomeGrid",
+      "root": "Chrome",
+      "name": "Empty",
+      "importPath": "src/chrome/MiniappHomeGrid.stories.tsx",
+      "module": "packages/ui/src/chrome/MiniappHomeGrid.stories.tsx",
+      "tags": [
+        "miniapp:suite",
+        "layer:superapp",
+        "status:experimental"
+      ]
+    },
+    {
+      "id": "chrome-miniapphomegrid--install-failed-phone",
+      "title": "Chrome/MiniappHomeGrid",
+      "root": "Chrome",
+      "name": "Install Failed Phone",
+      "importPath": "src/chrome/MiniappHomeGrid.stories.tsx",
+      "module": "packages/ui/src/chrome/MiniappHomeGrid.stories.tsx",
+      "tags": [
+        "miniapp:suite",
+        "layer:superapp",
+        "status:experimental",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "chrome-miniapphomegrid--installed-desktop",
+      "title": "Chrome/MiniappHomeGrid",
+      "root": "Chrome",
+      "name": "Installed Desktop",
+      "importPath": "src/chrome/MiniappHomeGrid.stories.tsx",
+      "module": "packages/ui/src/chrome/MiniappHomeGrid.stories.tsx",
+      "tags": [
+        "miniapp:suite",
+        "layer:superapp",
+        "status:experimental"
+      ]
+    },
+    {
+      "id": "chrome-miniapphomegrid--installed-phone",
+      "title": "Chrome/MiniappHomeGrid",
+      "root": "Chrome",
+      "name": "Installed Phone",
+      "importPath": "src/chrome/MiniappHomeGrid.stories.tsx",
+      "module": "packages/ui/src/chrome/MiniappHomeGrid.stories.tsx",
+      "tags": [
+        "miniapp:suite",
+        "layer:superapp",
+        "status:experimental",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "chrome-miniapphomegrid--installed-tablet",
+      "title": "Chrome/MiniappHomeGrid",
+      "root": "Chrome",
+      "name": "Installed Tablet",
+      "importPath": "src/chrome/MiniappHomeGrid.stories.tsx",
+      "module": "packages/ui/src/chrome/MiniappHomeGrid.stories.tsx",
+      "tags": [
+        "miniapp:suite",
+        "layer:superapp",
+        "status:experimental"
+      ]
+    },
+    {
+      "id": "chrome-miniapphomegrid--installing-phone",
+      "title": "Chrome/MiniappHomeGrid",
+      "root": "Chrome",
+      "name": "Installing Phone",
+      "importPath": "src/chrome/MiniappHomeGrid.stories.tsx",
+      "module": "packages/ui/src/chrome/MiniappHomeGrid.stories.tsx",
+      "tags": [
+        "miniapp:suite",
+        "layer:superapp",
+        "status:experimental"
+      ]
+    },
+    {
+      "id": "chrome-miniapphomegrid--installing-tablet",
+      "title": "Chrome/MiniappHomeGrid",
+      "root": "Chrome",
+      "name": "Installing Tablet",
+      "importPath": "src/chrome/MiniappHomeGrid.stories.tsx",
+      "module": "packages/ui/src/chrome/MiniappHomeGrid.stories.tsx",
+      "tags": [
+        "miniapp:suite",
+        "layer:superapp",
+        "status:experimental"
+      ]
+    },
+    {
+      "id": "chrome-miniapphomegrid--mixed-desktop",
+      "title": "Chrome/MiniappHomeGrid",
+      "root": "Chrome",
+      "name": "Mixed Desktop",
+      "importPath": "src/chrome/MiniappHomeGrid.stories.tsx",
+      "module": "packages/ui/src/chrome/MiniappHomeGrid.stories.tsx",
+      "tags": [
+        "miniapp:suite",
+        "layer:superapp",
+        "status:experimental",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "chrome-miniapphomegrid--no-match",
+      "title": "Chrome/MiniappHomeGrid",
+      "root": "Chrome",
+      "name": "No Match",
+      "importPath": "src/chrome/MiniappHomeGrid.stories.tsx",
+      "module": "packages/ui/src/chrome/MiniappHomeGrid.stories.tsx",
+      "tags": [
+        "miniapp:suite",
+        "layer:superapp",
+        "status:experimental"
+      ]
+    },
+    {
+      "id": "chrome-miniapphomegrid--unavailable-desktop",
+      "title": "Chrome/MiniappHomeGrid",
+      "root": "Chrome",
+      "name": "Unavailable Desktop",
+      "importPath": "src/chrome/MiniappHomeGrid.stories.tsx",
+      "module": "packages/ui/src/chrome/MiniappHomeGrid.stories.tsx",
+      "tags": [
+        "miniapp:suite",
+        "layer:superapp",
+        "status:experimental"
+      ]
+    },
+    {
+      "id": "chrome-miniapphomegrid--unavailable-phone",
+      "title": "Chrome/MiniappHomeGrid",
+      "root": "Chrome",
+      "name": "Unavailable Phone",
+      "importPath": "src/chrome/MiniappHomeGrid.stories.tsx",
+      "module": "packages/ui/src/chrome/MiniappHomeGrid.stories.tsx",
+      "tags": [
+        "miniapp:suite",
+        "layer:superapp",
+        "status:experimental"
+      ]
+    },
+    {
+      "id": "chrome-miniapphomegrid--unavailable-tablet",
+      "title": "Chrome/MiniappHomeGrid",
+      "root": "Chrome",
+      "name": "Unavailable Tablet",
+      "importPath": "src/chrome/MiniappHomeGrid.stories.tsx",
+      "module": "packages/ui/src/chrome/MiniappHomeGrid.stories.tsx",
+      "tags": [
+        "miniapp:suite",
+        "layer:superapp",
+        "status:experimental"
+      ]
+    },
+    {
+      "id": "chrome-miniapphomegrid--update-desktop",
+      "title": "Chrome/MiniappHomeGrid",
+      "root": "Chrome",
+      "name": "Update Desktop",
+      "importPath": "src/chrome/MiniappHomeGrid.stories.tsx",
+      "module": "packages/ui/src/chrome/MiniappHomeGrid.stories.tsx",
+      "tags": [
+        "miniapp:suite",
+        "layer:superapp",
+        "status:experimental"
+      ]
+    },
+    {
+      "id": "chrome-miniapphomegrid--update-phone",
+      "title": "Chrome/MiniappHomeGrid",
+      "root": "Chrome",
+      "name": "Update Phone",
+      "importPath": "src/chrome/MiniappHomeGrid.stories.tsx",
+      "module": "packages/ui/src/chrome/MiniappHomeGrid.stories.tsx",
+      "tags": [
+        "miniapp:suite",
+        "layer:superapp",
+        "status:experimental"
+      ]
+    },
+    {
+      "id": "chrome-miniapphomegrid--update-tablet",
+      "title": "Chrome/MiniappHomeGrid",
+      "root": "Chrome",
+      "name": "Update Tablet",
+      "importPath": "src/chrome/MiniappHomeGrid.stories.tsx",
+      "module": "packages/ui/src/chrome/MiniappHomeGrid.stories.tsx",
+      "tags": [
+        "miniapp:suite",
+        "layer:superapp",
+        "status:experimental"
+      ]
+    },
+    {
+      "id": "chrome-miniappinstallprogress--done",
+      "title": "Chrome/MiniappInstallProgress",
+      "root": "Chrome",
+      "name": "Done",
+      "importPath": "src/chrome/MiniappInstallProgress.stories.tsx",
+      "module": "packages/ui/src/chrome/MiniappInstallProgress.stories.tsx",
+      "tags": [
+        "miniapp:suite",
+        "layer:superapp",
+        "status:ready"
+      ]
+    },
+    {
+      "id": "chrome-miniappinstallprogress--downloading",
+      "title": "Chrome/MiniappInstallProgress",
+      "root": "Chrome",
+      "name": "Downloading",
+      "importPath": "src/chrome/MiniappInstallProgress.stories.tsx",
+      "module": "packages/ui/src/chrome/MiniappInstallProgress.stories.tsx",
+      "tags": [
+        "miniapp:suite",
+        "layer:superapp",
+        "status:ready"
+      ]
+    },
+    {
+      "id": "chrome-miniappinstallprogress--extract-failed",
+      "title": "Chrome/MiniappInstallProgress",
+      "root": "Chrome",
+      "name": "Extract Failed",
+      "importPath": "src/chrome/MiniappInstallProgress.stories.tsx",
+      "module": "packages/ui/src/chrome/MiniappInstallProgress.stories.tsx",
+      "tags": [
+        "miniapp:suite",
+        "layer:superapp",
+        "status:ready"
+      ]
+    },
+    {
+      "id": "chrome-miniappinstallprogress--failed",
+      "title": "Chrome/MiniappInstallProgress",
+      "root": "Chrome",
+      "name": "Failed",
+      "importPath": "src/chrome/MiniappInstallProgress.stories.tsx",
+      "module": "packages/ui/src/chrome/MiniappInstallProgress.stories.tsx",
+      "tags": [
+        "miniapp:suite",
+        "layer:superapp",
+        "status:ready"
+      ]
+    },
+    {
+      "id": "chrome-miniappinstallprogress--indeterminate",
+      "title": "Chrome/MiniappInstallProgress",
+      "root": "Chrome",
+      "name": "Indeterminate",
+      "importPath": "src/chrome/MiniappInstallProgress.stories.tsx",
+      "module": "packages/ui/src/chrome/MiniappInstallProgress.stories.tsx",
+      "tags": [
+        "miniapp:suite",
+        "layer:superapp",
+        "status:ready"
+      ]
+    },
+    {
+      "id": "chrome-miniappinstallprogress--verifying",
+      "title": "Chrome/MiniappInstallProgress",
+      "root": "Chrome",
+      "name": "Verifying",
+      "importPath": "src/chrome/MiniappInstallProgress.stories.tsx",
+      "module": "packages/ui/src/chrome/MiniappInstallProgress.stories.tsx",
+      "tags": [
+        "miniapp:suite",
+        "layer:superapp",
+        "status:ready"
+      ]
+    },
+    {
+      "id": "chrome-miniapplibrary--denied",
+      "title": "Chrome/MiniappLibrary",
+      "root": "Chrome",
+      "name": "Denied",
+      "importPath": "src/chrome/MiniappLibrary.stories.tsx",
+      "module": "packages/ui/src/chrome/MiniappLibrary.stories.tsx",
+      "tags": [
+        "miniapp:suite",
+        "layer:superapp",
+        "status:experimental",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "chrome-miniapplibrary--dense",
+      "title": "Chrome/MiniappLibrary",
+      "root": "Chrome",
+      "name": "Dense",
+      "importPath": "src/chrome/MiniappLibrary.stories.tsx",
+      "module": "packages/ui/src/chrome/MiniappLibrary.stories.tsx",
+      "tags": [
+        "miniapp:suite",
+        "layer:superapp",
+        "status:experimental",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "chrome-miniapplibrary--dense-phone",
+      "title": "Chrome/MiniappLibrary",
+      "root": "Chrome",
+      "name": "Dense Phone",
+      "importPath": "src/chrome/MiniappLibrary.stories.tsx",
+      "module": "packages/ui/src/chrome/MiniappLibrary.stories.tsx",
+      "tags": [
+        "miniapp:suite",
+        "layer:superapp",
+        "status:experimental",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "chrome-miniapplibrary--desktop",
+      "title": "Chrome/MiniappLibrary",
+      "root": "Chrome",
+      "name": "Desktop",
+      "importPath": "src/chrome/MiniappLibrary.stories.tsx",
+      "module": "packages/ui/src/chrome/MiniappLibrary.stories.tsx",
+      "tags": [
+        "miniapp:suite",
+        "layer:superapp",
+        "status:experimental",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "chrome-miniapplibrary--empty",
+      "title": "Chrome/MiniappLibrary",
+      "root": "Chrome",
+      "name": "Empty",
+      "importPath": "src/chrome/MiniappLibrary.stories.tsx",
+      "module": "packages/ui/src/chrome/MiniappLibrary.stories.tsx",
+      "tags": [
+        "miniapp:suite",
+        "layer:superapp",
+        "status:experimental",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "chrome-miniapplibrary--empty-phone",
+      "title": "Chrome/MiniappLibrary",
+      "root": "Chrome",
+      "name": "Empty Phone",
+      "importPath": "src/chrome/MiniappLibrary.stories.tsx",
+      "module": "packages/ui/src/chrome/MiniappLibrary.stories.tsx",
+      "tags": [
+        "miniapp:suite",
+        "layer:superapp",
+        "status:experimental",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "chrome-miniapplibrary--failed",
+      "title": "Chrome/MiniappLibrary",
+      "root": "Chrome",
+      "name": "Failed",
+      "importPath": "src/chrome/MiniappLibrary.stories.tsx",
+      "module": "packages/ui/src/chrome/MiniappLibrary.stories.tsx",
+      "tags": [
+        "miniapp:suite",
+        "layer:superapp",
+        "status:experimental",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "chrome-miniapplibrary--failed-phone",
+      "title": "Chrome/MiniappLibrary",
+      "root": "Chrome",
+      "name": "Failed Phone",
+      "importPath": "src/chrome/MiniappLibrary.stories.tsx",
+      "module": "packages/ui/src/chrome/MiniappLibrary.stories.tsx",
+      "tags": [
+        "miniapp:suite",
+        "layer:superapp",
+        "status:experimental",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "chrome-miniapplibrary--phone",
+      "title": "Chrome/MiniappLibrary",
+      "root": "Chrome",
+      "name": "Phone",
+      "importPath": "src/chrome/MiniappLibrary.stories.tsx",
+      "module": "packages/ui/src/chrome/MiniappLibrary.stories.tsx",
+      "tags": [
+        "miniapp:suite",
+        "layer:superapp",
+        "status:experimental",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "chrome-miniappmenuslots--budget-miniapp",
+      "title": "Chrome/MiniappMenuSlots",
+      "root": "Chrome",
+      "name": "Budget Miniapp",
+      "importPath": "src/chrome/MiniappMenuSlots.stories.tsx",
+      "module": "packages/ui/src/chrome/MiniappMenuSlots.stories.tsx",
+      "tags": [
+        "miniapp:suite",
+        "layer:superapp",
+        "status:ready",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "chrome-miniappmenuslots--canvas-miniapp",
+      "title": "Chrome/MiniappMenuSlots",
+      "root": "Chrome",
+      "name": "Canvas Miniapp",
+      "importPath": "src/chrome/MiniappMenuSlots.stories.tsx",
+      "module": "packages/ui/src/chrome/MiniappMenuSlots.stories.tsx",
+      "tags": [
+        "miniapp:suite",
+        "layer:superapp",
+        "status:ready",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "chrome-miniappmenuslots--planner-miniapp",
+      "title": "Chrome/MiniappMenuSlots",
+      "root": "Chrome",
+      "name": "Planner Miniapp",
+      "importPath": "src/chrome/MiniappMenuSlots.stories.tsx",
+      "module": "packages/ui/src/chrome/MiniappMenuSlots.stories.tsx",
+      "tags": [
+        "miniapp:suite",
+        "layer:superapp",
+        "status:ready",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "chrome-miniappmenuslots--slot-buttons-undo-redo",
+      "title": "Chrome/MiniappMenuSlots",
+      "root": "Chrome",
+      "name": "Slot Buttons Undo Redo",
+      "importPath": "src/chrome/MiniappMenuSlots.stories.tsx",
+      "module": "packages/ui/src/chrome/MiniappMenuSlots.stories.tsx",
+      "tags": [
+        "miniapp:suite",
+        "layer:superapp",
+        "status:ready",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "chrome-miniappmenuslots--slot-menu-checked-choice",
+      "title": "Chrome/MiniappMenuSlots",
+      "root": "Chrome",
+      "name": "Slot Menu Checked Choice",
+      "importPath": "src/chrome/MiniappMenuSlots.stories.tsx",
+      "module": "packages/ui/src/chrome/MiniappMenuSlots.stories.tsx",
+      "tags": [
+        "miniapp:suite",
+        "layer:superapp",
+        "status:ready",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "chrome-miniappmenuslots--slot-menu-command",
+      "title": "Chrome/MiniappMenuSlots",
+      "root": "Chrome",
+      "name": "Slot Menu Command",
+      "importPath": "src/chrome/MiniappMenuSlots.stories.tsx",
+      "module": "packages/ui/src/chrome/MiniappMenuSlots.stories.tsx",
+      "tags": [
+        "miniapp:suite",
+        "layer:superapp",
+        "status:ready",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "chrome-miniappmenuslots--slot-menu-disabled-row",
+      "title": "Chrome/MiniappMenuSlots",
+      "root": "Chrome",
+      "name": "Slot Menu Disabled Row",
+      "importPath": "src/chrome/MiniappMenuSlots.stories.tsx",
+      "module": "packages/ui/src/chrome/MiniappMenuSlots.stories.tsx",
+      "tags": [
+        "miniapp:suite",
+        "layer:superapp",
+        "status:ready",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "chrome-miniappmenuslots--slot-menu-open-keyboard-focus",
+      "title": "Chrome/MiniappMenuSlots",
+      "root": "Chrome",
+      "name": "Slot Menu Open Keyboard Focus",
+      "importPath": "src/chrome/MiniappMenuSlots.stories.tsx",
+      "module": "packages/ui/src/chrome/MiniappMenuSlots.stories.tsx",
+      "tags": [
+        "miniapp:suite",
+        "layer:superapp",
+        "status:ready",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "chrome-miniappmenuslots--slot-menu-separator",
+      "title": "Chrome/MiniappMenuSlots",
+      "root": "Chrome",
+      "name": "Slot Menu Separator",
+      "importPath": "src/chrome/MiniappMenuSlots.stories.tsx",
+      "module": "packages/ui/src/chrome/MiniappMenuSlots.stories.tsx",
+      "tags": [
+        "miniapp:suite",
+        "layer:superapp",
+        "status:ready",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "chrome-miniappmenuslots--slot-segmented",
+      "title": "Chrome/MiniappMenuSlots",
+      "root": "Chrome",
+      "name": "Slot Segmented",
+      "importPath": "src/chrome/MiniappMenuSlots.stories.tsx",
+      "module": "packages/ui/src/chrome/MiniappMenuSlots.stories.tsx",
+      "tags": [
+        "miniapp:suite",
+        "layer:superapp",
+        "status:ready",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "chrome-miniappmenuslots--slot-tabs-active",
+      "title": "Chrome/MiniappMenuSlots",
+      "root": "Chrome",
+      "name": "Slot Tabs Active",
+      "importPath": "src/chrome/MiniappMenuSlots.stories.tsx",
+      "module": "packages/ui/src/chrome/MiniappMenuSlots.stories.tsx",
+      "tags": [
+        "miniapp:suite",
+        "layer:superapp",
+        "status:ready",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "chrome-miniappmenuslots--slot-tabs-keyboard",
+      "title": "Chrome/MiniappMenuSlots",
+      "root": "Chrome",
+      "name": "Slot Tabs Keyboard",
+      "importPath": "src/chrome/MiniappMenuSlots.stories.tsx",
+      "module": "packages/ui/src/chrome/MiniappMenuSlots.stories.tsx",
+      "tags": [
+        "miniapp:suite",
+        "layer:superapp",
+        "status:ready",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "chrome-miniappmenuslots--slot-tabs-overflow",
+      "title": "Chrome/MiniappMenuSlots",
+      "root": "Chrome",
+      "name": "Slot Tabs Overflow",
+      "importPath": "src/chrome/MiniappMenuSlots.stories.tsx",
+      "module": "packages/ui/src/chrome/MiniappMenuSlots.stories.tsx",
+      "tags": [
+        "miniapp:suite",
+        "layer:superapp",
+        "status:ready",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "chrome-miniappmenuslots--slot-toggle-not-pressed",
+      "title": "Chrome/MiniappMenuSlots",
+      "root": "Chrome",
+      "name": "Slot Toggle Not Pressed",
+      "importPath": "src/chrome/MiniappMenuSlots.stories.tsx",
+      "module": "packages/ui/src/chrome/MiniappMenuSlots.stories.tsx",
+      "tags": [
+        "miniapp:suite",
+        "layer:superapp",
+        "status:ready",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "chrome-miniappmenuslots--slot-toggle-pressed",
+      "title": "Chrome/MiniappMenuSlots",
+      "root": "Chrome",
+      "name": "Slot Toggle Pressed",
+      "importPath": "src/chrome/MiniappMenuSlots.stories.tsx",
+      "module": "packages/ui/src/chrome/MiniappMenuSlots.stories.tsx",
+      "tags": [
+        "miniapp:suite",
+        "layer:superapp",
+        "status:ready",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "chrome-miniappmenuslots--slot-toggle-refused",
+      "title": "Chrome/MiniappMenuSlots",
+      "root": "Chrome",
+      "name": "Slot Toggle Refused",
+      "importPath": "src/chrome/MiniappMenuSlots.stories.tsx",
+      "module": "packages/ui/src/chrome/MiniappMenuSlots.stories.tsx",
+      "tags": [
+        "miniapp:suite",
+        "layer:superapp",
+        "status:ready",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "chrome-miniappmenuslots--slot-toggle-value",
+      "title": "Chrome/MiniappMenuSlots",
+      "root": "Chrome",
+      "name": "Slot Toggle Value",
+      "importPath": "src/chrome/MiniappMenuSlots.stories.tsx",
+      "module": "packages/ui/src/chrome/MiniappMenuSlots.stories.tsx",
+      "tags": [
+        "miniapp:suite",
+        "layer:superapp",
+        "status:ready",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "chrome-miniappmenuslots--status-danger-alert",
+      "title": "Chrome/MiniappMenuSlots",
+      "root": "Chrome",
+      "name": "Status Danger Alert",
+      "importPath": "src/chrome/MiniappMenuSlots.stories.tsx",
+      "module": "packages/ui/src/chrome/MiniappMenuSlots.stories.tsx",
+      "tags": [
+        "miniapp:suite",
+        "layer:superapp",
+        "status:ready",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "chrome-miniappmenuslots--status-ok",
+      "title": "Chrome/MiniappMenuSlots",
+      "root": "Chrome",
+      "name": "Status Ok",
+      "importPath": "src/chrome/MiniappMenuSlots.stories.tsx",
+      "module": "packages/ui/src/chrome/MiniappMenuSlots.stories.tsx",
+      "tags": [
+        "miniapp:suite",
+        "layer:superapp",
+        "status:ready",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "chrome-miniappmenuslots--status-quiet",
+      "title": "Chrome/MiniappMenuSlots",
+      "root": "Chrome",
+      "name": "Status Quiet",
+      "importPath": "src/chrome/MiniappMenuSlots.stories.tsx",
+      "module": "packages/ui/src/chrome/MiniappMenuSlots.stories.tsx",
+      "tags": [
+        "miniapp:suite",
+        "layer:superapp",
+        "status:ready",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "chrome-miniappmenuslots--status-warn",
+      "title": "Chrome/MiniappMenuSlots",
+      "root": "Chrome",
+      "name": "Status Warn",
+      "importPath": "src/chrome/MiniappMenuSlots.stories.tsx",
+      "module": "packages/ui/src/chrome/MiniappMenuSlots.stories.tsx",
+      "tags": [
+        "miniapp:suite",
+        "layer:superapp",
+        "status:ready",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "chrome-miniapprail--available",
+      "title": "Chrome/MiniappRail",
+      "root": "Chrome",
+      "name": "Available",
+      "importPath": "src/chrome/MiniappRail.stories.tsx",
+      "module": "packages/ui/src/chrome/MiniappRail.stories.tsx",
+      "tags": [
+        "miniapp:suite",
+        "layer:superapp",
+        "status:experimental"
+      ]
+    },
+    {
+      "id": "chrome-miniapprail--installed",
+      "title": "Chrome/MiniappRail",
+      "root": "Chrome",
+      "name": "Installed",
+      "importPath": "src/chrome/MiniappRail.stories.tsx",
+      "module": "packages/ui/src/chrome/MiniappRail.stories.tsx",
+      "tags": [
+        "miniapp:suite",
+        "layer:superapp",
+        "status:experimental"
+      ]
+    },
+    {
+      "id": "chrome-miniapprail--no-selection",
+      "title": "Chrome/MiniappRail",
+      "root": "Chrome",
+      "name": "No Selection",
+      "importPath": "src/chrome/MiniappRail.stories.tsx",
+      "module": "packages/ui/src/chrome/MiniappRail.stories.tsx",
+      "tags": [
+        "miniapp:suite",
+        "layer:superapp",
+        "status:experimental"
+      ]
+    },
+    {
+      "id": "chrome-miniapprail--unavailable",
+      "title": "Chrome/MiniappRail",
+      "root": "Chrome",
+      "name": "Unavailable",
+      "importPath": "src/chrome/MiniappRail.stories.tsx",
+      "module": "packages/ui/src/chrome/MiniappRail.stories.tsx",
+      "tags": [
+        "miniapp:suite",
+        "layer:superapp",
+        "status:experimental"
+      ]
+    },
+    {
+      "id": "chrome-miniappsettings--backup",
+      "title": "Chrome/MiniappSettings",
+      "root": "Chrome",
+      "name": "Backup",
+      "importPath": "src/chrome/MiniappSettings.stories.tsx",
+      "module": "packages/ui/src/chrome/MiniappSettings.stories.tsx",
+      "tags": [
+        "miniapp:suite",
+        "layer:superapp",
+        "status:experimental",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "chrome-miniappsettings--backup-export",
+      "title": "Chrome/MiniappSettings",
+      "root": "Chrome",
+      "name": "Backup Export",
+      "importPath": "src/chrome/MiniappSettings.stories.tsx",
+      "module": "packages/ui/src/chrome/MiniappSettings.stories.tsx",
+      "tags": [
+        "miniapp:suite",
+        "layer:superapp",
+        "status:experimental",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "chrome-miniappsettings--desktop",
+      "title": "Chrome/MiniappSettings",
+      "root": "Chrome",
+      "name": "Desktop",
+      "importPath": "src/chrome/MiniappSettings.stories.tsx",
+      "module": "packages/ui/src/chrome/MiniappSettings.stories.tsx",
+      "tags": [
+        "miniapp:suite",
+        "layer:superapp",
+        "status:experimental",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "chrome-miniappsettings--home-tab",
+      "title": "Chrome/MiniappSettings",
+      "root": "Chrome",
+      "name": "Home Tab",
+      "importPath": "src/chrome/MiniappSettings.stories.tsx",
+      "module": "packages/ui/src/chrome/MiniappSettings.stories.tsx",
+      "tags": [
+        "miniapp:suite",
+        "layer:superapp",
+        "status:experimental",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "chrome-miniappsettings--miniapps",
+      "title": "Chrome/MiniappSettings",
+      "root": "Chrome",
+      "name": "Miniapps",
+      "importPath": "src/chrome/MiniappSettings.stories.tsx",
+      "module": "packages/ui/src/chrome/MiniappSettings.stories.tsx",
+      "tags": [
+        "miniapp:suite",
+        "layer:superapp",
+        "status:experimental",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "chrome-miniappsettings--miniapps-desktop",
+      "title": "Chrome/MiniappSettings",
+      "root": "Chrome",
+      "name": "Miniapps Desktop",
+      "importPath": "src/chrome/MiniappSettings.stories.tsx",
+      "module": "packages/ui/src/chrome/MiniappSettings.stories.tsx",
+      "tags": [
+        "miniapp:suite",
+        "layer:superapp",
+        "status:experimental",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "chrome-miniappsettings--miniapps-failed",
+      "title": "Chrome/MiniappSettings",
+      "root": "Chrome",
+      "name": "Miniapps Failed",
+      "importPath": "src/chrome/MiniappSettings.stories.tsx",
+      "module": "packages/ui/src/chrome/MiniappSettings.stories.tsx",
+      "tags": [
+        "miniapp:suite",
+        "layer:superapp",
+        "status:experimental",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "chrome-miniappsettings--miniapps-failed-phone",
+      "title": "Chrome/MiniappSettings",
+      "root": "Chrome",
+      "name": "Miniapps Failed Phone",
+      "importPath": "src/chrome/MiniappSettings.stories.tsx",
+      "module": "packages/ui/src/chrome/MiniappSettings.stories.tsx",
+      "tags": [
+        "miniapp:suite",
+        "layer:superapp",
+        "status:experimental",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "chrome-miniappsettings--miniapps-tablet",
+      "title": "Chrome/MiniappSettings",
+      "root": "Chrome",
+      "name": "Miniapps Tablet",
+      "importPath": "src/chrome/MiniappSettings.stories.tsx",
+      "module": "packages/ui/src/chrome/MiniappSettings.stories.tsx",
+      "tags": [
+        "miniapp:suite",
+        "layer:superapp",
+        "status:experimental",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "chrome-miniappsettings--miniapps-toast",
+      "title": "Chrome/MiniappSettings",
+      "root": "Chrome",
+      "name": "Miniapps Toast",
+      "importPath": "src/chrome/MiniappSettings.stories.tsx",
+      "module": "packages/ui/src/chrome/MiniappSettings.stories.tsx",
+      "tags": [
+        "miniapp:suite",
+        "layer:superapp",
+        "status:experimental",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "chrome-miniappsettings--reset",
+      "title": "Chrome/MiniappSettings",
+      "root": "Chrome",
+      "name": "Reset",
+      "importPath": "src/chrome/MiniappSettings.stories.tsx",
+      "module": "packages/ui/src/chrome/MiniappSettings.stories.tsx",
+      "tags": [
+        "miniapp:suite",
+        "layer:superapp",
+        "status:experimental",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "chrome-miniapptoast--batch",
+      "title": "Chrome/MiniappToast",
+      "root": "Chrome",
+      "name": "Batch",
+      "importPath": "src/chrome/MiniappToast.stories.tsx",
+      "module": "packages/ui/src/chrome/MiniappToast.stories.tsx",
+      "tags": [
+        "miniapp:suite",
+        "layer:superapp",
+        "status:experimental",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "chrome-miniapptoast--in-dialog",
+      "title": "Chrome/MiniappToast",
+      "root": "Chrome",
+      "name": "In Dialog",
+      "importPath": "src/chrome/MiniappToast.stories.tsx",
+      "module": "packages/ui/src/chrome/MiniappToast.stories.tsx",
+      "tags": [
+        "miniapp:suite",
+        "layer:superapp",
+        "status:experimental"
+      ]
+    },
+    {
+      "id": "chrome-miniapptoast--installed",
+      "title": "Chrome/MiniappToast",
+      "root": "Chrome",
+      "name": "Installed",
+      "importPath": "src/chrome/MiniappToast.stories.tsx",
+      "module": "packages/ui/src/chrome/MiniappToast.stories.tsx",
+      "tags": [
+        "miniapp:suite",
+        "layer:superapp",
+        "status:experimental",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "chrome-miniapptoast--phone",
+      "title": "Chrome/MiniappToast",
+      "root": "Chrome",
+      "name": "Phone",
+      "importPath": "src/chrome/MiniappToast.stories.tsx",
+      "module": "packages/ui/src/chrome/MiniappToast.stories.tsx",
+      "tags": [
+        "miniapp:suite",
+        "layer:superapp",
+        "status:experimental"
+      ]
+    },
+    {
+      "id": "chrome-miniapptoast--updated",
+      "title": "Chrome/MiniappToast",
+      "root": "Chrome",
+      "name": "Updated",
+      "importPath": "src/chrome/MiniappToast.stories.tsx",
+      "module": "packages/ui/src/chrome/MiniappToast.stories.tsx",
+      "tags": [
+        "miniapp:suite",
+        "layer:superapp",
+        "status:experimental",
+        "play-fn"
       ]
     },
     {
@@ -390,21 +1273,21 @@
       "importPath": "src/chrome/NewTabPicker.stories.tsx",
       "module": "packages/ui/src/chrome/NewTabPicker.stories.tsx",
       "tags": [
-        "pack:suite",
-        "layer:host",
+        "miniapp:suite",
+        "layer:superapp",
         "status:experimental"
       ]
     },
     {
-      "id": "chrome-newtabpicker--empty-pack",
+      "id": "chrome-newtabpicker--empty-miniapp",
       "title": "Chrome/NewTabPicker",
       "root": "Chrome",
-      "name": "Empty Pack",
+      "name": "Empty Miniapp",
       "importPath": "src/chrome/NewTabPicker.stories.tsx",
       "module": "packages/ui/src/chrome/NewTabPicker.stories.tsx",
       "tags": [
-        "pack:suite",
-        "layer:host",
+        "miniapp:suite",
+        "layer:superapp",
         "status:experimental"
       ]
     },
@@ -416,8 +1299,21 @@
       "importPath": "src/chrome/NewTabPicker.stories.tsx",
       "module": "packages/ui/src/chrome/NewTabPicker.stories.tsx",
       "tags": [
-        "pack:suite",
-        "layer:host",
+        "miniapp:suite",
+        "layer:superapp",
+        "status:experimental"
+      ]
+    },
+    {
+      "id": "chrome-newtabpicker--miniapp-without-documents",
+      "title": "Chrome/NewTabPicker",
+      "root": "Chrome",
+      "name": "Miniapp Without Documents",
+      "importPath": "src/chrome/NewTabPicker.stories.tsx",
+      "module": "packages/ui/src/chrome/NewTabPicker.stories.tsx",
+      "tags": [
+        "miniapp:suite",
+        "layer:superapp",
         "status:experimental"
       ]
     },
@@ -429,21 +1325,8 @@
       "importPath": "src/chrome/NewTabPicker.stories.tsx",
       "module": "packages/ui/src/chrome/NewTabPicker.stories.tsx",
       "tags": [
-        "pack:suite",
-        "layer:host",
-        "status:experimental"
-      ]
-    },
-    {
-      "id": "chrome-newtabpicker--pack-without-documents",
-      "title": "Chrome/NewTabPicker",
-      "root": "Chrome",
-      "name": "Pack Without Documents",
-      "importPath": "src/chrome/NewTabPicker.stories.tsx",
-      "module": "packages/ui/src/chrome/NewTabPicker.stories.tsx",
-      "tags": [
-        "pack:suite",
-        "layer:host",
+        "miniapp:suite",
+        "layer:superapp",
         "status:experimental"
       ]
     },
@@ -455,8 +1338,8 @@
       "importPath": "src/chrome/NewTabPicker.stories.tsx",
       "module": "packages/ui/src/chrome/NewTabPicker.stories.tsx",
       "tags": [
-        "pack:suite",
-        "layer:host",
+        "miniapp:suite",
+        "layer:superapp",
         "status:experimental",
         "play-fn"
       ]
@@ -469,22 +1352,22 @@
       "importPath": "src/chrome/NewTabPicker.stories.tsx",
       "module": "packages/ui/src/chrome/NewTabPicker.stories.tsx",
       "tags": [
-        "pack:suite",
-        "layer:host",
+        "miniapp:suite",
+        "layer:superapp",
         "status:experimental",
         "play-fn"
       ]
     },
     {
-      "id": "chrome-newtabpicker--unavailable-pack",
+      "id": "chrome-newtabpicker--unavailable-miniapp",
       "title": "Chrome/NewTabPicker",
       "root": "Chrome",
-      "name": "Unavailable Pack",
+      "name": "Unavailable Miniapp",
       "importPath": "src/chrome/NewTabPicker.stories.tsx",
       "module": "packages/ui/src/chrome/NewTabPicker.stories.tsx",
       "tags": [
-        "pack:suite",
-        "layer:host",
+        "miniapp:suite",
+        "layer:superapp",
         "status:experimental"
       ]
     },
@@ -496,8 +1379,8 @@
       "importPath": "src/chrome/NoticeBar.stories.tsx",
       "module": "packages/ui/src/chrome/NoticeBar.stories.tsx",
       "tags": [
-        "pack:suite",
-        "layer:host",
+        "miniapp:suite",
+        "layer:superapp",
         "status:experimental",
         "play-fn"
       ]
@@ -510,8 +1393,8 @@
       "importPath": "src/chrome/NoticeBar.stories.tsx",
       "module": "packages/ui/src/chrome/NoticeBar.stories.tsx",
       "tags": [
-        "pack:suite",
-        "layer:host",
+        "miniapp:suite",
+        "layer:superapp",
         "status:experimental",
         "play-fn"
       ]
@@ -524,1110 +1407,9 @@
       "importPath": "src/chrome/NoticeBar.stories.tsx",
       "module": "packages/ui/src/chrome/NoticeBar.stories.tsx",
       "tags": [
-        "pack:suite",
-        "layer:host",
+        "miniapp:suite",
+        "layer:superapp",
         "status:experimental"
-      ]
-    },
-    {
-      "id": "chrome-packcard--available",
-      "title": "Chrome/PackCard",
-      "root": "Chrome",
-      "name": "Available",
-      "importPath": "src/chrome/PackCard.stories.tsx",
-      "module": "packages/ui/src/chrome/PackCard.stories.tsx",
-      "tags": [
-        "pack:suite",
-        "layer:host",
-        "status:experimental"
-      ]
-    },
-    {
-      "id": "chrome-packcard--installed",
-      "title": "Chrome/PackCard",
-      "root": "Chrome",
-      "name": "Installed",
-      "importPath": "src/chrome/PackCard.stories.tsx",
-      "module": "packages/ui/src/chrome/PackCard.stories.tsx",
-      "tags": [
-        "pack:suite",
-        "layer:host",
-        "status:experimental"
-      ]
-    },
-    {
-      "id": "chrome-packcard--no-icon",
-      "title": "Chrome/PackCard",
-      "root": "Chrome",
-      "name": "No Icon",
-      "importPath": "src/chrome/PackCard.stories.tsx",
-      "module": "packages/ui/src/chrome/PackCard.stories.tsx",
-      "tags": [
-        "pack:suite",
-        "layer:host",
-        "status:experimental"
-      ]
-    },
-    {
-      "id": "chrome-packcard--selected",
-      "title": "Chrome/PackCard",
-      "root": "Chrome",
-      "name": "Selected",
-      "importPath": "src/chrome/PackCard.stories.tsx",
-      "module": "packages/ui/src/chrome/PackCard.stories.tsx",
-      "tags": [
-        "pack:suite",
-        "layer:host",
-        "status:experimental"
-      ]
-    },
-    {
-      "id": "chrome-packcard--unavailable",
-      "title": "Chrome/PackCard",
-      "root": "Chrome",
-      "name": "Unavailable",
-      "importPath": "src/chrome/PackCard.stories.tsx",
-      "module": "packages/ui/src/chrome/PackCard.stories.tsx",
-      "tags": [
-        "pack:suite",
-        "layer:host",
-        "status:experimental"
-      ]
-    },
-    {
-      "id": "chrome-packcard--uneven-descriptions",
-      "title": "Chrome/PackCard",
-      "root": "Chrome",
-      "name": "Uneven Descriptions",
-      "importPath": "src/chrome/PackCard.stories.tsx",
-      "module": "packages/ui/src/chrome/PackCard.stories.tsx",
-      "tags": [
-        "pack:suite",
-        "layer:host",
-        "status:experimental"
-      ]
-    },
-    {
-      "id": "chrome-packcard--update-available",
-      "title": "Chrome/PackCard",
-      "root": "Chrome",
-      "name": "Update Available",
-      "importPath": "src/chrome/PackCard.stories.tsx",
-      "module": "packages/ui/src/chrome/PackCard.stories.tsx",
-      "tags": [
-        "pack:suite",
-        "layer:host",
-        "status:experimental"
-      ]
-    },
-    {
-      "id": "chrome-packhomegrid--available-desktop",
-      "title": "Chrome/PackHomeGrid",
-      "root": "Chrome",
-      "name": "Available Desktop",
-      "importPath": "src/chrome/PackHomeGrid.stories.tsx",
-      "module": "packages/ui/src/chrome/PackHomeGrid.stories.tsx",
-      "tags": [
-        "pack:suite",
-        "layer:host",
-        "status:experimental"
-      ]
-    },
-    {
-      "id": "chrome-packhomegrid--available-phone",
-      "title": "Chrome/PackHomeGrid",
-      "root": "Chrome",
-      "name": "Available Phone",
-      "importPath": "src/chrome/PackHomeGrid.stories.tsx",
-      "module": "packages/ui/src/chrome/PackHomeGrid.stories.tsx",
-      "tags": [
-        "pack:suite",
-        "layer:host",
-        "status:experimental",
-        "play-fn"
-      ]
-    },
-    {
-      "id": "chrome-packhomegrid--available-tablet",
-      "title": "Chrome/PackHomeGrid",
-      "root": "Chrome",
-      "name": "Available Tablet",
-      "importPath": "src/chrome/PackHomeGrid.stories.tsx",
-      "module": "packages/ui/src/chrome/PackHomeGrid.stories.tsx",
-      "tags": [
-        "pack:suite",
-        "layer:host",
-        "status:experimental"
-      ]
-    },
-    {
-      "id": "chrome-packhomegrid--empty",
-      "title": "Chrome/PackHomeGrid",
-      "root": "Chrome",
-      "name": "Empty",
-      "importPath": "src/chrome/PackHomeGrid.stories.tsx",
-      "module": "packages/ui/src/chrome/PackHomeGrid.stories.tsx",
-      "tags": [
-        "pack:suite",
-        "layer:host",
-        "status:experimental"
-      ]
-    },
-    {
-      "id": "chrome-packhomegrid--install-failed-phone",
-      "title": "Chrome/PackHomeGrid",
-      "root": "Chrome",
-      "name": "Install Failed Phone",
-      "importPath": "src/chrome/PackHomeGrid.stories.tsx",
-      "module": "packages/ui/src/chrome/PackHomeGrid.stories.tsx",
-      "tags": [
-        "pack:suite",
-        "layer:host",
-        "status:experimental",
-        "play-fn"
-      ]
-    },
-    {
-      "id": "chrome-packhomegrid--installed-desktop",
-      "title": "Chrome/PackHomeGrid",
-      "root": "Chrome",
-      "name": "Installed Desktop",
-      "importPath": "src/chrome/PackHomeGrid.stories.tsx",
-      "module": "packages/ui/src/chrome/PackHomeGrid.stories.tsx",
-      "tags": [
-        "pack:suite",
-        "layer:host",
-        "status:experimental"
-      ]
-    },
-    {
-      "id": "chrome-packhomegrid--installed-phone",
-      "title": "Chrome/PackHomeGrid",
-      "root": "Chrome",
-      "name": "Installed Phone",
-      "importPath": "src/chrome/PackHomeGrid.stories.tsx",
-      "module": "packages/ui/src/chrome/PackHomeGrid.stories.tsx",
-      "tags": [
-        "pack:suite",
-        "layer:host",
-        "status:experimental",
-        "play-fn"
-      ]
-    },
-    {
-      "id": "chrome-packhomegrid--installed-tablet",
-      "title": "Chrome/PackHomeGrid",
-      "root": "Chrome",
-      "name": "Installed Tablet",
-      "importPath": "src/chrome/PackHomeGrid.stories.tsx",
-      "module": "packages/ui/src/chrome/PackHomeGrid.stories.tsx",
-      "tags": [
-        "pack:suite",
-        "layer:host",
-        "status:experimental"
-      ]
-    },
-    {
-      "id": "chrome-packhomegrid--installing-phone",
-      "title": "Chrome/PackHomeGrid",
-      "root": "Chrome",
-      "name": "Installing Phone",
-      "importPath": "src/chrome/PackHomeGrid.stories.tsx",
-      "module": "packages/ui/src/chrome/PackHomeGrid.stories.tsx",
-      "tags": [
-        "pack:suite",
-        "layer:host",
-        "status:experimental"
-      ]
-    },
-    {
-      "id": "chrome-packhomegrid--installing-tablet",
-      "title": "Chrome/PackHomeGrid",
-      "root": "Chrome",
-      "name": "Installing Tablet",
-      "importPath": "src/chrome/PackHomeGrid.stories.tsx",
-      "module": "packages/ui/src/chrome/PackHomeGrid.stories.tsx",
-      "tags": [
-        "pack:suite",
-        "layer:host",
-        "status:experimental"
-      ]
-    },
-    {
-      "id": "chrome-packhomegrid--mixed-desktop",
-      "title": "Chrome/PackHomeGrid",
-      "root": "Chrome",
-      "name": "Mixed Desktop",
-      "importPath": "src/chrome/PackHomeGrid.stories.tsx",
-      "module": "packages/ui/src/chrome/PackHomeGrid.stories.tsx",
-      "tags": [
-        "pack:suite",
-        "layer:host",
-        "status:experimental",
-        "play-fn"
-      ]
-    },
-    {
-      "id": "chrome-packhomegrid--no-match",
-      "title": "Chrome/PackHomeGrid",
-      "root": "Chrome",
-      "name": "No Match",
-      "importPath": "src/chrome/PackHomeGrid.stories.tsx",
-      "module": "packages/ui/src/chrome/PackHomeGrid.stories.tsx",
-      "tags": [
-        "pack:suite",
-        "layer:host",
-        "status:experimental"
-      ]
-    },
-    {
-      "id": "chrome-packhomegrid--unavailable-desktop",
-      "title": "Chrome/PackHomeGrid",
-      "root": "Chrome",
-      "name": "Unavailable Desktop",
-      "importPath": "src/chrome/PackHomeGrid.stories.tsx",
-      "module": "packages/ui/src/chrome/PackHomeGrid.stories.tsx",
-      "tags": [
-        "pack:suite",
-        "layer:host",
-        "status:experimental"
-      ]
-    },
-    {
-      "id": "chrome-packhomegrid--unavailable-phone",
-      "title": "Chrome/PackHomeGrid",
-      "root": "Chrome",
-      "name": "Unavailable Phone",
-      "importPath": "src/chrome/PackHomeGrid.stories.tsx",
-      "module": "packages/ui/src/chrome/PackHomeGrid.stories.tsx",
-      "tags": [
-        "pack:suite",
-        "layer:host",
-        "status:experimental"
-      ]
-    },
-    {
-      "id": "chrome-packhomegrid--unavailable-tablet",
-      "title": "Chrome/PackHomeGrid",
-      "root": "Chrome",
-      "name": "Unavailable Tablet",
-      "importPath": "src/chrome/PackHomeGrid.stories.tsx",
-      "module": "packages/ui/src/chrome/PackHomeGrid.stories.tsx",
-      "tags": [
-        "pack:suite",
-        "layer:host",
-        "status:experimental"
-      ]
-    },
-    {
-      "id": "chrome-packhomegrid--update-desktop",
-      "title": "Chrome/PackHomeGrid",
-      "root": "Chrome",
-      "name": "Update Desktop",
-      "importPath": "src/chrome/PackHomeGrid.stories.tsx",
-      "module": "packages/ui/src/chrome/PackHomeGrid.stories.tsx",
-      "tags": [
-        "pack:suite",
-        "layer:host",
-        "status:experimental"
-      ]
-    },
-    {
-      "id": "chrome-packhomegrid--update-phone",
-      "title": "Chrome/PackHomeGrid",
-      "root": "Chrome",
-      "name": "Update Phone",
-      "importPath": "src/chrome/PackHomeGrid.stories.tsx",
-      "module": "packages/ui/src/chrome/PackHomeGrid.stories.tsx",
-      "tags": [
-        "pack:suite",
-        "layer:host",
-        "status:experimental"
-      ]
-    },
-    {
-      "id": "chrome-packhomegrid--update-tablet",
-      "title": "Chrome/PackHomeGrid",
-      "root": "Chrome",
-      "name": "Update Tablet",
-      "importPath": "src/chrome/PackHomeGrid.stories.tsx",
-      "module": "packages/ui/src/chrome/PackHomeGrid.stories.tsx",
-      "tags": [
-        "pack:suite",
-        "layer:host",
-        "status:experimental"
-      ]
-    },
-    {
-      "id": "chrome-packinstallprogress--done",
-      "title": "Chrome/PackInstallProgress",
-      "root": "Chrome",
-      "name": "Done",
-      "importPath": "src/chrome/PackInstallProgress.stories.tsx",
-      "module": "packages/ui/src/chrome/PackInstallProgress.stories.tsx",
-      "tags": [
-        "pack:suite",
-        "layer:host",
-        "status:ready"
-      ]
-    },
-    {
-      "id": "chrome-packinstallprogress--downloading",
-      "title": "Chrome/PackInstallProgress",
-      "root": "Chrome",
-      "name": "Downloading",
-      "importPath": "src/chrome/PackInstallProgress.stories.tsx",
-      "module": "packages/ui/src/chrome/PackInstallProgress.stories.tsx",
-      "tags": [
-        "pack:suite",
-        "layer:host",
-        "status:ready"
-      ]
-    },
-    {
-      "id": "chrome-packinstallprogress--extract-failed",
-      "title": "Chrome/PackInstallProgress",
-      "root": "Chrome",
-      "name": "Extract Failed",
-      "importPath": "src/chrome/PackInstallProgress.stories.tsx",
-      "module": "packages/ui/src/chrome/PackInstallProgress.stories.tsx",
-      "tags": [
-        "pack:suite",
-        "layer:host",
-        "status:ready"
-      ]
-    },
-    {
-      "id": "chrome-packinstallprogress--failed",
-      "title": "Chrome/PackInstallProgress",
-      "root": "Chrome",
-      "name": "Failed",
-      "importPath": "src/chrome/PackInstallProgress.stories.tsx",
-      "module": "packages/ui/src/chrome/PackInstallProgress.stories.tsx",
-      "tags": [
-        "pack:suite",
-        "layer:host",
-        "status:ready"
-      ]
-    },
-    {
-      "id": "chrome-packinstallprogress--indeterminate",
-      "title": "Chrome/PackInstallProgress",
-      "root": "Chrome",
-      "name": "Indeterminate",
-      "importPath": "src/chrome/PackInstallProgress.stories.tsx",
-      "module": "packages/ui/src/chrome/PackInstallProgress.stories.tsx",
-      "tags": [
-        "pack:suite",
-        "layer:host",
-        "status:ready"
-      ]
-    },
-    {
-      "id": "chrome-packinstallprogress--verifying",
-      "title": "Chrome/PackInstallProgress",
-      "root": "Chrome",
-      "name": "Verifying",
-      "importPath": "src/chrome/PackInstallProgress.stories.tsx",
-      "module": "packages/ui/src/chrome/PackInstallProgress.stories.tsx",
-      "tags": [
-        "pack:suite",
-        "layer:host",
-        "status:ready"
-      ]
-    },
-    {
-      "id": "chrome-packlibrary--denied",
-      "title": "Chrome/PackLibrary",
-      "root": "Chrome",
-      "name": "Denied",
-      "importPath": "src/chrome/PackLibrary.stories.tsx",
-      "module": "packages/ui/src/chrome/PackLibrary.stories.tsx",
-      "tags": [
-        "pack:suite",
-        "layer:host",
-        "status:experimental",
-        "play-fn"
-      ]
-    },
-    {
-      "id": "chrome-packlibrary--dense",
-      "title": "Chrome/PackLibrary",
-      "root": "Chrome",
-      "name": "Dense",
-      "importPath": "src/chrome/PackLibrary.stories.tsx",
-      "module": "packages/ui/src/chrome/PackLibrary.stories.tsx",
-      "tags": [
-        "pack:suite",
-        "layer:host",
-        "status:experimental",
-        "play-fn"
-      ]
-    },
-    {
-      "id": "chrome-packlibrary--dense-phone",
-      "title": "Chrome/PackLibrary",
-      "root": "Chrome",
-      "name": "Dense Phone",
-      "importPath": "src/chrome/PackLibrary.stories.tsx",
-      "module": "packages/ui/src/chrome/PackLibrary.stories.tsx",
-      "tags": [
-        "pack:suite",
-        "layer:host",
-        "status:experimental",
-        "play-fn"
-      ]
-    },
-    {
-      "id": "chrome-packlibrary--desktop",
-      "title": "Chrome/PackLibrary",
-      "root": "Chrome",
-      "name": "Desktop",
-      "importPath": "src/chrome/PackLibrary.stories.tsx",
-      "module": "packages/ui/src/chrome/PackLibrary.stories.tsx",
-      "tags": [
-        "pack:suite",
-        "layer:host",
-        "status:experimental",
-        "play-fn"
-      ]
-    },
-    {
-      "id": "chrome-packlibrary--empty",
-      "title": "Chrome/PackLibrary",
-      "root": "Chrome",
-      "name": "Empty",
-      "importPath": "src/chrome/PackLibrary.stories.tsx",
-      "module": "packages/ui/src/chrome/PackLibrary.stories.tsx",
-      "tags": [
-        "pack:suite",
-        "layer:host",
-        "status:experimental",
-        "play-fn"
-      ]
-    },
-    {
-      "id": "chrome-packlibrary--empty-phone",
-      "title": "Chrome/PackLibrary",
-      "root": "Chrome",
-      "name": "Empty Phone",
-      "importPath": "src/chrome/PackLibrary.stories.tsx",
-      "module": "packages/ui/src/chrome/PackLibrary.stories.tsx",
-      "tags": [
-        "pack:suite",
-        "layer:host",
-        "status:experimental",
-        "play-fn"
-      ]
-    },
-    {
-      "id": "chrome-packlibrary--failed",
-      "title": "Chrome/PackLibrary",
-      "root": "Chrome",
-      "name": "Failed",
-      "importPath": "src/chrome/PackLibrary.stories.tsx",
-      "module": "packages/ui/src/chrome/PackLibrary.stories.tsx",
-      "tags": [
-        "pack:suite",
-        "layer:host",
-        "status:experimental",
-        "play-fn"
-      ]
-    },
-    {
-      "id": "chrome-packlibrary--failed-phone",
-      "title": "Chrome/PackLibrary",
-      "root": "Chrome",
-      "name": "Failed Phone",
-      "importPath": "src/chrome/PackLibrary.stories.tsx",
-      "module": "packages/ui/src/chrome/PackLibrary.stories.tsx",
-      "tags": [
-        "pack:suite",
-        "layer:host",
-        "status:experimental",
-        "play-fn"
-      ]
-    },
-    {
-      "id": "chrome-packlibrary--phone",
-      "title": "Chrome/PackLibrary",
-      "root": "Chrome",
-      "name": "Phone",
-      "importPath": "src/chrome/PackLibrary.stories.tsx",
-      "module": "packages/ui/src/chrome/PackLibrary.stories.tsx",
-      "tags": [
-        "pack:suite",
-        "layer:host",
-        "status:experimental",
-        "play-fn"
-      ]
-    },
-    {
-      "id": "chrome-packmenuslots--budget-pack",
-      "title": "Chrome/PackMenuSlots",
-      "root": "Chrome",
-      "name": "Budget Pack",
-      "importPath": "src/chrome/PackMenuSlots.stories.tsx",
-      "module": "packages/ui/src/chrome/PackMenuSlots.stories.tsx",
-      "tags": [
-        "pack:suite",
-        "layer:host",
-        "status:ready",
-        "play-fn"
-      ]
-    },
-    {
-      "id": "chrome-packmenuslots--canvas-pack",
-      "title": "Chrome/PackMenuSlots",
-      "root": "Chrome",
-      "name": "Canvas Pack",
-      "importPath": "src/chrome/PackMenuSlots.stories.tsx",
-      "module": "packages/ui/src/chrome/PackMenuSlots.stories.tsx",
-      "tags": [
-        "pack:suite",
-        "layer:host",
-        "status:ready",
-        "play-fn"
-      ]
-    },
-    {
-      "id": "chrome-packmenuslots--planner-pack",
-      "title": "Chrome/PackMenuSlots",
-      "root": "Chrome",
-      "name": "Planner Pack",
-      "importPath": "src/chrome/PackMenuSlots.stories.tsx",
-      "module": "packages/ui/src/chrome/PackMenuSlots.stories.tsx",
-      "tags": [
-        "pack:suite",
-        "layer:host",
-        "status:ready",
-        "play-fn"
-      ]
-    },
-    {
-      "id": "chrome-packmenuslots--slot-buttons-undo-redo",
-      "title": "Chrome/PackMenuSlots",
-      "root": "Chrome",
-      "name": "Slot Buttons Undo Redo",
-      "importPath": "src/chrome/PackMenuSlots.stories.tsx",
-      "module": "packages/ui/src/chrome/PackMenuSlots.stories.tsx",
-      "tags": [
-        "pack:suite",
-        "layer:host",
-        "status:ready",
-        "play-fn"
-      ]
-    },
-    {
-      "id": "chrome-packmenuslots--slot-menu-checked-choice",
-      "title": "Chrome/PackMenuSlots",
-      "root": "Chrome",
-      "name": "Slot Menu Checked Choice",
-      "importPath": "src/chrome/PackMenuSlots.stories.tsx",
-      "module": "packages/ui/src/chrome/PackMenuSlots.stories.tsx",
-      "tags": [
-        "pack:suite",
-        "layer:host",
-        "status:ready",
-        "play-fn"
-      ]
-    },
-    {
-      "id": "chrome-packmenuslots--slot-menu-command",
-      "title": "Chrome/PackMenuSlots",
-      "root": "Chrome",
-      "name": "Slot Menu Command",
-      "importPath": "src/chrome/PackMenuSlots.stories.tsx",
-      "module": "packages/ui/src/chrome/PackMenuSlots.stories.tsx",
-      "tags": [
-        "pack:suite",
-        "layer:host",
-        "status:ready",
-        "play-fn"
-      ]
-    },
-    {
-      "id": "chrome-packmenuslots--slot-menu-disabled-row",
-      "title": "Chrome/PackMenuSlots",
-      "root": "Chrome",
-      "name": "Slot Menu Disabled Row",
-      "importPath": "src/chrome/PackMenuSlots.stories.tsx",
-      "module": "packages/ui/src/chrome/PackMenuSlots.stories.tsx",
-      "tags": [
-        "pack:suite",
-        "layer:host",
-        "status:ready",
-        "play-fn"
-      ]
-    },
-    {
-      "id": "chrome-packmenuslots--slot-menu-open-keyboard-focus",
-      "title": "Chrome/PackMenuSlots",
-      "root": "Chrome",
-      "name": "Slot Menu Open Keyboard Focus",
-      "importPath": "src/chrome/PackMenuSlots.stories.tsx",
-      "module": "packages/ui/src/chrome/PackMenuSlots.stories.tsx",
-      "tags": [
-        "pack:suite",
-        "layer:host",
-        "status:ready",
-        "play-fn"
-      ]
-    },
-    {
-      "id": "chrome-packmenuslots--slot-menu-separator",
-      "title": "Chrome/PackMenuSlots",
-      "root": "Chrome",
-      "name": "Slot Menu Separator",
-      "importPath": "src/chrome/PackMenuSlots.stories.tsx",
-      "module": "packages/ui/src/chrome/PackMenuSlots.stories.tsx",
-      "tags": [
-        "pack:suite",
-        "layer:host",
-        "status:ready",
-        "play-fn"
-      ]
-    },
-    {
-      "id": "chrome-packmenuslots--slot-segmented",
-      "title": "Chrome/PackMenuSlots",
-      "root": "Chrome",
-      "name": "Slot Segmented",
-      "importPath": "src/chrome/PackMenuSlots.stories.tsx",
-      "module": "packages/ui/src/chrome/PackMenuSlots.stories.tsx",
-      "tags": [
-        "pack:suite",
-        "layer:host",
-        "status:ready",
-        "play-fn"
-      ]
-    },
-    {
-      "id": "chrome-packmenuslots--slot-tabs-active",
-      "title": "Chrome/PackMenuSlots",
-      "root": "Chrome",
-      "name": "Slot Tabs Active",
-      "importPath": "src/chrome/PackMenuSlots.stories.tsx",
-      "module": "packages/ui/src/chrome/PackMenuSlots.stories.tsx",
-      "tags": [
-        "pack:suite",
-        "layer:host",
-        "status:ready",
-        "play-fn"
-      ]
-    },
-    {
-      "id": "chrome-packmenuslots--slot-tabs-keyboard",
-      "title": "Chrome/PackMenuSlots",
-      "root": "Chrome",
-      "name": "Slot Tabs Keyboard",
-      "importPath": "src/chrome/PackMenuSlots.stories.tsx",
-      "module": "packages/ui/src/chrome/PackMenuSlots.stories.tsx",
-      "tags": [
-        "pack:suite",
-        "layer:host",
-        "status:ready",
-        "play-fn"
-      ]
-    },
-    {
-      "id": "chrome-packmenuslots--slot-tabs-overflow",
-      "title": "Chrome/PackMenuSlots",
-      "root": "Chrome",
-      "name": "Slot Tabs Overflow",
-      "importPath": "src/chrome/PackMenuSlots.stories.tsx",
-      "module": "packages/ui/src/chrome/PackMenuSlots.stories.tsx",
-      "tags": [
-        "pack:suite",
-        "layer:host",
-        "status:ready",
-        "play-fn"
-      ]
-    },
-    {
-      "id": "chrome-packmenuslots--slot-toggle-not-pressed",
-      "title": "Chrome/PackMenuSlots",
-      "root": "Chrome",
-      "name": "Slot Toggle Not Pressed",
-      "importPath": "src/chrome/PackMenuSlots.stories.tsx",
-      "module": "packages/ui/src/chrome/PackMenuSlots.stories.tsx",
-      "tags": [
-        "pack:suite",
-        "layer:host",
-        "status:ready",
-        "play-fn"
-      ]
-    },
-    {
-      "id": "chrome-packmenuslots--slot-toggle-pressed",
-      "title": "Chrome/PackMenuSlots",
-      "root": "Chrome",
-      "name": "Slot Toggle Pressed",
-      "importPath": "src/chrome/PackMenuSlots.stories.tsx",
-      "module": "packages/ui/src/chrome/PackMenuSlots.stories.tsx",
-      "tags": [
-        "pack:suite",
-        "layer:host",
-        "status:ready",
-        "play-fn"
-      ]
-    },
-    {
-      "id": "chrome-packmenuslots--slot-toggle-refused",
-      "title": "Chrome/PackMenuSlots",
-      "root": "Chrome",
-      "name": "Slot Toggle Refused",
-      "importPath": "src/chrome/PackMenuSlots.stories.tsx",
-      "module": "packages/ui/src/chrome/PackMenuSlots.stories.tsx",
-      "tags": [
-        "pack:suite",
-        "layer:host",
-        "status:ready",
-        "play-fn"
-      ]
-    },
-    {
-      "id": "chrome-packmenuslots--slot-toggle-value",
-      "title": "Chrome/PackMenuSlots",
-      "root": "Chrome",
-      "name": "Slot Toggle Value",
-      "importPath": "src/chrome/PackMenuSlots.stories.tsx",
-      "module": "packages/ui/src/chrome/PackMenuSlots.stories.tsx",
-      "tags": [
-        "pack:suite",
-        "layer:host",
-        "status:ready",
-        "play-fn"
-      ]
-    },
-    {
-      "id": "chrome-packmenuslots--status-danger-alert",
-      "title": "Chrome/PackMenuSlots",
-      "root": "Chrome",
-      "name": "Status Danger Alert",
-      "importPath": "src/chrome/PackMenuSlots.stories.tsx",
-      "module": "packages/ui/src/chrome/PackMenuSlots.stories.tsx",
-      "tags": [
-        "pack:suite",
-        "layer:host",
-        "status:ready",
-        "play-fn"
-      ]
-    },
-    {
-      "id": "chrome-packmenuslots--status-ok",
-      "title": "Chrome/PackMenuSlots",
-      "root": "Chrome",
-      "name": "Status Ok",
-      "importPath": "src/chrome/PackMenuSlots.stories.tsx",
-      "module": "packages/ui/src/chrome/PackMenuSlots.stories.tsx",
-      "tags": [
-        "pack:suite",
-        "layer:host",
-        "status:ready",
-        "play-fn"
-      ]
-    },
-    {
-      "id": "chrome-packmenuslots--status-quiet",
-      "title": "Chrome/PackMenuSlots",
-      "root": "Chrome",
-      "name": "Status Quiet",
-      "importPath": "src/chrome/PackMenuSlots.stories.tsx",
-      "module": "packages/ui/src/chrome/PackMenuSlots.stories.tsx",
-      "tags": [
-        "pack:suite",
-        "layer:host",
-        "status:ready",
-        "play-fn"
-      ]
-    },
-    {
-      "id": "chrome-packmenuslots--status-warn",
-      "title": "Chrome/PackMenuSlots",
-      "root": "Chrome",
-      "name": "Status Warn",
-      "importPath": "src/chrome/PackMenuSlots.stories.tsx",
-      "module": "packages/ui/src/chrome/PackMenuSlots.stories.tsx",
-      "tags": [
-        "pack:suite",
-        "layer:host",
-        "status:ready",
-        "play-fn"
-      ]
-    },
-    {
-      "id": "chrome-packrail--available",
-      "title": "Chrome/PackRail",
-      "root": "Chrome",
-      "name": "Available",
-      "importPath": "src/chrome/PackRail.stories.tsx",
-      "module": "packages/ui/src/chrome/PackRail.stories.tsx",
-      "tags": [
-        "pack:suite",
-        "layer:host",
-        "status:experimental"
-      ]
-    },
-    {
-      "id": "chrome-packrail--installed",
-      "title": "Chrome/PackRail",
-      "root": "Chrome",
-      "name": "Installed",
-      "importPath": "src/chrome/PackRail.stories.tsx",
-      "module": "packages/ui/src/chrome/PackRail.stories.tsx",
-      "tags": [
-        "pack:suite",
-        "layer:host",
-        "status:experimental"
-      ]
-    },
-    {
-      "id": "chrome-packrail--no-selection",
-      "title": "Chrome/PackRail",
-      "root": "Chrome",
-      "name": "No Selection",
-      "importPath": "src/chrome/PackRail.stories.tsx",
-      "module": "packages/ui/src/chrome/PackRail.stories.tsx",
-      "tags": [
-        "pack:suite",
-        "layer:host",
-        "status:experimental"
-      ]
-    },
-    {
-      "id": "chrome-packrail--unavailable",
-      "title": "Chrome/PackRail",
-      "root": "Chrome",
-      "name": "Unavailable",
-      "importPath": "src/chrome/PackRail.stories.tsx",
-      "module": "packages/ui/src/chrome/PackRail.stories.tsx",
-      "tags": [
-        "pack:suite",
-        "layer:host",
-        "status:experimental"
-      ]
-    },
-    {
-      "id": "chrome-packsettings--backup",
-      "title": "Chrome/PackSettings",
-      "root": "Chrome",
-      "name": "Backup",
-      "importPath": "src/chrome/PackSettings.stories.tsx",
-      "module": "packages/ui/src/chrome/PackSettings.stories.tsx",
-      "tags": [
-        "pack:suite",
-        "layer:host",
-        "status:experimental",
-        "play-fn"
-      ]
-    },
-    {
-      "id": "chrome-packsettings--backup-export",
-      "title": "Chrome/PackSettings",
-      "root": "Chrome",
-      "name": "Backup Export",
-      "importPath": "src/chrome/PackSettings.stories.tsx",
-      "module": "packages/ui/src/chrome/PackSettings.stories.tsx",
-      "tags": [
-        "pack:suite",
-        "layer:host",
-        "status:experimental",
-        "play-fn"
-      ]
-    },
-    {
-      "id": "chrome-packsettings--desktop",
-      "title": "Chrome/PackSettings",
-      "root": "Chrome",
-      "name": "Desktop",
-      "importPath": "src/chrome/PackSettings.stories.tsx",
-      "module": "packages/ui/src/chrome/PackSettings.stories.tsx",
-      "tags": [
-        "pack:suite",
-        "layer:host",
-        "status:experimental",
-        "play-fn"
-      ]
-    },
-    {
-      "id": "chrome-packsettings--home-tab",
-      "title": "Chrome/PackSettings",
-      "root": "Chrome",
-      "name": "Home Tab",
-      "importPath": "src/chrome/PackSettings.stories.tsx",
-      "module": "packages/ui/src/chrome/PackSettings.stories.tsx",
-      "tags": [
-        "pack:suite",
-        "layer:host",
-        "status:experimental",
-        "play-fn"
-      ]
-    },
-    {
-      "id": "chrome-packsettings--packs",
-      "title": "Chrome/PackSettings",
-      "root": "Chrome",
-      "name": "Packs",
-      "importPath": "src/chrome/PackSettings.stories.tsx",
-      "module": "packages/ui/src/chrome/PackSettings.stories.tsx",
-      "tags": [
-        "pack:suite",
-        "layer:host",
-        "status:experimental",
-        "play-fn"
-      ]
-    },
-    {
-      "id": "chrome-packsettings--packs-desktop",
-      "title": "Chrome/PackSettings",
-      "root": "Chrome",
-      "name": "Packs Desktop",
-      "importPath": "src/chrome/PackSettings.stories.tsx",
-      "module": "packages/ui/src/chrome/PackSettings.stories.tsx",
-      "tags": [
-        "pack:suite",
-        "layer:host",
-        "status:experimental",
-        "play-fn"
-      ]
-    },
-    {
-      "id": "chrome-packsettings--packs-failed",
-      "title": "Chrome/PackSettings",
-      "root": "Chrome",
-      "name": "Packs Failed",
-      "importPath": "src/chrome/PackSettings.stories.tsx",
-      "module": "packages/ui/src/chrome/PackSettings.stories.tsx",
-      "tags": [
-        "pack:suite",
-        "layer:host",
-        "status:experimental",
-        "play-fn"
-      ]
-    },
-    {
-      "id": "chrome-packsettings--packs-failed-phone",
-      "title": "Chrome/PackSettings",
-      "root": "Chrome",
-      "name": "Packs Failed Phone",
-      "importPath": "src/chrome/PackSettings.stories.tsx",
-      "module": "packages/ui/src/chrome/PackSettings.stories.tsx",
-      "tags": [
-        "pack:suite",
-        "layer:host",
-        "status:experimental",
-        "play-fn"
-      ]
-    },
-    {
-      "id": "chrome-packsettings--packs-tablet",
-      "title": "Chrome/PackSettings",
-      "root": "Chrome",
-      "name": "Packs Tablet",
-      "importPath": "src/chrome/PackSettings.stories.tsx",
-      "module": "packages/ui/src/chrome/PackSettings.stories.tsx",
-      "tags": [
-        "pack:suite",
-        "layer:host",
-        "status:experimental",
-        "play-fn"
-      ]
-    },
-    {
-      "id": "chrome-packsettings--packs-toast",
-      "title": "Chrome/PackSettings",
-      "root": "Chrome",
-      "name": "Packs Toast",
-      "importPath": "src/chrome/PackSettings.stories.tsx",
-      "module": "packages/ui/src/chrome/PackSettings.stories.tsx",
-      "tags": [
-        "pack:suite",
-        "layer:host",
-        "status:experimental",
-        "play-fn"
-      ]
-    },
-    {
-      "id": "chrome-packsettings--reset",
-      "title": "Chrome/PackSettings",
-      "root": "Chrome",
-      "name": "Reset",
-      "importPath": "src/chrome/PackSettings.stories.tsx",
-      "module": "packages/ui/src/chrome/PackSettings.stories.tsx",
-      "tags": [
-        "pack:suite",
-        "layer:host",
-        "status:experimental",
-        "play-fn"
-      ]
-    },
-    {
-      "id": "chrome-packtoast--batch",
-      "title": "Chrome/PackToast",
-      "root": "Chrome",
-      "name": "Batch",
-      "importPath": "src/chrome/PackToast.stories.tsx",
-      "module": "packages/ui/src/chrome/PackToast.stories.tsx",
-      "tags": [
-        "pack:suite",
-        "layer:host",
-        "status:experimental",
-        "play-fn"
-      ]
-    },
-    {
-      "id": "chrome-packtoast--in-dialog",
-      "title": "Chrome/PackToast",
-      "root": "Chrome",
-      "name": "In Dialog",
-      "importPath": "src/chrome/PackToast.stories.tsx",
-      "module": "packages/ui/src/chrome/PackToast.stories.tsx",
-      "tags": [
-        "pack:suite",
-        "layer:host",
-        "status:experimental"
-      ]
-    },
-    {
-      "id": "chrome-packtoast--installed",
-      "title": "Chrome/PackToast",
-      "root": "Chrome",
-      "name": "Installed",
-      "importPath": "src/chrome/PackToast.stories.tsx",
-      "module": "packages/ui/src/chrome/PackToast.stories.tsx",
-      "tags": [
-        "pack:suite",
-        "layer:host",
-        "status:experimental",
-        "play-fn"
-      ]
-    },
-    {
-      "id": "chrome-packtoast--phone",
-      "title": "Chrome/PackToast",
-      "root": "Chrome",
-      "name": "Phone",
-      "importPath": "src/chrome/PackToast.stories.tsx",
-      "module": "packages/ui/src/chrome/PackToast.stories.tsx",
-      "tags": [
-        "pack:suite",
-        "layer:host",
-        "status:experimental"
-      ]
-    },
-    {
-      "id": "chrome-packtoast--updated",
-      "title": "Chrome/PackToast",
-      "root": "Chrome",
-      "name": "Updated",
-      "importPath": "src/chrome/PackToast.stories.tsx",
-      "module": "packages/ui/src/chrome/PackToast.stories.tsx",
-      "tags": [
-        "pack:suite",
-        "layer:host",
-        "status:experimental",
-        "play-fn"
       ]
     },
     {
@@ -1638,8 +1420,8 @@
       "importPath": "src/chrome/ScreensSurface.stories.tsx",
       "module": "packages/ui/src/chrome/ScreensSurface.stories.tsx",
       "tags": [
-        "pack:suite",
-        "layer:host",
+        "miniapp:suite",
+        "layer:superapp",
         "status:experimental",
         "play-fn"
       ]
@@ -1652,8 +1434,8 @@
       "importPath": "src/chrome/ScreensSurface.stories.tsx",
       "module": "packages/ui/src/chrome/ScreensSurface.stories.tsx",
       "tags": [
-        "pack:suite",
-        "layer:host",
+        "miniapp:suite",
+        "layer:superapp",
         "status:experimental",
         "play-fn"
       ]
@@ -1666,8 +1448,8 @@
       "importPath": "src/chrome/ScreensSurface.stories.tsx",
       "module": "packages/ui/src/chrome/ScreensSurface.stories.tsx",
       "tags": [
-        "pack:suite",
-        "layer:host",
+        "miniapp:suite",
+        "layer:superapp",
         "status:experimental",
         "play-fn"
       ]
@@ -1680,8 +1462,8 @@
       "importPath": "src/chrome/ScreensSurface.stories.tsx",
       "module": "packages/ui/src/chrome/ScreensSurface.stories.tsx",
       "tags": [
-        "pack:suite",
-        "layer:host",
+        "miniapp:suite",
+        "layer:superapp",
         "status:experimental",
         "play-fn"
       ]
@@ -1694,8 +1476,8 @@
       "importPath": "src/chrome/ScreensSurface.stories.tsx",
       "module": "packages/ui/src/chrome/ScreensSurface.stories.tsx",
       "tags": [
-        "pack:suite",
-        "layer:host",
+        "miniapp:suite",
+        "layer:superapp",
         "status:experimental",
         "play-fn"
       ]
@@ -1708,8 +1490,8 @@
       "importPath": "src/chrome/ScreensSurface.stories.tsx",
       "module": "packages/ui/src/chrome/ScreensSurface.stories.tsx",
       "tags": [
-        "pack:suite",
-        "layer:host",
+        "miniapp:suite",
+        "layer:superapp",
         "status:experimental",
         "play-fn"
       ]
@@ -1722,8 +1504,8 @@
       "importPath": "src/chrome/ScreensSurface.stories.tsx",
       "module": "packages/ui/src/chrome/ScreensSurface.stories.tsx",
       "tags": [
-        "pack:suite",
-        "layer:host",
+        "miniapp:suite",
+        "layer:superapp",
         "status:experimental",
         "play-fn"
       ]
@@ -1736,8 +1518,8 @@
       "importPath": "src/chrome/ScreensSurface.stories.tsx",
       "module": "packages/ui/src/chrome/ScreensSurface.stories.tsx",
       "tags": [
-        "pack:suite",
-        "layer:host",
+        "miniapp:suite",
+        "layer:superapp",
         "status:experimental",
         "play-fn"
       ]
@@ -1750,8 +1532,8 @@
       "importPath": "src/chrome/ScreensSurface.stories.tsx",
       "module": "packages/ui/src/chrome/ScreensSurface.stories.tsx",
       "tags": [
-        "pack:suite",
-        "layer:host",
+        "miniapp:suite",
+        "layer:superapp",
         "status:experimental",
         "play-fn"
       ]
@@ -1764,8 +1546,8 @@
       "importPath": "src/chrome/ScreensSurface.stories.tsx",
       "module": "packages/ui/src/chrome/ScreensSurface.stories.tsx",
       "tags": [
-        "pack:suite",
-        "layer:host",
+        "miniapp:suite",
+        "layer:superapp",
         "status:experimental",
         "play-fn"
       ]
@@ -1778,8 +1560,8 @@
       "importPath": "src/chrome/ScreensSurface.stories.tsx",
       "module": "packages/ui/src/chrome/ScreensSurface.stories.tsx",
       "tags": [
-        "pack:suite",
-        "layer:host",
+        "miniapp:suite",
+        "layer:superapp",
         "status:experimental"
       ]
     },
@@ -1791,8 +1573,8 @@
       "importPath": "src/chrome/ScreensSurface.stories.tsx",
       "module": "packages/ui/src/chrome/ScreensSurface.stories.tsx",
       "tags": [
-        "pack:suite",
-        "layer:host",
+        "miniapp:suite",
+        "layer:superapp",
         "status:experimental"
       ]
     },
@@ -1804,8 +1586,8 @@
       "importPath": "src/chrome/ScreensSurface.stories.tsx",
       "module": "packages/ui/src/chrome/ScreensSurface.stories.tsx",
       "tags": [
-        "pack:suite",
-        "layer:host",
+        "miniapp:suite",
+        "layer:superapp",
         "status:experimental"
       ]
     },
@@ -1817,8 +1599,8 @@
       "importPath": "src/chrome/ScreensSurface.stories.tsx",
       "module": "packages/ui/src/chrome/ScreensSurface.stories.tsx",
       "tags": [
-        "pack:suite",
-        "layer:host",
+        "miniapp:suite",
+        "layer:superapp",
         "status:experimental",
         "play-fn"
       ]
@@ -1831,8 +1613,8 @@
       "importPath": "src/chrome/ScreensSurface.stories.tsx",
       "module": "packages/ui/src/chrome/ScreensSurface.stories.tsx",
       "tags": [
-        "pack:suite",
-        "layer:host",
+        "miniapp:suite",
+        "layer:superapp",
         "status:experimental"
       ]
     },
@@ -1844,8 +1626,8 @@
       "importPath": "src/chrome/ScreensSurface.stories.tsx",
       "module": "packages/ui/src/chrome/ScreensSurface.stories.tsx",
       "tags": [
-        "pack:suite",
-        "layer:host",
+        "miniapp:suite",
+        "layer:superapp",
         "status:experimental",
         "play-fn"
       ]
@@ -1858,8 +1640,8 @@
       "importPath": "src/chrome/ScreensSurface.stories.tsx",
       "module": "packages/ui/src/chrome/ScreensSurface.stories.tsx",
       "tags": [
-        "pack:suite",
-        "layer:host",
+        "miniapp:suite",
+        "layer:superapp",
         "status:experimental",
         "play-fn"
       ]
@@ -1872,8 +1654,8 @@
       "importPath": "src/chrome/ScreensSurface.stories.tsx",
       "module": "packages/ui/src/chrome/ScreensSurface.stories.tsx",
       "tags": [
-        "pack:suite",
-        "layer:host",
+        "miniapp:suite",
+        "layer:superapp",
         "status:experimental",
         "play-fn"
       ]
@@ -1886,8 +1668,8 @@
       "importPath": "src/chrome/ScreensSurface.stories.tsx",
       "module": "packages/ui/src/chrome/ScreensSurface.stories.tsx",
       "tags": [
-        "pack:suite",
-        "layer:host",
+        "miniapp:suite",
+        "layer:superapp",
         "status:experimental",
         "play-fn"
       ]
@@ -1900,8 +1682,8 @@
       "importPath": "src/chrome/ScreensSurface.stories.tsx",
       "module": "packages/ui/src/chrome/ScreensSurface.stories.tsx",
       "tags": [
-        "pack:suite",
-        "layer:host",
+        "miniapp:suite",
+        "layer:superapp",
         "status:experimental",
         "play-fn"
       ]
@@ -1914,8 +1696,8 @@
       "importPath": "src/chrome/ScreensSurface.stories.tsx",
       "module": "packages/ui/src/chrome/ScreensSurface.stories.tsx",
       "tags": [
-        "pack:suite",
-        "layer:host",
+        "miniapp:suite",
+        "layer:superapp",
         "status:experimental",
         "play-fn"
       ]
@@ -1928,8 +1710,8 @@
       "importPath": "src/chrome/ScreensSurface.stories.tsx",
       "module": "packages/ui/src/chrome/ScreensSurface.stories.tsx",
       "tags": [
-        "pack:suite",
-        "layer:host",
+        "miniapp:suite",
+        "layer:superapp",
         "status:experimental",
         "play-fn"
       ]
@@ -1942,8 +1724,8 @@
       "importPath": "src/chrome/ScreensSurface.stories.tsx",
       "module": "packages/ui/src/chrome/ScreensSurface.stories.tsx",
       "tags": [
-        "pack:suite",
-        "layer:host",
+        "miniapp:suite",
+        "layer:superapp",
         "status:experimental",
         "play-fn"
       ]
@@ -1956,8 +1738,8 @@
       "importPath": "src/chrome/ScreensSurface.stories.tsx",
       "module": "packages/ui/src/chrome/ScreensSurface.stories.tsx",
       "tags": [
-        "pack:suite",
-        "layer:host",
+        "miniapp:suite",
+        "layer:superapp",
         "status:experimental",
         "play-fn"
       ]
@@ -1970,8 +1752,8 @@
       "importPath": "src/chrome/ScreensSurface.stories.tsx",
       "module": "packages/ui/src/chrome/ScreensSurface.stories.tsx",
       "tags": [
-        "pack:suite",
-        "layer:host",
+        "miniapp:suite",
+        "layer:superapp",
         "status:experimental",
         "play-fn"
       ]
@@ -1984,8 +1766,8 @@
       "importPath": "src/chrome/ScreensSurface.stories.tsx",
       "module": "packages/ui/src/chrome/ScreensSurface.stories.tsx",
       "tags": [
-        "pack:suite",
-        "layer:host",
+        "miniapp:suite",
+        "layer:superapp",
         "status:experimental",
         "play-fn"
       ]
@@ -1998,8 +1780,8 @@
       "importPath": "src/chrome/ScreensSurface.stories.tsx",
       "module": "packages/ui/src/chrome/ScreensSurface.stories.tsx",
       "tags": [
-        "pack:suite",
-        "layer:host",
+        "miniapp:suite",
+        "layer:superapp",
         "status:experimental",
         "play-fn"
       ]
@@ -2012,8 +1794,8 @@
       "importPath": "src/chrome/ScreensSurface.stories.tsx",
       "module": "packages/ui/src/chrome/ScreensSurface.stories.tsx",
       "tags": [
-        "pack:suite",
-        "layer:host",
+        "miniapp:suite",
+        "layer:superapp",
         "status:experimental"
       ]
     },
@@ -2025,8 +1807,8 @@
       "importPath": "src/chrome/ScreensSurface.stories.tsx",
       "module": "packages/ui/src/chrome/ScreensSurface.stories.tsx",
       "tags": [
-        "pack:suite",
-        "layer:host",
+        "miniapp:suite",
+        "layer:superapp",
         "status:experimental"
       ]
     },
@@ -2038,8 +1820,8 @@
       "importPath": "src/chrome/ScreensSurface.stories.tsx",
       "module": "packages/ui/src/chrome/ScreensSurface.stories.tsx",
       "tags": [
-        "pack:suite",
-        "layer:host",
+        "miniapp:suite",
+        "layer:superapp",
         "status:experimental"
       ]
     },
@@ -2051,8 +1833,8 @@
       "importPath": "src/chrome/SuiteMark.stories.tsx",
       "module": "packages/ui/src/chrome/SuiteMark.stories.tsx",
       "tags": [
-        "pack:suite",
-        "layer:host",
+        "miniapp:suite",
+        "layer:superapp",
         "status:ready"
       ]
     },
@@ -2064,8 +1846,8 @@
       "importPath": "src/chrome/SuiteMark.stories.tsx",
       "module": "packages/ui/src/chrome/SuiteMark.stories.tsx",
       "tags": [
-        "pack:suite",
-        "layer:host",
+        "miniapp:suite",
+        "layer:superapp",
         "status:ready"
       ]
     },
@@ -2077,8 +1859,8 @@
       "importPath": "src/chrome/SuiteMark.stories.tsx",
       "module": "packages/ui/src/chrome/SuiteMark.stories.tsx",
       "tags": [
-        "pack:suite",
-        "layer:host",
+        "miniapp:suite",
+        "layer:superapp",
         "status:ready"
       ]
     },
@@ -2090,9 +1872,227 @@
       "importPath": "src/chrome/SuiteMark.stories.tsx",
       "module": "packages/ui/src/chrome/SuiteMark.stories.tsx",
       "tags": [
-        "pack:suite",
-        "layer:host",
+        "miniapp:suite",
+        "layer:superapp",
         "status:ready"
+      ]
+    },
+    {
+      "id": "chrome-superappmenubar--desktop",
+      "title": "Chrome/SuperappMenuBar",
+      "root": "Chrome",
+      "name": "Desktop",
+      "importPath": "src/chrome/SuperappMenuBar.stories.tsx",
+      "module": "packages/ui/src/chrome/SuperappMenuBar.stories.tsx",
+      "tags": [
+        "miniapp:suite",
+        "layer:superapp",
+        "status:experimental",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "chrome-superappmenubar--phone",
+      "title": "Chrome/SuperappMenuBar",
+      "root": "Chrome",
+      "name": "Phone",
+      "importPath": "src/chrome/SuperappMenuBar.stories.tsx",
+      "module": "packages/ui/src/chrome/SuperappMenuBar.stories.tsx",
+      "tags": [
+        "miniapp:suite",
+        "layer:superapp",
+        "status:experimental",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "chrome-superappmenubar--picker-signals-the-superapp",
+      "title": "Chrome/SuperappMenuBar",
+      "root": "Chrome",
+      "name": "Picker Signals The Superapp",
+      "importPath": "src/chrome/SuperappMenuBar.stories.tsx",
+      "module": "packages/ui/src/chrome/SuperappMenuBar.stories.tsx",
+      "tags": [
+        "miniapp:suite",
+        "layer:superapp",
+        "status:experimental",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "chrome-superappmenubar--settings",
+      "title": "Chrome/SuperappMenuBar",
+      "root": "Chrome",
+      "name": "Settings",
+      "importPath": "src/chrome/SuperappMenuBar.stories.tsx",
+      "module": "packages/ui/src/chrome/SuperappMenuBar.stories.tsx",
+      "tags": [
+        "miniapp:suite",
+        "layer:superapp",
+        "status:experimental",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "chrome-superappmenubar--tablet",
+      "title": "Chrome/SuperappMenuBar",
+      "root": "Chrome",
+      "name": "Tablet",
+      "importPath": "src/chrome/SuperappMenuBar.stories.tsx",
+      "module": "packages/ui/src/chrome/SuperappMenuBar.stories.tsx",
+      "tags": [
+        "miniapp:suite",
+        "layer:superapp",
+        "status:experimental",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "chrome-superapptabbar--default",
+      "title": "Chrome/SuperappTabBar",
+      "root": "Chrome",
+      "name": "Default",
+      "importPath": "src/chrome/SuperappTabBar.stories.tsx",
+      "module": "packages/ui/src/chrome/SuperappTabBar.stories.tsx",
+      "tags": [
+        "miniapp:suite",
+        "layer:superapp",
+        "status:experimental"
+      ]
+    },
+    {
+      "id": "chrome-superapptabbar--first-run",
+      "title": "Chrome/SuperappTabBar",
+      "root": "Chrome",
+      "name": "First Run",
+      "importPath": "src/chrome/SuperappTabBar.stories.tsx",
+      "module": "packages/ui/src/chrome/SuperappTabBar.stories.tsx",
+      "tags": [
+        "miniapp:suite",
+        "layer:superapp",
+        "status:experimental"
+      ]
+    },
+    {
+      "id": "chrome-superapptabbar--folded-miniapp-row",
+      "title": "Chrome/SuperappTabBar",
+      "root": "Chrome",
+      "name": "Folded Miniapp Row",
+      "importPath": "src/chrome/SuperappTabBar.stories.tsx",
+      "module": "packages/ui/src/chrome/SuperappTabBar.stories.tsx",
+      "tags": [
+        "miniapp:suite",
+        "layer:superapp",
+        "status:experimental",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "chrome-superapptabbar--home-is-one-row",
+      "title": "Chrome/SuperappTabBar",
+      "root": "Chrome",
+      "name": "Home Is One Row",
+      "importPath": "src/chrome/SuperappTabBar.stories.tsx",
+      "module": "packages/ui/src/chrome/SuperappTabBar.stories.tsx",
+      "tags": [
+        "miniapp:suite",
+        "layer:superapp",
+        "status:experimental"
+      ]
+    },
+    {
+      "id": "chrome-superapptabbar--many-tabs",
+      "title": "Chrome/SuperappTabBar",
+      "root": "Chrome",
+      "name": "Many Tabs",
+      "importPath": "src/chrome/SuperappTabBar.stories.tsx",
+      "module": "packages/ui/src/chrome/SuperappTabBar.stories.tsx",
+      "tags": [
+        "miniapp:suite",
+        "layer:superapp",
+        "status:experimental"
+      ]
+    },
+    {
+      "id": "chrome-superapptabbar--superapp-overlay",
+      "title": "Chrome/SuperappTabBar",
+      "root": "Chrome",
+      "name": "Superapp Overlay",
+      "importPath": "src/chrome/SuperappTabBar.stories.tsx",
+      "module": "packages/ui/src/chrome/SuperappTabBar.stories.tsx",
+      "tags": [
+        "miniapp:suite",
+        "layer:superapp",
+        "status:experimental",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "chrome-superapptabbar--switch-list-open",
+      "title": "Chrome/SuperappTabBar",
+      "root": "Chrome",
+      "name": "Switch List Open",
+      "importPath": "src/chrome/SuperappTabBar.stories.tsx",
+      "module": "packages/ui/src/chrome/SuperappTabBar.stories.tsx",
+      "tags": [
+        "miniapp:suite",
+        "layer:superapp",
+        "status:experimental",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "chrome-superapptabbar--switch-list-signals-the-superapp",
+      "title": "Chrome/SuperappTabBar",
+      "root": "Chrome",
+      "name": "Switch List Signals The Superapp",
+      "importPath": "src/chrome/SuperappTabBar.stories.tsx",
+      "module": "packages/ui/src/chrome/SuperappTabBar.stories.tsx",
+      "tags": [
+        "miniapp:suite",
+        "layer:superapp",
+        "status:experimental",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "chrome-superapptabbar--two-rows",
+      "title": "Chrome/SuperappTabBar",
+      "root": "Chrome",
+      "name": "Two Rows",
+      "importPath": "src/chrome/SuperappTabBar.stories.tsx",
+      "module": "packages/ui/src/chrome/SuperappTabBar.stories.tsx",
+      "tags": [
+        "miniapp:suite",
+        "layer:superapp",
+        "status:experimental"
+      ]
+    },
+    {
+      "id": "chrome-superapptabbar--two-rows-with-menu",
+      "title": "Chrome/SuperappTabBar",
+      "root": "Chrome",
+      "name": "Two Rows With Menu",
+      "importPath": "src/chrome/SuperappTabBar.stories.tsx",
+      "module": "packages/ui/src/chrome/SuperappTabBar.stories.tsx",
+      "tags": [
+        "miniapp:suite",
+        "layer:superapp",
+        "status:experimental",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "chrome-superapptabbar--unavailable",
+      "title": "Chrome/SuperappTabBar",
+      "root": "Chrome",
+      "name": "Unavailable",
+      "importPath": "src/chrome/SuperappTabBar.stories.tsx",
+      "module": "packages/ui/src/chrome/SuperappTabBar.stories.tsx",
+      "tags": [
+        "miniapp:suite",
+        "layer:superapp",
+        "status:experimental"
       ]
     },
     {
@@ -2103,7 +2103,7 @@
       "importPath": "src/AppMark.stories.tsx",
       "module": "packages/ui/src/AppMark.stories.tsx",
       "tags": [
-        "pack:suite",
+        "miniapp:suite",
         "layer:primitive",
         "status:ready"
       ]
@@ -2116,7 +2116,7 @@
       "importPath": "src/AppMark.stories.tsx",
       "module": "packages/ui/src/AppMark.stories.tsx",
       "tags": [
-        "pack:suite",
+        "miniapp:suite",
         "layer:primitive",
         "status:ready"
       ]
@@ -2129,7 +2129,7 @@
       "importPath": "src/AppMark.stories.tsx",
       "module": "packages/ui/src/AppMark.stories.tsx",
       "tags": [
-        "pack:suite",
+        "miniapp:suite",
         "layer:primitive",
         "status:ready"
       ]
@@ -2142,7 +2142,7 @@
       "importPath": "src/AppMark.stories.tsx",
       "module": "packages/ui/src/AppMark.stories.tsx",
       "tags": [
-        "pack:suite",
+        "miniapp:suite",
         "layer:primitive",
         "status:ready"
       ]
@@ -2155,7 +2155,7 @@
       "importPath": "src/AppShell.stories.tsx",
       "module": "packages/ui/src/AppShell.stories.tsx",
       "tags": [
-        "pack:suite",
+        "miniapp:suite",
         "layer:primitive",
         "status:ready"
       ]
@@ -2168,7 +2168,7 @@
       "importPath": "src/AppShell.stories.tsx",
       "module": "packages/ui/src/AppShell.stories.tsx",
       "tags": [
-        "pack:suite",
+        "miniapp:suite",
         "layer:primitive",
         "status:ready"
       ]
@@ -2181,7 +2181,7 @@
       "importPath": "src/AppShell.stories.tsx",
       "module": "packages/ui/src/AppShell.stories.tsx",
       "tags": [
-        "pack:suite",
+        "miniapp:suite",
         "layer:primitive",
         "status:ready"
       ]
@@ -2194,7 +2194,7 @@
       "importPath": "src/AppShell.stories.tsx",
       "module": "packages/ui/src/AppShell.stories.tsx",
       "tags": [
-        "pack:suite",
+        "miniapp:suite",
         "layer:primitive",
         "status:ready",
         "play-fn"
@@ -2208,7 +2208,7 @@
       "importPath": "src/AppShell.stories.tsx",
       "module": "packages/ui/src/AppShell.stories.tsx",
       "tags": [
-        "pack:suite",
+        "miniapp:suite",
         "layer:primitive",
         "status:ready",
         "play-fn"
@@ -2222,7 +2222,7 @@
       "importPath": "src/AppShell.stories.tsx",
       "module": "packages/ui/src/AppShell.stories.tsx",
       "tags": [
-        "pack:suite",
+        "miniapp:suite",
         "layer:primitive",
         "status:ready",
         "play-fn"
@@ -2236,7 +2236,7 @@
       "importPath": "src/AppShell.stories.tsx",
       "module": "packages/ui/src/AppShell.stories.tsx",
       "tags": [
-        "pack:suite",
+        "miniapp:suite",
         "layer:primitive",
         "status:ready"
       ]
@@ -2249,7 +2249,7 @@
       "importPath": "src/AppShell.stories.tsx",
       "module": "packages/ui/src/AppShell.stories.tsx",
       "tags": [
-        "pack:suite",
+        "miniapp:suite",
         "layer:primitive",
         "status:ready",
         "play-fn"
@@ -2263,7 +2263,7 @@
       "importPath": "src/AppShell.stories.tsx",
       "module": "packages/ui/src/AppShell.stories.tsx",
       "tags": [
-        "pack:suite",
+        "miniapp:suite",
         "layer:primitive",
         "status:ready"
       ]
@@ -2276,7 +2276,7 @@
       "importPath": "src/AppShell.stories.tsx",
       "module": "packages/ui/src/AppShell.stories.tsx",
       "tags": [
-        "pack:suite",
+        "miniapp:suite",
         "layer:primitive",
         "status:ready"
       ]
@@ -2289,7 +2289,7 @@
       "importPath": "src/AppShell.stories.tsx",
       "module": "packages/ui/src/AppShell.stories.tsx",
       "tags": [
-        "pack:suite",
+        "miniapp:suite",
         "layer:primitive",
         "status:ready"
       ]
@@ -2302,7 +2302,7 @@
       "importPath": "src/AppShell.stories.tsx",
       "module": "packages/ui/src/AppShell.stories.tsx",
       "tags": [
-        "pack:suite",
+        "miniapp:suite",
         "layer:primitive",
         "status:ready"
       ]
@@ -2315,7 +2315,7 @@
       "importPath": "src/Button.stories.tsx",
       "module": "packages/ui/src/Button.stories.tsx",
       "tags": [
-        "pack:suite",
+        "miniapp:suite",
         "layer:primitive",
         "status:ready"
       ]
@@ -2328,7 +2328,7 @@
       "importPath": "src/Button.stories.tsx",
       "module": "packages/ui/src/Button.stories.tsx",
       "tags": [
-        "pack:suite",
+        "miniapp:suite",
         "layer:primitive",
         "status:ready"
       ]
@@ -2341,7 +2341,7 @@
       "importPath": "src/Button.stories.tsx",
       "module": "packages/ui/src/Button.stories.tsx",
       "tags": [
-        "pack:suite",
+        "miniapp:suite",
         "layer:primitive",
         "status:ready"
       ]
@@ -2354,7 +2354,7 @@
       "importPath": "src/Button.stories.tsx",
       "module": "packages/ui/src/Button.stories.tsx",
       "tags": [
-        "pack:suite",
+        "miniapp:suite",
         "layer:primitive",
         "status:ready"
       ]
@@ -2367,7 +2367,7 @@
       "importPath": "src/Button.stories.tsx",
       "module": "packages/ui/src/Button.stories.tsx",
       "tags": [
-        "pack:suite",
+        "miniapp:suite",
         "layer:primitive",
         "status:ready"
       ]
@@ -2380,7 +2380,7 @@
       "importPath": "src/Button.stories.tsx",
       "module": "packages/ui/src/Button.stories.tsx",
       "tags": [
-        "pack:suite",
+        "miniapp:suite",
         "layer:primitive",
         "status:ready"
       ]
@@ -2393,7 +2393,7 @@
       "importPath": "src/Button.stories.tsx",
       "module": "packages/ui/src/Button.stories.tsx",
       "tags": [
-        "pack:suite",
+        "miniapp:suite",
         "layer:primitive",
         "status:ready"
       ]
@@ -2406,7 +2406,7 @@
       "importPath": "src/DetailView.stories.tsx",
       "module": "packages/ui/src/DetailView.stories.tsx",
       "tags": [
-        "pack:suite",
+        "miniapp:suite",
         "layer:primitive",
         "status:ready"
       ]
@@ -2419,7 +2419,7 @@
       "importPath": "src/DetailView.stories.tsx",
       "module": "packages/ui/src/DetailView.stories.tsx",
       "tags": [
-        "pack:suite",
+        "miniapp:suite",
         "layer:primitive",
         "status:ready"
       ]
@@ -2432,7 +2432,7 @@
       "importPath": "src/DetailView.stories.tsx",
       "module": "packages/ui/src/DetailView.stories.tsx",
       "tags": [
-        "pack:suite",
+        "miniapp:suite",
         "layer:primitive",
         "status:ready"
       ]
@@ -2445,7 +2445,7 @@
       "importPath": "src/DetailView.stories.tsx",
       "module": "packages/ui/src/DetailView.stories.tsx",
       "tags": [
-        "pack:suite",
+        "miniapp:suite",
         "layer:primitive",
         "status:ready"
       ]
@@ -2458,7 +2458,7 @@
       "importPath": "src/Drawer.stories.tsx",
       "module": "packages/ui/src/Drawer.stories.tsx",
       "tags": [
-        "pack:suite",
+        "miniapp:suite",
         "layer:primitive",
         "status:experimental",
         "play-fn"
@@ -2472,7 +2472,7 @@
       "importPath": "src/Drawer.stories.tsx",
       "module": "packages/ui/src/Drawer.stories.tsx",
       "tags": [
-        "pack:suite",
+        "miniapp:suite",
         "layer:primitive",
         "status:experimental"
       ]
@@ -2485,7 +2485,7 @@
       "importPath": "src/Drawer.stories.tsx",
       "module": "packages/ui/src/Drawer.stories.tsx",
       "tags": [
-        "pack:suite",
+        "miniapp:suite",
         "layer:primitive",
         "status:experimental"
       ]
@@ -2498,7 +2498,7 @@
       "importPath": "src/Drawer.stories.tsx",
       "module": "packages/ui/src/Drawer.stories.tsx",
       "tags": [
-        "pack:suite",
+        "miniapp:suite",
         "layer:primitive",
         "status:experimental",
         "play-fn"
@@ -2512,7 +2512,7 @@
       "importPath": "src/Drawer.stories.tsx",
       "module": "packages/ui/src/Drawer.stories.tsx",
       "tags": [
-        "pack:suite",
+        "miniapp:suite",
         "layer:primitive",
         "status:experimental"
       ]
@@ -2525,7 +2525,7 @@
       "importPath": "src/Drawer.stories.tsx",
       "module": "packages/ui/src/Drawer.stories.tsx",
       "tags": [
-        "pack:suite",
+        "miniapp:suite",
         "layer:primitive",
         "status:experimental",
         "play-fn"
@@ -2539,7 +2539,7 @@
       "importPath": "src/Drawer.stories.tsx",
       "module": "packages/ui/src/Drawer.stories.tsx",
       "tags": [
-        "pack:suite",
+        "miniapp:suite",
         "layer:primitive",
         "status:experimental"
       ]
@@ -2552,7 +2552,7 @@
       "importPath": "src/EmptyState.stories.tsx",
       "module": "packages/ui/src/EmptyState.stories.tsx",
       "tags": [
-        "pack:suite",
+        "miniapp:suite",
         "layer:primitive",
         "status:ready"
       ]
@@ -2565,7 +2565,7 @@
       "importPath": "src/EmptyState.stories.tsx",
       "module": "packages/ui/src/EmptyState.stories.tsx",
       "tags": [
-        "pack:suite",
+        "miniapp:suite",
         "layer:primitive",
         "status:ready"
       ]
@@ -2578,7 +2578,7 @@
       "importPath": "src/EmptyState.stories.tsx",
       "module": "packages/ui/src/EmptyState.stories.tsx",
       "tags": [
-        "pack:suite",
+        "miniapp:suite",
         "layer:primitive",
         "status:ready"
       ]
@@ -2591,7 +2591,7 @@
       "importPath": "src/Field.stories.tsx",
       "module": "packages/ui/src/Field.stories.tsx",
       "tags": [
-        "pack:suite",
+        "miniapp:suite",
         "layer:primitive",
         "status:ready"
       ]
@@ -2604,7 +2604,7 @@
       "importPath": "src/Field.stories.tsx",
       "module": "packages/ui/src/Field.stories.tsx",
       "tags": [
-        "pack:suite",
+        "miniapp:suite",
         "layer:primitive",
         "status:ready"
       ]
@@ -2617,7 +2617,7 @@
       "importPath": "src/Field.stories.tsx",
       "module": "packages/ui/src/Field.stories.tsx",
       "tags": [
-        "pack:suite",
+        "miniapp:suite",
         "layer:primitive",
         "status:ready"
       ]
@@ -2630,7 +2630,7 @@
       "importPath": "src/Field.stories.tsx",
       "module": "packages/ui/src/Field.stories.tsx",
       "tags": [
-        "pack:suite",
+        "miniapp:suite",
         "layer:primitive",
         "status:ready"
       ]
@@ -2643,7 +2643,7 @@
       "importPath": "src/Field.stories.tsx",
       "module": "packages/ui/src/Field.stories.tsx",
       "tags": [
-        "pack:suite",
+        "miniapp:suite",
         "layer:primitive",
         "status:ready"
       ]
@@ -2656,7 +2656,7 @@
       "importPath": "src/Field.stories.tsx",
       "module": "packages/ui/src/Field.stories.tsx",
       "tags": [
-        "pack:suite",
+        "miniapp:suite",
         "layer:primitive",
         "status:ready"
       ]
@@ -2669,7 +2669,7 @@
       "importPath": "src/Field.stories.tsx",
       "module": "packages/ui/src/Field.stories.tsx",
       "tags": [
-        "pack:suite",
+        "miniapp:suite",
         "layer:primitive",
         "status:ready"
       ]
@@ -2682,7 +2682,7 @@
       "importPath": "src/IconButton.stories.tsx",
       "module": "packages/ui/src/IconButton.stories.tsx",
       "tags": [
-        "pack:suite",
+        "miniapp:suite",
         "layer:primitive",
         "status:ready"
       ]
@@ -2695,7 +2695,7 @@
       "importPath": "src/IconButton.stories.tsx",
       "module": "packages/ui/src/IconButton.stories.tsx",
       "tags": [
-        "pack:suite",
+        "miniapp:suite",
         "layer:primitive",
         "status:ready"
       ]
@@ -2708,7 +2708,7 @@
       "importPath": "src/IconButton.stories.tsx",
       "module": "packages/ui/src/IconButton.stories.tsx",
       "tags": [
-        "pack:suite",
+        "miniapp:suite",
         "layer:primitive",
         "status:ready"
       ]
@@ -2721,7 +2721,7 @@
       "importPath": "src/IconButton.stories.tsx",
       "module": "packages/ui/src/IconButton.stories.tsx",
       "tags": [
-        "pack:suite",
+        "miniapp:suite",
         "layer:primitive",
         "status:ready"
       ]
@@ -2734,7 +2734,7 @@
       "importPath": "src/ImportMenu.stories.tsx",
       "module": "packages/ui/src/ImportMenu.stories.tsx",
       "tags": [
-        "pack:suite",
+        "miniapp:suite",
         "layer:primitive",
         "status:ready"
       ]
@@ -2747,7 +2747,7 @@
       "importPath": "src/ImportMenu.stories.tsx",
       "module": "packages/ui/src/ImportMenu.stories.tsx",
       "tags": [
-        "pack:suite",
+        "miniapp:suite",
         "layer:primitive",
         "status:ready"
       ]
@@ -2760,7 +2760,7 @@
       "importPath": "src/ImportMenu.stories.tsx",
       "module": "packages/ui/src/ImportMenu.stories.tsx",
       "tags": [
-        "pack:suite",
+        "miniapp:suite",
         "layer:primitive",
         "status:ready"
       ]
@@ -2773,7 +2773,7 @@
       "importPath": "src/Launch.stories.tsx",
       "module": "packages/ui/src/Launch.stories.tsx",
       "tags": [
-        "pack:suite",
+        "miniapp:suite",
         "layer:primitive",
         "status:ready"
       ]
@@ -2786,7 +2786,7 @@
       "importPath": "src/Launch.stories.tsx",
       "module": "packages/ui/src/Launch.stories.tsx",
       "tags": [
-        "pack:suite",
+        "miniapp:suite",
         "layer:primitive",
         "status:ready"
       ]
@@ -2799,7 +2799,7 @@
       "importPath": "src/Launch.stories.tsx",
       "module": "packages/ui/src/Launch.stories.tsx",
       "tags": [
-        "pack:suite",
+        "miniapp:suite",
         "layer:primitive",
         "status:ready"
       ]
@@ -2812,7 +2812,7 @@
       "importPath": "src/ListView.stories.tsx",
       "module": "packages/ui/src/ListView.stories.tsx",
       "tags": [
-        "pack:suite",
+        "miniapp:suite",
         "layer:primitive",
         "status:ready"
       ]
@@ -2825,7 +2825,7 @@
       "importPath": "src/ListView.stories.tsx",
       "module": "packages/ui/src/ListView.stories.tsx",
       "tags": [
-        "pack:suite",
+        "miniapp:suite",
         "layer:primitive",
         "status:ready"
       ]
@@ -2838,7 +2838,7 @@
       "importPath": "src/ListView.stories.tsx",
       "module": "packages/ui/src/ListView.stories.tsx",
       "tags": [
-        "pack:suite",
+        "miniapp:suite",
         "layer:primitive",
         "status:ready"
       ]
@@ -2851,7 +2851,7 @@
       "importPath": "src/ListView.stories.tsx",
       "module": "packages/ui/src/ListView.stories.tsx",
       "tags": [
-        "pack:suite",
+        "miniapp:suite",
         "layer:primitive",
         "status:ready"
       ]
@@ -2864,7 +2864,7 @@
       "importPath": "src/ListView.stories.tsx",
       "module": "packages/ui/src/ListView.stories.tsx",
       "tags": [
-        "pack:suite",
+        "miniapp:suite",
         "layer:primitive",
         "status:ready"
       ]
@@ -2877,7 +2877,7 @@
       "importPath": "src/ListView.stories.tsx",
       "module": "packages/ui/src/ListView.stories.tsx",
       "tags": [
-        "pack:suite",
+        "miniapp:suite",
         "layer:primitive",
         "status:ready"
       ]
@@ -2890,7 +2890,7 @@
       "importPath": "src/MasterDetail.stories.tsx",
       "module": "packages/ui/src/MasterDetail.stories.tsx",
       "tags": [
-        "pack:suite",
+        "miniapp:suite",
         "layer:primitive",
         "status:experimental"
       ]
@@ -2903,7 +2903,7 @@
       "importPath": "src/MasterDetail.stories.tsx",
       "module": "packages/ui/src/MasterDetail.stories.tsx",
       "tags": [
-        "pack:suite",
+        "miniapp:suite",
         "layer:primitive",
         "status:experimental",
         "play-fn"
@@ -2917,7 +2917,7 @@
       "importPath": "src/MasterDetail.stories.tsx",
       "module": "packages/ui/src/MasterDetail.stories.tsx",
       "tags": [
-        "pack:suite",
+        "miniapp:suite",
         "layer:primitive",
         "status:experimental",
         "play-fn"
@@ -2931,7 +2931,7 @@
       "importPath": "src/MasterDetail.stories.tsx",
       "module": "packages/ui/src/MasterDetail.stories.tsx",
       "tags": [
-        "pack:suite",
+        "miniapp:suite",
         "layer:primitive",
         "status:experimental"
       ]
@@ -2944,7 +2944,7 @@
       "importPath": "src/MasterDetail.stories.tsx",
       "module": "packages/ui/src/MasterDetail.stories.tsx",
       "tags": [
-        "pack:suite",
+        "miniapp:suite",
         "layer:primitive",
         "status:experimental",
         "play-fn"
@@ -2958,7 +2958,7 @@
       "importPath": "src/MasterDetail.stories.tsx",
       "module": "packages/ui/src/MasterDetail.stories.tsx",
       "tags": [
-        "pack:suite",
+        "miniapp:suite",
         "layer:primitive",
         "status:experimental"
       ]
@@ -2971,7 +2971,7 @@
       "importPath": "src/MasterDetail.stories.tsx",
       "module": "packages/ui/src/MasterDetail.stories.tsx",
       "tags": [
-        "pack:suite",
+        "miniapp:suite",
         "layer:primitive",
         "status:experimental"
       ]
@@ -2984,7 +2984,7 @@
       "importPath": "src/MasterDetail.stories.tsx",
       "module": "packages/ui/src/MasterDetail.stories.tsx",
       "tags": [
-        "pack:suite",
+        "miniapp:suite",
         "layer:primitive",
         "status:experimental",
         "play-fn"
@@ -2998,7 +2998,7 @@
       "importPath": "src/menu/MenuBar.stories.tsx",
       "module": "packages/ui/src/menu/MenuBar.stories.tsx",
       "tags": [
-        "pack:suite",
+        "miniapp:suite",
         "layer:primitive",
         "status:ready"
       ]
@@ -3011,7 +3011,7 @@
       "importPath": "src/menu/MenuBar.stories.tsx",
       "module": "packages/ui/src/menu/MenuBar.stories.tsx",
       "tags": [
-        "pack:suite",
+        "miniapp:suite",
         "layer:primitive",
         "status:ready"
       ]
@@ -3024,7 +3024,7 @@
       "importPath": "src/Modal.stories.tsx",
       "module": "packages/ui/src/Modal.stories.tsx",
       "tags": [
-        "pack:suite",
+        "miniapp:suite",
         "layer:primitive",
         "status:ready"
       ]
@@ -3037,7 +3037,7 @@
       "importPath": "src/Modal.stories.tsx",
       "module": "packages/ui/src/Modal.stories.tsx",
       "tags": [
-        "pack:suite",
+        "miniapp:suite",
         "layer:primitive",
         "status:ready"
       ]
@@ -3050,7 +3050,7 @@
       "importPath": "src/Modal.stories.tsx",
       "module": "packages/ui/src/Modal.stories.tsx",
       "tags": [
-        "pack:suite",
+        "miniapp:suite",
         "layer:primitive",
         "status:ready"
       ]
@@ -3063,7 +3063,7 @@
       "importPath": "src/Modal.stories.tsx",
       "module": "packages/ui/src/Modal.stories.tsx",
       "tags": [
-        "pack:suite",
+        "miniapp:suite",
         "layer:primitive",
         "status:ready"
       ]
@@ -3076,7 +3076,7 @@
       "importPath": "src/PrivacyLine.stories.tsx",
       "module": "packages/ui/src/PrivacyLine.stories.tsx",
       "tags": [
-        "pack:suite",
+        "miniapp:suite",
         "layer:primitive",
         "status:ready"
       ]
@@ -3089,7 +3089,7 @@
       "importPath": "src/PrivacyLine.stories.tsx",
       "module": "packages/ui/src/PrivacyLine.stories.tsx",
       "tags": [
-        "pack:suite",
+        "miniapp:suite",
         "layer:primitive",
         "status:ready"
       ]
@@ -3102,7 +3102,7 @@
       "importPath": "src/Sheet.stories.tsx",
       "module": "packages/ui/src/Sheet.stories.tsx",
       "tags": [
-        "pack:suite",
+        "miniapp:suite",
         "layer:primitive",
         "status:experimental"
       ]
@@ -3115,7 +3115,7 @@
       "importPath": "src/Sheet.stories.tsx",
       "module": "packages/ui/src/Sheet.stories.tsx",
       "tags": [
-        "pack:suite",
+        "miniapp:suite",
         "layer:primitive",
         "status:experimental"
       ]
@@ -3128,7 +3128,7 @@
       "importPath": "src/Sheet.stories.tsx",
       "module": "packages/ui/src/Sheet.stories.tsx",
       "tags": [
-        "pack:suite",
+        "miniapp:suite",
         "layer:primitive",
         "status:experimental"
       ]
@@ -3141,7 +3141,7 @@
       "importPath": "src/Sheet.stories.tsx",
       "module": "packages/ui/src/Sheet.stories.tsx",
       "tags": [
-        "pack:suite",
+        "miniapp:suite",
         "layer:primitive",
         "status:experimental",
         "play-fn"
@@ -3155,7 +3155,7 @@
       "importPath": "src/menu/SyncPill.stories.tsx",
       "module": "packages/ui/src/menu/SyncPill.stories.tsx",
       "tags": [
-        "pack:suite",
+        "miniapp:suite",
         "layer:primitive",
         "status:ready"
       ]
@@ -3168,7 +3168,7 @@
       "importPath": "src/menu/SyncPill.stories.tsx",
       "module": "packages/ui/src/menu/SyncPill.stories.tsx",
       "tags": [
-        "pack:suite",
+        "miniapp:suite",
         "layer:primitive",
         "status:ready",
         "play-fn"
@@ -3182,7 +3182,7 @@
       "importPath": "src/menu/SyncPill.stories.tsx",
       "module": "packages/ui/src/menu/SyncPill.stories.tsx",
       "tags": [
-        "pack:suite",
+        "miniapp:suite",
         "layer:primitive",
         "status:ready"
       ]
@@ -3195,7 +3195,7 @@
       "importPath": "src/menu/SyncPill.stories.tsx",
       "module": "packages/ui/src/menu/SyncPill.stories.tsx",
       "tags": [
-        "pack:suite",
+        "miniapp:suite",
         "layer:primitive",
         "status:ready",
         "play-fn"
@@ -3209,7 +3209,7 @@
       "importPath": "src/menu/SyncPill.stories.tsx",
       "module": "packages/ui/src/menu/SyncPill.stories.tsx",
       "tags": [
-        "pack:suite",
+        "miniapp:suite",
         "layer:primitive",
         "status:ready"
       ]
@@ -3222,7 +3222,7 @@
       "importPath": "src/menu/SyncPill.stories.tsx",
       "module": "packages/ui/src/menu/SyncPill.stories.tsx",
       "tags": [
-        "pack:suite",
+        "miniapp:suite",
         "layer:primitive",
         "status:ready"
       ]
@@ -3235,7 +3235,7 @@
       "importPath": "src/TextInput.stories.tsx",
       "module": "packages/ui/src/TextInput.stories.tsx",
       "tags": [
-        "pack:suite",
+        "miniapp:suite",
         "layer:primitive",
         "status:ready"
       ]
@@ -3248,7 +3248,7 @@
       "importPath": "src/TextInput.stories.tsx",
       "module": "packages/ui/src/TextInput.stories.tsx",
       "tags": [
-        "pack:suite",
+        "miniapp:suite",
         "layer:primitive",
         "status:ready"
       ]
@@ -3261,7 +3261,7 @@
       "importPath": "src/TextInput.stories.tsx",
       "module": "packages/ui/src/TextInput.stories.tsx",
       "tags": [
-        "pack:suite",
+        "miniapp:suite",
         "layer:primitive",
         "status:ready"
       ]
@@ -3274,7 +3274,7 @@
       "importPath": "src/Toast.stories.tsx",
       "module": "packages/ui/src/Toast.stories.tsx",
       "tags": [
-        "pack:suite",
+        "miniapp:suite",
         "layer:primitive",
         "status:ready"
       ]
@@ -3287,924 +3287,924 @@
       "importPath": "src/Toast.stories.tsx",
       "module": "packages/ui/src/Toast.stories.tsx",
       "tags": [
-        "pack:suite",
+        "miniapp:suite",
         "layer:primitive",
         "status:ready"
       ]
     },
     {
-      "id": "packs-budget-month-header--catppuccin-dark",
-      "title": "Packs/Budget/Month header",
-      "root": "Packs",
+      "id": "miniapps-budget-month-header--catppuccin-dark",
+      "title": "Miniapps/Budget/Month header",
+      "root": "Miniapps",
       "name": "Catppuccin Dark",
       "importPath": "../../miniapps/budget/pack/src/renderer/workbench/MonthSurface.stories.tsx",
       "module": "miniapps/budget/pack/src/renderer/workbench/MonthSurface.stories.tsx",
       "tags": [
-        "pack:budget",
+        "miniapp:budget",
         "layer:surface",
         "status:experimental"
       ]
     },
     {
-      "id": "packs-budget-month-header--catppuccin-light",
-      "title": "Packs/Budget/Month header",
-      "root": "Packs",
+      "id": "miniapps-budget-month-header--catppuccin-light",
+      "title": "Miniapps/Budget/Month header",
+      "root": "Miniapps",
       "name": "Catppuccin Light",
       "importPath": "../../miniapps/budget/pack/src/renderer/workbench/MonthSurface.stories.tsx",
       "module": "miniapps/budget/pack/src/renderer/workbench/MonthSurface.stories.tsx",
       "tags": [
-        "pack:budget",
+        "miniapp:budget",
         "layer:surface",
         "status:experimental"
       ]
     },
     {
-      "id": "packs-budget-month-header--comfortable",
-      "title": "Packs/Budget/Month header",
-      "root": "Packs",
+      "id": "miniapps-budget-month-header--comfortable",
+      "title": "Miniapps/Budget/Month header",
+      "root": "Miniapps",
       "name": "Comfortable",
       "importPath": "../../miniapps/budget/pack/src/renderer/workbench/MonthSurface.stories.tsx",
       "module": "miniapps/budget/pack/src/renderer/workbench/MonthSurface.stories.tsx",
       "tags": [
-        "pack:budget",
+        "miniapp:budget",
         "layer:surface",
         "status:experimental"
       ]
     },
     {
-      "id": "packs-budget-month-header--compact",
-      "title": "Packs/Budget/Month header",
-      "root": "Packs",
+      "id": "miniapps-budget-month-header--compact",
+      "title": "Miniapps/Budget/Month header",
+      "root": "Miniapps",
       "name": "Compact",
       "importPath": "../../miniapps/budget/pack/src/renderer/workbench/MonthSurface.stories.tsx",
       "module": "miniapps/budget/pack/src/renderer/workbench/MonthSurface.stories.tsx",
       "tags": [
-        "pack:budget",
+        "miniapp:budget",
         "layer:surface",
         "status:experimental"
       ]
     },
     {
-      "id": "packs-budget-month-header--cozy",
-      "title": "Packs/Budget/Month header",
-      "root": "Packs",
+      "id": "miniapps-budget-month-header--cozy",
+      "title": "Miniapps/Budget/Month header",
+      "root": "Miniapps",
       "name": "Cozy",
       "importPath": "../../miniapps/budget/pack/src/renderer/workbench/MonthSurface.stories.tsx",
       "module": "miniapps/budget/pack/src/renderer/workbench/MonthSurface.stories.tsx",
       "tags": [
-        "pack:budget",
+        "miniapp:budget",
         "layer:surface",
         "status:experimental"
       ]
     },
     {
-      "id": "packs-budget-month-header--default",
-      "title": "Packs/Budget/Month header",
-      "root": "Packs",
+      "id": "miniapps-budget-month-header--default",
+      "title": "Miniapps/Budget/Month header",
+      "root": "Miniapps",
       "name": "Default",
       "importPath": "../../miniapps/budget/pack/src/renderer/workbench/MonthSurface.stories.tsx",
       "module": "miniapps/budget/pack/src/renderer/workbench/MonthSurface.stories.tsx",
       "tags": [
-        "pack:budget",
+        "miniapp:budget",
         "layer:surface",
         "status:experimental"
       ]
     },
     {
-      "id": "packs-budget-month-header--solarized-dark",
-      "title": "Packs/Budget/Month header",
-      "root": "Packs",
+      "id": "miniapps-budget-month-header--solarized-dark",
+      "title": "Miniapps/Budget/Month header",
+      "root": "Miniapps",
       "name": "Solarized Dark",
       "importPath": "../../miniapps/budget/pack/src/renderer/workbench/MonthSurface.stories.tsx",
       "module": "miniapps/budget/pack/src/renderer/workbench/MonthSurface.stories.tsx",
       "tags": [
-        "pack:budget",
+        "miniapp:budget",
         "layer:surface",
         "status:experimental"
       ]
     },
     {
-      "id": "packs-budget-month-header--solarized-light",
-      "title": "Packs/Budget/Month header",
-      "root": "Packs",
+      "id": "miniapps-budget-month-header--solarized-light",
+      "title": "Miniapps/Budget/Month header",
+      "root": "Miniapps",
       "name": "Solarized Light",
       "importPath": "../../miniapps/budget/pack/src/renderer/workbench/MonthSurface.stories.tsx",
       "module": "miniapps/budget/pack/src/renderer/workbench/MonthSurface.stories.tsx",
       "tags": [
-        "pack:budget",
+        "miniapp:budget",
         "layer:surface",
         "status:experimental"
       ]
     },
     {
-      "id": "packs-budget-month-header--suite-dark",
-      "title": "Packs/Budget/Month header",
-      "root": "Packs",
+      "id": "miniapps-budget-month-header--suite-dark",
+      "title": "Miniapps/Budget/Month header",
+      "root": "Miniapps",
       "name": "Suite Dark",
       "importPath": "../../miniapps/budget/pack/src/renderer/workbench/MonthSurface.stories.tsx",
       "module": "miniapps/budget/pack/src/renderer/workbench/MonthSurface.stories.tsx",
       "tags": [
-        "pack:budget",
+        "miniapp:budget",
         "layer:surface",
         "status:experimental"
       ]
     },
     {
-      "id": "packs-budget-month-header--suite-light",
-      "title": "Packs/Budget/Month header",
-      "root": "Packs",
+      "id": "miniapps-budget-month-header--suite-light",
+      "title": "Miniapps/Budget/Month header",
+      "root": "Miniapps",
       "name": "Suite Light",
       "importPath": "../../miniapps/budget/pack/src/renderer/workbench/MonthSurface.stories.tsx",
       "module": "miniapps/budget/pack/src/renderer/workbench/MonthSurface.stories.tsx",
       "tags": [
-        "pack:budget",
+        "miniapp:budget",
         "layer:surface",
         "status:experimental"
       ]
     },
     {
-      "id": "packs-budget-month-header--warm-dark",
-      "title": "Packs/Budget/Month header",
-      "root": "Packs",
+      "id": "miniapps-budget-month-header--warm-dark",
+      "title": "Miniapps/Budget/Month header",
+      "root": "Miniapps",
       "name": "Warm Dark",
       "importPath": "../../miniapps/budget/pack/src/renderer/workbench/MonthSurface.stories.tsx",
       "module": "miniapps/budget/pack/src/renderer/workbench/MonthSurface.stories.tsx",
       "tags": [
-        "pack:budget",
+        "miniapp:budget",
         "layer:surface",
         "status:experimental"
       ]
     },
     {
-      "id": "packs-budget-month-header--warm-light",
-      "title": "Packs/Budget/Month header",
-      "root": "Packs",
+      "id": "miniapps-budget-month-header--warm-light",
+      "title": "Miniapps/Budget/Month header",
+      "root": "Miniapps",
       "name": "Warm Light",
       "importPath": "../../miniapps/budget/pack/src/renderer/workbench/MonthSurface.stories.tsx",
       "module": "miniapps/budget/pack/src/renderer/workbench/MonthSurface.stories.tsx",
       "tags": [
-        "pack:budget",
+        "miniapp:budget",
         "layer:surface",
         "status:experimental"
       ]
     },
     {
-      "id": "packs-budget-plan--desk-desktop",
-      "title": "Packs/Budget/Plan",
-      "root": "Packs",
+      "id": "miniapps-budget-plan--desk-desktop",
+      "title": "Miniapps/Budget/Plan",
+      "root": "Miniapps",
       "name": "Desk Desktop",
-      "importPath": ".storybook/workbench/packs/BudgetParity.stories.tsx",
-      "module": "packages/ui/.storybook/workbench/packs/BudgetParity.stories.tsx",
+      "importPath": ".storybook/workbench/miniapps/BudgetParity.stories.tsx",
+      "module": "packages/ui/.storybook/workbench/miniapps/BudgetParity.stories.tsx",
       "tags": [
-        "pack:budget",
+        "miniapp:budget",
         "layer:surface",
         "status:experimental",
         "play-fn"
       ]
     },
     {
-      "id": "packs-budget-plan--desk-phone",
-      "title": "Packs/Budget/Plan",
-      "root": "Packs",
+      "id": "miniapps-budget-plan--desk-phone",
+      "title": "Miniapps/Budget/Plan",
+      "root": "Miniapps",
       "name": "Desk Phone",
-      "importPath": ".storybook/workbench/packs/BudgetParity.stories.tsx",
-      "module": "packages/ui/.storybook/workbench/packs/BudgetParity.stories.tsx",
+      "importPath": ".storybook/workbench/miniapps/BudgetParity.stories.tsx",
+      "module": "packages/ui/.storybook/workbench/miniapps/BudgetParity.stories.tsx",
       "tags": [
-        "pack:budget",
+        "miniapp:budget",
         "layer:surface",
         "status:experimental",
         "play-fn"
       ]
     },
     {
-      "id": "packs-budget-plan--desk-tablet",
-      "title": "Packs/Budget/Plan",
-      "root": "Packs",
+      "id": "miniapps-budget-plan--desk-tablet",
+      "title": "Miniapps/Budget/Plan",
+      "root": "Miniapps",
       "name": "Desk Tablet",
-      "importPath": ".storybook/workbench/packs/BudgetParity.stories.tsx",
-      "module": "packages/ui/.storybook/workbench/packs/BudgetParity.stories.tsx",
+      "importPath": ".storybook/workbench/miniapps/BudgetParity.stories.tsx",
+      "module": "packages/ui/.storybook/workbench/miniapps/BudgetParity.stories.tsx",
       "tags": [
-        "pack:budget",
+        "miniapp:budget",
         "layer:surface",
         "status:experimental",
         "play-fn"
       ]
     },
     {
-      "id": "packs-budget-plan--go-desktop",
-      "title": "Packs/Budget/Plan",
-      "root": "Packs",
+      "id": "miniapps-budget-plan--go-desktop",
+      "title": "Miniapps/Budget/Plan",
+      "root": "Miniapps",
       "name": "Go Desktop",
-      "importPath": ".storybook/workbench/packs/BudgetParity.stories.tsx",
-      "module": "packages/ui/.storybook/workbench/packs/BudgetParity.stories.tsx",
+      "importPath": ".storybook/workbench/miniapps/BudgetParity.stories.tsx",
+      "module": "packages/ui/.storybook/workbench/miniapps/BudgetParity.stories.tsx",
       "tags": [
-        "pack:budget",
+        "miniapp:budget",
         "layer:surface",
         "status:experimental",
         "play-fn"
       ]
     },
     {
-      "id": "packs-budget-plan--go-phone",
-      "title": "Packs/Budget/Plan",
-      "root": "Packs",
+      "id": "miniapps-budget-plan--go-phone",
+      "title": "Miniapps/Budget/Plan",
+      "root": "Miniapps",
       "name": "Go Phone",
-      "importPath": ".storybook/workbench/packs/BudgetParity.stories.tsx",
-      "module": "packages/ui/.storybook/workbench/packs/BudgetParity.stories.tsx",
+      "importPath": ".storybook/workbench/miniapps/BudgetParity.stories.tsx",
+      "module": "packages/ui/.storybook/workbench/miniapps/BudgetParity.stories.tsx",
       "tags": [
-        "pack:budget",
+        "miniapp:budget",
         "layer:surface",
         "status:experimental",
         "play-fn"
       ]
     },
     {
-      "id": "packs-budget-plan--go-tablet",
-      "title": "Packs/Budget/Plan",
-      "root": "Packs",
+      "id": "miniapps-budget-plan--go-tablet",
+      "title": "Miniapps/Budget/Plan",
+      "root": "Miniapps",
       "name": "Go Tablet",
-      "importPath": ".storybook/workbench/packs/BudgetParity.stories.tsx",
-      "module": "packages/ui/.storybook/workbench/packs/BudgetParity.stories.tsx",
+      "importPath": ".storybook/workbench/miniapps/BudgetParity.stories.tsx",
+      "module": "packages/ui/.storybook/workbench/miniapps/BudgetParity.stories.tsx",
       "tags": [
-        "pack:budget",
+        "miniapp:budget",
         "layer:surface",
         "status:experimental",
         "play-fn"
       ]
     },
     {
-      "id": "packs-canvas-board-miniature--catppuccin-dark",
-      "title": "Packs/Canvas/Board miniature",
-      "root": "Packs",
+      "id": "miniapps-canvas-board-miniature--catppuccin-dark",
+      "title": "Miniapps/Canvas/Board miniature",
+      "root": "Miniapps",
       "name": "Catppuccin Dark",
       "importPath": "../../miniapps/canvas/src/workbench/BoardSurface.stories.tsx",
       "module": "miniapps/canvas/src/workbench/BoardSurface.stories.tsx",
       "tags": [
-        "pack:canvas",
+        "miniapp:canvas",
         "layer:surface",
         "status:experimental"
       ]
     },
     {
-      "id": "packs-canvas-board-miniature--catppuccin-light",
-      "title": "Packs/Canvas/Board miniature",
-      "root": "Packs",
+      "id": "miniapps-canvas-board-miniature--catppuccin-light",
+      "title": "Miniapps/Canvas/Board miniature",
+      "root": "Miniapps",
       "name": "Catppuccin Light",
       "importPath": "../../miniapps/canvas/src/workbench/BoardSurface.stories.tsx",
       "module": "miniapps/canvas/src/workbench/BoardSurface.stories.tsx",
       "tags": [
-        "pack:canvas",
+        "miniapp:canvas",
         "layer:surface",
         "status:experimental"
       ]
     },
     {
-      "id": "packs-canvas-board-miniature--comfortable",
-      "title": "Packs/Canvas/Board miniature",
-      "root": "Packs",
+      "id": "miniapps-canvas-board-miniature--comfortable",
+      "title": "Miniapps/Canvas/Board miniature",
+      "root": "Miniapps",
       "name": "Comfortable",
       "importPath": "../../miniapps/canvas/src/workbench/BoardSurface.stories.tsx",
       "module": "miniapps/canvas/src/workbench/BoardSurface.stories.tsx",
       "tags": [
-        "pack:canvas",
+        "miniapp:canvas",
         "layer:surface",
         "status:experimental"
       ]
     },
     {
-      "id": "packs-canvas-board-miniature--compact",
-      "title": "Packs/Canvas/Board miniature",
-      "root": "Packs",
+      "id": "miniapps-canvas-board-miniature--compact",
+      "title": "Miniapps/Canvas/Board miniature",
+      "root": "Miniapps",
       "name": "Compact",
       "importPath": "../../miniapps/canvas/src/workbench/BoardSurface.stories.tsx",
       "module": "miniapps/canvas/src/workbench/BoardSurface.stories.tsx",
       "tags": [
-        "pack:canvas",
+        "miniapp:canvas",
         "layer:surface",
         "status:experimental"
       ]
     },
     {
-      "id": "packs-canvas-board-miniature--cozy",
-      "title": "Packs/Canvas/Board miniature",
-      "root": "Packs",
+      "id": "miniapps-canvas-board-miniature--cozy",
+      "title": "Miniapps/Canvas/Board miniature",
+      "root": "Miniapps",
       "name": "Cozy",
       "importPath": "../../miniapps/canvas/src/workbench/BoardSurface.stories.tsx",
       "module": "miniapps/canvas/src/workbench/BoardSurface.stories.tsx",
       "tags": [
-        "pack:canvas",
+        "miniapp:canvas",
         "layer:surface",
         "status:experimental"
       ]
     },
     {
-      "id": "packs-canvas-board-miniature--default",
-      "title": "Packs/Canvas/Board miniature",
-      "root": "Packs",
+      "id": "miniapps-canvas-board-miniature--default",
+      "title": "Miniapps/Canvas/Board miniature",
+      "root": "Miniapps",
       "name": "Default",
       "importPath": "../../miniapps/canvas/src/workbench/BoardSurface.stories.tsx",
       "module": "miniapps/canvas/src/workbench/BoardSurface.stories.tsx",
       "tags": [
-        "pack:canvas",
+        "miniapp:canvas",
         "layer:surface",
         "status:experimental"
       ]
     },
     {
-      "id": "packs-canvas-board-miniature--solarized-dark",
-      "title": "Packs/Canvas/Board miniature",
-      "root": "Packs",
+      "id": "miniapps-canvas-board-miniature--solarized-dark",
+      "title": "Miniapps/Canvas/Board miniature",
+      "root": "Miniapps",
       "name": "Solarized Dark",
       "importPath": "../../miniapps/canvas/src/workbench/BoardSurface.stories.tsx",
       "module": "miniapps/canvas/src/workbench/BoardSurface.stories.tsx",
       "tags": [
-        "pack:canvas",
+        "miniapp:canvas",
         "layer:surface",
         "status:experimental"
       ]
     },
     {
-      "id": "packs-canvas-board-miniature--solarized-light",
-      "title": "Packs/Canvas/Board miniature",
-      "root": "Packs",
+      "id": "miniapps-canvas-board-miniature--solarized-light",
+      "title": "Miniapps/Canvas/Board miniature",
+      "root": "Miniapps",
       "name": "Solarized Light",
       "importPath": "../../miniapps/canvas/src/workbench/BoardSurface.stories.tsx",
       "module": "miniapps/canvas/src/workbench/BoardSurface.stories.tsx",
       "tags": [
-        "pack:canvas",
+        "miniapp:canvas",
         "layer:surface",
         "status:experimental"
       ]
     },
     {
-      "id": "packs-canvas-board-miniature--suite-dark",
-      "title": "Packs/Canvas/Board miniature",
-      "root": "Packs",
+      "id": "miniapps-canvas-board-miniature--suite-dark",
+      "title": "Miniapps/Canvas/Board miniature",
+      "root": "Miniapps",
       "name": "Suite Dark",
       "importPath": "../../miniapps/canvas/src/workbench/BoardSurface.stories.tsx",
       "module": "miniapps/canvas/src/workbench/BoardSurface.stories.tsx",
       "tags": [
-        "pack:canvas",
+        "miniapp:canvas",
         "layer:surface",
         "status:experimental"
       ]
     },
     {
-      "id": "packs-canvas-board-miniature--suite-light",
-      "title": "Packs/Canvas/Board miniature",
-      "root": "Packs",
+      "id": "miniapps-canvas-board-miniature--suite-light",
+      "title": "Miniapps/Canvas/Board miniature",
+      "root": "Miniapps",
       "name": "Suite Light",
       "importPath": "../../miniapps/canvas/src/workbench/BoardSurface.stories.tsx",
       "module": "miniapps/canvas/src/workbench/BoardSurface.stories.tsx",
       "tags": [
-        "pack:canvas",
+        "miniapp:canvas",
         "layer:surface",
         "status:experimental"
       ]
     },
     {
-      "id": "packs-canvas-board-miniature--warm-dark",
-      "title": "Packs/Canvas/Board miniature",
-      "root": "Packs",
+      "id": "miniapps-canvas-board-miniature--warm-dark",
+      "title": "Miniapps/Canvas/Board miniature",
+      "root": "Miniapps",
       "name": "Warm Dark",
       "importPath": "../../miniapps/canvas/src/workbench/BoardSurface.stories.tsx",
       "module": "miniapps/canvas/src/workbench/BoardSurface.stories.tsx",
       "tags": [
-        "pack:canvas",
+        "miniapp:canvas",
         "layer:surface",
         "status:experimental"
       ]
     },
     {
-      "id": "packs-canvas-board-miniature--warm-light",
-      "title": "Packs/Canvas/Board miniature",
-      "root": "Packs",
+      "id": "miniapps-canvas-board-miniature--warm-light",
+      "title": "Miniapps/Canvas/Board miniature",
+      "root": "Miniapps",
       "name": "Warm Light",
       "importPath": "../../miniapps/canvas/src/workbench/BoardSurface.stories.tsx",
       "module": "miniapps/canvas/src/workbench/BoardSurface.stories.tsx",
       "tags": [
-        "pack:canvas",
+        "miniapp:canvas",
         "layer:surface",
         "status:experimental"
       ]
     },
     {
-      "id": "packs-canvas-portal-card--desk-desktop",
-      "title": "Packs/Canvas/Portal card",
-      "root": "Packs",
+      "id": "miniapps-canvas-portal-card--desk-desktop",
+      "title": "Miniapps/Canvas/Portal card",
+      "root": "Miniapps",
       "name": "Desk Desktop",
-      "importPath": ".storybook/workbench/packs/CanvasParity.stories.tsx",
-      "module": "packages/ui/.storybook/workbench/packs/CanvasParity.stories.tsx",
+      "importPath": ".storybook/workbench/miniapps/CanvasParity.stories.tsx",
+      "module": "packages/ui/.storybook/workbench/miniapps/CanvasParity.stories.tsx",
       "tags": [
-        "pack:canvas",
+        "miniapp:canvas",
         "layer:surface",
         "status:experimental",
         "play-fn"
       ]
     },
     {
-      "id": "packs-canvas-portal-card--desk-phone",
-      "title": "Packs/Canvas/Portal card",
-      "root": "Packs",
+      "id": "miniapps-canvas-portal-card--desk-phone",
+      "title": "Miniapps/Canvas/Portal card",
+      "root": "Miniapps",
       "name": "Desk Phone",
-      "importPath": ".storybook/workbench/packs/CanvasParity.stories.tsx",
-      "module": "packages/ui/.storybook/workbench/packs/CanvasParity.stories.tsx",
+      "importPath": ".storybook/workbench/miniapps/CanvasParity.stories.tsx",
+      "module": "packages/ui/.storybook/workbench/miniapps/CanvasParity.stories.tsx",
       "tags": [
-        "pack:canvas",
+        "miniapp:canvas",
         "layer:surface",
         "status:experimental",
         "play-fn"
       ]
     },
     {
-      "id": "packs-canvas-portal-card--desk-tablet",
-      "title": "Packs/Canvas/Portal card",
-      "root": "Packs",
+      "id": "miniapps-canvas-portal-card--desk-tablet",
+      "title": "Miniapps/Canvas/Portal card",
+      "root": "Miniapps",
       "name": "Desk Tablet",
-      "importPath": ".storybook/workbench/packs/CanvasParity.stories.tsx",
-      "module": "packages/ui/.storybook/workbench/packs/CanvasParity.stories.tsx",
+      "importPath": ".storybook/workbench/miniapps/CanvasParity.stories.tsx",
+      "module": "packages/ui/.storybook/workbench/miniapps/CanvasParity.stories.tsx",
       "tags": [
-        "pack:canvas",
+        "miniapp:canvas",
         "layer:surface",
         "status:experimental",
         "play-fn"
       ]
     },
     {
-      "id": "packs-canvas-portal-card--go-desktop",
-      "title": "Packs/Canvas/Portal card",
-      "root": "Packs",
+      "id": "miniapps-canvas-portal-card--go-desktop",
+      "title": "Miniapps/Canvas/Portal card",
+      "root": "Miniapps",
       "name": "Go Desktop",
-      "importPath": ".storybook/workbench/packs/CanvasParity.stories.tsx",
-      "module": "packages/ui/.storybook/workbench/packs/CanvasParity.stories.tsx",
+      "importPath": ".storybook/workbench/miniapps/CanvasParity.stories.tsx",
+      "module": "packages/ui/.storybook/workbench/miniapps/CanvasParity.stories.tsx",
       "tags": [
-        "pack:canvas",
+        "miniapp:canvas",
         "layer:surface",
         "status:experimental",
         "play-fn"
       ]
     },
     {
-      "id": "packs-canvas-portal-card--go-phone",
-      "title": "Packs/Canvas/Portal card",
-      "root": "Packs",
+      "id": "miniapps-canvas-portal-card--go-phone",
+      "title": "Miniapps/Canvas/Portal card",
+      "root": "Miniapps",
       "name": "Go Phone",
-      "importPath": ".storybook/workbench/packs/CanvasParity.stories.tsx",
-      "module": "packages/ui/.storybook/workbench/packs/CanvasParity.stories.tsx",
+      "importPath": ".storybook/workbench/miniapps/CanvasParity.stories.tsx",
+      "module": "packages/ui/.storybook/workbench/miniapps/CanvasParity.stories.tsx",
       "tags": [
-        "pack:canvas",
+        "miniapp:canvas",
         "layer:surface",
         "status:experimental",
         "play-fn"
       ]
     },
     {
-      "id": "packs-canvas-portal-card--go-tablet",
-      "title": "Packs/Canvas/Portal card",
-      "root": "Packs",
+      "id": "miniapps-canvas-portal-card--go-tablet",
+      "title": "Miniapps/Canvas/Portal card",
+      "root": "Miniapps",
       "name": "Go Tablet",
-      "importPath": ".storybook/workbench/packs/CanvasParity.stories.tsx",
-      "module": "packages/ui/.storybook/workbench/packs/CanvasParity.stories.tsx",
+      "importPath": ".storybook/workbench/miniapps/CanvasParity.stories.tsx",
+      "module": "packages/ui/.storybook/workbench/miniapps/CanvasParity.stories.tsx",
       "tags": [
-        "pack:canvas",
+        "miniapp:canvas",
         "layer:surface",
         "status:experimental",
         "play-fn"
       ]
     },
     {
-      "id": "packs-help-explorer-and-handbook--desktop",
-      "title": "Packs/Help/Explorer and handbook",
-      "root": "Packs",
+      "id": "miniapps-help-explorer-and-handbook--desktop",
+      "title": "Miniapps/Help/Explorer and handbook",
+      "root": "Miniapps",
       "name": "Desktop",
-      "importPath": ".storybook/workbench/packs/HelpSurface.stories.tsx",
-      "module": "packages/ui/.storybook/workbench/packs/HelpSurface.stories.tsx",
+      "importPath": ".storybook/workbench/miniapps/HelpSurface.stories.tsx",
+      "module": "packages/ui/.storybook/workbench/miniapps/HelpSurface.stories.tsx",
       "tags": [
-        "pack:help",
+        "miniapp:help",
         "layer:surface",
         "status:experimental",
         "play-fn"
       ]
     },
     {
-      "id": "packs-help-explorer-and-handbook--phone",
-      "title": "Packs/Help/Explorer and handbook",
-      "root": "Packs",
+      "id": "miniapps-help-explorer-and-handbook--phone",
+      "title": "Miniapps/Help/Explorer and handbook",
+      "root": "Miniapps",
       "name": "Phone",
-      "importPath": ".storybook/workbench/packs/HelpSurface.stories.tsx",
-      "module": "packages/ui/.storybook/workbench/packs/HelpSurface.stories.tsx",
+      "importPath": ".storybook/workbench/miniapps/HelpSurface.stories.tsx",
+      "module": "packages/ui/.storybook/workbench/miniapps/HelpSurface.stories.tsx",
       "tags": [
-        "pack:help",
+        "miniapp:help",
         "layer:surface",
         "status:experimental",
         "play-fn"
       ]
     },
     {
-      "id": "packs-help-explorer-and-handbook--tablet",
-      "title": "Packs/Help/Explorer and handbook",
-      "root": "Packs",
+      "id": "miniapps-help-explorer-and-handbook--tablet",
+      "title": "Miniapps/Help/Explorer and handbook",
+      "root": "Miniapps",
       "name": "Tablet",
-      "importPath": ".storybook/workbench/packs/HelpSurface.stories.tsx",
-      "module": "packages/ui/.storybook/workbench/packs/HelpSurface.stories.tsx",
+      "importPath": ".storybook/workbench/miniapps/HelpSurface.stories.tsx",
+      "module": "packages/ui/.storybook/workbench/miniapps/HelpSurface.stories.tsx",
       "tags": [
-        "pack:help",
+        "miniapp:help",
         "layer:surface",
         "status:experimental",
         "play-fn"
       ]
     },
     {
-      "id": "packs-help-handbook-note--catppuccin-dark",
-      "title": "Packs/Help/Handbook note",
-      "root": "Packs",
+      "id": "miniapps-help-handbook-note--catppuccin-dark",
+      "title": "Miniapps/Help/Handbook note",
+      "root": "Miniapps",
       "name": "Catppuccin Dark",
-      "importPath": ".storybook/workbench/packs/HelpNote.stories.tsx",
-      "module": "packages/ui/.storybook/workbench/packs/HelpNote.stories.tsx",
+      "importPath": ".storybook/workbench/miniapps/HelpNote.stories.tsx",
+      "module": "packages/ui/.storybook/workbench/miniapps/HelpNote.stories.tsx",
       "tags": [
-        "pack:help",
+        "miniapp:help",
         "layer:surface",
         "status:experimental"
       ]
     },
     {
-      "id": "packs-help-handbook-note--catppuccin-light",
-      "title": "Packs/Help/Handbook note",
-      "root": "Packs",
+      "id": "miniapps-help-handbook-note--catppuccin-light",
+      "title": "Miniapps/Help/Handbook note",
+      "root": "Miniapps",
       "name": "Catppuccin Light",
-      "importPath": ".storybook/workbench/packs/HelpNote.stories.tsx",
-      "module": "packages/ui/.storybook/workbench/packs/HelpNote.stories.tsx",
+      "importPath": ".storybook/workbench/miniapps/HelpNote.stories.tsx",
+      "module": "packages/ui/.storybook/workbench/miniapps/HelpNote.stories.tsx",
       "tags": [
-        "pack:help",
+        "miniapp:help",
         "layer:surface",
         "status:experimental"
       ]
     },
     {
-      "id": "packs-help-handbook-note--comfortable",
-      "title": "Packs/Help/Handbook note",
-      "root": "Packs",
+      "id": "miniapps-help-handbook-note--comfortable",
+      "title": "Miniapps/Help/Handbook note",
+      "root": "Miniapps",
       "name": "Comfortable",
-      "importPath": ".storybook/workbench/packs/HelpNote.stories.tsx",
-      "module": "packages/ui/.storybook/workbench/packs/HelpNote.stories.tsx",
+      "importPath": ".storybook/workbench/miniapps/HelpNote.stories.tsx",
+      "module": "packages/ui/.storybook/workbench/miniapps/HelpNote.stories.tsx",
       "tags": [
-        "pack:help",
+        "miniapp:help",
         "layer:surface",
         "status:experimental"
       ]
     },
     {
-      "id": "packs-help-handbook-note--compact",
-      "title": "Packs/Help/Handbook note",
-      "root": "Packs",
+      "id": "miniapps-help-handbook-note--compact",
+      "title": "Miniapps/Help/Handbook note",
+      "root": "Miniapps",
       "name": "Compact",
-      "importPath": ".storybook/workbench/packs/HelpNote.stories.tsx",
-      "module": "packages/ui/.storybook/workbench/packs/HelpNote.stories.tsx",
+      "importPath": ".storybook/workbench/miniapps/HelpNote.stories.tsx",
+      "module": "packages/ui/.storybook/workbench/miniapps/HelpNote.stories.tsx",
       "tags": [
-        "pack:help",
+        "miniapp:help",
         "layer:surface",
         "status:experimental"
       ]
     },
     {
-      "id": "packs-help-handbook-note--cozy",
-      "title": "Packs/Help/Handbook note",
-      "root": "Packs",
+      "id": "miniapps-help-handbook-note--cozy",
+      "title": "Miniapps/Help/Handbook note",
+      "root": "Miniapps",
       "name": "Cozy",
-      "importPath": ".storybook/workbench/packs/HelpNote.stories.tsx",
-      "module": "packages/ui/.storybook/workbench/packs/HelpNote.stories.tsx",
+      "importPath": ".storybook/workbench/miniapps/HelpNote.stories.tsx",
+      "module": "packages/ui/.storybook/workbench/miniapps/HelpNote.stories.tsx",
       "tags": [
-        "pack:help",
+        "miniapp:help",
         "layer:surface",
         "status:experimental"
       ]
     },
     {
-      "id": "packs-help-handbook-note--default",
-      "title": "Packs/Help/Handbook note",
-      "root": "Packs",
+      "id": "miniapps-help-handbook-note--default",
+      "title": "Miniapps/Help/Handbook note",
+      "root": "Miniapps",
       "name": "Default",
-      "importPath": ".storybook/workbench/packs/HelpNote.stories.tsx",
-      "module": "packages/ui/.storybook/workbench/packs/HelpNote.stories.tsx",
+      "importPath": ".storybook/workbench/miniapps/HelpNote.stories.tsx",
+      "module": "packages/ui/.storybook/workbench/miniapps/HelpNote.stories.tsx",
       "tags": [
-        "pack:help",
+        "miniapp:help",
         "layer:surface",
         "status:experimental"
       ]
     },
     {
-      "id": "packs-help-handbook-note--solarized-dark",
-      "title": "Packs/Help/Handbook note",
-      "root": "Packs",
+      "id": "miniapps-help-handbook-note--solarized-dark",
+      "title": "Miniapps/Help/Handbook note",
+      "root": "Miniapps",
       "name": "Solarized Dark",
-      "importPath": ".storybook/workbench/packs/HelpNote.stories.tsx",
-      "module": "packages/ui/.storybook/workbench/packs/HelpNote.stories.tsx",
+      "importPath": ".storybook/workbench/miniapps/HelpNote.stories.tsx",
+      "module": "packages/ui/.storybook/workbench/miniapps/HelpNote.stories.tsx",
       "tags": [
-        "pack:help",
+        "miniapp:help",
         "layer:surface",
         "status:experimental"
       ]
     },
     {
-      "id": "packs-help-handbook-note--solarized-light",
-      "title": "Packs/Help/Handbook note",
-      "root": "Packs",
+      "id": "miniapps-help-handbook-note--solarized-light",
+      "title": "Miniapps/Help/Handbook note",
+      "root": "Miniapps",
       "name": "Solarized Light",
-      "importPath": ".storybook/workbench/packs/HelpNote.stories.tsx",
-      "module": "packages/ui/.storybook/workbench/packs/HelpNote.stories.tsx",
+      "importPath": ".storybook/workbench/miniapps/HelpNote.stories.tsx",
+      "module": "packages/ui/.storybook/workbench/miniapps/HelpNote.stories.tsx",
       "tags": [
-        "pack:help",
+        "miniapp:help",
         "layer:surface",
         "status:experimental"
       ]
     },
     {
-      "id": "packs-help-handbook-note--suite-dark",
-      "title": "Packs/Help/Handbook note",
-      "root": "Packs",
+      "id": "miniapps-help-handbook-note--suite-dark",
+      "title": "Miniapps/Help/Handbook note",
+      "root": "Miniapps",
       "name": "Suite Dark",
-      "importPath": ".storybook/workbench/packs/HelpNote.stories.tsx",
-      "module": "packages/ui/.storybook/workbench/packs/HelpNote.stories.tsx",
+      "importPath": ".storybook/workbench/miniapps/HelpNote.stories.tsx",
+      "module": "packages/ui/.storybook/workbench/miniapps/HelpNote.stories.tsx",
       "tags": [
-        "pack:help",
+        "miniapp:help",
         "layer:surface",
         "status:experimental"
       ]
     },
     {
-      "id": "packs-help-handbook-note--suite-light",
-      "title": "Packs/Help/Handbook note",
-      "root": "Packs",
+      "id": "miniapps-help-handbook-note--suite-light",
+      "title": "Miniapps/Help/Handbook note",
+      "root": "Miniapps",
       "name": "Suite Light",
-      "importPath": ".storybook/workbench/packs/HelpNote.stories.tsx",
-      "module": "packages/ui/.storybook/workbench/packs/HelpNote.stories.tsx",
+      "importPath": ".storybook/workbench/miniapps/HelpNote.stories.tsx",
+      "module": "packages/ui/.storybook/workbench/miniapps/HelpNote.stories.tsx",
       "tags": [
-        "pack:help",
+        "miniapp:help",
         "layer:surface",
         "status:experimental"
       ]
     },
     {
-      "id": "packs-help-handbook-note--warm-dark",
-      "title": "Packs/Help/Handbook note",
-      "root": "Packs",
+      "id": "miniapps-help-handbook-note--warm-dark",
+      "title": "Miniapps/Help/Handbook note",
+      "root": "Miniapps",
       "name": "Warm Dark",
-      "importPath": ".storybook/workbench/packs/HelpNote.stories.tsx",
-      "module": "packages/ui/.storybook/workbench/packs/HelpNote.stories.tsx",
+      "importPath": ".storybook/workbench/miniapps/HelpNote.stories.tsx",
+      "module": "packages/ui/.storybook/workbench/miniapps/HelpNote.stories.tsx",
       "tags": [
-        "pack:help",
+        "miniapp:help",
         "layer:surface",
         "status:experimental"
       ]
     },
     {
-      "id": "packs-help-handbook-note--warm-light",
-      "title": "Packs/Help/Handbook note",
-      "root": "Packs",
+      "id": "miniapps-help-handbook-note--warm-light",
+      "title": "Miniapps/Help/Handbook note",
+      "root": "Miniapps",
       "name": "Warm Light",
-      "importPath": ".storybook/workbench/packs/HelpNote.stories.tsx",
-      "module": "packages/ui/.storybook/workbench/packs/HelpNote.stories.tsx",
+      "importPath": ".storybook/workbench/miniapps/HelpNote.stories.tsx",
+      "module": "packages/ui/.storybook/workbench/miniapps/HelpNote.stories.tsx",
       "tags": [
-        "pack:help",
+        "miniapp:help",
         "layer:surface",
         "status:experimental"
       ]
     },
     {
-      "id": "packs-planner-capacity--catppuccin-dark",
-      "title": "Packs/Planner/Capacity",
-      "root": "Packs",
+      "id": "miniapps-planner-capacity--catppuccin-dark",
+      "title": "Miniapps/Planner/Capacity",
+      "root": "Miniapps",
       "name": "Catppuccin Dark",
       "importPath": "../../miniapps/planner/pack/src/renderer/workbench/CapacitySurface.stories.tsx",
       "module": "miniapps/planner/pack/src/renderer/workbench/CapacitySurface.stories.tsx",
       "tags": [
-        "pack:planner",
+        "miniapp:planner",
         "layer:surface",
         "status:experimental"
       ]
     },
     {
-      "id": "packs-planner-capacity--catppuccin-light",
-      "title": "Packs/Planner/Capacity",
-      "root": "Packs",
+      "id": "miniapps-planner-capacity--catppuccin-light",
+      "title": "Miniapps/Planner/Capacity",
+      "root": "Miniapps",
       "name": "Catppuccin Light",
       "importPath": "../../miniapps/planner/pack/src/renderer/workbench/CapacitySurface.stories.tsx",
       "module": "miniapps/planner/pack/src/renderer/workbench/CapacitySurface.stories.tsx",
       "tags": [
-        "pack:planner",
+        "miniapp:planner",
         "layer:surface",
         "status:experimental"
       ]
     },
     {
-      "id": "packs-planner-capacity--comfortable",
-      "title": "Packs/Planner/Capacity",
-      "root": "Packs",
+      "id": "miniapps-planner-capacity--comfortable",
+      "title": "Miniapps/Planner/Capacity",
+      "root": "Miniapps",
       "name": "Comfortable",
       "importPath": "../../miniapps/planner/pack/src/renderer/workbench/CapacitySurface.stories.tsx",
       "module": "miniapps/planner/pack/src/renderer/workbench/CapacitySurface.stories.tsx",
       "tags": [
-        "pack:planner",
+        "miniapp:planner",
         "layer:surface",
         "status:experimental"
       ]
     },
     {
-      "id": "packs-planner-capacity--compact",
-      "title": "Packs/Planner/Capacity",
-      "root": "Packs",
+      "id": "miniapps-planner-capacity--compact",
+      "title": "Miniapps/Planner/Capacity",
+      "root": "Miniapps",
       "name": "Compact",
       "importPath": "../../miniapps/planner/pack/src/renderer/workbench/CapacitySurface.stories.tsx",
       "module": "miniapps/planner/pack/src/renderer/workbench/CapacitySurface.stories.tsx",
       "tags": [
-        "pack:planner",
+        "miniapp:planner",
         "layer:surface",
         "status:experimental"
       ]
     },
     {
-      "id": "packs-planner-capacity--cozy",
-      "title": "Packs/Planner/Capacity",
-      "root": "Packs",
+      "id": "miniapps-planner-capacity--cozy",
+      "title": "Miniapps/Planner/Capacity",
+      "root": "Miniapps",
       "name": "Cozy",
       "importPath": "../../miniapps/planner/pack/src/renderer/workbench/CapacitySurface.stories.tsx",
       "module": "miniapps/planner/pack/src/renderer/workbench/CapacitySurface.stories.tsx",
       "tags": [
-        "pack:planner",
+        "miniapp:planner",
         "layer:surface",
         "status:experimental"
       ]
     },
     {
-      "id": "packs-planner-capacity--default",
-      "title": "Packs/Planner/Capacity",
-      "root": "Packs",
+      "id": "miniapps-planner-capacity--default",
+      "title": "Miniapps/Planner/Capacity",
+      "root": "Miniapps",
       "name": "Default",
       "importPath": "../../miniapps/planner/pack/src/renderer/workbench/CapacitySurface.stories.tsx",
       "module": "miniapps/planner/pack/src/renderer/workbench/CapacitySurface.stories.tsx",
       "tags": [
-        "pack:planner",
+        "miniapp:planner",
         "layer:surface",
         "status:experimental"
       ]
     },
     {
-      "id": "packs-planner-capacity--solarized-dark",
-      "title": "Packs/Planner/Capacity",
-      "root": "Packs",
+      "id": "miniapps-planner-capacity--solarized-dark",
+      "title": "Miniapps/Planner/Capacity",
+      "root": "Miniapps",
       "name": "Solarized Dark",
       "importPath": "../../miniapps/planner/pack/src/renderer/workbench/CapacitySurface.stories.tsx",
       "module": "miniapps/planner/pack/src/renderer/workbench/CapacitySurface.stories.tsx",
       "tags": [
-        "pack:planner",
+        "miniapp:planner",
         "layer:surface",
         "status:experimental"
       ]
     },
     {
-      "id": "packs-planner-capacity--solarized-light",
-      "title": "Packs/Planner/Capacity",
-      "root": "Packs",
+      "id": "miniapps-planner-capacity--solarized-light",
+      "title": "Miniapps/Planner/Capacity",
+      "root": "Miniapps",
       "name": "Solarized Light",
       "importPath": "../../miniapps/planner/pack/src/renderer/workbench/CapacitySurface.stories.tsx",
       "module": "miniapps/planner/pack/src/renderer/workbench/CapacitySurface.stories.tsx",
       "tags": [
-        "pack:planner",
+        "miniapp:planner",
         "layer:surface",
         "status:experimental"
       ]
     },
     {
-      "id": "packs-planner-capacity--suite-dark",
-      "title": "Packs/Planner/Capacity",
-      "root": "Packs",
+      "id": "miniapps-planner-capacity--suite-dark",
+      "title": "Miniapps/Planner/Capacity",
+      "root": "Miniapps",
       "name": "Suite Dark",
       "importPath": "../../miniapps/planner/pack/src/renderer/workbench/CapacitySurface.stories.tsx",
       "module": "miniapps/planner/pack/src/renderer/workbench/CapacitySurface.stories.tsx",
       "tags": [
-        "pack:planner",
+        "miniapp:planner",
         "layer:surface",
         "status:experimental"
       ]
     },
     {
-      "id": "packs-planner-capacity--suite-light",
-      "title": "Packs/Planner/Capacity",
-      "root": "Packs",
+      "id": "miniapps-planner-capacity--suite-light",
+      "title": "Miniapps/Planner/Capacity",
+      "root": "Miniapps",
       "name": "Suite Light",
       "importPath": "../../miniapps/planner/pack/src/renderer/workbench/CapacitySurface.stories.tsx",
       "module": "miniapps/planner/pack/src/renderer/workbench/CapacitySurface.stories.tsx",
       "tags": [
-        "pack:planner",
+        "miniapp:planner",
         "layer:surface",
         "status:experimental"
       ]
     },
     {
-      "id": "packs-planner-capacity--warm-dark",
-      "title": "Packs/Planner/Capacity",
-      "root": "Packs",
+      "id": "miniapps-planner-capacity--warm-dark",
+      "title": "Miniapps/Planner/Capacity",
+      "root": "Miniapps",
       "name": "Warm Dark",
       "importPath": "../../miniapps/planner/pack/src/renderer/workbench/CapacitySurface.stories.tsx",
       "module": "miniapps/planner/pack/src/renderer/workbench/CapacitySurface.stories.tsx",
       "tags": [
-        "pack:planner",
+        "miniapp:planner",
         "layer:surface",
         "status:experimental"
       ]
     },
     {
-      "id": "packs-planner-capacity--warm-light",
-      "title": "Packs/Planner/Capacity",
-      "root": "Packs",
+      "id": "miniapps-planner-capacity--warm-light",
+      "title": "Miniapps/Planner/Capacity",
+      "root": "Miniapps",
       "name": "Warm Light",
       "importPath": "../../miniapps/planner/pack/src/renderer/workbench/CapacitySurface.stories.tsx",
       "module": "miniapps/planner/pack/src/renderer/workbench/CapacitySurface.stories.tsx",
       "tags": [
-        "pack:planner",
+        "miniapp:planner",
         "layer:surface",
         "status:experimental"
       ]
     },
     {
-      "id": "packs-planner-day--desk-desktop",
-      "title": "Packs/Planner/Day",
-      "root": "Packs",
+      "id": "miniapps-planner-day--desk-desktop",
+      "title": "Miniapps/Planner/Day",
+      "root": "Miniapps",
       "name": "Desk Desktop",
-      "importPath": ".storybook/workbench/packs/PlannerParity.stories.tsx",
-      "module": "packages/ui/.storybook/workbench/packs/PlannerParity.stories.tsx",
+      "importPath": ".storybook/workbench/miniapps/PlannerParity.stories.tsx",
+      "module": "packages/ui/.storybook/workbench/miniapps/PlannerParity.stories.tsx",
       "tags": [
-        "pack:planner",
+        "miniapp:planner",
         "layer:surface",
         "status:experimental",
         "play-fn"
       ]
     },
     {
-      "id": "packs-planner-day--desk-phone",
-      "title": "Packs/Planner/Day",
-      "root": "Packs",
+      "id": "miniapps-planner-day--desk-phone",
+      "title": "Miniapps/Planner/Day",
+      "root": "Miniapps",
       "name": "Desk Phone",
-      "importPath": ".storybook/workbench/packs/PlannerParity.stories.tsx",
-      "module": "packages/ui/.storybook/workbench/packs/PlannerParity.stories.tsx",
+      "importPath": ".storybook/workbench/miniapps/PlannerParity.stories.tsx",
+      "module": "packages/ui/.storybook/workbench/miniapps/PlannerParity.stories.tsx",
       "tags": [
-        "pack:planner",
+        "miniapp:planner",
         "layer:surface",
         "status:experimental",
         "play-fn"
       ]
     },
     {
-      "id": "packs-planner-day--desk-tablet",
-      "title": "Packs/Planner/Day",
-      "root": "Packs",
+      "id": "miniapps-planner-day--desk-tablet",
+      "title": "Miniapps/Planner/Day",
+      "root": "Miniapps",
       "name": "Desk Tablet",
-      "importPath": ".storybook/workbench/packs/PlannerParity.stories.tsx",
-      "module": "packages/ui/.storybook/workbench/packs/PlannerParity.stories.tsx",
+      "importPath": ".storybook/workbench/miniapps/PlannerParity.stories.tsx",
+      "module": "packages/ui/.storybook/workbench/miniapps/PlannerParity.stories.tsx",
       "tags": [
-        "pack:planner",
+        "miniapp:planner",
         "layer:surface",
         "status:experimental",
         "play-fn"
       ]
     },
     {
-      "id": "packs-planner-day--go-desktop",
-      "title": "Packs/Planner/Day",
-      "root": "Packs",
+      "id": "miniapps-planner-day--go-desktop",
+      "title": "Miniapps/Planner/Day",
+      "root": "Miniapps",
       "name": "Go Desktop",
-      "importPath": ".storybook/workbench/packs/PlannerParity.stories.tsx",
-      "module": "packages/ui/.storybook/workbench/packs/PlannerParity.stories.tsx",
+      "importPath": ".storybook/workbench/miniapps/PlannerParity.stories.tsx",
+      "module": "packages/ui/.storybook/workbench/miniapps/PlannerParity.stories.tsx",
       "tags": [
-        "pack:planner",
+        "miniapp:planner",
         "layer:surface",
         "status:experimental",
         "play-fn"
       ]
     },
     {
-      "id": "packs-planner-day--go-phone",
-      "title": "Packs/Planner/Day",
-      "root": "Packs",
+      "id": "miniapps-planner-day--go-phone",
+      "title": "Miniapps/Planner/Day",
+      "root": "Miniapps",
       "name": "Go Phone",
-      "importPath": ".storybook/workbench/packs/PlannerParity.stories.tsx",
-      "module": "packages/ui/.storybook/workbench/packs/PlannerParity.stories.tsx",
+      "importPath": ".storybook/workbench/miniapps/PlannerParity.stories.tsx",
+      "module": "packages/ui/.storybook/workbench/miniapps/PlannerParity.stories.tsx",
       "tags": [
-        "pack:planner",
+        "miniapp:planner",
         "layer:surface",
         "status:experimental",
         "play-fn"
       ]
     },
     {
-      "id": "packs-planner-day--go-tablet",
-      "title": "Packs/Planner/Day",
-      "root": "Packs",
+      "id": "miniapps-planner-day--go-tablet",
+      "title": "Miniapps/Planner/Day",
+      "root": "Miniapps",
       "name": "Go Tablet",
-      "importPath": ".storybook/workbench/packs/PlannerParity.stories.tsx",
-      "module": "packages/ui/.storybook/workbench/packs/PlannerParity.stories.tsx",
+      "importPath": ".storybook/workbench/miniapps/PlannerParity.stories.tsx",
+      "module": "packages/ui/.storybook/workbench/miniapps/PlannerParity.stories.tsx",
       "tags": [
-        "pack:planner",
+        "miniapp:planner",
         "layer:surface",
         "status:experimental",
         "play-fn"
@@ -4218,7 +4218,7 @@
       "importPath": ".storybook/workbench/FirstRun.stories.tsx",
       "module": "packages/ui/.storybook/workbench/FirstRun.stories.tsx",
       "tags": [
-        "pack:suite",
+        "miniapp:suite",
         "layer:workbench",
         "status:experimental"
       ]
@@ -4231,7 +4231,7 @@
       "importPath": ".storybook/workbench/FirstRun.stories.tsx",
       "module": "packages/ui/.storybook/workbench/FirstRun.stories.tsx",
       "tags": [
-        "pack:suite",
+        "miniapp:suite",
         "layer:workbench",
         "status:experimental",
         "play-fn"
@@ -4245,7 +4245,7 @@
       "importPath": ".storybook/workbench/FirstRun.stories.tsx",
       "module": "packages/ui/.storybook/workbench/FirstRun.stories.tsx",
       "tags": [
-        "pack:suite",
+        "miniapp:suite",
         "layer:workbench",
         "status:experimental"
       ]
@@ -4258,7 +4258,7 @@
       "importPath": ".storybook/workbench/FirstRun.stories.tsx",
       "module": "packages/ui/.storybook/workbench/FirstRun.stories.tsx",
       "tags": [
-        "pack:suite",
+        "miniapp:suite",
         "layer:workbench",
         "status:experimental"
       ]
@@ -4271,7 +4271,7 @@
       "importPath": ".storybook/workbench/FirstRun.stories.tsx",
       "module": "packages/ui/.storybook/workbench/FirstRun.stories.tsx",
       "tags": [
-        "pack:suite",
+        "miniapp:suite",
         "layer:workbench",
         "status:experimental"
       ]
@@ -4284,7 +4284,7 @@
       "importPath": ".storybook/workbench/FirstRun.stories.tsx",
       "module": "packages/ui/.storybook/workbench/FirstRun.stories.tsx",
       "tags": [
-        "pack:suite",
+        "miniapp:suite",
         "layer:workbench",
         "status:experimental"
       ]
@@ -4297,7 +4297,7 @@
       "importPath": ".storybook/workbench/FirstRun.stories.tsx",
       "module": "packages/ui/.storybook/workbench/FirstRun.stories.tsx",
       "tags": [
-        "pack:suite",
+        "miniapp:suite",
         "layer:workbench",
         "status:experimental"
       ]
@@ -4310,7 +4310,7 @@
       "importPath": ".storybook/workbench/FirstRun.stories.tsx",
       "module": "packages/ui/.storybook/workbench/FirstRun.stories.tsx",
       "tags": [
-        "pack:suite",
+        "miniapp:suite",
         "layer:workbench",
         "status:experimental"
       ]
@@ -4323,7 +4323,7 @@
       "importPath": ".storybook/workbench/FirstRun.stories.tsx",
       "module": "packages/ui/.storybook/workbench/FirstRun.stories.tsx",
       "tags": [
-        "pack:suite",
+        "miniapp:suite",
         "layer:workbench",
         "status:experimental",
         "play-fn"
@@ -4337,7 +4337,7 @@
       "importPath": ".storybook/workbench/FirstRun.stories.tsx",
       "module": "packages/ui/.storybook/workbench/FirstRun.stories.tsx",
       "tags": [
-        "pack:suite",
+        "miniapp:suite",
         "layer:workbench",
         "status:experimental"
       ]
@@ -4350,7 +4350,7 @@
       "importPath": ".storybook/workbench/FirstRun.stories.tsx",
       "module": "packages/ui/.storybook/workbench/FirstRun.stories.tsx",
       "tags": [
-        "pack:suite",
+        "miniapp:suite",
         "layer:workbench",
         "status:experimental"
       ]
@@ -4363,7 +4363,7 @@
       "importPath": ".storybook/workbench/FirstRun.stories.tsx",
       "module": "packages/ui/.storybook/workbench/FirstRun.stories.tsx",
       "tags": [
-        "pack:suite",
+        "miniapp:suite",
         "layer:workbench",
         "status:experimental"
       ]
@@ -4376,7 +4376,7 @@
       "importPath": ".storybook/workbench/FirstRun.stories.tsx",
       "module": "packages/ui/.storybook/workbench/FirstRun.stories.tsx",
       "tags": [
-        "pack:suite",
+        "miniapp:suite",
         "layer:workbench",
         "status:experimental"
       ]
@@ -4389,7 +4389,7 @@
       "importPath": ".storybook/workbench/FirstRun.stories.tsx",
       "module": "packages/ui/.storybook/workbench/FirstRun.stories.tsx",
       "tags": [
-        "pack:suite",
+        "miniapp:suite",
         "layer:workbench",
         "status:experimental"
       ]
@@ -4402,76 +4402,10 @@
       "importPath": ".storybook/workbench/FirstRun.stories.tsx",
       "module": "packages/ui/.storybook/workbench/FirstRun.stories.tsx",
       "tags": [
-        "pack:suite",
+        "miniapp:suite",
         "layer:workbench",
         "status:experimental",
         "play-fn"
-      ]
-    },
-    {
-      "id": "workbench-host-shell--default",
-      "title": "Workbench/Host shell",
-      "root": "Workbench",
-      "name": "Default",
-      "importPath": ".storybook/workbench/HostShell.stories.tsx",
-      "module": "packages/ui/.storybook/workbench/HostShell.stories.tsx",
-      "tags": [
-        "pack:suite",
-        "layer:workbench",
-        "status:experimental",
-        "play-fn"
-      ]
-    },
-    {
-      "id": "workbench-host-shell--first-run",
-      "title": "Workbench/Host shell",
-      "root": "Workbench",
-      "name": "First Run",
-      "importPath": ".storybook/workbench/HostShell.stories.tsx",
-      "module": "packages/ui/.storybook/workbench/HostShell.stories.tsx",
-      "tags": [
-        "pack:suite",
-        "layer:workbench",
-        "status:experimental"
-      ]
-    },
-    {
-      "id": "workbench-host-shell--many-tabs",
-      "title": "Workbench/Host shell",
-      "root": "Workbench",
-      "name": "Many Tabs",
-      "importPath": ".storybook/workbench/HostShell.stories.tsx",
-      "module": "packages/ui/.storybook/workbench/HostShell.stories.tsx",
-      "tags": [
-        "pack:suite",
-        "layer:workbench",
-        "status:experimental"
-      ]
-    },
-    {
-      "id": "workbench-host-shell--picker-open",
-      "title": "Workbench/Host shell",
-      "root": "Workbench",
-      "name": "Picker Open",
-      "importPath": ".storybook/workbench/HostShell.stories.tsx",
-      "module": "packages/ui/.storybook/workbench/HostShell.stories.tsx",
-      "tags": [
-        "pack:suite",
-        "layer:workbench",
-        "status:experimental"
-      ]
-    },
-    {
-      "id": "workbench-host-shell--sync-refused",
-      "title": "Workbench/Host shell",
-      "root": "Workbench",
-      "name": "Sync Refused",
-      "importPath": ".storybook/workbench/HostShell.stories.tsx",
-      "module": "packages/ui/.storybook/workbench/HostShell.stories.tsx",
-      "tags": [
-        "pack:suite",
-        "layer:workbench",
-        "status:experimental"
       ]
     },
     {
@@ -4482,21 +4416,21 @@
       "importPath": ".storybook/workbench/patterns/NewTab.stories.tsx",
       "module": "packages/ui/.storybook/workbench/patterns/NewTab.stories.tsx",
       "tags": [
-        "pack:suite",
+        "miniapp:suite",
         "layer:pattern",
         "status:experimental",
         "play-fn"
       ]
     },
     {
-      "id": "workbench-patterns-new-tab--empty-pack",
+      "id": "workbench-patterns-new-tab--empty-miniapp",
       "title": "Workbench/Patterns/New tab",
       "root": "Workbench",
-      "name": "Empty Pack",
+      "name": "Empty Miniapp",
       "importPath": ".storybook/workbench/patterns/NewTab.stories.tsx",
       "module": "packages/ui/.storybook/workbench/patterns/NewTab.stories.tsx",
       "tags": [
-        "pack:suite",
+        "miniapp:suite",
         "layer:pattern",
         "status:experimental",
         "play-fn"
@@ -4510,7 +4444,7 @@
       "importPath": ".storybook/workbench/patterns/NewTab.stories.tsx",
       "module": "packages/ui/.storybook/workbench/patterns/NewTab.stories.tsx",
       "tags": [
-        "pack:suite",
+        "miniapp:suite",
         "layer:pattern",
         "status:experimental",
         "play-fn"
@@ -4524,7 +4458,7 @@
       "importPath": ".storybook/workbench/patterns/NewTab.stories.tsx",
       "module": "packages/ui/.storybook/workbench/patterns/NewTab.stories.tsx",
       "tags": [
-        "pack:suite",
+        "miniapp:suite",
         "layer:pattern",
         "status:experimental",
         "play-fn"
@@ -4538,7 +4472,7 @@
       "importPath": ".storybook/workbench/patterns/NewTab.stories.tsx",
       "module": "packages/ui/.storybook/workbench/patterns/NewTab.stories.tsx",
       "tags": [
-        "pack:suite",
+        "miniapp:suite",
         "layer:pattern",
         "status:experimental",
         "play-fn"
@@ -4552,10 +4486,76 @@
       "importPath": ".storybook/workbench/patterns/NewTab.stories.tsx",
       "module": "packages/ui/.storybook/workbench/patterns/NewTab.stories.tsx",
       "tags": [
-        "pack:suite",
+        "miniapp:suite",
         "layer:pattern",
         "status:experimental",
         "play-fn"
+      ]
+    },
+    {
+      "id": "workbench-superapp-shell--default",
+      "title": "Workbench/Superapp shell",
+      "root": "Workbench",
+      "name": "Default",
+      "importPath": ".storybook/workbench/SuperappShell.stories.tsx",
+      "module": "packages/ui/.storybook/workbench/SuperappShell.stories.tsx",
+      "tags": [
+        "miniapp:suite",
+        "layer:workbench",
+        "status:experimental",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "workbench-superapp-shell--first-run",
+      "title": "Workbench/Superapp shell",
+      "root": "Workbench",
+      "name": "First Run",
+      "importPath": ".storybook/workbench/SuperappShell.stories.tsx",
+      "module": "packages/ui/.storybook/workbench/SuperappShell.stories.tsx",
+      "tags": [
+        "miniapp:suite",
+        "layer:workbench",
+        "status:experimental"
+      ]
+    },
+    {
+      "id": "workbench-superapp-shell--many-tabs",
+      "title": "Workbench/Superapp shell",
+      "root": "Workbench",
+      "name": "Many Tabs",
+      "importPath": ".storybook/workbench/SuperappShell.stories.tsx",
+      "module": "packages/ui/.storybook/workbench/SuperappShell.stories.tsx",
+      "tags": [
+        "miniapp:suite",
+        "layer:workbench",
+        "status:experimental"
+      ]
+    },
+    {
+      "id": "workbench-superapp-shell--picker-open",
+      "title": "Workbench/Superapp shell",
+      "root": "Workbench",
+      "name": "Picker Open",
+      "importPath": ".storybook/workbench/SuperappShell.stories.tsx",
+      "module": "packages/ui/.storybook/workbench/SuperappShell.stories.tsx",
+      "tags": [
+        "miniapp:suite",
+        "layer:workbench",
+        "status:experimental"
+      ]
+    },
+    {
+      "id": "workbench-superapp-shell--sync-refused",
+      "title": "Workbench/Superapp shell",
+      "root": "Workbench",
+      "name": "Sync Refused",
+      "importPath": ".storybook/workbench/SuperappShell.stories.tsx",
+      "module": "packages/ui/.storybook/workbench/SuperappShell.stories.tsx",
+      "tags": [
+        "miniapp:suite",
+        "layer:workbench",
+        "status:experimental"
       ]
     }
   ]

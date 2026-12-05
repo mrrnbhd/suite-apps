@@ -19,7 +19,7 @@ describe("Suite Go Reset Suite wiring", () => {
     expect(app).toContain("data={backupData}");
   });
 
-  it("uses the host adapter rather than clearing stores in the shell", () => {
+  it("uses the superapp adapter rather than clearing stores in the shell", () => {
     expect(app).toContain("createGoResetSuite");
     expect(app).toContain("cancelReminders");
     expect(app).toContain("resetAdapter.run()");
@@ -27,7 +27,7 @@ describe("Suite Go Reset Suite wiring", () => {
     expect(app).not.toContain("Filesystem.rmdir");
   });
 
-  it("releases mounted packs before the wipe and reloads after it", () => {
+  it("releases mounted miniapps before the wipe and reloads after it", () => {
     expect(app).toContain("await releaseModule(moduleId)");
     expect(app).toContain("window.location.reload()");
   });

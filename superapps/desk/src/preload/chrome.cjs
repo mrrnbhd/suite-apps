@@ -4,7 +4,7 @@
  * CommonJS because a sandboxed preload cannot use ESM. Channel names are spelled
  * out; `channels.test.ts` fails if they drift from `src/shared.ts`.
  *
- * The page can ask for state and name a tab or pack. It never names a path, a
+ * The page can ask for state and name a tab or miniapp. It never names a path, a
  * document, or a process.
  */
 const { contextBridge, ipcRenderer } = require("electron");
@@ -13,7 +13,7 @@ contextBridge.exposeInMainWorld("suiteShell", {
   state: () => ipcRenderer.invoke("suite:shell:state"),
   chromeHeight: (height) => ipcRenderer.invoke("suite:shell:chrome-height", height),
   popover: (open) => ipcRenderer.invoke("suite:shell:popover", open),
-  openPack: (packId) => ipcRenderer.invoke("suite:shell:open-pack", packId),
+  openMiniapp: (miniappId) => ipcRenderer.invoke("suite:shell:open-miniapp", miniappId),
   activateTab: (tabId) => ipcRenderer.invoke("suite:shell:activate-tab", tabId),
   closeTab: (tabId) => ipcRenderer.invoke("suite:shell:close-tab", tabId),
   tabMenu: (tabId) => ipcRenderer.invoke("suite:shell:tab-menu", tabId),
@@ -22,25 +22,26 @@ contextBridge.exposeInMainWorld("suiteShell", {
   picker: () => ipcRenderer.invoke("suite:shell:picker"),
   overlayOpen: (descriptor) => ipcRenderer.invoke("suite:shell:overlay-open", descriptor),
   overlayClose: () => ipcRenderer.invoke("suite:shell:overlay-close"),
-  openDocument: (packId, documentId) =>
-    ipcRenderer.invoke("suite:shell:open-document", packId, documentId),
-  newDocument: (packId) => ipcRenderer.invoke("suite:shell:new-document", packId),
+  openDocument: (miniappId, documentId) =>
+    ipcRenderer.invoke("suite:shell:open-document", miniappId, documentId),
+  newDocument: (miniappId) => ipcRenderer.invoke("suite:shell:new-document", miniappId),
   reloadTab: (tabId) => ipcRenderer.invoke("suite:shell:reload-tab", tabId),
-  packMenuAction: (action) => ipcRenderer.invoke("suite:shell:pack-menu-action", action),
+  miniappMenuAction: (action) => ipcRenderer.invoke("suite:shell:miniapp-menu-action", action),
   openExternal: (url) => ipcRenderer.invoke("suite:shell:open-external", url),
-  installPack: () => ipcRenderer.invoke("suite:shell:install-pack"),
-  installCataloguePack: (id, version) =>
-    ipcRenderer.invoke("suite:shell:install-catalogue-pack", id, version),
-  installFirstRunPack: (id, version) =>
-    ipcRenderer.invoke("suite:shell:install-first-run-pack", id, version),
+  installMiniapp: () => ipcRenderer.invoke("suite:shell:install-miniapp"),
+  installCatalogueMiniapp: (id, version) =>
+    ipcRenderer.invoke("suite:shell:install-catalogue-miniapp", id, version),
+  installFirstRunMiniapp: (id, version) =>
+    ipcRenderer.invoke("suite:shell:install-first-run-miniapp", id, version),
   completeFirstRun: () => ipcRenderer.invoke("suite:shell:complete-first-run"),
   refreshCatalogue: () => ipcRenderer.invoke("suite:shell:refresh-catalogue"),
   setTheme: (choice) => ipcRenderer.invoke("suite:shell:set-theme", choice),
-  reaskConsent: (packId, capability) =>
-    ipcRenderer.invoke("suite:shell:reask-consent", packId, capability),
+  reaskConsent: (miniappId, capability) =>
+    ipcRenderer.invoke("suite:shell:reask-consent", miniappId, capability),
   importRevocation: () => ipcRenderer.invoke("suite:shell:import-revocation"),
   rotatePublisher: () => ipcRenderer.invoke("suite:shell:rotate-publisher"),
-  uninstallPack: (id, version) => ipcRenderer.invoke("suite:shell:uninstall-pack", id, version),
+  uninstallMiniapp: (id, version) =>
+    ipcRenderer.invoke("suite:shell:uninstall-miniapp", id, version),
   addWidget: (registryId) => ipcRenderer.invoke("suite:shell:add-widget", registryId),
   removeWidget: (registryId) => ipcRenderer.invoke("suite:shell:remove-widget", registryId),
   moveWidget: (registryId, direction) =>
@@ -63,17 +64,17 @@ contextBridge.exposeInMainWorld("suiteShell", {
   importScreen: () => ipcRenderer.invoke("suite:shell:import-screen"),
   relayStart: () => ipcRenderer.invoke("suite:shell:relay-start"),
   relayStop: () => ipcRenderer.invoke("suite:shell:relay-stop"),
-  commandList: (query, mode, packId, scope) =>
-    ipcRenderer.invoke("suite:shell:command-list", query, mode, packId, scope),
+  commandList: (query, mode, miniappId, scope) =>
+    ipcRenderer.invoke("suite:shell:command-list", query, mode, miniappId, scope),
   commandInvoke: (commandId, scope, args) =>
     ipcRenderer.invoke("suite:shell:command-invoke", commandId, scope, args),
-  commandScopes: (packId) => ipcRenderer.invoke("suite:shell:command-scopes", packId),
-  commandItems: (packId, scopeId, limit) =>
-    ipcRenderer.invoke("suite:shell:command-items", packId, scopeId, limit),
-  commandCapture: (packId, scopeId, values) =>
-    ipcRenderer.invoke("suite:shell:command-capture", packId, scopeId, values),
-  commandOpen: (packId, scopeId, itemId) =>
-    ipcRenderer.invoke("suite:shell:command-open", packId, scopeId, itemId),
+  commandScopes: (miniappId) => ipcRenderer.invoke("suite:shell:command-scopes", miniappId),
+  commandItems: (miniappId, scopeId, limit) =>
+    ipcRenderer.invoke("suite:shell:command-items", miniappId, scopeId, limit),
+  commandCapture: (miniappId, scopeId, values) =>
+    ipcRenderer.invoke("suite:shell:command-capture", miniappId, scopeId, values),
+  commandOpen: (miniappId, scopeId, itemId) =>
+    ipcRenderer.invoke("suite:shell:command-open", miniappId, scopeId, itemId),
   commandSearch: (query, scope) => ipcRenderer.invoke("suite:shell:command-search", query, scope),
   commandOpenLink: (link) => ipcRenderer.invoke("suite:shell:command-open-link", link),
   commandClearRecents: () => ipcRenderer.invoke("suite:shell:command-clear-recents"),

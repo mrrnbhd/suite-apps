@@ -101,7 +101,9 @@ export function main(argv) {
     "generated build output is tracked; remove it with `git rm -r --cached <path>`:\n",
   );
   for (const file of result.files) process.stderr.write(`  ${file}\n`);
-  process.stderr.write("The build recreates dist/, so it belongs in the ignore file, not the commit.\n");
+  process.stderr.write(
+    "The build recreates dist/, so it belongs in the ignore file, not the commit.\n",
+  );
   return 1;
 }
 

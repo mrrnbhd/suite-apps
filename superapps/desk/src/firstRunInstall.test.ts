@@ -1,27 +1,27 @@
-import type { PackCapability } from "@suite/miniapp";
+import type { MiniappCapability } from "@suite/miniapp";
 import { describe, expect, it } from "vitest";
-import type { CataloguePack } from "./catalogue.js";
+import type { CatalogueMiniapp } from "./catalogue.js";
 import { reviewedArchiveChange, reviewedCatalogueRow } from "./firstRunInstall.js";
 
 /** A catalogue row shaped only as the resolver reads it. */
-const row = (version: string, fingerprint: string, trusted = true): CataloguePack =>
+const row = (version: string, fingerprint: string, trusted = true): CatalogueMiniapp =>
   ({
     id: "planner",
     version,
     trusted,
     capabilities: ["documents"],
     publisher: { id: "suite", fingerprint },
-  }) as unknown as CataloguePack;
+  }) as unknown as CatalogueMiniapp;
 
-const reviewed = (fingerprint: string, capabilities: readonly PackCapability[]) => ({
+const reviewed = (fingerprint: string, capabilities: readonly MiniappCapability[]) => ({
   capabilities,
   publisher: { id: "suite", fingerprint },
 });
 
 const installed = (
   fingerprint: string,
-  requiredCapabilities: readonly PackCapability[],
-  optionalCapabilities: readonly PackCapability[] = [],
+  requiredCapabilities: readonly MiniappCapability[],
+  optionalCapabilities: readonly MiniappCapability[] = [],
 ) => ({
   requiredCapabilities,
   // The effective list the installed record carries for display.

@@ -121,7 +121,7 @@ describe("the Screen layout", () => {
     expect(layout.entries[0]).toMatchObject({ kind: "widget", index: 1, y: 0 });
   });
 
-  it("flattens a row for a host that cannot draw it, keeping order and settings", () => {
+  it("flattens a row for a superapp that cannot draw it, keeping order and settings", () => {
     expect(
       flattenScreenEntries(screen).map((entry) =>
         "registryId" in entry ? entry.registryId : "row",

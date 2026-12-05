@@ -8,17 +8,17 @@ import {
 import { sha512 } from "@noble/hashes/sha2.js";
 import {
   canonicalManifestBytes,
-  comparePackPaths,
-  type PackFile,
-  type PackManifest,
-  type PackManifestCore,
+  compareMiniappPaths,
+  type MiniappFile,
+  type MiniappManifest,
+  type MiniappManifestCore,
 } from "./manifest.js";
 
 /**
  * Ed25519 over the manifest, and SHA-256 over the files.
  *
  * A pure implementation, explicitly configured, rather than WebCrypto: a WebView
- * without Ed25519 used to answer `false` and blame the pack for the host's
+ * without Ed25519 used to answer `false` and blame the miniapp for the superapp's
  * shortcoming. `@noble` is the same family the sync protocol uses.
  */
 hashes.sha512 = sha512;
@@ -42,7 +42,7 @@ export async function sha256Hex(bytes: Uint8Array): Promise<string> {
 }
 
 /** A fresh Ed25519 pair, base64. The secret half is a release secret. */
-export async function generatePackKeyPair(): Promise<{
+export async function generateMiniappKeyPair(): Promise<{
   readonly secretKeyBase64: string;
   readonly publicKeyBase64: string;
 }> {
@@ -81,27 +81,30 @@ export function verifyBytes(
 }
 
 /** Sign a manifest core. The build script adds the returned `signature`. */
-export function signPackManifest(manifest: PackManifestCore, privateKeyBase64: string): string {
+export function signMiniappManifest(
+  manifest: MiniappManifestCore,
+  privateKeyBase64: string,
+): string {
   return signBytes(canonicalManifestBytes(manifest), privateKeyBase64);
 }
 
-export async function verifyPackSignature(
-  manifest: PackManifest,
+export async function verifyMiniappSignature(
+  manifest: MiniappManifest,
   publicKeyBase64: string,
 ): Promise<boolean> {
   return verifyBytes(canonicalManifestBytes(manifest), manifest.signature, publicKeyBase64);
 }
 
-export interface PackFileMismatch {
+export interface MiniappFileMismatch {
   readonly path: string;
   readonly reason: "missing" | "hash" | "size";
 }
 
-export async function verifyPackFiles(
-  manifest: PackManifest,
+export async function verifyMiniappFiles(
+  manifest: MiniappManifest,
   read: (path: string) => Promise<Uint8Array | null>,
-): Promise<readonly PackFileMismatch[]> {
-  const mismatches: PackFileMismatch[] = [];
+): Promise<readonly MiniappFileMismatch[]> {
+  const mismatches: MiniappFileMismatch[] = [];
   for (const file of manifest.files) {
     const bytes = await read(file.path);
     if (bytes === null) {
@@ -120,12 +123,12 @@ export async function verifyPackFiles(
 }
 
 /** Hash a set of files for a manifest. Paths are relative and slash-separated. */
-export async function digestPackFiles(
+export async function digestMiniappFiles(
   files: Readonly<Record<string, Uint8Array>>,
-): Promise<readonly PackFile[]> {
-  const entries: PackFile[] = [];
+): Promise<readonly MiniappFile[]> {
+  const entries: MiniappFile[] = [];
   for (const [path, bytes] of Object.entries(files)) {
     entries.push({ path, sha256: await sha256Hex(bytes), bytes: bytes.byteLength });
   }
-  return entries.sort((left, right) => comparePackPaths(left.path, right.path));
+  return entries.sort((left, right) => compareMiniappPaths(left.path, right.path));
 }

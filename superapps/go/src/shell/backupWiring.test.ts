@@ -15,7 +15,7 @@ const app = readFileSync(join(here, "App.tsx"), "utf8");
 describe("Suite Go backup wiring", () => {
   it("passes the Backup section to the shared Settings surface", () => {
     expect(app).toContain("data={backupData}");
-    expect(app).toContain("type PackSettingsDataProps");
+    expect(app).toContain("type MiniappSettingsDataProps");
     expect(app).toContain("type BackupSummaryView");
   });
 

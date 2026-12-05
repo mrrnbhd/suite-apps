@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 /**
- * Which host artifacts a slop push has to rebuild.
+ * Which superapp artifacts a slop push has to rebuild.
  *
  * Slop published the Desk Flatpak and the Suite Go APK on every push to `main`,
- * so a docs page or a release script spent the same minutes as a host change.
+ * so a docs page or a release script spent the same minutes as a superapp change.
  * This decides from the push diff, using the same workspace graph as the gate:
- * a shared package reaches a host only through that host's declared
+ * a shared package reaches a superapp only through that superapp's declared
  * dependencies, so a new shared package does not need an edit here.
  *
- * The rules are deliberately conservative. Anything that is not a host source,
+ * The rules are deliberately conservative. Anything that is not a superapp source,
  * a workspace project or an ignored path counts as a shared input and rebuilds
  * both: a stale slop artifact is worse than a few saved minutes.
  *
@@ -36,7 +36,7 @@ import { PIPELINE } from "./lib/pipeline.mjs";
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 
-/** Root files that can change what either host builds. */
+/** Root files that can change what either superapp builds. */
 const SHARED_FILES = new Set([
   "package.json",
   "pnpm-lock.yaml",
@@ -44,10 +44,10 @@ const SHARED_FILES = new Set([
   "tsconfig.base.json",
 ]);
 
-/** Directories that feed packaging rather than one host's sources. */
+/** Directories that feed packaging rather than one superapp's sources. */
 const SHARED_PREFIXES = ["scripts/", "packaging/"];
 
-/** Paths that cannot change a host artifact: prose, repository metadata, CI. */
+/** Paths that cannot change a superapp artifact: prose, repository metadata, CI. */
 function isIgnored(path) {
   return (
     isDocPath(path) ||
@@ -63,11 +63,14 @@ function isIgnored(path) {
 export function classifySlopPath(path, projects) {
   const normalized = normalizePath(path);
   if (isIgnored(normalized)) return { kind: "ignore" };
-  if (SHARED_FILES.has(normalized) || SHARED_PREFIXES.some((prefix) => normalized.startsWith(prefix))) {
+  if (
+    SHARED_FILES.has(normalized) ||
+    SHARED_PREFIXES.some((prefix) => normalized.startsWith(prefix))
+  ) {
     return { kind: "shared" };
   }
   const project = projectForPath(normalized, projects);
-  // An unrecognised path is a shared input: guessing could ship a stale host.
+  // An unrecognised path is a shared input: guessing could ship a stale superapp.
   return project === null ? { kind: "shared" } : { kind: "project", project };
 }
 
@@ -75,7 +78,7 @@ export function classifySlopPath(path, projects) {
  * The whole decision, as a pure function.
  *
  * `paths` are repository-relative, `projects` is `readProjects`' shape and
- * `targets` names the host rows to decide (`{ key, package }`). Returns one
+ * `targets` names the superapp rows to decide (`{ key, package }`). Returns one
  * boolean per target, plus why.
  */
 export function computeSlopTargets({ paths, projects, targets }) {
@@ -104,12 +107,12 @@ export function computeSlopTargets({ paths, projects, targets }) {
     shared,
     sharedPaths,
     changed: changed.length,
-    // Any host building anything is what keeps the publish job alive.
+    // Any superapp building anything is what keeps the publish job alive.
     any: targets.some((target) => selected[target.key]),
   };
 }
 
-/** The host rows this decision is about, read from the one pipeline list. */
+/** The superapp rows this decision is about, read from the one pipeline list. */
 export function slopTargets(rows = PIPELINE) {
   return rows
     .filter((row) => row.repo === "desk" || row.repo === "go")
@@ -144,7 +147,11 @@ function main() {
   const usable = typeof base === "string" && base.length > 0 && !/^0+$/.test(base);
   const result =
     usable && commitExists(ROOT, base)
-      ? computeSlopTargets({ paths: changedPaths(ROOT, base), projects: readProjects(ROOT), targets })
+      ? computeSlopTargets({
+          paths: changedPaths(ROOT, base),
+          projects: readProjects(ROOT),
+          targets,
+        })
       : {
           desk: true,
           go: true,
@@ -165,7 +172,7 @@ function main() {
 
   if (!result.any) {
     const sentence =
-      "No host artifact input changed (docs or workflow files only); nothing to publish.";
+      "No superapp artifact input changed (docs or workflow files only); nothing to publish.";
     process.stdout.write(`${sentence}\n`);
     if (process.env.GITHUB_STEP_SUMMARY) {
       appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${sentence}\n`);

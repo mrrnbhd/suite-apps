@@ -5,14 +5,14 @@ import { cssVariables, DEFAULT_DENSITY, defaultTheme, PRESETS, scaleVariables } 
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   DEFAULT_THEME_CHOICE,
-  type HostThemeChoice,
-  isHostThemeChoice,
+  isSuperappThemeChoice,
   isThemeSource,
   loadThemeChoice,
   paintThemeSurface,
   presetFor,
   resolveMode,
   resolveThemeView,
+  type SuperappThemeChoice,
   saveThemeChoice,
   themeAttributesScript,
   themeCss,
@@ -21,9 +21,9 @@ import {
 
 const themeChoice = (
   preset: string,
-  mode: HostThemeChoice["mode"],
-  density: HostThemeChoice["density"] = DEFAULT_DENSITY,
-): HostThemeChoice => ({ preset, mode, density });
+  mode: SuperappThemeChoice["mode"],
+  density: SuperappThemeChoice["density"] = DEFAULT_DENSITY,
+): SuperappThemeChoice => ({ preset, mode, density });
 
 const roots: string[] = [];
 
@@ -47,7 +47,7 @@ describe("theme choice", () => {
     });
   });
 
-  it("writes what it read, under the host profile", async () => {
+  it("writes what it read, under the superapp profile", async () => {
     const root = await profileRoot();
     await saveThemeChoice(root, themeChoice("warm", "dark", "comfortable"));
     expect(await loadThemeChoice(root)).toEqual(themeChoice("warm", "dark", "comfortable"));
@@ -101,10 +101,12 @@ describe("theme choice", () => {
   it("accepts only the three brightness choices and the three densities", () => {
     expect(isThemeSource("system")).toBe(true);
     expect(isThemeSource("sepia")).toBe(false);
-    expect(isHostThemeChoice(themeChoice("suite", "system"))).toBe(true);
-    expect(isHostThemeChoice({ preset: "suite", mode: "system" })).toBe(false);
-    expect(isHostThemeChoice({ preset: "suite", mode: "system", density: "enormous" })).toBe(false);
-    expect(isHostThemeChoice("dark")).toBe(false);
+    expect(isSuperappThemeChoice(themeChoice("suite", "system"))).toBe(true);
+    expect(isSuperappThemeChoice({ preset: "suite", mode: "system" })).toBe(false);
+    expect(isSuperappThemeChoice({ preset: "suite", mode: "system", density: "enormous" })).toBe(
+      false,
+    );
+    expect(isSuperappThemeChoice("dark")).toBe(false);
   });
 
   it("offers the package's preset names in the package's order", () => {
@@ -139,7 +141,7 @@ describe("resolving the choice", () => {
     expect(resolveThemeView(themeChoice("neon", "light"), false).preset).toBe("suite");
   });
 
-  it("stores the resolved preset in the stylesheet a pack receives", () => {
+  it("stores the resolved preset in the stylesheet a miniapp receives", () => {
     const css = themeCss(resolveThemeView(themeChoice("warm", "light"), false));
     expect(css.startsWith(":root { color-scheme: light !important;")).toBe(true);
     expect(css).toContain("--canvas:");
@@ -155,22 +157,24 @@ describe("resolving the choice", () => {
     };
 
     for (const [name, value] of Object.entries(composed)) {
-      expect(css, `${name} should reach the pack sheet`).toContain(`${name}: ${value} !important;`);
+      expect(css, `${name} should reach the miniapp sheet`).toContain(
+        `${name}: ${value} !important;`,
+      );
     }
 
     // The values are the ones that shipped before the scale was published: this moves no
-    // pixel for a host or pack that only knew the fallbacks.
+    // pixel for a superapp or miniapp that only knew the fallbacks.
     expect(css).toContain("--control-height: 36px !important;");
     expect(css).toContain("--text-body: 13px !important;");
     expect(css).toContain("--radius-lg: 8px !important;");
     expect(css).toContain("--duration-base: 150ms !important;");
   });
 
-  it("outranks a pack's own :root fallback, which an inserted sheet otherwise loses to", () => {
-    // A pack ships fallbacks so it is legible before the host paints. Electron's
-    // `insertCSS` is ordinary author CSS, so the pack's later `:root` rule would win on
-    // source order and the host's palette would never show. Every declaration carries
-    // `!important`; a plain one here is a pack that ignores the host's theme.
+  it("outranks a miniapp's own :root fallback, which an inserted sheet otherwise loses to", () => {
+    // A miniapp ships fallbacks so it is legible before the superapp paints. Electron's
+    // `insertCSS` is ordinary author CSS, so the miniapp's later `:root` rule would win on
+    // source order and the superapp's palette would never show. Every declaration carries
+    // `!important`; a plain one here is a miniapp that ignores the superapp's theme.
     const css = themeCss(resolveThemeView(themeChoice("catppuccin", "dark"), true));
     const declarations = css.slice(css.indexOf("{") + 1, css.lastIndexOf("}"));
     const plain = declarations
@@ -181,7 +185,7 @@ describe("resolving the choice", () => {
     expect(plain).toEqual([]);
   });
 
-  it("publishes the chosen density to packs and the chrome", () => {
+  it("publishes the chosen density to miniapps and the chrome", () => {
     const view = resolveThemeView(themeChoice("suite", "light", "compact"), false);
     const compact = scaleVariables("compact");
     expect(view.density).toBe("compact");
@@ -192,7 +196,7 @@ describe("resolving the choice", () => {
     expect(themeAttributesScript(view)).toContain('root.dataset.density = "compact";');
   });
 
-  it("marks the pack document dark so class-based styles follow the host", () => {
+  it("marks the miniapp document dark so class-based styles follow the superapp", () => {
     const script = themeAttributesScript(resolveThemeView(themeChoice("solarized", "dark"), true));
     expect(script).toContain('root.dataset.theme = "solarized";');
     expect(script).toContain('root.dataset.themeMode = "dark";');
@@ -201,9 +205,9 @@ describe("resolving the choice", () => {
   });
 });
 
-describe("painting a pack view", () => {
-  it("replaces the previous sheet when the host changes theme", async () => {
-    // The seam ShellWindow.setTheme uses: a pack that is already open receives the new
+describe("painting a miniapp view", () => {
+  it("replaces the previous sheet when the superapp changes theme", async () => {
+    // The seam ShellWindow.setTheme uses: a miniapp that is already open receives the new
     // variables and attributes immediately, and its old stylesheet is removed.
     const inserted: string[] = [];
     const scripts: string[] = [];
@@ -246,7 +250,7 @@ describe("painting a pack view", () => {
     expect(removed).toEqual(["sheet-1"]);
   });
 
-  it("gives a reload the same complete sheet as a host restart", async () => {
+  it("gives a reload the same complete sheet as a superapp restart", async () => {
     const choice = themeChoice("warm", "dark");
     const first = resolveThemeView(choice, true);
     const restart = resolveThemeView(choice, true);
@@ -265,8 +269,8 @@ describe("painting a pack view", () => {
     await paintThemeSurface(recordingSurface(firstPaint), first);
     await paintThemeSurface(recordingSurface(reload), restart);
 
-    // The first sheet already carries the scale; a reload cannot be the first place a pack
-    // sees it. A host restart resolves the same choice to the same sheet.
+    // The first sheet already carries the scale; a reload cannot be the first place a miniapp
+    // sees it. A superapp restart resolves the same choice to the same sheet.
     expect(firstPaint).toEqual(reload);
     expect(firstPaint[0]).toBe(themeCss(first));
     expect(firstPaint[0]).toContain("--control-height: 36px !important;");

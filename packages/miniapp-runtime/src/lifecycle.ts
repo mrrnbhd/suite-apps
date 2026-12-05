@@ -18,12 +18,12 @@ export {
 } from "./core.js";
 
 /**
- * The Electron host's lifecycle: a Node socket that pins the relay certificate.
+ * The Electron superapp's lifecycle: a Node socket that pins the relay certificate.
  *
  * The shared core owns the group, cursor, queue and reconnect policy. This wrapper supplies
  * the one thing a renderer cannot: a TLS connection whose peer certificate can be hashed and
- * compared before a frame is sent. A pack supplies its own through `@suite/miniapp-runtime/relay`
- * because the host, not the pack, owns the socket.
+ * compared before a frame is sent. A miniapp supplies its own through `@suite/miniapp-runtime/relay`
+ * because the superapp, not the miniapp, owns the socket.
  */
 export async function createSyncLifecycle(options: SyncLifecycleOptions): Promise<SyncLifecycle> {
   return createSyncLifecycleCore(options, (fingerprint) =>

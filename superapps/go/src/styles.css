@@ -94,7 +94,7 @@
     min-width: 44px;
   }
 
-  .host-bar {
+  .superapp-bar {
     flex: 0 0 auto;
     padding-top: env(safe-area-inset-top, 0px);
     border-bottom: 1px solid var(--hairline);
@@ -106,18 +106,18 @@
    * controls at a fixed height; here that height is a minimum, so a larger face grows the
    * row instead of being cut off by it.
    */
-  .host-bar .app-bar {
+  .superapp-bar .app-bar {
     height: auto;
     min-height: var(--menu-bar-height, 44px);
   }
 
-  .host-bar button {
+  .superapp-bar button {
     height: auto;
     min-height: var(--control-height-sm, 32px);
   }
 
-  .host-bar input,
-  .host-bar select {
+  .superapp-bar input,
+  .superapp-bar select {
     height: auto;
     min-height: var(--control-height, 44px);
   }
@@ -132,7 +132,7 @@
     overflow: auto;
   }
 
-  .module-host {
+  .module-superapp {
     display: flex;
     flex: 1 1 auto;
     flex-direction: column;
@@ -140,7 +140,7 @@
     min-height: 0;
   }
 
-  .module-host[hidden] {
+  .module-superapp[hidden] {
     display: none;
   }
 
@@ -170,7 +170,7 @@
   }
 
   /*
-   * The Screen's padding is the host's geometry: the notch, the safe area and the phone
+   * The Screen's padding is the superapp's geometry: the notch, the safe area and the phone
    * sheet are Go's, while the shared sheet owns the width, centring and composition.
    */
   .screen {
@@ -188,7 +188,7 @@
    * controls, keeps its own horizontal scroll and its close buttons, and the tablet
    * and desktop bars are unchanged.
    */
-  .host-bar .app-bar {
+  .superapp-bar .app-bar {
     flex-wrap: wrap;
     row-gap: 0;
     /* The shared bar names a fixed height utility; a wrapped phone bar must grow
@@ -198,18 +198,18 @@
     padding-bottom: 4px;
   }
 
-  .host-bar .menu-bar-navigation {
+  .superapp-bar .menu-bar-navigation {
     order: 10;
     flex: 1 0 100%;
     min-width: 0;
     padding-bottom: 2px;
   }
 
-  .host-bar .menu-bar-navigation .host-tabs {
+  .superapp-bar .menu-bar-navigation .superapp-tabs {
     flex: 1 1 auto;
   }
 
-  .host-bar .menu-bar-navigation nav {
+  .superapp-bar .menu-bar-navigation nav {
     flex: 1 1 auto;
   }
 }

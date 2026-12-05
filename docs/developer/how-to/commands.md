@@ -99,7 +99,7 @@ mise exec -- pnpm miniapp --dir <miniapp-dir> [--out <file.suiteminiapp>] \
 `--dir` holds the development `miniapp.json`, the HTML entry and its assets. The script hashes every
 other file into the manifest, signs the canonical core with the miniapp key, and writes
 `<id>-<version>.suiteminiapp` (or `--out`) with a sibling `.sha256` holding the digest and file name.
-The key comes from `--key`, `$SUITE_PACK_KEY`, or `miniapp-key` in the Suite keys directory. A clean
+The key comes from `--key`, `$SUITE_MINIAPP_KEY`, or `miniapp-key` in the Suite keys directory. A clean
 checkout has none, and an absent, unreadable or non-matching key is refused before anything is
 signed; `pnpm keys status` compares the key with the pin. Rotation is in [Manage signing
 keys](./manage-signing-keys.md).
@@ -122,11 +122,11 @@ mise exec -- pnpm planner:miniapp [--key <base64>] [--out <file.suiteminiapp>] [
 mise exec -- pnpm canvas:miniapp [--key <base64>] [--out <file.suiteminiapp>] [--version <semver>]
 ```
 
-`scripts/budget-pack.mjs` builds Budget's own renderer and its prelude into
+`scripts/budget-miniapp.mjs` builds Budget's own renderer and its prelude into
 `miniapps/budget/.dev/pack`, puts the prelude in front of the app script, and signs the directory with
-the pinned key. `scripts/planner-pack.mjs` builds Planner's renderer and its bridge into
+the pinned key. `scripts/planner-miniapp.mjs` builds Planner's renderer and its bridge into
 `miniapps/planner/.dev/pack` and signs that directory; its entry is one module, so it needs no script
-injection. `scripts/canvas-pack.mjs` builds Canvas's renderer and bridge into `miniapps/canvas/.dev/pack`
+injection. `scripts/canvas-miniapp.mjs` builds Canvas's renderer and bridge into `miniapps/canvas/.dev/pack`
 and signs that directory the same way, with Excalidraw's fonts beside the assets. All three signed
 manifests carry the source manifest's `documents` declaration, so the superapp stamps the schema version
 the app's core writes. The default outputs are `miniapps/budget/.dev/budget-<version>.suiteminiapp`,
@@ -220,7 +220,7 @@ MDX; it refuses to overwrite an existing note.
 `docs:dev` starts the miniapp's Vite dev server, so it is a development server rather than a gate step;
 use `docs:index`, `docs:index:check`, `docs:coverage` and `docs:build` for the headless path. Suite
 Help opens to the three-mode explorer, and the Handbook is the `#/handbook` route; its source paths
-stay under `docs/`. The miniapp is served from `suite-pack://<container>.help/index.html` with hash
+stay under `docs/`. The miniapp is served from `suite-miniapp://<container>.help/index.html` with hash
 routing, so a reload stays on the same view; there is no `next start` and no loopback HTTP server.
 
 ## Merge queue

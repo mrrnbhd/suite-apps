@@ -40,7 +40,7 @@ import { createHash } from "node:crypto";
 import { readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
-import { CHANNEL_PACKAGE_ID, versionCodeFor } from "./android-release.mjs";
+import { CHANNEL_MINIAPPAGE_ID, versionCodeFor } from "./android-release.mjs";
 import { ANDROID_RELEASE_CERT_SHA256 } from "./lib/androidKey.mjs";
 import { channelProblem, isPreRelease } from "./lib/channel.mjs";
 
@@ -72,7 +72,7 @@ export function apkIdentityFor(config, channel) {
  *
  * The installer and the Flatpak/APK channels do not share a data root: stable is
  * `run.suite.desk`, a pre-release is `run.suite.<channel>.desk`, matching the
- * `--channel` identity the host already uses elsewhere.
+ * `--channel` identity the superapp already uses elsewhere.
  */
 export function windowsAppId(channel) {
   const problem = channelProblem(channel);
@@ -182,11 +182,8 @@ function main(argv) {
     );
   }
 
-  const apkIdentity = apkIdentityFor(
-    JSON.parse(readFileSync(GO_CONFIG, "utf8")),
-    options.channel,
-  );
-  const expectedApkId = CHANNEL_PACKAGE_ID[options.channel];
+  const apkIdentity = apkIdentityFor(JSON.parse(readFileSync(GO_CONFIG, "utf8")), options.channel);
+  const expectedApkId = CHANNEL_MINIAPPAGE_ID[options.channel];
   if (options.apkId !== expectedApkId) {
     throw new Error(
       `--apk-id ${options.apkId} is not ${expectedApkId}, the ${options.channel} package ` +

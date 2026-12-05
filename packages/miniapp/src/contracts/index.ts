@@ -44,11 +44,11 @@ export {
   isCommandProviderKind,
   isProviderEntry,
   isScopeId,
-  type PackCommandContribution,
-  type PackProviderContribution,
+  type MiniappCommandContribution,
+  type MiniappProviderContribution,
+  miniappCommandContributionSchema,
+  miniappProviderContributionSchema,
   PROVIDER_ENTRY,
-  packCommandContributionSchema,
-  packProviderContributionSchema,
   parseCommandProviderRequest,
   parseCommandProviderResponse,
   SCOPE_ID,
@@ -99,11 +99,11 @@ export {
   suiteHubScopeSchema,
 } from "./hub.js";
 export {
-  PACK_INSTALL_STAGES,
-  type PackInstallFailedStage,
-  type PackInstallProgress,
-  type PackInstallProgressUpdate,
-  type PackInstallStage,
+  MINIAPP_INSTALL_STAGES,
+  type MiniappInstallFailedStage,
+  type MiniappInstallProgress,
+  type MiniappInstallProgressUpdate,
+  type MiniappInstallStage,
 } from "./installProgress.js";
 export {
   emptyMenuSlots,

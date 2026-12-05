@@ -2,7 +2,7 @@ import { mkdir, open, readFile, rename, rm, stat } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
 
 /**
- * The desktop host's Reset Suite adapter.
+ * The desktop superapp's Reset Suite adapter.
  *
  * Reset is deliberately conservative, in the same shape as the backup restore:
  * the old data root is moved aside first, a fresh empty root takes its place,
@@ -11,7 +11,7 @@ import { basename, dirname, join, resolve } from "node:path";
  * between the two steps is undone on the next start from a phase marker beside
  * the root, so the only copy is never deleted before a new root exists.
  *
- * A host store can recreate the data root after a failed reset (a space or
+ * A superapp store can recreate the data root after a failed reset (a space or
  * Screen flush does exactly that). The marker's `staging` and `old-moved`
  * phases therefore treat any root beside the moved tree as recreated, never as
  * the fresh root: recovery removes it and puts the old tree back. Only a
@@ -147,7 +147,7 @@ async function readMarker(dataRoot: string): Promise<ResetMarker | null> {
  *
  * `new-placed` means the fresh root was recorded and the old tree is
  * disposable. `staging` and `old-moved` mean the moved tree is the only
- * complete copy: a root that exists beside it was recreated by a host flush and
+ * complete copy: a root that exists beside it was recreated by a superapp flush and
  * is removed before the old tree is put back. A delete failure keeps the marker
  * so the next start retries instead of silently leaving the old data behind.
  */
@@ -200,7 +200,7 @@ export async function recoverInterruptedReset(dataRoot: string): Promise<boolean
  * first: the previous tree is reachable under `<dataRoot>.reset-<timestamp>`
  * until the fresh root is recorded as `new-placed`. If the old tree cannot be
  * put back after a failure, the error is `recovery-needed` and the caller must
- * stop the host rather than let a store write into the gap.
+ * stop the superapp rather than let a store write into the gap.
  */
 export async function resetSuite(options: ResetSuiteOptions): Promise<ResetSuiteResult> {
   const root = options.dataRoot;
@@ -260,7 +260,7 @@ export async function resetSuite(options: ResetSuiteOptions): Promise<ResetSuite
   /**
    * Put the moved tree back. A root created by a failed or interrupted step is
    * removed first, so the rename has somewhere to land. A false answer means the
-   * old tree is still only at its replaced path and the host must stop.
+   * old tree is still only at its replaced path and the superapp must stop.
    */
   const restoreOld = async (): Promise<boolean> => {
     await removeTree(root).catch(() => undefined);

@@ -1,8 +1,8 @@
 /**
  * The default data identity.
  *
- * A container is the thing that owns documents, pack storage and (later) sync
- * keys. V1 exposes one; the id is already in the document path, the pack origin
+ * A container is the thing that owns documents, miniapp storage and (later) sync
+ * keys. V1 exposes one; the id is already in the document path, the miniapp origin
  * and the session partition, so adding more is a UI change rather than a storage
  * migration.
  */

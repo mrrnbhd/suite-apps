@@ -1,9 +1,9 @@
 /**
- * The host's one-line status.
+ * The superapp's one-line status.
  *
- * A notice is a sentence the host wants a person to read after an action: a refused install, a
+ * A notice is a sentence the superapp wants a person to read after an action: a refused install, a
  * refused action, a denied permission. The surface owns the sentence and the id; this component
- * owns the role and the quiet state, so both hosts draw the same bar and a screen reader hears
+ * owns the role and the quiet state, so both superapps draw the same bar and a screen reader hears
  * the same announcement.
  */
 export interface NoticeBarProps {

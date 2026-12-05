@@ -1,4 +1,4 @@
-/* Host may provide real values for the color tokens; fallbacks keep the pack usable alone. */
+/* Superapp may provide real values for the color tokens; fallbacks keep the miniapp usable alone. */
 :root {
   color-scheme: dark;
 }

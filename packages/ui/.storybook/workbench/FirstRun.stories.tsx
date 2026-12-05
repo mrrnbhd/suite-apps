@@ -1,7 +1,4 @@
-import type { CSSProperties, ReactNode } from "react";
-import { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, within } from "storybook/test";
 import {
   cssVariables,
   DEFAULT_DENSITY,
@@ -9,30 +6,33 @@ import {
   presetById,
   scaleVariables,
 } from "@suite/theme";
+import type { CSSProperties, ReactNode } from "react";
+import { useState } from "react";
+import { expect, userEvent, within } from "storybook/test";
 import { AppMark } from "../../src/AppMark.js";
 import { Button } from "../../src/Button.js";
 import {
   FirstRun,
   type FirstRunInstall,
-  type FirstRunPack,
+  type FirstRunMiniapp,
   type FirstRunProps,
   type FirstRunRow,
   type FirstRunTheme,
 } from "../../src/chrome/FirstRun.js";
-import { HostTabBar } from "../../src/chrome/HostTabBar.js";
+import { SuperappTabBar } from "../../src/chrome/SuperappTabBar.js";
 import { SyncPill } from "../../src/menu/SyncPill.js";
 
 /**
- * The workbench story for the host's first-run surface.
+ * The workbench story for the superapp's first-run surface.
  *
  * The component is the shipped one; this file supplies the catalogue, a mock installer and the
- * post-wizard empty Home. The theme scope is story-only: the host paints the real tokens on
+ * post-wizard empty Home. The theme scope is story-only: the superapp paints the real tokens on
  * `:root`, while the story needs its controls to repaint the frame immediately.
  *
- * The frame owns the viewport (`ownFrame`) because the first run replaces the host chrome, and
- * it loads the package's host-chrome sheet (`hostChrome`) rather than a copy of its styles.
+ * The frame owns the viewport (`ownFrame`) because the first run replaces the superapp chrome, and
+ * it loads the package's superapp-chrome sheet (`hostChrome`) rather than a copy of its styles.
  */
-const PACKS: readonly FirstRunPack[] = [
+const MINIAPPS: readonly FirstRunMiniapp[] = [
   {
     id: "canvas",
     name: "Canvas",
@@ -40,7 +40,7 @@ const PACKS: readonly FirstRunPack[] = [
     version: "0.1.13",
     publisher: "suite.run",
     publisherFingerprint: "9f2c 41a0 7d3e",
-    capabilities: ["documents", "files", "network", "identity.pack"],
+    capabilities: ["documents", "files", "network", "identity.miniapp"],
   },
   {
     id: "planner",
@@ -72,8 +72,8 @@ const PACKS: readonly FirstRunPack[] = [
 ];
 
 /** The catalogue with one app this device cannot install. */
-const PARTIAL_PACKS: readonly FirstRunPack[] = PACKS.map((pack) =>
-  pack.id === "help" ? { ...pack, status: "unavailable" } : pack,
+const PARTIAL_MINIAPPS: readonly FirstRunMiniapp[] = MINIAPPS.map((miniapp) =>
+  miniapp.id === "help" ? { ...miniapp, status: "unavailable" } : miniapp,
 );
 
 const MIXED_ROWS: readonly FirstRunRow[] = [
@@ -134,13 +134,13 @@ function ThemeScope({
 function StoryFirstRun({
   initialStep,
   initialRows,
-  packs = PACKS,
+  miniapps = MINIAPPS,
   progress,
   failPlanner = false,
 }: {
   readonly initialStep?: "apps" | "appearance" | "install";
   readonly initialRows?: readonly FirstRunRow[];
-  readonly packs?: readonly FirstRunPack[];
+  readonly miniapps?: readonly FirstRunMiniapp[];
   readonly progress?: FirstRunProps["installProgress"];
   readonly failPlanner?: boolean;
 }) {
@@ -162,13 +162,13 @@ function StoryFirstRun({
     <ThemeScope theme={theme}>
       {done ? (
         <EmptyHome
-          onOpenPack={() => setDone(false)}
+          onOpenMiniapp={() => setDone(false)}
           onCreateDocument={() => setDone(false)}
-          onChoosePack={() => setDone(false)}
+          onChooseMiniapp={() => setDone(false)}
         />
       ) : (
         <FirstRun
-          packs={packs}
+          miniapps={miniapps}
           theme={theme}
           onThemeChange={setTheme}
           onInstall={install}
@@ -183,33 +183,29 @@ function StoryFirstRun({
 }
 
 function EmptyHome({
-  onOpenPack,
+  onOpenMiniapp,
   onCreateDocument,
-  onChoosePack,
+  onChooseMiniapp,
 }: {
-  readonly onOpenPack: () => void;
+  readonly onOpenMiniapp: () => void;
   readonly onCreateDocument: () => void;
-  readonly onChoosePack: () => void;
+  readonly onChooseMiniapp: () => void;
 }) {
   return (
     <div className="flex h-[720px] w-full max-w-[1240px] flex-col overflow-hidden rounded-xl border border-[var(--hairline)] bg-[var(--canvas)]">
-      <HostTabBar
+      <SuperappTabBar
         tabs={[]}
         activeTabId={null}
         mark={
           <span className="flex items-center gap-2">
-            <AppMark
-              viewBox="0 0 24 24"
-              paths={["M12 2 22 12 12 22 2 12z"]}
-              label="Suite"
-            />
+            <AppMark viewBox="0 0 24 24" paths={["M12 2 22 12 12 22 2 12z"]} label="Suite" />
             <span>Suite</span>
           </span>
         }
-        onHome={onChoosePack}
+        onHome={onChooseMiniapp}
         homeLabel="Suite home"
-        onNewTab={onChoosePack}
-        onOpenSearch={onChoosePack}
+        onNewTab={onChooseMiniapp}
+        onOpenSearch={onChooseMiniapp}
         searchPlaceholder="Search apps, screens and commands"
         searchShortcut="Ctrl K"
         sync={<SyncPill situation="local" label="Local only" />}
@@ -225,13 +221,13 @@ function EmptyHome({
           Your apps are installed. Open one to make a document, or add a new widget.
         </p>
         <div className="mt-6 flex flex-wrap gap-2">
-          <Button variant="primary" onClick={onOpenPack}>
+          <Button variant="primary" onClick={onOpenMiniapp}>
             Open Canvas
           </Button>
           <Button variant="secondary" onClick={onCreateDocument}>
             Create a document
           </Button>
-          <Button variant="ghost" onClick={onChoosePack}>
+          <Button variant="ghost" onClick={onChooseMiniapp}>
             Choose an app
           </Button>
         </div>
@@ -246,7 +242,7 @@ function EmptyHome({
 const meta = {
   title: "Workbench/First run",
   component: StoryFirstRun,
-  tags: ["pack:suite", "layer:workbench", "status:experimental"],
+  tags: ["miniapp:suite", "layer:workbench", "status:experimental"],
   parameters: { layout: "fullscreen", ownFrame: true, hostChrome: true },
   globals: { viewport: { value: "desktop" } },
 } satisfies Meta<typeof StoryFirstRun>;
@@ -257,7 +253,7 @@ type Story = StoryObj<typeof meta>;
 export const Apps: Story = {};
 
 export const PartialCatalogue: Story = {
-  args: { packs: PARTIAL_PACKS },
+  args: { miniapps: PARTIAL_MINIAPPS },
 };
 
 export const SelectionInteraction: Story = {
@@ -270,8 +266,7 @@ export const SelectionInteraction: Story = {
     );
     await expect(
       canvas.getByText(
-        (_, element) =>
-          element?.tagName === "P" && element.textContent === "3 of 4 chosen",
+        (_, element) => element?.tagName === "P" && element.textContent === "3 of 4 chosen",
       ),
     ).toBeVisible();
     await userEvent.click(canvas.getByRole("button", { name: "Continue" }));
@@ -347,7 +342,7 @@ export const PhoneDone: Story = {
 export const Ready: Story = {
   render: () => (
     <ThemeScope theme={{ preset: "suite", mode: "light", density: DEFAULT_DENSITY }}>
-      <EmptyHome onOpenPack={() => {}} onCreateDocument={() => {}} onChoosePack={() => {}} />
+      <EmptyHome onOpenMiniapp={() => {}} onCreateDocument={() => {}} onChooseMiniapp={() => {}} />
     </ThemeScope>
   ),
 };

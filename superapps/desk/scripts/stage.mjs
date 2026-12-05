@@ -20,7 +20,10 @@ copyFileSync(
   join(app, "src", "preload", "overlay.cjs"),
   join(app, "dist", "preload", "overlay.cjs"),
 );
-copyFileSync(join(app, "src", "preload", "pack.cjs"), join(app, "dist", "preload", "pack.cjs"));
+copyFileSync(
+  join(app, "src", "preload", "miniapp.cjs"),
+  join(app, "dist", "preload", "miniapp.cjs"),
+);
 const renderer = join(app, "src", "renderer");
 mkdirSync(join(app, "dist", "renderer"), { recursive: true });
 // Copy everything outside `react/`; Vite writes the page's bundle as `chrome.js` and

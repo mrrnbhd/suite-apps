@@ -65,7 +65,7 @@ function entries(): readonly BackupInputEntry[] {
     { kind: "state", path: "state/theme.json", bytes: bytes('{"preset":"suite"}') },
     { kind: "document", path: "documents/suite/planner/notes", bytes: bytes("SUITEDOC planner") },
     {
-      kind: "pack-file",
+      kind: "miniapp-file",
       path: "files/suite/canvas/assets/a.png",
       bytes: Uint8Array.of(0, 1, 2, 3),
     },
@@ -211,9 +211,9 @@ async function withTamperedEntryHash(bundle: Uint8Array, passphrase: string): Pr
 }
 
 describe("backup codec", () => {
-  it("round-trips documents, pack files, identity and state", async () => {
+  it("round-trips documents, miniapp files, identity and state", async () => {
     const bundle = await createBackup(entries(), "correct horse battery staple", {
-      host: "desk",
+      superapp: "desk",
       kdf: FAST_KDF,
       createdAt: 1_700_000_000_000,
     });
@@ -226,7 +226,7 @@ describe("backup codec", () => {
   });
 
   it("orders the entry table deterministically", async () => {
-    const bundle = await createBackup(entries(), "passphrase", { host: "desk", kdf: FAST_KDF });
+    const bundle = await createBackup(entries(), "passphrase", { superapp: "desk", kdf: FAST_KDF });
     const opened = await openBackup(bundle, "passphrase");
     expect(opened.manifest.entries.map((entry) => entry.path)).toEqual([
       "documents/suite/planner/notes",
@@ -236,7 +236,7 @@ describe("backup codec", () => {
     ]);
 
     const again = await createBackup([...entries()].reverse(), "passphrase", {
-      host: "desk",
+      superapp: "desk",
       kdf: FAST_KDF,
       createdAt: 42,
       salt: new Uint8Array(16),
@@ -249,14 +249,14 @@ describe("backup codec", () => {
   });
 
   it("refuses the wrong passphrase", async () => {
-    const bundle = await createBackup(entries(), "right", { host: "desk", kdf: FAST_KDF });
+    const bundle = await createBackup(entries(), "right", { superapp: "desk", kdf: FAST_KDF });
     await expect(openBackup(bundle, "wrong")).rejects.toMatchObject({
       code: "wrong-passphrase",
     });
   });
 
   it("refuses one changed ciphertext byte", async () => {
-    const bundle = await createBackup(entries(), "passphrase", { host: "desk", kdf: FAST_KDF });
+    const bundle = await createBackup(entries(), "passphrase", { superapp: "desk", kdf: FAST_KDF });
     const tampered = new Uint8Array(bundle);
     const last = tampered.byteLength - 1;
     tampered[last] = (tampered[last] ?? 0) ^ 0xff;
@@ -267,13 +267,13 @@ describe("backup codec", () => {
   });
 
   it("refuses one changed entry hash even when the ciphertext authenticates", async () => {
-    const bundle = await createBackup(entries(), "passphrase", { host: "desk", kdf: FAST_KDF });
+    const bundle = await createBackup(entries(), "passphrase", { superapp: "desk", kdf: FAST_KDF });
     const tampered = await withTamperedEntryHash(bundle, "passphrase");
     await expect(openBackup(tampered, "passphrase")).rejects.toMatchObject({ code: "damaged" });
   });
 
   it("refuses a truncated file", async () => {
-    const bundle = await createBackup(entries(), "passphrase", { host: "desk", kdf: FAST_KDF });
+    const bundle = await createBackup(entries(), "passphrase", { superapp: "desk", kdf: FAST_KDF });
     await expect(
       openBackup(bundle.subarray(0, bundle.byteLength - 5), "passphrase"),
     ).rejects.toMatchObject({
@@ -282,7 +282,7 @@ describe("backup codec", () => {
   });
 
   it("refuses an unknown format version", async () => {
-    const bundle = await createBackup(entries(), "passphrase", { host: "desk", kdf: FAST_KDF });
+    const bundle = await createBackup(entries(), "passphrase", { superapp: "desk", kdf: FAST_KDF });
     const future = new Uint8Array(bundle);
     future[8] = 0;
     future[9] = 2;
@@ -297,21 +297,23 @@ describe("backup codec", () => {
     });
   });
 
-  it("records the host and refuses the other host's bundle before returning entries", async () => {
+  it("records the superapp and refuses the other superapp's bundle before returning entries", async () => {
     const bundle = await createBackup(entries(), "passphrase", {
-      host: "desk",
+      superapp: "desk",
       kdf: FAST_KDF,
     });
-    const opened = await openBackup(bundle, "passphrase", { expectedHost: "desk" });
-    expect(opened.manifest.host).toBe("desk");
-    await expect(openBackup(bundle, "passphrase", { expectedHost: "go" })).rejects.toMatchObject({
-      code: "wrong-host",
+    const opened = await openBackup(bundle, "passphrase", { expectedSuperapp: "desk" });
+    expect(opened.manifest.superapp).toBe("desk");
+    await expect(
+      openBackup(bundle, "passphrase", { expectedSuperapp: "go" }),
+    ).rejects.toMatchObject({
+      code: "wrong-superapp",
     });
   });
 
   it("enforces the container, entry-count, per-entry and total budgets", async () => {
     const bundle = await createBackup(entries(), "passphrase", {
-      host: "desk",
+      superapp: "desk",
       kdf: FAST_KDF,
     });
     await expect(
@@ -332,7 +334,7 @@ describe("backup codec", () => {
 
   it("refuses an escaped manifest path and a kind that does not match it", async () => {
     const bundle = await createBackup(entries(), "passphrase", {
-      host: "desk",
+      superapp: "desk",
       kdf: FAST_KDF,
     });
     const escaped = await withManifest(bundle, "passphrase", (manifest) => {
@@ -356,7 +358,7 @@ describe("backup codec", () => {
 
   it("refuses a changed header byte and a changed entry size", async () => {
     const bundle = await createBackup(entries(), "passphrase", {
-      host: "desk",
+      superapp: "desk",
       kdf: FAST_KDF,
     });
     const { header } = parse(bundle);
@@ -379,7 +381,7 @@ describe("backup codec", () => {
 
   it("accepts the documented KDF ceiling and refuses a header above it", async () => {
     const bundle = await createBackup(entries(), "passphrase", {
-      host: "desk",
+      superapp: "desk",
       kdf: { ...DEFAULT_BACKUP_KDF, N: 2 ** 16 },
     });
     await expect(openBackup(bundle, "passphrase")).resolves.toBeDefined();
@@ -398,24 +400,24 @@ describe("backup codec", () => {
   it("refuses to write a bundle above the KDF ceiling", async () => {
     await expect(
       createBackup(entries(), "passphrase", {
-        host: "desk",
+        superapp: "desk",
         kdf: { ...DEFAULT_BACKUP_KDF, N: 2 ** 18 },
       }),
     ).rejects.toMatchObject({ code: "invalid-kdf" });
   }, 30_000);
 
-  it("names the exclusion rule for the host adapters", () => {
+  it("names the exclusion rule for the superapp adapters", () => {
     expect(classifyBackupPath("documents/suite/planner/notes")).toBe("document");
     expect(classifyBackupPath("documents/suite/miniapps/notes")).toBe("document");
     expect(classifyBackupPath("documents/suite/cache/notes")).toBe("document");
-    expect(classifyBackupPath("files/suite/canvas/a.png")).toBe("pack-file");
-    expect(classifyBackupPath("pack-files/suite/canvas/a.png")).toBe("pack-file");
+    expect(classifyBackupPath("files/suite/canvas/a.png")).toBe("miniapp-file");
+    expect(classifyBackupPath("miniapp-files/suite/canvas/a.png")).toBe("miniapp-file");
     expect(classifyBackupPath("identity/device.json")).toBe("identity");
     expect(classifyBackupPath("theme.json")).toBe("state");
     expect(classifyBackupPath("trust/publishers.json")).toBe("state");
     expect(classifyBackupPath("cache/blob")).toBeNull();
     expect(classifyBackupPath("miniapps/suite/planner/1.0.0/index.html")).toBeNull();
-    expect(classifyBackupPath("catalogue/pack.suiteminiapp")).toBeNull();
+    expect(classifyBackupPath("catalogue/miniapp.suiteminiapp")).toBeNull();
     expect(classifyBackupPath("relay/frames.jsonl")).toBeNull();
     expect(classifyBackupPath("documents/suite/planner/.dev/note")).toBeNull();
     expect(classifyBackupPath("documents/suite/node_modules/note")).toBeNull();
@@ -431,13 +433,13 @@ describe("backup codec", () => {
       createBackup(
         [{ kind: "document", path: "identity/device.json", bytes: new Uint8Array() }],
         "passphrase",
-        { host: "desk", kdf: FAST_KDF },
+        { superapp: "desk", kdf: FAST_KDF },
       ),
     ).rejects.toMatchObject({ code: "invalid-entry" });
   });
 
   it("keeps the header readable without exposing an entry path", async () => {
-    const bundle = await createBackup(entries(), "passphrase", { host: "desk", kdf: FAST_KDF });
+    const bundle = await createBackup(entries(), "passphrase", { superapp: "desk", kdf: FAST_KDF });
     const header = text(bundle.subarray(0, bundle.byteLength)).slice(0, 600);
     expect(header).toContain("AES-256-GCM");
     expect(header).toContain("scrypt");

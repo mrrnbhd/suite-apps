@@ -26,28 +26,34 @@ describe("the space document", () => {
   it("opens a tab and makes it active", async () => {
     const store = await SpaceStore.open(path);
     const tab = await store.openTab({
-      packId: "welcome",
+      miniappId: "welcome",
       title: "Welcome",
       entry: "index.html",
     });
 
     expect(store.state()).toEqual({
       tabs: [
-        { kind: "pack", id: tab.id, packId: "welcome", title: "Welcome", entry: "index.html" },
+        {
+          kind: "miniapp",
+          id: tab.id,
+          miniappId: "welcome",
+          title: "Welcome",
+          entry: "index.html",
+        },
       ],
       activeTabId: tab.id,
     });
   });
 
-  it("keeps multiple sessions of one pack", async () => {
+  it("keeps multiple sessions of one miniapp", async () => {
     const store = await SpaceStore.open(path);
     const first = await store.openTab({
-      packId: "welcome",
+      miniappId: "welcome",
       title: "Welcome",
       entry: "index.html",
     });
     const second = await store.openTab({
-      packId: "welcome",
+      miniappId: "welcome",
       title: "Welcome",
       entry: "index.html",
     });
@@ -59,11 +65,11 @@ describe("the space document", () => {
   it("renames a tab without touching the others", async () => {
     const store = await SpaceStore.open(path);
     const first = await store.openTab({
-      packId: "welcome",
+      miniappId: "welcome",
       title: "Welcome",
       entry: "index.html",
     });
-    await store.openTab({ packId: "scratch", title: "Scratch", entry: "index.html" });
+    await store.openTab({ miniappId: "scratch", title: "Scratch", entry: "index.html" });
 
     await store.setTitle(first.id, "Welcome — Notes");
     expect(store.state().tabs[0]?.title).toBe("Welcome — Notes");
@@ -72,12 +78,12 @@ describe("the space document", () => {
   it("closes the active tab and selects a neighbour", async () => {
     const store = await SpaceStore.open(path);
     const first = await store.openTab({
-      packId: "welcome",
+      miniappId: "welcome",
       title: "Welcome",
       entry: "index.html",
     });
     const second = await store.openTab({
-      packId: "scratch",
+      miniappId: "scratch",
       title: "Scratch",
       entry: "index.html",
     });
@@ -90,7 +96,7 @@ describe("the space document", () => {
   it("returns to the launcher when the last tab closes", async () => {
     const store = await SpaceStore.open(path);
     const tab = await store.openTab({
-      packId: "welcome",
+      miniappId: "welcome",
       title: "Welcome",
       entry: "index.html",
     });
@@ -101,20 +107,30 @@ describe("the space document", () => {
 
   it("restores the same tabs after reopening the file", async () => {
     const first = await SpaceStore.open(path);
-    const tab = await first.openTab({ packId: "welcome", title: "Welcome", entry: "index.html" });
+    const tab = await first.openTab({
+      miniappId: "welcome",
+      title: "Welcome",
+      entry: "index.html",
+    });
     await first.setTitle(tab.id, "Restored");
     await first.flush();
 
     const second = await SpaceStore.open(path);
     expect(second.state()).toEqual({
       tabs: [
-        { kind: "pack", id: tab.id, packId: "welcome", title: "Restored", entry: "index.html" },
+        {
+          kind: "miniapp",
+          id: tab.id,
+          miniappId: "welcome",
+          title: "Restored",
+          entry: "index.html",
+        },
       ],
       activeTabId: tab.id,
     });
   });
 
-  it("reads a version-1 document as pack tabs and still activates it", async () => {
+  it("reads a version-1 document as miniapp tabs and still activates it", async () => {
     const doc = new LoroDoc();
     doc.getMap("shell").set("version", 1);
     doc.getMap("shell").set("activeTabId", "old-tab");
@@ -122,7 +138,7 @@ describe("the space document", () => {
     space.set("name", "Default");
     space.set("color", "#7c9cff");
     const tab = doc.getMap("tabs").ensureMergeableMap("old-tab");
-    tab.set("packId", "welcome");
+    tab.set("miniappId", "welcome");
     tab.set("title", "Welcome");
     tab.set("entry", "index.html");
     tab.set("spaceId", "default");
@@ -134,9 +150,9 @@ describe("the space document", () => {
     expect(store.state()).toEqual({
       tabs: [
         {
-          kind: "pack",
+          kind: "miniapp",
           id: "old-tab",
-          packId: "welcome",
+          miniappId: "welcome",
           title: "Welcome",
           entry: "index.html",
         },
@@ -167,12 +183,12 @@ describe("the space document", () => {
     space.set("name", "Default");
     space.set("color", "#7c9cff");
 
-    const pack = doc.getMap("tabs").ensureMergeableMap("pack-tab");
-    pack.set("kind", "pack");
-    pack.set("packId", "welcome");
-    pack.set("title", "Welcome");
-    pack.set("entry", "index.html");
-    pack.set("spaceId", "default");
+    const miniapp = doc.getMap("tabs").ensureMergeableMap("miniapp-tab");
+    miniapp.set("kind", "miniapp");
+    miniapp.set("miniappId", "welcome");
+    miniapp.set("title", "Welcome");
+    miniapp.set("entry", "index.html");
+    miniapp.set("spaceId", "default");
 
     const screen = doc.getMap("tabs").ensureMergeableMap("screen-tab");
     screen.set("kind", "screen");
@@ -181,7 +197,7 @@ describe("the space document", () => {
     screen.set("spaceId", "default");
 
     doc.getList("tab-order").push("screen-tab");
-    doc.getList("tab-order").push("pack-tab");
+    doc.getList("tab-order").push("miniapp-tab");
     doc.commit();
     await writeFile(path, doc.export({ mode: "snapshot" }));
 
@@ -190,9 +206,9 @@ describe("the space document", () => {
       tabs: [
         { kind: "screen", id: "screen-tab", screenId: "desk-home", title: "Home" },
         {
-          kind: "pack",
-          id: "pack-tab",
-          packId: "welcome",
+          kind: "miniapp",
+          id: "miniapp-tab",
+          miniappId: "welcome",
           title: "Welcome",
           entry: "index.html",
         },
@@ -200,8 +216,8 @@ describe("the space document", () => {
       activeTabId: "screen-tab",
     });
 
-    await store.activateTab("pack-tab");
-    expect(store.state().activeTabId).toBe("pack-tab");
+    await store.activateTab("miniapp-tab");
+    expect(store.state().activeTabId).toBe("miniapp-tab");
   });
 
   it("ensures one screen tab and does not duplicate it", async () => {
@@ -223,10 +239,10 @@ describe("the space document", () => {
     expect(store.state().tabs).toHaveLength(1);
   });
 
-  it("puts a first screen tab before a restored pack tab without stealing focus", async () => {
+  it("puts a first screen tab before a restored miniapp tab without stealing focus", async () => {
     const store = await SpaceStore.open(path);
-    const pack = await store.openTab({
-      packId: "welcome",
+    const miniapp = await store.openTab({
+      miniappId: "welcome",
       title: "Welcome",
       entry: "index.html",
     });
@@ -236,8 +252,8 @@ describe("the space document", () => {
       title: "Home",
       first: true,
     });
-    expect(store.state().tabs.map((tab) => tab.id)).toEqual([ensured.tab.id, pack.id]);
-    expect(store.state().activeTabId).toBe(pack.id);
+    expect(store.state().tabs.map((tab) => tab.id)).toEqual([ensured.tab.id, miniapp.id]);
+    expect(store.state().activeTabId).toBe(miniapp.id);
     expect(store.state().tabs[0]?.title).toBe("Home");
   });
 
@@ -250,7 +266,7 @@ describe("the space document", () => {
   it("treats activating the active tab as a no-op", async () => {
     const store = await SpaceStore.open(path);
     const tab = await store.openTab({
-      packId: "welcome",
+      miniappId: "welcome",
       title: "Welcome",
       entry: "index.html",
     });

@@ -179,22 +179,22 @@ async function main() {
         "with a message that never names the JDK.",
     );
 
-  const packKey = inspectKey("pack");
-  if (packKey.state === "absent")
+  const miniappKey = inspectKey("miniapp");
+  if (miniappKey.state === "absent")
     warn(
-      "pack signing key",
+      "miniapp signing key",
       "absent — `pnpm planner:miniapp` cannot sign",
-      "pnpm keys generate pack, then put its public half in SUITE_PACK_PUBLIC_KEY at packages/miniapp/src/pinnedKey.ts",
+      "pnpm keys generate miniapp, then put its public half in SUITE_MINIAPP_PUBLIC_KEY at packages/miniapp/src/pinnedKey.ts",
     );
-  else if (packKey.ok)
+  else if (miniappKey.ok)
     pass(
-      "pack signing key",
-      `${groupedFingerprint(packKey.fingerprint)} — matches SUITE_PACK_PUBLIC_KEY`,
+      "miniapp signing key",
+      `${groupedFingerprint(miniappKey.fingerprint)} — matches SUITE_MINIAPP_PUBLIC_KEY`,
     );
   else
     fail(
-      "pack signing key",
-      `${packKey.detail} — a pack signed with it is refused as untrusted`,
+      "miniapp signing key",
+      `${miniappKey.detail} — a miniapp signed with it is refused as untrusted`,
       "pnpm keys status names both fingerprints",
     );
 

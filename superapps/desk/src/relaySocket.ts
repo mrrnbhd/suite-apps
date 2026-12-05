@@ -10,12 +10,12 @@ import {
  * The real socket behind the relay capability.
  *
  * A relay a person runs is self-signed, so the trust decision is the fingerprint
- * the host already shows. `ws` cannot be asked to compare that pin itself, so
+ * the superapp already shows. `ws` cannot be asked to compare that pin itself, so
  * the TLS connection is accepted and then the peer certificate is hashed before
- * the socket is handed to a pack. A mismatch terminates the connection and
+ * the socket is handed to a miniapp. A mismatch terminates the connection and
  * resolves nothing.
  *
- * The host never reads a frame. Bytes go to the listener exactly as `ws`
+ * The superapp never reads a frame. Bytes go to the listener exactly as `ws`
  * delivered them.
  */
 

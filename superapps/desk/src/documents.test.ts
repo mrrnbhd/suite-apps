@@ -42,7 +42,7 @@ async function payloadOnDisk(file: string, payloadLength: number): Promise<Uint8
 }
 
 describe("the document store", () => {
-  it("creates, writes, reads and lists a pack's document", async () => {
+  it("creates, writes, reads and lists a miniapp's document", async () => {
     const created = await store.create("default", "welcome", "first.note");
     expect(created.name).toBe("first.note");
 
@@ -53,11 +53,11 @@ describe("the document store", () => {
 
     const listed = await store.list("default", "welcome");
     expect(listed.map((entry) => entry.name)).toEqual(["first.note"]);
-    // The size a pack sees is its payload, not the host header in front of it.
+    // The size a miniapp sees is its payload, not the superapp header in front of it.
     expect(listed[0]?.size).toBe(5);
   });
 
-  it("does not let one pack open another pack's document", async () => {
+  it("does not let one miniapp open another miniapp's document", async () => {
     await store.create("default", "welcome", "shared.note");
     await store.save("default", "welcome", "shared.note", encode("welcome only"));
 
@@ -65,7 +65,7 @@ describe("the document store", () => {
     expect(await store.list("default", "scratch")).toEqual([]);
   });
 
-  it("keeps containers apart even for the same pack id", async () => {
+  it("keeps containers apart even for the same miniapp id", async () => {
     await store.create("default", "welcome", "note.note");
     await store.save("default", "welcome", "note.note", encode("personal"));
 
@@ -80,7 +80,7 @@ describe("the document store", () => {
     await expect(store.list("../default", "welcome")).rejects.toThrow("invalid container id");
   });
 
-  it("refuses a name that climbs out of the pack", async () => {
+  it("refuses a name that climbs out of the miniapp", async () => {
     await expect(store.create("default", "welcome", "../secret.note")).rejects.toThrow(
       "invalid document name",
     );
@@ -92,8 +92,8 @@ describe("the document store", () => {
     );
   });
 
-  it("refuses an invalid pack id", async () => {
-    await expect(store.list("default", "../welcome")).rejects.toThrow("invalid pack id");
+  it("refuses an invalid miniapp id", async () => {
+    await expect(store.list("default", "../welcome")).rejects.toThrow("invalid miniapp id");
   });
 
   it("refuses to create a document twice without leaking a path", async () => {
@@ -108,9 +108,9 @@ describe("the document store", () => {
     }
   });
 
-  it("refuses to follow a symlink out of the pack", async () => {
+  it("refuses to follow a symlink out of the miniapp", async () => {
     const outside = join(root, "outside.txt");
-    await writeFile(outside, "not the pack's");
+    await writeFile(outside, "not the miniapp's");
     await store.create("default", "welcome", "placeholder.note");
     await symlink(outside, join(root, "default", "welcome", "link.note"));
 
@@ -154,7 +154,7 @@ describe("the document envelope", () => {
     const header = await store.header("default", "welcome", "header.note");
     expect(header).toEqual({
       publisher: "suite",
-      packId: "welcome",
+      miniappId: "welcome",
       documentId: "header.note",
       schemaVersion: 1,
       payloadLength: payload.byteLength,
@@ -174,7 +174,7 @@ describe("the document envelope", () => {
 
   // spec: S6.1
   it("reads the header without the payload, even when the payload is damaged", async () => {
-    const payload = encode("the payload the host never parses");
+    const payload = encode("the payload the superapp never parses");
     await store.create("default", "welcome", "header-only.note");
     await store.save("default", "welcome", "header-only.note", payload);
 
@@ -356,13 +356,13 @@ describe("the document envelope", () => {
   });
 
   // spec: S6.3
-  it("writes the schema a pack declares instead of the host's default", async () => {
+  it("writes the schema a miniapp declares instead of the superapp's default", async () => {
     const payload = encode('{"from":"schema 2"}');
     await store.create("default", "budget", "household.budget", { schemaVersion: 2 });
     await store.save("default", "budget", "household.budget", payload, { schemaVersion: 2 });
 
     expect(await store.header("default", "budget", "household.budget")).toMatchObject({
-      packId: "budget",
+      miniappId: "budget",
       documentId: "household.budget",
       schemaVersion: 2,
       payloadLength: payload.byteLength,
@@ -382,7 +382,7 @@ describe("the document envelope", () => {
     expect(opened?.bytes).toEqual(payload);
   });
 
-  it("resolves a declaration by name, or a lone multi declaration, before the host default", () => {
+  it("resolves a declaration by name, or a lone multi declaration, before the superapp default", () => {
     const multi = [
       { id: "budget", format: "suite.budget.snapshot", version: 2, mode: "multi" as const },
     ];
@@ -414,7 +414,7 @@ describe("the document envelope", () => {
       file,
       encodeDocumentEnvelope({
         publisher: "suite",
-        packId: "welcome",
+        miniappId: "welcome",
         documentId: "future-schema.note",
         schemaVersion: 2,
         payload,
@@ -434,8 +434,8 @@ describe("the document envelope", () => {
     );
     expect(new Uint8Array(await readFile(file))).toEqual(before);
 
-    // A caller that declares schema 2 reads it; the host does not decide the
-    // pack's schema on its own.
+    // A caller that declares schema 2 reads it; the superapp does not decide the
+    // miniapp's schema on its own.
     const opened = await store.open("default", "welcome", "future-schema.note", {
       schemaVersion: 2,
     });
@@ -453,7 +453,7 @@ describe("the document envelope", () => {
     const refusal = await store.open("default", "welcome", "legacy.note").catch((error) => error);
     expect(refusal).toBeInstanceOf(DocumentRefusal);
     expect((refusal as DocumentRefusal).kind).toBe("pre-envelope");
-    expect((refusal as DocumentRefusal).message).toContain("before the host envelope");
+    expect((refusal as DocumentRefusal).message).toContain("before the superapp envelope");
     expect(new Uint8Array(await readFile(file))).toEqual(before);
     expect((await store.list("default", "welcome")).map((entry) => entry.name)).toContain(
       "legacy.note",
@@ -462,7 +462,7 @@ describe("the document envelope", () => {
 
   // spec: S6.9
   it("rewrites the envelope without changing the payload bytes", async () => {
-    const payload = encode('{"title":"kept","packOnly":{"nested":[1,2,3]}}');
+    const payload = encode('{"title":"kept","miniappOnly":{"nested":[1,2,3]}}');
     await store.create("default", "welcome", "preserve.note");
     await store.save("default", "welcome", "preserve.note", payload);
     const file = documentPath("default", "welcome", "preserve.note");
@@ -487,13 +487,13 @@ describe("the document envelope", () => {
 
   // spec: S6.9
   it("keeps unknown payload fields when the header is rewritten", async () => {
-    const payload = encode('{"known":true,"fieldFromALaterPack":"survives"}');
+    const payload = encode('{"known":true,"fieldFromALaterMiniapp":"survives"}');
     await store.create("default", "welcome", "unknown.note");
     await store.save("default", "welcome", "unknown.note", payload);
     await store.rewrite("default", "welcome", "unknown.note");
 
     const opened = await store.open("default", "welcome", "unknown.note");
     const parsed = JSON.parse(decode(opened?.bytes ?? new Uint8Array())) as Record<string, unknown>;
-    expect(parsed).toEqual({ known: true, fieldFromALaterPack: "survives" });
+    expect(parsed).toEqual({ known: true, fieldFromALaterMiniapp: "survives" });
   });
 });

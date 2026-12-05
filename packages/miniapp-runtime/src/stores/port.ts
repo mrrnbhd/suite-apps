@@ -1,8 +1,8 @@
 /**
  * The bytes a sync store keeps, behind one small port.
  *
- * The Electron hosts write these files with `node:fs`; a pack writes them through its own
- * `files` root, which the host writes atomically. The store formats — group, cursor, pending
+ * The Electron superapps write these files with `node:fs`; a miniapp writes them through its own
+ * `files` root, which the superapp writes atomically. The store formats — group, cursor, pending
  * join, relay pin, contacts — stay in one place either way. A path here is relative to the
  * root the caller supplies and never leaves it.
  */

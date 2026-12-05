@@ -1,7 +1,7 @@
 {
   "recommendations": [
     "biomejs.biome",
-    "vscjava.vscode-java-pack",
+    "vscjava.vscode-java-miniapp",
     "redhat.vscode-xml",
     "mathiasfrohlich.kotlin"
   ]

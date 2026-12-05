@@ -3,7 +3,7 @@ import { joinPath, type SuiteAppName, type SuitePathOptions, suitePaths } from "
 /**
  * The apps the suite knows how to list, and where each keeps its files.
  *
- * A host or a cataloguer lists a planner's documents without importing a line of
+ * A superapp or a cataloguer lists a planner's documents without importing a line of
  * planner: the table says which folder belongs to which app and which extension
  * it claims. That is the whole reason it exists, and the reason nothing here is a
  * store.
@@ -13,7 +13,7 @@ import { joinPath, type SuiteAppName, type SuitePathOptions, suitePaths } from "
  * without failing a test.
  */
 export interface SuiteAppEntry {
-  /** The manifest id, which is also the deep-link host. */
+  /** The manifest id, which is also the deep-link superapp. */
   readonly id: string;
   /** What a person calls the app. */
   readonly name: string;
@@ -41,7 +41,7 @@ export type SuiteDocumentAppId = Exclude<(typeof SUITE_APPS)[number]["id"], "hel
  * The root every app's documents folder sits under.
  *
  * An override exists for a test and a portable install. It is never read from a
- * document, so no file can steer where a host looks.
+ * document, so no file can steer where a superapp looks.
  */
 export function suiteDocumentsRoot(
   platform: string,

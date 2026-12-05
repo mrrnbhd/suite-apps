@@ -1,9 +1,9 @@
-// window.suite is the host preload bridge; it is absent outside the host.
+// window.suite is the superapp preload bridge; it is absent outside the superapp.
 const api = window.suite;
 
 const DOC_NAME = "scratch.txt";
 
-const packIdEl = document.getElementById("pack-id");
+const miniappIdEl = document.getElementById("miniapp-id");
 const metaEl = document.getElementById("doc-meta");
 const editorEl = document.getElementById("editor");
 const saveBtn = document.getElementById("save");
@@ -43,12 +43,12 @@ function setEditorEnabled(enabled) {
 
 async function load() {
   if (!api) {
-    packIdEl.textContent = "unavailable";
-    setStatus("window.suite is missing — open this pack inside the host.", "bad");
+    miniappIdEl.textContent = "unavailable";
+    setStatus("window.suite is missing — open this miniapp inside the superapp.", "bad");
     return;
   }
 
-  packIdEl.textContent = api.packId;
+  miniappIdEl.textContent = api.miniappId;
 
   const docs = await api.documents.list();
   let target = docs.find((item) => item.name === DOC_NAME);
@@ -68,15 +68,15 @@ async function load() {
   }
 
   const opened = await api.documents.open(target.id);
-  if (!opened) throw new Error("host returned no document.");
+  if (!opened) throw new Error("superapp returned no document.");
 
   doc = opened;
-  // The host stores opaque bytes; this pack treats them as UTF-8 text.
+  // The superapp stores opaque bytes; this miniapp treats them as UTF-8 text.
   editorEl.value = decoder.decode(opened.bytes);
   setEditorEnabled(true);
   updateMeta();
   if (created) {
-    setStatus(`Created ${DOC_NAME} for this pack.`, "ok");
+    setStatus(`Created ${DOC_NAME} for this miniapp.`, "ok");
   } else {
     setStatus("Ready.");
   }
@@ -97,7 +97,7 @@ function clearEditor() {
   editorEl.focus();
 }
 
-// Conformance writes secret.txt in its own root. This pack shares the container
+// Conformance writes secret.txt in its own root. This miniapp shares the container
 // but not the root, so the same name is absent here and a climbing path is
 // refused before it reaches the filesystem.
 async function probeConformanceFiles() {
@@ -111,7 +111,7 @@ async function probeConformanceFiles() {
   } catch (err) {
     const absent = sameName === null ? "absent" : "present";
     setStatus(
-      `Scratch files: ${own}; secret.txt here: ${absent}. Cross-pack read refused: ${err.message}`,
+      `Scratch files: ${own}; secret.txt here: ${absent}. Cross-miniapp read refused: ${err.message}`,
       "ok",
     );
   }

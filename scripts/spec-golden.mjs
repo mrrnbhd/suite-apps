@@ -30,8 +30,8 @@ const MANIFEST_FIELD_ORDER = [
   "ring",
   "entry",
   "contractVersion",
-  "minHost",
-  "minimumHostVersion",
+  "minSuperapp",
+  "minimumSuperappVersion",
   "publisher",
   "capabilities",
   "optionalCapabilities",
@@ -174,7 +174,9 @@ export function verifyGoldenVector(vector) {
         problems.push("Ed25519 signature does not verify over canonical.json");
       }
     } catch (error) {
-      problems.push(`Ed25519 verification failed: ${error instanceof Error ? error.message : error}`);
+      problems.push(
+        `Ed25519 verification failed: ${error instanceof Error ? error.message : error}`,
+      );
     }
   }
 

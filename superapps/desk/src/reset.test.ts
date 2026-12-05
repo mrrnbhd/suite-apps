@@ -142,7 +142,7 @@ describe("the Desk Reset Suite adapter", () => {
       }),
     ).rejects.toMatchObject({ code: "recovery-needed" });
 
-    // The running host flushes into the gap and recreates the root. The next
+    // The running superapp flushes into the gap and recreates the root. The next
     // start must see this as an unfinished reset, not a completed one.
     await mkdir(join(root, "screens"), { recursive: true });
     await writeFile(join(root, "spaces.loro"), "recreated\n");

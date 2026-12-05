@@ -106,7 +106,7 @@ describe("the shared desktop stores", () => {
     await mkdir(join(sync, "pending"), { recursive: true });
     await writeFile(join(sync, "groups", `${workspaceId}.mls`), "not a group");
     await writeFile(join(sync, "cursors", `${workspaceId}.json`), "{");
-    await writeFile(join(sync, "relays", `${workspaceId}.json`), '{"host":42}');
+    await writeFile(join(sync, "relays", `${workspaceId}.json`), '{"superapp":42}');
     await writeFile(join(sync, "pending", `${workspaceId}.json`), '{"private":{}}');
     await writeFile(join(sync, "contacts.json"), '{"version":1,"contacts":[{"code":"nope"}]}');
 

@@ -31,14 +31,14 @@ export interface SyncPanelProps {
   readonly view: SyncPanelView;
   readonly onStart: () => void;
   readonly onStop: () => void;
-  /** The panel draws its own close control only when the host gives it one. */
+  /** The panel draws its own close control only when the superapp gives it one. */
   readonly onClose?: (() => void) | undefined;
 }
 
 /**
  * The relay state the tray app used to own.
  *
- * This is host chrome and a read-only view: the page asks main to start or stop and
+ * This is superapp chrome and a read-only view: the page asks main to start or stop and
  * draws the answer. The address, pin and code are the values a person copies; a crash is
  * a sentence here rather than a silent exit.
  */
@@ -71,8 +71,8 @@ export function SyncPanel({ view, onStart, onStop, onClose }: SyncPanelProps) {
         )}
       </div>
       <p className="sync-lede">
-        Suite Desk runs the relay on this machine. A pack asks the host for one pinned connection;
-        the host never reads its frames.
+        Suite Desk runs the relay on this machine. A miniapp asks the superapp for one pinned
+        connection; the superapp never reads its frames.
       </p>
       <div className="sync-grid">
         <p className="sync-row">

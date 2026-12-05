@@ -11,7 +11,7 @@ miniapp READMEs link, not a second copy of the clause. The manifest itself is
 [manifest.schema.json](../../spec/manifest.schema.json).
 
 A miniapp is its own workspace package at `miniapps/<app>` (`@suite/<app>`); its `package.json`
-declares `"suite": { "miniapp": true }` and its source lives in `pack/`. The package owns the build toolchain, so nothing is installed or built inside `pack/`; the
+declares `"suite": { "miniapp": true }` and its source lives in `miniapp/`. The package owns the build toolchain, so nothing is installed or built inside `miniapp/`; the
 build writes to a generated directory outside it.
 
 ## What the directory holds
@@ -37,7 +37,7 @@ and not an app that still ships its old artifact:
 "suite": { "miniapp": true }
 ```
 
-The convention lands before the other apps convert, so an undeclared `pack/` is reported as skipped
+The convention lands before the other apps convert, so an undeclared `miniapp/` is reported as skipped
 rather than failed. Declaring it is the step that opts into the rule.
 
 ## Manifest rules
@@ -75,7 +75,7 @@ mise exec -- pnpm help:miniapp
 
 All four build to `miniapps/<app>/.dev/pack` and sign the archive from there. The output path is the
 app's, under a generated directory the root `.gitignore` already covers; never point it back into
-`pack/`. A build also writes `<id>-<version>.card.json` beside `<id>-<version>.suiteminiapp` for the
+`miniapp/`. A build also writes `<id>-<version>.card.json` beside `<id>-<version>.suiteminiapp` for the
 catalogue's shadow tiles; [Channels](./channels.md#miniapps-and-cards) states that
 sidecar's name, format and URL.
 
@@ -94,20 +94,20 @@ signing key. A miniapp whose bytes come from generated content must not change h
 change; a mismatch fails the command and names the paths.
 
 The miniapp package's `test` script runs the miniapp tests with the miniapp's config and an explicit `root`.
-That is what keeps `node_modules` out of `pack/`; the package itself owns Vite, Vitest and jsdom.
+That is what keeps `node_modules` out of `miniapp/`; the package itself owns Vite, Vitest and jsdom.
 
 ## Check it
 
 ```sh
-mise exec -- node scripts/pack-shape.mjs
+mise exec -- node scripts/miniapp-shape.mjs
 ```
 
 It runs in the gate's `scripts` row. It fails a declared miniapp that is missing a required file, has
 no test, carries a generated directory, whose manifest version differs from the app version, or
 whose manifest names a field or capability the schema does not define. When the convention changes,
-the required minimum changes in `scripts/pack-shape.mjs` and R2.2 explains it; no app is exempt
+the required minimum changes in `scripts/miniapp-shape.mjs` and R2.2 explains it; no app is exempt
 because it is older.
 
-`node scripts/pack-readiness.mjs` is the on-demand proof that every miniapp builds, verifies, installs
+`node scripts/miniapp-readiness.mjs` is the on-demand proof that every miniapp builds, verifies, installs
 and does its primary job. It is not a gate row because it builds all four miniapps; [Miniapp
 readiness](../how-to/miniapp-readiness.md) records what it proves and what a person still has to do.

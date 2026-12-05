@@ -1,18 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { createReminderDelivery, type HostNotification } from "./reminderDelivery.js";
+import { createReminderDelivery, type SuperappNotification } from "./reminderDelivery.js";
 import type { ReminderRow } from "./reminders.js";
 
 const row: ReminderRow = {
   id: "a",
-  packId: "planner",
+  miniappId: "planner",
   title: "Draft the plan",
-  body: "Ship the pack",
+  body: "Ship the miniapp",
   at: Date.parse("2026-11-24T10:00:00.000Z"),
   deepLink: "suite://planner/task/a",
   capturedAt: Date.parse("2026-11-24T09:00:00.000Z"),
 };
 
-function fakeNotification(): HostNotification & {
+function fakeNotification(): SuperappNotification & {
   click(): void;
   fail(message: string): void;
   shown: number;

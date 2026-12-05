@@ -7,7 +7,7 @@ import { EDGE, INK, SURFACE } from "./tokens.js";
 import { useViewport } from "./viewport.js";
 
 /**
- * The frame a pack draws its content in.
+ * The frame a miniapp draws its content in.
  *
  * Every desktop app had redrawn the same three regions: a top bar, an optional navigation column,
  * and the content itself. The differences were spacing and names, not shape. This owns the frame
@@ -15,8 +15,8 @@ import { useViewport } from "./viewport.js";
  * content all arrive as nodes, so the shell never learns an app's routes, its selection or its
  * data.
  *
- * The host still owns the window chrome and the cross-app `MenuBar`. A pack that already draws a
- * `MenuBar` passes it as `header`; the default header is the title bar a pack without one uses.
+ * The superapp still owns the window chrome and the cross-app `MenuBar`. A miniapp that already draws a
+ * `MenuBar` passes it as `header`; the default header is the title bar a miniapp without one uses.
  *
  * ## The three-way navigation
  *
@@ -29,7 +29,7 @@ import { useViewport } from "./viewport.js";
  * - `auto` (the default) — rail at desktop, drawer at tablet, stacked at phone.
  *
  * The hook that supplies the viewport is `useViewport`; the breakpoint names live beside it. A
- * pack that wants to keep the old always-stacked or always-railed frame passes that mode
+ * miniapp that wants to keep the old always-stacked or always-railed frame passes that mode
  * explicitly. In drawer mode the shell owns the trigger and the open state, and `navigationOpen`
  * plus `onNavigationOpenChange` expose them for a caller that wants to close the drawer when a
  * destination is chosen.
@@ -77,7 +77,7 @@ export interface AppShellTitleHeader {
   readonly header?: undefined;
 }
 
-/** A caller-owned bar, such as the host's cross-app `MenuBar`. It owns its own heading order. */
+/** A caller-owned bar, such as the superapp's cross-app `MenuBar`. It owns its own heading order. */
 export interface AppShellCustomHeader {
   /** The bar above the navigation and content. Replaces the default title header. */
   readonly header: ReactNode;
@@ -202,12 +202,7 @@ export function AppShell({
         </div>
       ) : null}
 
-      <div
-        className={cx(
-          "flex min-h-0 flex-1",
-          mode === "stacked" ? "flex-col" : "flex-row",
-        )}
-      >
+      <div className={cx("flex min-h-0 flex-1", mode === "stacked" ? "flex-col" : "flex-row")}>
         {hasNavigation && mode === "rail" ? (
           <nav
             aria-label={navigationLabel}
@@ -247,10 +242,7 @@ export function AppShell({
             </div>
           }
         >
-          <nav
-            aria-label={navigationLabel}
-            className={cx(DRAWER_NAVIGATION, navigationClassName)}
-          >
+          <nav aria-label={navigationLabel} className={cx(DRAWER_NAVIGATION, navigationClassName)}>
             {navigation}
           </nav>
         </Drawer>

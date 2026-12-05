@@ -7,9 +7,9 @@ import {
   DEFAULT_LEGIBILITY,
   DENSITIES,
   DENSITY_SCALE,
-  densityVariables,
-  DURATIONS,
   DURATION_SCALE,
+  DURATIONS,
+  densityVariables,
   EASE_STANDARD,
   LEGIBILITIES,
   LEGIBILITY_SCALE,
@@ -18,9 +18,9 @@ import {
   RADIUS_ROLES,
   RADIUS_SCALE,
   radiusVariables,
-  scaleVariables,
   SHADOW_ROLES,
   SHADOW_SCALE,
+  scaleVariables,
   shadowVariables,
   TYPE_ROLES,
   TYPE_SCALE,
@@ -155,9 +155,7 @@ describe("legibility", () => {
 
   it("still lets density choose the starting point on a tablet", () => {
     const compact = px(legibilityVariables("tablet", "compact")["--control-height"] ?? "0");
-    const comfortable = px(
-      legibilityVariables("tablet", "comfortable")["--control-height"] ?? "0",
-    );
+    const comfortable = px(legibilityVariables("tablet", "comfortable")["--control-height"] ?? "0");
     expect(comfortable).toBeGreaterThan(compact);
   });
 
@@ -169,7 +167,7 @@ describe("legibility", () => {
     }
   });
 
-  it("leaves DENSITY_SCALE untouched, so an existing host publishes the same desk", () => {
+  it("leaves DENSITY_SCALE untouched, so an existing superapp publishes the same desk", () => {
     expect(DENSITY_SCALE.cozy.controlHeight).toBe("36px");
     expect(DENSITY_SCALE.comfortable.controlHeight).toBe("44px");
   });
@@ -187,7 +185,7 @@ describe("the radius scale", () => {
   it("keeps Tailwind's four steps, so adopting it moves no corner", () => {
     // Tailwind 4.3.5 publishes --radius-sm: .25rem, md: .375rem, lg: .5rem, xl: .75rem, and
     // `rounded-md` compiles to `border-radius: var(--radius-md)`. Publishing those values on
-    // :root is what lets a host reach a pack's classes; the same values are what renders today.
+    // :root is what lets a superapp reach a miniapp's classes; the same values are what renders today.
     expect(RADIUS_SCALE).toEqual({ sm: "4px", md: "6px", lg: "8px", xl: "12px" });
   });
 
@@ -209,7 +207,7 @@ describe("the radius scale", () => {
 describe("the elevation scale", () => {
   it("keeps the two steps the tree draws with, at Tailwind's values", () => {
     // Budget's menus are `shadow-xl` (8 sites) and its dialog `shadow-2xl` (1). These strings are
-    // Tailwind's defaults verbatim, so a host that publishes them repaints nothing.
+    // Tailwind's defaults verbatim, so a superapp that publishes them repaints nothing.
     expect([...SHADOW_ROLES]).toEqual(["xl", "2xl"]);
     expect(SHADOW_SCALE.xl).toBe(
       "0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1)",

@@ -159,8 +159,14 @@ describe("site release links", () => {
       releases: releases.filter((row) => !row.tagName.startsWith("suite-nightly-")),
       pages: sourcePages(),
     });
-    assert.ok(problems.some((problem) => /^nightly: /u.test(problem)), problems.join("\n"));
-    assert.ok(problems.some((problem) => /no published page/u.test(problem)), problems.join("\n"));
+    assert.ok(
+      problems.some((problem) => /^nightly: /u.test(problem)),
+      problems.join("\n"),
+    );
+    assert.ok(
+      problems.some((problem) => /no published page/u.test(problem)),
+      problems.join("\n"),
+    );
   });
 
   it("fails a README that drops a channel row", () => {

@@ -1,7 +1,7 @@
 {
   "name": "@suite/superapp-runtime",
   "version": "0.17.0",
-  "description": "The superapp-side mechanics a Suite miniapp may use: file envelopes, atomic writes, backups, a scoped file store with host-owned locks, the signed archive reader, and the pure consent and backup policy. No Electron, no React, no miniapp.",
+  "description": "The superapp-side mechanics a Suite miniapp may use: file envelopes, atomic writes, backups, a scoped file store with superapp-owned locks, the signed archive reader, and the pure consent and backup policy. No Electron, no React, no miniapp.",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -18,29 +18,29 @@
       "import": "./dist/node/index.js",
       "default": "./dist/node/index.js"
     },
-    "./host": {
-      "types": "./dist/host/index.d.ts",
-      "development": "./src/host/index.ts",
-      "import": "./dist/host/index.js",
-      "default": "./dist/host/index.js"
+    "./superapp": {
+      "types": "./dist/superapp/index.d.ts",
+      "development": "./src/superapp/index.ts",
+      "import": "./dist/superapp/index.js",
+      "default": "./dist/superapp/index.js"
     },
-    "./host/archive": {
-      "types": "./dist/host/archive.d.ts",
-      "development": "./src/host/archive.ts",
-      "import": "./dist/host/archive.js",
-      "default": "./dist/host/archive.js"
+    "./superapp/archive": {
+      "types": "./dist/superapp/archive.d.ts",
+      "development": "./src/superapp/archive.ts",
+      "import": "./dist/superapp/archive.js",
+      "default": "./dist/superapp/archive.js"
     },
-    "./host/files": {
-      "types": "./dist/host/files/index.d.ts",
-      "development": "./src/host/files/index.ts",
-      "import": "./dist/host/files/index.js",
-      "default": "./dist/host/files/index.js"
+    "./superapp/files": {
+      "types": "./dist/superapp/files/index.d.ts",
+      "development": "./src/superapp/files/index.ts",
+      "import": "./dist/superapp/files/index.js",
+      "default": "./dist/superapp/files/index.js"
     },
-    "./host/files/core": {
-      "types": "./dist/host/files/core.d.ts",
-      "development": "./src/host/files/core.ts",
-      "import": "./dist/host/files/core.js",
-      "default": "./dist/host/files/core.js"
+    "./superapp/files/core": {
+      "types": "./dist/superapp/files/core.d.ts",
+      "development": "./src/superapp/files/core.ts",
+      "import": "./dist/superapp/files/core.js",
+      "default": "./dist/superapp/files/core.js"
     },
     "./policy": {
       "types": "./dist/policy/index.d.ts",

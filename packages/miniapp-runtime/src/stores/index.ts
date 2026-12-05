@@ -11,7 +11,7 @@ export interface SyncStorePaths {
   readonly workspaceId: string;
 }
 
-/** The Electron hosts' stores: the shared layout over `node:fs`. */
+/** The Electron superapps' stores: the shared layout over `node:fs`. */
 export function createSyncStores(paths: SyncStorePaths): SyncStores {
   return createSyncStoresFor(createNodeStoreFiles(paths.dataDir), paths.workspaceId);
 }

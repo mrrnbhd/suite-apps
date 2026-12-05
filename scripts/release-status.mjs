@@ -10,7 +10,7 @@
  * Flatpak command for Suite Desk on Linux, an installer for Suite Desk on
  * Windows, or the release-signed Suite Go APK attached to this same release.
  * Each names its release channel and product maturity. Per-app releases are
- * retired; a pack carries a signed version and has no release page. When
+ * retired; a miniapp carries a signed version and has no release page. When
  * `.dev/release/release-manifest.json` exists, the body also carries the
  * artifact digests and the commands that verify a download (D6.2).
  *
@@ -69,14 +69,13 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { changelogSection, versionFromPackage } from "./release.mjs";
 import {
-  CHANNELS,
-  PRE_RELEASE_CHANNELS,
-  STABLE_CHANNEL,
   branchFor,
+  CHANNELS,
   channelProblem,
   flatpakId as flatpakIdFor,
+  PRE_RELEASE_CHANNELS,
+  STABLE_CHANNEL,
 } from "./lib/channel.mjs";
 import {
   DEFAULT_PUBLIC_URL,
@@ -84,6 +83,7 @@ import {
   flatpakrepoUrl as remoteFlatpakrepoUrl,
 } from "./lib/flatpakRemote.mjs";
 import { INDEX_METADATA_FILE } from "./lib/releaseIndex.mjs";
+import { changelogSection, versionFromPackage } from "./release.mjs";
 
 /** The repository this page and these releases belong to. */
 export const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
@@ -134,7 +134,7 @@ export const MANIFEST_PATH = join(".dev", "release", MANIFEST_FILE);
  *
  * The index itself is on the Flatpak remote; this local report carries the
  * sequence, expiry and the operator fingerprint the notes print, so a person
- * can pin the catalogue trust root deliberately. A release with no pack has no
+ * can pin the catalogue trust root deliberately. A release with no miniapp has no
  * report, and its notes carry no catalogue section.
  */
 export const INDEX_RELEASE_FILE = INDEX_METADATA_FILE;
@@ -169,8 +169,7 @@ export function newestPages(releases) {
   const pages = {};
   for (const channel of CHANNEL_ORDER) {
     const pattern = channelTagPattern(channel);
-    pages[channel] =
-      newestFirst.find((row) => pattern.test(row.tagName ?? ""))?.tagName ?? null;
+    pages[channel] = newestFirst.find((row) => pattern.test(row.tagName ?? ""))?.tagName ?? null;
   }
   return pages;
 }
@@ -180,8 +179,7 @@ export const README_PRE_RELEASE_ORDER = [...PRE_RELEASE_CHANNELS].reverse();
 
 /** The stable-page order of the other channels: stable first, slop last. */
 export function otherChannels(channel) {
-  const order =
-    channel === STABLE_CHANNEL ? [...CHANNEL_ORDER].reverse() : [...CHANNEL_ORDER];
+  const order = channel === STABLE_CHANNEL ? [...CHANNEL_ORDER].reverse() : [...CHANNEL_ORDER];
   return order.filter((name) => name !== channel);
 }
 
@@ -421,8 +419,7 @@ export function readmeChannelsDrift(text, { windowsAliasLive = null } = {}) {
     return `${README_FILE} has no generated channels block; restore ${CHANNELS_BLOCK_START}`;
   }
   const current = text.slice(start, end + CHANNELS_BLOCK_END.length);
-  const variants =
-    windowsAliasLive === null ? [false, true] : [windowsAliasLive === true];
+  const variants = windowsAliasLive === null ? [false, true] : [windowsAliasLive === true];
   if (variants.some((variant) => current === channelsBlock({ windowsAliasLive: variant }))) {
     return null;
   }
@@ -504,8 +501,7 @@ export function releasesTablesDrift(
   // no tag link and no live artifact, published means both. Using one state for
   // all three keeps the expected page identical to what the writer produced.
   const published = aggregatePublished ?? pageTag !== null;
-  const variants =
-    windowsAliasLive === null ? [false, true] : [windowsAliasLive === true];
+  const variants = windowsAliasLive === null ? [false, true] : [windowsAliasLive === true];
   for (const aliasLive of variants) {
     const expected = releasesTablesRange(
       releasesPage(entries, {
@@ -540,7 +536,6 @@ export function channelInstallTable({ order = CHANNEL_ORDER, pages = null } = {}
   });
 }
 
-
 /**
  * Every app whose version and date the aggregate reads. Each section keeps this
  * order, and only the superapp rows are rendered on a release page.
@@ -551,7 +546,7 @@ export function channelInstallTable({ order = CHANNEL_ORDER, pages = null } = {}
  * - `flatpak` — a signed deployment on the OSTree remote.
  * - `windows` — an unsigned per-user installer attached to the rolling suite
  *   release.
- * - `pack` — a signed catalogue pack; the host owns the install.
+ * - `miniapp` — a signed catalogue miniapp; the superapp owns the install.
  * - `apk` — a release-signed APK attached to the rolling suite release.
  *
  * `section` is the table a row belongs to: `desktop` or `mobile`. The table is
@@ -829,9 +824,7 @@ export function pruneCandidates(releases, { channel, keep = defaultKeepFor(chann
     .filter((row) => row.isDraft === false)
     .filter((row) => isChannelTag(row.tagName, channel))
     .sort((a, b) => {
-      const byPublished = String(b.publishedAt ?? "").localeCompare(
-        String(a.publishedAt ?? ""),
-      );
+      const byPublished = String(b.publishedAt ?? "").localeCompare(String(a.publishedAt ?? ""));
       return byPublished === 0 ? b.tagName.localeCompare(a.tagName) : byPublished;
     })
     .slice(keep)
@@ -1006,7 +999,7 @@ export function installCell(
   } = {},
 ) {
   if (app.kind === "flatpak") return `\`${installCommand(app, channel)}\``;
-  if (app.kind === "pack") return `\`${app.name}\` from the Desk catalogue`;
+  if (app.kind === "miniapp") return `\`${app.name}\` from the Desk catalogue`;
   if (app.kind === "windows") {
     const name =
       version === null ? WINDOWS_INSTALLER_ALIAS : windowsInstallerName(version, channel);
@@ -1020,8 +1013,7 @@ export function installCell(
     return `\`${name}\` (not uploaded yet)`;
   }
   if (app.kind === "apk") {
-    const name =
-      version === null ? "suite-go.apk" : goApkName(version, channel, revision);
+    const name = version === null ? "suite-go.apk" : goApkName(version, channel, revision);
     if (apkLive && tag !== null && version !== null) {
       return `[${name}](${goApkUrl(tag, version, channel, revision)})`;
     }
@@ -1057,10 +1049,7 @@ export function maturityLabel(app) {
  * app was first catalogued under.
  */
 export function releaseLabels(app, channel = "stable") {
-  return [
-    `- **Channel:** ${channelLabel(app, channel)}`,
-    `- **Maturity:** ${maturityLabel(app)}`,
-  ];
+  return [`- **Channel:** ${channelLabel(app, channel)}`, `- **Maturity:** ${maturityLabel(app)}`];
 }
 
 function escapeRegExp(value) {
@@ -1074,7 +1063,10 @@ function escapeRegExp(value) {
  * undated rather than borrowed from another section.
  */
 export function changelogDate(changelog, version) {
-  const heading = new RegExp(`^## \\[${escapeRegExp(version)}\\]\\s*-\\s*(\\d{4}-\\d{2}-\\d{2})`, "mu");
+  const heading = new RegExp(
+    `^## \\[${escapeRegExp(version)}\\]\\s*-\\s*(\\d{4}-\\d{2}-\\d{2})`,
+    "mu",
+  );
   const match = heading.exec(changelog);
   return match?.[1] ?? null;
 }
@@ -1333,12 +1325,7 @@ export function draftTargetProblem({
  * unknown. The resolver is injectable so this wiring is testable without a
  * repository or a release.
  */
-export function draftTargetStateProblem({
-  tag,
-  state,
-  head,
-  resolve = resolveTargetCommit,
-}) {
+export function draftTargetStateProblem({ tag, state, head, resolve = resolveTargetCommit }) {
   if (state?.isDraft !== true) return null;
   const target =
     typeof state.targetCommitish === "string" && state.targetCommitish.length > 0
@@ -1425,7 +1412,7 @@ export function planTag({ tag, version, changelog, localCommit, remoteCommit, ch
 /**
  * The rows a release page names, in reading order.
  *
- * A pack carries a signed version and has no release page, so it is not a row:
+ * A miniapp carries a signed version and has no release page, so it is not a row:
  * only Suite Desk (Linux and Windows) and Suite Go appear. Windows is the same
  * superapp as the Flatpak, with its own artifact identity, so it is a second
  * Desktop row rather than a third superapp. The other `APPS` entries stay for
@@ -1592,7 +1579,7 @@ export function desktopWindowsNote({
         : `[\`${checksumName}.sha256\`](${releaseAssetUrl(tag, `${checksumName}.sha256`)})`;
   return [
     `Suite Desk on Windows is an unsigned x64 installer on the ${channel} channel. It installs`,
-    "per user, opens the same packs and carries the channel's own application identity;",
+    "per user, opens the same miniapps and carries the channel's own application identity;",
     ...(channel === "slop"
       ? [
           "it checks this release page for a newer slop build and installs one after a confirmation.",
@@ -1719,7 +1706,7 @@ function parseIndexReleaseText(text, label) {
 }
 
 /**
- * The catalogue report at `path`, or null when this release published no pack.
+ * The catalogue report at `path`, or null when this release published no miniapp.
  */
 export function readIndexRelease(path = INDEX_RELEASE_PATH, { load = read } = {}) {
   let text;
@@ -1915,9 +1902,9 @@ export function artifactsSection(
 /**
  * The catalogue paragraph: where the signed index is, and the fingerprint to pin.
  *
- * The index and every pack archive live on the signed Flatpak remote, so a
+ * The index and every miniapp archive live on the signed Flatpak remote, so a
  * reader adds no second origin. The fingerprint is the point of the section: a
- * host fetches whatever it is served, and only a value copied from here lets a
+ * superapp fetches whatever it is served, and only a value copied from here lets a
  * person decide that the catalogue operator is the one they meant.
  */
 export function indexReleaseSection(index) {
@@ -1928,12 +1915,12 @@ export function indexReleaseSection(index) {
   return [
     "## Catalogue index",
     "",
-    `Packs install from the signed catalogue at [index.json](${index.url}), sequence ` +
+    `Miniapps install from the signed catalogue at [index.json](${index.url}), sequence ` +
       `${index.sequence}; its detached signature is [index.json.sig](${index.signatureUrl}). ` +
       `Both are served from the signed Flatpak remote.${expires}`,
     "",
     `Catalogue operator fingerprint: \`${index.fingerprint}\`. Pin that value deliberately ` +
-      "before trusting the catalogue; a host verifies the index before it lists a pack.",
+      "before trusting the catalogue; a superapp verifies the index before it lists a miniapp.",
     "",
   ];
 }
@@ -1951,7 +1938,7 @@ export function slopProofLines(revision) {
   return [
     `Commit \`${revision}\` on \`main\`. This build is **merge-queue-proven, not`,
     "full-gate-proven**: no fresh gate, e2e, clean install, SBOM or attestation ran for it,",
-    "and it carries no pack catalogue index. It is a slop session build: it may be broken,",
+    "and it carries no miniapp catalogue index. It is a slop session build: it may be broken,",
     "incomplete, or change shape without notice, it never marks GitHub's Latest release, and",
     "only the seven newest slop pages are kept.",
     "",
@@ -1974,8 +1961,7 @@ export function ownChannelHeading(channel) {
  * exist.
  */
 export function channelCallout(channel) {
-  const stableGo =
-    `[\`suite-go.apk\`](https://github.com/${RELEASE_REPO}/releases/latest/download/suite-go.apk)`;
+  const stableGo = `[\`suite-go.apk\`](https://github.com/${RELEASE_REPO}/releases/latest/download/suite-go.apk)`;
   if (channel === STABLE_CHANNEL) {
     return [
       "> **Stable release.** This is the stable build, the one to install unless you mean to test.",
@@ -2011,7 +1997,7 @@ export function pageLinks() {
  * the Desktop and Mobile tables restate the versions a reader installs. The
  * remote is added before the tables, because every `flatpak install` cell needs
  * it and a reader who starts at the table would run a command that cannot work
- * yet. A pack carries a signed version and has no release page, so no pack row
+ * yet. A miniapp carries a signed version and has no release page, so no miniapp row
  * is invented.
  *
  * Stable's tag is the snapshot, so the opening sentence names one day. A
@@ -2071,7 +2057,7 @@ export function aggregateReleaseBody(
       (channel === "stable"
         ? `This is the ${date} build.`
         : `This is the ${date} snapshot, published on the **${channel}** channel on ${tagDate}.`),
-    "Only the superapp rows have a release page; Desk appears once per platform, and a pack",
+    "Only the superapp rows have a release page; Desk appears once per platform, and a miniapp",
     "carries a signed version and no page.",
     "",
     ...(channel === "slop" && isRevision(revision) ? slopProofLines(revision) : []),
@@ -2213,8 +2199,8 @@ export function releasesPage(
     ? [
         "The signed Flatpak remote is the update path. This page is the human mirror of the",
         `[rolling Suite Desk + Suite Go ${date} release](${releaseUrl(tag)}), which is the repository's`,
-        "\"Latest\" release on GitHub. Only the superapp rows have a release page; Desk appears once",
-        "per platform, and a pack carries a signed version.",
+        '"Latest" release on GitHub. Only the superapp rows have a release page; Desk appears once',
+        "per platform, and a miniapp carries a signed version.",
       ]
     : [
         "The signed Flatpak remote is the update path. This page is the human mirror of the",
@@ -2245,7 +2231,7 @@ export function releasesPage(
     "## Channels and maturity",
     "",
     "A channel is a promise about a build: `slop`, `nightly`, `preview` or `stable`. Channels are on",
-    "the superapp, Suite Desk and Suite Go, not on individual mini-apps. Packs carry signed versions,",
+    "the superapp, Suite Desk and Suite Go, not on individual mini-apps. Miniapps carry signed versions,",
     "not channels. Maturity is separate: `pre-alpha`, `alpha`, `beta` or `1.0`, so a `stable`-channel",
     "build can still be `alpha`.",
     "",
@@ -2539,18 +2525,17 @@ export function existingReleases() {
  * it compares GitHub's target, not a local tag that may never have existed.
  */
 function draftReleaseState(tag) {
-  const result = spawnSync(
-    "gh",
-    ["release", "view", tag, "--json", "targetCommitish,isDraft"],
-    { cwd: ROOT, encoding: "utf8", env: process.env },
-  );
+  const result = spawnSync("gh", ["release", "view", tag, "--json", "targetCommitish,isDraft"], {
+    cwd: ROOT,
+    encoding: "utf8",
+    env: process.env,
+  });
   if (result.error || result.status !== 0) return null;
   try {
     const parsed = JSON.parse(result.stdout);
     return {
       isDraft: parsed.isDraft === true,
-      targetCommitish:
-        typeof parsed.targetCommitish === "string" ? parsed.targetCommitish : null,
+      targetCommitish: typeof parsed.targetCommitish === "string" ? parsed.targetCommitish : null,
     };
   } catch {
     return null;
@@ -2681,14 +2666,7 @@ function planAggregate(tag, head) {
  * about publication, not about a private draft. Editing an existing draft
  * updates only its title and body, which is what makes a rerun idempotent.
  */
-export function draftReleaseArgs({
-  tag,
-  title,
-  notesPath,
-  action,
-  target,
-  prerelease = false,
-}) {
+export function draftReleaseArgs({ tag, title, notesPath, action, target, prerelease = false }) {
   const pre = prerelease ? ["--prerelease"] : [];
   if (action === "edit") {
     // `--target` is deliberate on every edit: a draft keeps the target it was
@@ -2826,9 +2804,7 @@ function mainDraft({
   target,
 }) {
   if (releases === null) {
-    throw new Error(
-      "gh release list failed; refusing to draft into a repository it cannot read",
-    );
+    throw new Error("gh release list failed; refusing to draft into a repository it cannot read");
   }
 
   mkdirSync(join(ROOT, NOTES_DIR), { recursive: true });
@@ -2955,7 +2931,10 @@ function actionLabel(entry) {
  * `--write` decides nothing on GitHub: it only needs to know whether a row
  * links or is pending, which `published` already answers.
  */
-function decidePhase(mode, { exists, isDraft, tag, channel = "stable", revision = null, sameCommitTag = null }) {
+function decidePhase(
+  mode,
+  { exists, isDraft, tag, channel = "stable", revision = null, sameCommitTag = null },
+) {
   if (mode === "publish") return publishAction({ exists, isDraft, tag });
   if (mode === "write") {
     return {
@@ -2978,12 +2957,7 @@ export function releaseFor(releases, tag) {
  * test passes rows directly, so the decision the draft phase makes over a
  * published release is the one exercised here.
  */
-export function releasePhase(
-  mode,
-  releases,
-  tag,
-  { channel = "stable", revision = null } = {},
-) {
+export function releasePhase(mode, releases, tag, { channel = "stable", revision = null } = {}) {
   const row = releaseFor(releases, tag);
   const sameCommit = channel === "slop" ? slopRevisionRelease(releases, revision, channel) : null;
   return decidePhase(mode, {
@@ -3125,16 +3099,11 @@ async function main(argv) {
         : (readIndexRelease() ?? readPublishedIndex(options.tag, { listed: assets }));
     const goEntry = entries.find((entry) => entry.app.kind === "apk") ?? null;
     const tagRevision = revisionFromTag(options.tag, channel);
-    const goAsset =
-      goEntry === null ? null : goApkName(goEntry.version, channel, tagRevision);
+    const goAsset = goEntry === null ? null : goApkName(goEntry.version, channel, tagRevision);
     const apkLive =
       goAsset !== null && assets !== null && assets.some((asset) => asset?.name === goAsset);
     const windowsEntry = entries.find((entry) => entry.app.kind === "windows") ?? null;
-    const windowsLive = windowsLiveFromAssets(
-      assets,
-      windowsEntry?.version ?? null,
-      channel,
-    );
+    const windowsLive = windowsLiveFromAssets(assets, windowsEntry?.version ?? null, channel);
     const windowsAliasLive =
       channel === STABLE_CHANNEL &&
       assets !== null &&
@@ -3284,8 +3253,7 @@ async function main(argv) {
 
   if (releases === null && mode === "publish") {
     aggregate.action = "refuse";
-    aggregate.actionProblem =
-      "gh release list failed; refusing to publish releases it cannot read";
+    aggregate.actionProblem = "gh release list failed; refusing to publish releases it cannot read";
   } else {
     const phase = releasePhase(mode, knownReleases, tag, { channel, revision });
     aggregate.action = phase.action;

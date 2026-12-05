@@ -7,7 +7,7 @@ import { type ContractParse, parseWith } from "./parse.js";
  *
  * Two mechanisms in this suite already answer the same question. A desktop app ships an
  * electron-builder feed that names one AppImage and a detached ed25519 signature over that feed. A
- * mobile pack ships a manifest naming several files with a hash each, and a signature over the
+ * mobile miniapp ships a manifest naming several files with a hash each, and a signature over the
  * manifest. Both pin a public key at build time. Both refuse an install that fails and keep the
  * working copy.
  *
@@ -19,7 +19,7 @@ import { type ContractParse, parseWith } from "./parse.js";
  *
  * **No executable path.** A manifest that names the binary to run lets a tampered manifest point
  * the launcher anywhere, which `suite.app` already refuses for the same reason. `entry` exists only
- * for a pack, where the entry is a module the host imports under its own policy rather than a
+ * for a miniapp, where the entry is a module the superapp imports under its own policy rather than a
  * process it spawns.
  */
 
@@ -29,9 +29,9 @@ export const SUITE_ARTIFACT_FORMAT = "suite.artifact";
  * The two kinds of thing this suite installs.
  *
  * `app` is a desktop application: one binary, installed once, updated in place.
- * `pack` is a mobile module: several files, installed and removed on demand.
+ * `miniapp` is a mobile module: several files, installed and removed on demand.
  */
-export const suiteArtifactKindSchema = z.enum(["app", "pack"]);
+export const suiteArtifactKindSchema = z.enum(["app", "miniapp"]);
 
 const ID_PATTERN = /^[a-z][a-z0-9-]{0,31}$/u;
 const SHA256_PATTERN = /^[0-9a-f]{64}$/u;
@@ -73,25 +73,25 @@ export const suiteArtifactSchema = z
     name: z.string().min(1),
     version: z.string().regex(SEMVER_PATTERN),
     /**
-     * The oldest host that can run this. Absent means "any host that can read this document".
+     * The oldest superapp that can run this. Absent means "any superapp that can read this document".
      *
-     * A pack needs it because the host provides the APIs a module calls. An app does not, because
+     * A miniapp needs it because the superapp provides the APIs a module calls. An app does not, because
      * it ships its own runtime.
      */
-    minimumHostVersion: z.string().regex(SEMVER_PATTERN).optional(),
-    /** Present only for a pack: the module the host imports. Never a path to spawn. */
+    minimumSuperappVersion: z.string().regex(SEMVER_PATTERN).optional(),
+    /** Present only for a miniapp: the module the superapp imports. Never a path to spawn. */
     entry: z.string().min(1).optional(),
-    /** Every file the artifact consists of. An app has one; a pack has many. */
+    /** Every file the artifact consists of. An app has one; a miniapp has many. */
     files: z.array(suiteArtifactFileSchema).min(1),
     signature: suiteArtifactSignatureSchema,
   })
   .strict()
-  .refine((value) => value.kind !== "pack" || value.entry !== undefined, {
-    message: "a pack declares its entry module",
+  .refine((value) => value.kind !== "miniapp" || value.entry !== undefined, {
+    message: "a miniapp declares its entry module",
     path: ["entry"],
   })
   .refine((value) => value.kind !== "app" || value.entry === undefined, {
-    message: "an app names no entry: the install location belongs to the host's registry",
+    message: "an app names no entry: the install location belongs to the superapp's registry",
     path: ["entry"],
   })
   .refine((value) => new Set(value.files.map((file) => file.path)).size === value.files.length, {

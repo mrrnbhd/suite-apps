@@ -40,10 +40,7 @@ describe("the tracked dist check", () => {
   });
 
   it("passes when the tracked set carries no dist path", () => {
-    const result = checkTrackedDist([
-      "packages/theme/src/index.ts",
-      "services/relay/src/cli.ts",
-    ]);
+    const result = checkTrackedDist(["packages/theme/src/index.ts", "services/relay/src/cli.ts"]);
     assert.equal(result.ok, true);
     assert.deepEqual(result.files, []);
   });
@@ -55,10 +52,7 @@ describe("the tracked dist check", () => {
       "services/relay/dist/cli.js",
     ]);
     assert.equal(result.ok, false);
-    assert.deepEqual(result.files, [
-      "packages/theme/dist/index.js",
-      "services/relay/dist/cli.js",
-    ]);
+    assert.deepEqual(result.files, ["packages/theme/dist/index.js", "services/relay/dist/cli.js"]);
   });
 
   it("reads the index through git rather than the working tree", () => {

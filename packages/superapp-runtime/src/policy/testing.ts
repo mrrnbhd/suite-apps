@@ -1,4 +1,4 @@
-import type { PackCapability } from "@suite/miniapp/capabilities";
+import type { MiniappCapability } from "@suite/miniapp/capabilities";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   type ConsentCopy,
@@ -11,12 +11,12 @@ import {
 } from "./consent.js";
 
 /**
- * The rules, once, run against every host's adapter.
+ * The rules, once, run against every superapp's adapter.
  *
- * A host test names its own storage — the desktop's JSON file, Go's key-value
+ * A superapp test names its own storage — the desktop's JSON file, Go's key-value
  * store — and this suite opens the record through it. That is the point of the
  * package: the assertions below are the same rules under both platforms, and a
- * host that cannot pass them has an adapter bug rather than its own consent
+ * superapp that cannot pass them has an adapter bug rather than its own consent
  * policy.
  */
 
@@ -27,18 +27,18 @@ export interface ConsentHarnessOptions {
 
 export interface ConsentHandle {
   readonly record: ConsentRecord;
-  /** What the host's storage holds now, as the policy wrote it. */
+  /** What the superapp's storage holds now, as the policy wrote it. */
   read(): Promise<string | null>;
   /** Open the same storage again, as a restart does. */
   reopen(options?: ConsentHarnessOptions): Promise<ConsentRecord>;
-  /** Whether the host moved a malformed record aside while opening. */
+  /** Whether the superapp moved a malformed record aside while opening. */
   quarantined(): Promise<boolean>;
 }
 
 export interface ConsentHarness {
   /** The adapter under test, named for the report. */
   readonly name: string;
-  /** The host's refusal sentence for a remembered `recents` denial. */
+  /** The superapp's refusal sentence for a remembered `recents` denial. */
   readonly denialSentence: string;
   /** Prepare fresh, empty storage. */
   setUp(): Promise<void>;
@@ -51,10 +51,10 @@ export interface ConsentHarness {
 function request(overrides: Partial<ConsentRequest> = {}): ConsentRequest {
   return {
     publisherId: "suite",
-    packId: "canvas",
+    miniappId: "canvas",
     version: "1.0.0",
     capability: "recents",
-    reason: "read the host's recent-files list",
+    reason: "read the superapp's recent-files list",
     ...overrides,
   };
 }
@@ -72,7 +72,7 @@ function noNowFn(): () => number {
   return () => Date.now();
 }
 
-/** Register the policy suite against one host's adapters. */
+/** Register the policy suite against one superapp's adapters. */
 export function describeConsentRecord(harness: ConsentHarness): void {
   describe(harness.name, () => {
     beforeEach(async () => {
@@ -87,7 +87,7 @@ export function describeConsentRecord(harness: ConsentHarness): void {
     it("records install-tier capabilities from the install confirmation and leaves the others unasked", async () => {
       const handle = await harness.open();
       await handle.record.recordInstall({
-        pack: { publisherId: "suite", packId: "canvas", version: "1.0.0" },
+        miniapp: { publisherId: "suite", miniappId: "canvas", version: "1.0.0" },
         capabilities: ["documents", "files", "recents", "notifications"],
         at: 900,
       });
@@ -113,11 +113,11 @@ export function describeConsentRecord(harness: ConsentHarness): void {
       expect(written.entries).toHaveLength(1);
       expect(written.entries[0]).toMatchObject({
         publisherId: "suite",
-        packId: "canvas",
+        miniappId: "canvas",
         version: "1.0.0",
         capability: "recents",
         tier: "first-use",
-        reason: "read the host's recent-files list",
+        reason: "read the superapp's recent-files list",
         answer: "granted",
         shownAt: 1_000,
         answeredAt: 1_000,
@@ -157,7 +157,7 @@ export function describeConsentRecord(harness: ConsentHarness): void {
     it("allows an install-tier capability recorded at install without asking", async () => {
       const handle = await harness.open();
       await handle.record.recordInstall({
-        pack: { publisherId: "suite", packId: "canvas", version: "1.0.0" },
+        miniapp: { publisherId: "suite", miniappId: "canvas", version: "1.0.0" },
         capabilities: ["documents"],
         at: 900,
       });
@@ -239,7 +239,7 @@ export function describeConsentRecord(harness: ConsentHarness): void {
       const ask = answers([true, false]);
       // The media family is in the tier table but not yet served, so this
       // reaches the every-use rule deliberately.
-      const camera = request({ capability: "media.camera" as PackCapability });
+      const camera = request({ capability: "media.camera" as MiniappCapability });
 
       expect(await handle.record.ensure(camera, ask)).toBe(true);
       now = 2_000;
@@ -280,41 +280,45 @@ export function describeConsentRecord(harness: ConsentHarness): void {
       const updated = request({ version: "1.1.0" });
       expect(handle.record.state(updated)).toBe("unanswered");
       expect(await handle.record.ensure(updated, ask)).toBe(true);
-      expect(handle.record.answersFor({ publisherId: "suite", packId: "canvas" })).toHaveLength(2);
+      expect(handle.record.answersFor({ publisherId: "suite", miniappId: "canvas" })).toHaveLength(
+        2,
+      );
     });
 
     // spec: S4.3
-    it("gives a pack its own answers only, never another pack's or publisher's", async () => {
+    it("gives a miniapp its own answers only, never another miniapp's or publisher's", async () => {
       const handle = await harness.open();
       const ask = answers([true]);
       await handle.record.ensure(request(), ask);
-      await handle.record.ensure(request({ packId: "planner" }), ask);
+      await handle.record.ensure(request({ miniappId: "planner" }), ask);
       await handle.record.ensure(request({ publisherId: "other" }), ask);
 
       expect(
         handle.record
-          .answersFor({ publisherId: "suite", packId: "canvas" })
-          .map((entry) => entry.packId),
+          .answersFor({ publisherId: "suite", miniappId: "canvas" })
+          .map((entry) => entry.miniappId),
       ).toEqual(["canvas"]);
       expect(
         handle.record
-          .answersFor({ publisherId: "other", packId: "canvas" })
+          .answersFor({ publisherId: "other", miniappId: "canvas" })
           .map((entry) => entry.publisherId),
       ).toEqual(["other"]);
     });
 
     // spec: S4.3
-    it("clears a pack's grants and refusals when the pack is removed", async () => {
+    it("clears a miniapp's grants and refusals when the miniapp is removed", async () => {
       const handle = await harness.open();
       const ask = answers([true, false]);
       await handle.record.ensure(request(), ask);
       await handle.record.ensure(request({ capability: "notifications" }), ask);
-      await handle.record.ensure(request({ packId: "planner" }), ask);
+      await handle.record.ensure(request({ miniappId: "planner" }), ask);
 
-      await handle.record.clearForPack("canvas");
+      await handle.record.clearForMiniapp("canvas");
 
-      expect(handle.record.answersFor({ publisherId: "suite", packId: "canvas" })).toEqual([]);
-      expect(handle.record.answersFor({ publisherId: "suite", packId: "planner" })).toHaveLength(1);
+      expect(handle.record.answersFor({ publisherId: "suite", miniappId: "canvas" })).toEqual([]);
+      expect(handle.record.answersFor({ publisherId: "suite", miniappId: "planner" })).toHaveLength(
+        1,
+      );
     });
 
     // spec: S4.2
@@ -329,13 +333,13 @@ export function describeConsentRecord(harness: ConsentHarness): void {
     });
 
     // spec: S4.3
-    it("shows a denial and an expired token on the pack's card", async () => {
+    it("shows a denial and an expired token on the miniapp's card", async () => {
       let now = 1_000;
       const handle = await harness.open(null, { now: () => now });
       const ask = answers([false, true]);
       await handle.record.ensure(request({ capability: "notifications" }), ask);
       expect(
-        handle.record.viewsFor({ publisherId: "suite", packId: "canvas", version: "1.0.0" }),
+        handle.record.viewsFor({ publisherId: "suite", miniappId: "canvas", version: "1.0.0" }),
       ).toEqual([
         expect.objectContaining({ capability: "notifications", answer: "denied", tier: "token" }),
       ]);
@@ -344,11 +348,11 @@ export function describeConsentRecord(harness: ConsentHarness): void {
       await handle.record.ensure(request({ capability: "notifications" }), ask);
       now += TOKEN_LIFETIME_MS;
       expect(
-        handle.record.viewsFor({ publisherId: "suite", packId: "canvas", version: "1.0.0" }),
+        handle.record.viewsFor({ publisherId: "suite", miniappId: "canvas", version: "1.0.0" }),
       ).toEqual([expect.objectContaining({ capability: "notifications", answer: "expired" })]);
     });
 
-    it("throws the host's refusal sentence a pack can show", async () => {
+    it("throws the superapp's refusal sentence a miniapp can show", async () => {
       const handle = await harness.open();
       const refused = handle.record.require(request(), answers([false]));
 
@@ -362,27 +366,27 @@ export function describeConsentRecord(harness: ConsentHarness): void {
     });
 
     // spec: S4.3
-    it("attaches a recents answer to the installed version and re-asks an unknown pack", async () => {
+    it("attaches a recents answer to the installed version and re-asks an unknown miniapp", async () => {
       const handle = await harness.open();
       const result = await handle.record.migrateLegacy({
         recents: [
           {
             containerId: "default",
             publisherId: "suite",
-            packId: "canvas",
+            miniappId: "canvas",
             state: "granted",
             askedAt: 900,
           },
           {
             containerId: "default",
             publisherId: "suite",
-            packId: "missing",
+            miniappId: "missing",
             state: "denied",
             askedAt: 900,
           },
         ],
         notifications: null,
-        installed: [{ publisherId: "suite", packId: "canvas", version: "1.0.0" }],
+        installed: [{ publisherId: "suite", miniappId: "canvas", version: "1.0.0" }],
       });
 
       expect(result).toEqual({ recentsMapped: 1, recentsReasked: 1, notifications: "none" });
@@ -397,17 +401,17 @@ export function describeConsentRecord(harness: ConsentHarness): void {
     });
 
     // spec: S4.3
-    it("does not copy the host-wide reminder answer onto a pack and re-asks instead", async () => {
+    it("does not copy the superapp-wide reminder answer onto a miniapp and re-asks instead", async () => {
       const handle = await harness.open();
       const result = await handle.record.migrateLegacy({
         recents: [],
         notifications: { state: "granted", askedAt: 900 },
-        installed: [{ publisherId: "suite", packId: "canvas", version: "1.0.0" }],
+        installed: [{ publisherId: "suite", miniappId: "canvas", version: "1.0.0" }],
       });
 
       expect(result.notifications).toBe("reasked");
-      // Nothing was granted: the old answer named no pack, so guessing one would
-      // silently re-grant every pack. The next use asks through the one surface.
+      // Nothing was granted: the old answer named no miniapp, so guessing one would
+      // silently re-grant every miniapp. The next use asks through the one surface.
       expect(handle.record.entries()).toEqual([]);
       expect(handle.record.state(request({ capability: "notifications" }))).toBe("unanswered");
 
@@ -428,13 +432,13 @@ export function describeConsentRecord(harness: ConsentHarness): void {
           {
             containerId: "default",
             publisherId: "suite",
-            packId: "canvas",
+            miniappId: "canvas",
             state: "granted",
             askedAt: 900,
           },
         ],
         notifications: null,
-        installed: [{ publisherId: "suite", packId: "canvas", version: "1.0.0" }],
+        installed: [{ publisherId: "suite", miniappId: "canvas", version: "1.0.0" }],
       });
       await handle.record.forget(request());
 
@@ -444,13 +448,13 @@ export function describeConsentRecord(harness: ConsentHarness): void {
           {
             containerId: "default",
             publisherId: "suite",
-            packId: "canvas",
+            miniappId: "canvas",
             state: "granted",
             askedAt: 900,
           },
         ],
         notifications: { state: "granted", askedAt: 900 },
-        installed: [{ publisherId: "suite", packId: "canvas", version: "1.0.0" }],
+        installed: [{ publisherId: "suite", miniappId: "canvas", version: "1.0.0" }],
       });
 
       expect(result.notifications).toBe("none");
@@ -479,18 +483,18 @@ export function describeConsentRecord(harness: ConsentHarness): void {
 /**
  * A store that is only a map, for the package's own run.
  *
- * The hosts use this same suite against their real adapters; this one proves the
+ * The superapps use this same suite against their real adapters; this one proves the
  * policy without a platform underneath it.
  */
 const MEMORY_KEY = "consent";
 
 const MEMORY_COPY: ConsentCopy = {
   reasons: {
-    recents: "read the host's recent-files list",
+    recents: "read the superapp's recent-files list",
     notifications: "show reminders after the app is closed",
   },
   denials: {
-    recents: "Recent documents are off; this app may not read the host's recent list.",
+    recents: "Recent documents are off; this app may not read the superapp's recent list.",
   },
   denialFallback: (capability) => `${capability} is off for this app; ask again.`,
 };
@@ -546,13 +550,13 @@ export function memoryConsentHarness(): ConsentHarness {
 export function describeConsentTiers(): void {
   describe("the consent tiers", () => {
     // spec: S4.2
-    it("asks each capability a host serves at the tier the spec names", () => {
+    it("asks each capability a superapp serves at the tier the spec names", () => {
       expect(consentTierFor("recents")).toBe("first-use");
       expect(consentTierFor("notifications")).toBe("token");
       expect(consentTierFor("documents")).toBe("install");
       expect(consentTierFor("files")).toBe("install");
       expect(consentTierFor("network")).toBe("install");
-      expect(consentTierFor("identity.pack")).toBe("install");
+      expect(consentTierFor("identity.miniapp")).toBe("install");
       expect(consentTierFor("unknown-capability")).toBe("first-use");
     });
   });

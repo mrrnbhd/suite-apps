@@ -22,7 +22,7 @@
  * The tree has no Authenticode certificate, so the installer is unsigned and
  * SmartScreen may warn. Stable, nightly and preview install a newer build by
  * hand; a packaged slop build checks its own release page for one. The release
- * notes say so, and the slop check is described in the host README.
+ * notes say so, and the slop check is described in the superapp README.
  */
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";

@@ -69,7 +69,10 @@ describe("release refusals", () => {
 
   it("refuses a gate that failed, ran on the working tree, or proved another commit", () => {
     const head = "abcdef1234567890";
-    assert.match(gateProblems({ ok: false, fresh: true, commit: head }, head).join(), /did not pass/u);
+    assert.match(
+      gateProblems({ ok: false, fresh: true, commit: head }, head).join(),
+      /did not pass/u,
+    );
     assert.match(
       gateProblems({ ok: true, fresh: false, commit: head }, head).join(),
       /working tree/u,

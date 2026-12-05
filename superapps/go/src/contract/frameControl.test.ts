@@ -50,7 +50,7 @@ function answer(ok: boolean, message?: string): void {
   });
 }
 
-describe("asking a pack to flush", () => {
+describe("asking a miniapp to flush", () => {
   it("posts a negative-id control, so a reply cannot be mistaken for a request reply", async () => {
     const pending = requestFrameFlush(target());
     await Promise.resolve();
@@ -61,7 +61,7 @@ describe("asking a pack to flush", () => {
     expect(posted[0]?.id ?? 0).toBeLessThan(0);
   });
 
-  it("rejects with the pack's own message when the write failed", async () => {
+  it("rejects with the miniapp's own message when the write failed", async () => {
     const pending = requestFrameFlush(target());
     await Promise.resolve();
     answer(false, "indexeddb is full");
@@ -82,7 +82,7 @@ describe("asking a pack to flush", () => {
       listener({ data: { protocol: FRAME_PROTOCOL, id: 1, ok: true, value: null } });
     }
 
-    // Still pending: a positive id is a pack request, not this control. Settle it explicitly.
+    // Still pending: a positive id is a miniapp request, not this control. Settle it explicitly.
     answer(true);
     await expect(pending).resolves.toBeUndefined();
   });

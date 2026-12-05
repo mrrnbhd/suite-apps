@@ -62,11 +62,11 @@ describe("the pack's sync surface", () => {
     second.createTask({ title: "Second planner" }, now);
     const documents = memoryDocuments({ first: first.snapshot(), second: second.snapshot() });
     const recents = memoryRecents([
-      { packId: "planner", documentId: "second", name: "second", openedAt: 3 },
-      { packId: "canvas", documentId: null, name: null, openedAt: 2 },
-      { packId: "planner", documentId: "first", name: "first", openedAt: 1 },
+      { miniappId: "planner", documentId: "second", name: "second", openedAt: 3 },
+      { miniappId: "canvas", documentId: null, name: null, openedAt: 2 },
+      { miniappId: "planner", documentId: "first", name: "first", openedAt: 1 },
     ]);
-    const { pack } = setup({ documents, recents, packId: "planner" });
+    const { pack } = setup({ documents, recents, miniappId: "planner" });
     active = pack;
 
     await pack.bridge.loadSnapshot();

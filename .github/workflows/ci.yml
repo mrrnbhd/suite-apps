@@ -201,7 +201,7 @@ jobs:
 
   e2e:
     name: e2e (${{ matrix.repo }})
-    # The seam for the first host suite: no pipeline row marks e2e today, so
+    # The seam for the first superapp suite: no pipeline row marks e2e today, so
     # this job is skipped and costs nothing. When a row does, the affected map
     # selects it and the row's own Playwright suite runs through the gate, the
     # same command a person runs (C3.2).

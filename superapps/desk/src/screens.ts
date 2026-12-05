@@ -24,10 +24,10 @@ import {
 import { defaultHomeScreen, HOME_SCREEN_ID } from "./home.js";
 
 /**
- * The host's Screen document.
+ * The superapp's Screen document.
  *
- * A Screen is the host's own composition: which widgets are placed, at what size and
- * with which instance settings. It is not a pack document and it never holds app data.
+ * A Screen is the superapp's own composition: which widgets are placed, at what size and
+ * with which instance settings. It is not a miniapp document and it never holds app data.
  * `@suite/miniapp/screens` owns the shape, the Loro containers and every mutation; this module
  * owns the one thing that package cannot: the path, the atomic write and the backup.
  *
@@ -349,7 +349,7 @@ async function quarantine(path: string, reason: string, error?: unknown): Promis
  *
  * A Screen is one `suite.screen` document; Home is a role in the set, not a special
  * file name. `screens.json` names which Screen Home is, so changing Home does not copy
- * a document. The earlier host had one Screen; the manager Start carried is now here.
+ * a document. The earlier superapp had one Screen; the manager Start carried is now here.
  *
  * Every document still goes through `ScreenStore`, which owns the path, the atomic
  * write and the backups. This module only decides which files exist, which one is
@@ -619,7 +619,7 @@ export class ScreenSet {
       return {
         ok: false,
         reason: "last",
-        message: `The host kept ${summaries[0]?.name ?? id}. A Screens set needs at least one Screen.`,
+        message: `The superapp kept ${summaries[0]?.name ?? id}. A Screens set needs at least one Screen.`,
         choices: [],
       };
     }

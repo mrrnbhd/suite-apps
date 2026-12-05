@@ -71,7 +71,7 @@ describe("pre-release identity", () => {
       /exec zypak-wrapper\.sh \/app\/desk\/suite/u,
     );
     const metainfo = preReleaseMetainfo(
-      '<component><id>run.suite.desk</id><name>Suite Desk</name>' +
+      "<component><id>run.suite.desk</id><name>Suite Desk</name>" +
         '<launchable type="desktop-id">run.suite.desk.desktop</launchable></component>',
       { stableId: "run.suite.desk", id: "run.suite.slop.desk", name: "Suite Desk (slop)" },
     );

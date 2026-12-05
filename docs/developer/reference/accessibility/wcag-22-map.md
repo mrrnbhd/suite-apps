@@ -38,7 +38,7 @@ removes as obsolete. Levels: 31 A, 24 AA, 31 AAA.
 The shared workbench stories open a real document through Planner's, Budget's and Canvas's own
 layers and the in-memory miniapp bridge, then render each miniapp's surface. Help declares no document
 capability, so its story mounts the miniapp's own `ExplorerSidebar` and `Note` without the bridge; the
-page header is story markup. The stories run in `packages/ui/.storybook/workbench/packs/` as part of
+page header is story markup. The stories run in `packages/ui/.storybook/workbench/miniapps/` as part of
 `mise exec -- pnpm --filter @suite/ui test:stories`, where every story is an axe test. The
 `@suite/theme` contrast suite is one suite-level check, not one per app: it lives in
 `packages/theme/src/presets.test.ts` and runs from the gate prelude with

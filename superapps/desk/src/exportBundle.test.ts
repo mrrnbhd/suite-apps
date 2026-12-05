@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { mkdtemp, readdir, readFile, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { PackBlob } from "@suite/miniapp";
+import type { MiniappBlob } from "@suite/miniapp";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { BlobStores } from "./blobs.js";
 import {
@@ -10,7 +10,7 @@ import {
   type ExportBundleError,
   type ExportBundleErrorKind,
   type ExportEntryRunner,
-  type ExportPack,
+  type ExportMiniapp,
 } from "./exportBundle.js";
 
 let root: string;
@@ -20,20 +20,20 @@ let destination: string;
 const encode = (text: string): Uint8Array => new TextEncoder().encode(text);
 const checksumOf = (bytes: Uint8Array): string => createHash("sha256").update(bytes).digest("hex");
 
-const scope = { containerId: "default", packId: "note-pack" };
-const declarations: readonly PackBlob[] = [
+const scope = { containerId: "default", miniappId: "note-miniapp" };
+const declarations: readonly MiniappBlob[] = [
   { store: "assets", class: "asset" },
   { store: "previews", class: "derived" },
   { store: "scratch", class: "cache" },
 ];
-const pack: ExportPack = {
-  id: "note-pack",
+const miniapp: ExportMiniapp = {
+  id: "note-miniapp",
   version: "1.2.0",
   blobs: declarations,
   export: { entry: "export.html" },
 };
 
-/** The fixture pack's declared export entry: two documents through the host handle. */
+/** The fixture miniapp's declared export entry: two documents through the superapp handle. */
 function runner(calls: string[] = []): ExportEntryRunner {
   return {
     export: async (entry, save) => {
@@ -83,13 +83,18 @@ describe("export bundle", () => {
     await stores.put(scope, declarations, "scratch", encode("a disposable index"));
 
     const calls: string[] = [];
-    const manifest = await new ExportBundle(stores).export(scope, pack, destination, runner(calls));
+    const manifest = await new ExportBundle(stores).export(
+      scope,
+      miniapp,
+      destination,
+      runner(calls),
+    );
 
     expect(calls).toEqual(["export.html"]);
     expect(manifest.format).toBe("suite.export");
     expect(manifest.version).toBe(1);
-    expect(manifest.pack).toEqual({ id: "note-pack", version: "1.2.0" });
-    expect(manifest.packExport).toBe("export.html");
+    expect(manifest.miniapp).toEqual({ id: "note-miniapp", version: "1.2.0" });
+    expect(manifest.miniappExport).toBe("export.html");
     expect(manifest.documents.map((document) => document.path)).toEqual([
       "document.json",
       "reports/summary.md",
@@ -110,7 +115,7 @@ describe("export bundle", () => {
       manifest.assets.map((asset) => asset.sha256).sort(),
     );
 
-    // The documents the pack entry wrote are in the manifest with their own hashes.
+    // The documents the miniapp entry wrote are in the manifest with their own hashes.
     for (const document of manifest.documents) {
       const written = new Uint8Array(
         await readFile(join(destination, ...document.path.split("/"))),
@@ -119,17 +124,17 @@ describe("export bundle", () => {
       expect(written.byteLength).toBe(document.bytes);
     }
 
-    // The manifest on disk is the manifest the host returned, and it names the
-    // files that exist rather than anything the pack claimed.
+    // The manifest on disk is the manifest the superapp returned, and it names the
+    // files that exist rather than anything the miniapp claimed.
     const onDisk = JSON.parse(await readFile(join(destination, "manifest.json"), "utf8"));
     expect(onDisk).toEqual(manifest);
   });
 
   // spec: S6.8
-  it("exports assets anyway when the pack declares no export entry", async () => {
+  it("exports assets anyway when the miniapp declares no export entry", async () => {
     const asset = await stores.put(scope, declarations, "assets", encode("a person's photo"));
-    const withoutEntry: ExportPack = {
-      id: "note-pack",
+    const withoutEntry: ExportMiniapp = {
+      id: "note-miniapp",
       version: "1.2.0",
       blobs: declarations,
     };
@@ -138,12 +143,12 @@ describe("export bundle", () => {
       scope,
       withoutEntry,
       destination,
-      failingEntry(new Error("the pack declares no export entry, so nothing may run")),
+      failingEntry(new Error("the miniapp declares no export entry, so nothing may run")),
     );
 
     // The decision: an omitted export entry does not strand the assets. The
     // manifest records the omission instead of pretending a document exported.
-    expect(manifest.packExport).toBeNull();
+    expect(manifest.miniappExport).toBeNull();
     expect(manifest.documents).toEqual([]);
     expect(manifest.assets).toEqual([
       {
@@ -155,12 +160,12 @@ describe("export bundle", () => {
     ]);
     expect((await readdir(destination)).sort()).toEqual(["assets", "manifest.json"]);
     const onDisk = JSON.parse(await readFile(join(destination, "manifest.json"), "utf8"));
-    expect(onDisk.packExport).toBeNull();
+    expect(onDisk.miniappExport).toBeNull();
     expect(onDisk.assets).toHaveLength(1);
   });
 
   // spec: S6.8
-  it("refuses an export entry that writes outside the bundle or over a host name", async () => {
+  it("refuses an export entry that writes outside the bundle or over a superapp name", async () => {
     const cases: readonly (readonly [string, ExportBundleErrorKind])[] = [
       ["../escape.json", "invalid-path"],
       ["/tmp/escape.json", "invalid-path"],
@@ -172,7 +177,7 @@ describe("export bundle", () => {
     for (const [index, [path, kind]] of cases.entries()) {
       const target = join(root, `case-${index}`);
       const refused = await new ExportBundle(stores)
-        .export(scope, pack, target, writes(path))
+        .export(scope, miniapp, target, writes(path))
         .catch((error) => error);
       expect(refused).toBeInstanceOf(Error);
       expect((refused as ExportBundleError).kind).toBe(kind);
@@ -185,15 +190,15 @@ describe("export bundle", () => {
       },
     };
     const refused = await new ExportBundle(stores)
-      .export(scope, pack, join(root, "duplicate"), duplicate)
+      .export(scope, miniapp, join(root, "duplicate"), duplicate)
       .catch((error) => error);
     expect((refused as ExportBundleError).kind).toBe("duplicate");
   });
 
   // spec: S6.8
-  it("writes no manifest when the pack's export entry fails", async () => {
+  it("writes no manifest when the miniapp's export entry fails", async () => {
     const refused = await new ExportBundle(stores)
-      .export(scope, pack, destination, failingEntry(new Error("the pack's format broke")))
+      .export(scope, miniapp, destination, failingEntry(new Error("the miniapp's format broke")))
       .catch((error) => error);
 
     expect(refused).toBeInstanceOf(Error);

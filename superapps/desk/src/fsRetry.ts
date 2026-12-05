@@ -2,10 +2,10 @@
  * Filesystem calls that survive a Windows sharing violation for a moment.
  *
  * On Windows a file or directory is locked while another handle is open, and an
- * antivirus scanner or a just-closed pack view can hold it for a fraction of a
+ * antivirus scanner or a just-closed miniapp view can hold it for a fraction of a
  * second. `rename` and `rm` answer `EPERM`, `EACCES`, `EBUSY` or `ENOTEMPTY`
  * instead of waiting, which is a transient condition rather than a refusal.
- * Retrying a bounded number of times with a short backoff makes a pack reinstall
+ * Retrying a bounded number of times with a short backoff makes a miniapp reinstall
  * or uninstall succeed without forking the install layout into a Windows-only
  * path. A genuinely read-only file still fails with the last error.
  *

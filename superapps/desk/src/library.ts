@@ -3,42 +3,42 @@ import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import type { DocumentStore } from "./documents.js";
 import { isSafeDocumentId } from "./documents.js";
-import { isSafePackId } from "./packs.js";
+import { isSafeMiniappId } from "./miniapps.js";
 import type { DocumentSummary } from "./shared.js";
 
 /**
- * The host's side of a pack's library: where a document lives, and when it
+ * The superapp's side of a miniapp's library: where a document lives, and when it
  * changed.
  *
- * A pack cannot open a file manager and cannot watch a directory, so the host
+ * A miniapp cannot open a file manager and cannot watch a directory, so the superapp
  * does both. Neither answer carries a path: reveal spends an absolute path
  * inside the main process, and a change is a list of document ids. Nothing is
- * delivered while the pack is closed; the host keeps a fingerprint of each
- * document it last saw, so `pendingChanges` is what a pack reads when it starts.
- * The pack never polls.
+ * delivered while the miniapp is closed; the superapp keeps a fingerprint of each
+ * document it last saw, so `pendingChanges` is what a miniapp reads when it starts.
+ * The miniapp never polls.
  */
 
-/** A pack's own document scope. Derived by the host, never supplied by the pack. */
+/** A miniapp's own document scope. Derived by the superapp, never supplied by the miniapp. */
 export interface LibraryScope {
   readonly containerId: string;
   readonly publisherId: string;
-  readonly packId: string;
+  readonly miniappId: string;
 }
 
 /**
- * Show one document in the host's file manager.
+ * Show one document in the superapp's file manager.
  *
- * The pack names a document it already owns; the host resolves the device copy
+ * The miniapp names a document it already owns; the superapp resolves the device copy
  * and calls `reveal` with the absolute path. The callback lives in the main
- * process, so the path is spent there and the pack receives only the summary.
+ * process, so the path is spent there and the miniapp receives only the summary.
  */
 export async function revealDocument(
   store: DocumentStore,
-  scope: { readonly containerId: string; readonly packId: string },
+  scope: { readonly containerId: string; readonly miniappId: string },
   id: string,
   reveal: (path: string) => void,
 ): Promise<DocumentSummary | null> {
-  const located = await store.locate(scope.containerId, scope.packId, id);
+  const located = await store.locate(scope.containerId, scope.miniappId, id);
   if (located === null) return null;
   reveal(located.path);
   return located.summary;
@@ -50,7 +50,7 @@ export type DirectoryWatch = (directory: string, onChange: () => void) => () => 
 /**
  * `node:fs` is the binding; tests inject their own so a change is deterministic.
  *
- * A watcher reports that *something* happened in the directory. The host never
+ * A watcher reports that *something* happened in the directory. The superapp never
  * trusts the event's name: it re-reads its own list and compares fingerprints,
  * so a coalesced event or a temp file cannot be mistaken for a document.
  */
@@ -58,12 +58,12 @@ export const watchDirectory: DirectoryWatch = (directory, onChange) => {
   const watcher = fsWatch(directory, { persistent: false }, () => onChange());
   watcher.on("error", () => {
     // A directory can vanish while watched. The next scan is the truth, and a
-    // closed watcher is not a reason to fail the pack.
+    // closed watcher is not a reason to fail the miniapp.
   });
   return () => watcher.close();
 };
 
-/** What the host last saw of one document. */
+/** What the superapp last saw of one document. */
 interface Fingerprint {
   readonly updatedAt: number;
   readonly size: number;
@@ -71,15 +71,15 @@ interface Fingerprint {
 
 interface LibraryData {
   readonly version: 1;
-  /** Keyed by scope; a document id maps to the last fingerprint the host saw. */
-  readonly packs: Readonly<Record<string, Readonly<Record<string, Fingerprint>>>>;
+  /** Keyed by scope; a document id maps to the last fingerprint the superapp saw. */
+  readonly miniapps: Readonly<Record<string, Readonly<Record<string, Fingerprint>>>>;
 }
 
 export const LIBRARY_VERSION = 1;
-const MAX_DOCUMENTS_PER_PACK = 10_000;
+const MAX_DOCUMENTS_PER_MINIAPP = 10_000;
 
 function emptyData(): LibraryData {
-  return { version: LIBRARY_VERSION, packs: {} };
+  return { version: LIBRARY_VERSION, miniapps: {} };
 }
 
 function isFingerprint(value: unknown): value is Fingerprint {
@@ -103,36 +103,36 @@ function parseData(value: unknown): LibraryData {
   if (record.version !== LIBRARY_VERSION) {
     throw new Error(`the library record is at version ${String(record.version)}`);
   }
-  if (typeof record.packs !== "object" || record.packs === null) {
-    throw new Error("the library record has no packs");
+  if (typeof record.miniapps !== "object" || record.miniapps === null) {
+    throw new Error("the library record has no miniapps");
   }
 
-  const packs: Record<string, Record<string, Fingerprint>> = {};
-  for (const [key, raw] of Object.entries(record.packs)) {
+  const miniapps: Record<string, Record<string, Fingerprint>> = {};
+  for (const [key, raw] of Object.entries(record.miniapps)) {
     if (typeof raw !== "object" || raw === null) continue;
     const documents: Record<string, Fingerprint> = {};
     let count = 0;
     for (const [id, value] of Object.entries(raw)) {
-      if (count >= MAX_DOCUMENTS_PER_PACK) break;
+      if (count >= MAX_DOCUMENTS_PER_MINIAPP) break;
       if (!isSafeDocumentId(id) || !isFingerprint(value)) continue;
       documents[id] = { updatedAt: value.updatedAt, size: value.size };
       count += 1;
     }
-    packs[key] = documents;
+    miniapps[key] = documents;
   }
-  return { version: LIBRARY_VERSION, packs };
+  return { version: LIBRARY_VERSION, miniapps };
 }
 
 function scopeKey(scope: LibraryScope): string {
-  if (!isSafePackId(scope.packId) || scope.publisherId.length === 0) {
+  if (!isSafeMiniappId(scope.miniappId) || scope.publisherId.length === 0) {
     throw new Error("invalid library scope");
   }
-  return `${scope.containerId}:${scope.publisherId}:${scope.packId}`;
+  return `${scope.containerId}:${scope.publisherId}:${scope.miniappId}`;
 }
 
 function fingerprints(summaries: readonly DocumentSummary[]): Record<string, Fingerprint> {
   const state: Record<string, Fingerprint> = {};
-  for (const summary of summaries.slice(0, MAX_DOCUMENTS_PER_PACK)) {
+  for (const summary of summaries.slice(0, MAX_DOCUMENTS_PER_MINIAPP)) {
     state[summary.id] = { updatedAt: summary.updatedAt, size: summary.size };
   }
   return state;
@@ -152,10 +152,10 @@ interface WatchEntry {
 /**
  * The seen fingerprints and the live watchers.
  *
- * The fingerprint file outlives the host: a change made while the host was off
- * is still a change when the pack next starts. The watchers do not: they exist
- * only while a tab of that pack is open, so nothing is delivered to a closed
- * pack.
+ * The fingerprint file outlives the superapp: a change made while the superapp was off
+ * is still a change when the miniapp next starts. The watchers do not: they exist
+ * only while a tab of that miniapp is open, so nothing is delivered to a closed
+ * miniapp.
  */
 export class LibraryWatch {
   readonly #file: string;
@@ -188,19 +188,19 @@ export class LibraryWatch {
     return new LibraryWatch(file, parsed ?? emptyData(), options.watch ?? watchDirectory);
   }
 
-  /** The pack's documents that changed since the host last saw them. */
+  /** The miniapp's documents that changed since the superapp last saw them. */
   async pending(store: DocumentStore, scope: LibraryScope): Promise<readonly string[]> {
     return this.#serialise(() => this.#diff(store, scope));
   }
 
   /**
-   * Record what the pack has just seen.
+   * Record what the miniapp has just seen.
    *
-   * Called after an open, create or save through the host. A save by the pack is
+   * Called after an open, create or save through the superapp. A save by the miniapp is
    * not an external change, so marking it seen keeps the next `pendingChanges`
-   * honest. The first write for a pack also records the documents already on
+   * honest. The first write for a miniapp also records the documents already on
    * disk as the baseline, so an old document is never reported as "changed" the
-   * first time a pack opens only one of them.
+   * first time a miniapp opens only one of them.
    */
   async markSeen(
     store: DocumentStore,
@@ -209,10 +209,10 @@ export class LibraryWatch {
   ): Promise<void> {
     await this.#serialise(async () => {
       const key = scopeKey(scope);
-      const existing = this.#data.packs[key];
+      const existing = this.#data.miniapps[key];
       const documents =
         existing === undefined
-          ? fingerprints(await store.list(scope.containerId, scope.packId))
+          ? fingerprints(await store.list(scope.containerId, scope.miniappId))
           : { ...existing };
       for (const summary of summaries) {
         if (!isSafeDocumentId(summary.id)) continue;
@@ -220,7 +220,7 @@ export class LibraryWatch {
       }
       this.#data = {
         ...this.#data,
-        packs: { ...this.#data.packs, [key]: documents },
+        miniapps: { ...this.#data.miniapps, [key]: documents },
       };
       await this.#persist();
     });
@@ -230,16 +230,16 @@ export class LibraryWatch {
   async forget(scope: LibraryScope, documentId: string): Promise<void> {
     await this.#serialise(async () => {
       const key = scopeKey(scope);
-      const existing = this.#data.packs[key];
+      const existing = this.#data.miniapps[key];
       if (existing === undefined || existing[documentId] === undefined) return;
       const documents = { ...existing };
       delete documents[documentId];
-      this.#data = { ...this.#data, packs: { ...this.#data.packs, [key]: documents } };
+      this.#data = { ...this.#data, miniapps: { ...this.#data.miniapps, [key]: documents } };
       await this.#persist();
     });
   }
 
-  /** Watch this pack while one of its tabs is open. Two tabs share one watcher. */
+  /** Watch this miniapp while one of its tabs is open. Two tabs share one watcher. */
   async subscribe(
     store: DocumentStore,
     scope: LibraryScope,
@@ -249,7 +249,7 @@ export class LibraryWatch {
     const key = scopeKey(scope);
     let entry = this.#watchers.get(key);
     if (entry === undefined) {
-      const directory = store.directoryFor(scope.containerId, scope.packId);
+      const directory = store.directoryFor(scope.containerId, scope.miniappId);
       await mkdir(directory, { recursive: true });
       const tabs = new Map<string, Subscription>();
       const close = this.#watch(directory, () => {
@@ -284,10 +284,10 @@ export class LibraryWatch {
     return this.#serialise(async () => {
       const changed = await this.#diff(store, scope);
       if (changed.length === 0) return [];
-      const current = await store.list(scope.containerId, scope.packId);
+      const current = await store.list(scope.containerId, scope.miniappId);
       this.#data = {
         ...this.#data,
-        packs: { ...this.#data.packs, [scopeKey(scope)]: fingerprints(current) },
+        miniapps: { ...this.#data.miniapps, [scopeKey(scope)]: fingerprints(current) },
       };
       await this.#persist();
       const entry = this.#watchers.get(scopeKey(scope));
@@ -298,7 +298,7 @@ export class LibraryWatch {
     });
   }
 
-  /** Await every queued scan. Tests use it; the host does not need it. */
+  /** Await every queued scan. Tests use it; the superapp does not need it. */
   async settle(): Promise<void> {
     await this.#queue.catch(() => undefined);
     await this.#writing.catch(() => undefined);
@@ -306,15 +306,15 @@ export class LibraryWatch {
 
   async #diff(store: DocumentStore, scope: LibraryScope): Promise<readonly string[]> {
     const key = scopeKey(scope);
-    const seen = this.#data.packs[key];
-    const current = await store.list(scope.containerId, scope.packId);
+    const seen = this.#data.miniapps[key];
+    const current = await store.list(scope.containerId, scope.miniappId);
 
-    // The first look at a pack is the baseline. The pack never had a view of
+    // The first look at a miniapp is the baseline. The miniapp never had a view of
     // these documents, so none of them is a change.
     if (seen === undefined) {
       this.#data = {
         ...this.#data,
-        packs: { ...this.#data.packs, [key]: fingerprints(current) },
+        miniapps: { ...this.#data.miniapps, [key]: fingerprints(current) },
       };
       await this.#persist();
       return [];

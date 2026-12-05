@@ -1,48 +1,48 @@
-import { Fragment, useCallback, useEffect, useRef, useState } from "react";
-import type { ReactNode, RefObject } from "react";
-import type { PackInstallProgress as PackInstallProgressValue } from "@suite/miniapp/contracts";
+import type { MiniappInstallProgress as MiniappInstallProgressValue } from "@suite/miniapp/contracts";
 import { DENSITIES, DENSITY_LABELS, type Density, PRESETS, type ThemeMode } from "@suite/theme";
+import type { ReactNode, RefObject } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "../Button.js";
 import { cx } from "../cx.js";
-import { PackInstallProgress } from "./PackInstallProgress.js";
-import type { PackStatus } from "./PackCard.js";
-import { hasPackMark, PackMark, type PackMarkSize } from "./PackMark.js";
+import type { MiniappStatus } from "./MiniappCard.js";
+import { MiniappInstallProgress } from "./MiniappInstallProgress.js";
+import { hasMiniappMark, MiniappMark, type MiniappMarkSize } from "./MiniappMark.js";
 import { SuiteMark } from "./SuiteMark.js";
 
 /**
  * First run.
  *
- * A host surface, not a pack and not a Screen: choose the apps, choose how Suite looks, watch
- * them install, then hand the person to an empty Home. The host owns the catalogue, the theme
+ * A superapp surface, not a miniapp and not a Screen: choose the apps, choose how Suite looks, watch
+ * them install, then hand the person to an empty Home. The superapp owns the catalogue, the theme
  * and the installer; this component owns the question and its progress.
  *
  * The composition is the Margin direction: the working column is the step, the 400px margin
  * carries the chosen apps and the action, and neither scrolls the other. At phone the margin
  * becomes a section under the work on Look and the action moves to a fixed bar. Every app row
  * shows only its mark, name, version and one catalogue sentence; the publisher, fingerprint,
- * pack id and access live behind Details.
+ * miniapp id and access live behind Details.
  */
 export type FirstRunStep = "apps" | "appearance" | "install";
 export type FirstRunMode = ThemeMode | "system";
-/** What the host knows about the verified catalogue when the wizard paints. */
+/** What the superapp knows about the verified catalogue when the wizard paints. */
 export type FirstRunCatalogueState = "loading" | "ready" | "error";
 
-export interface FirstRunPack {
+export interface FirstRunMiniapp {
   readonly id: string;
   readonly name: string;
   readonly description?: string;
   readonly version?: string;
-  readonly status?: PackStatus;
+  readonly status?: MiniappStatus;
   /** What the catalogue showed: who signed it and which capabilities it declares. */
   readonly publisher?: string;
-  /** The publisher key fingerprint the catalogue showed, when the host has one. */
+  /** The publisher key fingerprint the catalogue showed, when the superapp has one. */
   readonly publisherFingerprint?: string;
   readonly capabilities?: readonly string[];
 }
 
 export interface FirstRunTheme {
   readonly preset: string;
-  /** `system` keeps following the OS; the host resolves light or dark for the paint. */
+  /** `system` keeps following the OS; the superapp resolves light or dark for the paint. */
   readonly mode: FirstRunMode;
   readonly density: Density;
 }
@@ -60,25 +60,25 @@ export interface FirstRunRow {
 }
 
 export interface FirstRunProps {
-  readonly packs: readonly FirstRunPack[];
+  readonly miniapps: readonly FirstRunMiniapp[];
   readonly theme: FirstRunTheme;
   readonly onThemeChange: (theme: FirstRunTheme) => void;
-  /** Install one pack. The component calls these concurrently, one per selected pack. */
+  /** Install one miniapp. The component calls these concurrently, one per selected miniapp. */
   readonly onInstall: (id: string) => Promise<FirstRunInstall>;
-  /** The stage each install is at, by pack id; absent when the host has none. */
-  readonly installProgress?: (packId: string) => PackInstallProgressValue | null;
-  /** Leave the wizard. The host shows the empty Home only after this returns. */
+  /** The stage each install is at, by miniapp id; absent when the superapp has none. */
+  readonly installProgress?: (miniappId: string) => MiniappInstallProgressValue | null;
+  /** Leave the wizard. The superapp shows the empty Home only after this returns. */
   readonly onComplete: () => void | Promise<void>;
   /**
    * The catalogue's state. `loading` and `error` replace the picker, and an unknown
-   * catalogue cannot be completed: the host would be recording a setup nobody reviewed.
+   * catalogue cannot be completed: the superapp would be recording a setup nobody reviewed.
    */
   readonly catalogueState?: FirstRunCatalogueState;
   /** The catalogue's own refusal sentence, shown verbatim in the error state. */
   readonly catalogueError?: string | null;
   /** Read the catalogue again from the apps step. */
   readonly onRefreshCatalogue?: () => void;
-  /** Story and resumed-flow seams; the host omits both on a fresh install. */
+  /** Story and resumed-flow seams; the superapp omits both on a fresh install. */
   readonly initialStep?: FirstRunStep;
   readonly initialSelected?: readonly string[];
   readonly initialRows?: readonly FirstRunRow[];
@@ -98,8 +98,9 @@ const MODES: readonly { readonly id: FirstRunMode; readonly label: string }[] = 
   { id: "dark", label: "Dark" },
   { id: "system", label: "Follow the system" },
 ];
-const DENSITY_OPTIONS: readonly { readonly id: Density; readonly label: string }[] =
-  DENSITIES.map((density) => ({ id: density, label: DENSITY_LABELS[density] }));
+const DENSITY_OPTIONS: readonly { readonly id: Density; readonly label: string }[] = DENSITIES.map(
+  (density) => ({ id: density, label: DENSITY_LABELS[density] }),
+);
 
 const SHEET_ID = "first-run-details-sheet";
 
@@ -162,9 +163,15 @@ function DoneIcon() {
   );
 }
 
-function AppMark({ pack, size }: { readonly pack: FirstRunPack; readonly size: PackMarkSize }) {
-  if (hasPackMark(pack.id)) return <PackMark id={pack.id} size={size} />;
-  const initial = pack.name.trim().slice(0, 1).toUpperCase();
+function AppMark({
+  miniapp,
+  size,
+}: {
+  readonly miniapp: FirstRunMiniapp;
+  readonly size: MiniappMarkSize;
+}) {
+  if (hasMiniappMark(miniapp.id)) return <MiniappMark id={miniapp.id} size={size} />;
+  const initial = miniapp.name.trim().slice(0, 1).toUpperCase();
   return (
     <span className={cx("first-run__mark", `first-run__mark--${size}`)} aria-hidden="true">
       {initial.length > 0 ? initial : "?"}
@@ -214,12 +221,7 @@ function Choice({
   readonly onClick: () => void;
 }) {
   return (
-    <button
-      type="button"
-      aria-pressed={selected}
-      onClick={onClick}
-      className="first-run__choice"
-    >
+    <button type="button" aria-pressed={selected} onClick={onClick} className="first-run__choice">
       <span className="first-run__tick" aria-hidden="true" />
       {label}
     </button>
@@ -287,7 +289,13 @@ function Appearance({
   );
 }
 
-function Preview({ theme, sample }: { readonly theme: FirstRunTheme; readonly sample: FirstRunPack }) {
+function Preview({
+  theme,
+  sample,
+}: {
+  readonly theme: FirstRunTheme;
+  readonly sample: FirstRunMiniapp;
+}) {
   const preset = PRESET_OPTIONS.find((option) => option.id === theme.preset)?.label ?? theme.preset;
   const mode = MODES.find((option) => option.id === theme.mode)?.label ?? theme.mode;
   const density = DENSITY_LABELS[theme.density];
@@ -301,7 +309,7 @@ function Preview({ theme, sample }: { readonly theme: FirstRunTheme; readonly sa
       </div>
       <div className="first-run__preview-sample" aria-hidden="true">
         <div className="first-run__sample-bar">
-          <AppMark pack={sample} size="sm" />
+          <AppMark miniapp={sample} size="sm" />
           <span className="first-run__sample-name">{sample.name}</span>
           <span className="first-run__sample-pill">Local only</span>
         </div>
@@ -327,7 +335,7 @@ const ACCESS_COPY: Readonly<Record<string, string>> = {
   documents: "Keeps its own documents on this device",
   files: "Reads and writes files in its own folder",
   network: "Connects to the sites it declares",
-  "identity.pack": "Uses a key derived for this app",
+  "identity.miniapp": "Uses a key derived for this app",
   recents: "Reads your recent files",
   notifications: "Can show reminders",
 };
@@ -336,17 +344,17 @@ function accessCopy(capability: string): string {
   return ACCESS_COPY[capability] ?? capability.replace(/[._]/gu, " ");
 }
 
-/** The publisher's name from a host string that may also carry its key fingerprint. */
+/** The publisher's name from a superapp string that may also carry its key fingerprint. */
 function publisherName(publisher: string | undefined): string | null {
   if (publisher === undefined) return null;
   const [name = ""] = publisher.split(" · ");
   return name.length > 0 ? name : null;
 }
 
-function DetailsContent({ pack }: { readonly pack: FirstRunPack }) {
-  const publisher = publisherName(pack.publisher);
-  const fingerprint = pack.publisherFingerprint?.trim();
-  const access = [...new Set((pack.capabilities ?? []).map(accessCopy))];
+function DetailsContent({ miniapp }: { readonly miniapp: FirstRunMiniapp }) {
+  const publisher = publisherName(miniapp.publisher);
+  const fingerprint = miniapp.publisherFingerprint?.trim();
+  const access = [...new Set((miniapp.capabilities ?? []).map(accessCopy))];
 
   return (
     <div className="first-run__details-body">
@@ -359,8 +367,8 @@ function DetailsContent({ pack }: { readonly pack: FirstRunPack }) {
             <dd className="first-run__mono">{fingerprint}</dd>
           </>
         )}
-        <dt>Pack id</dt>
-        <dd className="first-run__mono">{pack.id}</dd>
+        <dt>Miniapp id</dt>
+        <dd className="first-run__mono">{miniapp.id}</dd>
         {access.length === 0 ? null : (
           <>
             <dt>Access</dt>
@@ -374,39 +382,35 @@ function DetailsContent({ pack }: { readonly pack: FirstRunPack }) {
           </>
         )}
       </dl>
-      <p className="first-run__details-foot">
-        Signature verified against the signed catalogue.
-      </p>
+      <p className="first-run__details-foot">Signature verified against the signed catalogue.</p>
     </div>
   );
 }
 
 function DetailsHead({
-  pack,
+  miniapp,
   closeRef,
   variant,
   onClose,
 }: {
-  readonly pack: FirstRunPack;
+  readonly miniapp: FirstRunMiniapp;
   readonly closeRef?: RefObject<HTMLButtonElement | null>;
   readonly variant: "popover" | "sheet";
   readonly onClose: () => void;
 }) {
-  const publisher = publisherName(pack.publisher);
+  const publisher = publisherName(miniapp.publisher);
   return (
     <div className={variant === "sheet" ? "first-run__sheet-head" : "first-run__popover-head"}>
-      <AppMark pack={pack} size="lg" />
+      <AppMark miniapp={miniapp} size="lg" />
       <div className="min-w-0 flex-1">
         <h2
-          className={
-            variant === "sheet" ? "first-run__sheet-title" : "first-run__popover-title"
-          }
+          className={variant === "sheet" ? "first-run__sheet-title" : "first-run__popover-title"}
           {...(variant === "sheet" ? { id: "first-run-sheet-title" } : {})}
         >
-          {pack.name}
+          {miniapp.name}
         </h2>
         <p className={variant === "sheet" ? "first-run__sheet-sub" : "first-run__popover-sub"}>
-          {pack.version === undefined ? "Version not listed" : `Version ${pack.version}`}
+          {miniapp.version === undefined ? "Version not listed" : `Version ${miniapp.version}`}
           {publisher === null ? "" : ` · ${publisher}`}
         </p>
       </div>
@@ -424,40 +428,38 @@ function DetailsHead({
 }
 
 function ReviewRow({
-  pack,
+  miniapp,
   open,
   phone,
   onToggle,
 }: {
-  readonly pack: FirstRunPack;
+  readonly miniapp: FirstRunMiniapp;
   readonly open: boolean;
   readonly phone: boolean;
-  readonly onToggle: (pack: FirstRunPack, trigger: HTMLButtonElement) => void;
+  readonly onToggle: (miniapp: FirstRunMiniapp, trigger: HTMLButtonElement) => void;
 }) {
   return (
     <li className="first-run__row" data-open={open ? "true" : undefined}>
-      <AppMark pack={pack} size="md" />
+      <AppMark miniapp={miniapp} size="md" />
       <div className="first-run__row-main">
         <div className="first-run__row-top">
-          <span className="first-run__row-name">{pack.name}</span>
-          {pack.version === undefined ? null : (
-            <span className="first-run__row-version">{pack.version}</span>
+          <span className="first-run__row-name">{miniapp.name}</span>
+          {miniapp.version === undefined ? null : (
+            <span className="first-run__row-version">{miniapp.version}</span>
           )}
         </div>
-        {pack.description === undefined ? null : (
-          <p className="first-run__row-desc">{pack.description}</p>
+        {miniapp.description === undefined ? null : (
+          <p className="first-run__row-desc">{miniapp.description}</p>
         )}
       </div>
       <button
         type="button"
         className="first-run__details"
         data-first-run-details-trigger=""
-        aria-label={`Details for ${pack.name}`}
-        aria-controls={phone ? SHEET_ID : `first-run-details-${pack.id}`}
-        {...(phone
-          ? { "aria-haspopup": "dialog" as const }
-          : { "aria-expanded": open })}
-        onClick={(event) => onToggle(pack, event.currentTarget)}
+        aria-label={`Details for ${miniapp.name}`}
+        aria-controls={phone ? SHEET_ID : `first-run-details-${miniapp.id}`}
+        {...(phone ? { "aria-haspopup": "dialog" as const } : { "aria-expanded": open })}
+        onClick={(event) => onToggle(miniapp, event.currentTarget)}
       >
         Details
         <ChevronIcon />
@@ -467,19 +469,19 @@ function ReviewRow({
 }
 
 function PickerRow({
-  pack,
+  miniapp,
   selected,
   onSelect,
 }: {
-  readonly pack: FirstRunPack;
+  readonly miniapp: FirstRunMiniapp;
   readonly selected: boolean;
   readonly onSelect: () => void;
 }) {
-  const available = (pack.status ?? "available") === "available";
+  const available = (miniapp.status ?? "available") === "available";
   const status =
-    pack.status === "installed"
+    miniapp.status === "installed"
       ? "Already installed"
-      : pack.status === "update"
+      : miniapp.status === "update"
         ? "Update available"
         : available
           ? null
@@ -496,16 +498,16 @@ function PickerRow({
           if (available) onSelect();
         }}
       >
-        <AppMark pack={pack} size="lg" />
+        <AppMark miniapp={miniapp} size="lg" />
         <span className="first-run__pick-main">
           <span className="first-run__pick-top">
-            <span className="first-run__pick-name">{pack.name}</span>
-            {pack.version === undefined ? null : (
-              <span className="first-run__pick-version">{pack.version}</span>
+            <span className="first-run__pick-name">{miniapp.name}</span>
+            {miniapp.version === undefined ? null : (
+              <span className="first-run__pick-version">{miniapp.version}</span>
             )}
           </span>
-          {pack.description === undefined ? null : (
-            <span className="first-run__pick-desc">{pack.description}</span>
+          {miniapp.description === undefined ? null : (
+            <span className="first-run__pick-desc">{miniapp.description}</span>
           )}
           {status === null ? null : <span className="first-run__pick-status">{status}</span>}
         </span>
@@ -520,30 +522,30 @@ function PickerRow({
 }
 
 function InstallRow({
-  pack,
+  miniapp,
   row,
   progress,
   onRetry,
 }: {
-  readonly pack: FirstRunPack | undefined;
+  readonly miniapp: FirstRunMiniapp | undefined;
   readonly row: FirstRunRow;
-  readonly progress: PackInstallProgressValue | null;
+  readonly progress: MiniappInstallProgressValue | null;
   readonly onRetry: (id: string) => void;
 }) {
-  const name = pack?.name ?? row.id;
+  const name = miniapp?.name ?? row.id;
   const failed = row.state === "failed";
   const installed = row.state === "installed";
-  const markPack = pack ?? { id: row.id, name };
+  const markMiniapp = miniapp ?? { id: row.id, name };
 
   return (
     <li className="first-run__row first-run__install-row">
-      <AppMark pack={markPack} size="lg" />
+      <AppMark miniapp={markMiniapp} size="lg" />
       <div className="first-run__row-main">
         <div className="first-run__row-top">
           <span className="first-run__row-name">{name}</span>
         </div>
-        {pack?.description === undefined ? null : (
-          <p className="first-run__row-desc">{pack.description}</p>
+        {miniapp?.description === undefined ? null : (
+          <p className="first-run__row-desc">{miniapp.description}</p>
         )}
         {progress === null ? (
           installed ? null : (
@@ -556,7 +558,7 @@ function InstallRow({
           )
         ) : (
           <div className="first-run__progress">
-            <PackInstallProgress progress={progress} label={name} />
+            <MiniappInstallProgress progress={progress} label={name} />
           </div>
         )}
       </div>
@@ -589,21 +591,21 @@ function InstallRow({
 }
 
 function SummaryRow({
-  pack,
+  miniapp,
   state,
   tone,
 }: {
-  readonly pack: FirstRunPack;
+  readonly miniapp: FirstRunMiniapp;
   readonly state?: string;
   readonly tone?: "success" | "danger";
 }) {
   return (
     <li className="first-run__summary-row">
-      <AppMark pack={pack} size="sm" />
-      <span className="first-run__summary-name">{pack.name}</span>
+      <AppMark miniapp={miniapp} size="sm" />
+      <span className="first-run__summary-name">{miniapp.name}</span>
       {state === undefined ? (
-        pack.version === undefined ? null : (
-          <span className="first-run__summary-state">{pack.version}</span>
+        miniapp.version === undefined ? null : (
+          <span className="first-run__summary-state">{miniapp.version}</span>
         )
       ) : (
         <span
@@ -620,7 +622,7 @@ function SummaryRow({
 interface ActionsProps {
   readonly step: FirstRunStep;
   readonly chosenCount: number;
-  readonly totalPacks: number;
+  readonly totalMiniapps: number;
   readonly unavailableNames: readonly string[];
   readonly installedCount: number;
   readonly totalRows: number;
@@ -638,7 +640,7 @@ interface ActionsProps {
 function Actions({
   step,
   chosenCount,
-  totalPacks,
+  totalMiniapps,
   unavailableNames,
   installedCount,
   totalRows,
@@ -663,12 +665,12 @@ function Actions({
             unavailableNames.length === 1 ? "is" : "are"
           } unavailable on this device`;
     note = catalogueKnown ? (
-      totalPacks === 0 ? (
+      totalMiniapps === 0 ? (
         "No apps chosen"
       ) : (
         <>
           <strong>
-            {chosenCount} of {totalPacks}
+            {chosenCount} of {totalMiniapps}
           </strong>{" "}
           chosen
           {extra === null ? null : <span className="first-run__note-extra">{extra}</span>}
@@ -767,7 +769,7 @@ function Actions({
 }
 
 export function FirstRun({
-  packs,
+  miniapps,
   theme,
   onThemeChange,
   onInstall,
@@ -785,12 +787,12 @@ export function FirstRun({
     () => new Set(initialSelected ?? []),
   );
   /**
-   * The host can mount the wizard before its catalogue scan answers, so the pack list may
-   * arrive on a later paint. Until the person touches the selection, every available pack that
+   * The superapp can mount the wizard before its catalogue scan answers, so the miniapp list may
+   * arrive on a later paint. Until the person touches the selection, every available miniapp that
    * appears is chosen; an installed, update or unavailable row is not a choice for a new
    * profile. A card they clicked stays their answer.
    */
-  const [followPacks, setFollowPacks] = useState(initialSelected === undefined);
+  const [followMiniapps, setFollowMiniapps] = useState(initialSelected === undefined);
   const [rows, setRows] = useState<readonly FirstRunRow[]>(initialRows ?? []);
   const [busy, setBusy] = useState(false);
   const [completeError, setCompleteError] = useState<string | null>(null);
@@ -803,29 +805,29 @@ export function FirstRun({
   const catalogueKnown = catalogueState === "ready";
 
   useEffect(() => {
-    if (!followPacks) return;
+    if (!followMiniapps) return;
     setSelected(
       new Set(
-        packs
-          .filter((pack) => (pack.status ?? "available") === "available")
-          .map((pack) => pack.id),
+        miniapps
+          .filter((miniapp) => (miniapp.status ?? "available") === "available")
+          .map((miniapp) => miniapp.id),
       ),
     );
-  }, [followPacks, packs]);
+  }, [followMiniapps, miniapps]);
 
-  const chosen = packs.filter((pack) => selected.has(pack.id));
-  const unavailableNames = packs
-    .filter((pack) => pack.status === "unavailable")
-    .map((pack) => pack.name);
+  const chosen = miniapps.filter((miniapp) => selected.has(miniapp.id));
+  const unavailableNames = miniapps
+    .filter((miniapp) => miniapp.status === "unavailable")
+    .map((miniapp) => miniapp.name);
   const installedCount = rows.filter((row) => row.state === "installed").length;
   const failedRows = rows.filter((row) => row.state === "failed");
   const failedNames = failedRows.map(
-    (row) => packs.find((candidate) => candidate.id === row.id)?.name ?? row.id,
+    (row) => miniapps.find((candidate) => candidate.id === row.id)?.name ?? row.id,
   );
   const installing = rows.some((row) => row.state === "installing" || row.state === "queued");
   const finished = rows.length > 0 && rows.every((row) => row.state === "installed");
-  const openDetailsPack =
-    openDetails === null ? null : (chosen.find((pack) => pack.id === openDetails) ?? null);
+  const openDetailsMiniapp =
+    openDetails === null ? null : (chosen.find((miniapp) => miniapp.id === openDetails) ?? null);
 
   useEffect(() => {
     setOpenDetails(null);
@@ -833,7 +835,7 @@ export function FirstRun({
 
   useEffect(() => {
     setOpenDetails((current) =>
-      current === null || chosen.some((pack) => pack.id === current) ? current : null,
+      current === null || chosen.some((miniapp) => miniapp.id === current) ? current : null,
     );
   }, [chosen]);
 
@@ -887,7 +889,7 @@ export function FirstRun({
   }, [phone, openDetails, closeDetails]);
 
   function toggle(id: string) {
-    setFollowPacks(false);
+    setFollowMiniapps(false);
     setSelected((current) => {
       const next = new Set(current);
       if (next.has(id)) next.delete(id);
@@ -896,9 +898,9 @@ export function FirstRun({
     });
   }
 
-  function toggleDetails(pack: FirstRunPack, trigger: HTMLButtonElement) {
+  function toggleDetails(miniapp: FirstRunMiniapp, trigger: HTMLButtonElement) {
     triggerRef.current = trigger;
-    setOpenDetails((current) => (current === pack.id ? null : pack.id));
+    setOpenDetails((current) => (current === miniapp.id ? null : miniapp.id));
   }
 
   async function install(ids: readonly string[]) {
@@ -955,7 +957,7 @@ export function FirstRun({
       await onComplete();
     } catch (error) {
       setCompleteError(
-        error instanceof Error ? error.message : "The host could not finish setup.",
+        error instanceof Error ? error.message : "The superapp could not finish setup.",
       );
     } finally {
       setBusy(false);
@@ -973,7 +975,7 @@ export function FirstRun({
       void finish();
       return;
     }
-    const ids = chosen.map((pack) => pack.id);
+    const ids = chosen.map((miniapp) => miniapp.id);
     setRows(ids.map((id) => ({ id, state: "queued", detail: "Waiting" })));
     setStep("install");
     void install(ids);
@@ -1001,7 +1003,7 @@ export function FirstRun({
     <Actions
       step={step}
       chosenCount={chosen.length}
-      totalPacks={packs.length}
+      totalMiniapps={miniapps.length}
       unavailableNames={unavailableNames}
       installedCount={installedCount}
       totalRows={rows.length}
@@ -1010,7 +1012,7 @@ export function FirstRun({
       busy={busy}
       installing={installing}
       onSkip={() => {
-        setFollowPacks(false);
+        setFollowMiniapps(false);
         setSelected(new Set());
         setStep("appearance");
       }}
@@ -1058,9 +1060,7 @@ export function FirstRun({
                   </div>
                 ) : catalogueState === "error" ? (
                   <div className="first-run__notice">
-                    <p role="alert">
-                      {catalogueError ?? "The app catalogue could not be read."}
-                    </p>
+                    <p role="alert">{catalogueError ?? "The app catalogue could not be read."}</p>
                     <p>
                       {onRefreshCatalogue === undefined
                         ? "Setup stays open."
@@ -1076,7 +1076,7 @@ export function FirstRun({
                       </Button>
                     )}
                   </div>
-                ) : packs.length === 0 ? (
+                ) : miniapps.length === 0 ? (
                   <div className="first-run__notice first-run__notice--empty">
                     <p>The signed catalogue has no apps for this device right now.</p>
                     <p>
@@ -1096,12 +1096,12 @@ export function FirstRun({
                   </div>
                 ) : (
                   <ul className="first-run__picker" aria-label="Apps">
-                    {packs.map((pack) => (
+                    {miniapps.map((miniapp) => (
                       <PickerRow
-                        key={pack.id}
-                        pack={pack}
-                        selected={selected.has(pack.id)}
-                        onSelect={() => toggle(pack.id)}
+                        key={miniapp.id}
+                        miniapp={miniapp}
+                        selected={selected.has(miniapp.id)}
+                        onSelect={() => toggle(miniapp.id)}
                       />
                     ))}
                   </ul>
@@ -1113,13 +1113,18 @@ export function FirstRun({
               <>
                 <h1 className="first-run__title">Make it yours.</h1>
                 <p className="first-run__lede">
-                  Pick a palette, a brightness and how much room controls get. The apps follow
-                  the host, so this is the look every app opens in.
+                  Pick a palette, a brightness and how much room controls get. The apps follow the
+                  superapp, so this is the look every app opens in.
                 </p>
                 <Appearance theme={theme} onThemeChange={onThemeChange} />
                 <Preview
                   theme={theme}
-                  sample={packs.find((pack) => pack.id === "canvas") ?? { id: "canvas", name: "Canvas" }}
+                  sample={
+                    miniapps.find((miniapp) => miniapp.id === "canvas") ?? {
+                      id: "canvas",
+                      name: "Canvas",
+                    }
+                  }
                 />
               </>
             ) : null}
@@ -1132,7 +1137,7 @@ export function FirstRun({
                   {rows.map((row) => (
                     <InstallRow
                       key={row.id}
-                      pack={packs.find((candidate) => candidate.id === row.id)}
+                      miniapp={miniapps.find((candidate) => candidate.id === row.id)}
                       row={row}
                       progress={installProgress?.(row.id) ?? null}
                       onRetry={(id) => void install([id])}
@@ -1163,8 +1168,8 @@ export function FirstRun({
                 </p>
               ) : (
                 <ul className="first-run__summary">
-                  {chosen.map((pack) => (
-                    <SummaryRow key={pack.id} pack={pack} />
+                  {chosen.map((miniapp) => (
+                    <SummaryRow key={miniapp.id} miniapp={miniapp} />
                   ))}
                 </ul>
               )
@@ -1177,11 +1182,11 @@ export function FirstRun({
                 </p>
               ) : (
                 <ul className="first-run__list">
-                  {chosen.map((pack) => (
+                  {chosen.map((miniapp) => (
                     <ReviewRow
-                      key={pack.id}
-                      pack={pack}
-                      open={openDetails === pack.id}
+                      key={miniapp.id}
+                      miniapp={miniapp}
+                      open={openDetails === miniapp.id}
                       phone={phone}
                       onToggle={toggleDetails}
                     />
@@ -1193,11 +1198,10 @@ export function FirstRun({
             {step === "install" ? (
               <ul className="first-run__summary">
                 {rows.map((row) => {
-                  const pack =
-                    packs.find((candidate) => candidate.id === row.id) ?? {
-                      id: row.id,
-                      name: row.id,
-                    };
+                  const miniapp = miniapps.find((candidate) => candidate.id === row.id) ?? {
+                    id: row.id,
+                    name: row.id,
+                  };
                   const state =
                     row.state === "failed"
                       ? "Failed"
@@ -1209,7 +1213,7 @@ export function FirstRun({
                   return (
                     <SummaryRow
                       key={row.id}
-                      pack={pack}
+                      miniapp={miniapp}
                       state={state}
                       {...(row.state === "failed"
                         ? { tone: "danger" as const }
@@ -1223,21 +1227,21 @@ export function FirstRun({
             ) : null}
           </div>
           {phone ? null : <div className="first-run__margin-foot">{actions}</div>}
-          {phone || openDetailsPack === null ? null : (
+          {phone || openDetailsMiniapp === null ? null : (
             <div
               ref={popoverRef}
-              id={`first-run-details-${openDetailsPack.id}`}
+              id={`first-run-details-${openDetailsMiniapp.id}`}
               className="first-run__popover"
               role="region"
-              aria-label={`${openDetailsPack.name} details`}
+              aria-label={`${openDetailsMiniapp.name} details`}
             >
               <DetailsHead
-                pack={openDetailsPack}
+                miniapp={openDetailsMiniapp}
                 variant="popover"
                 onClose={() => closeDetails(true)}
               />
               <div className="first-run__popover-body">
-                <DetailsContent pack={openDetailsPack} />
+                <DetailsContent miniapp={openDetailsMiniapp} />
               </div>
             </div>
           )}
@@ -1246,7 +1250,7 @@ export function FirstRun({
 
       {phone ? <div className="first-run__mobile-bar">{actions}</div> : null}
 
-      {phone && openDetailsPack !== null ? (
+      {phone && openDetailsMiniapp !== null ? (
         <dialog
           ref={sheetRef}
           id={SHEET_ID}
@@ -1269,13 +1273,13 @@ export function FirstRun({
         >
           <div className="first-run__grabber" aria-hidden="true" />
           <DetailsHead
-            pack={openDetailsPack}
+            miniapp={openDetailsMiniapp}
             closeRef={sheetCloseRef}
             variant="sheet"
             onClose={() => closeDetails(true)}
           />
           <div className="first-run__sheet-body">
-            <DetailsContent pack={openDetailsPack} />
+            <DetailsContent miniapp={openDetailsMiniapp} />
           </div>
           <div className="first-run__sheet-actions">
             <Button

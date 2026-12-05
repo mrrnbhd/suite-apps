@@ -7,8 +7,8 @@ import type { ChromeApi } from "./chrome/bridge.js";
  * The chrome page's one React root.
  *
  * The preload exposes `window.suiteShell`; this page is a read-only view of the state
- * the main process pushes and calls host actions that answer with the new state. The
- * stylesheet is imported here because the shared surfaces no longer carry a host CSS
+ * the main process pushes and calls superapp actions that answer with the new state. The
+ * stylesheet is imported here because the shared surfaces no longer carry a superapp CSS
  * import; Vite still emits `chrome.css`, which the page's HTML links.
  */
 const api = (globalThis as { suiteShell?: ChromeApi }).suiteShell;

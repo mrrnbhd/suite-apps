@@ -18,7 +18,7 @@ import { memoryDocuments, memoryFiles } from "./test/fakeHost";
  * The prelude installs `window.suitePlanner` from the host's `window.suite`; this test supplies the
  * same services the shell's preload exposes and then boots and renders Planner's own app. It
  * proves the entry is not a blank frame, that a task and a day page cross the bridge, and that an
- * export re-imports with the same content. The Electron window and `suite-pack://` protocol are
+ * export re-imports with the same content. The Electron window and `suite-miniapp://` protocol are
  * exercised by the shell's own tests; a window is not launched here.
  */
 describe("Planner as a pack", () => {

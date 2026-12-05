@@ -1,24 +1,20 @@
-import { useRef, useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import type { SuiteWidgetSize } from "@suite/miniapp/contracts";
+import { useRef, useState } from "react";
 import { expect, fireEvent, screen, userEvent, within } from "storybook/test";
-import { AppShelf } from "./AppShelf.js";
 import {
-  homeGridAppearance,
   screensActions as fixtureActions,
+  homeGridAppearance,
   screensView,
 } from "../../.storybook/workbench/chromeFixtures.js";
-import {
-  ScreensSurface,
-  type ScreensActions,
-  type ScreensSurfaceView,
-} from "./ScreensSurface.js";
+import { AppShelf } from "./AppShelf.js";
+import { type ScreensActions, ScreensSurface, type ScreensSurfaceView } from "./ScreensSurface.js";
 import type { ScreenDetail, ScreenEntry, ScreenWidget } from "./types.js";
-import type { SuiteWidgetSize } from "@suite/miniapp/contracts";
 
 /**
- * Home and the Screen editor, with a small live host.
+ * Home and the Screen editor, with a small live superapp.
  *
- * The harness owns the Screen and the one-step undo the real hosts own. It exists so a
+ * The harness owns the Screen and the one-step undo the real superapps own. It exists so a
  * play test can add, move, resize, remove and undo without inventing a second surface;
  * the component under test is still the real `ScreensSurface`.
  */
@@ -42,10 +38,16 @@ function screenOf(view: ScreensSurfaceView): ScreenDetail | undefined {
 }
 
 function countPlacements(entries: readonly ScreenEntry[]): number {
-  return entries.reduce((count, entry) => count + (entry.kind === "row" ? entry.items.length : 1), 0);
+  return entries.reduce(
+    (count, entry) => count + (entry.kind === "row" ? entry.items.length : 1),
+    0,
+  );
 }
 
-function withScreen(view: ScreensSurfaceView, change: (screen: ScreenDetail) => ScreenDetail): ScreensSurfaceView {
+function withScreen(
+  view: ScreensSurfaceView,
+  change: (screen: ScreenDetail) => ScreenDetail,
+): ScreensSurfaceView {
   const id = activeScreenId(view);
   return {
     ...view,
@@ -77,7 +79,7 @@ function firstFree(entries: readonly ScreenEntry[]): { readonly x: number; reado
 function onlyLauncher(view: ScreensSurfaceView): ScreensSurfaceView {
   return withScreen(view, (screen) => {
     const launcher = screen.widgets.find(
-      (entry) => entry.kind === "widget" && entry.source === "host",
+      (entry) => entry.kind === "widget" && entry.source === "superapp",
     );
     const widgets = launcher === undefined ? [] : [launcher];
     return { ...screen, widgets, placements: countPlacements(widgets) };
@@ -270,29 +272,25 @@ function Actions({
 
 function Harness({
   initial,
-  hostPacks,
+  superappMiniapps,
 }: {
   readonly initial: ScreensSurfaceView;
-  readonly hostPacks: typeof homeGridAppearance.packs;
+  readonly superappMiniapps: typeof homeGridAppearance.miniapps;
 }) {
   const [view, setView] = useState(initial);
   const history = useRef<ScreensSurfaceView | null>(null);
   const actions = Actions({ view, setView, history });
-  const renderHostWidget = (widget: ScreenWidget) =>
+  const renderSuperappWidget = (widget: ScreenWidget) =>
     widget.registryId === "desk.apps" ? (
-      <AppShelf
-        {...homeGridAppearance}
-        packs={hostPacks}
-        onAddApps={() => {}}
-      />
+      <AppShelf {...homeGridAppearance} miniapps={superappMiniapps} onAddApps={() => {}} />
     ) : null;
 
   return (
     <ScreensSurface
       view={view}
       actions={actions}
-      hostLabel="Suite Desk"
-      renderHostWidget={renderHostWidget}
+      superappLabel="Suite Desk"
+      renderSuperappWidget={renderSuperappWidget}
     />
   );
 }
@@ -300,23 +298,23 @@ function Harness({
 const meta = {
   title: "Chrome/ScreensSurface",
   component: Harness,
-  tags: ["pack:suite", "layer:host", "status:experimental"],
-  args: { initial: initialFor(false), hostPacks: homeGridAppearance.packs },
+  tags: ["miniapp:suite", "layer:superapp", "status:experimental"],
+  args: { initial: initialFor(false), superappMiniapps: homeGridAppearance.miniapps },
 } satisfies Meta<typeof Harness>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;
 
 const empty = onlyLauncher(initialFor(false));
-const zeroApps: ScreensSurfaceView = { ...onlyLauncher(initialFor(false)), packs: [] };
+const zeroApps: ScreensSurfaceView = { ...onlyLauncher(initialFor(false)), miniapps: [] };
 
 function story(
   view: ScreensSurfaceView,
   viewport: "desktop" | "tablet" | "phone",
-  packs = homeGridAppearance.packs,
+  miniapps = homeGridAppearance.miniapps,
 ): Story {
   return {
-    args: { initial: view, hostPacks: packs },
+    args: { initial: view, superappMiniapps: miniapps },
     globals: {
       viewport: { value: viewport },
       density: viewport === "phone" ? "comfortable" : "cozy",
@@ -357,7 +355,7 @@ export const EmptyPhone: Story = story(onlyLauncher(initialFor(true)), "phone");
 export const ZeroAppsDesktop: Story = story(zeroApps, "desktop", []);
 export const ZeroAppsTablet: Story = story(zeroApps, "tablet", []);
 export const ZeroAppsPhone: Story = story(
-  { ...onlyLauncher(initialFor(true)), packs: [] },
+  { ...onlyLauncher(initialFor(true)), miniapps: [] },
   "phone",
   [],
 );
@@ -423,7 +421,9 @@ export const AddWidgetPhone: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getAllByRole("button", { name: "Add widget" })[0]!);
-    await expect(screen.findByRole("dialog", { name: "Add a widget" })).resolves.toBeInTheDocument();
+    await expect(
+      screen.findByRole("dialog", { name: "Add a widget" }),
+    ).resolves.toBeInTheDocument();
   },
 };
 
@@ -460,9 +460,11 @@ export const MovePhone: Story = {
     await userEvent.click(canvas.getByLabelText(/Today, 2 by 1/u));
     await userEvent.click(canvas.getByRole("button", { name: "Move Today" }));
     await userEvent.click(screen.getByRole("button", { name: "Move down" }));
-    const order = [...canvasElement.querySelectorAll<HTMLElement>(
-      "#widgets > .widget:not(.widget-row-item), #widgets > .widget-row",
-    )];
+    const order = [
+      ...canvasElement.querySelectorAll<HTMLElement>(
+        "#widgets > .widget:not(.widget-row-item), #widgets > .widget-row",
+      ),
+    ];
     expect(order[2]?.dataset.registryId).toBe("planner.today");
   },
 };
@@ -617,9 +619,11 @@ export const KeyboardPhone: Story = {
     const tile = canvas.getByLabelText(/Today, 2 by 1/u);
     tile.focus();
     await userEvent.keyboard("{ArrowDown}");
-    const order = [...canvasElement.querySelectorAll<HTMLElement>(
-      "#widgets > .widget:not(.widget-row-item), #widgets > .widget-row",
-    )];
+    const order = [
+      ...canvasElement.querySelectorAll<HTMLElement>(
+        "#widgets > .widget:not(.widget-row-item), #widgets > .widget-row",
+      ),
+    ];
     expect(order[2]?.dataset.registryId).toBe("planner.today");
     await userEvent.keyboard("{Delete}");
     await expect(canvas.getByText("Today removed")).toBeInTheDocument();

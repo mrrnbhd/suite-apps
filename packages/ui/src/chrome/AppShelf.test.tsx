@@ -1,9 +1,9 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { AppShelf, type AppShelfProps } from "./AppShelf.js";
-import type { PackRow } from "./types.js";
+import type { MiniappRow } from "./types.js";
 
-const installed = (overrides: Partial<PackRow> = {}): PackRow => ({
+const installed = (overrides: Partial<MiniappRow> = {}): MiniappRow => ({
   id: "canvas",
   name: "Canvas",
   version: "0.4.0",
@@ -20,7 +20,7 @@ const installed = (overrides: Partial<PackRow> = {}): PackRow => ({
 
 function props(overrides: Partial<AppShelfProps> = {}): AppShelfProps {
   return {
-    packs: [],
+    miniapps: [],
     onOpen: vi.fn(),
     onAddApps: vi.fn(),
     ...overrides,
@@ -30,7 +30,7 @@ function props(overrides: Partial<AppShelfProps> = {}): AppShelfProps {
 describe("the launcher shelf", () => {
   it("draws one mark tile per installed app and opens it", () => {
     const onOpen = vi.fn();
-    render(<AppShelf {...props({ packs: [installed()], onOpen })} />);
+    render(<AppShelf {...props({ miniapps: [installed()], onOpen })} />);
 
     expect(screen.getByRole("group", { name: "Apps shelf, 1 app" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Open Canvas" }));
@@ -40,7 +40,7 @@ describe("the launcher shelf", () => {
 
   it("sends Add apps to the catalogue rather than opening a second library", () => {
     const onAddApps = vi.fn();
-    render(<AppShelf {...props({ packs: [installed()], onAddApps })} />);
+    render(<AppShelf {...props({ miniapps: [installed()], onAddApps })} />);
 
     fireEvent.click(screen.getByRole("button", { name: "Add apps" }));
     expect(onAddApps).toHaveBeenCalledTimes(1);
@@ -48,20 +48,20 @@ describe("the launcher shelf", () => {
 
   it("keeps the catalogue and file install reachable with no apps", () => {
     const onAddApps = vi.fn();
-    const onAddPack = vi.fn();
-    render(<AppShelf {...props({ onAddApps, onAddPack })} />);
+    const onAddMiniapp = vi.fn();
+    render(<AppShelf {...props({ onAddApps, onAddMiniapp })} />);
 
     expect(screen.getByRole("group", { name: "Apps shelf, 0 apps" })).toBeInTheDocument();
     expect(screen.getByText("No apps yet")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Add apps" }));
     expect(onAddApps).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByRole("button", { name: "Install from a file…" }));
-    expect(onAddPack).toHaveBeenCalledTimes(1);
+    expect(onAddMiniapp).toHaveBeenCalledTimes(1);
   });
 
   it("uses the initial only for an app with no official artwork", () => {
     const { container } = render(
-      <AppShelf {...props({ packs: [installed({ id: "workshop", name: "Workshop" })] })} />,
+      <AppShelf {...props({ miniapps: [installed({ id: "workshop", name: "Workshop" })] })} />,
     );
     expect(container.querySelector('[data-initial="W"]')).toBeInTheDocument();
   });
@@ -71,7 +71,7 @@ describe("the launcher shelf", () => {
     render(
       <AppShelf
         {...props({
-          onAddPack: () => Promise.reject(new Error("The file was refused.")),
+          onAddMiniapp: () => Promise.reject(new Error("The file was refused.")),
           onError,
         })}
       />,

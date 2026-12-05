@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "suite": {
-    "pack": true
+    "miniapp": true
   },
   "description": "Budget's pack source, its build and its app version. The Electron shell is retired.",
   "scripts": {

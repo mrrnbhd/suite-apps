@@ -23,12 +23,12 @@ import { pathToFileURL } from "node:url";
 
 import {
   CHANNEL_ORDER,
-  README_FILE,
-  ROOT,
   channelTagPattern,
   existingReleases,
   isChannelTag,
   newestPages,
+  README_FILE,
+  ROOT,
   readmeChannelsDrift,
   releaseAssets,
 } from "./release-status.mjs";
@@ -59,7 +59,8 @@ const STABLE_INSTALL = [
     name: "the run.suite.desk stable ref",
   },
   {
-    pattern: /https:\/\/github\.com\/mrrnbhd\/suite-apps\/releases\/latest\/download\/suite-go\.apk/u,
+    pattern:
+      /https:\/\/github\.com\/mrrnbhd\/suite-apps\/releases\/latest\/download\/suite-go\.apk/u,
     name: "the suite-go.apk alias",
   },
   {
@@ -127,7 +128,9 @@ export function siteProblems({ releases, pages, windowsAliasPublished = null }) 
 
   for (const [file, text] of surfaces) {
     if (!RELEASE_LIST.test(text)) {
-      problems.push(`${file}: no link to the release list; expected releases/latest or RELEASES.md`);
+      problems.push(
+        `${file}: no link to the release list; expected releases/latest or RELEASES.md`,
+      );
     }
 
     const seen = new Set();

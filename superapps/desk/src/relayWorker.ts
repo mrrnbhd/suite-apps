@@ -8,18 +8,18 @@ import type { RelayWorkerInput, RelayWorkerOutput } from "./relayWorkerMessages.
  *
  * The relay is the same code `serve` runs (`services/relay/src/child.ts`); only
  * the transport around it changes. A `worker_threads` thread is Node code in
- * the host's own process, so nothing here launches the Electron binary. That
+ * the superapp's own process, so nothing here launches the Electron binary. That
  * matters under Flatpak: the Electron executable is zypak-wrapped, and zypak
  * aborts (`DetermineZygoteStrategy: Assertion failed: bus`) when the sandboxed
  * session bus is absent from the environment the supervisor hands a child.
- * `runAsNode` is also fused off in the packaged host, so an Electron child
+ * `runAsNode` is also fused off in the packaged superapp, so an Electron child
  * could not have run the relay even with a session bus.
  *
  * The handshake is unchanged: `runRelayChild` reads its one `stop` command and
  * writes one JSON line per report. `argv` carries only the store, the bind and
  * the port, and the thread's `env` is the supervisor's whitelist.
  *
- * Worker entry, not a module the host imports: `new Worker(new URL(...))` in
+ * Worker entry, not a module the superapp imports: `new Worker(new URL(...))` in
  * `relaySupervisor.ts` starts it. It is compiled beside that file
  * (`dist/relayWorker.js`) and shipped inside the app's asar.
  */
@@ -62,7 +62,7 @@ const code = await runRelayChild(data?.argv ?? [], {
   stdin,
   stdout,
   stderr,
-  // Signals reach the host's main thread, never this one. The supervisor stops
+  // Signals reach the superapp's main thread, never this one. The supervisor stops
   // the worker with `stop` and terminates the thread when it does not answer.
   installSignals: false,
 });

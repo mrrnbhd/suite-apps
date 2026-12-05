@@ -9,7 +9,7 @@
   <link rel="preload" href="fonts/bitter/bitter-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="landing.css">
   <script>
-    // The docs host is the same Pages artifact. Its root belongs in docs/, not
+    // The docs superapp is the same Pages artifact. Its root belongs in docs/, not
     // on the landing page; links within the docs stay under /docs/ afterwards.
     if (
       location.hostname === "docs.suite.run" &&
@@ -36,7 +36,7 @@
     <nav class="site-nav" aria-label="Suite">
       <a href="#apps">Mini-Apps</a>
       <a href="#local-first">Local-First</a>
-      <a href="#hosts">Desk &amp; Go</a>
+      <a href="#superapps">Desk &amp; Go</a>
       <a href="#install">Install</a>
       <a href="https://docs.suite.run/docs/handbook/">Docs</a>
     </nav>
@@ -192,41 +192,41 @@
     </div>
   </section>
 
-  <section class="hosts" id="hosts">
+  <section class="superapps" id="superapps">
     <div class="wrap">
       <div class="section-head">
         <h2>Suite Desk &amp; Go</h2>
         <p>The same superapp on your computer and your phone. What you learn on one feels familiar on the other.</p>
       </div>
-      <div class="host-pair">
-        <figure class="host host-desk" data-shot="desk" data-shot-label="Suite Desk">
-          <div class="host-media">
+      <div class="superapp-pair">
+        <figure class="superapp superapp-desk" data-shot="desk" data-shot-label="Suite Desk">
+          <div class="superapp-media">
             <div class="desk-frame">
               <div class="desk-bar"><span class="desk-dots" aria-hidden="true"><i></i><i></i><i></i></span><span>Suite Desk</span><span class="desk-bar-end">Home</span></div>
-              <div class="shot-frame host-shot host-shot-desk">
+              <div class="shot-frame superapp-shot superapp-shot-desk">
                 <div data-mini-slot data-mini="desk" aria-hidden="true"></div>
               </div>
             </div>
           </div>
-          <figcaption class="host-caption">
+          <figcaption class="superapp-caption">
             <h3>Suite Desk</h3>
-            <p>One window, a tab for each mini-app, a Home screen and the pack catalogue. Installs and updates from the signed Flatpak remote on Linux.</p>
-            <span class="host-meta">Linux x86_64 · stable channel · alpha · <span data-shot-caption>Suite · light</span></span>
+            <p>One window, a tab for each mini-app, a Home screen and the miniapp catalogue. Installs and updates from the signed Flatpak remote on Linux.</p>
+            <span class="superapp-meta">Linux x86_64 · stable channel · alpha · <span data-shot-caption>Suite · light</span></span>
           </figcaption>
         </figure>
-        <figure class="host host-go" data-shot="go" data-shot-label="Suite Go">
-          <div class="host-media">
+        <figure class="superapp superapp-go" data-shot="go" data-shot-label="Suite Go">
+          <div class="superapp-media">
             <div class="phone">
               <div class="phone-speaker" aria-hidden="true"></div>
-              <div class="shot-frame host-shot host-shot-go">
+              <div class="shot-frame superapp-shot superapp-shot-go">
                 <div data-mini-slot data-mini="go" aria-hidden="true"></div>
               </div>
             </div>
           </div>
-          <figcaption class="host-caption">
+          <figcaption class="superapp-caption">
             <h3>Suite Go</h3>
             <p>The same mini-apps on Android. v0 has quick capture, the home screen and the document handoff; Canvas is still a placeholder.</p>
-            <span class="host-meta">Android arm64 · stable channel · pre-alpha · <span data-shot-caption>Suite · light</span></span>
+            <span class="superapp-meta">Android arm64 · stable channel · pre-alpha · <span data-shot-caption>Suite · light</span></span>
           </figcaption>
         </figure>
       </div>
@@ -257,7 +257,7 @@
       <div class="install-grid">
         <article class="install-block">
           <h3>On Linux</h3>
-          <p>Add the signed Flatpak remote once. Then install the host.</p>
+          <p>Add the signed Flatpak remote once. Then install the superapp.</p>
           <div class="command">
             <pre><code id="remote-cmd">flatpak remote-add --user --if-not-exists --from suite https://flatpak.suite.run/suite.flatpakrepo</code></pre>
             <button class="copy" type="button" data-copy="#remote-cmd" aria-label="Copy the remote command">Copy</button>
@@ -266,7 +266,7 @@
             <pre><code id="desk-cmd">flatpak install --user suite run.suite.desk</code></pre>
             <button class="copy" type="button" data-copy="#desk-cmd" aria-label="Copy the Suite Desk install command">Copy</button>
           </div>
-          <p class="fine">Updates arrive with <code>flatpak update --user</code>. Install the mini-apps from <strong>Settings → Packs</strong>.</p>
+          <p class="fine">Updates arrive with <code>flatpak update --user</code>. Install the mini-apps from <strong>Settings → Miniapps</strong>.</p>
         </article>
 
         <article class="install-block">
@@ -306,7 +306,7 @@
         <a class="docs-link" href="https://docs.suite.run/docs/developer/">
           <span class="docs-kicker">For building on it</span>
           <strong>The developer documentation</strong>
-          <span>The host, the pack contract, the document layer and the gate.</span>
+          <span>The superapp, the miniapp contract, the document layer and the gate.</span>
         </a>
         <a class="docs-link" href="https://github.com/mrrnbhd/suite-apps">
           <span class="docs-kicker">For reading the code</span>

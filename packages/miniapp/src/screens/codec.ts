@@ -16,7 +16,7 @@ import {
  * A Screen is a real file the person owns: one Loro snapshot inside a small, versioned
  * envelope. The envelope is not a second document shape; it exists so an importer can
  * refuse a newer file before decoding the snapshot, and so the file carries the id,
- * name and whether it was the writer's Home without a host path or secret.
+ * name and whether it was the writer's Home without a superapp path or secret.
  *
  * Layout:
  *
@@ -28,7 +28,7 @@ import {
  *
  * The header is canonical by construction: one fixed key order and no whitespace. The
  * payload is the current Screen version; an older payload is migrated by the same chain
- * the host uses for its own stored document. The envelope itself has its own version so
+ * the superapp uses for its own stored document. The envelope itself has its own version so
  * a later container change is a different refusal from a later Screen shape.
  */
 
@@ -86,7 +86,7 @@ function newerScreen(version: number): ScreenRefusal {
 /**
  * Wrap one current Screen document in the portable envelope.
  *
- * `home` records that the writer had made this Screen its Home. It is the only host
+ * `home` records that the writer had made this Screen its Home. It is the only superapp
  * fact in the file; no path, key or app data is added.
  */
 export function exportScreenFile(

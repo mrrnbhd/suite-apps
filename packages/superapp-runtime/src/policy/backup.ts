@@ -2,20 +2,20 @@ import { scrypt } from "@noble/hashes/scrypt.js";
 import { sha256 } from "@noble/hashes/sha2.js";
 
 /**
- * The encrypted host backup container (`S14.1`, `S14.5`, `S14.6`).
+ * The encrypted superapp backup container (`S14.1`, `S14.5`, `S14.6`).
  *
- * One file moves a Suite installation: documents, pack files, host state and,
+ * One file moves a Suite installation: documents, miniapp files, superapp state and,
  * when the person chooses, the device identity. The container is a small
  * readable header followed by one AES-256-GCM ciphertext. The header carries
  * only what decryption needs — the format version, the KDF parameters, a salt,
  * an IV, the cipher name and the ciphertext length — so a later KDF or cipher
  * can migrate without a second file format. The entry table is inside the
- * ciphertext, so document and pack-file names are not exposed.
+ * ciphertext, so document and miniapp-file names are not exposed.
  *
- * The manifest records `host: "desk" | "go"`. The two hosts store different
- * paths, so a bundle moves between machines of the same host; a caller that
- * passes `expectedHost` refuses the other host's bundle before it sees an entry.
- * Cross-host portability is #575 and depends on the portable identity in S2.8.
+ * The manifest records `superapp: "desk" | "go"`. The two superapps store different
+ * paths, so a bundle moves between machines of the same superapp; a caller that
+ * passes `expectedSuperapp` refuses the other superapp's bundle before it sees an entry.
+ * Cross-superapp portability is #575 and depends on the portable identity in S2.8.
  *
  * The module is pure: bytes in, bytes out. It reads no file, no clock and no
  * platform API. Randomness and the creation time are injectable for tests; the
@@ -53,7 +53,7 @@ export const BACKUP_KDF_ALGORITHM = "scrypt";
  * The default scrypt work factor.
  *
  * `N = 2^15`, `r = 8`, `p = 1` costs about 32 MiB and a fraction of a second on
- * a phone or a laptop. It is recorded in every header, so a host can raise it
+ * a phone or a laptop. It is recorded in every header, so a superapp can raise it
  * later and still open an older bundle with the parameters that bundle wrote.
  * The accepted read bound is `N <= 2^16`, `r <= 8`, `p <= 2` (about 64 MiB), so
  * a hostile header cannot force an unbounded allocation on a phone.
@@ -66,10 +66,10 @@ export const DEFAULT_BACKUP_KDF: BackupKdfParameters = {
   dkLen: 32,
 };
 
-/** The host that wrote a bundle. A restore refuses the other host's bundle. */
-export type BackupHost = "desk" | "go";
+/** The superapp that wrote a bundle. A restore refuses the other superapp's bundle. */
+export type BackupSuperapp = "desk" | "go";
 
-export const BACKUP_HOSTS: readonly BackupHost[] = ["desk", "go"];
+export const BACKUP_SUPERAPPS: readonly BackupSuperapp[] = ["desk", "go"];
 
 /** The size budget applied before and after decryption. */
 export interface BackupLimits {
@@ -85,7 +85,7 @@ export interface BackupLimits {
 
 /**
  * The default budget: a bundle is expected to be an installation, not an image
- * library. A host may lower it; a host that raises it owns the memory cost.
+ * library. A superapp may lower it; a superapp that raises it owns the memory cost.
  */
 export const DEFAULT_BACKUP_LIMITS: BackupLimits = {
   maxContainerBytes: 512 * 1024 * 1024,
@@ -96,9 +96,9 @@ export const DEFAULT_BACKUP_LIMITS: BackupLimits = {
 };
 
 /** Every kind of entry a bundle can carry. */
-export type BackupEntryKind = "document" | "pack-file" | "state" | "identity";
+export type BackupEntryKind = "document" | "miniapp-file" | "state" | "identity";
 
-const ENTRY_KINDS: readonly BackupEntryKind[] = ["document", "pack-file", "state", "identity"];
+const ENTRY_KINDS: readonly BackupEntryKind[] = ["document", "miniapp-file", "state", "identity"];
 
 /** One row of the entry table, as the manifest stores it. */
 export interface BackupEntry {
@@ -112,13 +112,13 @@ export interface BackupEntry {
 export interface BackupManifest {
   readonly format: "suite.backup.payload";
   readonly version: typeof BACKUP_PAYLOAD_VERSION;
-  /** The host whose data root the bundle describes. */
-  readonly host: BackupHost;
+  /** The superapp whose data root the bundle describes. */
+  readonly superapp: BackupSuperapp;
   readonly createdAt: number;
   readonly entries: readonly BackupEntry[];
 }
 
-/** One entry a host hands the codec. */
+/** One entry a superapp hands the codec. */
 export interface BackupInputEntry {
   readonly kind: BackupEntryKind;
   readonly path: string;
@@ -166,14 +166,14 @@ export type BackupErrorCode =
   | "damaged"
   | "invalid-entry"
   | "invalid-kdf"
-  | "wrong-host"
+  | "wrong-superapp"
   | "too-large"
   | "unavailable";
 
 /**
  * A refusal a person can read.
  *
- * Each code has one sentence so a host cannot accidentally tell someone their
+ * Each code has one sentence so a superapp cannot accidentally tell someone their
  * passphrase was wrong when the file was merely cut short. The sentence never
  * carries a path, an entry name or a passphrase.
  */
@@ -199,9 +199,9 @@ const SENTENCES: Readonly<Record<BackupErrorCode, string>> = {
   "invalid-entry":
     "This Suite backup names a file or entry that is not allowed. Nothing was changed.",
   "invalid-kdf": "This Suite backup records key-derivation parameters this build cannot use.",
-  "wrong-host":
-    "This backup was written by the other Suite host. A backup moves between machines of the same host; cross-host restore is not supported yet.",
-  "too-large": "This Suite backup is larger than this host will restore. Nothing was changed.",
+  "wrong-superapp":
+    "This backup was written by the other Suite superapp. A backup moves between machines of the same superapp; cross-superapp restore is not supported yet.",
+  "too-large": "This Suite backup is larger than this superapp will restore. Nothing was changed.",
   unavailable: "This build cannot open an encrypted backup.",
 };
 
@@ -221,7 +221,7 @@ export async function createBackup(
   input: readonly BackupInputEntry[],
   passphrase: string,
   options: {
-    readonly host: BackupHost;
+    readonly superapp: BackupSuperapp;
     readonly createdAt?: number;
     readonly salt?: Uint8Array;
     readonly iv?: Uint8Array;
@@ -231,8 +231,8 @@ export async function createBackup(
   if (typeof passphrase !== "string" || passphrase.length === 0) {
     throw new BackupError("invalid-entry", "Enter a passphrase before writing a backup.");
   }
-  if (!BACKUP_HOSTS.includes(options.host)) {
-    throw new BackupError("invalid-entry", "A backup must name the host that wrote it.");
+  if (!BACKUP_SUPERAPPS.includes(options.superapp)) {
+    throw new BackupError("invalid-entry", "A backup must name the superapp that wrote it.");
   }
 
   const kdf = normaliseKdf(options.kdf ?? DEFAULT_BACKUP_KDF);
@@ -254,7 +254,7 @@ export async function createBackup(
   const manifest: BackupManifest = {
     format: "suite.backup.payload",
     version: BACKUP_PAYLOAD_VERSION,
-    host: options.host,
+    superapp: options.superapp,
     createdAt,
     entries: sorted.map((entry) => ({
       kind: entry.kind,
@@ -305,7 +305,7 @@ export async function openBackup(
   bytes: Uint8Array,
   passphrase: string,
   options: {
-    readonly expectedHost?: BackupHost;
+    readonly expectedSuperapp?: BackupSuperapp;
     readonly limits?: Partial<BackupLimits>;
   } = {},
 ): Promise<OpenedBackup> {
@@ -368,8 +368,8 @@ export async function openBackup(
   }
   const manifest = parseManifest(manifestValue);
 
-  if (options.expectedHost !== undefined && manifest.host !== options.expectedHost) {
-    fail("wrong-host");
+  if (options.expectedSuperapp !== undefined && manifest.superapp !== options.expectedSuperapp) {
+    fail("wrong-superapp");
   }
   if (manifest.entries.length > limits.maxEntries) {
     fail("too-large", `The entry limit is ${limits.maxEntries}.`);
@@ -405,10 +405,10 @@ export async function openBackup(
 /**
  * Whether a relative path belongs in a bundle.
  *
- * This is the one inclusion rule both hosts share. It returns the entry kind, or
- * `null` for a path a backup deliberately leaves out: caches, downloaded pack
+ * This is the one inclusion rule both superapps share. It returns the entry kind, or
+ * `null` for a path a backup deliberately leaves out: caches, downloaded miniapp
  * archives, logs, development files, locks, temporary files and quarantine
- * copies. `pack-files/` and the desktop host's historical `files/` both name the
+ * copies. `miniapp-files/` and the desktop superapp's historical `files/` both name the
  * same store.
  */
 export function classifyBackupPath(relativePath: string): BackupEntryKind | null {
@@ -418,7 +418,7 @@ export function classifyBackupPath(relativePath: string): BackupEntryKind | null
   const lowerName = name.toLowerCase();
   const first = segments[0] ?? "";
 
-  // Host-level directories are excluded only at the root. A pack may legitimately
+  // Superapp-level directories are excluded only at the root. A miniapp may legitimately
   // keep a folder called `cache` or `logs` inside its own documents or files.
   if (
     first === ".dev" ||
@@ -432,7 +432,7 @@ export function classifyBackupPath(relativePath: string): BackupEntryKind | null
     first === "node_modules" ||
     first === ".git" ||
     first === "catalogue" ||
-    first === "packs" ||
+    first === "miniapps" ||
     first === "relay" ||
     first === ".backups" ||
     first === "recovered" ||
@@ -460,7 +460,7 @@ export function classifyBackupPath(relativePath: string): BackupEntryKind | null
   }
 
   if (first === "documents") return "document";
-  if (first === "pack-files" || first === "files") return "pack-file";
+  if (first === "miniapp-files" || first === "files") return "miniapp-file";
   if (first === "identity") return "identity";
   if (
     first === "trust" ||
@@ -471,7 +471,7 @@ export function classifyBackupPath(relativePath: string): BackupEntryKind | null
     relativePath === "reminders.json" ||
     relativePath === "spaces.loro" ||
     relativePath === "screens.json" ||
-    relativePath === "installed-packs.json"
+    relativePath === "installed-miniapps.json"
   ) {
     return "state";
   }
@@ -599,7 +599,7 @@ function normaliseLimits(value: Partial<BackupLimits> | undefined): BackupLimits
     limits.maxEntries,
   ]) {
     if (!Number.isSafeInteger(amount) || amount <= 0) {
-      throw new BackupError("invalid-entry", "The host passed an invalid backup size limit.");
+      throw new BackupError("invalid-entry", "The superapp passed an invalid backup size limit.");
     }
   }
   return limits;
@@ -615,7 +615,7 @@ function parseManifest(value: unknown): BackupManifest {
   if (record.format !== "suite.backup.payload" || record.version !== BACKUP_PAYLOAD_VERSION) {
     fail("damaged");
   }
-  if (!BACKUP_HOSTS.includes(record.host as BackupHost)) fail("wrong-host");
+  if (!BACKUP_SUPERAPPS.includes(record.superapp as BackupSuperapp)) fail("wrong-superapp");
   if (!Number.isSafeInteger(record.createdAt) || (record.createdAt as number) <= 0) fail("damaged");
   if (!Array.isArray(record.entries)) fail("damaged");
 
@@ -645,7 +645,7 @@ function parseManifest(value: unknown): BackupManifest {
   return {
     format: "suite.backup.payload",
     version: BACKUP_PAYLOAD_VERSION,
-    host: record.host as BackupHost,
+    superapp: record.superapp as BackupSuperapp,
     createdAt: record.createdAt as number,
     entries,
   };

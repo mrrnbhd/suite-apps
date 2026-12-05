@@ -7,10 +7,10 @@ newest published build of a maintained surface, and the branch it was cut from, 
 An older build is expected to be replaced, not patched; a retired app keeps the artifact it last
 published.
 
-A pack is signed data, and the host treats it as untrusted even after verification. The host checks
-the manifest signature and every listed file hash against the pinned key before a pack is installed
-and run; the pack's renderer gets no Node, no `nodeIntegration` and its own session. An unsigned
-directory pack requires `SUITE_DESK_DEV_PACKS=1` in an unpackaged checkout; a packaged build ignores
+A miniapp is signed data, and the superapp treats it as untrusted even after verification. The superapp checks
+the manifest signature and every listed file hash against the pinned key before a miniapp is installed
+and run; the miniapp's renderer gets no Node, no `nodeIntegration` and its own session. An unsigned
+directory miniapp requires `SUITE_DESK_DEV_MINIAPPS=1` in an unpackaged checkout; a packaged build ignores
 the switch.
 
 ## Reporting a vulnerability
@@ -29,17 +29,17 @@ There is no bug bounty. We aim to acknowledge a report within three working days
 mitigation or advisory when one exists. GitHub's form is the only private channel today; once mail
 on the project domain is live, an email address will replace the form and this page will name it.
 
-## Scope: the host is the boundary, a pack is untrusted
+## Scope: the superapp is the boundary, a miniapp is untrusted
 
-The host is the trust boundary. The main process maps a sender's `webContents` to a pack and scopes
-every document call by that mapping; a pack id in a request is ignored. A pack declares capabilities
-and the host refuses one it does not implement, denies permissions wholesale, and keeps documents and
-files as scoped bytes inside the pack's own roots.
+The superapp is the trust boundary. The main process maps a sender's `webContents` to a miniapp and scopes
+every document call by that mapping; a miniapp id in a request is ignored. A miniapp declares capabilities
+and the superapp refuses one it does not implement, denies permissions wholesale, and keeps documents and
+files as scoped bytes inside the miniapp's own roots.
 
-- A pack that exceeds its declared capabilities, reads another pack's documents or files, reaches
+- A miniapp that exceeds its declared capabilities, reads another miniapp's documents or files, reaches
   another origin, survives a failed verification, or reaches the network without `network` is a
   vulnerability.
-- A pack that does what its declared capabilities allow is the capability model working, not a
+- A miniapp that does what its declared capabilities allow is the capability model working, not a
   break.
 
 ## Where the detail lives
@@ -48,25 +48,25 @@ This page owns the reporting channel and the supported state. The threat models 
 
 | Surface | Owner |
 | --- | --- |
-| Desktop host: pack isolation, files, network, install | [superapps/desk/SECURITY.md](superapps/desk/SECURITY.md) |
+| Desktop superapp: miniapp isolation, files, network, install | [superapps/desk/SECURITY.md](superapps/desk/SECURITY.md) |
 | Relay: ciphertext, membership, transport, accepted risk | [services/relay/SECURITY.md](services/relay/SECURITY.md) |
 
 Go keeps its app-specific facts in [superapps/go/SECURITY.md](superapps/go/SECURITY.md). Canvas, Budget,
-Help and Planner ship as packs, so the [desktop host](superapps/desk/SECURITY.md) owns their boundary.
+Help and Planner ship as miniapps, so the [desktop superapp](superapps/desk/SECURITY.md) owns their boundary.
 
 ## Out of scope
 
-- A pack doing what its declared capabilities allow.
-- A compromised host, or a Chromium escape. Pack isolation is capability-level inside one OS
-  sandbox, not a separate OS sandbox per pack; a compromised host can read everything it brokers.
+- A miniapp doing what its declared capabilities allow.
+- A compromised superapp, or a Chromium escape. Miniapp isolation is capability-level inside one OS
+  sandbox, not a separate OS sandbox per miniapp; a compromised superapp can read everything it brokers.
 - A local actor who can already write the data directory, including a symlink race between a check
-  and a read. A pack cannot create a symlink, so that actor is outside the boundary.
-- A build you modified, a debug-signed artifact, or an unsigned development pack.
+  and a read. A miniapp cannot create a symlink, so that actor is outside the boundary.
+- A build you modified, a debug-signed artifact, or an unsigned development miniapp.
 - Traffic dropping against a relay you run; the relay's page records it as accepted.
 
 ## Coordinated disclosure
 
 Report privately and leave the details out of public issues until a fix, mitigation or advisory
-exists. A host advisory is a release note, never a silent update. A pack advisory follows the
+exists. A superapp advisory is a release note, never a silent update. A miniapp advisory follows the
 revocation rule in [Governance](docs/spec/governance.md): it blocks new installs and leaves the
 person to disable or remove what is already installed.

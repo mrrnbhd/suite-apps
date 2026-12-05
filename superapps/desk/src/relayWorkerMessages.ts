@@ -7,7 +7,7 @@
  * the relay is a thread or, before this, a process.
  */
 
-/** Supervisor to worker: one stdin line, or the host closing the pipe. */
+/** Supervisor to worker: one stdin line, or the superapp closing the pipe. */
 export type RelayWorkerInput =
   | { readonly type: "line"; readonly line: string }
   | { readonly type: "close" };

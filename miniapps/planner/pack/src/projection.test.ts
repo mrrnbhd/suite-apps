@@ -16,7 +16,7 @@ describe("Planner's reminder projection", () => {
     );
     const later = doc.createTask({ title: "Send it", remindAt: LATER }, NOW);
 
-    const rows = projectReminders(doc.snapshot(), { packId: "planner", now: NOW });
+    const rows = projectReminders(doc.snapshot(), { miniappId: "planner", now: NOW });
 
     expect(rows).toEqual([
       {
@@ -45,13 +45,13 @@ describe("Planner's reminder projection", () => {
     doc.createTask({ title: "Past", remindAt: "2026-11-24T08:00:00.000Z" }, NOW);
     doc.createTask({ title: "No time" }, NOW);
 
-    expect(projectReminders(doc.snapshot(), { packId: "planner", now: NOW })).toEqual([]);
+    expect(projectReminders(doc.snapshot(), { miniappId: "planner", now: NOW })).toEqual([]);
 
     const disabled = WorkspaceDocument.create({ now: NOW });
     disabled.createTask({ title: "Off", remindAt: LATER }, NOW);
     disabled.updateSettings({ remindersEnabled: false });
 
-    expect(projectReminders(disabled.snapshot(), { packId: "planner", now: NOW })).toEqual([]);
+    expect(projectReminders(disabled.snapshot(), { miniappId: "planner", now: NOW })).toEqual([]);
   });
 
   it("is idempotent for the same snapshot and instant", () => {
@@ -59,8 +59,8 @@ describe("Planner's reminder projection", () => {
     doc.createTask({ title: "One", remindAt: LATER }, NOW);
     const bytes = doc.snapshot();
 
-    const first = projectReminders(bytes, { packId: "planner", now: NOW });
-    const second = projectReminders(bytes, { packId: "planner", now: NOW });
+    const first = projectReminders(bytes, { miniappId: "planner", now: NOW });
+    const second = projectReminders(bytes, { miniappId: "planner", now: NOW });
 
     expect(second).toEqual(first);
   });
@@ -87,7 +87,7 @@ describe("Planner's reminder projection", () => {
     const bytes = doc.snapshot();
 
     const started = performance.now();
-    const rows = projectReminders(bytes, { packId: "planner", now: NOW });
+    const rows = projectReminders(bytes, { miniappId: "planner", now: NOW });
     const elapsed = performance.now() - started;
 
     console.info(

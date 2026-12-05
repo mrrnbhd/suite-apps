@@ -2,29 +2,34 @@ import { createHash } from "node:crypto";
 import { createReadStream } from "node:fs";
 import { readdir, stat } from "node:fs/promises";
 import { join } from "node:path";
-import { type HostDeclaration, isPublisherKey, platformFit, platformFitView } from "@suite/miniapp";
-import type { PackInstallFailedStage, PackInstallProgress } from "@suite/miniapp/contracts";
+import {
+  isPublisherKey,
+  platformFit,
+  platformFitView,
+  type SuperappDeclaration,
+} from "@suite/miniapp";
+import type { MiniappInstallFailedStage, MiniappInstallProgress } from "@suite/miniapp/contracts";
 import { publisherKeyDigest, publisherKeyFingerprint } from "@suite/miniapp/trust";
 import {
-  checkPackArchive,
-  comparePackVersions,
-  InstalledPackError,
-  type InstalledPackInfo,
-  type InstalledPackIssue,
-  installPackArchive,
+  checkMiniappArchive,
+  compareMiniappVersions,
+  InstalledMiniappError,
+  type InstalledMiniappInfo,
+  type InstalledMiniappIssue,
+  installMiniappArchive,
   MAX_ARCHIVE_BYTES,
-  type PackTrustOptions,
-} from "./installedPacks.js";
-import { HOST_DECLARATION } from "./packs.js";
+  type MiniappTrustOptions,
+} from "./installedMiniapps.js";
+import { SUPERAPP_DECLARATION } from "./miniapps.js";
 import type {
   CatalogueEntry,
   CataloguePlatform,
-  PackCapability,
-  PackPublisherView,
+  MiniappCapability,
+  MiniappPublisherView,
 } from "./shared.js";
 
 /**
- * The pack catalogue.
+ * The miniapp catalogue.
  *
  * The local directory is the distribution path the decision record names:
  * `.suiteminiapp` files in `<dataRoot>/catalogue` by default, overridable with
@@ -34,16 +39,16 @@ import type {
  * When the operator-signed index has been verified, the same surface also consumes it. This module
  * never parses or checks the index; it receives only the verified result through
  * `VerifiedCatalogueIndex`. Every archive is still read and verified here with the installer's
- * rules: manifest signature against the trust store, host fit, capability list and every file hash.
+ * rules: manifest signature against the trust store, superapp fit, capability list and every file hash.
  * An indexed entry must also match the digest-size-identity the index displayed, or it is refused
  * (S12.7).
  *
  * A refused archive still appears, with the refusal sentence, because hiding it
  * would leave a person wondering why a file did nothing. It is never partially
- * extracted and `installCataloguePack` refuses it again before reading bytes.
+ * extracted and `installCatalogueMiniapp` refuses it again before reading bytes.
  */
 
-const PACK_SUFFIX = ".suiteminiapp";
+const MINIAPP_SUFFIX = ".suiteminiapp";
 const SHA256 = /^[a-f0-9]{64}$/u;
 
 /**
@@ -55,33 +60,33 @@ const SHA256 = /^[a-f0-9]{64}$/u;
  * result, and the local directory remains a source when no index is available.
  */
 export interface VerifiedCatalogueIndex {
-  readonly packs: readonly VerifiedIndexPack[];
+  readonly miniapps: readonly VerifiedIndexMiniapp[];
 }
 
 /** One index entry after `indexTrust.ts` verified the index. The archive is not trusted yet. */
-export interface VerifiedIndexPack {
+export interface VerifiedIndexMiniapp {
   readonly id: string;
   readonly name: string;
   readonly version: string;
   readonly description: string | null;
-  readonly capabilities: readonly PackCapability[];
+  readonly capabilities: readonly MiniappCapability[];
   readonly sizeBytes: number;
   readonly sha256: string;
   /**
    * Fetch the archive the index names. It is verified again before install.
    *
-   * A reader may report bytes as it receives them; a host that reads the file whole
+   * A reader may report bytes as it receives them; a superapp that reads the file whole
    * simply ignores the callback.
    */
   readonly readArchive: (onProgress?: (receivedBytes: number) => void) => Promise<Uint8Array>;
 }
 
-/** A catalogue entry plus the host-only fields the chrome never sees. */
-export interface CataloguePack extends CatalogueEntry {
+/** A catalogue entry plus the superapp-only fields the chrome never sees. */
+export interface CatalogueMiniapp extends CatalogueEntry {
   /** Absolute archive path for a local file; null for an index entry. Main-process only. */
   readonly file: string | null;
   /** Which refusal rule produced `refusal`, for the installer's vocabulary. */
-  readonly reason: InstalledPackIssue["reason"] | null;
+  readonly reason: InstalledMiniappIssue["reason"] | null;
   /** The digest the verified index displayed; null for a local directory entry. */
   readonly expectedSha256: string | null;
   /** Read the archive bytes again; the file may have changed since the scan. */
@@ -89,7 +94,7 @@ export interface CataloguePack extends CatalogueEntry {
 }
 
 /** Report one install stage to the surface that started it. */
-export type InstallProgressReporter = (progress: PackInstallProgress) => void;
+export type InstallProgressReporter = (progress: MiniappInstallProgress) => void;
 
 /** What a catalogue install should do to an existing version directory. */
 export interface CatalogueInstallOptions {
@@ -126,41 +131,43 @@ export function catalogueRootFor(
  */
 export async function loadCatalogue(
   root: string,
-  options: PackTrustOptions,
+  options: MiniappTrustOptions,
   index: VerifiedCatalogueIndex | null = null,
-  host: HostDeclaration = HOST_DECLARATION,
-): Promise<readonly CataloguePack[]> {
-  const local = await scanDirectory(root, options, host);
+  superapp: SuperappDeclaration = SUPERAPP_DECLARATION,
+): Promise<readonly CatalogueMiniapp[]> {
+  const local = await scanDirectory(root, options, superapp);
   const indexed =
     index === null
       ? []
-      : await Promise.all(index.packs.map((pack) => inspectIndexPack(pack, options, host)));
+      : await Promise.all(
+          index.miniapps.map((miniapp) => inspectIndexMiniapp(miniapp, options, superapp)),
+        );
 
-  const merged = new Map<string, CataloguePack>();
-  for (const pack of local) merged.set(catalogueKey(pack), pack);
-  for (const pack of indexed) merged.set(catalogueKey(pack), pack);
+  const merged = new Map<string, CatalogueMiniapp>();
+  for (const miniapp of local) merged.set(catalogueKey(miniapp), miniapp);
+  for (const miniapp of indexed) merged.set(catalogueKey(miniapp), miniapp);
 
-  return [...merged.values()].sort(compareCataloguePacks);
+  return [...merged.values()].sort(compareCatalogueMiniapps);
 }
 
 /** The shape the chrome receives. The archive path and refusal reason stay home. */
 export function catalogueEntry(
-  pack: CataloguePack,
+  miniapp: CatalogueMiniapp,
   installedVersion: string | null = null,
 ): CatalogueEntry {
   return {
-    id: pack.id,
-    name: pack.name,
-    version: pack.version,
-    description: pack.description,
-    entry: pack.entry,
-    trusted: pack.trusted,
-    refusal: pack.refusal,
-    publisher: pack.publisher,
-    capabilities: pack.capabilities,
-    platform: pack.platform,
-    sizeBytes: pack.sizeBytes,
-    updateAvailable: isUpdate(pack.version, installedVersion),
+    id: miniapp.id,
+    name: miniapp.name,
+    version: miniapp.version,
+    description: miniapp.description,
+    entry: miniapp.entry,
+    trusted: miniapp.trusted,
+    refusal: miniapp.refusal,
+    publisher: miniapp.publisher,
+    capabilities: miniapp.capabilities,
+    platform: miniapp.platform,
+    sizeBytes: miniapp.sizeBytes,
+    updateAvailable: isUpdate(miniapp.version, installedVersion),
   };
 }
 
@@ -176,19 +183,19 @@ export function catalogueEntry(
  * `replace` is a reinstall: it swaps the version directory only after the new
  * archive verified and extracted into a temporary sibling, so a failed reinstall
  * leaves the previous version running. Documents and files live outside the
- * pack root and are never part of either action.
+ * miniapp root and are never part of either action.
  */
-export async function installCataloguePack(
-  entry: CataloguePack,
-  packsRoot: string,
-  options: PackTrustOptions,
+export async function installCatalogueMiniapp(
+  entry: CatalogueMiniapp,
+  miniappsRoot: string,
+  options: MiniappTrustOptions,
   install: CatalogueInstallOptions = {},
   onProgress: InstallProgressReporter = () => {},
-): Promise<InstalledPackInfo> {
-  const report = (progress: PackInstallProgress): void => onProgress(progress);
+): Promise<InstalledMiniappInfo> {
+  const report = (progress: MiniappInstallProgress): void => onProgress(progress);
 
   if (!entry.trusted) {
-    throw new InstalledPackError(
+    throw new InstalledMiniappError(
       {
         reason: entry.reason ?? "untrusted",
         message: entry.refusal ?? "The catalogue entry was not verified.",
@@ -201,10 +208,10 @@ export async function installCataloguePack(
   // S4.8: refuse at the catalogue, not at launch. The fit was computed from the
   // archive's manifest when the row was listed; an install re-checks it here.
   if (entry.platform.state === "unavailable") {
-    throw new InstalledPackError(
+    throw new InstalledMiniappError(
       {
         reason: "platform",
-        message: entry.platform.reason ?? "That pack is not available on this host.",
+        message: entry.platform.reason ?? "That miniapp is not available on this superapp.",
       },
       entry.id.length > 0 ? entry.id : null,
       entry.version.length > 0 ? entry.version : null,
@@ -214,7 +221,7 @@ export async function installCataloguePack(
   // The catalogue showed this size; it is the display total, not a guess. A reader
   // that cannot report chunks simply reaches the total in one step.
   const totalBytes = entry.sizeBytes > 0 ? entry.sizeBytes : undefined;
-  const download = (receivedBytes: number): PackInstallProgress => ({
+  const download = (receivedBytes: number): MiniappInstallProgress => ({
     stage: "download",
     receivedBytes,
     ...(totalBytes === undefined ? {} : { totalBytes }),
@@ -226,8 +233,8 @@ export async function installCataloguePack(
     bytes = await entry.readArchive((received) => report(download(received)));
     report(download(bytes.byteLength));
     if (bytes.byteLength > MAX_ARCHIVE_BYTES) {
-      throw new InstalledPackError(
-        { reason: "io", message: "The catalogue archive is no longer a readable pack file." },
+      throw new InstalledMiniappError(
+        { reason: "io", message: "The catalogue archive is no longer a readable miniapp file." },
         entry.id,
         entry.version,
       );
@@ -238,8 +245,8 @@ export async function installCataloguePack(
       failedStage: "download",
       detail: stageFailure(error, "download", "The archive could not be read from the catalogue."),
     });
-    if (error instanceof InstalledPackError) throw error;
-    throw new InstalledPackError(
+    if (error instanceof InstalledMiniappError) throw error;
+    throw new InstalledMiniappError(
       { reason: "io", message: "The catalogue archive could not be read." },
       entry.id,
       entry.version,
@@ -248,7 +255,7 @@ export async function installCataloguePack(
 
   report({ stage: "verify" });
   if (entry.expectedSha256 !== null && sha256(bytes) !== entry.expectedSha256) {
-    const failure = new InstalledPackError(
+    const failure = new InstalledMiniappError(
       {
         reason: "invalid",
         message: "The catalogue archive no longer matches the index that was displayed.",
@@ -261,16 +268,16 @@ export async function installCataloguePack(
   }
 
   report({ stage: "extract" });
-  let installed: InstalledPackInfo;
+  let installed: InstalledMiniappInfo;
   try {
-    installed = await installPackArchive(bytes, packsRoot, options, {
+    installed = await installMiniappArchive(bytes, miniappsRoot, options, {
       replace: install.replace === true,
     });
   } catch (error) {
     report({
       stage: "failed",
       failedStage: installFailureStage(error),
-      detail: stageFailure(error, "extract", "The pack could not be written to this device."),
+      detail: stageFailure(error, "extract", "The miniapp could not be written to this device."),
     });
     throw error;
   }
@@ -281,8 +288,8 @@ export async function installCataloguePack(
 }
 
 /** Which stage an installer refusal belongs to, for the card's sentence. */
-function installFailureStage(error: unknown): PackInstallFailedStage {
-  if (!(error instanceof InstalledPackError)) return "extract";
+function installFailureStage(error: unknown): MiniappInstallFailedStage {
+  if (!(error instanceof InstalledMiniappError)) return "extract";
   switch (error.reason) {
     case "files":
     case "extra-files":
@@ -296,29 +303,29 @@ function installFailureStage(error: unknown): PackInstallFailedStage {
 /**
  * The sentence a card can show for one failed stage.
  *
- * An installer refusal already carries host copy. Any other error may be a raw
+ * An installer refusal already carries superapp copy. Any other error may be a raw
  * filesystem or network failure with a path, a syscall or an errno in it, so main logs
  * that object and the card gets a short sentence with no machine detail.
  */
-function stageFailure(error: unknown, stage: PackInstallFailedStage, fallback: string): string {
-  if (error instanceof InstalledPackError) return error.message;
+function stageFailure(error: unknown, stage: MiniappInstallFailedStage, fallback: string): string {
+  if (error instanceof InstalledMiniappError) return error.message;
   console.warn(`[desk] catalogue install ${stage} failed`, error);
   return fallback;
 }
 
 async function scanDirectory(
   root: string,
-  options: PackTrustOptions,
-  host: HostDeclaration,
-): Promise<readonly CataloguePack[]> {
+  options: MiniappTrustOptions,
+  superapp: SuperappDeclaration,
+): Promise<readonly CatalogueMiniapp[]> {
   const entries = await readdir(root, { withFileTypes: true }).catch(() => null);
   if (entries === null) return [];
 
-  const found: CataloguePack[] = [];
+  const found: CatalogueMiniapp[] = [];
   for (const entry of entries.sort((left, right) => left.name.localeCompare(right.name))) {
     if (!entry.isFile()) continue;
-    if (!entry.name.toLowerCase().endsWith(PACK_SUFFIX)) continue;
-    found.push(await inspectFile(join(root, entry.name), entry.name, options, host));
+    if (!entry.name.toLowerCase().endsWith(MINIAPP_SUFFIX)) continue;
+    found.push(await inspectFile(join(root, entry.name), entry.name, options, superapp));
   }
 
   return found;
@@ -327,12 +334,12 @@ async function scanDirectory(
 async function inspectFile(
   file: string,
   name: string,
-  options: PackTrustOptions,
-  host: HostDeclaration,
-): Promise<CataloguePack> {
-  const stem = name.slice(0, name.length - PACK_SUFFIX.length);
+  options: MiniappTrustOptions,
+  superapp: SuperappDeclaration,
+): Promise<CatalogueMiniapp> {
+  const stem = name.slice(0, name.length - MINIAPP_SUFFIX.length);
   const readArchive = localReader(file);
-  const fallback: CataloguePack = {
+  const fallback: CatalogueMiniapp = {
     id: stem,
     name: stem,
     version: "",
@@ -358,12 +365,17 @@ async function inspectFile(
       return {
         ...fallback,
         sizeBytes: metadata.size,
-        refusal: "That file is too large to be a Suite pack.",
+        refusal: "That file is too large to be a Suite miniapp.",
         reason: "io",
       };
     }
     bytes = await readArchive();
-    return await inspectArchive(bytes, { ...fallback, sizeBytes: metadata.size }, options, host);
+    return await inspectArchive(
+      bytes,
+      { ...fallback, sizeBytes: metadata.size },
+      options,
+      superapp,
+    );
   } catch {
     return fallback;
   }
@@ -373,43 +385,51 @@ async function inspectFile(
  * Check one index entry's archive against what the index displayed, then the
  * installer's own rules. `indexTrust.ts` already verified the index itself.
  */
-async function inspectIndexPack(
-  pack: VerifiedIndexPack,
-  options: PackTrustOptions,
-  host: HostDeclaration,
-): Promise<CataloguePack> {
-  const fallback: CataloguePack = {
-    id: pack.id,
-    name: pack.name,
-    version: pack.version,
-    description: pack.description,
+async function inspectIndexMiniapp(
+  miniapp: VerifiedIndexMiniapp,
+  options: MiniappTrustOptions,
+  superapp: SuperappDeclaration,
+): Promise<CatalogueMiniapp> {
+  const fallback: CatalogueMiniapp = {
+    id: miniapp.id,
+    name: miniapp.name,
+    version: miniapp.version,
+    description: miniapp.description,
     entry: "",
     trusted: false,
     refusal: "The archive could not be read.",
     publisher: null,
-    capabilities: pack.capabilities,
+    capabilities: miniapp.capabilities,
     platform: UNKNOWN_PLATFORM,
-    sizeBytes: pack.sizeBytes,
+    sizeBytes: miniapp.sizeBytes,
     updateAvailable: false,
     file: null,
     reason: "unreadable",
     expectedSha256: null,
-    readArchive: pack.readArchive,
+    readArchive: miniapp.readArchive,
   };
 
   let bytes: Uint8Array;
   try {
-    bytes = await pack.readArchive();
+    bytes = await miniapp.readArchive();
   } catch {
     return fallback;
   }
 
   if (bytes.byteLength > MAX_ARCHIVE_BYTES) {
-    return { ...fallback, refusal: "That archive is too large to be a Suite pack.", reason: "io" };
+    return {
+      ...fallback,
+      refusal: "That archive is too large to be a Suite miniapp.",
+      reason: "io",
+    };
   }
 
-  const expected = pack.sha256.trim().toLowerCase();
-  if (!SHA256.test(expected) || bytes.byteLength !== pack.sizeBytes || sha256(bytes) !== expected) {
+  const expected = miniapp.sha256.trim().toLowerCase();
+  if (
+    !SHA256.test(expected) ||
+    bytes.byteLength !== miniapp.sizeBytes ||
+    sha256(bytes) !== expected
+  ) {
     return {
       ...fallback,
       refusal: "The catalogue index does not match the archive it names.",
@@ -417,20 +437,20 @@ async function inspectIndexPack(
     };
   }
 
-  return inspectArchive(bytes, { ...fallback, expectedSha256: expected }, options, host);
+  return inspectArchive(bytes, { ...fallback, expectedSha256: expected }, options, superapp);
 }
 
 async function inspectArchive(
   bytes: Uint8Array,
-  base: CataloguePack,
-  options: PackTrustOptions,
-  host: HostDeclaration,
-): Promise<CataloguePack> {
-  const check = await checkPackArchive(bytes, options);
+  base: CatalogueMiniapp,
+  options: MiniappTrustOptions,
+  superapp: SuperappDeclaration,
+): Promise<CatalogueMiniapp> {
+  const check = await checkMiniappArchive(bytes, options);
   if (check.ok) {
     const manifest = check.value.manifest;
     // S12.7: the verified manifest must be the one the catalogue displayed.
-    if (base.expectedSha256 !== null && !sameDisplayedPack(base, manifest)) {
+    if (base.expectedSha256 !== null && !sameDisplayedMiniapp(base, manifest)) {
       return {
         ...base,
         trusted: false,
@@ -456,7 +476,7 @@ async function inspectArchive(
         fingerprint: check.value.publisher.fingerprint,
       },
       capabilities: manifest.capabilities,
-      platform: platformFitView(platformFit(manifest, host)),
+      platform: platformFitView(platformFit(manifest, superapp)),
       reason: null,
     };
   }
@@ -472,8 +492,9 @@ async function inspectArchive(
     trusted: false,
     refusal: check.error.message,
     publisher: await cataloguePublisher(manifest, check.error.fingerprint ?? null),
-    capabilities: (manifest?.capabilities ?? []) as readonly PackCapability[],
-    platform: manifest === null ? UNKNOWN_PLATFORM : platformFitView(platformFit(manifest, host)),
+    capabilities: (manifest?.capabilities ?? []) as readonly MiniappCapability[],
+    platform:
+      manifest === null ? UNKNOWN_PLATFORM : platformFitView(platformFit(manifest, superapp)),
     reason: check.error.reason,
   };
 }
@@ -484,9 +505,9 @@ function localReader(
   return async (onProgress) => {
     const metadata = await stat(file);
     if (!metadata.isFile() || metadata.size > MAX_ARCHIVE_BYTES) {
-      throw new InstalledPackError({
+      throw new InstalledMiniappError({
         reason: "io",
-        message: "The catalogue archive is no longer a readable pack file.",
+        message: "The catalogue archive is no longer a readable miniapp file.",
       });
     }
     const chunks: Buffer[] = [];
@@ -501,8 +522,8 @@ function localReader(
   };
 }
 
-function sameDisplayedPack(
-  base: CataloguePack,
+function sameDisplayedMiniapp(
+  base: CatalogueMiniapp,
   manifest: {
     readonly id: string;
     readonly version: string;
@@ -515,17 +536,17 @@ function isUpdate(version: string, installedVersion: string | null): boolean {
   if (installedVersion === null || version.length === 0 || installedVersion.length === 0)
     return false;
   try {
-    return comparePackVersions(version, installedVersion) > 0;
+    return compareMiniappVersions(version, installedVersion) > 0;
   } catch {
     return false;
   }
 }
 
-function catalogueKey(pack: CataloguePack): string {
-  return `${pack.id}\u0000${pack.version}`;
+function catalogueKey(miniapp: CatalogueMiniapp): string {
+  return `${miniapp.id}\u0000${miniapp.version}`;
 }
 
-function compareCataloguePacks(left: CataloguePack, right: CataloguePack): number {
+function compareCatalogueMiniapps(left: CatalogueMiniapp, right: CatalogueMiniapp): number {
   return (
     left.name.localeCompare(right.name) ||
     left.id.localeCompare(right.id) ||
@@ -549,7 +570,7 @@ async function cataloguePublisher(
     readonly publisher?: { readonly id?: string; readonly key: string } | undefined;
   } | null,
   fingerprint: string | null,
-): Promise<PackPublisherView | null> {
+): Promise<MiniappPublisherView | null> {
   const publisher = manifest?.publisher;
   if (publisher === undefined || !isPublisherKey(publisher.key)) return null;
   return {

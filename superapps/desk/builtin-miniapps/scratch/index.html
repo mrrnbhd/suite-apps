@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Scratch</title>
-    <!-- Inline styles are fine; inline scripts are blocked by the host CSP. -->
+    <!-- Inline styles are fine; inline scripts are blocked by the superapp CSP. -->
     <style>
       :root {
         color-scheme: dark;
@@ -143,10 +143,10 @@
   <body>
     <main class="page">
       <header>
-        <p class="eyebrow">Pack <code id="pack-id">…</code></p>
+        <p class="eyebrow">Miniapp <code id="miniapp-id">…</code></p>
         <h1>Scratch</h1>
         <p class="lede">
-          One document, <code>scratch.txt</code>. Documents and pack files are scoped to this pack
+          One document, <code>scratch.txt</code>. Documents and miniapp files are scoped to this miniapp
           id.
         </p>
       </header>

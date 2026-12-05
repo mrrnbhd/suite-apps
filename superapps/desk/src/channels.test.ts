@@ -9,16 +9,16 @@ import {
   CHROME_OVERLAY_CLOSED,
   CHROME_PICK,
   CHROME_STATE,
+  MINIAPP_EVENT,
+  MINIAPP_IPC,
+  MINIAPP_PROJECTION,
   OVERLAY_IPC,
-  PACK_EVENT,
-  PACK_IPC,
-  PACK_PROJECTION,
 } from "./shared.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const chrome = readFileSync(join(here, "preload", "chrome.cjs"), "utf8");
 const overlay = readFileSync(join(here, "preload", "overlay.cjs"), "utf8");
-const pack = readFileSync(join(here, "preload", "pack.cjs"), "utf8");
+const miniapp = readFileSync(join(here, "preload", "miniapp.cjs"), "utf8");
 
 describe("the chrome bridge", () => {
   it.each(Object.entries(CHROME_IPC))(
@@ -28,29 +28,29 @@ describe("the chrome bridge", () => {
     },
   );
 
-  it("exposes install and lifecycle as host chrome, never to a pack", () => {
-    expect(chrome).toContain("installPack: () =>");
-    expect(chrome).toContain("installCataloguePack: (id, version) =>");
-    expect(chrome).toContain("uninstallPack: (id, version) =>");
-    expect(pack).not.toContain("suite:shell:install-pack");
-    expect(pack).not.toContain("suite:shell:install-catalogue-pack");
-    expect(pack).not.toContain("suite:shell:uninstall-pack");
+  it("exposes install and lifecycle as superapp chrome, never to a miniapp", () => {
+    expect(chrome).toContain("installMiniapp: () =>");
+    expect(chrome).toContain("installCatalogueMiniapp: (id, version) =>");
+    expect(chrome).toContain("uninstallMiniapp: (id, version) =>");
+    expect(miniapp).not.toContain("suite:shell:install-miniapp");
+    expect(miniapp).not.toContain("suite:shell:install-catalogue-miniapp");
+    expect(miniapp).not.toContain("suite:shell:uninstall-miniapp");
   });
 
-  it("re-reads the catalogue on one host channel, never from a pack", () => {
+  it("re-reads the catalogue on one superapp channel, never from a miniapp", () => {
     expect(chrome).toContain("refreshCatalogue: () =>");
     expect(chrome).toContain(`"${CHROME_IPC.refreshCatalogue}"`);
-    expect(pack).not.toContain(CHROME_IPC.refreshCatalogue);
+    expect(miniapp).not.toContain(CHROME_IPC.refreshCatalogue);
   });
 
   it("listens on the channel the main process broadcasts to", () => {
     expect(chrome).toContain(`"${CHROME_STATE}"`);
   });
 
-  it("listens for install progress on both host renderers and never on a pack", () => {
+  it("listens for install progress on both superapp renderers and never on a miniapp", () => {
     expect(chrome).toContain("onInstallProgress: (listener) =>");
     expect(chrome).toContain(`"${CHROME_INSTALL_PROGRESS}"`);
-    expect(pack).not.toContain(CHROME_INSTALL_PROGRESS);
+    expect(miniapp).not.toContain(CHROME_INSTALL_PROGRESS);
   });
 
   it("listens for the picker request and hands it to the page", () => {
@@ -62,7 +62,7 @@ describe("the chrome bridge", () => {
     expect(chrome).toContain('exposeInMainWorld("suiteShell"');
   });
 
-  it("asks the host for an overlay and listens for the close and live action", () => {
+  it("asks the superapp for an overlay and listens for the close and live action", () => {
     expect(chrome).toContain('"suite:shell:overlay-open"');
     expect(chrome).toContain('"suite:shell:overlay-close"');
     expect(chrome).toContain(`"${CHROME_OVERLAY_CLOSED}"`);
@@ -107,48 +107,48 @@ describe("the overlay bridge", () => {
   it("lets the overlay hear the install progress its Settings surface shows", () => {
     expect(overlay).toContain("onInstallProgress: (listener) =>");
     expect(overlay).toContain(`"${CHROME_INSTALL_PROGRESS}"`);
-    expect(pack).not.toContain(CHROME_INSTALL_PROGRESS);
+    expect(miniapp).not.toContain(CHROME_INSTALL_PROGRESS);
   });
 
-  it("carries no host action or pack channel the overlay does not need", () => {
-    expect(overlay).not.toContain("suite:shell:open-pack");
+  it("carries no superapp action or miniapp channel the overlay does not need", () => {
+    expect(overlay).not.toContain("suite:shell:open-miniapp");
     expect(overlay).not.toContain("suite:documents:");
-    expect(overlay).not.toContain("suite:pack:");
+    expect(overlay).not.toContain("suite:miniapp:");
   });
 });
 
-describe("the pack bridge", () => {
-  it.each(Object.entries(PACK_IPC))(
+describe("the miniapp bridge", () => {
+  it.each(Object.entries(MINIAPP_IPC))(
     "names the %s channel exactly as shared.ts does",
     (_name, channel) => {
-      expect(pack).toContain(`"${channel}"`);
+      expect(miniapp).toContain(`"${channel}"`);
     },
   );
 
-  it.each(Object.entries(PACK_PROJECTION))(
+  it.each(Object.entries(MINIAPP_PROJECTION))(
     "names the %s projection channel exactly as shared.ts does",
     (_name, channel) => {
-      expect(pack).toContain(`"${channel}"`);
+      expect(miniapp).toContain(`"${channel}"`);
     },
   );
 
-  it.each(Object.entries(PACK_EVENT))(
-    "names the %s pack event exactly as shared.ts does",
+  it.each(Object.entries(MINIAPP_EVENT))(
+    "names the %s miniapp event exactly as shared.ts does",
     (_name, channel) => {
-      expect(pack).toContain(`"${channel}"`);
+      expect(miniapp).toContain(`"${channel}"`);
     },
   );
 
-  it("exposes the one global a pack looks for", () => {
-    expect(pack).toContain('exposeInMainWorld("suite"');
+  it("exposes the one global a miniapp looks for", () => {
+    expect(miniapp).toContain('exposeInMainWorld("suite"');
   });
 
   it("exposes the launch context as an async call", () => {
-    expect(pack).toContain("launch: () => ipcRenderer.invoke");
+    expect(miniapp).toContain("launch: () => ipcRenderer.invoke");
   });
 
-  it("exposes the files service under the pack-side method names", () => {
-    expect(pack).toContain("files: {");
+  it("exposes the files service under the miniapp-side method names", () => {
+    expect(miniapp).toContain("files: {");
     for (const method of [
       "list",
       "stat",
@@ -164,28 +164,28 @@ describe("the pack bridge", () => {
       "importFile",
       "importFolder",
     ]) {
-      expect(pack).toContain(`${method}:`);
+      expect(miniapp).toContain(`${method}:`);
     }
   });
 
   it("exposes the library half of the documents service and the recent list", () => {
-    expect(pack).toContain("documents: {");
+    expect(miniapp).toContain("documents: {");
     for (const method of ["reveal", "pendingChanges", "onChanged"]) {
-      expect(pack).toContain(`${method}:`);
+      expect(miniapp).toContain(`${method}:`);
     }
-    expect(pack).toContain("recents: {");
-    expect(pack).toContain("forget:");
+    expect(miniapp).toContain("recents: {");
+    expect(miniapp).toContain("forget:");
   });
 
-  it("keeps an external handle's token out of the object the pack receives", () => {
+  it("keeps an external handle's token out of the object the miniapp receives", () => {
     // The token lives in a WeakMap; the handle carries functions and `info`,
     // and only the bridge can spend it.
-    expect(pack).toContain("issuedTokens.set(handle, issued.token)");
-    expect(pack).not.toContain("token: issued.token");
+    expect(miniapp).toContain("issuedTokens.set(handle, issued.token)");
+    expect(miniapp).not.toContain("token: issued.token");
   });
 
-  it("does not hand a pack a filesystem or a process", () => {
-    expect(pack).not.toMatch(/node:fs|node:path|require\("fs"\)|process\.binding/u);
-    expect(pack).not.toMatch(/readFile|writeFile|resolve\(/u);
+  it("does not hand a miniapp a filesystem or a process", () => {
+    expect(miniapp).not.toMatch(/node:fs|node:path|require\("fs"\)|process\.binding/u);
+    expect(miniapp).not.toMatch(/readFile|writeFile|resolve\(/u);
   });
 });

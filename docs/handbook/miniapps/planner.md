@@ -20,5 +20,5 @@ invitation.
 [Back up and restore](../back-up-and-restore.md) covers the file and its backup.
 [Sync two devices](../sync-two-devices.md) adds a second machine.
 
-The [Planner pack source](../../../miniapps/planner/pack/README.md) owns the feature list and the development
+The [Planner miniapp source](../../../miniapps/planner/pack/README.md) owns the feature list and the development
 commands. [Planner in Suite Go](../../developer/reference/go/planner.md) records the phone build.

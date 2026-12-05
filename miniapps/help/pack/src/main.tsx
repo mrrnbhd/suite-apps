@@ -9,7 +9,7 @@ import "@/styles.css";
 /**
  * The pack's entry.
  *
- * A pack is served from `suite-pack://<container>.help/index.html` and the host answers only files
+ * A pack is served from `suite-miniapp://<container>.help/index.html` and the host answers only files
  * that exist, so the pack keeps its routes in the hash: the entry file never changes, and a reload
  * lands back on the same view instead of asking the host for a page that was never written to disk.
  *

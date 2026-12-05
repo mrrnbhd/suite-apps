@@ -8,7 +8,7 @@ import { CHROME_ORIGIN, CHROME_OVERLAY_CLOSED, OVERLAY_IPC } from "./shared.js";
 import { applyViewVisibility, overlayClosedMessage, ShellWindow } from "./window.js";
 
 /**
- * `window.ts` is the Electron half of the host. Its pure visibility rule is tested
+ * `window.ts` is the Electron half of the superapp. Its pure visibility rule is tested
  * directly; the overlay lifecycle is tested through a small Electron stand-in that
  * records the views, their bounds, visibility and the messages they receive. The window
  * never needs a display.
@@ -158,7 +158,7 @@ vi.mock("electron", () => ({
   WebContentsView: electronMock.FakeView,
 }));
 
-const pack = {
+const miniapp = {
   id: "canvas",
   name: "Canvas",
   version: "1.0.0",
@@ -167,7 +167,7 @@ const pack = {
   capabilities: [],
   source: "installed",
   publisher: { id: "suite", fingerprint: "00" },
-  root: "/packs/canvas",
+  root: "/miniapps/canvas",
 } as const;
 
 const theme = {
@@ -220,7 +220,7 @@ const screens = {
 function createShell() {
   const spaces = fakeSpaces();
   const shell = new ShellWindow({
-    packs: [pack] as unknown as ConstructorParameters<typeof ShellWindow>[0]["packs"],
+    miniapps: [miniapp] as unknown as ConstructorParameters<typeof ShellWindow>[0]["miniapps"],
     spaces: spaces.api as unknown as ConstructorParameters<typeof ShellWindow>[0]["spaces"],
     screens,
     theme: theme as unknown as ConstructorParameters<typeof ShellWindow>[0]["theme"],
@@ -228,7 +228,7 @@ function createShell() {
   return { shell, spaces, window: defined(electronMock.FakeBaseWindow.instances.at(-1), "window") };
 }
 
-/** Overlay views are the ones that loaded the overlay page, so pack views are excluded. */
+/** Overlay views are the ones that loaded the overlay page, so miniapp views are excluded. */
 function overlayViews() {
   return electronMock.FakeView.instances.filter((view) =>
     view.webContents.loadedUrls.some((url) => url.endsWith("/overlay.html")),
@@ -252,20 +252,20 @@ const descriptor = {
   kind: "tab-switch" as const,
   trigger: "tab-switch",
   anchor: { x: 10, y: 44, width: 24, height: 24 },
-  payload: { rows: [{ id: "canvas", title: "Canvas", kind: "pack", active: true }] },
+  payload: { rows: [{ id: "canvas", title: "Canvas", kind: "miniapp", active: true }] },
 };
 
 const commandDescriptor = {
   kind: "command" as const,
   trigger: "command",
-  payload: { activePackId: "canvas" },
+  payload: { activeMiniappId: "canvas" },
 };
 
 function view() {
   return { setVisible: vi.fn() };
 }
 
-describe("the active pack view under a chrome popover", () => {
+describe("the active miniapp view under a chrome popover", () => {
   it("hides the active view while a popover is up and restores it on the close", () => {
     const canvas = view();
     const planner = view();
@@ -297,7 +297,7 @@ describe("the active pack view under a chrome popover", () => {
     expect(canvas.setVisible).toHaveBeenLastCalledWith(true);
   });
 
-  it("draws no pack for a Screen tab, no tab, or the first-run wizard", () => {
+  it("draws no miniapp for a Screen tab, no tab, or the first-run wizard", () => {
     const canvas = view();
     const views = new Map([["canvas", canvas]]);
 
@@ -341,14 +341,14 @@ describe("the overlay close message", () => {
   });
 });
 
-describe("the pack view under the chrome's own surfaces", () => {
+describe("the miniapp view under the chrome's own surfaces", () => {
   const closed: ChromeOverlaySources = {
     bar: false,
     command: false,
   };
 
-  /** The renderer's OR → the host's one boolean → the one visibility rule. */
-  function host() {
+  /** The renderer's OR → the superapp's one boolean → the one visibility rule. */
+  function superapp() {
     const canvas = view();
     const views = new Map([["canvas", canvas]]);
     let sources: ChromeOverlaySources = closed;
@@ -363,8 +363,8 @@ describe("the pack view under the chrome's own surfaces", () => {
     return { canvas, update };
   }
 
-  it("hides the open pack for the Command Surface and restores it on that close", () => {
-    const { canvas, update } = host();
+  it("hides the open miniapp for the Command Surface and restores it on that close", () => {
+    const { canvas, update } = superapp();
     expect(canvas.setVisible).toHaveBeenLastCalledWith(true);
 
     update({ command: true });
@@ -374,13 +374,13 @@ describe("the pack view under the chrome's own surfaces", () => {
     expect(canvas.setVisible).toHaveBeenLastCalledWith(true);
   });
 
-  it("has no Settings or sync input left to hide the pack", () => {
-    // Both surfaces are drawn by the overlay view, which is layered above every pack.
+  it("has no Settings or sync input left to hide the miniapp", () => {
+    // Both surfaces are drawn by the overlay view, which is layered above every miniapp.
     expect(Object.keys(closed).sort()).toEqual(["bar", "command"]);
   });
 
   it("stays hidden until the last surface closes, not the last one that changed", () => {
-    const { canvas, update } = host();
+    const { canvas, update } = superapp();
 
     update({ bar: true });
     expect(canvas.setVisible).toHaveBeenLastCalledWith(false);
@@ -491,30 +491,30 @@ describe("the overlay view's lifetime", () => {
     expect(view.webContents.focusCount).toBe(0);
   });
 
-  it("raises again after every pack view is appended", async () => {
+  it("raises again after every miniapp view is appended", async () => {
     const { shell, spaces, window } = createShell();
     const view = overlay();
     const first: Record<string, unknown> = {
-      kind: "pack",
+      kind: "miniapp",
       id: "tab-1",
-      packId: "canvas",
+      miniappId: "canvas",
       title: "Canvas",
       entry: "index.html",
     };
     spaces.state.tabs.push(first);
     await shell.activateTab("tab-1");
 
-    const firstPackView = window.contentView.children.find(
+    const firstMiniappView = window.contentView.children.find(
       (child) => child !== chrome() && child !== view,
     );
-    expect(firstPackView).toBeDefined();
+    expect(firstMiniappView).toBeDefined();
     expect(window.contentView.children.at(-1)).toBe(view);
-    expect(window.contentView.children).toContain(firstPackView);
+    expect(window.contentView.children).toContain(firstMiniappView);
 
     const second: Record<string, unknown> = {
-      kind: "pack",
+      kind: "miniapp",
       id: "tab-2",
-      packId: "canvas",
+      miniappId: "canvas",
       title: "Canvas again",
       entry: "index.html",
     };
@@ -542,11 +542,11 @@ describe("the overlay view's lifetime", () => {
     expect(rebuilt.webContents.loadedUrls).toEqual([`${CHROME_ORIGIN}/overlay.html`]);
     expect(chrome().webContents.sent).toContainEqual({
       channel: CHROME_OVERLAY_CLOSED,
-      args: [overlayClosedMessage(descriptor, "host", null)],
+      args: [overlayClosedMessage(descriptor, "superapp", null)],
     });
   });
 
-  it("rebuilds after a crash with the Command Surface open and closes it as host", () => {
+  it("rebuilds after a crash with the Command Surface open and closes it as superapp", () => {
     const { shell } = createShell();
     const first = overlay();
     first.webContents.emit("did-finish-load");
@@ -560,7 +560,7 @@ describe("the overlay view's lifetime", () => {
     expect(rebuilt.visible).toBe(false);
     expect(chrome().webContents.sent).toContainEqual({
       channel: CHROME_OVERLAY_CLOSED,
-      args: [overlayClosedMessage(commandDescriptor, "host", null)],
+      args: [overlayClosedMessage(commandDescriptor, "superapp", null)],
     });
   });
 
@@ -605,7 +605,7 @@ describe("the overlay view's lifetime", () => {
     expect(shell.state().overlayAvailable).toBe(false);
     expect(chrome().webContents.sent).toContainEqual({
       channel: CHROME_OVERLAY_CLOSED,
-      args: [overlayClosedMessage(descriptor, "host", null)],
+      args: [overlayClosedMessage(descriptor, "superapp", null)],
     });
     expect(chrome().webContents.focusCount).toBeGreaterThan(0);
   });

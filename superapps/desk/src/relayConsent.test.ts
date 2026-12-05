@@ -29,19 +29,19 @@ describe("relay consent", () => {
     await expect(requireRelayConsent(async () => false)).rejects.toMatchObject({
       name: "ConsentDeniedError",
       capability: "relay",
-      message: "Sync relay is off for this app; it may not use the host's relay connection.",
+      message: "Sync relay is off for this app; it may not use the superapp's relay connection.",
     });
   });
 
   it("awaits the guard before the handler opens the relay", async () => {
     const source = await readFile(new URL("./main.ts", import.meta.url), "utf8");
     const handler = source.slice(
-      source.indexOf("onPack(PACK_IPC.relayConnect"),
-      source.indexOf("onPack(PACK_IPC.relaySend"),
+      source.indexOf("onMiniapp(MINIAPP_IPC.relayConnect"),
+      source.indexOf("onMiniapp(MINIAPP_IPC.relaySend"),
     );
 
     expect(handler).toContain("await requireRelayConsent(");
-    expect(handler).toContain("publishPackData()");
+    expect(handler).toContain("publishMiniappData()");
     expect(handler.indexOf("await requireRelayConsent(")).toBeLessThan(
       handler.indexOf("relayBroker.connect("),
     );

@@ -14,7 +14,7 @@ export function compareVersions(left, right) {
 }
 
 /**
- * Reduce catalogue entries to at most one entry per uninstalled pack id,
+ * Reduce catalogue entries to at most one entry per uninstalled miniapp id,
  * keeping the highest version according to `compareVersions`.
  */
 export function highestCatalogueEntries(catalogue, installedIds) {
@@ -30,17 +30,18 @@ export function highestCatalogueEntries(catalogue, installedIds) {
 }
 
 /**
- * Find the highest-version trusted catalogue entry for `pack.id` that is
- * strictly newer than `pack.version`, or `undefined` if none exists.
+ * Find the highest-version trusted catalogue entry for `miniapp.id` that is
+ * strictly newer than `miniapp.version`, or `undefined` if none exists.
  */
-export function highestTrustedUpdate(catalogue, pack) {
+export function highestTrustedUpdate(catalogue, miniapp) {
   let best;
   for (const entry of catalogue ?? []) {
-    if (entry.id !== pack.id || !entry.trusted || entry.platform?.state === "unavailable") continue;
+    if (entry.id !== miniapp.id || !entry.trusted || entry.platform?.state === "unavailable")
+      continue;
     if (best === undefined || compareVersions(entry.version, best.version) > 0) {
       best = entry;
     }
   }
   if (best === undefined) return undefined;
-  return compareVersions(best.version, pack.version) > 0 ? best : undefined;
+  return compareVersions(best.version, miniapp.version) > 0 ? best : undefined;
 }

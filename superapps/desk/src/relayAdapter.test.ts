@@ -67,14 +67,14 @@ function scope(overrides: Partial<RelayScope> = {}): RelayScope {
   return {
     webContentsId: 7,
     tabId: "tab-1",
-    packId: "canvas",
+    miniappId: "canvas",
     allowed: true,
     ...overrides,
   };
 }
 
-describe("the pack-facing relay adapter", () => {
-  it("refuses a pack that did not declare relay", async () => {
+describe("the miniapp-facing relay adapter", () => {
+  it("refuses a miniapp that did not declare relay", async () => {
     const { broker } = harness();
     await expect(
       broker.connect(scope({ allowed: false }), { url: ADDRESS, certificateSha256: PIN }),
@@ -92,7 +92,7 @@ describe("the pack-facing relay adapter", () => {
     const { broker } = harness();
     await expect(
       broker.connect(scope(), { url: "wss://elsewhere.example/sync", certificateSha256: PIN }),
-    ).rejects.toThrow(/only to this host's relay/u);
+    ).rejects.toThrow(/only to this superapp's relay/u);
   });
 
   it("requires the pin the host shows and refuses a different one", async () => {

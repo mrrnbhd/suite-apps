@@ -1,6 +1,6 @@
-import type { PackCapability } from "@suite/miniapp";
-import type { CataloguePack } from "./catalogue.js";
-import type { InstalledPackInfo } from "./installedPacks.js";
+import type { MiniappCapability } from "@suite/miniapp";
+import type { CatalogueMiniapp } from "./catalogue.js";
+import type { InstalledMiniappInfo } from "./installedMiniapps.js";
 
 /**
  * The exact catalogue row the first-run review showed.
@@ -11,10 +11,10 @@ import type { InstalledPackInfo } from "./installedPacks.js";
  * catalogue's own sort order.
  */
 export function reviewedCatalogueRow(
-  catalogue: readonly CataloguePack[],
+  catalogue: readonly CatalogueMiniapp[],
   id: string,
   version: string,
-): CataloguePack | undefined {
+): CatalogueMiniapp | undefined {
   return catalogue.find((entry) => entry.id === id && entry.version === version && entry.trusted);
 }
 
@@ -32,8 +32,8 @@ export type ReviewedArchiveChange = "capabilities" | "publisher";
  * record carries the effective list (required plus optional) for display.
  */
 export function reviewedArchiveChange(
-  reviewed: Pick<CataloguePack, "capabilities" | "publisher">,
-  installed: Pick<InstalledPackInfo, "requiredCapabilities" | "publisher">,
+  reviewed: Pick<CatalogueMiniapp, "capabilities" | "publisher">,
+  installed: Pick<InstalledMiniappInfo, "requiredCapabilities" | "publisher">,
 ): ReviewedArchiveChange | null {
   if (!sameCapabilities(reviewed.capabilities, installed.requiredCapabilities)) {
     return "capabilities";
@@ -54,21 +54,21 @@ function sameCapabilities(left: readonly string[], right: readonly string[]): bo
  * exists for display. Recording the effective list would grant an optional `relay` or
  * `commands` merely by installing, so only `requiredCapabilities` crosses into consent.
  */
-export function installConsentInput(pack: {
+export function installConsentInput(miniapp: {
   readonly id: string;
   readonly version: string;
   readonly publisher: { readonly id: string };
-  readonly requiredCapabilities: readonly PackCapability[];
+  readonly requiredCapabilities: readonly MiniappCapability[];
 }): {
-  readonly pack: {
+  readonly miniapp: {
     readonly publisherId: string;
-    readonly packId: string;
+    readonly miniappId: string;
     readonly version: string;
   };
-  readonly capabilities: readonly PackCapability[];
+  readonly capabilities: readonly MiniappCapability[];
 } {
   return {
-    pack: { publisherId: pack.publisher.id, packId: pack.id, version: pack.version },
-    capabilities: pack.requiredCapabilities,
+    miniapp: { publisherId: miniapp.publisher.id, miniappId: miniapp.id, version: miniapp.version },
+    capabilities: miniapp.requiredCapabilities,
   };
 }

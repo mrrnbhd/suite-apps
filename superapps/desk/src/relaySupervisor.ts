@@ -10,24 +10,24 @@ import {
 } from "./relayWorkerMessages.js";
 
 /**
- * The host's supervisor for the relay worker.
+ * The superapp's supervisor for the relay worker.
  *
- * The host owns the lifecycle, not the relay: it starts the worker entry with
+ * The superapp owns the lifecycle, not the relay: it starts the worker entry with
  * its own store, waits for one readiness line before reporting sync as
  * available, applies a bounded restart policy when the worker dies, and sends
  * `stop` before it exits. The worker never receives a document handle or a
  * document path: the only path in its argument list is the store.
  *
- * The relay runs in a `worker_threads` thread, not a spawned process. The host
+ * The relay runs in a `worker_threads` thread, not a spawned process. The superapp
  * is the Electron binary, and under Flatpak that binary is zypak-wrapped; a
  * child started with `ELECTRON_RUN_AS_NODE=1` made zypak abort
  * (`DetermineZygoteStrategy: Assertion failed: bus`) because the child's
- * whitelisted environment has no session bus. The packaged host also fuses
+ * whitelisted environment has no session bus. The packaged superapp also fuses
  * `runAsNode` off, so that child could never have run the relay. A thread is
  * plain Node code in this process and stays inside the same sandbox.
  *
  * Nothing here imports Electron, so the whole lifecycle is a Node test. The
- * pack-facing socket is a separate module; this one never opens a frame.
+ * miniapp-facing socket is a separate module; this one never opens a frame.
  */
 
 export type RelaySupervisorLifecycle =
@@ -102,10 +102,10 @@ export interface RelaySupervisorOptions {
 /**
  * The environment the worker is allowed to inherit.
  *
- * This is a whitelist, not `process.env` minus a few keys: a host variable that
- * names a document root or a pack data directory must not travel by accident.
+ * This is a whitelist, not `process.env` minus a few keys: a superapp variable that
+ * names a document root or a miniapp data directory must not travel by accident.
  * There is no `ELECTRON_RUN_AS_NODE` here any more: the worker is Node code in
- * this process, and the packaged host's `runAsNode` fuse is off.
+ * this process, and the packaged superapp's `runAsNode` fuse is off.
  */
 const PASS_THROUGH_ENV = [
   "PATH",
@@ -367,7 +367,7 @@ export class RelaySupervisor {
    *
    * The stop command is the ordering: the worker closes its listener and store
    * before it writes `stopped` or exits. A worker that does not answer is
-   * terminated after the bound, so the host is never held open by a broken relay.
+   * terminated after the bound, so the superapp is never held open by a broken relay.
    */
   async stop(): Promise<RelaySupervisorStatus> {
     if (this.#stopPromise !== null) return this.#stopPromise;

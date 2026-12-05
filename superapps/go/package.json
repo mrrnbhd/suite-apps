@@ -25,7 +25,7 @@
     "android:eval": "node scripts/webeval.mjs",
     "android:ax": "node scripts/ax.mjs",
     "miniapp:keygen": "node scripts/keygen.mjs",
-    "miniapp:build": "node scripts/pack.mjs"
+    "miniapp:build": "node scripts/miniapp.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^8.6.0",

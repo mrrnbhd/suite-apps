@@ -40,7 +40,7 @@
       "merge_system_rule": true
     },
     {
-      "path": "superapps/go/src/host/**",
+      "path": "superapps/go/src/superapp/**",
       "rule": "The Go container. Enforce:\n\n- The container never reads or parses a document and never learns a domain name.\n- Module code receives bytes and opaque ids only.\n- Pack identity is the compiled pin; no runtime trust additions.\n- The isolation boundary is an iframe realm plus a per-request capability check; do not claim process isolation.\n- Capability checks happen in the frame bridge, not in the module.",
       "merge_system_rule": true
     },

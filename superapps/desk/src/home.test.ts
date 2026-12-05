@@ -14,7 +14,7 @@ import {
   shellSurface,
   shellWidgetRegistry,
 } from "./home.js";
-import type { PackInfo } from "./packs.js";
+import type { MiniappInfo } from "./miniapps.js";
 import { SCREENS_INDEX_FILENAME, ScreenSet } from "./screens.js";
 import type { ScreenView, ScreenWidgetView } from "./shared.js";
 import { SpaceStore } from "./spaces.js";
@@ -37,12 +37,12 @@ function quickTask(overrides: Partial<SuiteWidget> = {}): SuiteWidget {
   };
 }
 
-function pack(
+function miniapp(
   id: string,
   name: string,
   widgets: readonly SuiteWidget[] = [],
-  source: PackInfo["source"] = "installed",
-): PackInfo {
+  source: MiniappInfo["source"] = "installed",
+): MiniappInfo {
   return {
     id,
     name,
@@ -52,7 +52,7 @@ function pack(
     capabilities: [],
     widgets,
     publisher: { id: "suite", fingerprint: "AA:BB" },
-    root: `/packs/${id}`,
+    root: `/miniapps/${id}`,
     source,
   };
 }
@@ -66,7 +66,7 @@ function widgetEntry(view: ScreenView, index: number): ScreenWidgetView {
 }
 
 describe("the default Home", () => {
-  it("is Home holding the host launcher", () => {
+  it("is Home holding the superapp launcher", () => {
     expect(defaultHomeScreen()).toEqual({
       format: "suite.screen",
       version: 3,
@@ -78,8 +78,10 @@ describe("the default Home", () => {
 });
 
 describe("drawing a Screen", () => {
-  it("still resolves the old host app grid for an existing Home", () => {
-    const fakeDesk = pack("desk", "Not the host", [quickTask({ id: "apps", title: "Fake" })]);
+  it("still resolves the old superapp app grid for an existing Home", () => {
+    const fakeDesk = miniapp("desk", "Not the superapp", [
+      quickTask({ id: "apps", title: "Fake" }),
+    ]);
     const registry = shellWidgetRegistry([fakeDesk]);
     const oldHome = {
       ...defaultHomeScreen(),
@@ -89,7 +91,7 @@ describe("drawing a Screen", () => {
 
     expect(view.widgets[0]).toMatchObject({
       registryId: DESK_APPS_WIDGET,
-      source: "host",
+      source: "superapp",
       title: "Apps",
       size: "full",
       fields: [],
@@ -98,7 +100,7 @@ describe("drawing a Screen", () => {
   });
 
   it("renders an installed app widget's title and declared fields", () => {
-    const planner = pack("planner", "Planner", [quickTask()]);
+    const planner = miniapp("planner", "Planner", [quickTask()]);
     const screen = {
       ...defaultHomeScreen(),
       widgets: [
@@ -130,7 +132,7 @@ describe("drawing a Screen", () => {
   });
 
   it("applies a declared default when the Screen has no setting", () => {
-    const planner = pack("planner", "Planner", [quickTask()]);
+    const planner = miniapp("planner", "Planner", [quickTask()]);
     const screen = {
       ...defaultHomeScreen(),
       widgets: [
@@ -172,7 +174,7 @@ describe("drawing a Screen", () => {
   });
 
   it("renders a row with weighted children and a phone scroll mode", () => {
-    const planner = pack("planner", "Planner", [quickTask()]);
+    const planner = miniapp("planner", "Planner", [quickTask()]);
     const screen = {
       ...defaultHomeScreen(),
       widgets: [
@@ -212,8 +214,8 @@ describe("drawing a Screen", () => {
     expect(phoneRow).toMatchObject({ kind: "row", mode: "scroll" });
   });
 
-  it("offers the host widget and each installed app widget to add", () => {
-    const planner = pack("planner", "Planner", [quickTask()]);
+  it("offers the superapp widget and each installed app widget to add", () => {
+    const planner = miniapp("planner", "Planner", [quickTask()]);
     const choices = screenChoices([planner], shellWidgetRegistry([planner]));
 
     expect(choices.map((choice) => choice.registryId)).toEqual([
@@ -225,7 +227,7 @@ describe("drawing a Screen", () => {
 });
 
 describe("the surface", () => {
-  it("is the launcher with no active tab, a screen for a screen tab, and a pack otherwise", () => {
+  it("is the launcher with no active tab, a screen for a screen tab, and a miniapp otherwise", () => {
     expect(shellSurface({ tabs: [], activeTabId: null })).toBe("launcher");
     expect(
       shellSurface({
@@ -236,11 +238,17 @@ describe("the surface", () => {
     expect(
       shellSurface({
         tabs: [
-          { kind: "pack", id: "p1", packId: "welcome", title: "Welcome", entry: "index.html" },
+          {
+            kind: "miniapp",
+            id: "p1",
+            miniappId: "welcome",
+            title: "Welcome",
+            entry: "index.html",
+          },
         ],
         activeTabId: "p1",
       }),
-    ).toBe("pack");
+    ).toBe("miniapp");
   });
 });
 
@@ -257,7 +265,7 @@ describe("Home in the space document", () => {
     await rm(root, { recursive: true, force: true });
   });
 
-  it("opens Home before any pack and keeps it first in the strip", async () => {
+  it("opens Home before any miniapp and keeps it first in the strip", async () => {
     const screens = await ScreenSet.open({
       directory: join(root, "screens"),
       indexFile: join(root, SCREENS_INDEX_FILENAME),
@@ -270,18 +278,18 @@ describe("Home in the space document", () => {
     ]);
     expect(spaces.state().activeTabId).toBe(home.tabId);
 
-    const packTab = await spaces.openTab({
-      packId: "welcome",
+    const miniappTab = await spaces.openTab({
+      miniappId: "welcome",
       title: "Welcome",
       entry: "index.html",
     });
-    expect(spaces.state().tabs.map((tab) => tab.kind)).toEqual(["screen", "pack"]);
-    expect(shellSurface(spaces.state())).toBe("pack");
+    expect(spaces.state().tabs.map((tab) => tab.kind)).toEqual(["screen", "miniapp"]);
+    expect(shellSurface(spaces.state())).toBe("miniapp");
 
     await spaces.activateTab(home.tabId);
     expect(shellSurface(spaces.state())).toBe("screen");
-    await spaces.activateTab(packTab.id);
-    expect(shellSurface(spaces.state())).toBe("pack");
+    await spaces.activateTab(miniappTab.id);
+    expect(shellSurface(spaces.state())).toBe("miniapp");
   });
 
   it("reuses the Home tab instead of opening a second one", async () => {
@@ -290,8 +298,8 @@ describe("Home in the space document", () => {
       indexFile: join(root, SCREENS_INDEX_FILENAME),
     });
     const home = await openHomeScreen(screens, spaces);
-    const packTab = await spaces.openTab({
-      packId: "welcome",
+    const miniappTab = await spaces.openTab({
+      miniappId: "welcome",
       title: "Welcome",
       entry: "index.html",
     });
@@ -300,16 +308,16 @@ describe("Home in the space document", () => {
     expect(again.opened).toBe(false);
     expect(again.tabId).toBe(home.tabId);
     expect(spaces.state().tabs).toHaveLength(2);
-    // The startup call does not steal focus from a restored or newly opened pack.
-    expect(spaces.state().activeTabId).toBe(packTab.id);
+    // The startup call does not steal focus from a restored or newly opened miniapp.
+    expect(spaces.state().activeTabId).toBe(miniappTab.id);
 
     await spaces.activateTab(home.tabId);
     expect(shellSurface(spaces.state())).toBe("screen");
   });
 
-  it("keeps a restored session's active pack tab when Home is added", async () => {
+  it("keeps a restored session's active miniapp tab when Home is added", async () => {
     const restored = await spaces.openTab({
-      packId: "welcome",
+      miniappId: "welcome",
       title: "Welcome",
       entry: "index.html",
     });
@@ -329,14 +337,14 @@ describe("Home in the space document", () => {
       indexFile: join(root, SCREENS_INDEX_FILENAME),
     });
     const home = await openHomeScreen(screens, spaces);
-    const packTab = await spaces.openTab({
-      packId: "welcome",
+    const miniappTab = await spaces.openTab({
+      miniappId: "welcome",
       title: "Welcome",
       entry: "index.html",
     });
 
-    await expect(spaces.closeTab(home.tabId)).resolves.toBe(packTab.id);
+    await expect(spaces.closeTab(home.tabId)).resolves.toBe(miniappTab.id);
     expect(spaces.state().tabs).toHaveLength(1);
-    expect(spaces.state().tabs[0]?.kind).toBe("pack");
+    expect(spaces.state().tabs[0]?.kind).toBe("miniapp");
   });
 });

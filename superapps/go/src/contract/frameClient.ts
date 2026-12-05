@@ -1,9 +1,9 @@
 /**
- * The pack's half of the frame bridge.
+ * The miniapp's half of the frame bridge.
  *
- * A domain calls `host.documents.save(...)` exactly as it would in the shell's document; this
- * turns that into a request and awaits the answer. The vocabulary is `ModuleHost`'s on purpose —
- * a pack that had a different shape in each mode would be two integrations, not one.
+ * A domain calls `superapp.documents.save(...)` exactly as it would in the shell's document; this
+ * turns that into a request and awaits the answer. The vocabulary is `ModuleSuperapp`'s on purpose —
+ * a miniapp that had a different shape in each mode would be two integrations, not one.
  *
  * Requests are serialised through one promise chain rather than fired in parallel, because the
  * shell answers in order and a save that overtook the create it depends on would fail in a way
@@ -20,18 +20,22 @@ import {
   MAX_FRAME_BYTES,
 } from "./frame.js";
 import type {
+  MiniappIdentityService,
+  MiniappIdentityView,
+  MiniappRecordPurpose,
+} from "./identity.js";
+import type {
   DocumentRecord,
   FileEntry,
   FileFilter,
   FileOutcome,
   FileService,
-  ModuleHost,
+  ModuleSuperapp,
   NotificationOutcome,
   NotificationPermission,
   PickedFile,
   ThemeTokens,
-} from "./host.js";
-import type { PackIdentityService, PackIdentityView, PackRecordPurpose } from "./identity.js";
+} from "./superapp.js";
 
 interface ReplyValue {
   readonly bytes?: Uint8Array | string;
@@ -101,7 +105,7 @@ const DEFAULT_REQUEST_TIMEOUT_MS = 10_000;
 /**
  * The request and control half of the frame bridge, without any service shape.
  *
- * `createFrameHost` builds Go's `ModuleHost` on it; the pack-runtime transport
+ * `createFrameSuperapp` builds Go's `ModuleSuperapp` on it; the miniapp-runtime transport
  * builds `window.suite` on the same object. One queue, one timeout and one
  * flush boundary, so the two surfaces cannot disagree about ordering.
  */
@@ -192,7 +196,7 @@ export function createFrameChannel(options: FrameChannelOptions = {}): FrameChan
       };
       // Structured clone copies a `Uint8Array` directly; the transfer list makes
       // the document buffer move rather than be copied a second time. It is a
-      // copy of the caller's buffer, so transferring it cannot detach the pack's.
+      // copy of the caller's buffer, so transferring it cannot detach the miniapp's.
       if (bytes === undefined) parent.postMessage(envelope, "*");
       else parent.postMessage(envelope, "*", [bytes.buffer]);
       const reply = await answer;
@@ -225,16 +229,16 @@ export function createFrameChannel(options: FrameChannelOptions = {}): FrameChan
   };
 }
 
-export interface FrameHostOptions extends FrameChannelOptions {
+export interface FrameSuperappOptions extends FrameChannelOptions {
   readonly moduleId: string;
 }
 
-export type FrameHost = ModuleHost & {
+export type FrameSuperapp = ModuleSuperapp & {
   currentTheme(): Promise<ThemeTokens>;
   /**
    * Run `listener` when the shell reaches a durability boundary.
    *
-   * The pack owns its document, so the shell cannot write it. It can only ask, on the boundaries a
+   * The miniapp owns its document, so the shell cannot write it. It can only ask, on the boundaries a
    * phone gives us — foreground loss, leaving the module, closing the app — and wait for the answer
    * before tearing the frame down. Returning `undefined` from `flush` is a valid "nothing pending".
    */
@@ -242,7 +246,7 @@ export type FrameHost = ModuleHost & {
   dispose(): void;
 };
 
-export function createFrameHost(options: FrameHostOptions): FrameHost {
+export function createFrameSuperapp(options: FrameSuperappOptions): FrameSuperapp {
   const channel = createFrameChannel(options);
 
   const send = (request: FrameRequest, payload?: string, bytes?: Uint8Array): Promise<ReplyValue> =>
@@ -333,14 +337,14 @@ export function createFrameHost(options: FrameHostOptions): FrameHost {
     },
     async backup(path: string) {
       const value = await send({ method: "files.backup", path });
-      if (typeof value.path !== "string") throw new Error("the host refused the backup");
+      if (typeof value.path !== "string") throw new Error("the superapp refused the backup");
       return value.path;
     },
     async lock(path: string) {
       const value = await send({ method: "files.lock", path });
       const token = typeof value.token === "string" ? value.token : "";
-      if (token.length === 0) throw new Error("the host refused the lock");
-      // The token stays in this closure. A pack gets the `FileLock` shape it
+      if (token.length === 0) throw new Error("the superapp refused the lock");
+      // The token stays in this closure. A miniapp gets the `FileLock` shape it
       // expects and cannot replay the token against another frame.
       return {
         path,
@@ -395,7 +399,7 @@ export function createFrameHost(options: FrameHostOptions): FrameHost {
     },
     navigation: {
       setTitle: (title) => {
-        void send({ method: "pack.setTitle", title });
+        void send({ method: "miniapp.setTitle", title });
       },
       close: () => undefined,
     },
@@ -434,11 +438,11 @@ export function createFrameHost(options: FrameHostOptions): FrameHost {
       },
     },
     identity: {
-      async pack() {
-        const value = await send({ method: "identity.pack" });
-        return value as unknown as PackIdentityView;
+      async miniapp() {
+        const value = await send({ method: "identity.miniapp" });
+        return value as unknown as MiniappIdentityView;
       },
-      async sign(purpose: PackRecordPurpose, bytes: Uint8Array) {
+      async sign(purpose: MiniappRecordPurpose, bytes: Uint8Array) {
         const value = await send(
           { method: "identity.sign", purpose },
           undefined,
@@ -449,7 +453,7 @@ export function createFrameHost(options: FrameHostOptions): FrameHost {
         }
         return value.signature;
       },
-    } satisfies PackIdentityService,
+    } satisfies MiniappIdentityService,
     // The painted values live in the shell; `currentTheme()` asks for them. This static copy is
     // what a domain reads after awaiting it, so nothing has to remember to refresh.
     theme: { scheme: "light", density: "comfortable", cssVariables: {} },

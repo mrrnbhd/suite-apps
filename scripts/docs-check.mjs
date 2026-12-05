@@ -88,7 +88,7 @@ const REPLACED_REPO =
   /https?:\/\/github\.com\/mr-rogers-neighborhood\/suite-(?:start|canvas|planner|budget|go)(?=[/\s)>"']|$)/gi;
 /** Inline code is checked only when it looks like a path from a known repository root. */
 const REPO_PATH = /^(?:[\w.@+-]+\/)+[\w.@+.-]+\.[A-Za-z0-9]{1,8}$/;
-const REPO_PATH_ROOTS = /^(docs|packages|scripts|packaging|hosts|packs|services)\//;
+const REPO_PATH_ROOTS = /^(docs|packages|scripts|packaging|superapps|miniapps|services)\//;
 
 /** The reviewed allowlist, so a retired name is excused by a path, not by a regex here. */
 const RETIRED_ALLOWLIST = "docs/spec/retired-identities.json";
@@ -126,7 +126,7 @@ function walkAudience(dir) {
 
 /** The app a page belongs to, for paths written relative to that app's root. */
 function appRoot(path) {
-  const match = /^(?:.*\/)?((?:superapps|hosts|services)\/[^/]+)\//.exec(rel(path));
+  const match = /^(?:.*\/)?((?:superapps|superapps|services)\/[^/]+)\//.exec(rel(path));
   return match ? join(root, match[1]) : null;
 }
 
@@ -234,7 +234,7 @@ for (const page of pages) {
   }
 
   for (const match of text.matchAll(/!?\[[^\]]*\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g)) {
-    let target = match[1].replace(/^<|>$/g, "");
+    const target = match[1].replace(/^<|>$/g, "");
     if (/^(https?:|mailto:|file:)/.test(target)) continue;
     const line = lineAt(text, match.index);
     const [rawPath, ...fragmentParts] = target.split("#");

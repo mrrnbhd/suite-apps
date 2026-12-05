@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from "react";
-import type { CaptureIntent, ModuleHost, SuiteGoModule } from "../contract/index.js";
+import type { CaptureIntent, ModuleSuperapp, SuiteGoModule } from "../contract/index.js";
 import { mountModule } from "./mount.js";
 
 /**
- * A module, mounted, inside the host's one bar.
+ * A module, mounted, inside the superapp's one bar.
  *
  * The container owns the tab strip, the search trigger and the menu bar; the module
  * supplies everything inside its frame. There is no second header here: the shared
- * `HostMenuBar` already names the pack and holds every host action, so drawing one more
+ * `SuperappMenuBar` already names the miniapp and holds every superapp action, so drawing one more
  * would be two bars for one surface.
  *
  * Mounting goes through `mountModule`, which registers, installs the app's bridge and
@@ -16,20 +16,20 @@ import { mountModule } from "./mount.js";
  */
 export function MountedModule({
   module,
-  host,
+  superapp,
   intent,
   onCleanupReady,
   onFlushReady,
 }: {
   readonly module: SuiteGoModule;
-  readonly host: ModuleHost;
+  readonly superapp: ModuleSuperapp;
   readonly intent?: CaptureIntent;
   /** Lets the container await this module's teardown before mounting the next one. */
   readonly onCleanupReady?: (cleanup: () => Promise<void>) => void;
   /** Lets the container flush this module when the app leaves the foreground. */
   readonly onFlushReady?: (flush: () => Promise<void>) => void;
 }) {
-  const [outcome] = useState(() => mountModule(module, host));
+  const [outcome] = useState(() => mountModule(module, superapp));
   const [ready, setReady] = useState(false);
   const cleanup = useRef(outcome.ok ? outcome.cleanup : null);
   const disposed = useRef(false);
@@ -76,7 +76,7 @@ export function MountedModule({
   return (
     <div className="module">
       <div className="module-body">
-        <View host={host} />
+        <View superapp={superapp} />
       </div>
     </div>
   );

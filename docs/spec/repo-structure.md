@@ -13,7 +13,7 @@ the pipeline is [ci.md](ci.md); the delivery contract is [delivery.md](delivery.
 `workspace:*`; no git-tag pins, no `link:` paths, no second package manager.
 
 **R1.2** One tree with three roots. `superapps/<superapp>` is a superapp and owns its shell, tests and docs.
-`miniapps/<app>` is a miniapp workspace package (`@suite/<app>`) whose `pack/` holds the source; the
+`miniapps/<app>` is a miniapp workspace package (`@suite/<app>`) whose `miniapp/` holds the source; the
 renderer and private code live in the app's `src/`. `services/relay` is the relay. A shared package
 lives under root `packages/` only when two or more apps consume it; an app has no nested `packages/`.
 Cross-app documentation is `docs/` and the Flatpak manifests are `packaging/`. Every frozen shell has
@@ -34,19 +34,19 @@ its developer docs move into the miniapp or `docs/`.
 
 **R2.1** One miniapp format for desktop and mobile. `@suite/miniapp` owns the manifest, canonical bytes,
 signature, capabilities and superapp fit. `@suite/superapp-runtime` owns the archive reader/writer and scoped
-store. Go verifies the same canonical bytes and capability vocabulary; `superapps/go/src/contract/pack.ts`
+store. Go verifies the same canonical bytes and capability vocabulary; `superapps/go/src/contract/miniapp.ts`
 keeps only the Go-specific manifest fields and checks. This closes #202.
 
 **R2.2** A miniapp is a workspace package. `miniapps/<app>` is `@suite/<app>`; its `package.json`
-declares `"suite": { "miniapp": true }`, owns the miniapp's build toolchain, and its `pack/` directory
-holds the source. `pack/` MUST contain `miniapp.json` (the source manifest, whose `version` equals
+declares `"suite": { "miniapp": true }`, owns the miniapp's build toolchain, and its `miniapp/` directory
+holds the source. `miniapp/` MUST contain `miniapp.json` (the source manifest, whose `version` equals
 the app version), `src/` with the miniapp entry and its prelude, one `vite.config.ts` build config, at
 least one `*.test.*` run by the package's `test` script, and a `README.md` that links
 [the miniapp authoring reference](../developer/reference/miniapp-authoring.md). The source-only rules apply to
-`pack/`: no `node_modules/`, `dist/` or other generated directory may live under it, and the build
+`miniapp/`: no `node_modules/`, `dist/` or other generated directory may live under it, and the build
 writes its artifact to a generated output directory outside it. The package's installed tree is
 `miniapps/<app>/node_modules/`, which pnpm creates and git ignores. Extra files are permitted.
-`node scripts/pack-shape.mjs` enforces this minimum in the gate; the authoring reference explains
+`node scripts/miniapp-shape.mjs` enforces this minimum in the gate; the authoring reference explains
 each item.
 
 **R2.3** The miniapp version is the app version or an explicit miniapp version in one file; it is not
@@ -128,7 +128,7 @@ silently stop running.
 
 1. **Unify the contract.** `@suite/miniapp` becomes the one parser; Go imports it; both superapps accept the
    same manifest. Add fixtures and superapp-fit tests.
-2. **Standardize miniapp source.** Every miniapp gets `miniapps/<app>/pack/` with the same shape. Move
+2. **Standardize miniapp source.** Every miniapp gets `miniapps/<app>/miniapp/` with the same shape. Move
    Budget and Planner first; they already have a miniapp directory.
 3. **Port one legacy app.** Budget is the first witness: signed miniapp, documents, export/import,
    launch in a window, install/update/remove. Do not port the next app until the first passes.
@@ -141,7 +141,7 @@ silently stop running.
 
 - No second package manager, build system or lockfile.
 - No app-private package under root `packages/` unless a second app consumes it.
-- No miniapp source outside `miniapps/<app>/pack/` and no hand-edited built manifest.
+- No miniapp source outside `miniapps/<app>/miniapp/` and no hand-edited built manifest.
 - No second widget descriptor or a Go-only manifest.
 - No long-lived feature or channel branches; channels are artifacts.
 - No generated file committed as if it were authored.

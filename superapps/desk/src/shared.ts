@@ -1,12 +1,12 @@
 /**
- * The words the host, the chrome bridge and the pack bridge agree on.
+ * The words the superapp, the chrome bridge and the miniapp bridge agree on.
  *
  * The preloads cannot import this module (a sandboxed preload is CommonJS), so
  * `channels.test.ts` reads them and fails if a channel name drifts. Types are
  * duplicated nowhere: both sides of IPC use these shapes.
  */
 
-import { PACK_CAPABILITIES, type PackCapability } from "@suite/miniapp/capabilities";
+import { MINIAPP_CAPABILITIES, type MiniappCapability } from "@suite/miniapp/capabilities";
 import type {
   MenuSlotAction,
   MenuSlots,
@@ -17,12 +17,12 @@ import type { FileHandleInfo } from "@suite/miniapp-runtime";
 import type { ConsentTier } from "@suite/superapp-runtime/policy";
 import type { Density } from "@suite/theme";
 import type {
-  CataloguePackRow,
+  CatalogueMiniappRow,
   ChromeTheme,
   CommandMode,
-  PackInstallNotice,
-  PackRow,
-  PackSettingsSection,
+  MiniappInstallNotice,
+  MiniappRow,
+  MiniappSettingsSection,
   ScreenSummary,
   ThemeChoice,
   ThemeChoiceRow,
@@ -34,21 +34,21 @@ export const CHROME_SCHEME = "suite-desk";
 export const CHROME_HOST = "app";
 export const CHROME_ORIGIN = `${CHROME_SCHEME}://${CHROME_HOST}`;
 
-export const PACK_SCHEME = "suite-pack";
+export const MINIAPP_SCHEME = "suite-miniapp";
 
 export const CHROME_IPC = {
   state: "suite:shell:state",
-  /** The renderer's measured bar height, so pack views sit below the real chrome. */
+  /** The renderer's measured bar height, so miniapp views sit below the real chrome. */
   chromeHeight: "suite:shell:chrome-height",
   /**
    * A chrome bar popover is up, or the last one closed.
    *
-   * The bar's menus and the new-tab picker are HTML inside this page; a pack view is a
-   * native layer above that page and would cut them off. The host hides the active pack
+   * The bar's menus and the new-tab picker are HTML inside this page; a miniapp view is a
+   * native layer above that page and would cut them off. The superapp hides the active miniapp
    * view while this is true and restores it when it goes false.
    */
   popover: "suite:shell:popover",
-  openPack: "suite:shell:open-pack",
+  openMiniapp: "suite:shell:open-miniapp",
   activateTab: "suite:shell:activate-tab",
   closeTab: "suite:shell:close-tab",
   tabMenu: "suite:shell:tab-menu",
@@ -59,17 +59,17 @@ export const CHROME_IPC = {
   newDocument: "suite:shell:new-document",
   reloadTab: "suite:shell:reload-tab",
   openExternal: "suite:shell:open-external",
-  /** Forward a press on the bar's pack zones to the pack, as its own id. */
-  packMenuAction: "suite:shell:pack-menu-action",
-  installPack: "suite:shell:install-pack",
-  installCataloguePack: "suite:shell:install-catalogue-pack",
-  installFirstRunPack: "suite:shell:install-first-run-pack",
+  /** Forward a press on the bar's miniapp zones to the miniapp, as its own id. */
+  miniappMenuAction: "suite:shell:miniapp-menu-action",
+  installMiniapp: "suite:shell:install-miniapp",
+  installCatalogueMiniapp: "suite:shell:install-catalogue-miniapp",
+  installFirstRunMiniapp: "suite:shell:install-first-run-miniapp",
   completeFirstRun: "suite:shell:complete-first-run",
   setTheme: "suite:shell:set-theme",
   reaskConsent: "suite:shell:reask-consent",
   importRevocation: "suite:shell:import-revocation",
   rotatePublisher: "suite:shell:rotate-publisher",
-  uninstallPack: "suite:shell:uninstall-pack",
+  uninstallMiniapp: "suite:shell:uninstall-miniapp",
   addWidget: "suite:shell:add-widget",
   removeWidget: "suite:shell:remove-widget",
   moveWidget: "suite:shell:move-widget",
@@ -103,7 +103,7 @@ export const CHROME_IPC = {
   reset: "suite:shell:reset",
   /**
    * Re-read the catalogue index. The first-run wizard's Retry names this one
-   * request; it returns the same rows and source sentence the host pushes.
+   * request; it returns the same rows and source sentence the superapp pushes.
    */
   refreshCatalogue: "suite:shell:refresh-catalogue",
 } as const;
@@ -121,23 +121,23 @@ export const CHROME_STATE = "suite:shell:state-changed";
  * Pushed, not invoked: the stage of a catalogue install this renderer started.
  *
  * The main process sends it only to the webContents that asked for the install, so a
- * progress row cannot appear in another window. The update names the pack, and a null
+ * progress row cannot appear in another window. The update names the miniapp, and a null
  * progress clears a cancelled install.
  */
 export const CHROME_INSTALL_PROGRESS = "suite:shell:install-progress";
 /** Main asks the chrome to open Settings; the section is optional. */
 export const CHROME_SETTINGS = "suite:shell:open-settings";
 
-/** Pushed, not invoked: the host asks the chrome to show the new-tab picker. */
+/** Pushed, not invoked: the superapp asks the chrome to show the new-tab picker. */
 export const CHROME_PICK = "suite:shell:pick";
 
 /**
- * The host's one transparent overlay page.
+ * The superapp's one transparent overlay page.
  *
- * It is a second `WebContentsView` above every pack, so a bar surface can draw over a
- * pack without hiding it. The channels are narrow on purpose: a descriptor names a
+ * It is a second `WebContentsView` above every miniapp, so a bar surface can draw over a
+ * miniapp without hiding it. The channels are narrow on purpose: a descriptor names a
  * surface, its trigger and the rows that surface shows — never a document, a path or a
- * pack's data. The overlay answers with one action or a close, and the main process
+ * miniapp's data. The overlay answers with one action or a close, and the main process
  * forwards the close to the chrome so the trigger can take focus back.
  */
 export const OVERLAY_IPC = {
@@ -153,7 +153,7 @@ export const OVERLAY_IPC = {
   /**
    * overlay → main: the Command Surface's live source proxy.
    *
-   * The surface needs the host's discovery, consent, ranking, recency and provider
+   * The surface needs the superapp's discovery, consent, ranking, recency and provider
    * calls; the overlay page has none of them. One request names the operation and the
    * display rows it already drew, and main validates it before calling a service.
    */
@@ -177,16 +177,16 @@ export const CHROME_OVERLAY_CLOSED = "suite:shell:overlay-closed";
  */
 export const CHROME_OVERLAY_ACTION = "suite:shell:overlay-action";
 
-/** One of a pack's documents, as the new-tab picker shows it. */
+/** One of a miniapp's documents, as the new-tab picker shows it. */
 export interface PickerDocumentView {
   readonly id: string;
   readonly name: string;
-  /** Epoch milliseconds the host recorded, or null when it has no record. */
+  /** Epoch milliseconds the superapp recorded, or null when it has no record. */
   readonly openedAt: number | null;
 }
 
-/** A pack in the picker. `documents` is null when the pack declares none. */
-export interface PickerPackView {
+/** A miniapp in the picker. `documents` is null when the miniapp declares none. */
+export interface PickerMiniappView {
   readonly id: string;
   readonly name: string;
   readonly description: string | null;
@@ -201,9 +201,9 @@ export interface PickerScreenView {
 }
 
 export interface PickerData {
-  readonly packs: readonly PickerPackView[];
+  readonly miniapps: readonly PickerMiniappView[];
   readonly screens: readonly PickerScreenView[];
-  readonly openDocuments: readonly { readonly packId: string; readonly documentId: string }[];
+  readonly openDocuments: readonly { readonly miniappId: string; readonly documentId: string }[];
 }
 
 /** A trigger's box in the chrome page's viewport, so the overlay can point at it. */
@@ -223,9 +223,9 @@ export interface OverlayTabRow {
 }
 
 /**
- * One row of a pack's folded controls.
+ * One row of a miniapp's folded controls.
  *
- * It carries the id the pack published rather than a callback: the overlay is a
+ * It carries the id the miniapp published rather than a callback: the overlay is a
  * different renderer, so the choice has to survive IPC as data. The active tab is
  * resolved by the main process when the action comes back, never named here.
  */
@@ -250,40 +250,40 @@ export interface OverlayFoldGroup {
 }
 
 /**
- * The pack library's rows, as the Settings overlay draws them.
+ * The miniapp library's rows, as the Settings overlay draws them.
  *
  * The payload is display data only: the same rows a Screen or the inline Settings
  * surface receives. A row carries no document byte, path, callback or package code, and
  * every act on a row travels back as an `OverlayAction` to the chrome's existing handler.
  */
 export interface OverlayLibraryRows {
-  readonly packs: readonly PackRow[];
-  readonly catalogue: readonly CataloguePackRow[];
+  readonly miniapps: readonly MiniappRow[];
+  readonly catalogue: readonly CatalogueMiniappRow[];
   readonly cataloguePresent: boolean;
   readonly catalogueSource: string;
   /** The apps whose tab is open now, so the overlay's record can say Open or restart. */
-  readonly openPackIds?: readonly string[];
+  readonly openMiniappIds?: readonly string[];
   /**
-   * The host's refusal sentence for one catalogue row, keyed by app id.
+   * The superapp's refusal sentence for one catalogue row, keyed by app id.
    *
-   * A refusal can name a newer Desk build, the trust store or a platform this host
-   * does not serve, and the overlay is a different renderer with no host helpers. The
+   * A refusal can name a newer Desk build, the trust store or a platform this superapp
+   * does not serve, and the overlay is a different renderer with no superapp helpers. The
    * chrome resolves the sentence once and carries text, never a callback, across IPC.
    */
   readonly refusalLabels: Readonly<Record<string, string>>;
 }
 
-/** The Settings surface's payload: appearance, Home's Screens and the pack rows. */
+/** The Settings surface's payload: appearance, Home's Screens and the miniapp rows. */
 export interface OverlaySettingsPayload {
-  readonly section: PackSettingsSection;
+  readonly section: MiniappSettingsSection;
   readonly theme: ChromeTheme;
   readonly themeChoices: readonly ThemeChoiceRow[];
   readonly screens: readonly ScreenSummary[];
   readonly library: OverlayLibraryRows;
   /** The last install result, for the toast the overlay draws over Settings. */
-  readonly installNotice?: PackInstallNotice | null;
+  readonly installNotice?: MiniappInstallNotice | null;
   /** The app a toast asked the record to show when Settings opened. */
-  readonly focusPackId?: string | null;
+  readonly focusMiniappId?: string | null;
 }
 
 /** The relay fields the sync panel draws. The dashboard URL is not shown there. */
@@ -319,7 +319,7 @@ export type OverlayDescriptor =
       readonly payload: { readonly rows: readonly OverlayTabRow[] };
     }
   | {
-      readonly kind: "pack-fold";
+      readonly kind: "miniapp-fold";
       readonly trigger: string;
       readonly anchor: OverlayAnchor;
       readonly payload: { readonly groups: readonly OverlayFoldGroup[] };
@@ -344,14 +344,14 @@ export type OverlayDescriptor =
       /**
        * The Command Surface, live over the IPC proxy.
        *
-       * Display-only: the active pack the surface starts on, if one is open. The query,
+       * Display-only: the active miniapp the surface starts on, if one is open. The query,
        * listing, recents and scopes never cross here; the surface asks for them through
        * `OVERLAY_IPC.command`, and the main process validates and answers. A full-window
        * surface needs no anchor.
        */
       readonly kind: "command";
       readonly trigger: string;
-      readonly payload: { readonly activePackId: string | null };
+      readonly payload: { readonly activeMiniappId: string | null };
     };
 
 /**
@@ -364,25 +364,25 @@ export type OverlayDescriptor =
  */
 export type OverlayAction =
   | { readonly type: "activate-tab"; readonly tabId: string }
-  | { readonly type: "pack-menu"; readonly action: MenuSlotAction }
-  | { readonly type: "open-pack"; readonly packId: string }
-  | { readonly type: "open-document"; readonly packId: string; readonly documentId: string }
-  | { readonly type: "new-document"; readonly packId: string }
+  | { readonly type: "miniapp-menu"; readonly action: MenuSlotAction }
+  | { readonly type: "open-miniapp"; readonly miniappId: string }
+  | { readonly type: "open-document"; readonly miniappId: string; readonly documentId: string }
+  | { readonly type: "new-document"; readonly miniappId: string }
   | { readonly type: "open-screen"; readonly screenId: string }
   | { readonly type: "new-screen" }
   | { readonly type: "open-settings"; readonly section?: string }
-  | { readonly type: "settings-section"; readonly section: PackSettingsSection }
+  | { readonly type: "settings-section"; readonly section: MiniappSettingsSection }
   | { readonly type: "settings-theme"; readonly choice: ThemeChoice }
   | { readonly type: "settings-open-screen"; readonly screenId: string }
   | { readonly type: "settings-set-home"; readonly screenId: string }
-  | { readonly type: "settings-install"; readonly packId: string; readonly version: string }
+  | { readonly type: "settings-install"; readonly miniappId: string; readonly version: string }
   | {
       readonly type: "settings-reask-consent";
-      readonly packId: string;
+      readonly miniappId: string;
       readonly capability: string;
     }
-  | { readonly type: "settings-uninstall"; readonly packId: string; readonly version: string }
-  | { readonly type: "settings-add-pack" }
+  | { readonly type: "settings-uninstall"; readonly miniappId: string; readonly version: string }
+  | { readonly type: "settings-add-miniapp" }
   | { readonly type: "settings-rotate-publisher" }
   | { readonly type: "settings-import-revocation" }
   | { readonly type: "sync-start" }
@@ -391,8 +391,8 @@ export type OverlayAction =
 /**
  * One Command Surface request, forwarded by the overlay to main.
  *
- * The overlay page never reaches a pack or a service itself. It sends back only ids it
- * was given in rows (a pack, a scope, a command or a search link) and the text the
+ * The overlay page never reaches a miniapp or a service itself. It sends back only ids it
+ * was given in rows (a miniapp, a scope, a command or a search link) and the text the
  * person typed; main validates the shape before any service call.
  */
 export type OverlayCommandRequest =
@@ -400,13 +400,13 @@ export type OverlayCommandRequest =
       readonly method: "list";
       readonly query: string;
       readonly mode: CommandMode;
-      readonly packId: string | null;
+      readonly miniappId: string | null;
       readonly scope: string;
     }
   | { readonly method: "search"; readonly query: string; readonly scope: string }
   | {
       readonly method: "items";
-      readonly packId: string;
+      readonly miniappId: string;
       readonly scopeId: string;
       readonly limit: number;
     }
@@ -418,13 +418,13 @@ export type OverlayCommandRequest =
     }
   | {
       readonly method: "capture";
-      readonly packId: string;
+      readonly miniappId: string;
       readonly scopeId: string;
       readonly text: string;
     }
   | {
       readonly method: "open-item";
-      readonly packId: string;
+      readonly miniappId: string;
       readonly scopeId: string;
       readonly itemId: string;
     }
@@ -435,7 +435,7 @@ export type OverlayCommandRequest =
 export interface OverlayClosedMessage {
   readonly kind: OverlayDescriptor["kind"];
   readonly trigger: string;
-  readonly reason: "escape" | "click-away" | "close" | "action" | "host" | "blur";
+  readonly reason: "escape" | "click-away" | "close" | "action" | "superapp" | "blur";
   readonly action: OverlayAction | null;
 }
 
@@ -444,7 +444,7 @@ export interface OverlayClosedMessage {
  *
  * A section, a theme or a relay control must not dismiss the panel that owns it: the
  * person is still using it. A row that opens or navigates somewhere is a final choice.
- * The chrome applies both through the same handlers, so the rule lives with the host
+ * The chrome applies both through the same handlers, so the rule lives with the superapp
  * protocol rather than in the overlay.
  */
 export function overlayActionKeepsOpen(action: OverlayAction): boolean {
@@ -454,7 +454,7 @@ export function overlayActionKeepsOpen(action: OverlayAction): boolean {
     case "settings-install":
     case "settings-reask-consent":
     case "settings-uninstall":
-    case "settings-add-pack":
+    case "settings-add-miniapp":
     case "settings-rotate-publisher":
     case "settings-import-revocation":
     case "sync-start":
@@ -489,8 +489,8 @@ function isFoldRow(value: unknown): value is OverlayFoldRow {
   return isMenuSlotAction(value.action);
 }
 
-function isSettingsSection(value: unknown): value is PackSettingsSection {
-  return value === "appearance" || value === "home" || value === "packs" || value === "data";
+function isSettingsSection(value: unknown): value is MiniappSettingsSection {
+  return value === "appearance" || value === "home" || value === "miniapps" || value === "data";
 }
 
 function isThemeChoice(value: unknown): value is ThemeChoice {
@@ -517,7 +517,7 @@ function isSettingsPayload(value: Record<string, unknown>): boolean {
     Array.isArray(value.screens) &&
     value.screens.every((screen) => isRecord(screen) && typeof screen.id === "string") &&
     isRecord(library) &&
-    Array.isArray(library.packs) &&
+    Array.isArray(library.miniapps) &&
     Array.isArray(library.catalogue) &&
     typeof library.cataloguePresent === "boolean" &&
     typeof library.catalogueSource === "string" &&
@@ -541,9 +541,9 @@ function isRelayView(value: unknown): value is OverlayRelayView {
 }
 
 /**
- * Whether a descriptor is one this host can hand the overlay.
+ * Whether a descriptor is one this superapp can hand the overlay.
  *
- * The chrome page is trusted host code, but the overlay is a second renderer and a
+ * The chrome page is trusted superapp code, but the overlay is a second renderer and a
  * malformed row should not reach it. Only the shapes the bar surfaces, the two full
  * panels and the Command Surface need pass.
  */
@@ -559,8 +559,8 @@ export function isOverlayDescriptor(value: unknown): value is OverlayDescriptor 
   }
   if (value.kind === "command") {
     if (value.trigger !== "command") return false;
-    const activePackId = value.payload.activePackId;
-    return activePackId === null || typeof activePackId === "string";
+    const activeMiniappId = value.payload.activeMiniappId;
+    return activeMiniappId === null || typeof activeMiniappId === "string";
   }
 
   if (!isAnchor(value.anchor)) return false;
@@ -580,7 +580,7 @@ export function isOverlayDescriptor(value: unknown): value is OverlayDescriptor 
     );
   }
 
-  if (value.kind === "pack-fold") {
+  if (value.kind === "miniapp-fold") {
     const groups = value.payload.groups;
     return (
       Array.isArray(groups) &&
@@ -597,7 +597,7 @@ export function isOverlayDescriptor(value: unknown): value is OverlayDescriptor 
   if (value.kind === "new-tab") {
     const payload = value.payload;
     return (
-      Array.isArray(payload.packs) &&
+      Array.isArray(payload.miniapps) &&
       Array.isArray(payload.screens) &&
       Array.isArray(payload.openDocuments)
     );
@@ -606,20 +606,20 @@ export function isOverlayDescriptor(value: unknown): value is OverlayDescriptor 
   return false;
 }
 
-/** Whether an action the overlay sent is one this host will act on. */
+/** Whether an action the overlay sent is one this superapp will act on. */
 export function isOverlayAction(value: unknown): value is OverlayAction {
   if (!isRecord(value)) return false;
   switch (value.type) {
     case "activate-tab":
       return typeof value.tabId === "string";
-    case "pack-menu":
+    case "miniapp-menu":
       return isMenuSlotAction(value.action);
-    case "open-pack":
-      return typeof value.packId === "string";
+    case "open-miniapp":
+      return typeof value.miniappId === "string";
     case "open-document":
-      return typeof value.packId === "string" && typeof value.documentId === "string";
+      return typeof value.miniappId === "string" && typeof value.documentId === "string";
     case "new-document":
-      return typeof value.packId === "string";
+      return typeof value.miniappId === "string";
     case "open-screen":
       return typeof value.screenId === "string";
     case "new-screen":
@@ -635,12 +635,12 @@ export function isOverlayAction(value: unknown): value is OverlayAction {
     case "settings-set-home":
       return typeof value.screenId === "string";
     case "settings-install":
-      return typeof value.packId === "string" && typeof value.version === "string";
+      return typeof value.miniappId === "string" && typeof value.version === "string";
     case "settings-reask-consent":
-      return typeof value.packId === "string" && typeof value.capability === "string";
+      return typeof value.miniappId === "string" && typeof value.capability === "string";
     case "settings-uninstall":
-      return typeof value.packId === "string" && typeof value.version === "string";
-    case "settings-add-pack":
+      return typeof value.miniappId === "string" && typeof value.version === "string";
+    case "settings-add-miniapp":
     case "settings-rotate-publisher":
     case "settings-import-revocation":
     case "sync-start":
@@ -676,14 +676,14 @@ export function isOverlayCommand(value: unknown): value is OverlayCommandRequest
       return (
         typeof value.query === "string" &&
         (value.mode === "capture" || value.mode === "command" || value.mode === "search") &&
-        (value.packId === null || typeof value.packId === "string") &&
+        (value.miniappId === null || typeof value.miniappId === "string") &&
         typeof value.scope === "string"
       );
     case "search":
       return typeof value.query === "string" && typeof value.scope === "string";
     case "items":
       return (
-        typeof value.packId === "string" &&
+        typeof value.miniappId === "string" &&
         typeof value.scopeId === "string" &&
         typeof value.limit === "number" &&
         Number.isFinite(value.limit)
@@ -696,13 +696,13 @@ export function isOverlayCommand(value: unknown): value is OverlayCommandRequest
       );
     case "capture":
       return (
-        typeof value.packId === "string" &&
+        typeof value.miniappId === "string" &&
         typeof value.scopeId === "string" &&
         typeof value.text === "string"
       );
     case "open-item":
       return (
-        typeof value.packId === "string" &&
+        typeof value.miniappId === "string" &&
         typeof value.scopeId === "string" &&
         typeof value.itemId === "string"
       );
@@ -737,11 +737,11 @@ export function commandClearsQuery(
   return outcome?.ok === true && commandId === "planner.quick-task";
 }
 
-export const PACK_IPC = {
-  info: "suite:pack:info",
-  launch: "suite:pack:launch",
-  identityPack: "suite:identity:pack",
-  signPackData: "suite:identity:sign",
+export const MINIAPP_IPC = {
+  info: "suite:miniapp:info",
+  launch: "suite:miniapp:launch",
+  identityMiniapp: "suite:identity:miniapp",
+  signMiniappData: "suite:identity:sign",
   listDocuments: "suite:documents:list",
   createDocument: "suite:documents:create",
   openDocument: "suite:documents:open",
@@ -772,24 +772,24 @@ export const PACK_IPC = {
   relayConnect: "suite:relay:connect",
   relaySend: "suite:relay:send",
   relayClose: "suite:relay:close",
-  setTitle: "suite:pack:set-title",
-  openExternal: "suite:pack:open-external",
-  /** A hosted pack publishes the material for the host's one menu bar. */
-  setMenuSlots: "suite:pack:set-menu-slots",
-  /** The host sends back the id the pack put on the control that was used. */
-  menuAction: "suite:pack:menu-action",
+  setTitle: "suite:miniapp:set-title",
+  openExternal: "suite:miniapp:open-external",
+  /** A hosted miniapp publishes the material for the superapp's one menu bar. */
+  setMenuSlots: "suite:miniapp:set-menu-slots",
+  /** The superapp sends back the id the miniapp put on the control that was used. */
+  menuAction: "suite:miniapp:menu-action",
 } as const;
 
 /**
  * The declared-entry channels (S6.3).
  *
- * The host invokes a manifest's projection entry in the pack's own renderer,
- * scoped to one document. `read` is the host's answer to the handle the pack
- * receives; `done` and `failed` end the call. `register` tells the host the
- * pack has bound an entry, so a save does not wait for a handler that will
+ * The superapp invokes a manifest's projection entry in the miniapp's own renderer,
+ * scoped to one document. `read` is the superapp's answer to the handle the miniapp
+ * receives; `done` and `failed` end the call. `register` tells the superapp the
+ * miniapp has bound an entry, so a save does not wait for a handler that will
  * never answer.
  */
-export const PACK_PROJECTION = {
+export const MINIAPP_PROJECTION = {
   invoke: "suite:projection:invoke",
   register: "suite:projection:register",
   unregister: "suite:projection:unregister",
@@ -804,9 +804,9 @@ export const PACK_PROJECTION = {
  * It is separate from the document and file bridge: a request names a command
  * or a scopes call and carries a record of strings, and a reply carries display
  * metadata plus a `suite://` link. No document bytes, path or handle cross it.
- * `register` tells the host the pack bound a declared provider entry.
+ * `register` tells the superapp the miniapp bound a declared provider entry.
  */
-export const PACK_COMMAND = {
+export const MINIAPP_COMMAND = {
   invoke: "suite:command:invoke",
   register: "suite:command:register",
   unregister: "suite:command:unregister",
@@ -814,9 +814,9 @@ export const PACK_COMMAND = {
   failed: "suite:command:failed",
 } as const;
 
-/** Main-process pushes a pack may listen for. */
-export const PACK_EVENT = {
-  deepLink: "suite:pack:deep-link",
+/** Main-process pushes a miniapp may listen for. */
+export const MINIAPP_EVENT = {
+  deepLink: "suite:miniapp:deep-link",
   documentsChanged: "suite:documents:changed",
   relayFrame: "suite:relay:frame",
   relayClosed: "suite:relay:closed",
@@ -831,21 +831,21 @@ export type {
   FileReadOptions,
   FileWriteOptions,
   ImportedFolder,
-  PackLaunchContext,
+  MiniappLaunchContext,
   ProjectedReminder,
   ProjectionDocument,
   ProjectionsService,
   RecentDocument,
   RecentsService,
 } from "@suite/miniapp-runtime";
-export { PACK_CAPABILITIES, type PackCapability };
+export { MINIAPP_CAPABILITIES, type MiniappCapability };
 
 /**
  * What the main process returns for a picked handle.
  *
  * The token is the only name for the file across IPC; the absolute path stays in
  * the main process. `info` is a name and a snapshot of the size and mtime, never
- * a path. The preload wraps this into the `FileHandle` the pack sees, with the
+ * a path. The preload wraps this into the `FileHandle` the miniapp sees, with the
  * token closed over rather than exposed as a property.
  */
 export interface IssuedFileHandle {
@@ -858,45 +858,45 @@ export interface FileRemoveOptions {
   readonly recursive?: boolean;
 }
 
-/** Where a pack was found. `development` is an unsigned directory behind a switch. */
-export type PackSource = "development" | "installed";
+/** Where a miniapp was found. `development` is an unsigned directory behind a switch. */
+export type MiniappSource = "development" | "installed";
 
-/** Who signed a pack, as the chrome shows it. The fingerprint is the key's SHA-256. */
-export interface PackPublisherView {
+/** Who signed a miniapp, as the chrome shows it. The fingerprint is the key's SHA-256. */
+export interface MiniappPublisherView {
   readonly id: string;
   readonly fingerprint: string;
 }
 
 /**
  * The four strengths a capability can be asked at (S4.2). One vocabulary for
- * the record, the dialog and the pack card; the policy package owns the union.
+ * the record, the dialog and the miniapp card; the policy package owns the union.
  */
 
-/** One recorded answer, as the pack's card shows it. */
-export interface PackConsentView {
-  readonly capability: PackCapability;
+/** One recorded answer, as the miniapp's card shows it. */
+export interface MiniappConsentView {
+  readonly capability: MiniappCapability;
   readonly tier: ConsentTier;
   readonly answer: "granted" | "denied" | "expired";
   readonly reason: string;
   readonly answeredAt: number;
 }
 
-/** What the chrome needs to render a pack tile. No path and no code. */
-export interface PackSummary {
+/** What the chrome needs to render a miniapp tile. No path and no code. */
+export interface MiniappSummary {
   readonly id: string;
   readonly name: string;
   readonly version: string;
   readonly description: string | null;
   readonly entry: string;
-  readonly capabilities: readonly PackCapability[];
-  readonly source: PackSource;
+  readonly capabilities: readonly MiniappCapability[];
+  readonly source: MiniappSource;
   /** Null only for an unsigned development directory. */
-  readonly publisher: PackPublisherView | null;
+  readonly publisher: MiniappPublisherView | null;
   /** Answers for this installed version (S4.3); a denial is shown, not swallowed. */
-  readonly consent?: readonly PackConsentView[];
+  readonly consent?: readonly MiniappConsentView[];
 }
 
-/** How this host fits a pack's `platforms` declaration, as the chrome shows it. */
+/** How this superapp fits a miniapp's `platforms` declaration, as the chrome shows it. */
 export type CataloguePlatformState = "available" | "unavailable" | "unknown";
 
 export interface CataloguePlatform {
@@ -907,9 +907,9 @@ export interface CataloguePlatform {
 }
 
 /**
- * A pack on disk that the catalogue found.
+ * A miniapp on disk that the catalogue found.
  *
- * `trusted` is the host's verification result, not the archive's claim. A refused
+ * `trusted` is the superapp's verification result, not the archive's claim. A refused
  * archive still lists, with a sentence a person can read; it can never install.
  * The absolute path stays in the main process. The publisher fingerprint and the
  * capability list are here because S2.5 requires both before an install.
@@ -922,9 +922,9 @@ export interface CatalogueEntry {
   readonly entry: string;
   readonly trusted: boolean;
   readonly refusal: string | null;
-  readonly publisher: PackPublisherView | null;
-  readonly capabilities: readonly PackCapability[];
-  /** The pack's `platforms` intersected with what this host serves. */
+  readonly publisher: MiniappPublisherView | null;
+  readonly capabilities: readonly MiniappCapability[];
+  /** The miniapp's `platforms` intersected with what this superapp serves. */
   readonly platform: CataloguePlatform;
   /** Archive size, so the chrome can show it before an install. */
   readonly sizeBytes: number;
@@ -941,16 +941,16 @@ export interface InstalledVersionView {
 }
 
 /**
- * One app session. The host owns the tab; a pack owns everything inside it.
+ * One app session. The superapp owns the tab; a miniapp owns everything inside it.
  *
- * A tab is either a pack tab (a renderer on its own origin) or a screen tab
- * (host-owned chrome, reserved for the next slice). Version-1 space documents
- * carry no `kind` and read as pack tabs.
+ * A tab is either a miniapp tab (a renderer on its own origin) or a screen tab
+ * (superapp-owned chrome, reserved for the next slice). Version-1 space documents
+ * carry no `kind` and read as miniapp tabs.
  */
-export interface PackShellTab {
-  readonly kind: "pack";
+export interface MiniappShellTab {
+  readonly kind: "miniapp";
   readonly id: string;
-  readonly packId: string;
+  readonly miniappId: string;
   readonly title: string;
   readonly entry: string;
 }
@@ -962,21 +962,21 @@ export interface ScreenShellTab {
   readonly title: string;
 }
 
-export type ShellTab = PackShellTab | ScreenShellTab;
+export type ShellTab = MiniappShellTab | ScreenShellTab;
 
 /**
  * What the chrome paints below the tab strip.
  *
- * A pack tab is covered by its own view, so the chrome content is hidden. A screen
- * tab is host chrome, so its composition fills that same area. With no active tab
+ * A miniapp tab is covered by its own view, so the chrome content is hidden. A screen
+ * tab is superapp chrome, so its composition fills that same area. With no active tab
  * the chrome shows its empty state rather than a second copy of Home.
  */
-export type ShellSurface = "launcher" | "pack" | "screen";
+export type ShellSurface = "launcher" | "miniapp" | "screen";
 
 /** Where a placement's descriptor came from. `unknown` is kept, never dropped. */
-export type ScreenWidgetSource = "host" | "app" | "unknown";
+export type ScreenWidgetSource = "superapp" | "app" | "unknown";
 
-/** One field a widget declares. The host draws it; the app never supplies DOM. */
+/** One field a widget declares. The superapp draws it; the app never supplies DOM. */
 export interface ScreenWidgetFieldView {
   readonly id: string;
   readonly label: string;
@@ -1004,7 +1004,7 @@ export interface ScreenWidgetView {
   readonly title: string;
   readonly appId: string | null;
   readonly appName: string | null;
-  /** A sentence for an unknown widget or a write path this host cannot serve yet. */
+  /** A sentence for an unknown widget or a write path this superapp cannot serve yet. */
   readonly note: string | null;
   readonly fields: readonly ScreenWidgetFieldView[];
   readonly settings: readonly ScreenWidgetSettingView[];
@@ -1020,7 +1020,7 @@ export interface ScreenRowItemView {
   readonly widget: ScreenWidgetView;
 }
 
-/** A row or carousel the document placed. The host draws its children in order. */
+/** A row or carousel the document placed. The superapp draws its children in order. */
 export interface ScreenRowView {
   readonly kind: "row";
   /** The document's stable `#row-` key. */
@@ -1042,7 +1042,7 @@ export type ScreenEntryView = ScreenWidgetView | ScreenRowView;
 export interface ScreenChoiceView {
   readonly registryId: string;
   readonly title: string;
-  readonly source: "host" | "app";
+  readonly source: "superapp" | "app";
   readonly appId: string;
   readonly appName: string;
   readonly size: SuiteWidgetSize;
@@ -1099,11 +1099,11 @@ export interface FirstRunInstallResult {
 export type RelayLifecycle = "off" | "starting" | "on" | "stopping" | "crashed" | "failed";
 
 /**
- * The relay's state as the host chrome draws it.
+ * The relay's state as the superapp chrome draws it.
  *
- * The host supervises the child and owns this surface: on/off, the address a
+ * The superapp supervises the child and owns this surface: on/off, the address a
  * device is given, the certificate pin, the shareable code and the last crash.
- * A pack never sees this view; its own service is the opaque connection only.
+ * A miniapp never sees this view; its own service is the opaque connection only.
  */
 export interface RelayView {
   readonly state: RelayLifecycle;
@@ -1117,8 +1117,8 @@ export interface RelayView {
   readonly lastError: string | null;
 }
 
-/** One installed pack the bundle records so the catalogue can reinstall it. */
-export interface BackupInstalledPackView {
+/** One installed miniapp the bundle records so the catalogue can reinstall it. */
+export interface BackupInstalledMiniappView {
   readonly id: string;
   readonly publisher: string;
   readonly version: string;
@@ -1130,10 +1130,10 @@ export interface BackupSummaryView {
   readonly createdAt: number;
   readonly bytes: number;
   readonly documents: number;
-  readonly packFiles: number;
+  readonly miniappFiles: number;
   readonly state: number;
   readonly identity: number;
-  readonly installedPacks: readonly BackupInstalledPackView[];
+  readonly installedMiniapps: readonly BackupInstalledMiniappView[];
 }
 
 /** A chosen backup file, held in the main process behind an opaque token. */
@@ -1165,7 +1165,7 @@ export interface BackupRestoreResult {
   readonly preRestoreBackup: string | null;
 }
 
-/** What a Reset Suite call reports. A success restarts the host. */
+/** What a Reset Suite call reports. A success restarts the superapp. */
 export interface ResetSuiteResult {
   readonly ok: boolean;
   readonly message: string;
@@ -1175,7 +1175,7 @@ export interface ShellState {
   readonly tabs: readonly ShellTab[];
   readonly activeTabId: string | null;
   readonly surface: ShellSurface;
-  /** The first-run wizard replaces the chrome until the host records completion. */
+  /** The first-run wizard replaces the chrome until the superapp records completion. */
   readonly firstRun: boolean;
   readonly screens: readonly ScreenView[];
   /** Every Screen on this device, for the manager. */
@@ -1183,18 +1183,18 @@ export interface ShellState {
   readonly homeScreenId: string;
   /** A manager refusal or note, such as deleting the last Screen. */
   readonly screenManagerNote: string | null;
-  readonly packs: readonly PackSummary[];
+  readonly miniapps: readonly MiniappSummary[];
   readonly catalogue: readonly CatalogueEntry[];
   /** Which source the catalogue is showing, in a sentence the chrome can print. */
   readonly catalogueSource: string;
   readonly installedVersions: readonly InstalledVersionView[];
   readonly theme: ThemeView;
-  /** The palettes the host offers, resolved from `@suite/theme` so labels cannot drift. */
+  /** The palettes the superapp offers, resolved from `@suite/theme` so labels cannot drift. */
   readonly themeChoices: readonly { readonly id: string; readonly name: string }[];
   readonly notice: string | null;
-  /** The last verified install, for the host toast. A redraw keeps the same object. */
-  readonly installNotice?: PackInstallNotice | null;
-  /** A host sentence about reminders, such as a denied permission. Null is the quiet state. */
+  /** The last verified install, for the superapp toast. A redraw keeps the same object. */
+  readonly installNotice?: MiniappInstallNotice | null;
+  /** A superapp sentence about reminders, such as a denied permission. Null is the quiet state. */
   readonly reminderStatus: string | null;
   readonly relay: RelayView;
   /**
@@ -1205,16 +1205,16 @@ export interface ShellState {
    */
   readonly overlayAvailable: boolean;
   /**
-   * The active pack's menu-bar material, or null when it publishes none.
+   * The active miniapp's menu-bar material, or null when it publishes none.
    *
-   * Only the active tab's slots are here: the bar draws one pack at a time, and carrying
-   * every tab's would let a background pack's title reach the bar. A Screen tab and a pack
-   * that has not published both read as null, which is the bar with only the host's zones.
+   * Only the active tab's slots are here: the bar draws one miniapp at a time, and carrying
+   * every tab's would let a background miniapp's title reach the bar. A Screen tab and a miniapp
+   * that has not published both read as null, which is the bar with only the superapp's zones.
    */
-  readonly packMenu: MenuSlots | null;
+  readonly miniappMenu: MenuSlots | null;
 }
 
-/** A document as the host lists it. `id` is a file name inside the pack's root. */
+/** A document as the superapp lists it. `id` is a file name inside the miniapp's root. */
 export interface DocumentSummary {
   readonly id: string;
   readonly name: string;
@@ -1222,14 +1222,14 @@ export interface DocumentSummary {
   readonly updatedAt: number;
 }
 
-/** A document opened for a pack: the summary plus bytes only that pack understands. */
+/** A document opened for a miniapp: the summary plus bytes only that miniapp understands. */
 export interface DocumentRecord extends DocumentSummary {
   readonly bytes: Uint8Array;
 }
 
-export interface PackInfoView {
+export interface MiniappInfoView {
   readonly id: string;
   readonly name: string;
   readonly containerId: string;
-  readonly capabilities: readonly PackCapability[];
+  readonly capabilities: readonly MiniappCapability[];
 }

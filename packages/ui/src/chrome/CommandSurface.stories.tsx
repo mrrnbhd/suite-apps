@@ -1,10 +1,10 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, userEvent, within } from "storybook/test";
-import { CommandSurface, type CommandSurfaceSource } from "./CommandSurface.js";
 import { commandListing } from "../../.storybook/workbench/chromeFixtures.js";
+import { CommandSurface, type CommandSurfaceSource } from "./CommandSurface.js";
 
 /**
- * The host's answer, written as the shape a real host supplies.
+ * The superapp's answer, written as the shape a real superapp supplies.
  *
  * Ranking, consent and every provider call stay behind this object; the surface only draws
  * what it is handed and asks for the next view.
@@ -17,16 +17,16 @@ const source: CommandSurfaceSource = {
       message: null,
       hits: [
         {
-          packId: "planner",
-          packName: "Planner",
+          miniappId: "planner",
+          miniappName: "Planner",
           id: "task-1",
           title: "Write the port",
           subtitle: "Today",
           open: "suite://planner/task-1",
         },
         {
-          packId: "canvas",
-          packName: "Canvas",
+          miniappId: "canvas",
+          miniappName: "Canvas",
           id: "board-1",
           title: "Q3 board",
           subtitle: "Boards",
@@ -58,14 +58,14 @@ const source: CommandSurfaceSource = {
 const meta = {
   title: "Chrome/CommandSurface",
   component: CommandSurface,
-  tags: ["pack:suite", "layer:host", "status:experimental"],
-  args: { open: true, activePackId: null, source, onClose: () => {} },
+  tags: ["miniapp:suite", "layer:superapp", "status:experimental"],
+  args: { open: true, activeMiniappId: null, source, onClose: () => {} },
 } satisfies Meta<typeof CommandSurface>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** Command mode at the desktop width: the host's commands and the pack's own. */
+/** Command mode at the desktop width: the superapp's commands and the miniapp's own. */
 export const Desktop: Story = {
   globals: { viewport: { value: "desktop" } },
   play: async ({ canvasElement }) => {
@@ -87,7 +87,7 @@ export const Tablet: Story = {
   },
 };
 
-/** Search mode on a phone: the open packs' providers, with the link each hit carries. */
+/** Search mode on a phone: the open miniapps' providers, with the link each hit carries. */
 export const Phone: Story = {
   globals: { viewport: { value: "phone" } },
   play: async ({ canvasElement }) => {

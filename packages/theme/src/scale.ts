@@ -28,8 +28,8 @@ import type { Paintable } from "./apply.js";
  *
  * Since Tailwind 4 a utility reads a custom property: `rounded-md` is
  * `border-radius: var(--radius-md)`, `shadow-xl` is `box-shadow: var(--shadow-xl)`. So the names
- * here are Tailwind's, not new vocabulary — publishing the record on `:root` is what lets a host
- * reach a pack's utilities across an origin, and the values are Tailwind's defaults exactly so
+ * here are Tailwind's, not new vocabulary — publishing the record on `:root` is what lets a superapp
+ * reach a miniapp's utilities across an origin, and the values are Tailwind's defaults exactly so
  * that doing it changes no pixel. A step nothing reads is not added: `--radius-full` is absent
  * because `rounded-full` compiles to `calc(infinity * 1px)` rather than to a variable.
  *
@@ -58,7 +58,7 @@ export const TYPE_SCALE: Readonly<Record<TypeRole, TypeStep>> = {
 /**
  * The density names, which are not ours.
  *
- * `@suite/go` already publishes `ThemeDensity` with these three values in `ModuleHost`, so
+ * `@suite/go` already publishes `ThemeDensity` with these three values in `ModuleSuperapp`, so
  * reusing them means neither side has to translate. A fourth name would have been a fork with
  * extra steps.
  */
@@ -89,7 +89,7 @@ export interface DensityMetrics {
  * `cozy` is what shipped, exactly: a 36px button with 12px of side padding.
  *
  * That is the default, so adopting these tokens changes no desktop pixel. `comfortable` is the
- * one a touch host picks, and its 44px control height is the number mobile accessibility asks
+ * one a touch superapp picks, and its 44px control height is the number mobile accessibility asks
  * for rather than a taste.
  */
 export const DENSITY_SCALE: Readonly<Record<Density, DensityMetrics>> = {
@@ -162,7 +162,7 @@ export interface LegibilityMetrics {
 }
 
 /**
- * The tablet steps, added on top of whichever density a host published.
+ * The tablet steps, added on top of whichever density a superapp published.
  *
  * The type sizes are one meaningful step above the defaults rather than a multiplier, because a
  * multiplier compounds with the system font scale and nobody has measured that layout. The
@@ -307,7 +307,7 @@ export const RADIUS_SCALE: Readonly<Record<RadiusRole, string>> = {
  * Elevation, in the two steps the tree draws with.
  *
  * `xl` is the raised step — a menu, a popover, a sticky header — and Budget uses `shadow-xl`
- * eight times; `2xl` is the overlay step, one dialog. Both values are Tailwind's, so a host that
+ * eight times; `2xl` is the overlay step, one dialog. Both values are Tailwind's, so a superapp that
  * publishes them renders what shipped, and a preset that wants a different depth changes one
  * record instead of hunting class names in six apps.
  */
@@ -363,7 +363,7 @@ export function motionVariables(): Readonly<Record<string, string>> {
 /**
  * The whole second axis as one record: type, density, legibility, radius, elevation and motion.
  *
- * A host publishes this once and every utility in a pack follows — the same shape as
+ * A superapp publishes this once and every utility in a miniapp follows — the same shape as
  * `cssVariables` for colour, and for the same reason: one answer, injected, rather than each
  * view deciding. The layers stay separate functions so a caller that wants radius without
  * density can still ask for it.

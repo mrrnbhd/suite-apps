@@ -1,15 +1,15 @@
-import { isSafePackId } from "@suite/miniapp/manifest";
-import type { PackLaunchContext } from "@suite/miniapp-runtime";
-import type { PackInfo } from "./packs.js";
+import { isSafeMiniappId } from "@suite/miniapp/manifest";
+import type { MiniappLaunchContext } from "@suite/miniapp-runtime";
+import type { MiniappInfo } from "./miniapps.js";
 
 /**
- * `suite://<pack-id>/<path>` routing.
+ * `suite://<miniapp-id>/<path>` routing.
  *
  * The input is untrusted by construction: a browser, a desktop file, a second
  * copy of Suite or the operating system can hand over any string. This function
- * decides only which *installed* pack a link names. It has no side effects, so a
+ * decides only which *installed* miniapp a link names. It has no side effects, so a
  * link can never install or update anything; opening the tab is the caller's
- * job. A refusal carries one sentence for the host notice.
+ * job. A refusal carries one sentence for the superapp notice.
  */
 
 export type SuiteLinkRefusal =
@@ -17,16 +17,16 @@ export type SuiteLinkRefusal =
   | "not-a-suite-url"
   | "credentials-or-port"
   | "malformed-id"
-  | "unknown-pack"
+  | "unknown-miniapp"
   | "no-entry";
 
 export interface SuiteLink {
-  readonly pack: PackInfo;
-  /** The canonical link as the pack receives it in its launch context. */
+  readonly miniapp: MiniappInfo;
+  /** The canonical link as the miniapp receives it in its launch context. */
   readonly url: string;
-  /** The decoded path after the pack id. The host does not load it. */
+  /** The decoded path after the miniapp id. The superapp does not load it. */
   readonly path: string;
-  readonly launch: PackLaunchContext;
+  readonly launch: MiniappLaunchContext;
 }
 
 export type SuiteLinkParse =
@@ -34,21 +34,21 @@ export type SuiteLinkParse =
   | { readonly ok: false; readonly reason: SuiteLinkRefusal; readonly message: string };
 
 /** The context a tab was opened without a link. */
-export const LAUNCHER_CONTEXT: PackLaunchContext = Object.freeze({ kind: "launcher" });
+export const LAUNCHER_CONTEXT: MiniappLaunchContext = Object.freeze({ kind: "launcher" });
 
 /** The launch context for a deep link, or the plain launcher context. */
-export function launchContextForLink(url: string | null): PackLaunchContext {
+export function launchContextForLink(url: string | null): MiniappLaunchContext {
   return url === null ? LAUNCHER_CONTEXT : { kind: "deep-link", url };
 }
 
 /**
- * Parse one Suite link against the installed packs.
+ * Parse one Suite link against the installed miniapps.
  *
- * A malformed id, an unknown or uninstalled pack, and a pack with no entry are
- * refused. A link never becomes an install: the caller already has the pack list
+ * A malformed id, an unknown or uninstalled miniapp, and a miniapp with no entry are
+ * refused. A link never becomes an install: the caller already has the miniapp list
  * and the result is either a tab to open or a sentence to show.
  */
-export function parseSuiteLink(input: string, packs: readonly PackInfo[]): SuiteLinkParse {
+export function parseSuiteLink(input: string, miniapps: readonly MiniappInfo[]): SuiteLinkParse {
   const trimmed = input.trim();
   if (trimmed.length === 0) return refuse("empty-target", "That Suite link is empty.");
 
@@ -64,31 +64,31 @@ export function parseSuiteLink(input: string, packs: readonly PackInfo[]): Suite
   if (parsed.username.length > 0 || parsed.password.length > 0 || parsed.port.length > 0) {
     return refuse(
       "credentials-or-port",
-      "That Suite link carries credentials or a port, which this host refuses.",
+      "That Suite link carries credentials or a port, which this superapp refuses.",
     );
   }
 
-  const packId = parsed.hostname.toLowerCase();
-  if (!isSafePackId(packId)) {
-    return refuse("malformed-id", "That Suite link does not name a valid pack id.");
+  const miniappId = parsed.hostname.toLowerCase();
+  if (!isSafeMiniappId(miniappId)) {
+    return refuse("malformed-id", "That Suite link does not name a valid miniapp id.");
   }
 
-  const pack = packs.find((candidate) => candidate.id === packId);
-  if (pack === undefined) {
+  const miniapp = miniapps.find((candidate) => candidate.id === miniappId);
+  if (miniapp === undefined) {
     return refuse(
-      "unknown-pack",
-      `The pack “${packId}” is not installed. Open the launcher to install it.`,
+      "unknown-miniapp",
+      `The miniapp “${miniappId}” is not installed. Open the launcher to install it.`,
     );
   }
-  if (pack.entry.trim().length === 0) {
-    return refuse("no-entry", `${pack.name} does not name an entry to open.`);
+  if (miniapp.entry.trim().length === 0) {
+    return refuse("no-entry", `${miniapp.name} does not name an entry to open.`);
   }
 
   const url = parsed.toString();
   return {
     ok: true,
     value: {
-      pack,
+      miniapp,
       url,
       path: decodePath(parsed.pathname),
       launch: launchContextForLink(url),
@@ -96,7 +96,7 @@ export function parseSuiteLink(input: string, packs: readonly PackInfo[]): Suite
   };
 }
 
-/** True when a command-line argument is the Suite link this host should route. */
+/** True when a command-line argument is the Suite link this superapp should route. */
 export function suiteLinkFromArgv(argv: readonly string[]): string | null {
   return argv.find((argument) => /^suite:\/\//iu.test(argument.trim()))?.trim() ?? null;
 }

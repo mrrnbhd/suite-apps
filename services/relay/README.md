@@ -15,9 +15,9 @@ app owns; this repository owns the wire protocol, the membership model and the h
   It carries frames between the document and whatever relay the person points it at.
 
 The separate tray app is retired. It owned the relay it ran on this machine — start, stop, address,
-store — and it was never a second role in the product. The host's tray is the target surface: it
-absorbs those states and controls, and sync is a capability of the host rather than an app a person
-installs. The shape the host uses is still owed
+store — and it was never a second role in the product. The superapp's tray is the target surface: it
+absorbs those states and controls, and sync is a capability of the superapp rather than an app a person
+installs. The shape the superapp uses is still owed
 ([Decisions](../../docs/developer/reference/decisions.md#retiring-the-sync-tray-app-315)); `services/relay` stays as
 the protocol, the client library and the relay implementation.
 
@@ -25,7 +25,7 @@ the protocol, the client library and the relay implementation.
 > the blind relay with its file store, and the relay client are here. Two Canvas clients can sync one
 > workspace, and two Planner clients can sync one `.planner` file, through a relay on a machine a
 > person controls; `pnpm check` covers the protocol, the membership state machine, the relay and the
-> transport. Planner's client lives in its pack; the
+> transport. Planner's client lives in its miniapp; the
 > [sync pages](../../docs/developer/reference/sync/README.md) describe the app-side seam.
 >
 > **Try it:** [Run a relay](../../docs/developer/how-to/leave-a-relay-running.md).
@@ -44,7 +44,7 @@ the protocol, the client library and the relay implementation.
 > **The console and the relay code.** `serve` also opens a read-only console on `127.0.0.1` and
 > prints its URL with a token generated at startup. The console shows the relay's metadata and draws
 > a `suite://relay` code carrying the address, the certificate pin and, when one is live, an
-> invitation. The retired tray app opened that console from its window; the host will own that surface.
+> invitation. The retired tray app opened that console from its window; the superapp will own that surface.
 > Friend codes and contacts live in the apps' main processes, not in the relay: the console never sees
 > either.
 
@@ -60,7 +60,7 @@ For the product story and the influences behind it, read
 | `packages/protocol`                     | `@suite/sync`: ids, roles, signed membership and role records, invites, sealed frames, relay messages, relay codes and QR. The root is pure and defines no document format. |
 | `src/relay-store`                       | The relay: frame admission, the numbered frame log, the file store, the WebSocket server and the loopback console.                                                         |
 | `src`                                   | `suite-sync`: the CLI over the relay store (`serve`, `status`, `--version`) and the superapp-supervised `child` entry.                                                      |
-| [docs/host/sync](../../docs/developer/reference/sync/) | Protocol, threat model, and the decisions behind them.                                                                                                                      |
+| [docs/superapp/sync](../../docs/developer/reference/sync/) | Protocol, threat model, and the decisions behind them.                                                                                                                      |
 
 ## Commands
 
@@ -121,12 +121,12 @@ Point each device at the relay's address — for example `wss://192.168.1.20:878
 
 Nothing else changes: the apps keep their documents, and no Suite process manages a relay running on
 another machine. The address must be one the device can route to; `127.0.0.1`
-is always the device itself. The host seam that absorbs the relay is a **supervised worker**: Suite
+is always the device itself. The superapp seam that absorbs the relay is a **supervised worker**: Suite
 Desk starts `src/child.ts` as a `worker_threads` thread with its own store, waits for a JSON readiness
 line, restarts it under a bounded policy and stops it before exit. It is a thread rather than a child
-process because the packaged host's executable is Electron: under Flatpak a child launched with
-`ELECTRON_RUN_AS_NODE=1` aborts in zypak, and the packaged host fuses `runAsNode` off. A module
-imported directly into the host's code was rejected because it shares the host's full module graph; a
+process because the packaged superapp's executable is Electron: under Flatpak a child launched with
+`ELECTRON_RUN_AS_NODE=1` aborts in zypak, and the packaged superapp fuses `runAsNode` off. A module
+imported directly into the superapp's code was rejected because it shares the superapp's full module graph; a
 thread still gets only its store. Both shapes keep the "never reads a document" rule, and the relay
 starts without a documents grant. Per-document keys, frame verification, the header index and gap
 recovery are still
@@ -134,7 +134,7 @@ recovery are still
 
 ## Working in the monorepo
 
-The host, the apps and the sync server share one repository and one gate. Start with the
+The superapp, the apps and the sync server share one repository and one gate. Start with the
 [root README](../../README.md), then [Commands](../../docs/developer/how-to/commands.md) for the gate and
 [Repository layout](../../docs/developer/reference/repository-layout.md) for where each package lives.
 
@@ -158,8 +158,8 @@ The host, the apps and the sync server share one repository and one gate. Start 
 - **Frames survive a restart.** The relay writes the position with each frame, so compaction drops
   old entries without renumbering the survivors. Retention is 30 days by default; a device away
   longer needs a snapshot from a peer, because the relay has no document to hand back.
-- **Sync is a capability.** A host can offer status, the four doors and a sealed-frame channel to an
-  app or pack without holding a group key; [the sync capability](../../docs/developer/reference/sync/capability.md)
+- **Sync is a capability.** A superapp can offer status, the four doors and a sealed-frame channel to an
+  app or miniapp without holding a group key; [the sync capability](../../docs/developer/reference/sync/capability.md)
   states the boundary, the states a UI can act on and the failure shape.
 
 Read [the protocol](../../docs/developer/reference/sync/protocol.md) and [the threat model](../../docs/developer/reference/sync/threat-model.md).

@@ -246,7 +246,7 @@ async function pickDevice(requested) {
  *
  * One number in one file: `app.config.json` carries it, `superapps/go/package.json` repeats it for the
  * JavaScript side, and Gradle receives it as a property. The test in
- * `superapps/go/src/host/version.test.ts` fails if the three drift apart.
+ * `superapps/go/src/superapp/version.test.ts` fails if the three drift apart.
  */
 function versionArgs() {
   return [

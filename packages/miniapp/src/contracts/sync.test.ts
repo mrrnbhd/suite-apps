@@ -15,9 +15,9 @@ import {
  * The boundary, as a test.
  *
  * A fake app holds a key and a document. It seals before touching the capability, so the fake
- * host — which implements the contract exactly as a host would — can only ever see ciphertext.
+ * superapp — which implements the contract exactly as a superapp would — can only ever see ciphertext.
  * That is the property the contract exists for, and it is checked by looking for the document
- * text and the raw key in every byte the host received.
+ * text and the raw key in every byte the superapp received.
  */
 
 const workspaceId = "c".repeat(64);
@@ -33,7 +33,7 @@ async function newKey(): Promise<CryptoKey> {
   return crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, true, ["encrypt", "decrypt"]);
 }
 
-/** Seal a document payload the way an app or pack does before a host may carry it. */
+/** Seal a document payload the way an app or miniapp does before a superapp may carry it. */
 async function seal(key: CryptoKey, text: string): Promise<SuiteSyncFrame> {
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const body = new Uint8Array(
@@ -71,12 +71,12 @@ function containsBytes(haystack: Uint8Array, needle: Uint8Array): boolean {
 }
 
 /**
- * A host that implements only the contract.
+ * A superapp that implements only the contract.
  *
  * It records every frame the app hands over, can hand one back, and can announce a roster
  * change. It has no key and no way to read what it records.
  */
-function fakeHost(members: readonly SuiteSyncMember[]) {
+function fakeSuperapp(members: readonly SuiteSyncMember[]) {
   const received: SuiteSyncFrame[] = [];
   const frameListeners = new Set<(frame: SuiteSyncFrame) => void>();
   const membershipListeners = new Set<(notice: SuiteSyncMembershipNotice) => void>();
@@ -134,30 +134,33 @@ const device: SuiteSyncMember = {
 };
 
 describe("the sync capability", () => {
-  it("carries only sealed frames and readable membership to the host side", async () => {
+  it("carries only sealed frames and readable membership to the superapp side", async () => {
     const key = await newKey();
     const keyBytes = new Uint8Array(await crypto.subtle.exportKey("raw", key));
     const keyHex = Array.from(keyBytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
     const keyBase64 = btoa(String.fromCharCode(...keyBytes));
-    const host = fakeHost([device]);
+    const superapp = fakeSuperapp([device]);
 
-    await host.capability.send(await seal(key, documentText));
-    await host.capability.send(await seal(key, '{"another":"private update"}'));
+    await superapp.capability.send(await seal(key, documentText));
+    await superapp.capability.send(await seal(key, '{"another":"private update"}'));
 
-    expect(host.received).toHaveLength(2);
-    const hostText = host.received.map((frame) => decoder.decode(frame)).join(" ");
-    for (const frame of host.received) {
+    expect(superapp.received).toHaveLength(2);
+    const superappText = superapp.received.map((frame) => decoder.decode(frame)).join(" ");
+    for (const frame of superapp.received) {
       expect(containsBytes(frame, encoder.encode(documentText))).toBe(false);
       expect(containsBytes(frame, encoder.encode("unannounced acquisition"))).toBe(false);
       expect(containsBytes(frame, keyBytes)).toBe(false);
     }
-    expect(hostText).not.toContain("Quarterly board");
-    expect(hostText).not.toContain(keyHex);
-    expect(hostText).not.toContain(keyBase64);
+    expect(superappText).not.toContain("Quarterly board");
+    expect(superappText).not.toContain(keyHex);
+    expect(superappText).not.toContain(keyBase64);
 
     const notices: string[] = [];
-    host.capability.onMembership((notice) => notices.push(JSON.stringify(notice)));
-    host.change([device, { deviceId: "e".repeat(64), name: "Phone", role: "viewer" }], "joined");
+    superapp.capability.onMembership((notice) => notices.push(JSON.stringify(notice)));
+    superapp.change(
+      [device, { deviceId: "e".repeat(64), name: "Phone", role: "viewer" }],
+      "joined",
+    );
 
     expect(notices).toHaveLength(1);
     expect(notices[0] ?? "").toContain(device.deviceId);
@@ -168,20 +171,20 @@ describe("the sync capability", () => {
 
   it("hands a sealed frame to the app, which is the only side that can open it", async () => {
     const appKey = await newKey();
-    const host = fakeHost([device]);
+    const superapp = fakeSuperapp([device]);
     const opened: string[] = [];
-    host.capability.onFrame((frame) => {
+    superapp.capability.onFrame((frame) => {
       void open(appKey, frame).then((text) => opened.push(text));
     });
 
-    await host.capability.send(await seal(appKey, documentText));
-    host.deliver(await seal(appKey, replyText));
-    // The reply is opened by the app, not by the host that moved it.
+    await superapp.capability.send(await seal(appKey, documentText));
+    superapp.deliver(await seal(appKey, replyText));
+    // The reply is opened by the app, not by the superapp that moved it.
     await Promise.resolve();
     await new Promise((resolve) => setTimeout(resolve, 0));
 
-    expect(host.received).toHaveLength(1);
-    expect(await open(appKey, host.received[0] as SuiteSyncFrame)).toBe(documentText);
+    expect(superapp.received).toHaveLength(1);
+    expect(await open(appKey, superapp.received[0] as SuiteSyncFrame)).toBe(documentText);
     expect(opened).toEqual([replyText]);
   });
 
@@ -200,7 +203,7 @@ describe("the sync capability", () => {
     for (const status of states) {
       expect(suiteSyncStatusSchema.parse(status)).toEqual(status);
     }
-    await expect(fakeHost([device]).capability.status()).resolves.toEqual({
+    await expect(fakeSuperapp([device]).capability.status()).resolves.toEqual({
       state: "syncing",
       count: 4,
     });

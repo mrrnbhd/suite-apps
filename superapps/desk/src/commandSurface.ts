@@ -2,22 +2,22 @@ import {
   type CommandOutcome,
   type CommandScope,
   type CommandScopeItem,
-  type PackCommandContribution,
-  type PackProviderContribution,
+  type MiniappCommandContribution,
+  type MiniappProviderContribution,
   scopeCacheKey,
 } from "@suite/miniapp/contracts/commands";
-import type { PackInfo } from "./packs.js";
+import type { MiniappInfo } from "./miniapps.js";
 
 /**
  * Command Surface discovery, ranking and the small local caches (#224, #225).
  *
  * This module is the deterministic half: it reads declarations, matches text and
- * orders rows. It never invokes a pack and never touches a document. The broker
+ * orders rows. It never invokes a miniapp and never touches a document. The broker
  * beside it owns the scoped channel and consent.
  */
 
-/** A host-owned command. The host runs it itself; no pack is called. */
-export interface HostCommand {
+/** A superapp-owned command. The superapp runs it itself; no miniapp is called. */
+export interface SuperappCommand {
   readonly id: string;
   readonly title: string;
   readonly subtitle?: string;
@@ -33,49 +33,49 @@ export interface CommandEntry {
   readonly subtitle: string | null;
   readonly keywords: readonly string[];
   readonly scope: string;
-  readonly source: "host" | "pack";
-  /** Null for a host command. */
-  readonly packId: string | null;
-  readonly packName: string;
-  /** The declared provider entry the host calls. Null for a host command. */
+  readonly source: "superapp" | "miniapp";
+  /** Null for a superapp command. */
+  readonly miniappId: string | null;
+  readonly miniappName: string;
+  /** The declared provider entry the superapp calls. Null for a superapp command. */
   readonly provider: string | null;
   readonly icon: string | null;
 }
 
-export function hostCommandEntry(command: HostCommand): CommandEntry {
+export function superappCommandEntry(command: SuperappCommand): CommandEntry {
   return {
     id: command.id,
     title: command.title,
     subtitle: command.subtitle ?? "Suite Desk",
     keywords: command.keywords ?? [],
     scope: command.scope ?? "global",
-    source: "host",
-    packId: null,
-    packName: "Suite Desk",
+    source: "superapp",
+    miniappId: null,
+    miniappName: "Suite Desk",
     provider: null,
     icon: null,
   };
 }
 
-/** The commands provider a pack declares, or null. */
-export function commandsProvider(pack: PackInfo): PackProviderContribution | null {
-  return pack.contributions?.providers?.find((provider) => provider.kind === "commands") ?? null;
+/** The commands provider a miniapp declares, or null. */
+export function commandsProvider(miniapp: MiniappInfo): MiniappProviderContribution | null {
+  return miniapp.contributions?.providers?.find((provider) => provider.kind === "commands") ?? null;
 }
 
-/** The search provider a pack declares, or null. */
-export function searchProvider(pack: PackInfo): PackProviderContribution | null {
-  return pack.contributions?.providers?.find((provider) => provider.kind === "search") ?? null;
+/** The search provider a miniapp declares, or null. */
+export function searchProvider(miniapp: MiniappInfo): MiniappProviderContribution | null {
+  return miniapp.contributions?.providers?.find((provider) => provider.kind === "search") ?? null;
 }
 
-/** The scope providers a pack declares. */
-export function scopeProviders(pack: PackInfo): readonly PackProviderContribution[] {
-  return pack.contributions?.providers?.filter((provider) => provider.kind === "scopes") ?? [];
+/** The scope providers a miniapp declares. */
+export function scopeProviders(miniapp: MiniappInfo): readonly MiniappProviderContribution[] {
+  return miniapp.contributions?.providers?.filter((provider) => provider.kind === "scopes") ?? [];
 }
 
-/** Every scope id a pack declares through its scope providers. */
-export function declaredScopes(pack: PackInfo): readonly string[] {
+/** Every scope id a miniapp declares through its scope providers. */
+export function declaredScopes(miniapp: MiniappInfo): readonly string[] {
   const scopes = new Set<string>();
-  for (const provider of scopeProviders(pack)) {
+  for (const provider of scopeProviders(miniapp)) {
     for (const scope of provider.scopes ?? []) scopes.add(scope);
   }
   return [...scopes].sort((left, right) => left.localeCompare(right));
@@ -84,53 +84,56 @@ export function declaredScopes(pack: PackInfo): readonly string[] {
 /**
  * The provider entry one command resolves to.
  *
- * A command may name its provider explicitly. Otherwise it uses the pack's
+ * A command may name its provider explicitly. Otherwise it uses the miniapp's
  * single commands provider. A command whose provider is not declared resolves
  * to null and is refused, not called.
  */
 export function providerForCommand(
-  pack: PackInfo,
-  command: PackCommandContribution,
-): PackProviderContribution | null {
+  miniapp: MiniappInfo,
+  command: MiniappCommandContribution,
+): MiniappProviderContribution | null {
   const providers =
-    pack.contributions?.providers?.filter((provider) => provider.kind === "commands") ?? [];
+    miniapp.contributions?.providers?.filter((provider) => provider.kind === "commands") ?? [];
   const entry = command.provider;
   if (entry === undefined) return providers[0] ?? null;
   return providers.find((provider) => provider.entry === entry) ?? null;
 }
 
 /** The declared provider for a scope call, or null. */
-export function providerForScope(pack: PackInfo, scopeId: string): PackProviderContribution | null {
+export function providerForScope(
+  miniapp: MiniappInfo,
+  scopeId: string,
+): MiniappProviderContribution | null {
   return (
-    scopeProviders(pack).find(
+    scopeProviders(miniapp).find(
       (provider) => provider.scopes === undefined || provider.scopes.includes(scopeId),
     ) ?? null
   );
 }
 
 /**
- * The commands a pack offers the surface.
+ * The commands a miniapp offers the surface.
  *
- * Only a pack that declares the `commands` capability and a commands provider
+ * Only a miniapp that declares the `commands` capability and a commands provider
  * contributes entries. A command with no provider is left out rather than shown
  * and then refused; an undeclared provider is refused by the broker.
  */
-export function packCommandEntries(pack: PackInfo): readonly CommandEntry[] {
-  if (!pack.capabilities.includes("commands")) return [];
-  const commands = pack.contributions?.commands ?? [];
+export function miniappCommandEntries(miniapp: MiniappInfo): readonly CommandEntry[] {
+  if (!miniapp.capabilities.includes("commands")) return [];
+  const commands = miniapp.contributions?.commands ?? [];
   const entries: CommandEntry[] = [];
   for (const command of commands) {
-    const provider = providerForCommand(pack, command);
+    const provider = providerForCommand(miniapp, command);
     if (provider === null) continue;
     entries.push({
       id: command.id,
       title: command.title,
-      subtitle: command.subtitle ?? pack.name,
+      subtitle: command.subtitle ?? miniapp.name,
       keywords: command.keywords ?? [],
       scope: command.scope ?? "global",
-      source: "pack",
-      packId: pack.id,
-      packName: pack.name,
+      source: "miniapp",
+      miniappId: miniapp.id,
+      miniappName: miniapp.name,
       provider: provider.entry,
       icon: command.icon ?? null,
     });
@@ -138,15 +141,18 @@ export function packCommandEntries(pack: PackInfo): readonly CommandEntry[] {
   return entries;
 }
 
-/** Every command this host can offer: its own first, then installed packs. */
+/** Every command this superapp can offer: its own first, then installed miniapps. */
 export function discoverCommands(
-  packs: readonly PackInfo[],
-  hostCommands: readonly HostCommand[],
+  miniapps: readonly MiniappInfo[],
+  superappCommands: readonly SuperappCommand[],
 ): readonly CommandEntry[] {
-  return [...hostCommands.map(hostCommandEntry), ...packs.flatMap(packCommandEntries)];
+  return [
+    ...superappCommands.map(superappCommandEntry),
+    ...miniapps.flatMap(miniappCommandEntries),
+  ];
 }
 
-/** A pack the surface can switch to. A host command has no app. */
+/** A miniapp the surface can switch to. A superapp command has no app. */
 export interface CommandApp {
   readonly id: string | null;
   readonly name: string;
@@ -161,15 +167,15 @@ export interface CommandSurfaceListing {
 }
 
 export function commandApps(
-  packs: readonly PackInfo[],
-  hostName = "Suite Desk",
+  miniapps: readonly MiniappInfo[],
+  superappName = "Suite Desk",
 ): readonly CommandApp[] {
-  const apps: CommandApp[] = [{ id: null, name: hostName, scopes: [] }];
-  for (const pack of packs) {
-    const scopes = declaredScopes(pack);
-    const commands = packCommandEntries(pack);
+  const apps: CommandApp[] = [{ id: null, name: superappName, scopes: [] }];
+  for (const miniapp of miniapps) {
+    const scopes = declaredScopes(miniapp);
+    const commands = miniappCommandEntries(miniapp);
     if (scopes.length === 0 && commands.length === 0) continue;
-    apps.push({ id: pack.id, name: pack.name, scopes });
+    apps.push({ id: miniapp.id, name: miniapp.name, scopes });
   }
   return apps;
 }
@@ -233,8 +239,8 @@ export function rankCommands(
 /**
  * Local, clearable command recency.
  *
- * It is in the host session: it is not written to a profile, not keyed to an
- * app, never transmitted and gone when the host exits. Clearing it empties the
+ * It is in the superapp session: it is not written to a profile, not keyed to an
+ * app, never transmitted and gone when the superapp exits. Clearing it empties the
  * list the surface shows.
  */
 export class CommandRecency {
@@ -271,16 +277,16 @@ export interface CachedScopeRows {
 export class ScopeRowsCache {
   readonly #rows = new Map<string, CachedScopeRows>();
 
-  set(packId: string, scopeId: string, items: readonly CommandScopeItem[], now: number): void {
-    this.#rows.set(scopeCacheKey(packId, scopeId), { items, fetchedAt: now });
+  set(miniappId: string, scopeId: string, items: readonly CommandScopeItem[], now: number): void {
+    this.#rows.set(scopeCacheKey(miniappId, scopeId), { items, fetchedAt: now });
   }
 
-  get(packId: string, scopeId: string): CachedScopeRows | null {
-    return this.#rows.get(scopeCacheKey(packId, scopeId)) ?? null;
+  get(miniappId: string, scopeId: string): CachedScopeRows | null {
+    return this.#rows.get(scopeCacheKey(miniappId, scopeId)) ?? null;
   }
 
-  forget(packId: string, scopeId: string): void {
-    this.#rows.delete(scopeCacheKey(packId, scopeId));
+  forget(miniappId: string, scopeId: string): void {
+    this.#rows.delete(scopeCacheKey(miniappId, scopeId));
   }
 
   clear(): void {
@@ -297,30 +303,30 @@ export class ScopeRowsCache {
  *
  * Contract rule: unknown stays visible as a named placeholder, never hidden.
  */
-export function unknownScopePlaceholder(packId: string, scopeId?: string): CommandScope {
+export function unknownScopePlaceholder(miniappId: string, scopeId?: string): CommandScope {
   return {
-    id: scopeId ?? packId,
-    title: scopeId === undefined ? `${packId} (not installed)` : `${scopeId} (unknown scope)`,
+    id: scopeId ?? miniappId,
+    title: scopeId === undefined ? `${miniappId} (not installed)` : `${scopeId} (unknown scope)`,
     subtitle:
       scopeId === undefined
-        ? "This app is not installed on this host."
-        : `${packId} does not declare the ${scopeId} scope.`,
+        ? "This app is not installed on this superapp."
+        : `${miniappId} does not declare the ${scopeId} scope.`,
   };
 }
 
-/** The placeholder row a closed pack leaves in place of live rows. */
-export function closedScopePlaceholder(packName: string, stale: boolean): CommandScopeItem {
+/** The placeholder row a closed miniapp leaves in place of live rows. */
+export function closedScopePlaceholder(miniappName: string, stale: boolean): CommandScopeItem {
   return {
     id: "placeholder",
     title: stale ? "Open app to refresh" : "Open the app to load this scope",
-    subtitle: packName,
+    subtitle: miniappName,
     detail: stale
       ? "The rows below were cached while the app was open."
-      : "A closed pack cannot answer a scope call.",
+      : "A closed miniapp cannot answer a scope call.",
   };
 }
 
 /** A refusal sentence a person can read. */
-export function commandRefusal(packName: string, reason: string): CommandOutcome {
-  return { ok: false, message: `${packName}: ${reason}` };
+export function commandRefusal(miniappName: string, reason: string): CommandOutcome {
+  return { ok: false, message: `${miniappName}: ${reason}` };
 }

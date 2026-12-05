@@ -10,7 +10,7 @@ import { baseData, responses } from "./test/fixtures";
 /**
  * The pack's entry, mounted over the generated-index shape.
  *
- * The host serves the built page from `suite-pack://<container>.help/index.html`; Help's pack entry
+ * The host serves the built page from `suite-miniapp://<container>.help/index.html`; Help's pack entry
  * chooses `HashRouter` so every view is a hash change inside that one file. This test is that
  * entry's routing proof: the explorer loads its six data files, and Browser, Modules and Tours all
  * open without a repository checkout or a server.
@@ -37,7 +37,7 @@ function renderPack(hash = "#/explore") {
 }
 
 beforeEach(() => {
-  // The host opens `suite-pack://<container>.help/index.html`; each test names the route it
+  // The host opens `suite-miniapp://<container>.help/index.html`; each test names the route it
   // exercises. A pack with no hash opens the user handbook, which the last test covers.
   window.history.replaceState(null, "", "/");
   vi.stubGlobal(

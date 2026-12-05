@@ -1,13 +1,13 @@
 import { FRAME_PROTOCOL, type FrameControl, isFrameReply } from "./frame.js";
 
 /**
- * The shell's half of a pack's durability boundary.
+ * The shell's half of a miniapp's durability boundary.
  *
- * A pack owns its document, so the only thing the shell can do at a boundary is ask the pack to
+ * A miniapp owns its document, so the only thing the shell can do at a boundary is ask the miniapp to
  * write and wait for the answer. The answer arrives as an ordinary `FrameReply`, on the same
  * protocol, which is why there is no second reply type.
  *
- * Control ids are negative: the pack's own requests count up from 1, so a reply to a control can
+ * Control ids are negative: the miniapp's own requests count up from 1, so a reply to a control can
  * never be mistaken for a reply to a request when both are in flight.
  */
 const DEFAULT_FLUSH_TIMEOUT_MS = 5_000;
@@ -34,14 +34,14 @@ export function requestFrameFlush(target: Window, options: FlushOptions = {}): P
       if (!isFrameReply(event.data) || event.data.id !== id) return;
       cleanup();
       if (event.data.ok) resolve();
-      else reject(new Error(event.data.message || "the pack did not flush its document"));
+      else reject(new Error(event.data.message || "the miniapp did not flush its document"));
     };
 
     timer = setTimeout(() => {
       cleanup();
       reject(
         new Error(
-          `the pack did not answer a flush within ${timeoutMs} ms; ` +
+          `the miniapp did not answer a flush within ${timeoutMs} ms; ` +
             "its last edits may not have reached the document",
         ),
       );

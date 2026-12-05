@@ -13,7 +13,7 @@ import { readCsf } from "storybook/internal/csf-tools";
  *
  * Schema 2 records the story root beside the facets. The root is the first title segment and
  * owns the layer a story may declare: Components/ is primitive, Workbench/ is workbench or
- * pattern, Chrome/ is host, and Packs/ is surface. A pack story also declares the pack whose
+ * pattern, Chrome/ is superapp, and Miniapps/ is surface. A miniapp story also declares the miniapp whose
  * title segment it sits under.
  */
 const here = dirname(fileURLToPath(import.meta.url));
@@ -27,8 +27,8 @@ const SKIP = new Set(["node_modules", "dist", "storybook-static", ".git"]);
 const ROOTS = {
   Components: { layer: "layer:primitive", layers: ["layer:primitive"] },
   Workbench: { layer: "layer:workbench", layers: ["layer:workbench", "layer:pattern"] },
-  Chrome: { layer: "layer:host", layers: ["layer:host"] },
-  Packs: { layer: "layer:surface", layers: ["layer:surface"] },
+  Chrome: { layer: "layer:superapp", layers: ["layer:superapp"] },
+  Miniapps: { layer: "layer:surface", layers: ["layer:surface"] },
 };
 
 /** Storybook mounts `.stories.ts` as well as `.stories.tsx`; the catalog has to see both. */
@@ -95,18 +95,18 @@ function layerOf(title, tags, root, where) {
 }
 
 /**
- * A pack story names the pack in its title and in its tags. The tag is what the Workbench
- * Library groups by, so a mismatch would file a surface under the wrong pack.
+ * A miniapp story names the miniapp in its title and in its tags. The tag is what the Workbench
+ * Library groups by, so a mismatch would file a surface under the wrong miniapp.
  */
-function packOf(title, tags, root, where) {
-  const declared = tags.filter((tag) => tag.startsWith("pack:"));
-  if (root !== "Packs") return declared[0] ?? "pack:suite";
+function miniappOf(title, tags, root, where) {
+  const declared = tags.filter((tag) => tag.startsWith("miniapp:"));
+  if (root !== "Miniapps") return declared[0] ?? "miniapp:suite";
 
   const segments = title.split("/");
-  const pack = segments[1]?.toLowerCase();
-  if (!pack) fail(where, `"${title}" has no pack segment after "Packs/".`);
+  const miniapp = segments[1]?.toLowerCase();
+  if (!miniapp) fail(where, `"${title}" has no miniapp segment after "Miniapps/".`);
 
-  const expected = `pack:${pack}`;
+  const expected = `miniapp:${miniapp}`;
   if (declared.length === 0) {
     fail(where, `"${title}" must declare ${expected} to match its title segment.`);
   }
@@ -125,7 +125,7 @@ async function build() {
   const storyFiles = [
     ...(await filesUnder(join(app, "src"), isStoryFile)),
     ...(await filesUnder(join(app, ".storybook", "workbench"), isStoryFile)),
-    // A pack slice is the only pack code the workbench reads. Keep the glob narrow so Canvas's
+    // A miniapp slice is the only miniapp code the workbench reads. Keep the glob narrow so Canvas's
     // existing story set is not pulled into the single instance by accident.
     ...(await filesUnder(
       join(repo, "miniapps"),
@@ -148,7 +148,7 @@ async function build() {
     for (const story of csf.stories) {
       const tags = uniq([...(csf.meta?.tags ?? []), ...(story.tags ?? [])]);
       const facets = {
-        pack: packOf(title, tags, root, where),
+        miniapp: miniappOf(title, tags, root, where),
         layer: layerOf(title, tags, root, where),
         status: facet(tags, "status", "status:ready"),
       };
@@ -159,7 +159,7 @@ async function build() {
         name: story.name,
         importPath: relative(app, file).split("\\").join("/"),
         module: relative(repo, file).split("\\").join("/"),
-        tags: uniq([facets.pack, facets.layer, facets.status, ...tags]),
+        tags: uniq([facets.miniapp, facets.layer, facets.status, ...tags]),
       });
     }
   }

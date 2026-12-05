@@ -17,7 +17,7 @@ const hosted = {
     planner: "wss://relay.suite.run/planner",
     budget: "wss://relay.suite.run/budget",
   },
-  features: { billing: true, bundles: true, selfHost: false },
+  features: { billing: true, bundles: true, selfSuperapp: false },
   catalog: "https://releases.suite.run/catalog.json",
   issuedAt: "2026-11-04T20:00:00.000Z",
   signature: "ed25519:abc",
@@ -39,17 +39,17 @@ describe("parseDeployment", () => {
       ...hosted,
       mode: "self-hosted",
       controlPlane: "https://suite.internal",
-      features: { billing: false, bundles: false, selfHost: true },
+      features: { billing: false, bundles: false, selfSuperapp: true },
       signature: undefined,
     };
     const deployment = loaded(document);
     expect(sellsPlans(deployment)).toBe(false);
-    expect(deploymentAllows(deployment, "selfHost")).toBe(true);
+    expect(deploymentAllows(deployment, "selfSuperapp")).toBe(true);
   });
 
   it("fills features that an older document omits", () => {
     const deployment = loaded({ ...hosted, features: {} });
-    expect(deployment.features).toEqual({ billing: false, bundles: false, selfHost: false });
+    expect(deployment.features).toEqual({ billing: false, bundles: false, selfSuperapp: false });
   });
 
   it("refuses a relay that is not a websocket URL", () => {

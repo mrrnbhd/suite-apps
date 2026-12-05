@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import type { FileService, ModuleHost, PackManifest } from "../contract/index.js";
+import type { FileService, MiniappManifest, ModuleSuperapp } from "../contract/index.js";
 import { createFrameServer, type FrameServer } from "./frameBridge.js";
 
 /**
- * The frame methods a pack-runtime transport needs, driven directly.
+ * The frame methods a miniapp-runtime transport needs, driven directly.
  *
  * No `postMessage` here: the server takes a request and answers, which is what
  * makes these the boundary's own tests rather than a transport's. The wire
@@ -12,7 +12,7 @@ import { createFrameServer, type FrameServer } from "./frameBridge.js";
 
 const bytes = (value: string): Uint8Array => new TextEncoder().encode(value);
 
-function host(): ModuleHost {
+function superapp(): ModuleSuperapp {
   return {
     moduleId: "alpha",
     documents: {
@@ -56,7 +56,7 @@ function host(): ModuleHost {
       cancelAll: async () => undefined,
     },
     identity: {
-      pack: async () => {
+      miniapp: async () => {
         throw new Error("unused");
       },
       sign: async () => {
@@ -67,7 +67,7 @@ function host(): ModuleHost {
   };
 }
 
-function manifest(capabilities: PackManifest["capabilities"]): PackManifest {
+function manifest(capabilities: MiniappManifest["capabilities"]): MiniappManifest {
   return {
     format: "suite.miniapp",
     id: "alpha",
@@ -92,14 +92,14 @@ interface Observed {
 
 function serverFor(
   options: {
-    readonly capabilities?: PackManifest["capabilities"];
-    readonly optionalCapabilities?: PackManifest["capabilities"];
+    readonly capabilities?: MiniappManifest["capabilities"];
+    readonly optionalCapabilities?: MiniappManifest["capabilities"];
     readonly exportFile?: FileService["exportFile"];
   } = {},
 ): { readonly server: FrameServer; readonly observed: Observed } {
   const observed: Observed = { writes: [], exported: [], titles: [], opened: [] };
   const files: FileService = {
-    ...host().files,
+    ...superapp().files,
     write: async (path, value) => {
       observed.writes.push({ path, text: new TextDecoder().decode(value) });
       return {
@@ -133,7 +133,7 @@ function serverFor(
       }),
   };
   const server = createFrameServer({
-    host: host(),
+    superapp: superapp(),
     manifest: () => ({
       ...manifest(options.capabilities ?? ["documents", "files", "network", "recents", "storage"]),
       ...(options.optionalCapabilities === undefined
@@ -145,8 +145,8 @@ function serverFor(
     target: () => null,
     launch: () => ({ kind: "launcher" }),
     recents: async () => [
-      { packId: "alpha", documentId: "a", name: "A", openedAt: 2 },
-      { packId: "alpha", documentId: "b", name: "B", openedAt: 1 },
+      { miniappId: "alpha", documentId: "a", name: "A", openedAt: 2 },
+      { miniappId: "alpha", documentId: "b", name: "B", openedAt: 1 },
     ],
     setTitle: (title) => {
       observed.titles.push(title);
@@ -167,7 +167,7 @@ describe("the frame bridge's newer services", () => {
     });
   });
 
-  it("lists the pack's own storage keys", async () => {
+  it("lists the miniapp's own storage keys", async () => {
     const { server } = serverFor();
     await expect(server.answer({ method: "storage.keys" })).resolves.toEqual({
       ok: true,
@@ -176,8 +176,8 @@ describe("the frame bridge's newer services", () => {
   });
 
   it("answers a capability the manifest declares as optional", async () => {
-    // The pack host treats both capability lists as a declaration. The frame
-    // bridge is the enforcement point, so it must agree; otherwise the pack
+    // The miniapp superapp treats both capability lists as a declaration. The frame
+    // bridge is the enforcement point, so it must agree; otherwise the miniapp
     // sees `supports("storage") === true` and every request is refused.
     const { server } = serverFor({
       capabilities: ["documents"],
@@ -200,7 +200,7 @@ describe("the frame bridge's newer services", () => {
     });
   });
 
-  it("writes a picked file into the pack's own root from its token", async () => {
+  it("writes a picked file into the miniapp's own root from its token", async () => {
     const { server, observed } = serverFor();
     const picked = await server.answer({ method: "files.pickOpen", filters: [] });
     expect(picked.ok).toBe(true);
@@ -238,17 +238,17 @@ describe("the frame bridge's newer services", () => {
     ]);
   });
 
-  it("refuses a folder import when the host has no folder picker", async () => {
+  it("refuses a folder import when the superapp has no folder picker", async () => {
     const without = createFrameServer({
-      host: host(),
+      superapp: superapp(),
       manifest: () => manifest(["files"]),
-      // `host()`'s file service deliberately has no `pickFolder`.
-      files: host().files,
+      // `superapp()`'s file service deliberately has no `pickFolder`.
+      files: superapp().files,
       theme: () => ({ scheme: "light", density: "comfortable", variables: {} }),
       target: () => null,
     });
     const imported = await without.answer({ method: "files.importFolder" });
-    expect(imported).toEqual({ ok: false, message: "this host cannot import a folder" });
+    expect(imported).toEqual({ ok: false, message: "this superapp cannot import a folder" });
   });
 
   it("saves through the app's documents directory with a save token", async () => {
@@ -271,14 +271,14 @@ describe("the frame bridge's newer services", () => {
     });
   });
 
-  it("renames the tab and opens a link only when the host has both", async () => {
+  it("renames the tab and opens a link only when the superapp has both", async () => {
     const { server, observed } = serverFor();
-    await expect(server.answer({ method: "pack.setTitle", title: "Plan" })).resolves.toEqual({
+    await expect(server.answer({ method: "miniapp.setTitle", title: "Plan" })).resolves.toEqual({
       ok: true,
       value: null,
     });
     await expect(
-      server.answer({ method: "pack.openExternal", url: "https://example.com" }),
+      server.answer({ method: "miniapp.openExternal", url: "https://example.com" }),
     ).resolves.toEqual({ ok: true, value: null });
     expect(observed.titles).toEqual(["Plan"]);
     expect(observed.opened).toEqual(["https://example.com"]);
@@ -287,23 +287,23 @@ describe("the frame bridge's newer services", () => {
   it("refuses an external link without the network capability", async () => {
     const { server } = serverFor({ capabilities: ["documents"] });
     const opened = await server.answer({
-      method: "pack.openExternal",
+      method: "miniapp.openExternal",
       url: "https://example.com",
     });
     expect(opened.ok).toBe(false);
     if (!opened.ok) expect(opened.message).toContain('"network"');
   });
 
-  it("refuses a save destination the host cannot open", async () => {
+  it("refuses a save destination the superapp cannot open", async () => {
     const { server } = serverFor({
       exportFile: async () => {
-        throw new Error("this host cannot write there");
+        throw new Error("this superapp cannot write there");
       },
     });
     const target = await server.answer({ method: "files.pickSave", suggestedName: "x.txt" });
     if (!target.ok) throw new Error("no token");
     const token = (target.value as { token: string }).token;
     const saved = await server.answer({ method: "files.writeSave", token }, "eA==");
-    expect(saved).toEqual({ ok: false, message: "this host cannot write there" });
+    expect(saved).toEqual({ ok: false, message: "this superapp cannot write there" });
   });
 });

@@ -29,7 +29,7 @@ import type { SyncStores } from "./stores/index.js";
 /**
  * The pin sentences, duplicated here so the shared lifecycle has no `node:` import.
  *
- * `@suite/sync/node` exports the same two lines for the Electron hosts. A pack cannot import
+ * `@suite/sync/node` exports the same two lines for the Electron superapps. A miniapp cannot import
  * that module — it reaches for `node:crypto` and `node:tls` — so the words live beside the
  * rule they explain and the two copies are asserted equal in the sync-desktop tests.
  */
@@ -50,7 +50,7 @@ export class RelayPinError extends Error {
 /**
  * A final refusal from either side of the bridge.
  *
- * The Node socket throws `@suite/sync/node`'s class, and a pack's adapter throws either its own
+ * The Node socket throws `@suite/sync/node`'s class, and a miniapp's adapter throws either its own
  * `RelayPinError` or a subclass. The names are the portable part: a bundle cannot share a class
  * identity across an alias, and Planner's capability refusal deliberately extends its pin error
  * so the lifecycle stops rather than retrying. Both names are accepted, and the reason reaches

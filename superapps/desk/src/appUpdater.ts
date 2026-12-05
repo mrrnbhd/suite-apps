@@ -36,7 +36,7 @@ export const UPDATE_OFF_VARIABLE = "SUITE_DESK_UPDATE";
 /** The public release list. A caller may point the variable at a fixture. */
 export const DEFAULT_UPDATE_FEED_URL = `https://api.github.com/repos/${UPDATE_RELEASE_REPO}/releases?per_page=30`;
 
-/** One installer, larger than any Suite Desk build this host would fetch. */
+/** One installer, larger than any Suite Desk build this superapp would fetch. */
 export const MAX_UPDATE_INSTALLER_BYTES = 512 * 1024 * 1024;
 const MAX_CHECKSUM_BYTES = 4096;
 const FEED_TIMEOUT_MS = 20_000;
@@ -260,11 +260,11 @@ export async function prepareSlopUpdate(input: {
     }
     const declared = Number(response.headers.get("content-length"));
     if (Number.isFinite(declared) && declared > MAX_UPDATE_INSTALLER_BYTES) {
-      return { ok: false, message: "The installer is larger than this host will download." };
+      return { ok: false, message: "The installer is larger than this superapp will download." };
     }
     installed = new Uint8Array(await response.arrayBuffer());
     if (installed.byteLength > MAX_UPDATE_INSTALLER_BYTES) {
-      return { ok: false, message: "The installer is larger than this host will download." };
+      return { ok: false, message: "The installer is larger than this superapp will download." };
     }
   } catch (error) {
     return { ok: false, message: `The installer could not be downloaded: ${errorText(error)}.` };

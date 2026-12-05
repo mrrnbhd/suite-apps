@@ -14,7 +14,7 @@ for the miniapp and update keys, `pnpm android:key` answers it for the Android k
 
 | Key | Signs | Algorithm | Private half | Public half pinned in |
 | --- | --- | --- | --- | --- |
-| Miniapp signing | a signed app miniapp the phone and the desktop install | Ed25519 | `miniapp-key` | `SUITE_PACK_PUBLIC_KEY`, `packages/miniapp/src/pinnedKey.ts` |
+| Miniapp signing | a signed app miniapp the phone and the desktop install | Ed25519 | `miniapp-key` | `SUITE_MINIAPP_PUBLIC_KEY`, `packages/miniapp/src/pinnedKey.ts` |
 | Update signing | nothing the suite ships any more; it signed the retired relay tarball's `SHA256SUMS` | Ed25519 | `update-key.pem` | `SUITE_UPDATE_PUBLIC_KEY`, `superapps/desk/src/desktop/updateSignature.ts` |
 | Catalogue operator | the signed miniapp index | Ed25519 | `SUITE_INDEX_KEY` in the `release` environment | `SUITE_INDEX_PUBLIC_KEY`, `packages/miniapp/src/pinnedKey.ts` |
 | Android release | every Suite Go APK, on all four channels | RSA-4096 certificate | `suite-go-release.jks` and `suite-go-release.pass` | `ANDROID_RELEASE_CERT_SHA256`, `scripts/lib/androidKey.mjs` |
@@ -42,7 +42,7 @@ The directory is `$XDG_CONFIG_HOME/suite/keys` when that variable is set, and `S
 the whole directory. The directory is readable by its owner only; each key and the password file are
 mode `0600`.
 
-`SUITE_PACK_KEY` and `SUITE_UPDATE_KEY` still name a key file elsewhere, which is what a different
+`SUITE_MINIAPP_KEY` and `SUITE_UPDATE_KEY` still name a key file elsewhere, which is what a different
 machine or a test uses. Neither is required: the paths above are the default. The Android key has
 the same escape hatches — `SUITE_GO_KEYSTORE` and `SUITE_GO_KEYSTORE_PASSWORD` — and
 `SUITE_GO_KEY_ALIAS` overrides the `suite-go` alias. The catalogue operator key is a release
@@ -114,8 +114,8 @@ key lives, how to make one, and what losing it costs.
 
 A pin is a trust root, so rotation is a sequence, not an edit.
 
-**Miniapp key.** Generate, pin `SUITE_PACK_PUBLIC_KEY` in `packages/miniapp/src/pinnedKey.ts`, rebuild every
-miniapp and reinstall them. The pin is shared: Suite Go re-exports it as `PACK_PUBLIC_KEY` and the desktop
+**Miniapp key.** Generate, pin `SUITE_MINIAPP_PUBLIC_KEY` in `packages/miniapp/src/pinnedKey.ts`, rebuild every
+miniapp and reinstall them. The pin is shared: Suite Go re-exports it as `MINIAPP_PUBLIC_KEY` and the desktop
 superapp verifies with the same constant, so no superapp has a second copy. But the pin is a trust root, not
 an install-time receipt: the superapp re-verifies every installed manifest at boot, so moving the pin
 makes miniapps signed with the old key fail as `untrusted` and they stop loading. A rotation therefore

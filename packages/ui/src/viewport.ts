@@ -6,10 +6,10 @@ import { useSyncExternalStore } from "react";
  * The apps had grown three different answers to "is this narrow?": a Tailwind `md:` here, a
  * `useWideViewport` boolean there, and a literal `matchMedia` in a drawer. That made a layout
  * contract impossible to state once, and it made tablet — the width where the desktop rail no
- * longer fits but a phone stack is still wasteful — something every pack guessed at.
+ * longer fits but a phone stack is still wasteful — something every miniapp guessed at.
  *
  * Three names, one source of truth. A component asks `useViewport()` and compares against the
- * names; a host that wants a different width changes `BREAKPOINTS` and the media queries follow.
+ * names; a superapp that wants a different width changes `BREAKPOINTS` and the media queries follow.
  *
  * The hook reads `matchMedia` at render time and subscribes to both queries, so resizing the
  * window moves a layout without a listener per component. In jsdom there is no `matchMedia`
@@ -26,13 +26,13 @@ export const BREAKPOINTS = {
 export const VIEWPORT_SIZES = ["phone", "tablet", "desktop"] as const;
 export type ViewportSize = (typeof VIEWPORT_SIZES)[number];
 
-/** The media queries behind the names, exported for a host that styles outside React. */
+/** The media queries behind the names, exported for a superapp that styles outside React. */
 export const VIEWPORT_QUERIES = {
   tablet: `(min-width: ${BREAKPOINTS.tablet}px)`,
   desktop: `(min-width: ${BREAKPOINTS.desktop}px)`,
 } as const;
 
-/** The name for a pixel width. Pure, so a host or a test can ask without a DOM. */
+/** The name for a pixel width. Pure, so a superapp or a test can ask without a DOM. */
 export function viewportFor(width: number): ViewportSize {
   if (width >= BREAKPOINTS.desktop) return "desktop";
   if (width >= BREAKPOINTS.tablet) return "tablet";

@@ -1,7 +1,7 @@
-// window.suite is the host preload bridge; it is absent outside the host.
+// window.suite is the superapp preload bridge; it is absent outside the superapp.
 const api = window.suite;
 
-const packEl = document.getElementById("pack-id");
+const miniappEl = document.getElementById("miniapp-id");
 const statusEl = document.getElementById("status");
 const logEl = document.getElementById("log");
 
@@ -37,7 +37,7 @@ function describe(error) {
 
 function requireFiles() {
   if (!api?.files) {
-    throw new Error("window.suite.files is missing — open this pack inside the host.");
+    throw new Error("window.suite.files is missing — open this miniapp inside the superapp.");
   }
 }
 
@@ -192,12 +192,12 @@ function init() {
   bind();
 
   if (!api) {
-    packEl.textContent = "unavailable";
-    setStatus("window.suite is missing — open this pack inside the host.", "bad");
+    miniappEl.textContent = "unavailable";
+    setStatus("window.suite is missing — open this miniapp inside the superapp.", "bad");
     return;
   }
 
-  packEl.textContent = api.packId;
+  miniappEl.textContent = api.miniappId;
 
   if (!api.files) {
     setStatus("window.suite.files is missing — this build predates the files bridge.", "bad");

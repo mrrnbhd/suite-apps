@@ -1,4 +1,4 @@
-import { readFileSync, readdirSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
  *
  * The contrast test proves the colour pairs a component uses are readable. This one proves
  * the component reaches those pairs through a custom property at all: a `bg-black/30` or a
- * hand-picked `rounded-[9px]` would pass every other test while ignoring the preset the host
+ * hand-picked `rounded-[9px]` would pass every other test while ignoring the preset the superapp
  * actually published. Comments are stripped first, because the components' own documentation
  * is allowed to name the bug it replaced.
  */
@@ -64,10 +64,7 @@ const RULES: readonly { readonly name: string; readonly pattern: RegExp }[] = [
   },
   {
     name: "a Tailwind palette utility",
-    pattern: new RegExp(
-      `\\b(?:${COLOUR_UTILITIES})-(?:${PALETTE})(?:-\\d{2,3})?\\b`,
-      "giu",
-    ),
+    pattern: new RegExp(`\\b(?:${COLOUR_UTILITIES})-(?:${PALETTE})(?:-\\d{2,3})?\\b`, "giu"),
   },
   { name: "an unpublished radius step", pattern: /\brounded-(?:2xl|3xl|4xl)|rounded-\[\d/giu },
   // Tailwind compiles bare `rounded` to a static `0.25rem` and bare `shadow` to a literal rgb
@@ -173,7 +170,11 @@ const FORMS = [
 
 describe("the matcher", () => {
   it.each(FORMS)("catches $name", ({ source, value }) => {
-    expect(violationsIn(source).map((violation) => violation.value).join(" ")).toContain(value);
+    expect(
+      violationsIn(source)
+        .map((violation) => violation.value)
+        .join(" "),
+    ).toContain(value);
   });
 
   it("allows the token-bound forms the components use", () => {

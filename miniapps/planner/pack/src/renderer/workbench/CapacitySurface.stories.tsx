@@ -19,9 +19,9 @@ const comfortable: Capacity = {
 };
 
 const meta = {
-  title: "Packs/Planner/Capacity",
+  title: "Miniapps/Planner/Capacity",
   component: CapacityMeter,
-  tags: ["pack:planner", "layer:surface", "status:experimental"],
+  tags: ["miniapp:planner", "layer:surface", "status:experimental"],
   args: { capacity: comfortable },
   parameters: { mockingDate: new Date(2026, 10, 26) },
 } satisfies Meta<typeof CapacityMeter>;

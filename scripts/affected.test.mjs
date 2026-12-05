@@ -66,7 +66,10 @@ describe("affected selection", () => {
   it("includes a dependent reached through another dependent", () => {
     const closure = dependentClosure(PROJECTS, ["@suite/miniapp"]);
     assert.ok(closure.has("@suite/canvas"));
-    assert.ok(!closure.has("@suite/budget"), "Budget's pack does not consume contracts in this graph");
+    assert.ok(
+      !closure.has("@suite/budget"),
+      "Budget's miniapp does not consume contracts in this graph",
+    );
   });
 
   it("sends a docs-only change to no app row", () => {
@@ -109,14 +112,11 @@ describe("affected selection", () => {
   });
 
   it("uses the longest matching project directory", () => {
-    assert.equal(
-      projectFor("miniapps/canvas/src/graph/a.ts", PROJECTS).name,
-      "@suite/canvas",
-    );
+    assert.equal(projectFor("miniapps/canvas/src/graph/a.ts", PROJECTS).name, "@suite/canvas");
     assert.equal(projectFor("miniapps/budget/src/a.ts", PROJECTS).name, "@suite/budget");
   });
 
-  it("maps pack source to its own gate row", () => {
+  it("maps miniapp source to its own gate row", () => {
     const result = affected(["miniapps/budget/pack/src/bridge.ts"]);
     assert.deepEqual(repos(result), ["budget"]);
     assert.equal(result.global, false);
@@ -154,12 +154,9 @@ describe("workspace reading", () => {
     const names = new Set(projects.map((project) => project.name));
     for (const row of PIPELINE) {
       assert.ok(names.has(row.package), `${row.package} is a workspace project`);
-      assert.ok(
-        existsSync(join(ROOT, row.dir, "package.json")),
-        `${row.dir} exists`,
-      );
-      if (row.pack !== undefined) {
-        assert.ok(names.has(row.pack), `${row.pack} is a workspace project`);
+      assert.ok(existsSync(join(ROOT, row.dir, "package.json")), `${row.dir} exists`);
+      if (row.miniapp !== undefined) {
+        assert.ok(names.has(row.miniapp), `${row.miniapp} is a workspace project`);
       }
     }
   });

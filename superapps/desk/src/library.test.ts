@@ -19,33 +19,33 @@ afterEach(async () => {
   await rm(root, { recursive: true, force: true });
 });
 
-function scope(packId: string, publisherId = "suite"): LibraryScope {
-  return { containerId: "default", publisherId, packId };
+function scope(miniappId: string, publisherId = "suite"): LibraryScope {
+  return { containerId: "default", publisherId, miniappId };
 }
 
 const bytes = (text: string): Uint8Array => new TextEncoder().encode(text);
 
 describe("reveal", () => {
-  it("hands the main process the document's own path and the pack only the summary", async () => {
+  it("hands the main process the document's own path and the miniapp only the summary", async () => {
     await store.create("default", "canvas", "board-a");
     const seen: string[] = [];
 
     const summary = await revealDocument(
       store,
-      { containerId: "default", packId: "canvas" },
+      { containerId: "default", miniappId: "canvas" },
       "board-a",
       (path) => seen.push(path),
     );
 
     expect(seen).toHaveLength(1);
     const path = seen[0];
-    if (path === undefined) throw new Error("the host was not asked to reveal");
+    if (path === undefined) throw new Error("the superapp was not asked to reveal");
     expect(path.startsWith(join(root, "documents"))).toBe(true);
     expect(path.endsWith("board-a")).toBe(true);
     expect((await stat(path)).isFile()).toBe(true);
 
     expect(summary?.id).toBe("board-a");
-    // What the pack receives carries no absolute path.
+    // What the miniapp receives carries no absolute path.
     expect(JSON.stringify(summary)).not.toContain(root);
   });
 
@@ -53,7 +53,7 @@ describe("reveal", () => {
     const seen: string[] = [];
     const summary = await revealDocument(
       store,
-      { containerId: "default", packId: "canvas" },
+      { containerId: "default", miniappId: "canvas" },
       "missing",
       (path) => seen.push(path),
     );
@@ -66,8 +66,8 @@ describe("reveal", () => {
     await expect(
       revealDocument(
         store,
-        { containerId: "default", packId: "canvas" },
-        "../other-pack/board-a",
+        { containerId: "default", miniappId: "canvas" },
+        "../other-miniapp/board-a",
         (path) => seen.push(path),
       ),
     ).rejects.toThrow("invalid document name");
@@ -87,7 +87,7 @@ describe("the document watch", () => {
     expect(await watch.pending(store, who)).toEqual(["board-a"]);
   });
 
-  it("stops reporting a change once the pack has seen it", async () => {
+  it("stops reporting a change once the miniapp has seen it", async () => {
     await store.create("default", "canvas", "board-a");
     const watch = await LibraryWatch.open(file);
     const who = scope("canvas");
@@ -112,7 +112,7 @@ describe("the document watch", () => {
     expect(await watch.pending(store, who)).toEqual(["board-a", "board-b"]);
   });
 
-  it("keeps two packs' documents apart", async () => {
+  it("keeps two miniapps' documents apart", async () => {
     await store.create("default", "canvas", "board-a");
     await store.create("default", "planner", "week-1");
     const watch = await LibraryWatch.open(file);
@@ -125,7 +125,7 @@ describe("the document watch", () => {
     expect(await watch.pending(store, scope("planner"))).toEqual(["week-1"]);
   });
 
-  it("survives a reopen, so a change made while the host was off is not lost", async () => {
+  it("survives a reopen, so a change made while the superapp was off is not lost", async () => {
     await store.create("default", "canvas", "board-a");
     const first = await LibraryWatch.open(file);
     await first.pending(store, scope("canvas"));
@@ -135,7 +135,7 @@ describe("the document watch", () => {
     expect(await reopened.pending(store, scope("canvas"))).toEqual(["board-a"]);
   });
 
-  it("delivers an id to an open tab and nothing while the pack is closed", async () => {
+  it("delivers an id to an open tab and nothing while the miniapp is closed", async () => {
     await store.create("default", "canvas", "board-a");
     const directories: string[] = [];
     let trigger: (() => void) | null = null;
@@ -160,7 +160,7 @@ describe("the document watch", () => {
     await watch.subscribe(store, who, "tab-1", (ids) => delivered.push(ids));
     expect(directories).toEqual([store.directoryFor("default", "canvas")]);
     const fire = trigger as (() => void) | null;
-    if (fire === null) throw new Error("the host installed no watcher");
+    if (fire === null) throw new Error("the superapp installed no watcher");
     fire();
     await watch.settle();
 

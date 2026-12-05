@@ -22,7 +22,7 @@ import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
-const PACKAGE = "@suite/sync";
+const MINIAPPAGE = "@suite/sync";
 const SCOPE = "packages/sync/src";
 const REPORTS = join(ROOT, ".dev", "coverage", "sync");
 
@@ -68,7 +68,7 @@ const changed = git([
   .sort();
 
 if (changed.length === 0) {
-  process.stdout.write(`coverage: no changed ${PACKAGE} source against ${base}\n`);
+  process.stdout.write(`coverage: no changed ${MINIAPPAGE} source against ${base}\n`);
   process.exit(0);
 }
 
@@ -77,7 +77,7 @@ const test = spawnSync(
   "pnpm",
   [
     "--filter",
-    PACKAGE,
+    MINIAPPAGE,
     "run",
     "test",
     "--coverage",
@@ -151,7 +151,7 @@ for (const path of changed) {
 
 if (total === 0) {
   process.stdout.write(
-    `coverage: ${changed.length} changed ${PACKAGE} source file(s) added no executable line\n`,
+    `coverage: ${changed.length} changed ${MINIAPPAGE} source file(s) added no executable line\n`,
   );
   process.exit(0);
 }

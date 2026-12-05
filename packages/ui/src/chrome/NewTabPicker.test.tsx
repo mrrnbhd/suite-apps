@@ -1,8 +1,8 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { NewTabPicker, type NewTabPack } from "./NewTabPicker.js";
+import { type NewTabMiniapp, NewTabPicker } from "./NewTabPicker.js";
 
-const canvas: NewTabPack = {
+const canvas: NewTabMiniapp = {
   id: "canvas",
   name: "Canvas",
   description: "Boards and cards",
@@ -13,28 +13,28 @@ const canvas: NewTabPack = {
     { id: "empty", name: "An empty canvas" },
   ],
 };
-const help: NewTabPack = {
+const help: NewTabMiniapp = {
   id: "help",
   name: "Help",
   description: "The handbook",
 };
-const planner: NewTabPack = {
+const planner: NewTabMiniapp = {
   id: "planner",
   name: "Planner",
   description: "Plans and tasks",
   noun: { singular: "Planner", plural: "Planners" },
   documents: [],
 };
-const packs = [canvas, planner, help];
+const miniapps = [canvas, planner, help];
 const screens = [{ id: "home", name: "Home", description: "Your starting screen" }];
 
 function renderPicker(overrides: Partial<Parameters<typeof NewTabPicker>[0]> = {}) {
   const props = {
     open: true,
-    packs,
+    miniapps,
     screens,
     onClose: vi.fn(),
-    onOpenPack: vi.fn(),
+    onOpenMiniapp: vi.fn(),
     onOpenDocument: vi.fn(),
     onNewDocument: vi.fn(),
     onOpenScreen: vi.fn(),
@@ -55,12 +55,12 @@ describe("NewTabPicker", () => {
     cleanup();
   });
 
-  it("lists recents, packs, Screens and host actions in one dialog", () => {
+  it("lists recents, miniapps, Screens and superapp actions in one dialog", () => {
     renderPicker();
 
     expect(screen.getByRole("dialog", { name: "New tab" })).toBeInTheDocument();
     expect(screen.getByRole("group", { name: "Recents" })).toBeInTheDocument();
-    expect(screen.getByRole("group", { name: "Packs" })).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "Miniapps" })).toBeInTheDocument();
     expect(screen.getByRole("group", { name: "Screens" })).toBeInTheDocument();
     expect(screen.getByRole("option", { name: /^Q3 board/u })).toBeInTheDocument();
     expect(screen.getByRole("option", { name: /^Canvas/u })).toBeInTheDocument();
@@ -69,7 +69,7 @@ describe("NewTabPicker", () => {
   });
 
   it("orders recents newest first and leaves out a document that already has a tab", () => {
-    renderPicker({ openDocuments: [{ packId: "canvas", documentId: "q3" }] });
+    renderPicker({ openDocuments: [{ miniappId: "canvas", documentId: "q3" }] });
 
     const recents = screen.getByRole("group", { name: "Recents" });
     const rows = within(recents).getAllByRole("option");
@@ -81,7 +81,7 @@ describe("NewTabPicker", () => {
     renderPicker();
 
     expect(search()).toHaveFocus();
-    expect(search()).toHaveAccessibleName("Search packs, Screens and documents");
+    expect(search()).toHaveAccessibleName("Search miniapps, Screens and documents");
   });
 
   it("closes when the window loses focus", () => {
@@ -92,7 +92,7 @@ describe("NewTabPicker", () => {
     expect(props.onClose).toHaveBeenCalled();
   });
 
-  it("opens a pack that declares documents at a second level and steps back", () => {
+  it("opens a miniapp that declares documents at a second level and steps back", () => {
     const props = renderPicker();
 
     fireEvent.click(screen.getByRole("option", { name: /^Canvas/u }));
@@ -102,9 +102,9 @@ describe("NewTabPicker", () => {
     expect(screen.getByRole("option", { name: "An empty canvas" })).toBeInTheDocument();
     expect(screen.getByRole("option", { name: "New Canvas" })).toBeInTheDocument();
     expect(screen.queryByRole("group", { name: "Screens" })).toBeNull();
-    expect(props.onOpenPack).not.toHaveBeenCalled();
+    expect(props.onOpenMiniapp).not.toHaveBeenCalled();
 
-    fireEvent.click(screen.getByRole("button", { name: "Back to packs" }));
+    fireEvent.click(screen.getByRole("button", { name: "Back to miniapps" }));
 
     expect(screen.getByRole("group", { name: "Screens" })).toBeInTheDocument();
     expect(search()).toHaveValue("");
@@ -119,7 +119,7 @@ describe("NewTabPicker", () => {
     expect(props.onClose).toHaveBeenCalled();
   });
 
-  it("creates a document for the pack at the second level", () => {
+  it("creates a document for the miniapp at the second level", () => {
     const props = renderPicker();
     fireEvent.click(screen.getByRole("option", { name: /^Canvas/u }));
     fireEvent.click(screen.getByRole("option", { name: "New Canvas" }));
@@ -128,9 +128,9 @@ describe("NewTabPicker", () => {
     expect(props.onClose).toHaveBeenCalled();
   });
 
-  it("opens the second level for a pack that declares documents but has none yet", () => {
+  it("opens the second level for a miniapp that declares documents but has none yet", () => {
     renderPicker({
-      packs: [
+      miniapps: [
         {
           id: "fresh",
           name: "Fresh",
@@ -146,17 +146,17 @@ describe("NewTabPicker", () => {
     expect(screen.getByRole("option", { name: "New Canvas" })).toBeInTheDocument();
   });
 
-  it("opens a pack that declares no documents directly", () => {
+  it("opens a miniapp that declares no documents directly", () => {
     const props = renderPicker();
 
     fireEvent.click(screen.getByRole("option", { name: /^Help/u }));
 
-    expect(props.onOpenPack).toHaveBeenCalledWith("help");
+    expect(props.onOpenMiniapp).toHaveBeenCalledWith("help");
     expect(props.onClose).toHaveBeenCalled();
     expect(screen.queryByRole("group", { name: "Documents" })).toBeNull();
   });
 
-  it("finds a pack's document from the root search and opens it", () => {
+  it("finds a miniapp's document from the root search and opens it", () => {
     const props = renderPicker();
 
     fireEvent.change(search(), { target: { value: "reading" } });
@@ -169,7 +169,7 @@ describe("NewTabPicker", () => {
     expect(props.onClose).toHaveBeenCalled();
   });
 
-  it("offers to open a file only when the host can", () => {
+  it("offers to open a file only when the superapp can", () => {
     renderPicker();
     expect(screen.queryByRole("option", { name: /Open a file/u })).toBeNull();
 
@@ -179,16 +179,16 @@ describe("NewTabPicker", () => {
     expect(props.onOpenFile).toHaveBeenCalled();
   });
 
-  it("offers to install a pack when none is installed", () => {
-    const props = renderPicker({ packs: [], screens: [] });
+  it("offers to install a miniapp when none is installed", () => {
+    const props = renderPicker({ miniapps: [], screens: [] });
 
-    expect(screen.getByText(/No packs are installed yet/u)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("option", { name: /^Install a pack/u }));
+    expect(screen.getByText(/No miniapps are installed yet/u)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("option", { name: /^Install a miniapp/u }));
 
-    expect(props.onOpenSettings).toHaveBeenCalledWith("packs");
+    expect(props.onOpenSettings).toHaveBeenCalledWith("miniapps");
   });
 
-  it("labels the second level with the pack's own nouns", () => {
+  it("labels the second level with the miniapp's own nouns", () => {
     renderPicker();
     fireEvent.click(screen.getByRole("option", { name: /^Canvas/u }));
 
@@ -219,7 +219,7 @@ describe("NewTabPicker", () => {
     expect(props.onOpenSettings).toHaveBeenCalled();
   });
 
-  it("opens a screen and a host action on click", () => {
+  it("opens a screen and a superapp action on click", () => {
     const props = renderPicker();
 
     fireEvent.click(screen.getByRole("option", { name: /^Home/u }));
@@ -231,10 +231,10 @@ describe("NewTabPicker", () => {
     expect(second.onNewScreen).toHaveBeenCalled();
   });
 
-  it("shows an unavailable pack but refuses it and its documents", () => {
+  it("shows an unavailable miniapp but refuses it and its documents", () => {
     const props = renderPicker({
-      packs: [
-        ...packs,
+      miniapps: [
+        ...miniapps,
         {
           id: "old",
           name: "Retired app",
@@ -251,7 +251,7 @@ describe("NewTabPicker", () => {
     const row = screen.getByRole("option", { name: /^Retired app/u });
     expect(row).toHaveAttribute("aria-disabled", "true");
     fireEvent.click(row);
-    expect(props.onOpenPack).not.toHaveBeenCalled();
+    expect(props.onOpenMiniapp).not.toHaveBeenCalled();
     expect(screen.queryByRole("option", { name: /^One/u })).toBeNull();
 
     fireEvent.change(search(), { target: { value: "one" } });
@@ -265,12 +265,12 @@ describe("NewTabPicker", () => {
     expect(screen.getByRole("status")).toHaveTextContent("Nothing matches “zzzz”.");
   });
 
-  it("steps back on Escape inside a pack, and closes on Escape at the root", () => {
+  it("steps back on Escape inside a miniapp, and closes on Escape at the root", () => {
     const props = renderPicker();
     fireEvent.click(screen.getByRole("option", { name: /^Canvas/u }));
 
     fireEvent.keyDown(search(), { key: "Escape" });
-    expect(screen.getByRole("group", { name: "Packs" })).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "Miniapps" })).toBeInTheDocument();
     expect(props.onClose).not.toHaveBeenCalled();
 
     fireEvent.keyDown(search(), { key: "Escape" });
@@ -288,7 +288,7 @@ describe("NewTabPicker", () => {
     expect(props.onClose).not.toHaveBeenCalled();
 
     fireEvent.keyDown(search(), { key: "Escape" });
-    expect(screen.getByRole("group", { name: "Packs" })).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "Miniapps" })).toBeInTheDocument();
 
     fireEvent.keyDown(search(), { key: "Escape" });
     expect(props.onClose).toHaveBeenCalled();
@@ -296,7 +296,7 @@ describe("NewTabPicker", () => {
 
   it("skips an unavailable row when moving with the keyboard", () => {
     renderPicker({
-      packs: [
+      miniapps: [
         canvas,
         {
           id: "old",

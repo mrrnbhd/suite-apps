@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import type { PackInstallProgressUpdate } from "@suite/miniapp/contracts";
+import type { MiniappInstallProgressUpdate } from "@suite/miniapp/contracts";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
@@ -15,10 +15,10 @@ import { OverlayApp } from "./OverlayApp.js";
 /**
  * The overlay page in a DOM.
  *
- * The page is the one surface above the packs, so its own behaviour is the contract:
+ * The page is the one surface above the miniapps, so its own behaviour is the contract:
  * one descriptor at a time, a scrim that closes on a press outside, Escape on every
  * menu, focus that starts inside and cannot Tab out, and a choice that goes back as the
- * pack's own id. It never draws a second surface.
+ * miniapp's own id. It never draws a second surface.
  */
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -29,7 +29,7 @@ interface FakeOverlayApi extends OverlayApi {
   readonly requests: OverlayCommandRequest[];
   show(descriptor: OverlayDescriptor): void;
   hide(): void;
-  installProgress(update: PackInstallProgressUpdate): void;
+  installProgress(update: MiniappInstallProgressUpdate): void;
 }
 
 function fakeApi(
@@ -37,7 +37,7 @@ function fakeApi(
 ): FakeOverlayApi {
   let show: ((descriptor: OverlayDescriptor) => void) | null = null;
   let hide: (() => void) | null = null;
-  let progress: ((update: PackInstallProgressUpdate) => void) | null = null;
+  let progress: ((update: MiniappInstallProgressUpdate) => void) | null = null;
   const actions: OverlayAction[] = [];
   const closes: OverlayClosedMessage["reason"][] = [];
   const requests: OverlayCommandRequest[] = [];
@@ -102,15 +102,15 @@ const switchDescriptor: OverlayDescriptor = {
   anchor: { x: 100, y: 44, width: 24, height: 24 },
   payload: {
     rows: [
-      { id: "canvas", title: "Canvas", kind: "pack", active: true },
-      { id: "planner", title: "Planner", kind: "pack", active: false },
+      { id: "canvas", title: "Canvas", kind: "miniapp", active: true },
+      { id: "planner", title: "Planner", kind: "miniapp", active: false },
     ],
   },
 };
 
 const foldDescriptor: OverlayDescriptor = {
-  kind: "pack-fold",
-  trigger: "pack-fold",
+  kind: "miniapp-fold",
+  trigger: "miniapp-fold",
   anchor: { x: 40, y: 80, width: 28, height: 28 },
   payload: {
     groups: [
@@ -151,7 +151,7 @@ const pickerDescriptor: OverlayDescriptor = {
   trigger: "new-tab",
   anchor: { x: 200, y: 44, width: 24, height: 24 },
   payload: {
-    packs: [
+    miniapps: [
       {
         id: "canvas",
         name: "Canvas",
@@ -178,7 +178,7 @@ const settingsDescriptor: Extract<OverlayDescriptor, { kind: "settings" }> = {
     ],
     screens: [{ id: "home", name: "Home", home: true, open: false, readable: true }],
     library: {
-      packs: [],
+      miniapps: [],
       catalogue: [],
       cataloguePresent: false,
       catalogueSource: "The local catalogue directory is in use.",
@@ -206,7 +206,7 @@ const syncDescriptor: OverlayDescriptor = {
 const commandDescriptor: OverlayDescriptor = {
   kind: "command",
   trigger: "command",
-  payload: { activePackId: "planner" },
+  payload: { activeMiniappId: "planner" },
 };
 
 const commandListing = {
@@ -216,9 +216,9 @@ const commandListing = {
       title: "Quick task",
       subtitle: "Planner",
       scope: "today",
-      source: "pack" as const,
-      packId: "planner",
-      packName: "Planner",
+      source: "miniapp" as const,
+      miniappId: "planner",
+      miniappName: "Planner",
     },
   ],
   apps: [{ id: "planner", name: "Planner", scopes: ["today"] }],
@@ -226,7 +226,7 @@ const commandListing = {
   notice: null,
 };
 
-/** A fake main: the surface's requests answered as the host would. */
+/** A fake main: the surface's requests answered as the superapp would. */
 function commandAnswer(request: OverlayCommandRequest): unknown {
   switch (request.method) {
     case "list":
@@ -339,7 +339,7 @@ describe("the overlay page", () => {
     expect(panel?.textContent).toContain("Planner");
     expect(document.querySelectorAll('[role="menuitemradio"]')).toHaveLength(2);
     expect(document.activeElement).toBe(document.querySelector('[aria-checked="true"]'));
-    expect(document.querySelector('[data-testid="overlay-pack-fold"]')).toBeNull();
+    expect(document.querySelector('[data-testid="overlay-miniapp-fold"]')).toBeNull();
 
     await act(async () => {
       api.hide();
@@ -399,11 +399,11 @@ describe("the overlay page", () => {
     expect(api.closes).toEqual([]);
   });
 
-  it("renders the pack fold groups and sends the pack's own action", async () => {
+  it("renders the miniapp fold groups and sends the miniapp's own action", async () => {
     const api = await mount();
     await show(api, foldDescriptor);
 
-    const panel = document.querySelector<HTMLElement>('[data-testid="overlay-pack-fold"]');
+    const panel = document.querySelector<HTMLElement>('[data-testid="overlay-miniapp-fold"]');
     expect(panel).not.toBeNull();
     expect(panel?.textContent).toContain("Q3 board");
     expect(panel?.textContent).toContain("Explain mode");
@@ -411,7 +411,7 @@ describe("the overlay page", () => {
 
     await click(document.querySelector('[data-slot-id="canvas.boards.q3"]') as HTMLElement);
     expect(api.actions).toEqual([
-      { type: "pack-menu", action: { id: "canvas.boards", item: "canvas.boards.q3" } },
+      { type: "miniapp-menu", action: { id: "canvas.boards", item: "canvas.boards.q3" } },
     ]);
   });
 
@@ -424,7 +424,7 @@ describe("the overlay page", () => {
     expect(api.actions).toEqual([]);
   });
 
-  it("draws Settings over the pack and routes its section, theme and close", async () => {
+  it("draws Settings over the miniapp and routes its section, theme and close", async () => {
     const api = await mount();
     await show(api, settingsDescriptor);
 
@@ -453,7 +453,7 @@ describe("the overlay page", () => {
       ...settingsDescriptor,
       payload: {
         ...settingsDescriptor.payload,
-        section: "packs",
+        section: "miniapps",
         library: {
           ...settingsDescriptor.payload.library,
           cataloguePresent: true,
@@ -477,7 +477,7 @@ describe("the overlay page", () => {
 
     await act(async () => {
       api.installProgress({
-        packId: "budget",
+        miniappId: "budget",
         version: "1.0.0",
         progress: { stage: "download", receivedBytes: 1024, totalBytes: 2048 },
       });
@@ -570,7 +570,7 @@ describe("the overlay page", () => {
     expect(document.querySelector("#command-surface")).not.toBeNull();
     expect(document.querySelector("#command-query")).not.toBeNull();
     expect(api.requests).toContainEqual(
-      expect.objectContaining({ method: "list", packId: "planner" }),
+      expect.objectContaining({ method: "list", miniappId: "planner" }),
     );
     expect(document.querySelector("#command-results")?.textContent).toContain("Quick task");
   });
@@ -641,13 +641,13 @@ describe("the overlay page", () => {
     expect(api.closes).toEqual(["escape"]);
   });
 
-  it("draws the host's carried refusal sentence for a catalogue row", async () => {
+  it("draws the superapp's carried refusal sentence for a catalogue row", async () => {
     const api = await mount();
     await show(api, {
       ...settingsDescriptor,
       payload: {
         ...settingsDescriptor.payload,
-        section: "packs",
+        section: "miniapps",
         library: {
           ...settingsDescriptor.payload.library,
           cataloguePresent: true,

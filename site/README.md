@@ -67,7 +67,7 @@ Six ids, four presets, two modes: **48 captures**.
 
 | id | What it shows | Aspect |
 | --- | --- | --- |
-| `desk` | The Suite Desk workspace; the hero and the host frame share it | 16:9 |
+| `desk` | The Suite Desk workspace; the hero and the superapp frame share it | 16:9 |
 | `go` | The Suite Go home screen | 9:17 |
 | `canvas` | Canvas | 4:3 |
 | `planner` | Planner | 4:3 |
@@ -81,7 +81,7 @@ it finds for each slot.
 
 `site/build.mjs` writes only the captures that exist into the manifest. `landing.js` requests a slot
 only when the manifest names it; a missing file keeps the authored mini view, so the page never shows
-a broken image and never asks the host for a 404. When a capture loads, its alt text is
+a broken image and never asks the superapp for a 404. When a capture loads, its alt text is
 “Canvas in Warm dark mode” and the figure caption prints the current preset and mode. The authored
 mini views are drawn from the same roles, so changing the Lamp repaints them without a second asset
 set. Screenshots are product media; they never replace the heading, the body copy or the app names.
@@ -103,7 +103,7 @@ that release carries the version-free `Suite-Desk-Setup.exe` alias; once it does
 `releases/latest/download/Suite-Desk-Setup.exe` again. Keep the links version-free;
 `scripts/site-check.mjs` reads the newest stable release's assets, rejects the alias while that
 release does not carry it, and accepts the Latest page in the meantime. It also fails a versioned
-download. Mini-apps install from **Settings → Packs**, not as separate Flatpaks.
+download. Mini-apps install from **Settings → Miniapps**, not as separate Flatpaks.
 
 ## Documentation renderer
 
@@ -150,14 +150,14 @@ The switch targets are generated indexes at `docs/handbook/` and `docs/developer
 page lists the pages in that page's section. Add `audience:` to a page and it moves between the two
 without a second tree.
 
-## Hosts and DNS
+## Superapps and DNS
 
 The artifact has `/` (landing) and `/docs/` (the docs). One Cloudflare Pages project carries both
-custom domains, so there is one deployment and no redirect between hosts:
+custom domains, so there is one deployment and no redirect between superapps:
 
 - `suite.run` is the canonical custom domain for the project.
 - `docs.suite.run` is a second custom domain on the same project. The landing page's first script
-  sends that host's root to `/docs/`; links inside the docs stay under `/docs/`. `404.html` carries the
+  sends that superapp's root to `/docs/`; links inside the docs stay under `/docs/`. `404.html` carries the
   same redirect for a deep link that arrives without the prefix.
 - `www.suite.run` is a 301 to the apex at the Cloudflare edge.
 - DNS lives in the same Cloudflare account as the project; the repository carries no Cloudflare

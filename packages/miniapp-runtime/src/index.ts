@@ -10,30 +10,28 @@ export type {
   CommandSearchResult,
 } from "@suite/miniapp/contracts/commands";
 export type {
-  PackBridge,
-  PackBridgeHost,
-  PackBridgeOptions,
-  PackEmitter,
-  PackFail,
-  PackHostInfo,
-  PackLifecycle,
-  PackWriter,
+  MiniappBridge,
+  MiniappBridgeOptions,
+  MiniappBridgeSuperapp,
+  MiniappEmitter,
+  MiniappFail,
+  MiniappLifecycle,
+  MiniappWriter,
+  SuperappInfo,
 } from "./bridge.js";
 export {
   createEmitter,
-  createPackBridge,
+  createMiniappBridge,
   dateStamp,
   describeError,
-  hostPlatform,
-  PackFilePickerError,
+  MiniappFilePickerError,
   pickFolder,
   safeFileName,
+  superappPlatform,
   withPickedFile,
   withSaveFile,
   writeTextToHandle,
 } from "./bridge.js";
-export type { PackHostOptions } from "./host.js";
-export { createPackHost, installPackHost } from "./host.js";
 export {
   DocumentReplica,
   type DocumentReplicaOptions,
@@ -58,13 +56,11 @@ export type {
   ImportedFolder,
   KeyValueStore,
   Lifecycle,
+  MiniappIdentity,
+  MiniappLaunchContext,
   NotificationOutcome,
   NotificationPermission,
   NotificationsService,
-  PackHost,
-  PackHostFacts,
-  PackIdentity,
-  PackLaunchContext,
   ProjectedReminder,
   ProjectionDocument,
   ProjectionsService,
@@ -74,29 +70,33 @@ export type {
   RelayConnectOptions,
   RelayService,
   ScheduledNotification,
+  SuperappFacts,
+  SuperappServices,
   ThemeTokens,
 } from "./services.js";
+export type { SuperappServicesOptions } from "./superapp.js";
+export { createSuperappServices, installSuperappServices } from "./superapp.js";
 export type {
   MemoryDocuments,
   MemoryFiles,
   MemoryRecents,
-} from "./testing/fakeHost.js";
+} from "./testing/fakeSuperapp.js";
 export {
   memoryDocuments,
   memoryFiles,
   memoryRecents,
   textOf,
-} from "./testing/fakeHost.js";
+} from "./testing/fakeSuperapp.js";
 export type {
-  PackTransport,
-  PackTransportEvent,
-  PackTransportEvents,
-  PackTransportFeature,
-  PackTransportFileHandle,
-  PackTransportFolderImport,
-  PackTransportImport,
-  PackTransportLock,
-  PackTransportPickedFile,
-  PackTransportReplies,
-  PackTransportRequest,
+  MiniappTransport,
+  MiniappTransportEvent,
+  MiniappTransportEvents,
+  MiniappTransportFeature,
+  MiniappTransportFileHandle,
+  MiniappTransportFolderImport,
+  MiniappTransportImport,
+  MiniappTransportLock,
+  MiniappTransportPickedFile,
+  MiniappTransportReplies,
+  MiniappTransportRequest,
 } from "./transport.js";

@@ -1,29 +1,29 @@
 /**
- * The per-pack identity derived from the host's device key (S2.6, S4.7).
+ * The per-miniapp identity derived from the superapp's device key (S2.6, S4.7).
  *
  * This file is pure: it derives bytes and signs them. It never reads or writes a
- * device key — that is the host's `host/packIdentity.ts`, which keeps the secret
+ * device key — that is the superapp's `superapp/miniappIdentity.ts`, which keeps the secret
  * in the app's private data directory. Keeping the derivation here means the
- * phone and the desktop can agree on one identity while each host owns its own
+ * phone and the desktop can agree on one identity while each superapp owns its own
  * storage.
  *
- * The derivation is HKDF-SHA256 over the host's 32-byte Ed25519 device seed:
+ * The derivation is HKDF-SHA256 over the superapp's 32-byte Ed25519 device seed:
  *
  *   secret = HKDF-SHA256(ikm = device seed,
- *                        salt = "suite/pack-identity/v1",
- *                        info = "suite/pack-identity/v1" 0x00 publisher id
- *                                                            0x00 pack id,
+ *                        salt = "suite/miniapp-identity/v1",
+ *                        info = "suite/miniapp-identity/v1" 0x00 publisher id
+ *                                                            0x00 miniapp id,
  *                        length = 32)
  *
- * The derived bytes are an Ed25519 seed. The input is `(publisher id, pack id)`,
- * never the pack id alone: one host can hold the same pack id under two
+ * The derived bytes are an Ed25519 seed. The input is `(publisher id, miniapp id)`,
+ * never the miniapp id alone: one superapp can hold the same miniapp id under two
  * publishers, and they must not share an identity. A publisher *key* rotation
- * keeps the id, so the pack key survives it; a migration to another publisher
+ * keeps the id, so the miniapp key survives it; a migration to another publisher
  * changes the tuple and therefore the key.
  *
  * HKDF is one-way. The device seed is never part of the output, and the derived
- * secret is never returned to a pack: the host gives a pack the public identity
- * and a host-mediated sign call (`signPackRecord`). The forbid list is enforced
+ * secret is never returned to a miniapp: the superapp gives a miniapp the public identity
+ * and a superapp-mediated sign call (`signMiniappRecord`). The forbid list is enforced
  * in that one place, before Ed25519 runs.
  */
 import { getPublicKey, hashes, sign as nobleSign, verify as nobleVerify } from "@noble/ed25519";
@@ -31,14 +31,14 @@ import { hkdf } from "@noble/hashes/hkdf.js";
 import { sha256, sha512 } from "@noble/hashes/sha2.js";
 import { isSuiteGoModuleId } from "./module.js";
 
-// The same explicit hash the pack verifier installs. Module evaluation order is
+// The same explicit hash the miniapp verifier installs. Module evaluation order is
 // not something a caller should have to think about, so it is set here too.
 hashes.sha512 = sha512;
 
 /** The domain-separation label and the version of this derivation. */
-export const PACK_KEY_DERIVATION_LABEL = "suite/pack-identity/v1";
+export const MINIAPP_KEY_DERIVATION_LABEL = "suite/miniapp-identity/v1";
 /** An Ed25519 seed is 32 bytes. */
-export const PACK_KEY_BYTES = 32;
+export const MINIAPP_KEY_BYTES = 32;
 /** The first-party publisher id the pinned suite key carries. */
 export const FIRST_PARTY_PUBLISHER_ID = "suite";
 
@@ -62,7 +62,7 @@ export function bytesToBase64(bytes: Uint8Array): string {
   return btoa(binary);
 }
 
-/** The host's device key, as the host stores it. The secret never crosses the frame. */
+/** The superapp's device key, as the superapp stores it. The secret never crosses the frame. */
 export interface DeviceKey {
   readonly version: 1;
   /** Standard base64 of the 32-byte Ed25519 seed. */
@@ -71,20 +71,20 @@ export interface DeviceKey {
   readonly publicKey: string;
 }
 
-/** One pack's derived key. Only the public half leaves the host. */
-export interface PackKey {
+/** One miniapp's derived key. Only the public half leaves the superapp. */
+export interface MiniappKey {
   readonly publisherId: string;
-  readonly packId: string;
+  readonly miniappId: string;
   /** Standard base64 Ed25519 public key. */
   readonly publicKey: string;
-  /** The derived secret. It stays on the host; never return it over the frame. */
+  /** The derived secret. It stays on the superapp; never return it over the frame. */
   readonly secretKey: string;
 }
 
-/** What a pack may learn about its own identity. There is no secret field. */
-export interface PackIdentityView {
+/** What a miniapp may learn about its own identity. There is no secret field. */
+export interface MiniappIdentityView {
   readonly publisherId: string;
-  readonly packId: string;
+  readonly miniappId: string;
   readonly algorithm: "Ed25519";
   readonly publicKey: string;
   readonly fingerprint: string;
@@ -93,41 +93,41 @@ export interface PackIdentityView {
 /**
  * The four things somebody might ask a key to sign.
  *
- * Only `pack-data` is a pack key's job. The other three belong to the device key
+ * Only `miniapp-data` is a miniapp key's job. The other three belong to the device key
  * and to the relay, so they are named here to be refused rather than merely
  * omitted.
  */
-export const PACK_RECORD_PURPOSES = [
-  "pack-data",
+export const MINIAPP_RECORD_PURPOSES = [
+  "miniapp-data",
   "relay-frame",
   "role-record",
   "membership-change",
 ] as const;
 
-export type PackRecordPurpose = (typeof PACK_RECORD_PURPOSES)[number];
+export type MiniappRecordPurpose = (typeof MINIAPP_RECORD_PURPOSES)[number];
 
-const FORBIDDEN_RECORD: Readonly<Record<Exclude<PackRecordPurpose, "pack-data">, string>> = {
+const FORBIDDEN_RECORD: Readonly<Record<Exclude<MiniappRecordPurpose, "miniapp-data">, string>> = {
   "relay-frame": "a relay frame",
   "role-record": "a relay role record",
   "membership-change": "a membership change",
 };
 
-/** A signing request a pack key is not allowed to serve. */
-export class PackSigningRefusal extends Error {
-  readonly purpose: Exclude<PackRecordPurpose, "pack-data">;
+/** A signing request a miniapp key is not allowed to serve. */
+export class MiniappSigningRefusal extends Error {
+  readonly purpose: Exclude<MiniappRecordPurpose, "miniapp-data">;
 
-  constructor(purpose: Exclude<PackRecordPurpose, "pack-data">) {
+  constructor(purpose: Exclude<MiniappRecordPurpose, "miniapp-data">) {
     super(
-      `A pack key cannot sign ${FORBIDDEN_RECORD[purpose]} (S2.6, S4.7); a pack key signs only the pack's own data.`,
+      `A miniapp key cannot sign ${FORBIDDEN_RECORD[purpose]} (S2.6, S4.7); a miniapp key signs only the miniapp's own data.`,
     );
-    this.name = "PackSigningRefusal";
+    this.name = "MiniappSigningRefusal";
     this.purpose = purpose;
   }
 }
 
-/** A fresh device key. The secret is a host secret; a pack never sees it. */
+/** A fresh device key. The secret is a superapp secret; a miniapp never sees it. */
 export function generateDeviceKey(): DeviceKey {
-  const secret = crypto.getRandomValues(new Uint8Array(PACK_KEY_BYTES));
+  const secret = crypto.getRandomValues(new Uint8Array(MINIAPP_KEY_BYTES));
   const secretKey = bytesToBase64(secret);
   return { version: 1, secretKey, publicKey: publicKeyFromSecret(secretKey) };
 }
@@ -138,24 +138,24 @@ export function publicKeyFromSecret(secretKeyBase64: string): string {
 }
 
 /**
- * The exact HKDF `info` bytes for one `(publisher id, pack id)`.
+ * The exact HKDF `info` bytes for one `(publisher id, miniapp id)`.
  *
  * Both ids are lower-case kebab-case, so a NUL cannot occur in either and cannot
  * be used to make two different tuples share one input.
  */
-export function packKeyInfo(publisherId: string, packId: string): Uint8Array {
+export function miniappKeyInfo(publisherId: string, miniappId: string): Uint8Array {
   if (!isSafePublisherId(publisherId)) throw new Error("invalid publisher id");
-  if (!isSuiteGoModuleId(packId)) throw new Error("invalid pack id");
+  if (!isSuiteGoModuleId(miniappId)) throw new Error("invalid miniapp id");
   return new TextEncoder().encode(
-    `${PACK_KEY_DERIVATION_LABEL}\u0000${publisherId}\u0000${packId}`,
+    `${MINIAPP_KEY_DERIVATION_LABEL}\u0000${publisherId}\u0000${miniappId}`,
   );
 }
 
-/** Derive one pack's 32-byte Ed25519 seed, standard base64. */
-export function derivePackSecretKey(
+/** Derive one miniapp's 32-byte Ed25519 seed, standard base64. */
+export function deriveMiniappSecretKey(
   deviceSecretKeyBase64: string,
   publisherId: string,
-  packId: string,
+  miniappId: string,
 ): string {
   let ikm: Uint8Array;
   try {
@@ -163,26 +163,30 @@ export function derivePackSecretKey(
   } catch {
     throw new Error("invalid device key");
   }
-  if (ikm.byteLength !== PACK_KEY_BYTES) throw new Error("invalid device key");
+  if (ikm.byteLength !== MINIAPP_KEY_BYTES) throw new Error("invalid device key");
 
-  const salt = new TextEncoder().encode(PACK_KEY_DERIVATION_LABEL);
-  const info = packKeyInfo(publisherId, packId);
-  return bytesToBase64(hkdf(sha256, ikm, salt, info, PACK_KEY_BYTES));
+  const salt = new TextEncoder().encode(MINIAPP_KEY_DERIVATION_LABEL);
+  const info = miniappKeyInfo(publisherId, miniappId);
+  return bytesToBase64(hkdf(sha256, ikm, salt, info, MINIAPP_KEY_BYTES));
 }
 
-/** Derive a pack's key pair from the host device key. */
-export function derivePackKey(device: DeviceKey, publisherId: string, packId: string): PackKey {
-  const secretKey = derivePackSecretKey(device.secretKey, publisherId, packId);
+/** Derive a miniapp's key pair from the superapp device key. */
+export function deriveMiniappKey(
+  device: DeviceKey,
+  publisherId: string,
+  miniappId: string,
+): MiniappKey {
+  const secretKey = deriveMiniappSecretKey(device.secretKey, publisherId, miniappId);
   return {
     publisherId,
-    packId,
+    miniappId,
     secretKey,
     publicKey: publicKeyFromSecret(secretKey),
   };
 }
 
-/** The public identity a pack may see. An explicit field list, so no secret can slip through. */
-export async function packIdentityView(key: PackKey): Promise<PackIdentityView> {
+/** The public identity a miniapp may see. An explicit field list, so no secret can slip through. */
+export async function miniappIdentityView(key: MiniappKey): Promise<MiniappIdentityView> {
   const digest = new Uint8Array(
     await crypto.subtle.digest("SHA-256", base64ToBytes(key.publicKey) as unknown as BufferSource),
   );
@@ -192,7 +196,7 @@ export async function packIdentityView(key: PackKey): Promise<PackIdentityView> 
     .toUpperCase();
   return {
     publisherId: key.publisherId,
-    packId: key.packId,
+    miniappId: key.miniappId,
     algorithm: "Ed25519",
     publicKey: key.publicKey,
     fingerprint,
@@ -200,24 +204,24 @@ export async function packIdentityView(key: PackKey): Promise<PackIdentityView> 
 }
 
 /**
- * Sign bytes with a pack key, if the purpose is the pack's own data.
+ * Sign bytes with a miniapp key, if the purpose is the miniapp's own data.
  *
  * The check runs before `nobleSign`, so a caller that wires a relay frame, a role
  * record or a membership change into this function gets no signature at all.
  */
-export function signPackRecord(
-  purpose: PackRecordPurpose,
+export function signMiniappRecord(
+  purpose: MiniappRecordPurpose,
   bytes: Uint8Array,
   secretKeyBase64: string,
 ): string {
-  if (purpose !== "pack-data") {
-    throw new PackSigningRefusal(purpose);
+  if (purpose !== "miniapp-data") {
+    throw new MiniappSigningRefusal(purpose);
   }
   return bytesToBase64(nobleSign(bytes, base64ToBytes(secretKeyBase64)));
 }
 
 /** Verify a signature with a standard-base64 public key. A malformed value is `false`. */
-export async function verifyPackRecord(
+export async function verifyMiniappRecord(
   bytes: Uint8Array,
   signatureBase64: string,
   publicKeyBase64: string,
@@ -229,13 +233,13 @@ export async function verifyPackRecord(
   }
 }
 
-/** What a mounted module may ask the host for. The secret is not a field. */
-export interface PackIdentityService {
-  /** The public half of this pack's derived identity. */
-  pack(): Promise<PackIdentityView>;
+/** What a mounted module may ask the superapp for. The secret is not a field. */
+export interface MiniappIdentityService {
+  /** The public half of this miniapp's derived identity. */
+  miniapp(): Promise<MiniappIdentityView>;
   /**
-   * Sign the pack's own data. A relay frame, a role record or a membership
-   * change is refused by the host before any signature is made.
+   * Sign the miniapp's own data. A relay frame, a role record or a membership
+   * change is refused by the superapp before any signature is made.
    */
-  sign(purpose: PackRecordPurpose, bytes: Uint8Array): Promise<string>;
+  sign(purpose: MiniappRecordPurpose, bytes: Uint8Array): Promise<string>;
 }

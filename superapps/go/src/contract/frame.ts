@@ -1,15 +1,21 @@
 /**
- * The wire between the shell and a pack that renders in its own document.
+ * The wire between the shell and a miniapp that renders in its own document.
  *
- * An `isolated` pack runs in an iframe: its own document, its own CSS scope, its own React.
- * It cannot call `ModuleHost` directly — the shell's objects are in another realm — so the same
+ * An `isolated` miniapp runs in an iframe: its own document, its own CSS scope, its own React.
+ * It cannot call `ModuleSuperapp` directly — the shell's objects are in another realm — so the same
  * surface goes over `postMessage`, one request at a time.
  *
- * The shape is deliberately the *same* `ModuleHost` vocabulary. A domain calls
- * `host.documents.save(...)` in either mode and does not know which one it is in; that is what
- * keeps a pack portable between them and what stops the contract from growing a second dialect.
+ * The shape is deliberately the *same* `ModuleSuperapp` vocabulary. A domain calls
+ * `superapp.documents.save(...)` in either mode and does not know which one it is in; that is what
+ * keeps a miniapp portable between them and what stops the contract from growing a second dialect.
  */
-import type { ColorScheme, DocumentSummary, FileEntry, FileFilter, ThemeDensity } from "./host.js";
+import type {
+  ColorScheme,
+  DocumentSummary,
+  FileEntry,
+  FileFilter,
+  ThemeDensity,
+} from "./superapp.js";
 
 export const FRAME_PROTOCOL = "suite.frame.v1";
 
@@ -17,20 +23,20 @@ export const FRAME_PROTOCOL = "suite.frame.v1";
  * The largest document payload the frame bridge will carry in one message.
  *
  * A snapshot is moved as bytes now, not as a string, and a bound is what keeps
- * one pack from asking the shell to allocate an unbounded buffer. 64 MiB is
+ * one miniapp from asking the shell to allocate an unbounded buffer. 64 MiB is
  * generous for a phone document and small enough that a refusal is cheap.
  */
 export const MAX_FRAME_BYTES = 64 * 1024 * 1024;
 
-/** What a pack may ask the shell for. One name per `ModuleHost` operation it needs. */
+/** What a miniapp may ask the shell for. One name per `ModuleSuperapp` operation it needs. */
 export type FrameRequest =
   | { readonly method: "ready" }
   | { readonly method: "theme" }
   /**
    * `moduleId` narrows the answer to one domain's documents.
    *
-   * It has to travel, because a pack cannot ask the shell's `DocumentStore` directly and the shell
-   * must not guess: a pack that asked for its own documents and received every domain's would be
+   * It has to travel, because a miniapp cannot ask the shell's `DocumentStore` directly and the shell
+   * must not guess: a miniapp that asked for its own documents and received every domain's would be
    * one `list()[0]` away from opening somebody else's file. Omitted means the recents query, which
    * is the same thing it means inside the shell.
    */
@@ -44,17 +50,17 @@ export type FrameRequest =
    */
   | { readonly method: "documents.save"; readonly id: string; readonly title?: string }
   | { readonly method: "documents.remove"; readonly id: string }
-  /** The public half of the pack's derived identity (S4.7). */
-  | { readonly method: "identity.pack" }
+  /** The public half of the miniapp's derived identity (S4.7). */
+  | { readonly method: "identity.miniapp" }
   /**
-   * Sign the pack's own data. `purpose` is checked by the host before Ed25519:
+   * Sign the miniapp's own data. `purpose` is checked by the superapp before Ed25519:
    * a relay frame, a role record or a membership change is refused.
    */
   | { readonly method: "identity.sign"; readonly purpose: string }
   /**
    * The context this frame was opened with.
    *
-   * A pack cannot parse a launch out of its own URL: the shell stores the
+   * A miniapp cannot parse a launch out of its own URL: the shell stores the
    * context per tab and answers here. `launcher` is the honest answer when the
    * shell made no choice.
    */
@@ -77,11 +83,11 @@ export type FrameRequest =
   | { readonly method: "notifications.cancel"; readonly id: string }
   | { readonly method: "notifications.cancelAll" }
   /**
-   * The pack's own files.
+   * The miniapp's own files.
    *
    * Every path is relative, slash-separated and names a location inside the
-   * pack's own root. Nothing on this wire carries a root: the host resolves the
-   * sender's frame to a pack identity and picks the store. An absolute path or a
+   * miniapp's own root. Nothing on this wire carries a root: the superapp resolves the
+   * sender's frame to a miniapp identity and picks the store. An absolute path or a
    * climb is refused by the shared path rule before the filesystem is touched.
    */
   | { readonly method: "files.list"; readonly path?: string }
@@ -99,35 +105,35 @@ export type FrameRequest =
   | { readonly method: "files.remove"; readonly path: string; readonly recursive?: boolean }
   | { readonly method: "files.backup"; readonly path: string }
   /**
-   * A host-issued lock token. The pack never sees the token; the frame client
+   * A superapp-issued lock token. The miniapp never sees the token; the frame client
    * turns it into a `FileLock` whose `release` sends `files.unlock`.
    */
   | { readonly method: "files.lock"; readonly path: string }
   | { readonly method: "files.unlock"; readonly token: string }
   /**
-   * The person-consented surface. The pack asks; the platform picker and share
+   * The person-consented surface. The miniapp asks; the platform picker and share
    * sheet answer. No path crosses either way.
    */
   | { readonly method: "files.pickOpen"; readonly filters: readonly FileFilter[] }
   /**
    * Ask for a destination.
    *
-   * A phone has no desktop save dialog. The host answers with a write token that
-   * lands in the app's own documents directory, so a pack's save path is real
-   * even where no picker exists. A host with no destination at all answers
-   * `null`, which the pack reports as a cancelled export rather than a silent
+   * A phone has no desktop save dialog. The superapp answers with a write token that
+   * lands in the app's own documents directory, so a miniapp's save path is real
+   * even where no picker exists. A superapp with no destination at all answers
+   * `null`, which the miniapp reports as a cancelled export rather than a silent
    * write somewhere nobody can find.
    */
   | { readonly method: "files.pickSave"; readonly suggestedName: string }
   /** `payload` carries the bytes as base64; `token` came from `files.pickSave`. */
   | { readonly method: "files.writeSave"; readonly token: string }
-  /** Copy a picked file into the pack's own root. `token` came from `files.pickOpen`. */
+  /** Copy a picked file into the miniapp's own root. `token` came from `files.pickOpen`. */
   | { readonly method: "files.importFile"; readonly token: string; readonly name?: string }
   /**
-   * Ask the person for a folder and copy it under the pack's own root.
+   * Ask the person for a folder and copy it under the miniapp's own root.
    *
-   * The source path never crosses. The host owns the picker and the copy rules;
-   * a host without one refuses in a sentence.
+   * The source path never crosses. The superapp owns the picker and the copy rules;
+   * a superapp without one refuses in a sentence.
    */
   | { readonly method: "files.importFolder"; readonly destination?: string }
   /** Release a pick or save token. The bytes and the name go with it. */
@@ -139,12 +145,12 @@ export type FrameRequest =
   /**
    * Rename the tab's title.
    *
-   * The shell owns the header; a pack may name itself, but not take over
-   * navigation. A host with no chrome to rename refuses rather than ignoring it.
+   * The shell owns the header; a miniapp may name itself, but not take over
+   * navigation. A superapp with no chrome to rename refuses rather than ignoring it.
    */
-  | { readonly method: "pack.setTitle"; readonly title: string }
-  /** Open an http(s) link outside the pack. Gated on the `network` capability. */
-  | { readonly method: "pack.openExternal"; readonly url: string };
+  | { readonly method: "miniapp.setTitle"; readonly title: string }
+  /** Open an http(s) link outside the miniapp. Gated on the `network` capability. */
+  | { readonly method: "miniapp.openExternal"; readonly url: string };
 
 export interface FrameEnvelope {
   readonly protocol: typeof FRAME_PROTOCOL;
@@ -155,7 +161,7 @@ export interface FrameEnvelope {
   /**
    * Document and identity bytes, structured-cloned as a `Uint8Array`.
    *
-   * Bounded by `MAX_FRAME_BYTES` on both sides. A pack built before #149 sends
+   * Bounded by `MAX_FRAME_BYTES` on both sides. A miniapp built before #149 sends
    * `payload` for `documents.save`; the shell refuses it with a sentence rather
    * than mis-parsing a string as bytes.
    */
@@ -179,14 +185,14 @@ export type FrameReply = FrameAnswer & {
 };
 
 /**
- * A control message the shell sends *into* a pack.
+ * A control message the shell sends *into* a miniapp.
  *
  * `flush` is the only one, and it is deliberately not part of `FrameRequest`: that union is what a
- * pack may ask the shell for, and a pack asking the shell to save its own document is not a
+ * miniapp may ask the shell for, and a miniapp asking the shell to save its own document is not a
  * capability the contract grants. The shell owns the lifecycle boundary (leaving, backgrounding,
  * closing), so it is the side that says "write what you have now".
  *
- * `id` is negative for controls. The pack's own requests count up from 1, so a reply to a control
+ * `id` is negative for controls. The miniapp's own requests count up from 1, so a reply to a control
  * cannot be mistaken for a reply to a request when both are in flight.
  */
 export interface FrameControl {
@@ -219,7 +225,7 @@ export interface FrameDocument extends DocumentSummary {
 /**
  * A file the person chose, plus the token that names it on this frame.
  *
- * `bytes` is carried so a pack can read a small file without a second round
+ * `bytes` is carried so a miniapp can read a small file without a second round
  * trip; the token is what `files.importFile` spends. The token is per frame and
  * per pick, so a copy of it in another tab names nothing.
  */
@@ -231,11 +237,11 @@ export interface FramePickedFile {
   readonly bytes: string;
 }
 
-/** What `files.importFolder` leaves in the pack's own root. */
+/** What `files.importFolder` leaves in the miniapp's own root. */
 export interface FrameImportedFolder {
-  /** Relative, slash-separated directory inside the pack root. */
+  /** Relative, slash-separated directory inside the miniapp root. */
   readonly path: string;
-  /** Every copied file, with paths relative to the pack root. */
+  /** Every copied file, with paths relative to the miniapp root. */
   readonly entries: readonly FileEntry[];
 }
 

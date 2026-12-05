@@ -1,5 +1,5 @@
-import type { PackLaunchContext, RecentDocument } from "@suite/miniapp-runtime";
-import { FileStoreError } from "@suite/superapp-runtime/host/files/core";
+import type { MiniappLaunchContext, RecentDocument } from "@suite/miniapp-runtime";
+import { FileStoreError } from "@suite/superapp-runtime/superapp/files/core";
 import type {
   DocumentSummary,
   FileEntry,
@@ -7,9 +7,9 @@ import type {
   FrameAnswer,
   FrameRequest,
   FrameTheme,
-  ModuleHost,
-  PackCapability,
-  PackManifest,
+  MiniappCapability,
+  MiniappManifest,
+  ModuleSuperapp,
   PickedFile,
 } from "../contract/index.js";
 import {
@@ -17,22 +17,22 @@ import {
   isFrameEnvelope,
   isWithinFrameBytes,
   MAX_FRAME_BYTES,
-  type PackRecordPurpose,
+  type MiniappRecordPurpose,
 } from "../contract/index.js";
-import { CAPABILITY_DENIALS } from "../host/consent.js";
-import { mimeFor } from "../host/files.js";
+import { CAPABILITY_DENIALS } from "../superapp/consent.js";
+import { mimeFor } from "../superapp/files.js";
 
 /**
  * The shell's half of the frame bridge.
  *
  * One listener, one switch on `request.method`, one reply per envelope. Every branch answers
- * with the same `ModuleHost` call the shell's in-document modules use, so a domain gets the same
+ * with the same `ModuleSuperapp` call the shell's in-document modules use, so a domain gets the same
  * behaviour in either mode — and a method the shell has not implemented answers an honest
  * failure rather than `undefined`.
  *
- * The file branches do not call `host.files`. They use the `files` service the frame was opened
+ * The file branches do not call `superapp.files`. They use the `files` service the frame was opened
  * with, which is built from the frame's own manifest: the sender is the frame, and its identity
- * is the pack the shell mounted. No request on this wire carries a root.
+ * is the miniapp the shell mounted. No request on this wire carries a root.
  */
 
 function toBase64(bytes: Uint8Array): string {
@@ -56,22 +56,22 @@ function fromBase64(value: string): Uint8Array {
 /**
  * Which capability each request needs.
  *
- * `ready` and `theme` are absent on purpose: a pack that cannot ask what it is or how it should
+ * `ready` and `theme` are absent on purpose: a miniapp that cannot ask what it is or how it should
  * look cannot render, and neither answer reveals anything (ADR-0001).
  */
-const REQUIRED_CAPABILITY: Readonly<Record<FrameRequest["method"], PackCapability | null>> = {
+const REQUIRED_CAPABILITY: Readonly<Record<FrameRequest["method"], MiniappCapability | null>> = {
   ready: null,
   theme: null,
   launch: null,
-  "pack.setTitle": null,
-  "pack.openExternal": "network",
+  "miniapp.setTitle": null,
+  "miniapp.openExternal": "network",
   "documents.list": "documents",
   "documents.create": "documents",
   "documents.open": "documents",
   "documents.save": "documents",
   "documents.remove": "documents",
-  "identity.pack": "identity.pack",
-  "identity.sign": "identity.pack",
+  "identity.miniapp": "identity.miniapp",
+  "identity.sign": "identity.miniapp",
   "storage.get": "storage",
   "storage.set": "storage",
   "storage.delete": "storage",
@@ -107,12 +107,12 @@ const REQUIRED_CAPABILITY: Readonly<Record<FrameRequest["method"], PackCapabilit
 /**
  * A capability the manifest declares, required or optional.
  *
- * `optionalCapabilities` means "use it when the host has it". The pack-facing
- * host already treats both lists as the pack's declaration, so the enforcement
+ * `optionalCapabilities` means "use it when the superapp has it". The miniapp-facing
+ * superapp already treats both lists as the miniapp's declaration, so the enforcement
  * point must agree: a request for a declared optional capability is answered,
  * and only a capability named in neither list is refused.
  */
-function declaresCapability(manifest: PackManifest, capability: PackCapability): boolean {
+function declaresCapability(manifest: MiniappManifest, capability: MiniappCapability): boolean {
   return (
     manifest.capabilities.includes(capability) ||
     manifest.optionalCapabilities?.includes(capability) === true
@@ -120,14 +120,14 @@ function declaresCapability(manifest: PackManifest, capability: PackCapability):
 }
 
 export interface FrameBridgeOptions {
-  readonly host: ModuleHost;
-  /** The installed pack, for its declared capabilities and its name in a refusal. */
-  readonly manifest: () => PackManifest | null;
+  readonly superapp: ModuleSuperapp;
+  /** The installed miniapp, for its declared capabilities and its name in a refusal. */
+  readonly manifest: () => MiniappManifest | null;
   /**
    * The store the sender may use.
    *
-   * Built once for the mounted pack, from the manifest. The bridge never derives it from a
-   * request: a pack naming another pack's id in a message is still answered by this store.
+   * Built once for the mounted miniapp, from the manifest. The bridge never derives it from a
+   * request: a miniapp naming another miniapp's id in a message is still answered by this store.
    */
   readonly files: FileService;
   readonly theme: () => FrameTheme;
@@ -138,19 +138,19 @@ export interface FrameBridgeOptions {
    * move. Omitting the gate is a shell with no consent record; production always
    * supplies one.
    */
-  readonly consent?: (capability: PackCapability) => Promise<boolean>;
+  readonly consent?: (capability: MiniappCapability) => Promise<boolean>;
   /** The context this frame was opened with. `launcher` when the shell made no choice. */
-  readonly launch?: () => PackLaunchContext;
+  readonly launch?: () => MiniappLaunchContext;
   /**
-   * This pack's rows of the shell's recent list.
+   * This miniapp's rows of the shell's recent list.
    *
-   * Metadata only: another pack's row carries no document id (S11.1), so the
+   * Metadata only: another miniapp's row carries no document id (S11.1), so the
    * shell filters before answering and the bridge never sees one.
    */
   readonly recents?: () => Promise<readonly RecentDocument[]>;
   /** Rename this frame's tab. Absent when the shell has no header to rename. */
   readonly setTitle?: (title: string) => void;
-  /** Open an http(s) link outside the pack. Gated by the `network` capability above. */
+  /** Open an http(s) link outside the miniapp. Gated by the `network` capability above. */
   readonly openExternal?: (url: string) => Promise<void>;
   /** Where replies go. The iframe's `contentWindow`. */
   readonly target: () => Window | null;
@@ -165,12 +165,12 @@ export interface FrameServer {
 
 /** The request handler, without the `postMessage` transport. */
 export function createFrameServer(options: FrameBridgeOptions): FrameServer {
-  /** Token to lock. A pack never sees the lock object, only the outcome. */
+  /** Token to lock. A miniapp never sees the lock object, only the outcome. */
   const locks = new Map<string, Awaited<ReturnType<FileService["lock"]>>>();
   /**
    * Picked files, by the token this frame issued.
    *
-   * The bytes are here because the person chose the file; the pack may read the
+   * The bytes are here because the person chose the file; the miniapp may read the
    * copy it was given and may spend the token once to import it into its own
    * root. A token from another frame names nothing in this map.
    */
@@ -184,7 +184,7 @@ export function createFrameServer(options: FrameBridgeOptions): FrameServer {
     payload: string | undefined,
     bytes: Uint8Array | undefined,
   ): Promise<FrameAnswer> => {
-    const { host } = options;
+    const { superapp } = options;
 
     // The bound is checked before a branch can allocate from the message. A
     // document now arrives as bytes, so an unbounded one would be an unbounded
@@ -202,7 +202,7 @@ export function createFrameServer(options: FrameBridgeOptions): FrameServer {
     const required = REQUIRED_CAPABILITY[request.method];
     if (required !== null) {
       if (manifest === null) {
-        return { ok: false, message: "this frame has no installed pack identity" };
+        return { ok: false, message: "this frame has no installed miniapp identity" };
       }
       if (!declaresCapability(manifest, required)) {
         return {
@@ -225,7 +225,7 @@ export function createFrameServer(options: FrameBridgeOptions): FrameServer {
     try {
       switch (request.method) {
         case "ready":
-          return { ok: true, value: { moduleId: host.moduleId } };
+          return { ok: true, value: { moduleId: superapp.moduleId } };
 
         case "theme":
           return { ok: true, value: options.theme() };
@@ -233,33 +233,33 @@ export function createFrameServer(options: FrameBridgeOptions): FrameServer {
         case "launch":
           return { ok: true, value: options.launch?.() ?? { kind: "launcher" } };
 
-        case "pack.setTitle": {
+        case "miniapp.setTitle": {
           if (options.setTitle === undefined) {
-            return { ok: false, message: "this host has no tab title to rename" };
+            return { ok: false, message: "this superapp has no tab title to rename" };
           }
           options.setTitle(request.title);
           return { ok: true, value: null };
         }
 
-        case "pack.openExternal": {
+        case "miniapp.openExternal": {
           if (options.openExternal === undefined) {
-            return { ok: false, message: "this host cannot open a link outside the pack" };
+            return { ok: false, message: "this superapp cannot open a link outside the miniapp" };
           }
           await options.openExternal(request.url);
           return { ok: true, value: null };
         }
 
         case "documents.list": {
-          // The request may narrow to one module. A pack cannot invent another domain's id into
+          // The request may narrow to one module. A miniapp cannot invent another domain's id into
           // anything dangerous — it still only receives summaries — but honouring the argument is
           // what makes "list my documents" mean that, instead of "list everything".
-          const list: readonly DocumentSummary[] = await host.documents.list(request.moduleId);
+          const list: readonly DocumentSummary[] = await superapp.documents.list(request.moduleId);
           return { ok: true, value: list };
         }
 
         case "documents.create": {
-          const created = await host.documents.create({
-            moduleId: host.moduleId,
+          const created = await superapp.documents.create({
+            moduleId: superapp.moduleId,
             name: request.name,
           });
           // Bytes stay bytes. Structured clone carries a Uint8Array directly,
@@ -268,13 +268,13 @@ export function createFrameServer(options: FrameBridgeOptions): FrameServer {
         }
 
         case "documents.open": {
-          const opened = await host.documents.open(request.id);
+          const opened = await superapp.documents.open(request.id);
           if (!opened) return { ok: true, value: null };
           return { ok: true, value: { ...opened, bytes: opened.bytes } };
         }
 
         case "documents.save": {
-          // A pack built before #149 still sends base64 in `payload`. Refuse it
+          // A miniapp built before #149 still sends base64 in `payload`. Refuse it
           // with a sentence rather than decoding a string as if it were bytes.
           if (payload !== undefined && bytes === undefined) {
             return {
@@ -286,7 +286,7 @@ export function createFrameServer(options: FrameBridgeOptions): FrameServer {
           if (bytes === undefined) {
             return { ok: false, message: "documents.save needs document bytes" };
           }
-          const saved = await host.documents.save(request.id, {
+          const saved = await superapp.documents.save(request.id, {
             bytes,
             ...(request.title === undefined ? {} : { title: request.title }),
           });
@@ -294,59 +294,62 @@ export function createFrameServer(options: FrameBridgeOptions): FrameServer {
         }
 
         case "documents.remove":
-          await host.documents.remove(request.id);
+          await superapp.documents.remove(request.id);
           return { ok: true, value: null };
 
-        case "identity.pack":
-          return { ok: true, value: await host.identity.pack() };
+        case "identity.miniapp":
+          return { ok: true, value: await superapp.identity.miniapp() };
 
         case "identity.sign": {
           if (bytes === undefined) {
             return { ok: false, message: "identity.sign needs bytes" };
           }
-          const signature = await host.identity.sign(request.purpose as PackRecordPurpose, bytes);
+          const signature = await superapp.identity.sign(
+            request.purpose as MiniappRecordPurpose,
+            bytes,
+          );
           return { ok: true, value: { signature } };
         }
 
         case "storage.get":
-          return { ok: true, value: await host.storage.get(request.key) };
+          return { ok: true, value: await superapp.storage.get(request.key) };
 
         case "storage.set":
-          await host.storage.set(request.key, request.value);
+          await superapp.storage.set(request.key, request.value);
           return { ok: true, value: null };
 
         case "storage.delete":
-          await host.storage.delete(request.key);
+          await superapp.storage.delete(request.key);
           return { ok: true, value: null };
 
         case "storage.keys":
-          return { ok: true, value: await host.storage.keys() };
+          return { ok: true, value: await superapp.storage.keys() };
 
         case "recents.list": {
           if (options.recents === undefined) {
-            return { ok: false, message: "this host keeps no recent list" };
+            return { ok: false, message: "this superapp keeps no recent list" };
           }
           return { ok: true, value: await options.recents() };
         }
 
         case "recents.remember":
-          host.recents.remember(request.documentId, request.title);
+          superapp.recents.remember(request.documentId, request.title);
           return { ok: true, value: null };
 
         case "recents.forget":
-          host.recents.forget(request.documentId);
+          superapp.recents.forget(request.documentId);
           return { ok: true, value: null };
 
         case "notifications.permission":
-          return { ok: true, value: await host.notifications.permission() };
+          return { ok: true, value: await superapp.notifications.permission() };
 
         case "notifications.request":
-          return { ok: true, value: await host.notifications.request() };
+          return { ok: true, value: await superapp.notifications.request() };
 
         case "notifications.schedule":
           return {
             ok: true,
-            value: await host.notifications.schedule({
+            value: await superapp.notifications.schedule({
               id: request.id,
               title: request.title,
               at: request.at,
@@ -354,11 +357,11 @@ export function createFrameServer(options: FrameBridgeOptions): FrameServer {
           };
 
         case "notifications.cancel":
-          await host.notifications.cancel(request.id);
+          await superapp.notifications.cancel(request.id);
           return { ok: true, value: null };
 
         case "notifications.cancelAll":
-          await host.notifications.cancelAll();
+          await superapp.notifications.cancelAll();
           return { ok: true, value: null };
 
         case "files.list":
@@ -478,7 +481,7 @@ export function createFrameServer(options: FrameBridgeOptions): FrameServer {
 
         case "files.importFolder": {
           if (files.pickFolder === undefined) {
-            return { ok: false, message: "this host cannot import a folder" };
+            return { ok: false, message: "this superapp cannot import a folder" };
           }
           const picked = await files.pickFolder();
           if (picked === null) return { ok: true, value: {} };
@@ -524,15 +527,15 @@ export function createFrameServer(options: FrameBridgeOptions): FrameServer {
         }
 
         default: {
-          // A pack built against a newer protocol asks something this shell does not know.
+          // A miniapp built against a newer protocol asks something this shell does not know.
           // Saying so beats answering `undefined` and letting the domain fail later.
           const unreachable: never = request;
           return { ok: false, message: `unknown method ${JSON.stringify(unreachable)}` };
         }
       }
     } catch (error) {
-      // A file refusal carries the code a pack can branch on, with the generic
-      // sentence the store wrote. No absolute path or host detail is included.
+      // A file refusal carries the code a miniapp can branch on, with the generic
+      // sentence the store wrote. No absolute path or superapp detail is included.
       if (error instanceof FileStoreError) {
         return { ok: false, message: `${error.message} (${error.code})` };
       }
@@ -558,7 +561,7 @@ export function serveFrame(options: FrameBridgeOptions): () => void {
     const window = options.target();
     // A page receives messages from anything that holds a reference to it. Only
     // the frame this bridge was opened for may be answered, so another frame
-    // cannot borrow this pack's store by posting here.
+    // cannot borrow this miniapp's store by posting here.
     if (window === null || event.source !== window) return;
     const envelope = event.data;
     const reply = await server.answer(envelope.request, envelope.payload, envelope.bytes);

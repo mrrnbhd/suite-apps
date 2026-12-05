@@ -9,7 +9,7 @@ import { defineConfig } from "vite";
  * Every surface is React now, so this build produces the page's one ES module and the
  * island's stylesheet. `emptyOutDir` is false because `scripts/stage.mjs` writes the
  * page's HTML and own stylesheet into the same directory, and `base` is relative because
- * the host serves the page from `suite-chrome://`.
+ * the superapp serves the page from `suite-chrome://`.
  */
 export default defineConfig({
   base: "./",

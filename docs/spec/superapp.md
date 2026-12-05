@@ -122,12 +122,12 @@ absent.
 means `stable`. It is the miniapp's own stability, signed as part of the version, and it is not a channel
 (S12.8): `slop` and `nightly` name the superapp build, so they are refused as a ring, and so is any other
 value, because the vocabulary is closed like a capability (S3.7), not open like a superapp kind (S3.5). The
-superapp floor is `minHost`, an integer superapp version of 1 or more, and absent means no floor. A manifest
-signed before this revision carries the same floor as `minimumHostVersion`; a superapp MUST accept either
+superapp floor is `minSuperapp`, an integer superapp version of 1 or more, and absent means no floor. A manifest
+signed before this revision carries the same floor as `minimumSuperappVersion`; a superapp MUST accept either
 spelling and MUST refuse a manifest that carries both. Neither field is a capability and neither is
 guessed: a superapp that does not know a ring refuses the miniapp.
 
-**S3.12** A superapp MUST refuse a miniapp whose `minHost` is above its own superapp version, and a miniapp whose
+**S3.12** A superapp MUST refuse a miniapp whose `minSuperapp` is above its own superapp version, and a miniapp whose
 `ring` is not among the rings it offers (S12.10), before it installs or launches it, in one sentence
 that names the miniapp, the requirement and the superapp's own value. It MUST NOT install the version, start a
 renderer and fail part-way, and it MUST NOT quietly substitute an older ring. A refusal leaves an
@@ -444,8 +444,8 @@ A miniapp's `ring` (S3.11) is the miniapp's own stability, not a channel: `slop`
 and which rings it offers. A miniapp never learns a channel name, and a channel name is never a miniapp value.
 
 **S12.9** A catalogue index `version` 2 entry names one signed miniapp version:
-`{id, name, publisher, version, ring, contractVersion, minHost?, archive: {url, size, sha256}, signature, capabilities, platforms?, description?}`
-([catalogue.schema.json](catalogue.schema.json)). `version`, `ring`, `contractVersion` and `minHost`
+`{id, name, publisher, version, ring, contractVersion, minSuperapp?, archive: {url, size, sha256}, signature, capabilities, platforms?, description?}`
+([catalogue.schema.json](catalogue.schema.json)). `version`, `ring`, `contractVersion` and `minSuperapp`
 MUST equal the manifest's **effective** values: an absent `ring` is `stable`, and the floor is the same
 value under either spelling (S3.11), so a manifest signed before S3.11 matches an entry that says
 `stable` and one floor. `contractVersion` is required — the manifest requires it, a generated entry
@@ -460,7 +460,7 @@ with no `ring`, is refused. An index written before this clause keeps `version` 
 **S12.10** A superapp offers a set of rings, and the default is `stable` alone; `preview` is added only by
 the person's explicit choice, which is a superapp setting and never something a miniapp can widen. For one
 miniapp id the superapp offers the highest version whose `ring` is in that set and whose `contractVersion`
-(S12.9), `minHost` and platform claims fit (S3.12); the same checks run again on the unpacked manifest
+(S12.9), `minSuperapp` and platform claims fit (S3.12); the same checks run again on the unpacked manifest
 before install (S12.7). A ring above the superapp's preference is never offered, even when its version is
 newer. A version's ring is fixed by its signature. An operator stages a preview by signing a version
 whose manifest says `ring: "preview"` and publishing it in the next index with the same ring and a

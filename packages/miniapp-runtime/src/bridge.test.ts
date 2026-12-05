@@ -2,17 +2,17 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   createEmitter,
-  createPackBridge,
+  createMiniappBridge,
   dateStamp,
-  hostPlatform,
-  PackFilePickerError,
+  MiniappFilePickerError,
   pickFolder,
   safeFileName,
+  superappPlatform,
   withPickedFile,
   withSaveFile,
   writeTextToHandle,
 } from "./bridge.js";
-import { memoryFiles, textOf } from "./testing/fakeHost.js";
+import { memoryFiles, textOf } from "./testing/fakeSuperapp.js";
 
 interface FakeTarget {
   visibilityState?: string;
@@ -56,12 +56,12 @@ function installPage(visibilityState: string): { page: FakeTarget; view: FakeTar
 }
 
 function bridge<Document>(
-  overrides: Partial<Parameters<typeof createPackBridge<Document>>[0]> = {},
+  overrides: Partial<Parameters<typeof createMiniappBridge<Document>>[0]> = {},
 ) {
-  return createPackBridge<Document>({
+  return createMiniappBridge<Document>({
     app: "Suite Test",
     noun: "document",
-    host: {},
+    superapp: {},
     boundaries: false,
     write: async () => undefined,
     ...overrides,
@@ -75,7 +75,7 @@ afterEach(() => {
   delete scope.window;
 });
 
-describe("the shared pack bridge", () => {
+describe("the shared miniapp bridge", () => {
   it("keeps the newest notices and labels the console with the app", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
     const runtime = bridge();
@@ -85,14 +85,14 @@ describe("the shared pack bridge", () => {
     expect(runtime.notices()).toHaveLength(20);
     expect(runtime.notices()[0]).toBe("notice 5");
     expect(runtime.notices().at(-1)).toBe("notice 24");
-    expect(warn).toHaveBeenCalledWith("Suite Test pack: notice 0");
+    expect(warn).toHaveBeenCalledWith("Suite Test miniapp: notice 0");
   });
 
   it("names the missing documents service with the app and object", () => {
     const runtime = bridge();
 
     expect(() => runtime.documents()).toThrow(
-      "This host does not provide the documents service, so Suite Test cannot open a document.",
+      "This superapp does not provide the documents service, so Suite Test cannot open a document.",
     );
     expect(runtime.files()).toBeNull();
   });
@@ -231,12 +231,12 @@ describe("the shared pack bridge", () => {
     runtime.dispose();
   });
 
-  it("flushes through the host lifecycle and removes its listeners on dispose", async () => {
+  it("flushes through the superapp lifecycle and removes its listeners on dispose", async () => {
     const written: string[] = [];
     const listeners = new Set<() => void | Promise<void>>();
     const runtime = bridge<string>({
       boundaries: true,
-      host: {
+      superapp: {
         lifecycle: {
           onFlush(listener) {
             listeners.add(listener);
@@ -309,7 +309,7 @@ describe("the shared file helpers", () => {
     const result = await withPickedFile(
       files,
       [{ name: "Suite Test", extensions: ["test"] }],
-      "This host has no file picker, so a document could not be imported.",
+      "This superapp has no file picker, so a document could not be imported.",
       () => undefined,
       async (handle) => {
         seen.push(handle.info.size);
@@ -348,11 +348,11 @@ describe("the shared file helpers", () => {
       withPickedFile(
         null,
         [],
-        "This host has no file picker, so a document could not be imported.",
+        "This superapp has no file picker, so a document could not be imported.",
         () => undefined,
         async () => undefined,
       ),
-    ).rejects.toBeInstanceOf(PackFilePickerError);
+    ).rejects.toBeInstanceOf(MiniappFilePickerError);
 
     const files = memoryFiles();
     files.failOpen = new Error("no portal");
@@ -372,7 +372,7 @@ describe("the shared file helpers", () => {
     const path = await withSaveFile(
       files,
       "document.txt",
-      "This host has no file picker, so the document could not be exported.",
+      "This superapp has no file picker, so the document could not be exported.",
       () => undefined,
       async (handle) => {
         await writeTextToHandle(handle, "hello", "The document could not be written");
@@ -415,14 +415,14 @@ describe("the shared file helpers", () => {
     ).rejects.toThrow("The document could not be written: disk is full");
   });
 
-  it("copies a folder through the host's own picker", async () => {
+  it("copies a folder through the superapp's own picker", async () => {
     const files = memoryFiles();
     files.folder = { path: "imports/test", entries: [] };
 
     await expect(pickFolder(files, "missing")).resolves.toEqual(files.folder);
     expect(files.folderCalls).toEqual([undefined]);
-    await expect(pickFolder(null, "This host cannot import a folder.")).rejects.toThrow(
-      "This host cannot import a folder.",
+    await expect(pickFolder(null, "This superapp cannot import a folder.")).rejects.toThrow(
+      "This superapp cannot import a folder.",
     );
   });
 });
@@ -435,14 +435,14 @@ describe("the shared labels", () => {
     expect(dateStamp(new Date("2026-11-25T12:00:00.000Z"))).toBe("2026-11-25");
   });
 
-  it("reads the host platform or falls back", async () => {
+  it("reads the superapp platform or falls back", async () => {
     const fail = vi.fn();
-    await expect(hostPlatform(async () => ({ platform: "linux" }), "unknown", fail)).resolves.toBe(
-      "linux",
-    );
-    await expect(hostPlatform(async () => ({}), "unknown", fail)).resolves.toBe("unknown");
     await expect(
-      hostPlatform(
+      superappPlatform(async () => ({ platform: "linux" }), "unknown", fail),
+    ).resolves.toBe("linux");
+    await expect(superappPlatform(async () => ({}), "unknown", fail)).resolves.toBe("unknown");
+    await expect(
+      superappPlatform(
         async () => {
           throw new Error("no info");
         },
@@ -450,7 +450,7 @@ describe("the shared labels", () => {
         fail,
       ),
     ).resolves.toBe("suite-desk");
-    expect(fail).toHaveBeenCalledWith("could not read the host's platform", expect.any(Error));
+    expect(fail).toHaveBeenCalledWith("could not read the superapp's platform", expect.any(Error));
   });
 
   it("delivers to every listener and isolates one that throws", () => {

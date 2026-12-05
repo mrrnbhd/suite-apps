@@ -1,5 +1,5 @@
-import type { PackCapability } from "../contract/index.js";
-import { CAPABILITY_TITLES } from "../host/consent.js";
+import type { MiniappCapability } from "../contract/index.js";
+import { CAPABILITY_TITLES } from "../superapp/consent.js";
 
 /**
  * The one consent dialog (S4.2).
@@ -10,14 +10,14 @@ import { CAPABILITY_TITLES } from "../host/consent.js";
  */
 export function ConsentSheet({
   open,
-  packName,
+  miniappName,
   capability,
   reason,
   onAnswer,
 }: {
   readonly open: boolean;
-  readonly packName: string;
-  readonly capability: PackCapability | null;
+  readonly miniappName: string;
+  readonly capability: MiniappCapability | null;
   readonly reason: string;
   readonly onAnswer: (granted: boolean) => void;
 }) {
@@ -28,7 +28,7 @@ export function ConsentSheet({
       <div
         role="dialog"
         aria-modal="true"
-        aria-label={`${packName} permission`}
+        aria-label={`${miniappName} permission`}
         className="relative z-10 flex flex-col gap-4 rounded-t-2xl border-t border-[var(--hairline)] bg-[var(--canvas)] p-5 shadow-2xl"
       >
         <div className="mx-auto h-1 w-10 rounded-full bg-[var(--hairline)]" aria-hidden="true" />
@@ -36,7 +36,7 @@ export function ConsentSheet({
           {CAPABILITY_TITLES[capability] ?? `Allow ${capability}?`}
         </h2>
         <p className="text-[14px] text-[var(--ink)]">
-          {packName} wants to {reason}.
+          {miniappName} wants to {reason}.
         </p>
         <p className="text-[13px] text-[var(--ink-muted)]">
           This answer is remembered for this version. A denial is remembered too; you can ask again

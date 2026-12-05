@@ -4,7 +4,7 @@ import { suiteAppIdSchema } from "./appManifest.js";
  * `suite://<app>/<segments…>?<query>` — the one link shape the suite shares.
  *
  * Parsing is deliberately paranoid, because the input arrives from the operating
- * system: a browser, a mail client, or a shortcut file can all hand the host an
+ * system: a browser, a mail client, or a shortcut file can all hand the superapp an
  * arbitrary string. Three things are checked before a router sees anything:
  *
  * 1. **The scheme is ours.** No `file:`, no `https:`, nothing protocol-relative.
@@ -104,7 +104,7 @@ export function parseDeepLink(value: string, options: ParseDeepLinkOptions = {})
   }
   if (url.hash !== "") return { ok: false, reason: "fragment-not-supported" };
 
-  // Opaque hosts keep their case, so the app id is normalised here.
+  // Opaque superapps keep their case, so the app id is normalised here.
   const app = url.hostname.toLowerCase();
   const known = options.apps ?? DEFAULT_APP_IDS;
   if (app === "" || !known.includes(app)) return { ok: false, reason: "unknown-app" };

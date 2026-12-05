@@ -1,23 +1,23 @@
-import type { PackProviderContribution } from "@suite/miniapp/contracts/commands";
+import type { MiniappProviderContribution } from "@suite/miniapp/contracts/commands";
 import { describe, expect, it } from "vitest";
 import {
   CommandRecency,
   commandApps,
   declaredScopes,
   discoverCommands,
-  packCommandEntries,
+  miniappCommandEntries,
   rankCommands,
   ScopeRowsCache,
   unknownScopePlaceholder,
 } from "./commandSurface";
-import type { PackInfo } from "./packs";
+import type { MiniappInfo } from "./miniapps";
 
-const providers: readonly PackProviderContribution[] = [
+const providers: readonly MiniappProviderContribution[] = [
   { kind: "commands", entry: "commands", scopes: ["global"] },
   { kind: "scopes", entry: "scopes", scopes: ["today", "inbox"] },
 ];
 
-function pack(overrides: Partial<PackInfo> = {}): PackInfo {
+function miniapp(overrides: Partial<MiniappInfo> = {}): MiniappInfo {
   return {
     id: "planner",
     name: "Suite Planner",
@@ -59,7 +59,7 @@ function pack(overrides: Partial<PackInfo> = {}): PackInfo {
   };
 }
 
-const hostCommands = [
+const superappCommands = [
   {
     id: "desk.open-home",
     title: "Open Home",
@@ -69,26 +69,26 @@ const hostCommands = [
 ];
 
 describe("Command Surface discovery", () => {
-  it("lists host commands and commands from a pack that declares the capability", () => {
-    const entries = discoverCommands([pack()], hostCommands);
+  it("lists superapp commands and commands from a miniapp that declares the capability", () => {
+    const entries = discoverCommands([miniapp()], superappCommands);
     expect(entries.map((entry) => entry.id)).toEqual([
       "desk.open-home",
       "planner.quick-task",
       "planner.today",
       "planner.inbox",
     ]);
-    expect(entries[0]?.source).toBe("host");
-    expect(entries[1]?.packId).toBe("planner");
+    expect(entries[0]?.source).toBe("superapp");
+    expect(entries[1]?.miniappId).toBe("planner");
     expect(entries[1]?.provider).toBe("commands");
   });
 
-  it("hides a pack's commands without the commands capability", () => {
-    expect(packCommandEntries(pack({ capabilities: ["documents"] }))).toEqual([]);
-    expect(discoverCommands([pack({ capabilities: [] })], hostCommands)).toHaveLength(1);
+  it("hides a miniapp's commands without the commands capability", () => {
+    expect(miniappCommandEntries(miniapp({ capabilities: ["documents"] }))).toEqual([]);
+    expect(discoverCommands([miniapp({ capabilities: [] })], superappCommands)).toHaveLength(1);
   });
 
   it("refuses a command whose provider is not declared by leaving it out", () => {
-    const undeclared = pack({
+    const undeclared = miniapp({
       contributions: {
         commands: [
           { id: "planner.rogue", title: "Rogue", provider: "not-declared", scope: "global" },
@@ -96,22 +96,22 @@ describe("Command Surface discovery", () => {
         providers: [{ kind: "commands", entry: "commands", scopes: ["global"] }],
       },
     });
-    expect(packCommandEntries(undeclared)).toEqual([]);
+    expect(miniappCommandEntries(undeclared)).toEqual([]);
   });
 
   it("uses the first commands provider when a command does not name one", () => {
-    const implicit = pack({
+    const implicit = miniapp({
       contributions: {
         commands: [{ id: "planner.today", title: "Open Today", scope: "global" }],
         providers: [{ kind: "commands", entry: "commands", scopes: ["global"] }],
       },
     });
-    expect(packCommandEntries(implicit)[0]?.provider).toBe("commands");
+    expect(miniappCommandEntries(implicit)[0]?.provider).toBe("commands");
   });
 
   it("lists the apps and the scopes their manifests declare", () => {
-    expect(declaredScopes(pack())).toEqual(["inbox", "today"]);
-    expect(commandApps([pack()])).toEqual([
+    expect(declaredScopes(miniapp())).toEqual(["inbox", "today"]);
+    expect(commandApps([miniapp()])).toEqual([
       { id: null, name: "Suite Desk", scopes: [] },
       { id: "planner", name: "Suite Planner", scopes: ["inbox", "today"] },
     ]);
@@ -119,7 +119,7 @@ describe("Command Surface discovery", () => {
 });
 
 describe("deterministic ranking", () => {
-  const entries = discoverCommands([pack()], hostCommands);
+  const entries = discoverCommands([miniapp()], superappCommands);
 
   it("orders exact, then prefix, then keyword, then title", () => {
     expect(rankCommands(entries, "Open Today").map((entry) => entry.id)).toEqual(["planner.today"]);
@@ -140,9 +140,9 @@ describe("deterministic ranking", () => {
         subtitle: null,
         keywords: [],
         scope: "global",
-        source: "pack" as const,
-        packId: "planner",
-        packName: "Suite Planner",
+        source: "miniapp" as const,
+        miniappId: "planner",
+        miniappName: "Suite Planner",
         provider: "commands",
         icon: null,
       },

@@ -1,7 +1,7 @@
 {
   "name": "@suite/miniapp-runtime",
   "version": "0.17.0",
-  "description": "The miniapp-side runtime: the window.suite bridge, host service types, the document replica, the atomic main-process store, and the shared sync lifecycle. No Electron, no Node in the bridge, no superapp.",
+  "description": "The miniapp-side runtime: the window.suite bridge, superapp service types, the document replica, the atomic main-process store, and the shared sync lifecycle. No Electron, no Node in the bridge, no superapp.",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -18,11 +18,11 @@
       "import": "./dist/bridge.js",
       "default": "./dist/bridge.js"
     },
-    "./host": {
-      "types": "./dist/host.d.ts",
-      "development": "./src/host.ts",
-      "import": "./dist/host.js",
-      "default": "./dist/host.js"
+    "./superapp": {
+      "types": "./dist/superapp.d.ts",
+      "development": "./src/superapp.ts",
+      "import": "./dist/superapp.js",
+      "default": "./dist/superapp.js"
     },
     "./transport": {
       "types": "./dist/transport.d.ts",

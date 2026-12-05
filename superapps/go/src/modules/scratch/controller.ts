@@ -1,4 +1,4 @@
-import type { CaptureOutcome, ModuleHost } from "../../contract/index.js";
+import type { CaptureOutcome, ModuleSuperapp } from "../../contract/index.js";
 import { createNote, type NoteDocument, openNote } from "./note.js";
 
 /**
@@ -35,7 +35,7 @@ export interface ScratchController {
   dispose(): Promise<void>;
 }
 
-export function createScratchController(host: ModuleHost): ScratchController {
+export function createScratchController(superapp: ModuleSuperapp): ScratchController {
   let state: ScratchState = { status: "loading", text: "" };
   let note: NoteDocument | null = null;
   let documentId: string | null = null;
@@ -64,9 +64,9 @@ export function createScratchController(host: ModuleHost): ScratchController {
     // to invent one — the point of an opaque document store.
     const text = note.text().trim();
     const title = text.length > 0 ? firstLine(text) : "Untitled";
-    await host.documents.save(documentId, { title, bytes });
+    await superapp.documents.save(documentId, { title, bytes });
     // The container cannot derive a title from bytes, so the module reports it.
-    host.recents.remember(documentId, title);
+    superapp.recents.remember(documentId, title);
   };
 
   const flush = async () => {
@@ -92,10 +92,13 @@ export function createScratchController(host: ModuleHost): ScratchController {
     if (starting) return starting;
     starting = (async () => {
       try {
-        const [existing] = await host.documents.list("scratch");
-        let record = existing ? await host.documents.open(existing.id) : null;
+        const [existing] = await superapp.documents.list("scratch");
+        let record = existing ? await superapp.documents.open(existing.id) : null;
         if (!record) {
-          record = await host.documents.create({ moduleId: "scratch", name: SCRATCH_FILE_NAME });
+          record = await superapp.documents.create({
+            moduleId: "scratch",
+            name: SCRATCH_FILE_NAME,
+          });
         }
         if (disposed) return;
 

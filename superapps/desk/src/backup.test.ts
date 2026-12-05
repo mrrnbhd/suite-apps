@@ -14,7 +14,7 @@ import {
   stagingTemplate,
   writeBackupFile,
 } from "./backup.js";
-import { derivePackKey, openDeviceKey } from "./packIdentityKey.js";
+import { deriveMiniappKey, openDeviceKey } from "./miniappIdentityKey.js";
 
 const roots: string[] = [];
 
@@ -58,13 +58,13 @@ async function populate(root: string): Promise<void> {
   await write(root, "documents/suite/planner/notes.lock", "lock");
   await write(root, "documents/suite/planner/notes.tmp-1", "temp");
   await write(root, "documents/suite/planner/notes.corrupt-123", "corrupt");
-  await write(root, "packs/suite/planner/1.0.0/index.html", "pack code");
-  await write(root, "catalogue/pack.suiteminiapp", "archive");
+  await write(root, "miniapps/suite/planner/1.0.0/index.html", "miniapp code");
+  await write(root, "catalogue/miniapp.suiteminiapp", "archive");
   await write(root, "relay/frames.jsonl", "frame");
 }
 
 const PASSPHRASE = "correct horse battery staple";
-const PACKS = [
+const MINIAPPS = [
   { id: "planner", publisher: "suite", version: "1.0.0", capabilities: ["documents"] },
 ];
 
@@ -75,7 +75,7 @@ describe("desk backup adapter", () => {
     const bundle = await exportBackup({
       dataRoot: root,
       passphrase: PASSPHRASE,
-      installedPacks: PACKS,
+      installedMiniapps: MINIAPPS,
       now: () => 1_700_000_000_000,
     });
     const opened = await openBackup(bundle, PASSPHRASE);
@@ -89,7 +89,7 @@ describe("desk backup adapter", () => {
       "screens.json",
       "screens/home.screen",
       "spaces.loro",
-      "state/installed-packs.json",
+      "state/installed-miniapps.json",
       "theme.json",
       "trust/consent.json",
       "trust/publishers.json",
@@ -98,7 +98,7 @@ describe("desk backup adapter", () => {
     expect(paths.some((path) => path.includes(".lock"))).toBe(false);
     expect(paths.some((path) => path.includes(".tmp-"))).toBe(false);
     expect(paths.some((path) => path.includes(".corrupt-"))).toBe(false);
-    expect(paths.some((path) => path.startsWith("packs/"))).toBe(false);
+    expect(paths.some((path) => path.startsWith("miniapps/"))).toBe(false);
     expect(paths.some((path) => path.startsWith("catalogue/"))).toBe(false);
     expect(paths.some((path) => path.startsWith("relay/"))).toBe(false);
     expect(paths.some((path) => path.startsWith(".dev/"))).toBe(false);
@@ -110,14 +110,14 @@ describe("desk backup adapter", () => {
     const bundle = await exportBackup({
       dataRoot: root,
       passphrase: PASSPHRASE,
-      installedPacks: PACKS,
+      installedMiniapps: MINIAPPS,
     });
     const summary = await inspectBackup(bundle, PASSPHRASE);
     expect(summary.documents).toBe(1);
-    expect(summary.packFiles).toBe(1);
+    expect(summary.miniappFiles).toBe(1);
     expect(summary.identity).toBe(1);
     expect(summary.state).toBe(9);
-    expect(summary.installedPacks[0]?.id).toBe("planner");
+    expect(summary.installedMiniapps[0]?.id).toBe("planner");
     expect(summary.createdAt).toBeGreaterThan(0);
     expect(summary.bytes).toBe(bundle.byteLength);
   });
@@ -128,7 +128,7 @@ describe("desk backup adapter", () => {
     const bundle = await exportBackup({
       dataRoot: source,
       passphrase: PASSPHRASE,
-      installedPacks: PACKS,
+      installedMiniapps: MINIAPPS,
     });
     const target = join(await temporaryRoot(), "desk");
     const result = await restoreBackup({
@@ -157,7 +157,7 @@ describe("desk backup adapter", () => {
     const bundle = await exportBackup({
       dataRoot: source,
       passphrase: PASSPHRASE,
-      installedPacks: PACKS,
+      installedMiniapps: MINIAPPS,
     });
     const parent = await temporaryRoot();
     const target = join(parent, "desk");
@@ -178,7 +178,7 @@ describe("desk backup adapter", () => {
     const bundle = await exportBackup({
       dataRoot: source,
       passphrase: PASSPHRASE,
-      installedPacks: PACKS,
+      installedMiniapps: MINIAPPS,
     });
     const target = join(await temporaryRoot(), "desk");
     const current = await openDeviceKey(join(target, "identity"));
@@ -199,7 +199,7 @@ describe("desk backup adapter", () => {
     const bundle = await exportBackup({
       dataRoot: source,
       passphrase: PASSPHRASE,
-      installedPacks: PACKS,
+      installedMiniapps: MINIAPPS,
     });
     const target = join(await temporaryRoot(), "desk");
     await restoreBackup({
@@ -218,7 +218,7 @@ describe("desk backup adapter", () => {
     const bundle = await exportBackup({
       dataRoot: source,
       passphrase: PASSPHRASE,
-      installedPacks: PACKS,
+      installedMiniapps: MINIAPPS,
     });
     const target = join(await temporaryRoot(), "desk");
     const current = await openDeviceKey(join(target, "identity"));
@@ -238,7 +238,7 @@ describe("desk backup adapter", () => {
     const bundle = await exportBackup({
       dataRoot: source,
       passphrase: PASSPHRASE,
-      installedPacks: PACKS,
+      installedMiniapps: MINIAPPS,
     });
     const target = await temporaryRoot();
     await write(target, "documents/existing", "keep me");
@@ -259,7 +259,7 @@ describe("desk backup adapter", () => {
     const bundle = await exportBackup({
       dataRoot: source,
       passphrase: PASSPHRASE,
-      installedPacks: PACKS,
+      installedMiniapps: MINIAPPS,
     });
     const target = await temporaryRoot();
     await write(target, "documents/existing", "old data");
@@ -292,7 +292,7 @@ describe("desk backup adapter", () => {
     const bundle = await exportBackup({
       dataRoot: source,
       passphrase: PASSPHRASE,
-      installedPacks: PACKS,
+      installedMiniapps: MINIAPPS,
     });
     const target = await temporaryRoot();
     await write(target, "documents/existing", "old data");
@@ -317,7 +317,7 @@ describe("desk backup adapter", () => {
     const bundle = await exportBackup({
       dataRoot: source,
       passphrase: PASSPHRASE,
-      installedPacks: PACKS,
+      installedMiniapps: MINIAPPS,
     });
     const target = join(await temporaryRoot(), "desk");
     const refusal = await restoreBackup({
@@ -365,7 +365,7 @@ describe("desk backup adapter", () => {
     const bundle = await exportBackup({
       dataRoot: source,
       passphrase: PASSPHRASE,
-      installedPacks: PACKS,
+      installedMiniapps: MINIAPPS,
     });
     const target = await temporaryRoot();
     await write(target, "documents/existing", "old data");
@@ -392,7 +392,7 @@ describe("desk backup adapter", () => {
       [{ kind: "state", path: "state/local-storage.json", bytes: new TextEncoder().encode("{}") }],
       PASSPHRASE,
       {
-        host: "go",
+        superapp: "go",
         kdf: { algorithm: "scrypt", N: 2 ** 10, r: 8, p: 1, dkLen: 32 },
       },
     );
@@ -406,7 +406,7 @@ describe("desk backup adapter", () => {
         includeIdentity: true,
         confirmReplace: true,
       }),
-    ).rejects.toMatchObject({ code: "wrong-host" });
+    ).rejects.toMatchObject({ code: "wrong-superapp" });
     expect(await readFile(join(target, "documents/existing"), "utf8")).toBe("keep me");
   });
 
@@ -438,7 +438,7 @@ describe("desk backup adapter", () => {
     const bundle = await exportBackup({
       dataRoot: source,
       passphrase: PASSPHRASE,
-      installedPacks: PACKS,
+      installedMiniapps: MINIAPPS,
     });
     const parent = await temporaryRoot();
     const target = join(parent, "desk");
@@ -465,7 +465,7 @@ describe("desk backup adapter", () => {
       }),
     ).rejects.toMatchObject({ code: "swap-failed" });
 
-    // A host store recreating the root is exactly the window the phase protects.
+    // A superapp store recreating the root is exactly the window the phase protects.
     await write(target, "documents/recreated", "recreated");
     expect(await recoverInterruptedRestore(target)).toBe(true);
     expect(await readFile(join(target, "documents/old"), "utf8")).toBe("old data");
@@ -531,7 +531,7 @@ describe("desk backup adapter", () => {
     const bundle = await exportBackup({
       dataRoot: source,
       passphrase: "pre-restore-key",
-      installedPacks: PACKS,
+      installedMiniapps: MINIAPPS,
     });
     await writeFile(backup, bundle);
     await writeFile(key, "pre-restore-key\n");
@@ -577,14 +577,14 @@ describe("desk backup adapter", () => {
     expect((failure as Error).message).toContain(key);
   });
 
-  it("restores an identity that derives the same pack keys", async () => {
+  it("restores an identity that derives the same miniapp keys", async () => {
     const source = await temporaryRoot();
     const original = await openDeviceKey(join(source, "identity"));
     await write(source, "documents/note", "hello");
     const bundle = await exportBackup({
       dataRoot: source,
       passphrase: PASSPHRASE,
-      installedPacks: PACKS,
+      installedMiniapps: MINIAPPS,
     });
     const target = join(await temporaryRoot(), "desk");
     await restoreBackup({
@@ -596,11 +596,11 @@ describe("desk backup adapter", () => {
     });
     const restored = await openDeviceKey(join(target, "identity"));
     expect(restored).toEqual(original);
-    expect(derivePackKey(restored, "suite", "planner").publicKey).toBe(
-      derivePackKey(original, "suite", "planner").publicKey,
+    expect(deriveMiniappKey(restored, "suite", "planner").publicKey).toBe(
+      deriveMiniappKey(original, "suite", "planner").publicKey,
     );
-    expect(derivePackKey(restored, "other", "planner").publicKey).toBe(
-      derivePackKey(original, "other", "planner").publicKey,
+    expect(deriveMiniappKey(restored, "other", "planner").publicKey).toBe(
+      deriveMiniappKey(original, "other", "planner").publicKey,
     );
   });
 });

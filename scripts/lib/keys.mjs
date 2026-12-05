@@ -3,16 +3,16 @@
  *
  * A public key is public, so it is pinned in the source that uses it. The private half never is,
  * which leaves one question a build cannot answer on its own: is the key on this machine the key
- * this tree pins? Signing with the wrong one fails on a device — a pack is refused as `untrusted`,
+ * this tree pins? Signing with the wrong one fails on a device — a miniapp is refused as `untrusted`,
  * an update feed as `not signed by the publisher` — and by then the artifact has been built and
  * uploaded. This module answers the question locally, before anything is signed.
  *
  * The keys live outside the repository on purpose:
  *
- *   ~/.config/suite/keys/pack-key       Ed25519, base64 PKCS#8, one line
+ *   ~/.config/suite/keys/miniapp-key       Ed25519, base64 PKCS#8, one line
  *   ~/.config/suite/keys/update-key.pem Ed25519, PKCS#8 PEM
  *
- * `SUITE_KEYS_DIR` moves the directory. The earlier home for the pack key was `superapps/go/.dev/`,
+ * `SUITE_KEYS_DIR` moves the directory. The earlier home for the miniapp key was `superapps/go/.dev/`,
  * which is a scratch directory the build replaces, so a cleanup took the only copy with it. Nothing
  * durable belongs there, and `inspectKey` never looks there.
  *
@@ -20,13 +20,7 @@
  * scripts. It has no side effects: importing it reads nothing.
  */
 import { createHash, createPrivateKey, createPublicKey, generateKeyPairSync } from "node:crypto";
-import {
-  chmodSync,
-  mkdirSync,
-  readFileSync,
-  statSync,
-  writeFileSync,
-} from "node:fs";
+import { chmodSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -45,17 +39,17 @@ export const KEYS_DIR_VARIABLE = "SUITE_KEYS_DIR";
  * half from a private key in `publicOf`.
  */
 export const KEYS = {
-  pack: {
-    file: "pack-key",
-    label: "pack signing",
+  miniapp: {
+    file: "miniapp-key",
+    label: "miniapp signing",
     algorithm: "Ed25519",
     encoding: "base64 PKCS#8, one line",
-    env: "SUITE_PACK_KEY",
+    env: "SUITE_MINIAPP_KEY",
     pinFile: "packages/miniapp/src/pinnedKey.ts",
-    pinName: "SUITE_PACK_PUBLIC_KEY",
+    pinName: "SUITE_MINIAPP_PUBLIC_KEY",
     pinKind: "base64-raw",
-    generate: "pnpm keys generate pack",
-    reader: "node scripts/pack.mjs",
+    generate: "pnpm keys generate miniapp",
+    reader: "node scripts/miniapp.mjs",
   },
   update: {
     file: "update-key.pem",
@@ -172,9 +166,7 @@ export function fingerprintOf(publicText, pinKind = "spki-pem") {
   const spki =
     pinKind === "base64-raw"
       ? Buffer.concat([ED25519_SPKI_PREFIX, Buffer.from(publicText.trim(), "base64")])
-      : Buffer.from(
-          createPublicKey(publicText).export({ type: "spki", format: "der" }),
-        );
+      : Buffer.from(createPublicKey(publicText).export({ type: "spki", format: "der" }));
   return createHash("sha256").update(spki).digest("hex").slice(0, 32);
 }
 

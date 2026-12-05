@@ -19,7 +19,7 @@ and run, how identity and consent work, and what the chrome shares with Suite De
 - Isolation is a document boundary, not a browser origin. Capacitor serves every miniapp from one origin.
 - A miniapp's files are superapp-owned, one root per `(publisher, miniapp)`, with relative paths only. The rules
   are the desktop's, imported from `@suite/superapp-runtime/files/core`; the WebView enforces them over
-  Capacitor's Filesystem plugin because the Node-backed `PackFileStore` cannot be bundled. The frame
+  Capacitor's Filesystem plugin because the Node-backed `MiniappFileStore` cannot be bundled. The frame
   bridge maps the frame to its own manifest, and no request carries a root.
 - Each miniapp carries its own React and Loro. There is no shared runtime.
 - A module registers once per mount and disposes on leave. `disposeAll` survives a module that throws.

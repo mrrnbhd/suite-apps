@@ -7,7 +7,7 @@ import { IconButton } from "./IconButton.js";
 const meta = {
   title: "Components/AppShell",
   component: AppShell,
-  tags: ["pack:suite", "layer:primitive", "status:ready"],
+  tags: ["miniapp:suite", "layer:primitive", "status:ready"],
   args: {
     title: "Household",
     className:
@@ -15,7 +15,7 @@ const meta = {
     children: (
       <div className="p-5">
         <p className="max-w-[60ch] text-[length:var(--text-body,13px)]">
-          The pack draws this region. The shell owns the frame above it and nothing else.
+          The miniapp draws this region. The shell owns the frame above it and nothing else.
         </p>
       </div>
     ),
@@ -140,7 +140,7 @@ export const DesktopViewport: Story = {
 
 export const WithCallerBar: Story = {
   args: {
-    // A pack whose cross-app `MenuBar` is its top bar passes it here instead of a title header.
+    // A miniapp whose cross-app `MenuBar` is its top bar passes it here instead of a title header.
     title: undefined,
     header: (
       <header className="flex h-11 shrink-0 items-center border-b border-[var(--hairline)] bg-[var(--surface)] px-4 text-[length:var(--text-body,13px)]">
@@ -157,7 +157,11 @@ export const Complete: Story = {
         <span aria-hidden="true">←</span>
       </IconButton>
     ),
-    actions: <Button variant="primary" size="sm">New account</Button>,
+    actions: (
+      <Button variant="primary" size="sm">
+        New account
+      </Button>
+    ),
     navigation: NAVIGATION,
     navigationMode: "rail",
   },

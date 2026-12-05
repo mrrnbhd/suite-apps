@@ -15,10 +15,10 @@ import type {
   RelayService,
 } from "@suite/miniapp-runtime";
 import {
-  type PackBridgeHost,
-  createPackBridge,
+  type MiniappBridgeSuperapp,
+  createMiniappBridge,
   describeError,
-  hostPlatform,
+  superappPlatform,
   pickFolder,
   safeFileName,
   withPickedFile,
@@ -74,7 +74,7 @@ const FLUSH_DEBOUNCE_MS = 250;
 const CANVAS_FILTERS = [{ name: "Suite Canvas", extensions: ["canvas", "suite", "json"] }] as const;
 
 /** The host services this pack uses. */
-export interface CanvasPackHost extends PackBridgeHost {
+export interface CanvasPackHost extends MiniappBridgeSuperapp {
   readonly recents?: RecentsService | undefined;
   /** The opaque-frame relay the host supervises, when the manifest declared `relay`. */
   readonly relay?: RelayService | undefined;
@@ -266,10 +266,10 @@ export function createCanvasPack(options: CanvasPackOptions): CanvasPack {
   const withBoundaries = options.boundaries !== false;
   const reload = options.reload ?? (() => globalThis.location?.reload());
 
-  const runtime = createPackBridge<OpenDocument>({
+  const runtime = createMiniappBridge<OpenDocument>({
     app: "Suite Canvas",
     noun: "canvas",
-    host,
+    superapp: host,
     boundaries: withBoundaries,
     pageBoundaries: false,
     debounceMs: FLUSH_DEBOUNCE_MS,
@@ -715,7 +715,7 @@ export function createCanvasPack(options: CanvasPackOptions): CanvasPack {
       return opened?.info ?? null;
     },
     appInfo: async () => {
-      const platform = await hostPlatform(host.info, "unknown", runtime.fail);
+      const platform = await superappPlatform(host.info, "unknown", runtime.fail);
       return { host: "desktop", version: "0.0.0", platform };
     },
     createDocument,

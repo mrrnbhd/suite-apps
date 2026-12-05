@@ -2,44 +2,49 @@ import { randomUUID } from "node:crypto";
 import type { Dirent, Stats } from "node:fs";
 import { lstat, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
-import { isSafePackPath } from "@suite/miniapp";
+import { isSafeMiniappPath } from "@suite/miniapp";
 import type { FileEntry, FileFilter, ImportedFolder } from "@suite/miniapp-runtime";
-import { PACK_FILE_MAX_BYTES } from "@suite/superapp-runtime/host";
-import { type FilesScope, type FilesSender, filesScope, type PackFilesService } from "./files.js";
+import { MINIAPP_FILE_MAX_BYTES } from "@suite/superapp-runtime/superapp";
+import {
+  type FilesScope,
+  type FilesSender,
+  filesScope,
+  type MiniappFilesService,
+} from "./files.js";
 import type { IssuedFileHandle } from "./shared.js";
 
 /**
  * The user-consented external file surface.
  *
- * A person picks a file or a destination in a host-owned platform dialog. The
- * absolute path never leaves the main process: the pack gets an opaque token and
+ * A person picks a file or a destination in a superapp-owned platform dialog. The
+ * absolute path never leaves the main process: the miniapp gets an opaque token and
  * a name-only snapshot, and every later read, write, close or import spends that
- * token. The token is scoped to the sender's `(container, pack, tab)`; a token
- * from another pack or tab, or a token after its view went away, is refused.
+ * token. The token is scoped to the sender's `(container, miniapp, tab)`; a token
+ * from another miniapp or tab, or a token after its view went away, is refused.
  *
- * This module imports no Electron API. The host supplies the dialog and a
- * `PackFilesService` for `importFile`, so the token rules and filter validation
+ * This module imports no Electron API. The superapp supplies the dialog and a
+ * `MiniappFilesService` for `importFile`, so the token rules and filter validation
  * are testable without a window.
  *
  * Errors are generic on purpose. A Node filesystem error carries an absolute
  * path in its message, and that message would cross the bridge; the original is
- * logged here and the pack receives a sentence that names no file.
+ * logged here and the miniapp receives a sentence that names no file.
  */
 
-/** The two platform dialogs. The host keeps the returned absolute paths. */
+/** The two platform dialogs. The superapp keeps the returned absolute paths. */
 export interface ExternalDialog {
   /** `null` means the person cancelled. */
   pickOpen(filters: readonly FileFilter[]): Promise<string | null>;
   /** `null` means the person cancelled. */
   pickSave(suggestedName: string): Promise<string | null>;
-  /** A directory the host may copy. `null` means the person cancelled. */
+  /** A directory the superapp may copy. `null` means the person cancelled. */
   pickFolder(): Promise<string | null>;
 }
 
 interface HeldHandle {
   readonly path: string;
   readonly containerId: string;
-  readonly packId: string;
+  readonly miniappId: string;
   readonly owner: string;
 }
 
@@ -52,9 +57,9 @@ const IMPORT_SEGMENT = /^[A-Za-z0-9][A-Za-z0-9 ._-]{0,63}$/u;
 const MIB = 1024 * 1024;
 
 /**
- * A folder import is bounded exactly as the pack archive reader is (S3.2): a
+ * A folder import is bounded exactly as the miniapp archive reader is (S3.2): a
  * fixed entry count, a per-file size and a total size, all checked before any
- * byte is written. The numbers follow `packages/superapp-runtime/src/host/archive.ts`.
+ * byte is written. The numbers follow `packages/superapp-runtime/src/superapp/archive.ts`.
  */
 export const FOLDER_IMPORT_LIMITS = Object.freeze({
   maxEntries: 2048,
@@ -74,7 +79,7 @@ function fsCode(error: unknown): string | undefined {
   return (error as NodeJS.ErrnoException | undefined)?.code;
 }
 
-/** Log the original in main; hand the pack a sentence with no path in it. */
+/** Log the original in main; hand the miniapp a sentence with no path in it. */
 function logged(message: string, error: unknown): Error {
   console.warn(`[desk] ${message}`, error);
   return new Error(message);
@@ -136,21 +141,21 @@ function requireSuggestedName(value: unknown): string {
 function sameScope(held: HeldHandle, scope: FilesScope): boolean {
   return (
     held.containerId === scope.containerId &&
-    held.packId === scope.packId &&
+    held.miniappId === scope.miniappId &&
     held.owner === scope.owner
   );
 }
 
 export class ExternalFilesService {
   readonly #dialog: ExternalDialog;
-  readonly #files: PackFilesService;
+  readonly #files: MiniappFilesService;
   readonly #maxBytes: number;
   readonly #folderLimits: FolderImportLimits;
   readonly #handles = new Map<string, HeldHandle>();
 
   constructor(
     dialog: ExternalDialog,
-    files: PackFilesService,
+    files: MiniappFilesService,
     options: {
       readonly maxBytes?: number;
       readonly folderLimits?: Partial<FolderImportLimits>;
@@ -158,7 +163,7 @@ export class ExternalFilesService {
   ) {
     this.#dialog = dialog;
     this.#files = files;
-    this.#maxBytes = options.maxBytes ?? PACK_FILE_MAX_BYTES;
+    this.#maxBytes = options.maxBytes ?? MINIAPP_FILE_MAX_BYTES;
     this.#folderLimits = { ...FOLDER_IMPORT_LIMITS, ...options.folderLimits };
   }
 
@@ -265,11 +270,11 @@ export class ExternalFilesService {
   }
 
   /**
-   * Copy a person-chosen folder into the pack's own root.
+   * Copy a person-chosen folder into the miniapp's own root.
    *
-   * The person picks in a host dialog; the host walks the folder with its own
+   * The person picks in a superapp dialog; the superapp walks the folder with its own
    * rules (safe relative names, regular files only, no symlinks) and checks the
-   * bounds before it writes anything. The pack receives a relative directory and
+   * bounds before it writes anything. The miniapp receives a relative directory and
    * the files it holds, never the source path.
    */
   async importFolder(sender: FilesSender, destination?: unknown): Promise<ImportedFolder | null> {
@@ -287,7 +292,7 @@ export class ExternalFilesService {
     const collected = await collectFolder(chosen, this.#folderLimits);
     const target = requested ?? (await this.#freeDestination(scope, chosen));
     if (requested !== null && (await this.#files.stat(scope, requested)) !== null) {
-      throw new Error("that folder already exists in this pack");
+      throw new Error("that folder already exists in this miniapp");
     }
 
     try {
@@ -295,7 +300,7 @@ export class ExternalFilesService {
       const entries: FileEntry[] = [];
       for (const file of collected) {
         const path = `${target}/${file.path}`;
-        if (!isSafePackPath(path))
+        if (!isSafeMiniappPath(path))
           throw new Error("the folder contains a name that is not a safe path");
         entries.push(await this.#files.write(scope, path, file.bytes));
       }
@@ -308,7 +313,7 @@ export class ExternalFilesService {
 
   #importDestination(value: unknown): string | null {
     if (value === undefined || value === null) return null;
-    if (typeof value !== "string" || value.length === 0 || !isSafePackPath(value)) {
+    if (typeof value !== "string" || value.length === 0 || !isSafeMiniappPath(value)) {
       throw new Error("invalid folder destination");
     }
     return value;
@@ -336,7 +341,7 @@ export class ExternalFilesService {
     this.#handles.set(token, {
       path,
       containerId: scope.containerId,
-      packId: scope.packId,
+      miniappId: scope.miniappId,
       owner: scope.owner,
     });
     return { token, info: { name: basename(path), size, mtimeMs } };
@@ -406,7 +411,7 @@ function importBaseName(folder: string): string {
  * Walk a chosen folder without trusting it.
  *
  * A folder is untrusted input just as an archive is: it can hold a symlink, a
- * device node, a name that walks up, or more bytes than the host will copy. All
+ * device node, a name that walks up, or more bytes than the superapp will copy. All
  * of it is checked while walking and before a single byte is written.
  */
 async function collectFolder(
@@ -434,11 +439,11 @@ async function collectFolder(
     for (const child of children) {
       entries += 1;
       if (entries > limits.maxEntries) {
-        throw new Error("the folder has more files than this host accepts");
+        throw new Error("the folder has more files than this superapp accepts");
       }
 
       const path = current.relative.length === 0 ? child.name : `${current.relative}/${child.name}`;
-      if (!isSafePackPath(path)) {
+      if (!isSafeMiniappPath(path)) {
         throw new Error("the folder contains a name that is not a safe path");
       }
       if (child.isSymbolicLink()) throw new Error("the folder contains a symbolic link");
@@ -456,11 +461,11 @@ async function collectFolder(
       if (details.isSymbolicLink()) throw new Error("the folder contains a symbolic link");
       if (!details.isFile()) throw new Error("the folder contains something that is not a file");
       if (details.size > limits.maxFileBytes) {
-        throw new Error("a file in the folder is larger than this host accepts");
+        throw new Error("a file in the folder is larger than this superapp accepts");
       }
       total += details.size;
       if (total > limits.maxTotalBytes) {
-        throw new Error("the folder is larger than this host accepts");
+        throw new Error("the folder is larger than this superapp accepts");
       }
 
       let bytes: Uint8Array;
@@ -471,7 +476,7 @@ async function collectFolder(
       }
       // The file may have grown between the check and the read.
       if (bytes.byteLength > limits.maxFileBytes) {
-        throw new Error("a file in the folder is larger than this host accepts");
+        throw new Error("a file in the folder is larger than this superapp accepts");
       }
       files.push({ path, bytes });
     }
@@ -483,11 +488,11 @@ async function collectFolder(
 /**
  * The one capability gate for the external surface.
  *
- * A pack without `files` never reaches a dialog or a handle: this is the same
+ * A miniapp without `files` never reaches a dialog or a handle: this is the same
  * check the scoped file store uses, so there is one answer, not two.
  */
 function requireScope(sender: FilesSender): FilesScope {
   const scope = filesScope(sender);
-  if (scope === null) throw new Error("the files capability is not enabled for this pack");
+  if (scope === null) throw new Error("the files capability is not enabled for this miniapp");
   return scope;
 }

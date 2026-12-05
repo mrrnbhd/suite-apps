@@ -23,7 +23,7 @@ portable install; they are not configuration a normal user needs.
 | --- | --- |
 | `SUITE_DESK_DATA` | the superapp data root, `<userData>/desk` |
 | `SUITE_DESK_USER_DATA` | Electron's `userData` |
-| `SUITE_DESK_DEV_PACKS` | loads unsigned `miniapps/` directories in an unpackaged build |
+| `SUITE_DESK_DEV_MINIAPPS` | loads unsigned `miniapps/` directories in an unpackaged build |
 | `SUITE_DESK_CATALOGUE` | the local catalogue directory under the data root |
 | `SUITE_DESK_INDEX` | the published catalogue index URL, or `none` for the local directory only |
 | `SUITE_DESK_TRUST` | the publisher trust store and consent record under the data root |
@@ -60,7 +60,7 @@ each one signs and how to rotate it; this table is only where a script looks.
 | Variable | Means |
 | --- | --- |
 | `SUITE_KEYS_DIR` | the directory that holds both keys, instead of `~/.config/suite/keys` |
-| `SUITE_PACK_KEY` | the miniapp signing key's text, instead of `miniapp-key` in that directory |
+| `SUITE_MINIAPP_KEY` | the miniapp signing key's text, instead of `miniapp-key` in that directory |
 | `SUITE_UPDATE_KEY` | the update signing key's file, instead of `update-key.pem` in that directory |
 | `SUITE_INDEX_KEY` | the catalogue operator key, read by `scripts/release-index.mjs` |
 | `SUITE_INDEX_KEY_FINGERPRINT` | the pinned fingerprint that operator key must match |

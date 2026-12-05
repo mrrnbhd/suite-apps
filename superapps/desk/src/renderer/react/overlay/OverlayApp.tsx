@@ -1,4 +1,4 @@
-import type { CommandOutcome, PackInstallProgress } from "@suite/miniapp/contracts";
+import type { CommandOutcome, MiniappInstallProgress } from "@suite/miniapp/contracts";
 import {
   type BackupSummaryView,
   type ChromeTheme,
@@ -8,16 +8,16 @@ import {
   type CommandSearchView,
   CommandSurface,
   type CommandSurfaceSource,
+  type MiniappInstallNotice,
+  type MiniappLibraryProps,
+  MiniappSettings,
+  type MiniappSettingsDataProps,
+  type MiniappSettingsSection,
+  MiniappToast,
   type NewTabDocument,
-  type NewTabPack,
+  type NewTabMiniapp,
   NewTabPicker,
   type NewTabScreen,
-  type PackInstallNotice,
-  type PackLibraryProps,
-  PackSettings,
-  type PackSettingsDataProps,
-  type PackSettingsSection,
-  PackToast,
   type ThemeChoice,
 } from "@suite/ui/chrome";
 import {
@@ -45,11 +45,11 @@ import { EMPTY_RELAY, SyncPanel } from "../chrome/SyncPanel.js";
 import type { OverlayApi } from "./bridge.js";
 
 /**
- * The overlay page: exactly one bar surface over the packs.
+ * The overlay page: exactly one bar surface over the miniapps.
  *
  * The chrome sends a descriptor, this page draws it, and the person's answer goes back
  * as one action. The page owns the scrim, click-away, Escape and the focus trap. It has
- * no document state, no host state and no pack data beyond the rows the chrome already
+ * no document state, no superapp state and no miniapp data beyond the rows the chrome already
  * decided to show.
  */
 
@@ -75,7 +75,7 @@ const FOCUSABLE =
  * Keep Tab inside the surface.
  *
  * The bar menus have three rows and Settings has a search box, so one selector covers
- * both: focus wraps at each end and never reaches the pack underneath.
+ * both: focus wraps at each end and never reaches the miniapp underneath.
  */
 function focusables(panel: HTMLElement | null): HTMLElement[] {
   if (panel === null) return [];
@@ -216,13 +216,15 @@ function PickerSurface({
   return (
     <NewTabPicker
       open
-      packs={pickerPacks(descriptor.payload)}
+      miniapps={pickerMiniapps(descriptor.payload)}
       screens={pickerScreens(descriptor.payload)}
       openDocuments={descriptor.payload.openDocuments}
       onClose={() => void api.closed("escape")}
-      onOpenPack={(id) => choose({ type: "open-pack", packId: id })}
-      onOpenDocument={(packId, documentId) => choose({ type: "open-document", packId, documentId })}
-      onNewDocument={(packId) => choose({ type: "new-document", packId })}
+      onOpenMiniapp={(id) => choose({ type: "open-miniapp", miniappId: id })}
+      onOpenDocument={(miniappId, documentId) =>
+        choose({ type: "open-document", miniappId, documentId })
+      }
+      onNewDocument={(miniappId) => choose({ type: "new-document", miniappId })}
       onOpenScreen={(id) => choose({ type: "open-screen", screenId: id })}
       onNewScreen={() => choose({ type: "new-screen" })}
       onOpenSettings={(section) =>
@@ -233,9 +235,9 @@ function PickerSurface({
 }
 
 /**
- * The Settings surface over the pack.
+ * The Settings surface over the miniapp.
  *
- * The shared `PackSettings` draws from the descriptor's display rows; section, theme and
+ * The shared `MiniappSettings` draws from the descriptor's display rows; section, theme and
  * library choices go back through `api.action`, and the chrome applies them with the
  * handlers the inline surface already used. The page keeps only what a person toggled in
  * this visit, so a fresh descriptor can replace the rows without losing the search word.
@@ -249,17 +251,19 @@ function SettingsSurface({
 }): ReactNode {
   const payload: OverlaySettingsPayload = descriptor.payload;
   const panel = useRef<HTMLDivElement | null>(null);
-  const [section, setSection] = useState<PackSettingsSection>(payload.section);
+  const [section, setSection] = useState<MiniappSettingsSection>(payload.section);
   const [theme, setTheme] = useState<ChromeTheme>(payload.theme);
   const [query, setQuery] = useState("");
-  const [focusPackId, setFocusPackId] = useState<string | null>(payload.focusPackId ?? null);
-  const [installNotices, setInstallNotices] = useState<readonly PackInstallNotice[]>([]);
+  const [focusMiniappId, setFocusMiniappId] = useState<string | null>(
+    payload.focusMiniappId ?? null,
+  );
+  const [installNotices, setInstallNotices] = useState<readonly MiniappInstallNotice[]>([]);
   const seenInstall = useRef<number | null>(payload.installNotice?.at ?? null);
   const lastInstallAt = useRef(0);
-  /** The stage each catalogue install the chrome started has reached, by pack id. */
-  const [installProgress, setInstallProgress] = useState<ReadonlyMap<string, PackInstallProgress>>(
-    () => new Map(),
-  );
+  /** The stage each catalogue install the chrome started has reached, by miniapp id. */
+  const [installProgress, setInstallProgress] = useState<
+    ReadonlyMap<string, MiniappInstallProgress>
+  >(() => new Map());
   const [backupBusy, setBackupBusy] = useState(false);
   const [backupNotice, setBackupNotice] = useState<string | null>(null);
   const [resetBusy, setResetBusy] = useState(false);
@@ -273,9 +277,9 @@ function SettingsSurface({
   useEffect(() => setSection(payload.section), [payload.section]);
   useEffect(() => setTheme(payload.theme), [payload.theme]);
   useEffect(() => {
-    if (payload.focusPackId === undefined || payload.focusPackId === null) return;
-    setFocusPackId(payload.focusPackId);
-  }, [payload.focusPackId]);
+    if (payload.focusMiniappId === undefined || payload.focusMiniappId === null) return;
+    setFocusMiniappId(payload.focusMiniappId);
+  }, [payload.focusMiniappId]);
 
   // One toast for a batch, not one per app. A later batch replaces it and starts its own
   // six seconds; the overlay never stacks two live regions.
@@ -296,20 +300,20 @@ function SettingsSurface({
     return api.onInstallProgress((update) => {
       setInstallProgress((current) => {
         if (update.progress === null || update.progress.stage === "done") {
-          if (!current.has(update.packId)) return current;
+          if (!current.has(update.miniappId)) return current;
           const next = new Map(current);
-          next.delete(update.packId);
+          next.delete(update.miniappId);
           return next;
         }
         const next = new Map(current);
-        next.set(update.packId, update.progress);
+        next.set(update.miniappId, update.progress);
         return next;
       });
     });
   }, [api]);
 
   const installProgressFor = useCallback(
-    (packId: string): PackInstallProgress | null => installProgress.get(packId) ?? null,
+    (miniappId: string): MiniappInstallProgress | null => installProgress.get(miniappId) ?? null,
     [installProgress],
   );
 
@@ -321,7 +325,7 @@ function SettingsSurface({
   );
   useSurfaceKeys(panel, () => close("escape"));
 
-  const chooseSection = (next: PackSettingsSection): void => {
+  const chooseSection = (next: MiniappSettingsSection): void => {
     setSection(next);
     void api.action({ type: "settings-section", section: next });
   };
@@ -336,35 +340,36 @@ function SettingsSurface({
     void api.action({ type: "settings-theme", choice });
   };
 
-  const library: PackLibraryProps = {
-    packs: payload.library.packs,
+  const library: MiniappLibraryProps = {
+    miniapps: payload.library.miniapps,
     catalogue: payload.library.catalogue,
     cataloguePresent: payload.library.cataloguePresent,
     catalogueSource: payload.library.catalogueSource,
     // The chrome resolved each refusal's sentence; rebuild the function here so the
-    // shared library keeps its one prop and the overlay names no host helper.
+    // shared library keeps its one prop and the overlay names no superapp helper.
     refusalLabel: (entry) => payload.library.refusalLabels[entry.id] ?? "Cannot install",
     query,
     onQuery: setQuery,
-    onOpenPack: (id) => void api.action({ type: "open-pack", packId: id }),
-    onInstallPack: (id, version) => api.action({ type: "settings-install", packId: id, version }),
-    onReaskConsent: (packId, capability) =>
-      void api.action({ type: "settings-reask-consent", packId, capability }),
-    onUninstallPack: (id, version) =>
-      void api.action({ type: "settings-uninstall", packId: id, version }),
-    onAddPack: () => api.action({ type: "settings-add-pack" }),
+    onOpenMiniapp: (id) => void api.action({ type: "open-miniapp", miniappId: id }),
+    onInstallMiniapp: (id, version) =>
+      api.action({ type: "settings-install", miniappId: id, version }),
+    onReaskConsent: (miniappId, capability) =>
+      void api.action({ type: "settings-reask-consent", miniappId, capability }),
+    onUninstallMiniapp: (id, version) =>
+      void api.action({ type: "settings-uninstall", miniappId: id, version }),
+    onAddMiniapp: () => api.action({ type: "settings-add-miniapp" }),
     onRotateKey: () => api.action({ type: "settings-rotate-publisher" }),
     onAddRevocation: () => api.action({ type: "settings-import-revocation" }),
     installProgress: installProgressFor,
-    ...(payload.library.openPackIds === undefined
+    ...(payload.library.openMiniappIds === undefined
       ? {}
-      : { openPackIds: payload.library.openPackIds }),
+      : { openMiniappIds: payload.library.openMiniappIds }),
   };
 
   const failure = (error: unknown, fallback: string): string =>
     error instanceof Error ? error.message : fallback;
 
-  const backupData: PackSettingsDataProps = {
+  const backupData: MiniappSettingsDataProps = {
     busy: backupBusy,
     notice: backupNotice,
     selected:
@@ -477,7 +482,7 @@ function SettingsSurface({
         close("click-away");
       }}
     >
-      <PackSettings
+      <MiniappSettings
         open
         section={section}
         theme={theme}
@@ -485,14 +490,14 @@ function SettingsSurface({
         screens={payload.screens}
         library={library}
         data={backupData}
-        focusPackId={focusPackId}
+        focusMiniappId={focusMiniappId}
         toast={
-          <PackToast
+          <MiniappToast
             notices={installNotices}
             placement="dialog"
             onDetails={(notice) => {
-              chooseSection("packs");
-              setFocusPackId(notice.id);
+              chooseSection("miniapps");
+              setFocusMiniappId(notice.id);
               setInstallNotices([]);
             }}
             onDismiss={() => setInstallNotices([])}
@@ -509,7 +514,7 @@ function SettingsSurface({
 }
 
 /**
- * The sync panel over the pack.
+ * The sync panel over the miniapp.
  *
  * It draws the shared panel and a scrim, starts and stops the relay through the chrome's
  * own handler, and closes on Escape, a press outside or its close control. The relay view
@@ -575,7 +580,7 @@ function SyncSurface({
 }
 
 /**
- * The Command Surface over the pack.
+ * The Command Surface over the miniapp.
  *
  * The shared surface draws its own full-window backdrop and owns what was typed. This
  * page only supplies a stable source adapter: every request goes through the one
@@ -595,14 +600,14 @@ function CommandSurfacePanel({
 
   const source = useMemo<CommandSurfaceSource>(
     () => ({
-      list: (query, mode, packId, scope) =>
-        api.command({ method: "list", query, mode, packId, scope }) as Promise<
+      list: (query, mode, miniappId, scope) =>
+        api.command({ method: "list", query, mode, miniappId, scope }) as Promise<
           CommandListingView | undefined
         >,
       search: (query, scope) =>
         api.command({ method: "search", query, scope }) as Promise<CommandSearchView | undefined>,
-      items: (packId, scopeId, limit) =>
-        api.command({ method: "items", packId, scopeId, limit }) as Promise<
+      items: (miniappId, scopeId, limit) =>
+        api.command({ method: "items", miniappId, scopeId, limit }) as Promise<
           CommandScopeView | undefined
         >,
       invoke: (command, text) =>
@@ -612,12 +617,12 @@ function CommandSurfacePanel({
           scope: command.scope || "global",
           text,
         }) as Promise<CommandInvokeResult>,
-      capture: (packId, scopeId, text) =>
-        api.command({ method: "capture", packId, scopeId, text }) as Promise<
+      capture: (miniappId, scopeId, text) =>
+        api.command({ method: "capture", miniappId, scopeId, text }) as Promise<
           CommandOutcome | undefined
         >,
-      openItem: (packId, scopeId, itemId) =>
-        api.command({ method: "open-item", packId, scopeId, itemId }) as Promise<
+      openItem: (miniappId, scopeId, itemId) =>
+        api.command({ method: "open-item", miniappId, scopeId, itemId }) as Promise<
           CommandOutcome | undefined
         >,
       openHit: (hit) => api.command({ method: "open-hit", link: hit.open }),
@@ -656,7 +661,7 @@ function CommandSurfacePanel({
     >
       <CommandSurface
         open
-        activePackId={descriptor.payload.activePackId}
+        activeMiniappId={descriptor.payload.activeMiniappId}
         source={source}
         onClose={close}
       />
@@ -668,7 +673,7 @@ function MenuSurface({
   descriptor,
   api,
 }: {
-  readonly descriptor: Extract<OverlayDescriptor, { kind: "tab-switch" | "pack-fold" }>;
+  readonly descriptor: Extract<OverlayDescriptor, { kind: "tab-switch" | "miniapp-fold" }>;
   readonly api: OverlayApi;
 }): ReactNode {
   const panel = useRef<HTMLDivElement | null>(null);
@@ -682,7 +687,7 @@ function MenuSurface({
 
   const choose = useCallback(
     (action: OverlayAction) => {
-      // The host hides the overlay first and delivers the action on the close message,
+      // The superapp hides the overlay first and delivers the action on the close message,
       // so an activated tab cannot come forward under a menu that is still painted.
       void api.action(action);
     },
@@ -811,7 +816,7 @@ function FoldRow({
   readonly row: OverlayFoldRow;
   readonly onChoose: (action: OverlayAction) => void;
 }): ReactNode {
-  const onClick = (): void => onChoose({ type: "pack-menu", action: row.action });
+  const onClick = (): void => onChoose({ type: "miniapp-menu", action: row.action });
   const shared = {
     type: "button" as const,
     disabled: row.disabled === true,
@@ -866,17 +871,17 @@ function FoldRowBody({ row }: { readonly row: OverlayFoldRow }): ReactNode {
   );
 }
 
-function pickerPacks(data: PickerData): readonly NewTabPack[] {
-  return data.packs.map((pack) => ({
-    id: pack.id,
-    name: pack.name,
-    unavailable: pack.unavailable,
-    ...(pack.description === null ? {} : { description: pack.description }),
-    ...(pack.noun === null ? {} : { noun: pack.noun }),
-    ...(pack.documents === null
+function pickerMiniapps(data: PickerData): readonly NewTabMiniapp[] {
+  return data.miniapps.map((miniapp) => ({
+    id: miniapp.id,
+    name: miniapp.name,
+    unavailable: miniapp.unavailable,
+    ...(miniapp.description === null ? {} : { description: miniapp.description }),
+    ...(miniapp.noun === null ? {} : { noun: miniapp.noun }),
+    ...(miniapp.documents === null
       ? {}
       : {
-          documents: pack.documents.map(
+          documents: miniapp.documents.map(
             (document): NewTabDocument => ({
               id: document.id,
               name: document.name,

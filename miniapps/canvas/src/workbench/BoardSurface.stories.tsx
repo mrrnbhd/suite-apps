@@ -29,9 +29,9 @@ const model: BoardMiniatureModel = {
 };
 
 const meta = {
-  title: "Packs/Canvas/Board miniature",
+  title: "Miniapps/Canvas/Board miniature",
   component: BoardMiniature,
-  tags: ["pack:canvas", "layer:surface", "status:experimental"],
+  tags: ["miniapp:canvas", "layer:surface", "status:experimental"],
   args: { model, label: "Research board miniature" },
   decorators: [
     (Story) => (

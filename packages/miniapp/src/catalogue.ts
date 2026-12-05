@@ -1,25 +1,25 @@
 import { z } from "zod";
 import { canonicalJsonValue, compareCodeUnits, findDuplicateJsonKey } from "./canonical.js";
-import { PACK_CAPABILITIES, type PackCapability } from "./capabilities.js";
+import { MINIAPP_CAPABILITIES, type MiniappCapability } from "./capabilities.js";
 import {
-  DEFAULT_PACK_RING,
-  isSafePackId,
-  isSafePackVersion,
+  DEFAULT_MINIAPP_RING,
+  isSafeMiniappId,
+  isSafeMiniappVersion,
   isSha256Hex,
-  PACK_RINGS,
-  type PackRing,
+  MINIAPP_RINGS,
+  type MiniappRing,
 } from "./manifest.js";
-import { isSafePackPlatform } from "./platforms.js";
+import { isSafeMiniappPlatform } from "./platforms.js";
 import { publicKeyFromSecret, sha256Hex, signBytes, verifyBytes } from "./signature.js";
 import { isPublisherKey, isSafePublisherId } from "./trust.js";
 
 /**
  * The catalogue index (S12.2).
  *
- * A catalogue is an optional list of signed packs. The index is a separate
- * trust root from a pack: it is signed by **operator** keys, the people who
- * decide what the catalogue offers, and never by a pack publisher key. A host
- * that holds no operator key can still install a side-loaded pack (S12.1); it
+ * A catalogue is an optional list of signed miniapps. The index is a separate
+ * trust root from a miniapp: it is signed by **operator** keys, the people who
+ * decide what the catalogue offers, and never by a miniapp publisher key. A superapp
+ * that holds no operator key can still install a side-loaded miniapp (S12.1); it
  * just has no catalogue.
  *
  * The index is a versioned JSON document. Its canonical bytes follow the same
@@ -29,27 +29,27 @@ import { isPublisherKey, isSafePublisherId } from "./trust.js";
  * manifest's `signature` is.
  *
  * Rollback is refused by construction: `sequence` must not decrease (an equal
- * sequence is the index this host already trusts, accepted only when its digest
+ * sequence is the index this superapp already trusts, accepted only when its digest
  * matches; the same sequence with different bytes is an equivocation and is
  * refused), `previous` names the digest of the canonical bytes of the index the
  * publisher replaced, and an index whose `expires` has passed is refused. The
- * host does not require `previous` to equal its own head, because it may have
+ * superapp does not require `previous` to equal its own head, because it may have
  * missed publications; the signature and the increasing sequence carry the
  * trust, and `previous` is the audit link.
  * `threshold` is inside the signed bytes, so an attacker cannot lower the number
- * of operator signatures a host needs.
+ * of operator signatures a superapp needs.
  */
 
-export const PACK_INDEX_FORMAT = "suite.catalogue";
+export const MINIAPP_INDEX_FORMAT = "suite.catalogue";
 /**
- * The index version this host writes. A host still reads version 1, whose entries
- * carry the archive fields at the top level and no ring, as pack contract 1.
+ * The index version this superapp writes. A superapp still reads version 1, whose entries
+ * carry the archive fields at the top level and no ring, as miniapp contract 1.
  */
-export const PACK_INDEX_VERSION = 2;
-export const PACK_INDEX_VERSIONS = [1, 2] as const;
-export type PackIndexVersion = (typeof PACK_INDEX_VERSIONS)[number];
+export const MINIAPP_INDEX_VERSION = 2;
+export const MINIAPP_INDEX_VERSIONS = [1, 2] as const;
+export type MiniappIndexVersion = (typeof MINIAPP_INDEX_VERSIONS)[number];
 
-/** A host refuses an index file larger than this before parsing it. */
+/** A superapp refuses an index file larger than this before parsing it. */
 export const MAX_INDEX_BYTES = 2 * 1024 * 1024;
 export const MAX_INDEX_ENTRIES = 2048;
 export const MAX_INDEX_SIGNATURES = 16;
@@ -61,7 +61,7 @@ function isIsoTimestamp(value: string): boolean {
 }
 
 /**
- * An archive URL the host may fetch: HTTPS, absolute, with no credentials and no
+ * An archive URL the superapp may fetch: HTTPS, absolute, with no credentials and no
  * fragment. A query is allowed because object stores sometimes carry one; a
  * fragment is not, because it never reaches a server.
  */
@@ -82,7 +82,7 @@ export function isSafeArchiveUrl(value: string): boolean {
 }
 
 /** Where a `.suiteminiapp` is and what it hashes to (S12.9). */
-export interface PackIndexArchive {
+export interface MiniappIndexArchive {
   /** An absolute HTTPS URL for the `.suiteminiapp` archive. */
   readonly url: string;
   /** The archive's byte length. */
@@ -92,7 +92,7 @@ export interface PackIndexArchive {
 }
 
 /**
- * What the catalogue says about one pack version.
+ * What the catalogue says about one miniapp version.
  *
  * The shape is the v2 entry's, whichever index version it came from: a version 1
  * entry is normalised on read so a caller sees one entry type. A v1 entry has no
@@ -100,39 +100,39 @@ export interface PackIndexArchive {
  * yields `stable`, contract `1` and no signature, exactly what S12.9 says an
  * index written before the clause means.
  */
-export interface PackIndexEntry {
-  /** The pack id, the same one its manifest carries. */
+export interface MiniappIndexEntry {
+  /** The miniapp id, the same one its manifest carries. */
   readonly id: string;
   /** One line for the catalogue, copied from the manifest. */
   readonly name: string;
-  /** The publisher id whose key signed the pack. */
+  /** The publisher id whose key signed the miniapp. */
   readonly publisher: string;
   readonly version: string;
-  /** The pack's effective ring; an index v1 entry is `stable`. */
-  readonly ring: PackRing;
-  /** The effective pack contract; an index v1 entry is contract `1`. */
+  /** The miniapp's effective ring; an index v1 entry is `stable`. */
+  readonly ring: MiniappRing;
+  /** The effective miniapp contract; an index v1 entry is contract `1`. */
   readonly contractVersion: number;
-  /** The effective host floor, absent when the manifest declares none. */
-  readonly minHost?: number;
+  /** The effective superapp floor, absent when the manifest declares none. */
+  readonly minSuperapp?: number;
   readonly description?: string;
-  readonly capabilities: readonly PackCapability[];
+  readonly capabilities: readonly MiniappCapability[];
   /**
-   * The host kinds the manifest declared, so a catalogue row can judge platform
+   * The superapp kinds the manifest declared, so a catalogue row can judge platform
    * fit before downloading the archive. Absent on an index written before the
-   * field existed; the host then reports the row as unknown, never universal.
+   * field existed; the superapp then reports the row as unknown, never universal.
    */
   readonly platforms?: readonly string[];
   /** Where the archive is and what it hashes to. */
-  readonly archive: PackIndexArchive;
+  readonly archive: MiniappIndexArchive;
   /**
-   * The manifest's Ed25519 signature, standard base64, so a host can compare the
+   * The manifest's Ed25519 signature, standard base64, so a superapp can compare the
    * entry with the archive it unpacked (S12.7). Absent on a v1 entry.
    */
   readonly signature?: string;
 }
 
 /** One operator's Ed25519 signature over the canonical index bytes. */
-export interface PackIndexSignature {
+export interface MiniappIndexSignature {
   /** Standard base64 of the operator's 32-byte public key. */
   readonly key: string;
   /** Standard base64 of the 64-byte signature. */
@@ -140,48 +140,48 @@ export interface PackIndexSignature {
 }
 
 /** The signed part of an index. `signatures` is added after signing. */
-export interface PackIndexCore {
-  readonly format: typeof PACK_INDEX_FORMAT;
+export interface MiniappIndexCore {
+  readonly format: typeof MINIAPP_INDEX_FORMAT;
   /** The index format version, not the catalogue's contents. */
-  readonly version: PackIndexVersion;
+  readonly version: MiniappIndexVersion;
   /** Increases by at least one with every published index. */
   readonly sequence: number;
   /** When this index was generated, as an ISO 8601 timestamp. */
   readonly generatedAt: string;
   /** The digest of the index this one replaces; absent only on sequence 1. */
   readonly previous?: string;
-  /** After this instant the host refuses the index. */
+  /** After this instant the superapp refuses the index. */
   readonly expires: string;
   /** How many distinct operator signatures must verify. */
   readonly threshold: number;
-  readonly entries: readonly PackIndexEntry[];
+  readonly entries: readonly MiniappIndexEntry[];
 }
 
-export interface PackIndex extends PackIndexCore {
-  readonly signatures: readonly PackIndexSignature[];
+export interface MiniappIndex extends MiniappIndexCore {
+  readonly signatures: readonly MiniappIndexSignature[];
 }
 
-export interface PackIndexIssue {
+export interface MiniappIndexIssue {
   readonly path: string;
   readonly message: string;
 }
 
-export type PackIndexParse =
-  | { readonly ok: true; readonly value: PackIndex }
-  | { readonly ok: false; readonly issues: readonly PackIndexIssue[] };
+export type MiniappIndexParse =
+  | { readonly ok: true; readonly value: MiniappIndex }
+  | { readonly ok: false; readonly issues: readonly MiniappIndexIssue[] };
 
 /** Standard base64 of a 64-byte Ed25519 signature, the manifest signature a v2 entry copies. */
-const PACK_SIGNATURE = /^[A-Za-z0-9+/]{86}==$/u;
+const MINIAPP_SIGNATURE = /^[A-Za-z0-9+/]{86}==$/u;
 
 const entryBaseShape = {
-  id: z.string().refine(isSafePackId, "a lower-case pack id"),
+  id: z.string().refine(isSafeMiniappId, "a lower-case miniapp id"),
   name: z.string().min(1).max(64),
   publisher: z.string().refine(isSafePublisherId, "a lower-case publisher id"),
-  version: z.string().refine(isSafePackVersion, "a semver version"),
+  version: z.string().refine(isSafeMiniappVersion, "a semver version"),
   description: z.string().min(1).max(200).optional(),
-  capabilities: z.array(z.enum(PACK_CAPABILITIES)).refine(unique, "duplicate capability"),
+  capabilities: z.array(z.enum(MINIAPP_CAPABILITIES)).refine(unique, "duplicate capability"),
   platforms: z
-    .array(z.string().refine(isSafePackPlatform, "a lower-case host kind"))
+    .array(z.string().refine(isSafeMiniappPlatform, "a lower-case superapp kind"))
     .min(1)
     .refine(unique, "duplicate platform")
     .optional(),
@@ -209,11 +209,11 @@ const archiveSchema = z
 const entryV2Schema = z
   .object({
     ...entryBaseShape,
-    ring: z.enum(PACK_RINGS),
+    ring: z.enum(MINIAPP_RINGS),
     contractVersion: z.number().int().positive(),
-    minHost: z.number().int().positive().optional(),
+    minSuperapp: z.number().int().positive().optional(),
     archive: archiveSchema,
-    signature: z.string().regex(PACK_SIGNATURE, "a 64-byte base64 Ed25519 signature"),
+    signature: z.string().regex(MINIAPP_SIGNATURE, "a 64-byte base64 Ed25519 signature"),
   })
   .strict();
 
@@ -230,7 +230,7 @@ function unique<T>(items: readonly T[]): boolean {
 
 const indexV1Schema = z
   .object({
-    format: z.literal(PACK_INDEX_FORMAT),
+    format: z.literal(MINIAPP_INDEX_FORMAT),
     version: z.literal(1),
     sequence: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
     generatedAt: z.string().refine(isIsoTimestamp, "an ISO 8601 timestamp"),
@@ -244,7 +244,7 @@ const indexV1Schema = z
 
 const indexV2Schema = z
   .object({
-    format: z.literal(PACK_INDEX_FORMAT),
+    format: z.literal(MINIAPP_INDEX_FORMAT),
     version: z.literal(2),
     sequence: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
     generatedAt: z.string().refine(isIsoTimestamp, "an ISO 8601 timestamp"),
@@ -256,7 +256,7 @@ const indexV2Schema = z
   })
   .strict();
 
-type RawPackIndex = z.infer<typeof indexV1Schema> | z.infer<typeof indexV2Schema>;
+type RawMiniappIndex = z.infer<typeof indexV1Schema> | z.infer<typeof indexV2Schema>;
 
 const indexSchema = z
   .discriminatedUnion("version", [indexV1Schema, indexV2Schema])
@@ -322,11 +322,11 @@ const indexSchema = z
  * Put a parsed index into the one entry shape callers see.
  *
  * A version 1 index is read as contract 1 and `stable`, with its top-level
- * archive fields grouped. Its bytes are untouched: `canonicalPackIndexBytes`
+ * archive fields grouped. Its bytes are untouched: `canonicalMiniappIndexBytes`
  * still writes the v1 shape for it, so the signature an older index carries
  * keeps verifying.
  */
-function normaliseIndex(value: RawPackIndex): PackIndex {
+function normaliseIndex(value: RawMiniappIndex): MiniappIndex {
   const head = {
     format: value.format,
     version: value.version,
@@ -348,7 +348,7 @@ function normaliseIndex(value: RawPackIndex): PackIndex {
         version: entry.version,
         ring: entry.ring,
         contractVersion: entry.contractVersion,
-        ...(entry.minHost === undefined ? {} : { minHost: entry.minHost }),
+        ...(entry.minSuperapp === undefined ? {} : { minSuperapp: entry.minSuperapp }),
         ...(entry.description === undefined ? {} : { description: entry.description }),
         capabilities: entry.capabilities,
         ...(entry.platforms === undefined ? {} : { platforms: entry.platforms }),
@@ -365,7 +365,7 @@ function normaliseIndex(value: RawPackIndex): PackIndex {
       name: entry.name,
       publisher: entry.publisher,
       version: entry.version,
-      ring: DEFAULT_PACK_RING,
+      ring: DEFAULT_MINIAPP_RING,
       contractVersion: 1,
       ...(entry.description === undefined ? {} : { description: entry.description }),
       capabilities: entry.capabilities,
@@ -375,7 +375,7 @@ function normaliseIndex(value: RawPackIndex): PackIndex {
   };
 }
 
-export function parsePackIndex(value: unknown): PackIndexParse {
+export function parseMiniappIndex(value: unknown): MiniappIndexParse {
   const parsed = indexSchema.safeParse(value);
   if (!parsed.success) {
     return {
@@ -393,7 +393,7 @@ export function parsePackIndex(value: unknown): PackIndexParse {
  * Parse `index.json` text, refusing an oversized file and a duplicate key
  * before `JSON.parse` can keep the last one.
  */
-export function parsePackIndexJson(text: string): PackIndexParse {
+export function parseMiniappIndexJson(text: string): MiniappIndexParse {
   if (new TextEncoder().encode(text).byteLength > MAX_INDEX_BYTES) {
     return {
       ok: false,
@@ -428,11 +428,14 @@ export function parsePackIndexJson(text: string): PackIndexParse {
       ],
     };
   }
-  return parsePackIndex(value);
+  return parseMiniappIndex(value);
 }
 
 /** The entry order the catalogue is signed and written in: id, then version, then publisher. */
-export function comparePackIndexEntries(left: PackIndexEntry, right: PackIndexEntry): number {
+export function compareMiniappIndexEntries(
+  left: MiniappIndexEntry,
+  right: MiniappIndexEntry,
+): number {
   return (
     compareCodeUnits(left.id, right.id) ||
     compareCodeUnits(left.version, right.version) ||
@@ -440,7 +443,7 @@ export function comparePackIndexEntries(left: PackIndexEntry, right: PackIndexEn
   );
 }
 
-const INDEX_FIELD_ORDER: readonly (keyof PackIndexCore)[] = [
+const INDEX_FIELD_ORDER: readonly (keyof MiniappIndexCore)[] = [
   "format",
   "version",
   "sequence",
@@ -459,7 +462,7 @@ const INDEX_FIELD_ORDER: readonly (keyof PackIndexCore)[] = [
  * put in code-unit order and its capabilities are deduplicated and sorted. No
  * `null` holes, no whitespace.
  */
-export function canonicalPackIndexBytes(index: PackIndexCore): Uint8Array {
+export function canonicalMiniappIndexBytes(index: MiniappIndexCore): Uint8Array {
   const canonical: Record<string, unknown> = {};
   for (const field of INDEX_FIELD_ORDER) {
     const value = index[field];
@@ -467,7 +470,7 @@ export function canonicalPackIndexBytes(index: PackIndexCore): Uint8Array {
 
     if (field === "entries") {
       canonical.entries = [...index.entries]
-        .sort(comparePackIndexEntries)
+        .sort(compareMiniappIndexEntries)
         .map((entry) => canonicalEntry(entry, index.version));
     } else {
       canonical[field] = value;
@@ -483,7 +486,10 @@ export function canonicalPackIndexBytes(index: PackIndexCore): Uint8Array {
  * version 2 index writes the grouped archive plus the effective ring, contract
  * and manifest signature.
  */
-function canonicalEntry(entry: PackIndexEntry, version: PackIndexVersion): Record<string, unknown> {
+function canonicalEntry(
+  entry: MiniappIndexEntry,
+  version: MiniappIndexVersion,
+): Record<string, unknown> {
   const capabilities = [...new Set(entry.capabilities)].sort(compareCodeUnits);
 
   if (version === 1) {
@@ -513,8 +519,8 @@ function canonicalEntry(entry: PackIndexEntry, version: PackIndexVersion): Recor
 }
 
 /** The digest a later index names in `previous`. */
-export async function packIndexDigest(index: PackIndexCore): Promise<string> {
-  return sha256Hex(canonicalPackIndexBytes(index));
+export async function miniappIndexDigest(index: MiniappIndexCore): Promise<string> {
+  return sha256Hex(canonicalMiniappIndexBytes(index));
 }
 
 /**
@@ -524,11 +530,14 @@ export async function packIndexDigest(index: PackIndexCore): Promise<string> {
  * matches the key that made it. Two secrets that derive the same public key are
  * refused: they would not raise the count a threshold measures.
  */
-export function signPackIndex(core: PackIndexCore, secretKeys: readonly string[]): PackIndex {
+export function signMiniappIndex(
+  core: MiniappIndexCore,
+  secretKeys: readonly string[],
+): MiniappIndex {
   if (secretKeys.length === 0) {
     throw new Error("A catalogue index needs at least one operator signing key.");
   }
-  const bytes = canonicalPackIndexBytes(core);
+  const bytes = canonicalMiniappIndexBytes(core);
   const signatures = secretKeys.map((secretKey) => ({
     key: publicKeyFromSecret(secretKey),
     signature: signBytes(bytes, secretKey),
@@ -543,27 +552,27 @@ export function signPackIndex(core: PackIndexCore, secretKeys: readonly string[]
   };
 }
 
-/** The index this host currently trusts, for a rollback check. */
-export interface PackIndexHead {
+/** The index this superapp currently trusts, for a rollback check. */
+export interface MiniappIndexHead {
   readonly sequence: number;
-  /** `packIndexDigest` of that index's canonical bytes. */
+  /** `miniappIndexDigest` of that index's canonical bytes. */
   readonly digest: string;
 }
 
-export interface PackIndexVerifyOptions {
+export interface MiniappIndexVerifyOptions {
   /**
-   * The operator public keys this host pins. There is deliberately no default:
-   * the pack's publisher key is a different trust root and never verifies an
+   * The operator public keys this superapp pins. There is deliberately no default:
+   * the miniapp's publisher key is a different trust root and never verifies an
    * index.
    */
   readonly operatorKeys: readonly string[];
   /** The verification time. Defaults to now. */
   readonly now?: Date;
   /** The trusted index this one replaces; omit on a first fetch. */
-  readonly head?: PackIndexHead | null;
+  readonly head?: MiniappIndexHead | null;
 }
 
-export type PackIndexFailureReason =
+export type MiniappIndexFailureReason =
   | "invalid"
   | "format"
   | "version"
@@ -573,40 +582,40 @@ export type PackIndexFailureReason =
   | "threshold"
   | "signature";
 
-export type PackIndexVerification =
-  | { readonly ok: true; readonly index: PackIndex; readonly digest: string }
+export type MiniappIndexVerification =
+  | { readonly ok: true; readonly index: MiniappIndex; readonly digest: string }
   | {
       readonly ok: false;
-      readonly reason: PackIndexFailureReason;
+      readonly reason: MiniappIndexFailureReason;
       readonly message: string;
     };
 
 /**
- * Verify a parsed index against the host's operator keys and the index it
+ * Verify a parsed index against the superapp's operator keys and the index it
  * replaces.
  *
- * The checks are, in order: the format and version are the ones this host
+ * The checks are, in order: the format and version are the ones this superapp
  * implements, at least one operator signature is present and enough distinct
  * pinned keys verify, the index has not expired, and it moves the catalogue
  * forward from `head`. The returned digest is what the next index must name in
  * `previous`.
  */
-export async function verifyPackIndex(
-  index: PackIndex,
-  options: PackIndexVerifyOptions,
-): Promise<PackIndexVerification> {
-  if (index.format !== PACK_INDEX_FORMAT) {
+export async function verifyMiniappIndex(
+  index: MiniappIndex,
+  options: MiniappIndexVerifyOptions,
+): Promise<MiniappIndexVerification> {
+  if (index.format !== MINIAPP_INDEX_FORMAT) {
     return {
       ok: false,
       reason: "format",
       message: `This is not a Suite catalogue index: format is ${JSON.stringify(index.format)}.`,
     };
   }
-  if (!(PACK_INDEX_VERSIONS as readonly number[]).includes(index.version)) {
+  if (!(MINIAPP_INDEX_VERSIONS as readonly number[]).includes(index.version)) {
     return {
       ok: false,
       reason: "version",
-      message: `This index is format version ${index.version}; this host implements ${PACK_INDEX_VERSIONS.join(" and ")}.`,
+      message: `This index is format version ${index.version}; this superapp implements ${MINIAPP_INDEX_VERSIONS.join(" and ")}.`,
     };
   }
 
@@ -615,11 +624,11 @@ export async function verifyPackIndex(
     return {
       ok: false,
       reason: "threshold",
-      message: "This host pins no operator key, so it cannot verify a catalogue index.",
+      message: "This superapp pins no operator key, so it cannot verify a catalogue index.",
     };
   }
 
-  const bytes = canonicalPackIndexBytes(index);
+  const bytes = canonicalMiniappIndexBytes(index);
   const seen = new Set<string>();
   let verified = 0;
   for (const signature of index.signatures) {
@@ -670,7 +679,7 @@ export async function verifyPackIndex(
   }
 
   const head = options.head ?? null;
-  const digest = await packIndexDigest(index);
+  const digest = await miniappIndexDigest(index);
   if (head !== null) {
     if (!Number.isInteger(head.sequence) || head.sequence < 0 || !isSha256Hex(head.digest)) {
       return {
@@ -686,7 +695,7 @@ export async function verifyPackIndex(
         message: `This index is sequence ${index.sequence}; the trusted index is ${head.sequence}. A catalogue cannot move backwards.`,
       };
     }
-    // The same sequence with the same bytes is the index this host already
+    // The same sequence with the same bytes is the index this superapp already
     // trusts: a refetch on the next launch, not a replay. Refusing it would make
     // the catalogue work once and then fail until the publisher cut a new
     // sequence, which is exactly what a person sees when they reopen the app.
@@ -703,11 +712,11 @@ export async function verifyPackIndex(
       }
       return { ok: true, index, digest };
     }
-    // A higher sequence is accepted on its signature alone, even when the host
+    // A higher sequence is accepted on its signature alone, even when the superapp
     // missed publications. `previous` links an index to the one its publisher
-    // replaced, but the host may never have held that one: a catalogue is
+    // replaced, but the superapp may never have held that one: a catalogue is
     // published more often than a person opens the app, and requiring equality
-    // with the host's head strands every client that skipped a publication
+    // with the superapp's head strands every client that skipped a publication
     // until its head is deleted by hand. Rollback stays refused by `sequence`;
     // rewriting a sequence stays refused above; `previous` remains in the
     // signed bytes as the audit link.
@@ -717,11 +726,11 @@ export async function verifyPackIndex(
 }
 
 /** Parse and verify index text in one call. */
-export async function verifyPackIndexJson(
+export async function verifyMiniappIndexJson(
   text: string,
-  options: PackIndexVerifyOptions,
-): Promise<PackIndexVerification> {
-  const parsed = parsePackIndexJson(text);
+  options: MiniappIndexVerifyOptions,
+): Promise<MiniappIndexVerification> {
+  const parsed = parseMiniappIndexJson(text);
   if (!parsed.ok) {
     return {
       ok: false,
@@ -729,5 +738,5 @@ export async function verifyPackIndexJson(
       message: parsed.issues.map((issue) => `${issue.path}: ${issue.message}`).join("; "),
     };
   }
-  return verifyPackIndex(parsed.value, options);
+  return verifyMiniappIndex(parsed.value, options);
 }

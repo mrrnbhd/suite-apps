@@ -1,6 +1,6 @@
-import type { PackCapability } from "@suite/miniapp/capabilities";
+import type { MiniappCapability } from "@suite/miniapp/capabilities";
 import type { MenuSlotAction } from "@suite/miniapp/contracts/menu-bar";
-import type { MenuBarHostBridge } from "./menuBar.js";
+import type { MenuBarSuperappBridge } from "./menuBar.js";
 import type {
   CommandsService,
   Disposable,
@@ -9,42 +9,42 @@ import type {
   FileEntry,
   FileFilter,
   ImportedFolder,
+  MiniappIdentity,
+  MiniappLaunchContext,
   NotificationOutcome,
   NotificationPermission,
-  PackHostFacts,
-  PackIdentity,
-  PackLaunchContext,
   ProjectionsService,
   RecentDocument,
   RelayService,
   ScheduledNotification,
+  SuperappFacts,
   ThemeTokens,
 } from "./services.js";
 
 /**
- * The boundary between `createPackHost` and one host.
+ * The boundary between `createSuperappServices` and one superapp.
  *
- * A transport is a request channel plus the few facts a host can answer without
+ * A transport is a request channel plus the few facts a superapp can answer without
  * one: what it is, what it serves, and how it looks. It is deliberately not a
- * `PackHost`: the same object on every host would be a second copy of the
- * contract, and the pack-facing services (which refuse a missing capability,
+ * `SuperappServices`: the same object on every superapp would be a second copy of the
+ * contract, and the miniapp-facing services (which refuse a missing capability,
  * own a file handle's token, and merge the lifecycle events) are the part every
- * host should agree on.
+ * superapp should agree on.
  *
  * Nothing here names Electron, Node, Capacitor, the DOM or React. The desktop
  * transport is its preload; Go's is `postMessage`; a test's is a plain object.
  */
 
 /**
- * A service the pack-facing host can expose but a capability does not describe.
+ * A service the miniapp-facing superapp can expose but a capability does not describe.
  *
- * Capabilities are the data surface a manifest declares. A feature is a host
- * surface below that level: whether this host can show a native menu bar, ask
- * for a save destination, or watch documents. A host that lacks one leaves the
- * matching member absent, so a pack can check for it instead of drawing a
+ * Capabilities are the data surface a manifest declares. A feature is a superapp
+ * surface below that level: whether this superapp can show a native menu bar, ask
+ * for a save destination, or watch documents. A superapp that lacks one leaves the
+ * matching member absent, so a miniapp can check for it instead of drawing a
  * control that does nothing.
  */
-export type PackTransportFeature =
+export type MiniappTransportFeature =
   | "launch"
   | "documents.reveal"
   | "documents.pendingChanges"
@@ -59,23 +59,23 @@ export type PackTransportFeature =
   | "deepLink";
 
 /** A file the person chose, named by an opaque handle this transport controls. */
-export interface PackTransportFileHandle {
+export interface MiniappTransportFileHandle {
   readonly token: string;
   readonly name: string;
   readonly mimeType: string;
-  /** The size at the moment the picker answered, so a pack can refuse a huge import early. */
+  /** The size at the moment the picker answered, so a miniapp can refuse a huge import early. */
   readonly size: number;
 }
 
 /**
- * One request a pack host makes of its transport.
+ * One request a miniapp superapp makes of its transport.
  *
  * A discriminated union rather than a stringly method and a loose record: the
  * Go transport switches on `method` and the compiler names every request it
- * forgot when the union grows. The shapes are the pack-runtime service shapes,
- * not any host's wire format.
+ * forgot when the union grows. The shapes are the miniapp-runtime service shapes,
+ * not any superapp's wire format.
  */
-export type PackTransportRequest =
+export type MiniappTransportRequest =
   | { readonly method: "launch" }
   | { readonly method: "documents.list" }
   | { readonly method: "documents.create"; readonly name: string }
@@ -96,7 +96,7 @@ export type PackTransportRequest =
   | { readonly method: "storage.set"; readonly key: string; readonly value: string }
   | { readonly method: "storage.delete"; readonly key: string }
   | { readonly method: "storage.keys" }
-  | { readonly method: "identity.pack" }
+  | { readonly method: "identity.miniapp" }
   | { readonly method: "identity.sign"; readonly bytes: Uint8Array }
   | { readonly method: "notifications.permission" }
   | { readonly method: "notifications.request" }
@@ -137,39 +137,39 @@ export type PackTransportRequest =
   | { readonly method: "openExternal"; readonly url: string };
 
 /**
- * The events a host pushes into a pack.
+ * The events a superapp pushes into a miniapp.
  *
- * `flush` is the durability boundary; the pack answers after its listeners
+ * `flush` is the durability boundary; the miniapp answers after its listeners
  * settle. A deep link arrives while the tab is already open, and a menu action
- * carries back an id the pack itself put on a control.
+ * carries back an id the miniapp itself put on a control.
  */
-export interface PackTransportEvents {
+export interface MiniappTransportEvents {
   readonly flush: undefined;
   readonly suspend: undefined;
   readonly resume: undefined;
   readonly "deep-link": string;
   readonly "menu-action": MenuSlotAction;
-  /** Ids the host reports while the pack is open. The host never reports a path. */
+  /** Ids the superapp reports while the miniapp is open. The superapp never reports a path. */
   readonly "documents-changed": readonly string[];
 }
 
-export type PackTransportEvent = keyof PackTransportEvents;
+export type MiniappTransportEvent = keyof MiniappTransportEvents;
 
 /**
- * One host, seen from the pack's side.
+ * One superapp, seen from the miniapp's side.
  *
- * `capabilities` is what this pack may use on this host: the host's list
- * narrowed by the manifest's declaration. A pack asks `supports()` rather than
+ * `capabilities` is what this miniapp may use on this superapp: the superapp's list
+ * narrowed by the manifest's declaration. A miniapp asks `supports()` rather than
  * probing for a method, and a capability that is absent is refused in words by
- * `createPackHost`.
+ * `createSuperappServices`.
  */
-export interface PackTransport {
-  readonly packId: string;
+export interface MiniappTransport {
+  readonly miniappId: string;
   readonly containerId: string;
-  readonly capabilities: readonly PackCapability[];
-  /** The surfaces below the capability line that this host actually serves. */
-  readonly features: readonly PackTransportFeature[];
-  readonly info: PackHostFacts;
+  readonly capabilities: readonly MiniappCapability[];
+  /** The surfaces below the capability line that this superapp actually serves. */
+  readonly features: readonly MiniappTransportFeature[];
+  readonly info: SuperappFacts;
   /** The tokens painted for this frame when it was mounted. */
   readonly theme: ThemeTokens;
   /**
@@ -177,38 +177,38 @@ export interface PackTransport {
    *
    * A file handle and a relay connection hold state across calls; a request
    * union would have to invent a token protocol for each. A transport that does
-   * not serve one omits it, and the pack-facing host omits the member too.
+   * not serve one omits it, and the miniapp-facing superapp omits the member too.
    */
   readonly relay?: RelayService;
   readonly commands?: CommandsService;
   readonly projections?: ProjectionsService;
-  readonly menuBar?: MenuBarHostBridge;
+  readonly menuBar?: MenuBarSuperappBridge;
   readonly onDeepLink?: (listener: (url: string) => void) => Disposable;
-  request<K extends PackTransportRequest["method"]>(
-    request: Extract<PackTransportRequest, { readonly method: K }>,
-  ): Promise<PackTransportReplies[K]>;
-  on<E extends PackTransportEvent>(
+  request<K extends MiniappTransportRequest["method"]>(
+    request: Extract<MiniappTransportRequest, { readonly method: K }>,
+  ): Promise<MiniappTransportReplies[K]>;
+  on<E extends MiniappTransportEvent>(
     event: E,
-    listener: (payload: PackTransportEvents[E]) => void,
+    listener: (payload: MiniappTransportEvents[E]) => void,
   ): Disposable;
 }
 
 /** Everything a transport returns for a picked file, in one place a test can build. */
-export type PackTransportPickedFile = PackTransportFileHandle | null;
+export type MiniappTransportPickedFile = MiniappTransportFileHandle | null;
 
 /** What `files.importFile` and `files.importFolder` answer with. */
-export type PackTransportImport = FileEntry;
-export type PackTransportFolderImport = ImportedFolder | null;
+export type MiniappTransportImport = FileEntry;
+export type MiniappTransportFolderImport = ImportedFolder | null;
 
-/** A lock token; the pack-facing host turns it into a `FileLock`. */
-export interface PackTransportLock {
+/** A lock token; the miniapp-facing superapp turns it into a `FileLock`. */
+export interface MiniappTransportLock {
   readonly token: string;
   readonly path: string;
 }
 
-/** Reply shapes the pack-facing host expects from a transport. Keeping them named stops a drift. */
-export interface PackTransportReplies {
-  readonly launch: PackLaunchContext;
+/** Reply shapes the miniapp-facing superapp expects from a transport. Keeping them named stops a drift. */
+export interface MiniappTransportReplies {
+  readonly launch: MiniappLaunchContext;
   readonly "documents.list": readonly DocumentSummary[];
   readonly "documents.create": DocumentSummary;
   readonly "documents.open": DocumentRecord | null;
@@ -223,7 +223,7 @@ export interface PackTransportReplies {
   readonly "storage.set": null;
   readonly "storage.delete": null;
   readonly "storage.keys": readonly string[];
-  readonly "identity.pack": PackIdentity;
+  readonly "identity.miniapp": MiniappIdentity;
   readonly "identity.sign": string;
   readonly "notifications.permission": NotificationPermission;
   readonly "notifications.request": NotificationPermission;
@@ -238,15 +238,15 @@ export interface PackTransportReplies {
   readonly "files.rename": null;
   readonly "files.remove": null;
   readonly "files.backup": string;
-  readonly "files.lock": PackTransportLock;
+  readonly "files.lock": MiniappTransportLock;
   readonly "files.unlock": null;
-  readonly "files.pickOpen": PackTransportPickedFile;
-  readonly "files.pickSave": PackTransportPickedFile;
+  readonly "files.pickOpen": MiniappTransportPickedFile;
+  readonly "files.pickSave": MiniappTransportPickedFile;
   readonly "files.readHandle": Uint8Array;
   readonly "files.writeHandle": null;
   readonly "files.closeHandle": null;
-  readonly "files.importFile": PackTransportImport;
-  readonly "files.importFolder": PackTransportFolderImport;
+  readonly "files.importFile": MiniappTransportImport;
+  readonly "files.importFolder": MiniappTransportFolderImport;
   readonly setTitle: null;
   readonly openExternal: null;
 }

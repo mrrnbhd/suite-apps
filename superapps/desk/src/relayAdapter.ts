@@ -1,16 +1,16 @@
 import { randomUUID } from "node:crypto";
 
 /**
- * The pack-facing half of sync.
+ * The miniapp-facing half of sync.
  *
- * A pack receives one narrow service: open a pinned connection to this host's
- * relay, send opaque frames, receive opaque frames, close. The host opens the
+ * A miniapp receives one narrow service: open a pinned connection to this superapp's
+ * relay, send opaque frames, receive opaque frames, close. The superapp opens the
  * socket, keeps the token and never reads a frame. There is no general network
- * API here and no document: the only values a pack names are a relay address and
+ * API here and no document: the only values a miniapp names are a relay address and
  * its certificate pin, and the request is refused unless they match the relay
- * this host supervises.
+ * this superapp supervises.
  *
- * Every connection is scoped to the sender the host derived from the view: a
+ * Every connection is scoped to the sender the superapp derived from the view: a
  * token from one tab cannot be spent by another, and closing a view closes the
  * connections it owned.
  */
@@ -28,8 +28,8 @@ export function normaliseRelayFingerprint(value: string): string | null {
 export interface RelayScope {
   readonly webContentsId: number;
   readonly tabId: string;
-  readonly packId: string;
-  /** Whether the pack declared `relay`. The broker refuses again if it did not. */
+  readonly miniappId: string;
+  /** Whether the miniapp declared `relay`. The broker refuses again if it did not. */
   readonly allowed: boolean;
 }
 
@@ -45,7 +45,7 @@ export interface RelayConnectRequest {
 }
 
 export interface RelayIssued {
-  /** The only name for this connection across IPC. The pack keeps it in the preload. */
+  /** The only name for this connection across IPC. The miniapp keeps it in the preload. */
   readonly token: string;
   readonly url: string;
   readonly fingerprint: string | null;
@@ -79,11 +79,11 @@ export interface RelayBrokerOptions {
   readonly sink: RelayBrokerSink;
   /** Bounded so one tab cannot open an unbounded number of sockets. */
   readonly maxConnectionsPerTab?: number;
-  /** Bounded so a pack cannot ask the host to copy a document-sized buffer. */
+  /** Bounded so a miniapp cannot ask the superapp to copy a document-sized buffer. */
   readonly maxFrameBytes?: number;
 }
 
-/** A refusal a pack can read. The sentence names the next action, never a document. */
+/** A refusal a miniapp can read. The sentence names the next action, never a document. */
 export class RelayRefusedError extends Error {
   constructor(message: string) {
     super(message);
@@ -132,7 +132,7 @@ function requireFrame(value: unknown): Uint8Array {
 /**
  * The connection registry.
  *
- * `connect` is asynchronous because the socket must open before a pack can send
+ * `connect` is asynchronous because the socket must open before a miniapp can send
  * on it. A frame the relay delivers before the caller has the connection is held
  * by the same record, so nothing is dropped.
  */
@@ -150,7 +150,7 @@ export class RelayBroker {
 
   async connect(scope: RelayScope, value: unknown): Promise<RelayIssued> {
     if (!scope.allowed) {
-      throw new RelayRefusedError("the relay capability is not enabled for this pack");
+      throw new RelayRefusedError("the relay capability is not enabled for this miniapp");
     }
     const request = readRequest(value);
     const runtime = this.#options.runtime();
@@ -158,7 +158,7 @@ export class RelayBroker {
       throw new RelayRefusedError("the relay is not running yet");
     }
     if (request.url !== runtime.address) {
-      throw new RelayRefusedError("the relay capability connects only to this host's relay");
+      throw new RelayRefusedError("the relay capability connects only to this superapp's relay");
     }
 
     const expected = runtime.fingerprint;
@@ -228,7 +228,7 @@ export class RelayBroker {
 
   close(scope: RelayScope, token: unknown): void {
     const connection = this.#owned(scope, token);
-    this.#close(connection, "the pack closed the connection");
+    this.#close(connection, "the miniapp closed the connection");
   }
 
   /** Close every connection one tab owned. Called when its view is destroyed. */
@@ -267,7 +267,7 @@ export class RelayBroker {
     try {
       connection.socket?.close();
     } catch {
-      // The socket is already gone; the close notice is still the pack's answer.
+      // The socket is already gone; the close notice is still the miniapp's answer.
     }
     this.#options.sink.close(connection.scope.webContentsId, connection.token, reason);
   }

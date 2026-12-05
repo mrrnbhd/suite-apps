@@ -5,17 +5,17 @@ import { describe, expect, it } from "vitest";
 import {
   addTrustedPublisher,
   checkPublisherTrust,
-  generatePackKeyPair,
+  generateMiniappKeyPair,
   isPublisherKey,
   isSafePublisherId,
+  type MiniappManifest,
   normalisePublisherFingerprint,
-  type PackManifest,
-  parsePackManifest,
+  parseMiniappManifest,
   publisherKeyDigest,
   publisherKeyFingerprint,
   SUITE_PUBLISHER_ID,
   type TrustedPublisher,
-  verifyPackSignature,
+  verifyMiniappSignature,
 } from "./index.js";
 
 const GOLDEN = join(
@@ -23,9 +23,9 @@ const GOLDEN = join(
   "docs/spec/golden",
 );
 
-function golden(): { manifest: PackManifest; publicKey: string } {
+function golden(): { manifest: MiniappManifest; publicKey: string } {
   const raw: unknown = JSON.parse(readFileSync(join(GOLDEN, "manifest.json"), "utf8"));
-  const parsed = parsePackManifest(raw);
+  const parsed = parseMiniappManifest(raw);
   if (!parsed.ok) throw new Error(parsed.issues.map((issue) => issue.message).join("; "));
   return {
     manifest: parsed.value,
@@ -40,7 +40,7 @@ function store(...entries: readonly TrustedPublisher[]): readonly TrustedPublish
 describe("publisher fingerprints", () => {
   // spec: S2.1
   it("writes the SHA-256 of the key as upper-case colon pairs", async () => {
-    const keys = await generatePackKeyPair();
+    const keys = await generateMiniappKeyPair();
     const fingerprint = await publisherKeyFingerprint(keys.publicKeyBase64);
     expect(fingerprint).toMatch(/^[0-9A-F]{2}(?::[0-9A-F]{2}){31}$/u);
     expect(await normalisePublisherFingerprint(`sha256:${fingerprint.toLowerCase()}`)).toBe(
@@ -58,7 +58,7 @@ describe("publisher fingerprints", () => {
     expect(normalisePublisherFingerprint("AA:BB")).toBeNull();
     expect(isPublisherKey("AAAA")).toBe(false);
     expect(isPublisherKey("not base64 at all!")).toBe(false);
-    const keys = await generatePackKeyPair();
+    const keys = await generateMiniappKeyPair();
     expect(isPublisherKey(keys.publicKeyBase64)).toBe(true);
   });
 
@@ -92,7 +92,7 @@ describe("publisher trust decisions", () => {
     expect(trusted.ok).toBe(true);
     if (!trusted.ok) return;
     expect(trusted.publisher).toMatchObject({ id: "golden", key: publicKey });
-    expect(await verifyPackSignature(manifest, trusted.publisher.key)).toBe(true);
+    expect(await verifyMiniappSignature(manifest, trusted.publisher.key)).toBe(true);
   });
 
   // spec: S2.1
@@ -106,7 +106,7 @@ describe("publisher trust decisions", () => {
 
   // spec: S2.1
   it("refuses a key whose signature is valid but whose publisher is unknown", async () => {
-    const keys = await generatePackKeyPair();
+    const keys = await generateMiniappKeyPair();
     const decision = await checkPublisherTrust(
       { key: keys.publicKeyBase64, id: "stranger" },
       store({ id: "suite", key: "x5QN5OKEGya9gsrbNGaKZMfznsAv6+Cux/qrBYHuSfc=" }),
@@ -118,8 +118,8 @@ describe("publisher trust decisions", () => {
   });
 
   // spec: S2.2
-  it("refuses a pack that claims another publisher's id", async () => {
-    const keys = await generatePackKeyPair();
+  it("refuses a miniapp that claims another publisher's id", async () => {
+    const keys = await generateMiniappKeyPair();
     const decision = await checkPublisherTrust(
       { key: keys.publicKeyBase64, id: "suite" },
       store({ id: "acme", key: keys.publicKeyBase64 }),
@@ -132,7 +132,7 @@ describe("publisher trust decisions", () => {
 
   // spec: S2.2
   it("derives the id from the key when a manifest omits one", async () => {
-    const keys = await generatePackKeyPair();
+    const keys = await generateMiniappKeyPair();
     const decision = await checkPublisherTrust(
       { key: keys.publicKeyBase64 },
       store({ id: "acme", key: keys.publicKeyBase64 }),
@@ -151,7 +151,7 @@ describe("publisher trust decisions", () => {
 
   // spec: S2.1
   it("only falls back to the first-party key for a legacy manifest when asked", async () => {
-    const keys = await generatePackKeyPair();
+    const keys = await generateMiniappKeyPair();
     const firstParty = store({
       id: SUITE_PUBLISHER_ID,
       key: keys.publicKeyBase64,
@@ -176,7 +176,7 @@ describe("publisher trust decisions", () => {
 describe("adding a publisher", () => {
   // spec: S2.1
   it("adds a key only when the confirmed fingerprint is that key's fingerprint", async () => {
-    const keys = await generatePackKeyPair();
+    const keys = await generateMiniappKeyPair();
     const fingerprint = await publisherKeyFingerprint(keys.publicKeyBase64);
 
     const wrong = await addTrustedPublisher(store(), {
@@ -207,8 +207,8 @@ describe("adding a publisher", () => {
   });
 
   // spec: S2.1
-  it("derives the id from the key when a pack does not name one", async () => {
-    const keys = await generatePackKeyPair();
+  it("derives the id from the key when a miniapp does not name one", async () => {
+    const keys = await generateMiniappKeyPair();
     const fingerprint = await publisherKeyFingerprint(keys.publicKeyBase64);
     const added = await addTrustedPublisher(store(), {
       key: keys.publicKeyBase64,
@@ -221,8 +221,8 @@ describe("adding a publisher", () => {
 
   // spec: S2.2
   it("refuses an id another key already owns and a key already trusted elsewhere", async () => {
-    const first = await generatePackKeyPair();
-    const second = await generatePackKeyPair();
+    const first = await generateMiniappKeyPair();
+    const second = await generateMiniappKeyPair();
     const firstPrint = await publisherKeyFingerprint(first.publicKeyBase64);
     const secondPrint = await publisherKeyFingerprint(second.publicKeyBase64);
     const existing = store({ id: "acme", key: first.publicKeyBase64 });

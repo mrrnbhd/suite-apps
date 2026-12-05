@@ -1,25 +1,25 @@
 import { describe, expect, it } from "vitest";
 import declaration from "../../../../miniapps/planner/pack/miniapp.json";
 import {
-  createFrameHost,
+  createFrameSuperapp,
   type FileService,
   FRAME_PROTOCOL,
-  type FrameHost,
-  type ModuleHost,
-  type PackManifest,
+  type FrameSuperapp,
+  type MiniappManifest,
+  type ModuleSuperapp,
 } from "../contract/index.js";
-import type { PackFileBackend } from "../host/packFiles.js";
-import { createPackFilesWith } from "../host/packFiles.js";
-import { HOST_CONTRACT_VERSION } from "../host/packs.js";
+import type { MiniappFileBackend } from "../superapp/miniappFiles.js";
+import { createMiniappFilesWith } from "../superapp/miniappFiles.js";
+import { SUPERAPP_CONTRACT_VERSION } from "../superapp/miniapps.js";
 import { createFrameServer, type FrameServer } from "./frameBridge.js";
 
 /**
- * A pack that uses files, driven over the real frame protocol.
+ * A miniapp that uses files, driven over the real frame protocol.
  *
- * The fixture is the proof: a pack calls `host.files.write` and `read`, the
+ * The fixture is the proof: a miniapp calls `superapp.files.write` and `read`, the
  * request crosses a `postMessage`-shaped transport, the bridge maps the frame to
  * a store built from its own manifest, and the bytes come back. The two refusals
- * that matter most — a path outside the root and another pack's file — are
+ * that matter most — a path outside the root and another miniapp's file — are
  * asserted rather than described.
  */
 const bytes = (value: string): Uint8Array => new TextEncoder().encode(value);
@@ -41,7 +41,7 @@ const listeners = new Set<Listener>();
   listener: Listener,
 ) => listeners.delete(listener);
 
-class MemoryBackend implements PackFileBackend {
+class MemoryBackend implements MiniappFileBackend {
   readonly files = new Map<string, Uint8Array>();
   readonly directories = new Set<string>();
 
@@ -109,7 +109,7 @@ class MemoryBackend implements PackFileBackend {
   }
 }
 
-function host(): ModuleHost {
+function superapp(): ModuleSuperapp {
   return {
     moduleId: "alpha",
     documents: {
@@ -153,7 +153,7 @@ function host(): ModuleHost {
       cancelAll: async () => undefined,
     },
     identity: {
-      pack: async () => {
+      miniapp: async () => {
         throw new Error("unused");
       },
       sign: async () => {
@@ -164,7 +164,7 @@ function host(): ModuleHost {
   };
 }
 
-function manifest(id: string, capabilities: PackManifest["capabilities"]): PackManifest {
+function manifest(id: string, capabilities: MiniappManifest["capabilities"]): MiniappManifest {
   return {
     format: "suite.miniapp",
     id,
@@ -181,14 +181,14 @@ function manifest(id: string, capabilities: PackManifest["capabilities"]): PackM
 }
 
 interface Harness {
-  readonly client: FrameHost;
+  readonly client: FrameSuperapp;
   readonly server: FrameServer;
   readonly close: () => void;
 }
 
 /** A frame and its bridge, wired the way `postMessage` wires them. */
 function harness(options: {
-  readonly pack: PackManifest | null;
+  readonly miniapp: MiniappManifest | null;
   readonly files: FileService;
   readonly moduleId?: string;
 }): Harness {
@@ -209,15 +209,15 @@ function harness(options: {
   } as unknown as Window;
 
   server = createFrameServer({
-    host: host(),
-    manifest: () => options.pack,
+    superapp: superapp(),
+    manifest: () => options.miniapp,
     files: options.files,
     theme: () => ({ scheme: "light", density: "comfortable", variables: {} }),
     target: () => null,
   });
 
-  const client = createFrameHost({
-    moduleId: options.moduleId ?? options.pack?.id ?? "unknown",
+  const client = createFrameSuperapp({
+    moduleId: options.moduleId ?? options.miniapp?.id ?? "unknown",
     parent,
     requestTimeoutMs: 2_000,
   });
@@ -232,10 +232,10 @@ function harness(options: {
   };
 }
 
-describe("a pack using its own files across the frame bridge", () => {
+describe("a miniapp using its own files across the frame bridge", () => {
   it("writes, reads, lists and removes its own file", async () => {
-    const files = createPackFilesWith({ packId: "alpha" }, { backend: new MemoryBackend() });
-    const frame = harness({ pack: manifest("alpha", ["files"]), files });
+    const files = createMiniappFilesWith({ miniappId: "alpha" }, { backend: new MemoryBackend() });
+    const frame = harness({ miniapp: manifest("alpha", ["files"]), files });
     try {
       const entry = await frame.client.files.write("notes/day.txt", bytes("hello"));
       expect(entry).toMatchObject({
@@ -259,8 +259,8 @@ describe("a pack using its own files across the frame bridge", () => {
   });
 
   it("backs a file up and restores the bytes under the returned name", async () => {
-    const files = createPackFilesWith({ packId: "alpha" }, { backend: new MemoryBackend() });
-    const frame = harness({ pack: manifest("alpha", ["files"]), files });
+    const files = createMiniappFilesWith({ miniappId: "alpha" }, { backend: new MemoryBackend() });
+    const frame = harness({ miniapp: manifest("alpha", ["files"]), files });
     try {
       await frame.client.files.write("notes/day.txt", bytes("first"));
       const backup = await frame.client.files.backup("notes/day.txt");
@@ -271,12 +271,12 @@ describe("a pack using its own files across the frame bridge", () => {
     }
   });
 
-  it("refuses a path outside the root, and another pack's file", async () => {
+  it("refuses a path outside the root, and another miniapp's file", async () => {
     // One backend, so the isolation is the store's roots doing the work rather
     // than two fakes that could never see each other anyway.
     const backend = new MemoryBackend();
-    const alpha = createPackFilesWith({ packId: "alpha" }, { backend });
-    const first = harness({ pack: manifest("alpha", ["files"]), files: alpha });
+    const alpha = createMiniappFilesWith({ miniappId: "alpha" }, { backend });
+    const first = harness({ miniapp: manifest("alpha", ["files"]), files: alpha });
     try {
       await first.client.files.write("notes/day.txt", bytes("alpha only"));
       await expect(first.client.files.read("../beta/secret.txt")).rejects.toThrow(
@@ -289,8 +289,8 @@ describe("a pack using its own files across the frame bridge", () => {
       first.close();
     }
 
-    const beta = createPackFilesWith({ packId: "beta" }, { backend });
-    const second = harness({ pack: manifest("beta", ["files"]), files: beta });
+    const beta = createMiniappFilesWith({ miniappId: "beta" }, { backend });
+    const second = harness({ miniapp: manifest("beta", ["files"]), files: beta });
     try {
       expect(await second.client.files.list()).toEqual([]);
       await expect(second.client.files.read("notes/day.txt")).rejects.toThrow(
@@ -301,10 +301,13 @@ describe("a pack using its own files across the frame bridge", () => {
     }
   });
 
-  it("separates two publishers of the same pack id under one backend", async () => {
+  it("separates two publishers of the same miniapp id under one backend", async () => {
     const backend = new MemoryBackend();
-    const firstParty = createPackFilesWith({ packId: "shared" }, { backend });
-    const other = createPackFilesWith({ packId: "shared", publisherId: "other" }, { backend });
+    const firstParty = createMiniappFilesWith({ miniappId: "shared" }, { backend });
+    const other = createMiniappFilesWith(
+      { miniappId: "shared", publisherId: "other" },
+      { backend },
+    );
 
     await firstParty.write("notes/today.txt", bytes("first party"));
 
@@ -317,7 +320,7 @@ describe("a pack using its own files across the frame bridge", () => {
   });
 
   it("exposes the person's picker, export and share", async () => {
-    const store = createPackFilesWith({ packId: "alpha" }, { backend: new MemoryBackend() });
+    const store = createMiniappFilesWith({ miniappId: "alpha" }, { backend: new MemoryBackend() });
     const files: FileService = {
       ...store,
       pickOpen: async () => ({
@@ -328,7 +331,7 @@ describe("a pack using its own files across the frame bridge", () => {
       exportFile: async () => ({ ok: true, uri: "file:///documents/export.planner" }),
       share: async (input) => ({ ok: true, name: input.name }),
     };
-    const frame = harness({ pack: manifest("alpha", ["files"]), files });
+    const frame = harness({ miniapp: manifest("alpha", ["files"]), files });
     try {
       const picked = await frame.client.files.pickOpen([
         { name: "Planner workspace", extensions: ["planner"] },
@@ -358,8 +361,8 @@ describe("a pack using its own files across the frame bridge", () => {
   });
 
   it("creates a directory, refuses a stale write, honours maxBytes and removes recursively", async () => {
-    const files = createPackFilesWith({ packId: "alpha" }, { backend: new MemoryBackend() });
-    const frame = harness({ pack: manifest("alpha", ["files"]), files });
+    const files = createMiniappFilesWith({ miniappId: "alpha" }, { backend: new MemoryBackend() });
+    const frame = harness({ miniapp: manifest("alpha", ["files"]), files });
     try {
       await frame.client.files.mkdir("notes/archive");
       expect((await frame.client.files.stat("notes/archive"))?.kind).toBe("directory");
@@ -383,8 +386,8 @@ describe("a pack using its own files across the frame bridge", () => {
   });
 
   it("ignores an unknown unlock token and keeps the held lock", async () => {
-    const files = createPackFilesWith({ packId: "alpha" }, { backend: new MemoryBackend() });
-    const frame = harness({ pack: manifest("alpha", ["files"]), files });
+    const files = createMiniappFilesWith({ miniappId: "alpha" }, { backend: new MemoryBackend() });
+    const frame = harness({ miniapp: manifest("alpha", ["files"]), files });
     try {
       const lock = await frame.client.files.lock("notes/day.txt");
 
@@ -403,8 +406,8 @@ describe("a pack using its own files across the frame bridge", () => {
   });
 
   it("holds one writer per path and refuses a second lock", async () => {
-    const files = createPackFilesWith({ packId: "alpha" }, { backend: new MemoryBackend() });
-    const frame = harness({ pack: manifest("alpha", ["files"]), files });
+    const files = createMiniappFilesWith({ miniappId: "alpha" }, { backend: new MemoryBackend() });
+    const frame = harness({ miniapp: manifest("alpha", ["files"]), files });
     try {
       const lock = await frame.client.files.lock("notes/day.txt");
       expect(lock.path).toBe("notes/day.txt");
@@ -420,14 +423,17 @@ describe("a pack using its own files across the frame bridge", () => {
     }
   });
 
-  it("serves the one Planner pack's declared files capability", async () => {
-    // The same signed artifact runs on both hosts, so this reads the pack's
+  it("serves the one Planner miniapp's declared files capability", async () => {
+    // The same signed artifact runs on both superapps, so this reads the miniapp's
     // own manifest rather than a Go-only copy that could drift.
     expect(declaration.capabilities).toContain("files");
     expect(declaration.contractVersion).toBeGreaterThanOrEqual(1);
-    expect(declaration.contractVersion).toBeLessThanOrEqual(HOST_CONTRACT_VERSION);
+    expect(declaration.contractVersion).toBeLessThanOrEqual(SUPERAPP_CONTRACT_VERSION);
 
-    const store = createPackFilesWith({ packId: "planner" }, { backend: new MemoryBackend() });
+    const store = createMiniappFilesWith(
+      { miniappId: "planner" },
+      { backend: new MemoryBackend() },
+    );
     const files: FileService = {
       ...store,
       pickOpen: async () => ({
@@ -438,10 +444,10 @@ describe("a pack using its own files across the frame bridge", () => {
       share: async (input) => ({ ok: true, name: input.name }),
     };
     const planner = {
-      ...manifest("planner", declaration.capabilities as PackManifest["capabilities"]),
+      ...manifest("planner", declaration.capabilities as MiniappManifest["capabilities"]),
       contractVersion: declaration.contractVersion,
     };
-    const frame = harness({ pack: planner, files });
+    const frame = harness({ miniapp: planner, files });
     try {
       const picked = await frame.client.files.pickOpen([
         { name: "Planner workspace", extensions: ["planner"] },
@@ -460,9 +466,9 @@ describe("a pack using its own files across the frame bridge", () => {
     }
   });
 
-  it("refuses every file request when the pack did not declare files", async () => {
-    const files = createPackFilesWith({ packId: "alpha" }, { backend: new MemoryBackend() });
-    const frame = harness({ pack: manifest("alpha", ["documents"]), files });
+  it("refuses every file request when the miniapp did not declare files", async () => {
+    const files = createMiniappFilesWith({ miniappId: "alpha" }, { backend: new MemoryBackend() });
+    const frame = harness({ miniapp: manifest("alpha", ["documents"]), files });
     try {
       await expect(frame.client.files.list()).rejects.toThrow(/does not declare it/u);
       await expect(frame.client.files.write("a.txt", bytes("no"))).rejects.toThrow(
@@ -473,11 +479,11 @@ describe("a pack using its own files across the frame bridge", () => {
     }
   });
 
-  it("refuses file requests when the frame has no pack identity", async () => {
-    const files = createPackFilesWith({ packId: "alpha" }, { backend: new MemoryBackend() });
-    const frame = harness({ pack: null, files });
+  it("refuses file requests when the frame has no miniapp identity", async () => {
+    const files = createMiniappFilesWith({ miniappId: "alpha" }, { backend: new MemoryBackend() });
+    const frame = harness({ miniapp: null, files });
     try {
-      await expect(frame.client.files.list()).rejects.toThrow(/no installed pack identity/u);
+      await expect(frame.client.files.list()).rejects.toThrow(/no installed miniapp identity/u);
     } finally {
       frame.close();
     }

@@ -1,20 +1,20 @@
 /**
- * What a pack may ask the host for.
+ * What a miniapp may ask the superapp for.
  *
- * One vocabulary for desktop and mobile. A host refuses a capability it does not
- * implement, rather than loading a pack into a half-working bridge.
+ * One vocabulary for desktop and mobile. A superapp refuses a capability it does not
+ * implement, rather than loading a miniapp into a half-working bridge.
  *
- * `files` is the pack's own scoped storage: relative paths inside the pack's
+ * `files` is the miniapp's own scoped storage: relative paths inside the miniapp's
  * root, plus user-consented external file handles. `storage` is the small
  * key-value service the mobile container already exposes. `relay` is an opaque
  * frame transport, not a general socket.
  *
- * `identity.pack` is the per-pack derived identity (S2.6, S4.7); it names no
+ * `identity.miniapp` is the per-miniapp derived identity (S2.6, S4.7); it names no
  * device key and carries no relay role. The media and `sync` families in the
  * spec table are still target capabilities and are not admitted here until a
- * host serves them.
+ * superapp serves them.
  */
-export const PACK_CAPABILITIES = [
+export const MINIAPP_CAPABILITIES = [
   "documents",
   "storage",
   "files",
@@ -23,11 +23,11 @@ export const PACK_CAPABILITIES = [
   "network",
   "relay",
   "commands",
-  "identity.pack",
+  "identity.miniapp",
 ] as const;
 
-export type PackCapability = (typeof PACK_CAPABILITIES)[number];
+export type MiniappCapability = (typeof MINIAPP_CAPABILITIES)[number];
 
-export function isPackCapability(value: unknown): value is PackCapability {
-  return typeof value === "string" && (PACK_CAPABILITIES as readonly string[]).includes(value);
+export function isMiniappCapability(value: unknown): value is MiniappCapability {
+  return typeof value === "string" && (MINIAPP_CAPABILITIES as readonly string[]).includes(value);
 }

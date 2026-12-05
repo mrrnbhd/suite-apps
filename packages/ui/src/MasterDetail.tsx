@@ -8,7 +8,7 @@ import { useViewport } from "./viewport.js";
  * A list and the record it opens, at every width.
  *
  * A desktop keeps the list visible beside the record; a phone cannot, so the same selection
- * becomes two screens and the record gets a real Back control. Packs used to make that choice
+ * becomes two screens and the record gets a real Back control. Miniapps used to make that choice
  * themselves — some duplicated the list, some hid the rail and left no way back, some used a
  * CSS breakpoint that disagreed with the shell's. This is the decision once.
  *

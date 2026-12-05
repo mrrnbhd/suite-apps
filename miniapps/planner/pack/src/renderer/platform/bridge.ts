@@ -9,7 +9,7 @@ import type { PlannerBridge } from "../../core/index.js";
  * absent.
  */
 export interface RecentDocumentRow {
-  readonly packId: string;
+  readonly miniappId: string;
   readonly documentId: string | null;
   readonly name: string | null;
   readonly openedAt: number;

@@ -9,9 +9,9 @@ import { installConsentInput } from "./firstRunInstall.js";
 /**
  * The shared consent rules against the desktop's file adapter.
  *
- * The rules themselves are in `@suite/superapp-runtime/policy`, where both hosts run the
+ * The rules themselves are in `@suite/superapp-runtime/policy`, where both superapps run the
  * same suite; this file supplies the file beside the trust store and keeps the
- * one assertion that is about this host's wiring rather than its policy.
+ * one assertion that is about this superapp's wiring rather than its policy.
  */
 
 let root = "";
@@ -43,7 +43,7 @@ const harness: ConsentHarness = {
     };
   },
 
-  denialSentence: "Recent documents are off; this app may not read the host's recent list.",
+  denialSentence: "Recent documents are off; this app may not read the superapp's recent list.",
 };
 
 describeConsentRecord(harness);
@@ -55,11 +55,11 @@ describe("the desktop's install paths", () => {
     // catalogue path once skipped it, which left a catalogue install unanswered.
     const source = await readFile(new URL("./main.ts", import.meta.url), "utf8");
     const filePath = source.slice(
-      source.indexOf("async function installPackFromFile"),
-      source.indexOf("async function installPackFromCatalogue"),
+      source.indexOf("async function installMiniappFromFile"),
+      source.indexOf("async function installMiniappFromCatalogue"),
     );
     const cataloguePath = source.slice(
-      source.indexOf("async function installPackFromCatalogue"),
+      source.indexOf("async function installMiniappFromCatalogue"),
       source.indexOf("function catalogueActionFor"),
     );
     expect(filePath).toContain("recordInstallConsent(installed)");
@@ -71,7 +71,7 @@ describe("the desktop's install paths", () => {
     const source = await readFile(new URL("./main.ts", import.meta.url), "utf8");
     const detail = source.slice(
       source.indexOf("function consentDetail"),
-      source.indexOf("async function ensurePackConsent"),
+      source.indexOf("async function ensureMiniappConsent"),
     );
     expect(detail).toContain("first time");
     expect(detail).not.toContain("shown when the app was installed");
@@ -90,20 +90,20 @@ describe("the desktop's install consent record", () => {
   // spec: S4.2, S2.5
   it("records only the required list, so optional relay and commands are never granted by installing", async () => {
     const handle = await harness.open();
-    const pack = {
+    const miniapp = {
       id: "canvas",
       version: "0.1.13",
       publisher: { id: "suite" },
       // A Canvas/Planner-shaped manifest: these are required; relay and commands are optional.
-      requiredCapabilities: ["documents", "files", "network", "identity.pack"],
-      capabilities: ["documents", "files", "network", "identity.pack", "relay", "commands"],
+      requiredCapabilities: ["documents", "files", "network", "identity.miniapp"],
+      capabilities: ["documents", "files", "network", "identity.miniapp", "relay", "commands"],
     } as const;
 
-    await handle.record.recordInstall(installConsentInput(pack));
+    await handle.record.recordInstall(installConsentInput(miniapp));
 
     const base = {
       publisherId: "suite",
-      packId: "canvas",
+      miniappId: "canvas",
       version: "0.1.13",
       reason: "shown at install",
     };
@@ -117,7 +117,7 @@ describe("the desktop's install consent record", () => {
     expect(written.entries.map((entry) => entry.capability).sort()).toEqual([
       "documents",
       "files",
-      "identity.pack",
+      "identity.miniapp",
       "network",
     ]);
 

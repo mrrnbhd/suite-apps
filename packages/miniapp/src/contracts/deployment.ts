@@ -5,7 +5,7 @@ import { type ContractParse, parseWith } from "./parse.js";
 /**
  * `suite.deployment` — what a control plane says it is.
  *
- * This is the document that replaces a local "self-host" boolean. A flag in a
+ * This is the document that replaces a local "self-superapp" boolean. A flag in a
  * config file can be flipped and cannot be an entitlement boundary, so the flag
  * moves into a document the operator signs and the app verifies.
  *
@@ -37,7 +37,7 @@ export const suiteDeploymentAuthSchema = z
 
 /**
  * Deployment capabilities. `billing` says the operator runs a paid plan at all;
- * `selfHost` says this deployment is the operator's own rather than the hosted
+ * `selfSuperapp` says this deployment is the operator's own rather than the hosted
  * one. Neither is a licence: a self-hosted control plane still mints and checks
  * entitlements, it just does not sell them.
  */
@@ -45,7 +45,7 @@ export const suiteDeploymentFeaturesSchema = z
   .object({
     billing: z.boolean().default(false),
     bundles: z.boolean().default(false),
-    selfHost: z.boolean().default(false),
+    selfSuperapp: z.boolean().default(false),
   })
   .strict();
 

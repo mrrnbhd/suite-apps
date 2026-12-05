@@ -422,14 +422,14 @@ codec, the superapps and the device pass exist.
   another publisher starts a new identity. A superapp gives a miniapp the public half and signs only the
   miniapp's own data; a miniapp key must not sign relay frames, relay role records or membership
   changes. The superapp's derivation and signing guard are in
-  [superapps/desk/src/packIdentityKey.ts](../../../superapps/desk/src/packIdentityKey.ts) and
+  [superapps/desk/src/miniappIdentityKey.ts](../../../superapps/desk/src/miniappIdentityKey.ts) and
   [its decisions](../explanation/superapp-decisions.md#miniapp-identity-and-keys). Both superapps
   derive the key over the same tuple and label, but each keeps its own device key and there is no
   portable or recoverable identity yet (S2.8), so a miniapp sees a different public key per device;
   that portability is the remaining gap.
 - **One signed artifact, two transports (recorded 2026-12-01).** `@suite/miniapp` is the miniapp contract
   for both superapps: manifest, capabilities, contributions, file hashes, canonical bytes and Ed25519
-  verification. `scripts/pack.mjs` signs one `.suiteminiapp`, and Suite Desk and Suite Go verify the
+  verification. `scripts/miniapp.mjs` signs one `.suiteminiapp`, and Suite Desk and Suite Go verify the
   same canonical bytes, so either superapp installs it. Go defaults `independent` when the shared
   manifest omits it, as it already defaults `isolation` (`isolated`). The superapps differ by transport
   (Desk's contextBridge preload; Go's `suite.frame.v1` iframe bootstrap) and by the capabilities they
@@ -529,7 +529,7 @@ The spec keeps its two normative papers; neither of these adds a clause.
 
 - **The derivation is already ours.** Antler derives a per-origin Ed25519 key from a user-held root key
   with HKDF-SHA256 and a domain-separated label, with the origin in the `info` field. That is the shape
-  `identity.miniapp` already uses (`suite/miniapp-identity/v1`, `superapps/desk/src/packIdentityKey.ts`,
+  `identity.miniapp` already uses (`suite/miniapp-identity/v1`, `superapps/desk/src/miniappIdentityKey.ts`,
   `superapps/go/src/contract/identity.ts`) with `(publisher id, miniapp id)` where Antler puts the origin.
   It is the construction the absent portable key (S2.8) should take: one root seed, one derived key per
   scope, and a deterministic result that survives export and import.

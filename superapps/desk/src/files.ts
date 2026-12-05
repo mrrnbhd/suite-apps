@@ -2,18 +2,22 @@ import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import { isSafePublisherId } from "@suite/miniapp/trust";
 import type { FileEntry, FileReadOptions, FileWriteOptions } from "@suite/miniapp-runtime";
-import { FileStoreError, PackFileStore, type RemoveOptions } from "@suite/superapp-runtime/host";
+import {
+  FileStoreError,
+  MiniappFileStore,
+  type RemoveOptions,
+} from "@suite/superapp-runtime/superapp";
 import { isSafeContainerId } from "./container.js";
-import { FIRST_PARTY_PUBLISHER_ID, packStorageKey } from "./packIdentity.js";
-import { isSafePackId, packAllows } from "./packs.js";
-import type { PackCapability } from "./shared.js";
+import { FIRST_PARTY_PUBLISHER_ID, miniappStorageKey } from "./miniappIdentity.js";
+import { isSafeMiniappId, miniappAllows } from "./miniapps.js";
+import type { MiniappCapability } from "./shared.js";
 
 /**
- * A pack's scoped files, keyed by the sender the host already resolved.
+ * A miniapp's scoped files, keyed by the sender the superapp already resolved.
  *
- * One `PackFileStore` exists per `(container, publisher, pack)`, opened lazily on
- * first use under the host-owned `<dataRoot>/files/<container>/<segment>` root.
- * The store is not part of the pack's code root, so reinstalling a pack never
+ * One `MiniappFileStore` exists per `(container, publisher, miniapp)`, opened lazily on
+ * first use under the superapp-owned `<dataRoot>/files/<container>/<segment>` root.
+ * The store is not part of the miniapp's code root, so reinstalling a miniapp never
  * touches the person's data, and a different publisher under the same id gets a
  * different segment and therefore inherits nothing (S2.2).
  *
@@ -24,10 +28,10 @@ import type { PackCapability } from "./shared.js";
  */
 export interface FilesSender {
   readonly containerId: string;
-  readonly packId: string;
+  readonly miniappId: string;
   readonly tabId: string;
-  readonly pack: {
-    readonly capabilities: readonly PackCapability[];
+  readonly miniapp: {
+    readonly capabilities: readonly MiniappCapability[];
     readonly publisher?: { readonly id: string } | null;
   };
 }
@@ -35,7 +39,7 @@ export interface FilesSender {
 export interface FilesScope {
   readonly containerId: string;
   readonly publisherId: string;
-  readonly packId: string;
+  readonly miniappId: string;
   readonly owner: string;
 }
 
@@ -43,19 +47,19 @@ export interface FilesScope {
  * The scope a sender may use, or `null` when it declared no `files`.
  *
  * This is the one place the capability gate lives, so a channel that forgets to
- * check still cannot reach a store. A development pack has no publisher and
+ * check still cannot reach a store. A development miniapp has no publisher and
  * keeps the first-party segment.
  */
 export function filesScope(sender: FilesSender): FilesScope | null {
-  if (!isSafeContainerId(sender.containerId) || !isSafePackId(sender.packId)) return null;
+  if (!isSafeContainerId(sender.containerId) || !isSafeMiniappId(sender.miniappId)) return null;
   if (sender.tabId.length === 0) return null;
-  if (!packAllows(sender.pack, "files")) return null;
-  const publisherId = sender.pack.publisher?.id ?? FIRST_PARTY_PUBLISHER_ID;
+  if (!miniappAllows(sender.miniapp, "files")) return null;
+  const publisherId = sender.miniapp.publisher?.id ?? FIRST_PARTY_PUBLISHER_ID;
   if (!isSafePublisherId(publisherId)) return null;
   return {
     containerId: sender.containerId,
     publisherId,
-    packId: sender.packId,
+    miniappId: sender.miniappId,
     owner: sender.tabId,
   };
 }
@@ -85,18 +89,18 @@ interface HeldLock {
 }
 
 function scopeKey(scope: FilesScope): string {
-  if (!isSafeContainerId(scope.containerId) || !isSafePackId(scope.packId)) {
+  if (!isSafeContainerId(scope.containerId) || !isSafeMiniappId(scope.miniappId)) {
     throw new FileStoreError("invalid-path", "invalid file scope");
   }
   if (!isSafePublisherId(scope.publisherId)) {
     throw new FileStoreError("invalid-path", "invalid file scope");
   }
-  return `${scope.containerId}:${scope.publisherId}:${scope.packId}`;
+  return `${scope.containerId}:${scope.publisherId}:${scope.miniappId}`;
 }
 
-export class PackFilesService {
+export class MiniappFilesService {
   readonly #root: string;
-  readonly #stores = new Map<string, Promise<PackFileStore>>();
+  readonly #stores = new Map<string, Promise<MiniappFileStore>>();
   readonly #locks = new Map<string, HeldLock>();
 
   constructor(root: string) {
@@ -152,7 +156,7 @@ export class PackFilesService {
   /**
    * Release a token, but only for the tab that took it.
    *
-   * An unknown token, or one held by another tab or pack, is ignored. That keeps
+   * An unknown token, or one held by another tab or miniapp, is ignored. That keeps
    * a guessed token from becoming a way to drop another view's writer.
    */
   async unlock(scope: FilesScope, token: string): Promise<void> {
@@ -175,13 +179,13 @@ export class PackFilesService {
     }
   }
 
-  #store(scope: FilesScope): Promise<PackFileStore> {
+  #store(scope: FilesScope): Promise<MiniappFileStore> {
     const key = scopeKey(scope);
     const existing = this.#stores.get(key);
     if (existing !== undefined) return existing;
 
-    const opening = PackFileStore.open(
-      join(this.#root, scope.containerId, packStorageKey(scope.publisherId, scope.packId)),
+    const opening = MiniappFileStore.open(
+      join(this.#root, scope.containerId, miniappStorageKey(scope.publisherId, scope.miniappId)),
     );
     this.#stores.set(key, opening);
     void opening.catch(() => {

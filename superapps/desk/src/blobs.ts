@@ -2,34 +2,34 @@ import { createHash, randomUUID } from "node:crypto";
 import type { Dirent } from "node:fs";
 import { lstat, mkdir, open, readdir, readFile, rename, rm } from "node:fs/promises";
 import { join } from "node:path";
-import type { PackBlob, PackBlobClass } from "@suite/miniapp";
+import type { MiniappBlob, MiniappBlobClass } from "@suite/miniapp";
 import { isSafeContainerId } from "./container.js";
-import { FIRST_PARTY_PUBLISHER_ID, packStorageKey } from "./packIdentity.js";
-import { isSafePackId } from "./packs.js";
+import { FIRST_PARTY_PUBLISHER_ID, miniappStorageKey } from "./miniappIdentity.js";
+import { isSafeMiniappId } from "./miniapps.js";
 
 /**
- * A pack's blobs, classified so backup and export can tell an asset from a
- * cache without asking the pack (S6.7).
+ * A miniapp's blobs, classified so backup and export can tell an asset from a
+ * cache without asking the miniapp (S6.7).
  *
  * There are three stores, one per class: `asset` is exported and backed up,
  * `derived` is backed up but not exported by default, and `cache` is
  * disposable. A manifest names a store and declares its class; the class is the
- * physical store, so a pack that names the same class twice still shares one
+ * physical store, so a miniapp that names the same class twice still shares one
  * content-addressed directory. Every path is scoped to the sender's
- * `(container, publisher, pack)` and named by the SHA-256 of the bytes:
+ * `(container, publisher, miniapp)` and named by the SHA-256 of the bytes:
  *
- *   <data root>/blobs/<container>/<pack>/<class>/<sha256>          first party
- *   <data root>/blobs/<container>/<publisher>~<pack>/<class>/<sha256>  another publisher
+ *   <data root>/blobs/<container>/<miniapp>/<class>/<sha256>          first party
+ *   <data root>/blobs/<container>/<publisher>~<miniapp>/<class>/<sha256>  another publisher
  *
  * The first-party publisher keeps the pre-S2.1 segment, so existing blobs are not
- * moved; another publisher under the same pack id starts empty (S2.2).
+ * moved; another publisher under the same miniapp id starts empty (S2.2).
  *
- * The store is not part of the pack's code root, so reinstalling a pack never
+ * The store is not part of the miniapp's code root, so reinstalling a miniapp never
  * touches the person's blobs. A read recomputes the hash and refuses a file that
- * does not match, so a damaged copy is never handed to the pack as if it were
+ * does not match, so a damaged copy is never handed to the miniapp as if it were
  * the blob. `cache` can be cleared wholesale; clearing it touches no asset or
- * derived blob. The host cannot prove that a cache blob is regenerable, so
- * "never the only copy" stays the pack's promise, checked by this store only in
+ * derived blob. The superapp cannot prove that a cache blob is regenerable, so
+ * "never the only copy" stays the miniapp's promise, checked by this store only in
  * that it never places an asset or derived blob in the cache store.
  *
  * Errors name no path. A Node filesystem error carries an absolute path, and
@@ -38,16 +38,16 @@ import { isSafePackId } from "./packs.js";
  */
 
 /** The three classes, in the order a person would back them up. */
-export const BLOB_CLASSES: readonly PackBlobClass[] = ["asset", "derived", "cache"];
+export const BLOB_CLASSES: readonly MiniappBlobClass[] = ["asset", "derived", "cache"];
 
 const SHA256 = /^[a-f0-9]{64}$/u;
 const STORE = /^[a-z0-9][a-z0-9-]{0,31}$/u;
 const TEMPORARY_INFIX = ".tmp-";
 
-/** Where a pack's blobs sit. The caller supplies the container and pack it already resolved. */
+/** Where a miniapp's blobs sit. The caller supplies the container and miniapp it already resolved. */
 export interface BlobScope {
   readonly containerId: string;
-  readonly packId: string;
+  readonly miniappId: string;
   /** Defaults to the first-party publisher, which keeps the pre-S2.1 segment. */
   readonly publisherId?: string;
 }
@@ -55,7 +55,7 @@ export interface BlobScope {
 /** A stored blob's identity. `bytes` is the length of the content, not of a file on disk. */
 export interface BlobEntry {
   readonly store: string;
-  readonly class: PackBlobClass;
+  readonly class: MiniappBlobClass;
   readonly sha256: string;
   readonly bytes: number;
 }
@@ -67,7 +67,7 @@ export interface BlobContents extends BlobEntry {
 
 export type BlobErrorKind = "invalid" | "undeclared" | "corrupt" | "failed";
 
-/** A refusal that names no path, so it is safe to hand to a pack. */
+/** A refusal that names no path, so it is safe to hand to a miniapp. */
 export class BlobError extends Error {
   readonly kind: BlobErrorKind;
 
@@ -98,14 +98,14 @@ export class BlobStores {
     this.#root = root;
   }
 
-  #packRoot(scope: BlobScope): string {
+  #miniappRoot(scope: BlobScope): string {
     if (!isSafeContainerId(scope.containerId)) {
       throw new BlobError("invalid", "invalid container id");
     }
-    if (!isSafePackId(scope.packId)) throw new BlobError("invalid", "invalid pack id");
+    if (!isSafeMiniappId(scope.miniappId)) throw new BlobError("invalid", "invalid miniapp id");
     const publisherId = scope.publisherId ?? FIRST_PARTY_PUBLISHER_ID;
     try {
-      return join(this.#root, scope.containerId, packStorageKey(publisherId, scope.packId));
+      return join(this.#root, scope.containerId, miniappStorageKey(publisherId, scope.miniappId));
     } catch {
       throw new BlobError("invalid", "invalid publisher id");
     }
@@ -114,19 +114,22 @@ export class BlobStores {
   /**
    * The one declaration for a store name, or a refusal.
    *
-   * A pack must declare the store before it writes to it, and the declaration's
+   * A miniapp must declare the store before it writes to it, and the declaration's
    * class decides which of the three physical stores holds the bytes.
    */
-  #declaration(declarations: readonly PackBlob[], store: string): PackBlob {
+  #declaration(declarations: readonly MiniappBlob[], store: string): MiniappBlob {
     if (!STORE.test(store)) throw new BlobError("invalid", "invalid blob store name");
     const matches = declarations.filter((declaration) => declaration.store === store);
     if (matches.length === 0) {
-      throw new BlobError("undeclared", `This pack does not declare a blob store named ${store}.`);
+      throw new BlobError(
+        "undeclared",
+        `This miniapp does not declare a blob store named ${store}.`,
+      );
     }
     if (matches.length > 1) {
       throw new BlobError(
         "invalid",
-        `This pack declares the blob store ${store} more than once, so the host cannot choose its class.`,
+        `This miniapp declares the blob store ${store} more than once, so the superapp cannot choose its class.`,
       );
     }
     const declaration = matches[0];
@@ -136,15 +139,15 @@ export class BlobStores {
     return declaration;
   }
 
-  #file(scope: BlobScope, declaration: PackBlob, sha256: string): string {
+  #file(scope: BlobScope, declaration: MiniappBlob, sha256: string): string {
     if (!SHA256.test(sha256)) throw new BlobError("invalid", "invalid blob address");
-    return join(this.#packRoot(scope), declaration.class, sha256);
+    return join(this.#miniappRoot(scope), declaration.class, sha256);
   }
 
   /** Store bytes under their own SHA-256. Writing the same bytes twice is one blob. */
   async put(
     scope: BlobScope,
-    declarations: readonly PackBlob[],
+    declarations: readonly MiniappBlob[],
     store: string,
     bytes: Uint8Array,
   ): Promise<BlobEntry> {
@@ -153,7 +156,7 @@ export class BlobStores {
     const sha256 = checksum(bytes);
     const file = this.#file(scope, declaration, sha256);
     try {
-      await mkdir(join(this.#packRoot(scope), declaration.class), { recursive: true });
+      await mkdir(join(this.#miniappRoot(scope), declaration.class), { recursive: true });
       await this.#writeAtomically(file, bytes);
     } catch (error) {
       if (error instanceof BlobError) throw error;
@@ -167,11 +170,11 @@ export class BlobStores {
    *
    * The bytes are hashed again on the way out. A file that no longer matches its
    * address is refused rather than returned, so a damaged cache or a partial
-   * copy cannot masquerade as the content the pack stored.
+   * copy cannot masquerade as the content the miniapp stored.
    */
   async get(
     scope: BlobScope,
-    declarations: readonly PackBlob[],
+    declarations: readonly MiniappBlob[],
     store: string,
     sha256: string,
   ): Promise<BlobContents | null> {
@@ -199,11 +202,11 @@ export class BlobStores {
   /** Every blob in one declared store, sorted by address. */
   async list(
     scope: BlobScope,
-    declarations: readonly PackBlob[],
+    declarations: readonly MiniappBlob[],
     store: string,
   ): Promise<readonly BlobEntry[]> {
     const declaration = this.#declaration(declarations, store);
-    const directory = join(this.#packRoot(scope), declaration.class);
+    const directory = join(this.#miniappRoot(scope), declaration.class);
     let entries: Dirent[];
     try {
       entries = await readdir(directory, { withFileTypes: true });
@@ -233,12 +236,12 @@ export class BlobStores {
   }
 
   /**
-   * Drop the whole `cache` store for a pack and report how many blobs went.
+   * Drop the whole `cache` store for a miniapp and report how many blobs went.
    *
    * Clearing cache is always safe by declaration: no asset or derived blob is
    * stored under this class, so losing it loses nothing the person made.
    */
-  async clearCache(scope: BlobScope, declarations: readonly PackBlob[]): Promise<number> {
+  async clearCache(scope: BlobScope, declarations: readonly MiniappBlob[]): Promise<number> {
     // Validate every declaration before removing anything, so a bad declaration
     // cannot leave a half-cleared store.
     for (const declaration of declarations) {
@@ -249,7 +252,7 @@ export class BlobStores {
         );
       }
     }
-    const directory = join(this.#packRoot(scope), "cache");
+    const directory = join(this.#miniappRoot(scope), "cache");
     let count = 0;
     try {
       const entries = await readdir(directory, { withFileTypes: true });

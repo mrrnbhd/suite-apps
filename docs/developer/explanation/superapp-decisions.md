@@ -30,7 +30,7 @@ sits.
   the relay worker and gives a miniapp one pinned connection to it, and only while that relay is ready.
 - `capabilities` is the required list and `optionalCapabilities` is what a miniapp may use when the
   superapp serves it. A missing required capability refuses the miniapp; a missing optional one degrades.
-  The loaded summary carries both lists, so `packAllows` grants a served optional service while the
+  The loaded summary carries both lists, so `miniappAllows` grants a served optional service while the
   miniapp still loads where that service is absent. Planner's `relay` is the first use: Desk syncs,
   and a superapp without the transport runs the same miniapp as a local-only planner (S4.1, S7.1).
 - Browser storage is not the `storage` capability. Every miniapp has its own persistent session
@@ -43,7 +43,7 @@ sits.
 
 ## Identity, origin and session
 
-- A miniapp's origin is `suite-pack://<container-id>.<miniapp-id>/`; its session is
+- A miniapp's origin is `suite-miniapp://<container-id>.<miniapp-id>/`; its session is
   `persist:<container-id>:<miniapp-id>`. The two travel together. A miniapp that loads from another origin
   is a bug. V1 uses the `default` container; its id is in the path, origin and partition from day
   one so adding containers is a UI change, not a storage migration.
@@ -90,7 +90,7 @@ sits.
   `.planner`, `.budget` or miniapp document.
 - The `files` capability is a scoped filesystem: relative paths inside the miniapp's root, superapp-owned
   atomic writes, backups and locks; absolute paths, `..`, symlinks and non-regular files refused.
-  Each `(container, miniapp)` gets one `PackFileStore`, opened lazily under
+  Each `(container, miniapp)` gets one `MiniappFileStore`, opened lazily under
   `files/<container>/<miniapp>` in the superapp data root and never inside the miniapp's code directory.
   The lock owner is the tab id, so destroying a view releases the locks it held.
 - External files are a user-consented superapp handle. The person picks in a superapp-owned platform dialog;
@@ -377,8 +377,8 @@ sits.
   superapp bar and picker, the first-run wizard, the sync panel, the Command Surface, Settings, the
   Screen composition and the launcher empty state. The vanilla `shell.js` was ported surface by
   surface (#522) and is deleted; there is no second renderer.
-- The superapp surfaces live once in `@suite/ui/chrome` (#523): `HostMenuBar`, `PackLibrary`,
-  `PackSettings`, `ScreensSurface`, `CommandSurface` and `NoticeBar`. Desk's `ChromeApp` maps its
+- The superapp surfaces live once in `@suite/ui/chrome` (#523): `SuperappMenuBar`, `MiniappLibrary`,
+  `MiniappSettings`, `ScreensSurface`, `CommandSurface` and `NoticeBar`. Desk's `ChromeApp` maps its
   pushed snapshot into their view types and passes callbacks; the components hold only what a person
   typed or toggled. A Desk-local copy of a surface would be a second drawing of the same thing, so
   Go can adopt the components in #528 without a fork.
@@ -413,10 +413,10 @@ sits.
   tokens onto its root with `paintThemeSurface`, exactly as it paints a miniapp view; only the scrim and
   the surface itself draw a colour.
 - The first pass moves the tab switch menu, the miniapp fold menu and the new-tab picker. The second
-  pass moves `PackSettings` and the sync panel, which draw from display-only descriptors and send a
+  pass moves `MiniappSettings` and the sync panel, which draw from display-only descriptors and send a
   section, theme or relay change back on `overlay.action`; the chrome applies it to the still-open
-  surface on `CHROME_OVERLAY_ACTION`. The final choice closes as before. `HostTabBar` and
-  `HostMenuBar` keep their inline popovers when no `onOverlay` is supplied, which is how Go keeps its
+  surface on `CHROME_OVERLAY_ACTION`. The final choice closes as before. `SuperappTabBar` and
+  `SuperappMenuBar` keep their inline popovers when no `onOverlay` is supplied, which is how Go keeps its
   iframe-safe menus.
 - The Command Surface is the live overlay surface. Its descriptor carries only the active miniapp id;
   the query, listing, scopes and recents do not cross with it. The page implements
@@ -427,7 +427,7 @@ sits.
   in rows, and a malformed request answers `undefined` before any service call.
 - Superapp copy crosses as text, not as a callback. The Settings descriptor maps each catalogue row to
   the superapp's refusal sentence (`refusalLabels`, keyed by app id), and `OverlayApp` rebuilds the
-  function `PackLibrary` already takes so the overlay keeps the superapp-specific refusal words.
+  function `MiniappLibrary` already takes so the overlay keeps the superapp-specific refusal words.
 - The one quick-capture rule lives in `shared.ts`: `commandInvocationArgs` decides that
   `planner.quick-task` sends its typed line as `{ title }`, and `commandClearsQuery` decides that a
   successful quick task clears the input. The chrome's inline source and main's overlay proxy use the
@@ -531,12 +531,12 @@ sits.
   that miniapp needs a restart, because the session's protocol handler is bound when its first view
   loads. A catalogue install reports its stages to the surface that started it: download (bytes
   received against the index archive size, the display total), verify (the digest), extract (the
-  archive's files), consent and done. `PackInstallProgress` in `@suite/contracts` is the one shape
+  archive's files), consent and done. `MiniappInstallProgress` in `@suite/contracts` is the one shape
   both superapps use. A missing total stays an indeterminate stage, never an invented percentage, and a
   failure names its stage and leaves the same card retryable. Desk forwards the stage to the
   requesting renderer and, while Settings keeps the overlay open, to that surface too, on
   `suite:shell:install-progress`; Go calls its catalogue directly. The library card, the first-run
-  row and Home's app tile draw the same `PackInstallProgress` component.
+  row and Home's app tile draw the same `MiniappInstallProgress` component.
 
 ## Routing and launch
 
@@ -553,12 +553,12 @@ sits.
   never names another tab. A miniapp with documents is never opened on a start page: an ordinary open
   resolves to the most recent document, then any document, then a new one. The miniapp's own launcher
   pages and prompts were removed; the superapp picker owns that choice.
-- Unsigned directory miniapps are an explicit development path: `SUITE_DESK_DEV_PACKS=1` in an
+- Unsigned directory miniapps are an explicit development path: `SUITE_DESK_DEV_MINIAPPS=1` in an
   unpackaged checkout. The switch is ignored in a packaged build. In that mode a development miniapp wins
   a collision with an installed miniapp of the same id, because the person is iterating on the directory;
   the installed copy stays on disk.
 - Miniapps update independently of the superapp. A miniapp contract carries `contractVersion` and
-  `minimumHostVersion` so an old superapp refuses a miniapp it cannot run rather than crashing.
+  `minimumSuperappVersion` so an old superapp refuses a miniapp it cannot run rather than crashing.
 
 ## Sync and collaboration
 

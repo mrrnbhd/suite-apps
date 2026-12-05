@@ -1,9 +1,9 @@
 /**
  * The Windows tray menu model.
  *
- * The host chrome owns tabs, Settings and sync; the tray is a way back to that
+ * The superapp chrome owns tabs, Settings and sync; the tray is a way back to that
  * one window and the two Windows-specific actions beside it (check for a slop
- * update, quit). It is deliberately not a second control surface: no pack is
+ * update, quit). It is deliberately not a second control surface: no miniapp is
  * listed, no document is named and no state is stored here. Linux keeps the
  * window as the only surface, which is why this menu is built only on Windows.
  */
@@ -60,5 +60,5 @@ export function trayMenuTemplate(input: TrayMenuInput): readonly TrayMenuItemMod
 
 /** The tooltip a person sees over the icon. No version is restated here. */
 export function trayTooltip(productName: string): string {
-  return `${productName} — signed packs, one window`;
+  return `${productName} — signed miniapps, one window`;
 }

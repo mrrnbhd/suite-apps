@@ -85,7 +85,7 @@ runner, not `tsc`.
 - Visual proof is local: screenshot the story or matrix cell and attach it to the change. There is
   no hosted visual service in the required path. `capture:workbench` writes the miniapp matrix under
   `.artifacts/workbench/` while Storybook is running.
-- Superapp chrome (`HostTabBar`, `NewTabPicker`) is not miniapp surface and its stories live under
+- Superapp chrome (`SuperappTabBar`, `NewTabPicker`) is not miniapp surface and its stories live under
   `Chrome/`. Miniapps import `@suite/ui`; `@suite/ui/chrome` is the superapp-only boundary.
 
 ## Report

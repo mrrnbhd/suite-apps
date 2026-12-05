@@ -18,25 +18,25 @@ import {
   commandRefusal,
   declaredScopes,
   discoverCommands,
-  type HostCommand,
-  hostCommandEntry,
   providerForCommand,
   providerForScope,
   rankCommands,
   ScopeRowsCache,
+  type SuperappCommand,
   scopeProviders,
   searchProvider,
+  superappCommandEntry,
   unknownScopePlaceholder,
 } from "./commandSurface.js";
-import type { PackInfo } from "./packs.js";
+import type { MiniappInfo } from "./miniapps.js";
 
-/** The sender the scoped command channel is scoped to. It never names a pack from the renderer. */
+/** The sender the scoped command channel is scoped to. It never names a miniapp from the renderer. */
 export interface CommandProviderSender {
-  readonly packId: string;
+  readonly miniappId: string;
   readonly webContentsId: number;
 }
 
-/** The host side of the scoped channel. Tests inject a fake. */
+/** The superapp side of the scoped channel. Tests inject a fake. */
 export interface CommandChannel {
   invoke(
     sender: CommandProviderSender,
@@ -46,12 +46,12 @@ export interface CommandChannel {
 }
 
 export interface CommandBrokerOptions {
-  packs(): readonly PackInfo[];
-  hostCommands: readonly HostCommand[];
-  /** The live renderer for a pack, or null when no tab has it open. */
-  findSender(packId: string): CommandProviderSender | null;
+  miniapps(): readonly MiniappInfo[];
+  superappCommands: readonly SuperappCommand[];
+  /** The live renderer for a miniapp, or null when no tab has it open. */
+  findSender(miniappId: string): CommandProviderSender | null;
   /** Ask for the `commands` capability at its install tier. False is a refusal. */
-  ensureConsent(pack: PackInfo): Promise<boolean>;
+  ensureConsent(miniapp: MiniappInfo): Promise<boolean>;
   /** Send one request over the separate command channel. */
   channel: CommandChannel;
   recency?: CommandRecency;
@@ -65,9 +65,9 @@ export interface CommandMatch {
   readonly title: string;
   readonly subtitle: string | null;
   readonly scope: string;
-  readonly source: "host" | "pack";
-  readonly packId: string | null;
-  readonly packName: string;
+  readonly source: "superapp" | "miniapp";
+  readonly miniappId: string | null;
+  readonly miniappName: string;
   readonly keywords: readonly string[];
 }
 
@@ -87,8 +87,8 @@ export interface ScopeView {
 }
 
 export interface SearchHit {
-  readonly packId: string;
-  readonly packName: string;
+  readonly miniappId: string;
+  readonly miniappName: string;
   readonly id: string;
   readonly title: string;
   readonly subtitle: string | null;
@@ -117,7 +117,7 @@ function plainArguments(value: unknown): Readonly<Record<string, string>> | null
   return clean;
 }
 
-/** Only a `suite://` link may be handed back to the host to route. */
+/** Only a `suite://` link may be handed back to the superapp to route. */
 export function suiteOpenLink(value: unknown): string | null {
   if (typeof value !== "string" || value.length === 0 || value.length > 2_048) return null;
   try {
@@ -148,8 +148,8 @@ function scopeTitle(id: string): string {
  * The Command Surface broker.
  *
  * It reads declarations, asks consent, invokes only a declared provider entry
- * over the separate command channel, and caches display rows by pack and scope.
- * It never reads or writes a pack document.
+ * over the separate command channel, and caches display rows by miniapp and scope.
+ * It never reads or writes a miniapp document.
  */
 export class CommandBroker {
   readonly #options: CommandBrokerOptions;
@@ -164,12 +164,12 @@ export class CommandBroker {
     this.#now = options.now ?? (() => Date.now());
   }
 
-  packs(): readonly PackInfo[] {
-    return this.#options.packs();
+  miniapps(): readonly MiniappInfo[] {
+    return this.#options.miniapps();
   }
 
   apps(): readonly CommandApp[] {
-    return commandApps(this.packs());
+    return commandApps(this.miniapps());
   }
 
   recent(): readonly string[] {
@@ -181,7 +181,7 @@ export class CommandBroker {
   }
 
   listing(query: string): CommandListing {
-    const entries = discoverCommands(this.packs(), this.#options.hostCommands);
+    const entries = discoverCommands(this.miniapps(), this.#options.superappCommands);
     const ordered = rankCommands(entries, query, this.#recency.order());
     return {
       commands: ordered.map((entry) => ({
@@ -190,17 +190,17 @@ export class CommandBroker {
         subtitle: entry.subtitle,
         scope: entry.scope,
         source: entry.source,
-        packId: entry.packId,
-        packName: entry.packName,
+        miniappId: entry.miniappId,
+        miniappName: entry.miniappName,
         keywords: entry.keywords,
       })),
-      apps: commandApps(this.packs()),
+      apps: commandApps(this.miniapps()),
       recent: this.#recency.order(),
       notice: null,
     };
   }
 
-  /** Run one command. A host command runs locally; a pack command crosses the channel. */
+  /** Run one command. A superapp command runs locally; a miniapp command crosses the channel. */
   async invoke(
     commandId: string,
     scope = "global",
@@ -214,56 +214,61 @@ export class CommandBroker {
       return { ok: false, message: `${scope} is not a scope id.` };
     }
 
-    if (command.source === "host") {
-      const host = this.#options.hostCommands.find((candidate) => candidate.id === commandId);
-      if (host === undefined) return { ok: false, message: `No command named ${commandId}.` };
-      const outcome = await host.run();
+    if (command.source === "superapp") {
+      const superapp = this.#options.superappCommands.find(
+        (candidate) => candidate.id === commandId,
+      );
+      if (superapp === undefined) return { ok: false, message: `No command named ${commandId}.` };
+      const outcome = await superapp.run();
       if (outcome.ok) this.#recency.touch(commandId);
       return outcome;
     }
 
-    const packId = command.packId;
-    if (packId === null) return { ok: false, message: `${command.title} has no pack.` };
-    const pack = this.packs().find((candidate) => candidate.id === packId);
-    if (pack === undefined) {
-      return { ok: false, message: `${command.packName} is not installed.` };
+    const miniappId = command.miniappId;
+    if (miniappId === null) return { ok: false, message: `${command.title} has no miniapp.` };
+    const miniapp = this.miniapps().find((candidate) => candidate.id === miniappId);
+    if (miniapp === undefined) {
+      return { ok: false, message: `${command.miniappName} is not installed.` };
     }
-    if (!pack.capabilities.includes("commands")) {
-      return commandRefusal(pack.name, "it did not declare the commands capability.");
+    if (!miniapp.capabilities.includes("commands")) {
+      return commandRefusal(miniapp.name, "it did not declare the commands capability.");
     }
 
-    const declaration = (pack.contributions?.commands ?? []).find(
+    const declaration = (miniapp.contributions?.commands ?? []).find(
       (candidate) => candidate.id === commandId,
     );
     if (declaration === undefined) {
-      return commandRefusal(pack.name, `${commandId} is not declared in its manifest.`);
+      return commandRefusal(miniapp.name, `${commandId} is not declared in its manifest.`);
     }
-    const provider = providerForCommand(pack, declaration);
+    const provider = providerForCommand(miniapp, declaration);
     if (provider === null) {
       return commandRefusal(
-        pack.name,
+        miniapp.name,
         `${commandId} names a provider the manifest does not declare.`,
       );
     }
 
     const argumentsValue = plainArguments(rawArguments);
     if (argumentsValue === null) {
-      return commandRefusal(pack.name, "its arguments are not a record of strings.");
+      return commandRefusal(miniapp.name, "its arguments are not a record of strings.");
     }
 
     let allowed: boolean;
     try {
-      allowed = await this.#options.ensureConsent(pack);
+      allowed = await this.#options.ensureConsent(miniapp);
     } catch {
       allowed = false;
     }
     if (!allowed) {
-      return commandRefusal(pack.name, "commands are off for this pack. Ask again on its card.");
+      return commandRefusal(
+        miniapp.name,
+        "commands are off for this miniapp. Ask again on its card.",
+      );
     }
 
-    const sender = this.#options.findSender(pack.id);
+    const sender = this.#options.findSender(miniapp.id);
     if (sender === null) {
-      return { ok: false, message: `Open ${pack.name} to run ${command.title}.` };
+      return { ok: false, message: `Open ${miniapp.name} to run ${command.title}.` };
     }
 
     const request: CommandProviderRequest = {
@@ -272,52 +277,52 @@ export class CommandBroker {
       scope,
       arguments: argumentsValue,
     };
-    const parsed = await this.#call(sender, provider.entry, request, pack.name);
+    const parsed = await this.#call(sender, provider.entry, request, miniapp.name);
     if (!parsed.ok) return { ok: false, message: parsed.message };
     const outcome = outcomeFrom(parsed.value, `${command.title} ran.`);
     if (outcome.ok) this.#recency.touch(commandId);
     return outcome;
   }
 
-  /** The scopes a pack serves, by declared ids until its renderer answers. */
-  async scopes(packId: string): Promise<ScopeView> {
-    const pack = this.packs().find((candidate) => candidate.id === packId);
-    if (pack === undefined) {
+  /** The scopes a miniapp serves, by declared ids until its renderer answers. */
+  async scopes(miniappId: string): Promise<ScopeView> {
+    const miniapp = this.miniapps().find((candidate) => candidate.id === miniappId);
+    if (miniapp === undefined) {
       return {
         ok: false,
-        scopes: [unknownScopePlaceholder(packId)],
+        scopes: [unknownScopePlaceholder(miniappId)],
         items: [],
         ageMs: null,
         stale: false,
         placeholder: true,
-        message: `${packId} is not installed on this host.`,
+        message: `${miniappId} is not installed on this superapp.`,
       };
     }
 
-    const declared = declaredScopes(pack);
-    const provider = scopeProviders(pack)[0];
+    const declared = declaredScopes(miniapp);
+    const provider = scopeProviders(miniapp)[0];
     if (provider === undefined) {
       return {
         ok: false,
-        scopes: [unknownScopePlaceholder(pack.id)],
+        scopes: [unknownScopePlaceholder(miniapp.id)],
         items: [],
         ageMs: null,
         stale: false,
         placeholder: true,
-        message: `${pack.name} declares no scope provider.`,
+        message: `${miniapp.name} declares no scope provider.`,
       };
     }
 
-    const sender = this.#options.findSender(pack.id);
+    const sender = this.#options.findSender(miniapp.id);
     if (sender === null) {
       return {
         ok: true,
-        scopes: declared.map((id) => ({ id, title: scopeTitle(id), subtitle: pack.name })),
+        scopes: declared.map((id) => ({ id, title: scopeTitle(id), subtitle: miniapp.name })),
         items: [],
         ageMs: null,
         stale: false,
         placeholder: declared.length === 0,
-        message: declared.length === 0 ? `${pack.name} declares no scopes.` : null,
+        message: declared.length === 0 ? `${miniapp.name} declares no scopes.` : null,
       };
     }
 
@@ -325,12 +330,12 @@ export class CommandBroker {
       sender,
       provider.entry,
       { kind: "scopes", call: "scopes" },
-      pack.name,
+      miniapp.name,
     );
     if (!parsed.ok) {
       return {
         ok: false,
-        scopes: declared.map((id) => ({ id, title: scopeTitle(id), subtitle: pack.name })),
+        scopes: declared.map((id) => ({ id, title: scopeTitle(id), subtitle: miniapp.name })),
         items: [],
         ageMs: null,
         stale: false,
@@ -349,38 +354,42 @@ export class CommandBroker {
     };
   }
 
-  /** Rows for one scope. A closed pack leaves cached rows with an age. */
-  async items(packId: string, scopeId: string, limit = 20): Promise<ScopeView> {
-    const pack = this.packs().find((candidate) => candidate.id === packId);
-    if (pack === undefined) {
-      return this.#placeholderItems(packId, scopeId, `${packId} is not installed on this host.`);
+  /** Rows for one scope. A closed miniapp leaves cached rows with an age. */
+  async items(miniappId: string, scopeId: string, limit = 20): Promise<ScopeView> {
+    const miniapp = this.miniapps().find((candidate) => candidate.id === miniappId);
+    if (miniapp === undefined) {
+      return this.#placeholderItems(
+        miniappId,
+        scopeId,
+        `${miniappId} is not installed on this superapp.`,
+      );
     }
     if (!isScopeId(scopeId)) {
-      return this.#placeholderItems(packId, scopeId, `${scopeId} is not a scope id.`);
+      return this.#placeholderItems(miniappId, scopeId, `${scopeId} is not a scope id.`);
     }
 
-    const provider = providerForScope(pack, scopeId);
+    const provider = providerForScope(miniapp, scopeId);
     if (provider === null) {
       return this.#placeholderItems(
-        packId,
+        miniappId,
         scopeId,
-        `${pack.name} does not declare the ${scopeId} scope.`,
+        `${miniapp.name} does not declare the ${scopeId} scope.`,
       );
     }
 
-    const sender = this.#options.findSender(pack.id);
-    if (sender === null) return this.#cachedOrPlaceholder(pack, scopeId);
+    const sender = this.#options.findSender(miniapp.id);
+    if (sender === null) return this.#cachedOrPlaceholder(miniapp, scopeId);
 
     const parsed = await this.#call(
       sender,
       provider.entry,
       { kind: "scopes", call: "items", scopeId, limit },
-      pack.name,
+      miniapp.name,
     );
-    if (!parsed.ok) return this.#cachedOrPlaceholder(pack, scopeId, parsed.message);
+    if (!parsed.ok) return this.#cachedOrPlaceholder(miniapp, scopeId, parsed.message);
 
     const items = parsed.value.items ?? [];
-    this.#cache.set(pack.id, scopeId, items, this.#now());
+    this.#cache.set(miniapp.id, scopeId, items, this.#now());
     return {
       ok: parsed.value.ok,
       scopes: [],
@@ -392,73 +401,76 @@ export class CommandBroker {
     };
   }
 
-  /** Capture into one scope. The pack validates the values itself. */
-  async capture(packId: string, scopeId: string, rawValues: unknown): Promise<CommandOutcome> {
-    const pack = this.packs().find((candidate) => candidate.id === packId);
-    if (pack === undefined) return { ok: false, message: `${packId} is not installed.` };
-    if (!pack.capabilities.includes("commands")) {
-      return commandRefusal(pack.name, "it did not declare the commands capability.");
+  /** Capture into one scope. The miniapp validates the values itself. */
+  async capture(miniappId: string, scopeId: string, rawValues: unknown): Promise<CommandOutcome> {
+    const miniapp = this.miniapps().find((candidate) => candidate.id === miniappId);
+    if (miniapp === undefined) return { ok: false, message: `${miniappId} is not installed.` };
+    if (!miniapp.capabilities.includes("commands")) {
+      return commandRefusal(miniapp.name, "it did not declare the commands capability.");
     }
-    const provider = providerForScope(pack, scopeId);
+    const provider = providerForScope(miniapp, scopeId);
     if (provider === null) {
-      return commandRefusal(pack.name, `it does not declare the ${scopeId} scope.`);
+      return commandRefusal(miniapp.name, `it does not declare the ${scopeId} scope.`);
     }
     const values = plainArguments(rawValues);
     if (values === null) {
-      return commandRefusal(pack.name, "its capture values are not a record of strings.");
+      return commandRefusal(miniapp.name, "its capture values are not a record of strings.");
     }
 
     let allowed: boolean;
     try {
-      allowed = await this.#options.ensureConsent(pack);
+      allowed = await this.#options.ensureConsent(miniapp);
     } catch {
       allowed = false;
     }
     if (!allowed) {
-      return commandRefusal(pack.name, "commands are off for this pack. Ask again on its card.");
+      return commandRefusal(
+        miniapp.name,
+        "commands are off for this miniapp. Ask again on its card.",
+      );
     }
 
-    const sender = this.#options.findSender(pack.id);
+    const sender = this.#options.findSender(miniapp.id);
     if (sender === null) {
-      return { ok: false, message: `Open ${pack.name} to capture into ${scopeId}.` };
+      return { ok: false, message: `Open ${miniapp.name} to capture into ${scopeId}.` };
     }
 
     const parsed = await this.#call(
       sender,
       provider.entry,
       { kind: "scopes", call: "capture", scopeId, values },
-      pack.name,
+      miniapp.name,
     );
     if (!parsed.ok) return { ok: false, message: parsed.message };
     const outcome = outcomeFrom(parsed.value, `Captured into ${scopeId}.`);
-    if (outcome.ok) this.#cache.forget(pack.id, scopeId);
+    if (outcome.ok) this.#cache.forget(miniapp.id, scopeId);
     return outcome;
   }
 
   /** Open one row, or the whole scope when no item is named. */
-  async open(packId: string, scopeId: string, itemId?: string): Promise<CommandOutcome> {
-    const pack = this.packs().find((candidate) => candidate.id === packId);
-    if (pack === undefined) return { ok: false, message: `${packId} is not installed.` };
-    const provider = providerForScope(pack, scopeId);
+  async open(miniappId: string, scopeId: string, itemId?: string): Promise<CommandOutcome> {
+    const miniapp = this.miniapps().find((candidate) => candidate.id === miniappId);
+    if (miniapp === undefined) return { ok: false, message: `${miniappId} is not installed.` };
+    const provider = providerForScope(miniapp, scopeId);
     if (provider === null) {
-      return commandRefusal(pack.name, `it does not declare the ${scopeId} scope.`);
+      return commandRefusal(miniapp.name, `it does not declare the ${scopeId} scope.`);
     }
-    const sender = this.#options.findSender(pack.id);
+    const sender = this.#options.findSender(miniapp.id);
     if (sender === null) {
-      return { ok: false, message: `Open ${pack.name} to open that row.` };
+      return { ok: false, message: `Open ${miniapp.name} to open that row.` };
     }
     const parsed = await this.#call(
       sender,
       provider.entry,
       { kind: "scopes", call: "open", scopeId, ...(itemId === undefined ? {} : { itemId }) },
-      pack.name,
+      miniapp.name,
     );
     if (!parsed.ok) return { ok: false, message: parsed.message };
     return outcomeFrom(parsed.value, `Opened ${scopeId}.`);
   }
 
   /**
-   * Ask every open pack with a search provider. The host aggregates display
+   * Ask every open miniapp with a search provider. The superapp aggregates display
    * metadata and opens a hit through its deep link; it never indexes content.
    */
   async search(query: string, scope = "global", limit = 20): Promise<SearchView> {
@@ -467,20 +479,20 @@ export class CommandBroker {
 
     const hits: SearchHit[] = [];
     const messages: string[] = [];
-    for (const pack of this.packs()) {
-      if (!pack.capabilities.includes("commands")) continue;
-      const provider = searchProvider(pack);
+    for (const miniapp of this.miniapps()) {
+      if (!miniapp.capabilities.includes("commands")) continue;
+      const provider = searchProvider(miniapp);
       if (provider === null) continue;
-      const sender = this.#options.findSender(pack.id);
+      const sender = this.#options.findSender(miniapp.id);
       if (sender === null) {
-        messages.push(`Open ${pack.name} to search it.`);
+        messages.push(`Open ${miniapp.name} to search it.`);
         continue;
       }
       const parsed = await this.#call(
         sender,
         provider.entry,
         { kind: "search", query: trimmed, scope, limit },
-        pack.name,
+        miniapp.name,
       );
       if (!parsed.ok) {
         messages.push(parsed.message);
@@ -490,11 +502,11 @@ export class CommandBroker {
         const open = suiteOpenLink(result.open);
         if (open === null) continue;
         hits.push({
-          packId: pack.id,
-          packName: pack.name,
+          miniappId: miniapp.id,
+          miniappName: miniapp.name,
           id: result.id,
           title: result.title,
-          subtitle: result.subtitle ?? pack.name,
+          subtitle: result.subtitle ?? miniapp.name,
           open,
         });
       }
@@ -506,38 +518,38 @@ export class CommandBroker {
   }
 
   /**
-   * Every declared command, including a pack that lost the capability or names a
+   * Every declared command, including a miniapp that lost the capability or names a
    * provider this build cannot resolve. Listing filters those out; invocation
    * still finds them so the refusal names the real reason instead of pretending
    * the command does not exist.
    */
   #declaredCommands(): readonly CommandEntry[] {
-    const host = this.#options.hostCommands.map(hostCommandEntry);
-    const packs = this.packs().flatMap((pack) =>
-      (pack.contributions?.commands ?? []).map((command) => {
-        const provider = providerForCommand(pack, command);
+    const superapp = this.#options.superappCommands.map(superappCommandEntry);
+    const miniapps = this.miniapps().flatMap((miniapp) =>
+      (miniapp.contributions?.commands ?? []).map((command) => {
+        const provider = providerForCommand(miniapp, command);
         return {
           id: command.id,
           title: command.title,
-          subtitle: command.subtitle ?? pack.name,
+          subtitle: command.subtitle ?? miniapp.name,
           keywords: command.keywords ?? [],
           scope: command.scope ?? "global",
-          source: "pack" as const,
-          packId: pack.id,
-          packName: pack.name,
+          source: "miniapp" as const,
+          miniappId: miniapp.id,
+          miniappName: miniapp.name,
           provider: provider?.entry ?? null,
           icon: command.icon ?? null,
         };
       }),
     );
-    return [...host, ...packs];
+    return [...superapp, ...miniapps];
   }
 
   async #call(
     sender: CommandProviderSender,
     entry: string,
     request: CommandProviderRequest,
-    packName: string,
+    miniappName: string,
   ): Promise<
     | { readonly ok: true; readonly value: CommandProviderResponse }
     | { readonly ok: false; readonly message: string }
@@ -548,19 +560,20 @@ export class CommandBroker {
     } catch (error) {
       return {
         ok: false,
-        message: `${packName} did not answer: ${error instanceof Error ? error.message : String(error)}`,
+        message: `${miniappName} did not answer: ${error instanceof Error ? error.message : String(error)}`,
       };
     }
     const parsed = parseCommandProviderResponse(raw);
-    if (!parsed.ok) return { ok: false, message: `${packName} answered with ${parsed.message}.` };
+    if (!parsed.ok)
+      return { ok: false, message: `${miniappName} answered with ${parsed.message}.` };
     return { ok: true, value: parsed.value };
   }
 
-  #placeholderItems(packId: string, _scopeId: string, message: string): ScopeView {
+  #placeholderItems(miniappId: string, _scopeId: string, message: string): ScopeView {
     return {
       ok: false,
       scopes: [],
-      items: [closedScopePlaceholder(packId, false)],
+      items: [closedScopePlaceholder(miniappId, false)],
       ageMs: null,
       stale: false,
       placeholder: true,
@@ -568,17 +581,17 @@ export class CommandBroker {
     };
   }
 
-  #cachedOrPlaceholder(pack: PackInfo, scopeId: string, message?: string): ScopeView {
-    const cached = this.#cache.get(pack.id, scopeId);
+  #cachedOrPlaceholder(miniapp: MiniappInfo, scopeId: string, message?: string): ScopeView {
+    const cached = this.#cache.get(miniapp.id, scopeId);
     if (cached === null) {
       return {
         ok: false,
         scopes: [],
-        items: [closedScopePlaceholder(pack.name, false)],
+        items: [closedScopePlaceholder(miniapp.name, false)],
         ageMs: null,
         stale: false,
         placeholder: true,
-        message: message ?? `Open ${pack.name} to load ${scopeId}.`,
+        message: message ?? `Open ${miniapp.name} to load ${scopeId}.`,
       };
     }
     return {
@@ -588,9 +601,9 @@ export class CommandBroker {
       ageMs: Math.max(0, this.#now() - cached.fetchedAt),
       stale: true,
       placeholder: cached.items.length === 0,
-      message: message ?? `Open ${pack.name} to refresh.`,
+      message: message ?? `Open ${miniapp.name} to refresh.`,
     };
   }
 }
 
-export type { CommandEntry, CommandSearchResult, HostCommand };
+export type { CommandEntry, CommandSearchResult, SuperappCommand };

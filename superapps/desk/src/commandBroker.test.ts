@@ -1,19 +1,19 @@
 import type {
   CommandProviderRequest,
   CommandProviderResponse,
-  PackProviderContribution,
+  MiniappProviderContribution,
 } from "@suite/miniapp/contracts/commands";
 import { describe, expect, it, vi } from "vitest";
 import { CommandBroker, type CommandProviderSender } from "./commandBroker";
 import { CommandRecency } from "./commandSurface";
-import type { PackInfo } from "./packs";
+import type { MiniappInfo } from "./miniapps";
 
-const providers: readonly PackProviderContribution[] = [
+const providers: readonly MiniappProviderContribution[] = [
   { kind: "commands", entry: "commands", scopes: ["global"] },
   { kind: "scopes", entry: "scopes", scopes: ["today", "inbox"] },
 ];
 
-function pack(overrides: Partial<PackInfo> = {}): PackInfo {
+function miniapp(overrides: Partial<MiniappInfo> = {}): MiniappInfo {
   return {
     id: "planner",
     name: "Suite Planner",
@@ -40,7 +40,7 @@ function pack(overrides: Partial<PackInfo> = {}): PackInfo {
   };
 }
 
-const sender: CommandProviderSender = { packId: "planner", webContentsId: 7 };
+const sender: CommandProviderSender = { miniappId: "planner", webContentsId: 7 };
 
 interface ChannelRecord {
   readonly sender: CommandProviderSender;
@@ -50,25 +50,25 @@ interface ChannelRecord {
 
 function broker(
   options: {
-    pack?: PackInfo;
+    miniapp?: MiniappInfo;
     open?: boolean;
     consent?: boolean;
     response?: CommandProviderResponse | unknown;
-    hostRun?: () => Promise<{ ok: boolean; message: string }>;
+    superappRun?: () => Promise<{ ok: boolean; message: string }>;
   } = {},
 ) {
   const calls: ChannelRecord[] = [];
   let open = options.open ?? true;
   const recency = new CommandRecency();
-  const current = options.pack ?? pack();
+  const current = options.miniapp ?? miniapp();
   const instance = new CommandBroker({
-    packs: () => [current],
-    hostCommands: [
+    miniapps: () => [current],
+    superappCommands: [
       {
         id: "desk.open-home",
         title: "Open Home",
         keywords: ["home"],
-        run: options.hostRun ?? (async () => ({ ok: true, message: "Opened Home." })),
+        run: options.superappRun ?? (async () => ({ ok: true, message: "Opened Home." })),
       },
     ],
     findSender: () => (open ? sender : null),
@@ -113,7 +113,7 @@ describe("Command Surface invocation", () => {
     expect(recency.order()).toEqual(["planner.quick-task"]);
   });
 
-  it("runs a host command without calling a pack", async () => {
+  it("runs a superapp command without calling a miniapp", async () => {
     const { instance, calls } = broker();
     expect(await instance.invoke("desk.open-home", "global", {})).toEqual({
       ok: true,
@@ -122,8 +122,8 @@ describe("Command Surface invocation", () => {
     expect(calls).toHaveLength(0);
   });
 
-  it("refuses a pack without the commands capability", async () => {
-    const { instance, calls } = broker({ pack: pack({ capabilities: ["documents"] }) });
+  it("refuses a miniapp without the commands capability", async () => {
+    const { instance, calls } = broker({ miniapp: miniapp({ capabilities: ["documents"] }) });
     const outcome = await instance.invoke("planner.quick-task", "global", {});
     expect(outcome.ok).toBe(false);
     expect(outcome.message).toContain("commands capability");
@@ -139,13 +139,13 @@ describe("Command Surface invocation", () => {
   });
 
   it("refuses an undeclared provider instead of calling it", async () => {
-    const rogue = pack({
+    const rogue = miniapp({
       contributions: {
         commands: [{ id: "planner.rogue", title: "Rogue", provider: "nope", scope: "global" }],
         providers: [{ kind: "commands", entry: "commands", scopes: ["global"] }],
       },
     });
-    const { instance, calls } = broker({ pack: rogue });
+    const { instance, calls } = broker({ miniapp: rogue });
     const outcome = await instance.invoke("planner.rogue", "global", {});
     expect(outcome.ok).toBe(false);
     expect(calls).toHaveLength(0);
@@ -161,7 +161,7 @@ describe("Command Surface invocation", () => {
     expect(calls).toHaveLength(0);
   });
 
-  it("asks the person to open a closed pack", async () => {
+  it("asks the person to open a closed miniapp", async () => {
     const { instance, calls } = broker({ open: false });
     const outcome = await instance.invoke("planner.quick-task", "global", {});
     expect(outcome.ok).toBe(false);
@@ -194,7 +194,7 @@ describe("Command Surface invocation", () => {
 });
 
 describe("Command Surface scopes", () => {
-  it("returns declared scopes from a closed pack", async () => {
+  it("returns declared scopes from a closed miniapp", async () => {
     const { instance } = broker({ open: false });
     const view = await instance.scopes("planner");
     expect(view.ok).toBe(true);
@@ -226,14 +226,14 @@ describe("Command Surface scopes", () => {
     expect(stale.message).toBe("Open Suite Planner to refresh.");
   });
 
-  it("leaves a named placeholder when a closed pack has no cached rows", async () => {
+  it("leaves a named placeholder when a closed miniapp has no cached rows", async () => {
     const { instance } = broker({ open: false });
     const view = await instance.items("planner", "inbox", 20);
     expect(view.placeholder).toBe(true);
     expect(view.items[0]?.title).toBe("Open the app to load this scope");
   });
 
-  it("refuses a scope the pack does not declare", async () => {
+  it("refuses a scope the miniapp does not declare", async () => {
     const { instance } = broker();
     const view = await instance.items("planner", "someday", 20);
     expect(view.ok).toBe(false);
@@ -263,7 +263,7 @@ describe("Command Surface scopes", () => {
 
 describe("Command Surface search", () => {
   it("aggregates opaque result ids and opens only suite links", async () => {
-    const searchPack = pack({
+    const searchMiniapp = miniapp({
       contributions: {
         commands: [],
         providers: [
@@ -274,8 +274,8 @@ describe("Command Surface search", () => {
     });
     const calls: CommandProviderRequest[] = [];
     const instance = new CommandBroker({
-      packs: () => [searchPack],
-      hostCommands: [],
+      miniapps: () => [searchMiniapp],
+      superappCommands: [],
       findSender: () => sender,
       ensureConsent: async () => true,
       channel: {
@@ -301,8 +301,8 @@ describe("Command Surface search", () => {
     });
     expect(view.hits).toEqual([
       {
-        packId: "planner",
-        packName: "Suite Planner",
+        miniappId: "planner",
+        miniappName: "Suite Planner",
         id: "task-1",
         title: "Plan",
         subtitle: "Suite Planner",
@@ -314,8 +314,8 @@ describe("Command Surface search", () => {
   it("does nothing for an empty query", async () => {
     const invoke = vi.fn();
     const instance = new CommandBroker({
-      packs: () => [pack()],
-      hostCommands: [],
+      miniapps: () => [miniapp()],
+      superappCommands: [],
       findSender: () => sender,
       ensureConsent: async () => true,
       channel: { invoke },

@@ -261,9 +261,9 @@ describe("Canvas's pack bridge", () => {
       "doc-a": envelopeOf(workspace, "doc-a"),
     });
     const recents = memoryRecents([
-      { packId: "canvas", documentId: "doc-a", name: "doc-a", openedAt: 2_000 },
+      { miniappId: "canvas", documentId: "doc-a", name: "doc-a", openedAt: 2_000 },
       // Another pack's row: no document id, so this pack cannot open it.
-      { packId: "planner", documentId: null, name: null, openedAt: 1_500 },
+      { miniappId: "planner", documentId: null, name: null, openedAt: 1_500 },
     ]);
     const pack = createCanvasPack({ host: { documents, recents }, boundaries: false });
 

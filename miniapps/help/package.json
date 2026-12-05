@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "suite": {
-    "pack": true
+    "miniapp": true
   },
   "description": "Help's renderer, generator and pack build. The Electron shell is retired.",
   "scripts": {

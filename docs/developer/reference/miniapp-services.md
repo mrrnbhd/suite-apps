@@ -10,14 +10,14 @@ never imports Electron, Node or Capacitor; it imports the runtime's types and, w
 its place, its functions.
 
 ```ts
-import { createPackBridge } from "@suite/miniapp-runtime";
+import { createMiniappBridge } from "@suite/miniapp-runtime";
 
 const superapp = window.suite;                 // installed by the superapp, not by the miniapp
 const record = await superapp.documents.open(id);
 ```
 
-A superapp builds `window.suite` from one `PackTransport`, so Desk, Go and a test superapp share the same
-miniapp-facing shape. `createPackHost(transport)` gates capabilities and wires lifecycle; a superapp supplies
+A superapp builds `window.suite` from one `MiniappTransport`, so Desk, Go and a test superapp share the same
+miniapp-facing shape. `createSuperappServices(transport)` gates capabilities and wires lifecycle; a superapp supplies
 only the transport. The services a superapp cannot serve are either absent (when the contract makes the
 member optional) or refuse with a sentence a miniapp can show. Nothing is a silent no-op.
 
@@ -95,7 +95,7 @@ and the miniapp reads or writes through a handle without learning the path. `imp
 
 ## Recents and storage
 
-`superapp.recents.list()` returns rows with `packId`, `documentId`, `name` and `openedAt`. Another miniapp's
+`superapp.recents.list()` returns rows with `miniappId`, `documentId`, `name` and `openedAt`. Another miniapp's
 entry keeps its miniapp id and time, because no miniapp may enumerate another miniapp's documents;
 `forget(documentId)` removes this miniapp's row and leaves the document.
 

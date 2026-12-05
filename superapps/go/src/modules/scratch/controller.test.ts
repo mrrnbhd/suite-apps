@@ -3,10 +3,10 @@ import type {
   DocumentRecord,
   DocumentStore,
   DocumentSummary,
-  ModuleHost,
+  ModuleSuperapp,
   SaveDocumentInput,
 } from "../../contract/index.js";
-import { unsupportedNotifications } from "../../host/notifications.js";
+import { unsupportedNotifications } from "../../superapp/notifications.js";
 import { createScratchController } from "./controller.js";
 
 /** A document store in a Map, so the lifecycle can be observed without IndexedDB. */
@@ -56,9 +56,9 @@ function summary(document: DocumentRecord): DocumentSummary {
   return rest;
 }
 
-function hostWith(store: DocumentStore) {
+function superappWith(store: DocumentStore) {
   const remembered: string[] = [];
-  const host: ModuleHost = {
+  const superapp: ModuleSuperapp = {
     moduleId: "scratch",
     documents: store,
     storage: {
@@ -88,7 +88,7 @@ function hostWith(store: DocumentStore) {
     },
     notifications: unsupportedNotifications(),
     identity: {
-      pack: async () => {
+      miniapp: async () => {
         throw new Error("unused");
       },
       sign: async () => {
@@ -97,14 +97,14 @@ function hostWith(store: DocumentStore) {
     },
     theme: { scheme: "light", density: "comfortable", cssVariables: {} },
   };
-  return { host, remembered };
+  return { superapp, remembered };
 }
 
 describe("scratch controller", () => {
   it("creates a document on first start and reports ready", async () => {
     const { store, documents } = memoryStore();
-    const { host } = hostWith(store);
-    const controller = createScratchController(host);
+    const { superapp } = superappWith(store);
+    const controller = createScratchController(superapp);
 
     await controller.start();
 
@@ -115,13 +115,13 @@ describe("scratch controller", () => {
 
   it("loads the existing document rather than making a second one", async () => {
     const { store, documents } = memoryStore();
-    const { host } = hostWith(store);
-    const first = createScratchController(host);
+    const { superapp } = superappWith(store);
+    const first = createScratchController(superapp);
     await first.start();
     first.setText("survives a remount");
     await first.dispose();
 
-    const second = createScratchController(host);
+    const second = createScratchController(superapp);
     await second.start();
 
     expect(documents.size).toBe(1);
@@ -130,8 +130,8 @@ describe("scratch controller", () => {
 
   it("saves the text with a title the container could not have derived", async () => {
     const { store, saves } = memoryStore();
-    const { host, remembered } = hostWith(store);
-    const controller = createScratchController(host);
+    const { superapp, remembered } = superappWith(store);
+    const controller = createScratchController(superapp);
 
     await controller.start();
     controller.setText("call the plumber\nbefore noon");
@@ -143,8 +143,8 @@ describe("scratch controller", () => {
 
   it("accepts a capture that arrives before the view has started", async () => {
     const { store } = memoryStore();
-    const { host } = hostWith(store);
-    const controller = createScratchController(host);
+    const { superapp } = superappWith(store);
+    const controller = createScratchController(superapp);
 
     const outcome = await controller.capture("https://example.com");
 
@@ -154,8 +154,8 @@ describe("scratch controller", () => {
 
   it("stops saving after dispose, even if something still holds the controller", async () => {
     const { store, saves } = memoryStore();
-    const { host } = hostWith(store);
-    const controller = createScratchController(host);
+    const { superapp } = superappWith(store);
+    const controller = createScratchController(superapp);
     await controller.start();
     controller.setText("before");
     await controller.dispose();
@@ -172,8 +172,8 @@ describe("scratch controller", () => {
     store.list = async () => {
       throw new Error("indexeddb is gone");
     };
-    const { host } = hostWith(store);
-    const controller = createScratchController(host);
+    const { superapp } = superappWith(store);
+    const controller = createScratchController(superapp);
 
     await controller.start();
 
@@ -183,8 +183,8 @@ describe("scratch controller", () => {
 
   it("unsubscribes from the document on dispose", async () => {
     const { store } = memoryStore();
-    const { host } = hostWith(store);
-    const controller = createScratchController(host);
+    const { superapp } = superappWith(store);
+    const controller = createScratchController(superapp);
     await controller.start();
 
     const listener = vi.fn();

@@ -11,4 +11,7 @@ export function highestTrustedUpdate<
     readonly trusted: boolean;
     readonly platform?: { readonly state: string };
   },
->(catalogue: readonly T[], pack: { readonly id: string; readonly version: string }): T | undefined;
+>(
+  catalogue: readonly T[],
+  miniapp: { readonly id: string; readonly version: string },
+): T | undefined;

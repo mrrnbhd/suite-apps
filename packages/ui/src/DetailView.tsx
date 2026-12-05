@@ -12,7 +12,7 @@ import { EDGE, INK, SURFACE } from "./tokens.js";
  * `<h1>`; a caller that uses this as the only content still gets a valid heading order.
  *
  * `footer` is outside the scroll container and stays at the bottom of the pane. The pane itself
- * fills its parent (`h-full`), so the host or the `AppShell` content region decides the height.
+ * fills its parent (`h-full`), so the superapp or the `AppShell` content region decides the height.
  */
 export interface DetailViewProps extends Omit<ComponentProps<"section">, "title" | "children"> {
   /** The record's name. The pane's accessible name. */
@@ -46,19 +46,17 @@ export function DetailView({
       {...props}
     >
       <header
-        className={cx("flex shrink-0 items-start justify-between gap-3 border-b px-5 py-4", EDGE.hairline)}
+        className={cx(
+          "flex shrink-0 items-start justify-between gap-3 border-b px-5 py-4",
+          EDGE.hairline,
+        )}
       >
         <div className="min-w-0">
-          <h2
-            id={titleId}
-            className="truncate text-[length:var(--text-title,15px)] font-semibold"
-          >
+          <h2 id={titleId} className="truncate text-[length:var(--text-title,15px)] font-semibold">
             {title}
           </h2>
           {subtitle === undefined ? null : (
-            <p className={cx("mt-1 text-[length:var(--text-label,12px)]", INK.muted)}>
-              {subtitle}
-            </p>
+            <p className={cx("mt-1 text-[length:var(--text-label,12px)]", INK.muted)}>{subtitle}</p>
           )}
         </div>
         {actions === undefined ? null : (

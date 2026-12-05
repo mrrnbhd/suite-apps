@@ -11,13 +11,13 @@ import {
 const KNOWN_SIZES = new Set<string>(["1x1", "1x2", "2x1", "2x2", "full"]);
 
 /**
- * Pack version-2 entries into the four-cell grid in document order.
+ * Miniapp version-2 entries into the four-cell grid in document order.
  *
  * Version 2 had order and size but no coordinates. The first free cell, scanning left
  * to right and top to bottom, is the closest thing to that order a grid can express. No
  * entry is dropped; a Screen that already fills the visible rows simply grows.
  */
-function packEntries(entries: readonly unknown[]): readonly unknown[] {
+function miniappEntries(entries: readonly unknown[]): readonly unknown[] {
   const placed: OccupiedPlacement[] = [];
   return entries.map((entry) => {
     if (typeof entry !== "object" || entry === null || Array.isArray(entry)) return entry;
@@ -34,7 +34,7 @@ function packEntries(entries: readonly unknown[]): readonly unknown[] {
 /**
  * The one migration chain a Screen travels, wherever its bytes came from.
  *
- * The host store and the portable `.screen` importer both call this module. A
+ * The superapp store and the portable `.screen` importer both call this module. A
  * version that is newer than this build is refused, never guessed at; a version
  * with no step is refused with a sentence rather than read as the current shape.
  *
@@ -63,7 +63,7 @@ export const SCREEN_MIGRATIONS: readonly ScreenMigrationStep[] = [
   },
   {
     /**
-     * Version 3 places every entry on the four-cell grid. The pack keeps document order
+     * Version 3 places every entry on the four-cell grid. The miniapp keeps document order
      * and size; nothing is dropped or reshaped.
      */
     from: 2,
@@ -71,7 +71,7 @@ export const SCREEN_MIGRATIONS: readonly ScreenMigrationStep[] = [
     migrate: (screen) => ({
       ...screen,
       version: 3,
-      widgets: Array.isArray(screen.widgets) ? packEntries(screen.widgets) : screen.widgets,
+      widgets: Array.isArray(screen.widgets) ? miniappEntries(screen.widgets) : screen.widgets,
     }),
   },
 ];

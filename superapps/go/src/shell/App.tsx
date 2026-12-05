@@ -1,6 +1,6 @@
 import { App as NativeApp } from "@capacitor/app";
 import { publisherKeyFingerprint } from "@suite/miniapp";
-import type { PackInstallProgress } from "@suite/miniapp/contracts";
+import type { MiniappInstallProgress } from "@suite/miniapp/contracts";
 import {
   MAX_SCREEN_PLACEMENTS,
   SCREEN_FILE_MEDIA_TYPE,
@@ -17,82 +17,87 @@ import {
   type FirstRunCatalogueState,
   type FirstRunInstall,
   type FirstRunTheme,
-  HostMenuBar,
-  type HostMenuBarActions,
-  type HostMenuBarPickerData,
+  type MiniappInstallNotice,
+  type MiniappLibraryProps,
+  MiniappSettings,
+  type MiniappSettingsDataProps,
+  type MiniappSettingsSection,
+  MiniappToast,
+  miniappSettingsSections,
   NoticeBar,
-  type PackInstallNotice,
-  type PackLibraryProps,
-  PackSettings,
-  type PackSettingsDataProps,
-  type PackSettingsSection,
-  PackToast,
-  packSettingsSections,
   type ScreenSummary,
   type ScreensActions,
   ScreensSurface,
   type ScreenWidget,
+  SuperappMenuBar,
+  type SuperappMenuBarActions,
+  type SuperappMenuBarPickerData,
   type ThemeChoice,
 } from "@suite/ui/chrome";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type {
   CaptureIntent,
   DeviceKey,
-  ModuleHost,
+  MiniappCapability,
+  ModuleSuperapp,
   ModuleViewProps,
-  PackCapability,
   SuiteGoModule,
   ThemeDensity,
 } from "../contract/index.js";
-import { FIRST_PARTY_PUBLISHER_ID, isPackCapability } from "../contract/index.js";
+import { FIRST_PARTY_PUBLISHER_ID, isMiniappCapability } from "../contract/index.js";
+import { scratchModule } from "../modules/scratch/index.js";
 import {
   backupFileName,
   exportGoBackup,
   GO_BACKUP_LIMITS,
   inspectGoBackup,
   restoreGoBackup,
-} from "../host/backup.js";
-import { createGoBackupStore } from "../host/backupStore.js";
-import { type CatalogueEntry, createCatalogue } from "../host/catalogue.js";
-import { CAPABILITY_REASONS, type ConsentRecord, openConsentRecord } from "../host/consent.js";
-import { createDocumentStore, documentsPresent } from "../host/documents.js";
-import { createFileService, mimeFor } from "../host/files.js";
-import { createNotifications } from "../host/notifications.js";
+} from "../superapp/backup.js";
+import { createGoBackupStore } from "../superapp/backupStore.js";
+import { type CatalogueEntry, createCatalogue } from "../superapp/catalogue.js";
+import { CAPABILITY_REASONS, type ConsentRecord, openConsentRecord } from "../superapp/consent.js";
+import { createDocumentStore, documentsPresent } from "../superapp/documents.js";
+import { createFileService, mimeFor } from "../superapp/files.js";
+import { createMiniappFiles, miniappFilesScopeOf } from "../superapp/miniappFiles.js";
+import {
+  createFilesystemIdentityStorage,
+  createMiniappIdentity,
+  openDeviceKey,
+  refusedMiniappIdentity,
+} from "../superapp/miniappIdentity.js";
+import {
+  createMiniappStore,
+  type InstalledMiniapp,
+  MINIAPP_PUBLIC_KEY,
+} from "../superapp/miniapps.js";
+import { createNotifications } from "../superapp/notifications.js";
 import {
   completeFirstRun,
   firstRunDecision,
   firstRunRecord,
   markFirstRunStarted,
   probeFailureDecision,
-} from "../host/onboarding.js";
-import { createPackFiles, packFilesScopeOf } from "../host/packFiles.js";
-import {
-  createFilesystemIdentityStorage,
-  createPackIdentity,
-  openDeviceKey,
-  refusedPackIdentity,
-} from "../host/packIdentity.js";
-import { createPackStore, type InstalledPack, PACK_PUBLIC_KEY } from "../host/packs.js";
-import { createRecents, type RecentEntry } from "../host/recents.js";
-import { createGoResetSuite } from "../host/reset.js";
+} from "../superapp/onboarding.js";
+import { createRecents, type RecentEntry } from "../superapp/recents.js";
+import { createGoResetSuite } from "../superapp/reset.js";
 import {
   GO_APPS_WIDGET,
-  GO_HOST_APP_NAME,
+  GO_SUPERAPP_APP_NAME,
   type GoScreenSummary,
   openScreenSet,
   type ScreenSet,
-} from "../host/screens.js";
-import { createKeyValueStore } from "../host/storage.js";
+} from "../superapp/screens.js";
+import { createKeyValueStore } from "../superapp/storage.js";
 import {
   closeTab,
   createTabStore,
   EMPTY_TABS,
   ensureScreenTab,
   focusTab,
-  openPackTab,
+  miniappTabId,
+  openMiniappTab,
   openScreenTab,
-  packTabId,
-  removePackTabs,
+  removeMiniappTabs,
   removeScreenTabs,
   renameTab,
   retainTabs,
@@ -100,7 +105,7 @@ import {
   showHome,
   surfaceOf,
   type TabState,
-} from "../host/tabs.js";
+} from "../superapp/tabs.js";
 import {
   applyDensity,
   setThemeChoice as applyThemeChoice,
@@ -115,9 +120,11 @@ import {
   themeOptions,
   watchColorScheme,
   watchLegibility,
-} from "../host/theme.js";
-import { scratchModule } from "../modules/scratch/index.js";
+} from "../superapp/theme.js";
 import { ConsentSheet } from "./ConsentSheet.js";
+import { IsolatedModule } from "./IsolatedModule.js";
+import { MountedModule } from "./MountedModule.js";
+import { handleSettingsEscape } from "./settingsEscape.js";
 import {
   consentLabel,
   installedPublisherFingerprints,
@@ -127,21 +134,18 @@ import {
   screenDetail,
   shellWidgetRegistry,
   toCatalogueRows,
-  toFirstRunPacks,
-  toHostTabs,
-  toPackRows,
-  toScreenPacks,
-} from "./hostProps.js";
-import { IsolatedModule } from "./IsolatedModule.js";
-import { MountedModule } from "./MountedModule.js";
-import { handleSettingsEscape } from "./settingsEscape.js";
+  toFirstRunMiniapps,
+  toMiniappRows,
+  toScreenMiniapps,
+  toSuperappTabs,
+} from "./superappProps.js";
 
 /**
  * The container.
  *
- * It holds a registry of declarations, one document store, the host's own Screen set
+ * It holds a registry of declarations, one document store, the superapp's own Screen set
  * and a tab strip in the shared chrome's shape. It imports one reference module
- * (Scratch, development only); every other app arrives as an installed pack.
+ * (Scratch, development only); every other app arrives as an installed miniapp.
  *
  * There is no branch on a domain id anywhere in this file. If one appears, the
  * container has started learning a domain.
@@ -151,8 +155,8 @@ const documents = createDocumentStore();
 const shellStorage = createKeyValueStore("shell");
 const recents = createRecents(shellStorage);
 const files = createFileService();
-const packs = createPackStore();
-const catalogue = createCatalogue({ packs, store: createKeyValueStore("catalogue") });
+const miniapps = createMiniappStore();
+const catalogue = createCatalogue({ miniapps, store: createKeyValueStore("catalogue") });
 const notifications = createNotifications();
 const tabStore = createTabStore(shellStorage);
 const screenStorage = createKeyValueStore("screens");
@@ -168,39 +172,39 @@ const resetAdapter = createGoResetSuite({
  * These remain for device checks that call a store directly — a signed file, a list, a
  * removal — without walking the UI.
  */
-let reloadPacksFromDev: () => void = () => undefined;
+let reloadMiniappsFromDev: () => void = () => undefined;
 
 Object.assign(globalThis, {
   __suiteGoDev: {
-    reload: () => reloadPacksFromDev(),
+    reload: () => reloadMiniappsFromDev(),
     install: (base64: string) => {
       const binary = atob(base64);
       const bytes = new Uint8Array(binary.length);
       for (let index = 0; index < binary.length; index += 1)
         bytes[index] = binary.charCodeAt(index);
-      return packs.install(bytes);
+      return miniapps.install(bytes);
     },
-    list: () => packs.list(),
+    list: () => miniapps.list(),
     setIdleRelease: (ms: number) => {
       IDLE_RELEASE_MS = ms;
     },
-    uninstall: (id: string) => packs.uninstall(id),
+    uninstall: (id: string) => miniapps.uninstall(id),
   },
 });
 paintTheme();
 
 /**
- * How long an inactive pack stays mounted before it is released and its edit
+ * How long an inactive miniapp stays mounted before it is released and its edit
  * flushed. A `let` so `__suiteGoDev.setIdleRelease` can shorten it for a test.
  */
 let IDLE_RELEASE_MS = 5 * 60_000;
 
-function packAsModule(
-  pack: InstalledPack,
+function miniappAsModule(
+  miniapp: InstalledMiniapp,
   onTitleChange: (title: string) => void,
-  onConsent?: (capability: PackCapability) => Promise<boolean>,
+  onConsent?: (capability: MiniappCapability) => Promise<boolean>,
 ): SuiteGoModule {
-  const { id, name } = pack.manifest;
+  const { id, name } = miniapp.manifest;
   let flushFrame: () => Promise<void> = async () => undefined;
   const acceptFlush = (flush: () => Promise<void>) => {
     flushFrame = flush;
@@ -220,19 +224,21 @@ function packAsModule(
     capabilities: ["documents"],
     accepts: [],
     register: () => ({
-      view: ({ host }: ModuleViewProps) => (
+      view: ({ superapp }: ModuleViewProps) => (
         <IsolatedModule
-          host={host}
-          prepareEntry={(bootstrapUrl, context) => packs.prepareEntry(pack, bootstrapUrl, context)}
+          superapp={superapp}
+          prepareEntry={(bootstrapUrl, context) =>
+            miniapps.prepareEntry(miniapp, bootstrapUrl, context)
+          }
           title={name}
-          manifest={pack.manifest}
+          manifest={miniapp.manifest}
           onFrameReady={acceptFlush}
           onTitleChange={onTitleChange}
           onListRecents={async () =>
             (await recents.list())
               .filter((entry) => entry.moduleId === id)
               .map((entry) => ({
-                packId: id,
+                miniappId: id,
                 documentId: entry.documentId,
                 name: entry.title,
                 openedAt: entry.openedAt,
@@ -248,15 +254,15 @@ function packAsModule(
 }
 
 interface PendingConsent {
-  readonly packName: string;
-  readonly capability: PackCapability;
+  readonly miniappName: string;
+  readonly capability: MiniappCapability;
   readonly reason: string;
   readonly resolve: (granted: boolean) => void;
 }
 
-interface PackConsentIdentity {
+interface MiniappConsentIdentity {
   readonly publisherId: string;
-  readonly packId: string;
+  readonly miniappId: string;
   readonly version: string;
   readonly name: string;
 }
@@ -266,7 +272,7 @@ export function App() {
   /**
    * The wizard covers the chrome until the profile records its one completion.
    *
-   * `null` is the one moment the host does not know: a keyless profile may be a
+   * `null` is the one moment the superapp does not know: a keyless profile may be a
    * fresh install, or an upgrade from before the wizard. It inspects documents,
    * theme and installed apps before showing either surface.
    */
@@ -283,22 +289,22 @@ export function App() {
   const [mounted, setMounted] = useState<readonly string[]>([]);
   const [restored, setRestored] = useState(false);
   const [loaded, setLoaded] = useState(false);
-  const [installed, setInstalled] = useState<readonly InstalledPack[]>([]);
+  const [installed, setInstalled] = useState<readonly InstalledMiniapp[]>([]);
   const [catalogueEntries, setCatalogueEntries] = useState<readonly CatalogueEntry[]>([]);
   const [catalogueNotice, setCatalogueNotice] = useState<string | null>(null);
-  /** The stage each catalogue install is at, by pack id. */
-  const [installProgress, setInstallProgress] = useState<ReadonlyMap<string, PackInstallProgress>>(
-    () => new Map(),
-  );
+  /** The stage each catalogue install is at, by miniapp id. */
+  const [installProgress, setInstallProgress] = useState<
+    ReadonlyMap<string, MiniappInstallProgress>
+  >(() => new Map());
   const [catalogueLoading, setCatalogueLoading] = useState(true);
   const [catalogueLoaded, setCatalogueLoaded] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
-  const [installNotices, setInstallNotices] = useState<readonly PackInstallNotice[]>([]);
-  const [focusPackId, setFocusPackId] = useState<string | null>(null);
+  const [installNotices, setInstallNotices] = useState<readonly MiniappInstallNotice[]>([]);
+  const [focusMiniappId, setFocusMiniappId] = useState<string | null>(null);
   const lastInstallAt = useRef(0);
   const [recent, setRecent] = useState<readonly RecentEntry[]>([]);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [settingsSection, setSettingsSection] = useState<PackSettingsSection>("appearance");
+  const [settingsSection, setSettingsSection] = useState<MiniappSettingsSection>("appearance");
   const [backupBusy, setBackupBusy] = useState(false);
   const [backupNotice, setBackupNotice] = useState<string | null>(null);
   const [resetBusy, setResetBusy] = useState(false);
@@ -336,11 +342,11 @@ export function App() {
   const idleTimers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
   /** The bar's Settings control, so closing Settings can focus it again. */
   const settingsTrigger = useRef<HTMLElement | null>(null);
-  // The frame bridge is built once per pack, while consent state changes. The
-  // ref keeps the latest gate without rebuilding an installed pack's bridge.
-  const askConsentRef = useRef<(moduleId: string, capability: PackCapability) => Promise<boolean>>(
-    async () => false,
-  );
+  // The frame bridge is built once per miniapp, while consent state changes. The
+  // ref keeps the latest gate without rebuilding an installed miniapp's bridge.
+  const askConsentRef = useRef<
+    (moduleId: string, capability: MiniappCapability) => Promise<boolean>
+  >(async () => false);
 
   useEffect(() => watchColorScheme(setThemeTokens), []);
 
@@ -383,7 +389,7 @@ export function App() {
   const refresh = useCallback(async () => {
     try {
       await refreshRecents();
-      setInstalled(await packs.discover());
+      setInstalled(await miniapps.discover());
     } catch (error) {
       console.error("Suite Go: the installed apps could not be read", error);
       setNotice("The installed apps could not be read. Their files were left alone.");
@@ -394,16 +400,16 @@ export function App() {
     }
   }, [refreshRecents]);
 
-  const reloadPacks = useCallback(async () => {
-    setInstalled(await packs.discover());
+  const reloadMiniapps = useCallback(async () => {
+    setInstalled(await miniapps.discover());
   }, []);
 
   useEffect(() => {
-    reloadPacksFromDev = () => void reloadPacks();
-  }, [reloadPacks]);
+    reloadMiniappsFromDev = () => void reloadMiniapps();
+  }, [reloadMiniapps]);
 
   // The Screen set and the device key are both async. The strip is restored only
-  // once both the installed packs and the Screens are known, so a saved tab is not
+  // once both the installed miniapps and the Screens are known, so a saved tab is not
   // dropped merely because a surface had not been discovered yet.
   useEffect(() => {
     let cancelled = false;
@@ -457,7 +463,7 @@ export function App() {
    * library calls and no second per-app dialog. The library shows the sentence as a
    * notice; the first-run wizard carries it as the row's detail.
    */
-  const pushInstallNotice = useCallback((notice: PackInstallNotice): void => {
+  const pushInstallNotice = useCallback((notice: MiniappInstallNotice): void => {
     const now = Date.now();
     setInstallNotices((current) =>
       current.length > 0 && now - lastInstallAt.current < 1_500 ? [...current, notice] : [notice],
@@ -465,10 +471,10 @@ export function App() {
     lastInstallAt.current = now;
   }, []);
 
-  const installCataloguePack = useCallback(
+  const installCatalogueMiniapp = useCallback(
     async (id: string, version: string): Promise<{ ok: boolean; message: string }> => {
       setCatalogueNotice(null);
-      const report = (progress: PackInstallProgress): void => {
+      const report = (progress: MiniappInstallProgress): void => {
         setInstallProgress((current) => {
           if (progress.stage === "done") {
             if (!current.has(id)) return current;
@@ -486,12 +492,12 @@ export function App() {
         setCatalogueNotice(result.message);
         return { ok: false, message: result.message };
       }
-      await reloadPacks();
+      await reloadMiniapps();
       await refreshCatalogue();
-      const manifest = result.outcome.pack.manifest;
+      const manifest = result.outcome.miniapp.manifest;
       const publisherId = manifest.publisher?.id ?? FIRST_PARTY_PUBLISHER_ID;
       await consent?.recordInstall({
-        pack: { publisherId, packId: manifest.id, version: manifest.version },
+        miniapp: { publisherId, miniappId: manifest.id, version: manifest.version },
         capabilities: manifest.capabilities,
       });
       setConsentVersion((value) => value + 1);
@@ -514,40 +520,40 @@ export function App() {
       });
       return { ok: true, message };
     },
-    [consent, pushInstallNotice, refreshCatalogue, reloadPacks],
+    [consent, pushInstallNotice, refreshCatalogue, reloadMiniapps],
   );
 
   const installFromCatalogue = useCallback(
     async (id: string, version: string) => {
-      await installCataloguePack(id, version);
+      await installCatalogueMiniapp(id, version);
     },
-    [installCataloguePack],
+    [installCatalogueMiniapp],
   );
 
   const installFromFile = useCallback(async () => {
     setNotice(null);
     try {
       const picked = await files.pickOpen([
-        { name: "Suite pack", extensions: ["suiteminiapp", "pack"] },
+        { name: "Suite miniapp", extensions: ["suiteminiapp", "miniapp"] },
       ]);
       if (!picked) return;
-      const outcome = await packs.install(picked.bytes);
+      const outcome = await miniapps.install(picked.bytes);
       if (!outcome.ok) {
         setNotice(outcome.message);
         return;
       }
-      await reloadPacks();
-      const manifest = outcome.pack.manifest;
+      await reloadMiniapps();
+      const manifest = outcome.miniapp.manifest;
       await consent?.recordInstall({
-        pack: {
+        miniapp: {
           publisherId: manifest.publisher?.id ?? FIRST_PARTY_PUBLISHER_ID,
-          packId: manifest.id,
+          miniappId: manifest.id,
           version: manifest.version,
         },
         capabilities: manifest.capabilities,
       });
       setConsentVersion((value) => value + 1);
-      const prior = installed.find((pack) => pack.manifest.id === manifest.id);
+      const prior = installed.find((miniapp) => miniapp.manifest.id === manifest.id);
       const kind =
         prior === undefined
           ? "install"
@@ -566,7 +572,7 @@ export function App() {
     } catch (error) {
       setNotice(error instanceof Error ? error.message : String(error));
     }
-  }, [consent, installed, pushInstallNotice, reloadPacks]);
+  }, [consent, installed, pushInstallNotice, reloadMiniapps]);
 
   useEffect(() => {
     void refresh();
@@ -590,11 +596,11 @@ export function App() {
         console.warn("Suite Go: the document store did not answer the upgrade check", error);
         if (cancelled) return;
         // The store is only one of the three upgrade signals. A chosen theme or an
-        // installed pack still proves the profile was set up, so a blocked store
+        // installed miniapp still proves the profile was set up, so a blocked store
         // must not push an existing profile into setup.
         const failure = probeFailureDecision({
           hasTheme: hasStoredThemeChoice(),
-          hasPacks: installed.length > 0,
+          hasMiniapps: installed.length > 0,
         });
         if (failure === "chrome") {
           completeFirstRun();
@@ -608,7 +614,7 @@ export function App() {
       const decision = firstRunDecision("new", {
         hasDocuments,
         hasTheme: hasStoredThemeChoice(),
-        hasPacks: installed.length > 0,
+        hasMiniapps: installed.length > 0,
       });
       if (decision === "chrome") {
         completeFirstRun();
@@ -628,20 +634,24 @@ export function App() {
     void refreshCatalogue();
   }, [refreshCatalogue]);
 
-  // Installed packs from before the consent record existed get their install-tier
+  // Installed miniapps from before the consent record existed get their install-tier
   // rows written once.
   useEffect(() => {
     if (consent === null || !loaded) return;
     let changed = false;
     void (async () => {
-      for (const pack of installed) {
-        const publisherId = pack.manifest.publisher?.id ?? FIRST_PARTY_PUBLISHER_ID;
-        const answers = consent.answersFor({ publisherId, packId: pack.manifest.id });
+      for (const miniapp of installed) {
+        const publisherId = miniapp.manifest.publisher?.id ?? FIRST_PARTY_PUBLISHER_ID;
+        const answers = consent.answersFor({ publisherId, miniappId: miniapp.manifest.id });
         if (answers.length > 0) continue;
         await consent.recordInstall({
-          pack: { publisherId, packId: pack.manifest.id, version: pack.manifest.version },
-          capabilities: pack.manifest.capabilities,
-          at: pack.installedAt > 0 ? pack.installedAt : Date.now(),
+          miniapp: {
+            publisherId,
+            miniappId: miniapp.manifest.id,
+            version: miniapp.manifest.version,
+          },
+          capabilities: miniapp.manifest.capabilities,
+          at: miniapp.installedAt > 0 ? miniapp.installedAt : Date.now(),
         });
         changed = true;
       }
@@ -651,10 +661,10 @@ export function App() {
 
   // The pinned fingerprint is computed once and reused for every installed row.
   // Go verifies archives against this key, not the manifest's declared publisher
-  // key, so the row must name the key that actually signed the pack.
+  // key, so the row must name the key that actually signed the miniapp.
   useEffect(() => {
     let cancelled = false;
-    void publisherKeyFingerprint(PACK_PUBLIC_KEY)
+    void publisherKeyFingerprint(MINIAPP_PUBLIC_KEY)
       .then((fingerprint) => {
         if (cancelled) return;
         setPinnedPublisherFingerprint(fingerprint);
@@ -670,16 +680,16 @@ export function App() {
 
   const modules = useMemo(() => {
     // Scratch is the reference module, not a shipping app. A release build has no
-    // built-in domain; an installed pack is the only way in.
+    // built-in domain; an installed miniapp is the only way in.
     const builtIn = import.meta.env.DEV ? [scratchModule] : [];
-    const installedIds = new Set(installed.map((pack) => pack.manifest.id));
+    const installedIds = new Set(installed.map((miniapp) => miniapp.manifest.id));
     return [
       ...builtIn.filter((module) => !installedIds.has(module.id)),
-      ...installed.map((pack) =>
-        packAsModule(
-          pack,
-          (title) => setTabs((state) => renameTab(state, packTabId(pack.manifest.id), title)),
-          (capability) => askConsentRef.current(pack.manifest.id, capability),
+      ...installed.map((miniapp) =>
+        miniappAsModule(
+          miniapp,
+          (title) => setTabs((state) => renameTab(state, miniappTabId(miniapp.manifest.id), title)),
+          (capability) => askConsentRef.current(miniapp.manifest.id, capability),
         ),
       ),
     ];
@@ -693,7 +703,7 @@ export function App() {
   const homeId = screens?.homeId() ?? "";
   const homeName = home?.name ?? "Home";
 
-  // Restore the strip once both the installed packs and the Screen set are known.
+  // Restore the strip once both the installed miniapps and the Screen set are known.
   useEffect(() => {
     if (!loaded || restored || screens === null || homeId.length === 0) return;
     let cancelled = false;
@@ -705,7 +715,7 @@ export function App() {
       setTabs(next);
       if (next.active !== null) {
         const active = next.tabs.find((tab) => tab.id === next.active);
-        if (active?.kind === "pack") setMounted([active.packId]);
+        if (active?.kind === "miniapp") setMounted([active.miniappId]);
       }
       setRestored(true);
     });
@@ -719,11 +729,11 @@ export function App() {
     void tabStore.write(tabs);
   }, [tabs, restored]);
 
-  const activatePack = useCallback(
+  const activateMiniapp = useCallback(
     (moduleId: string) => {
       const module = ordered.find((candidate) => candidate.id === moduleId);
       if (module === undefined) return;
-      setTabs((state) => openPackTab(state, moduleId, module.name));
+      setTabs((state) => openMiniappTab(state, moduleId, module.name));
       setMounted((ids) => (ids.includes(moduleId) ? ids : [...ids, moduleId]));
       setCommandOpen(false);
     },
@@ -751,19 +761,19 @@ export function App() {
   }, []);
 
   /**
-   * The first-run wizard's inputs, all from the host's own stores.
+   * The first-run wizard's inputs, all from the superapp's own stores.
    *
-   * The catalogue is the verified index, the theme is the host profile's choice and
+   * The catalogue is the verified index, the theme is the superapp profile's choice and
    * density, and an install is the same verified catalogue path the library uses.
    * Nothing here reads a document or introduces a second installer. The review's
    * fingerprint is the key this build pins, which is what the installer checks; an
    * installed row keeps the fingerprint already computed for it.
    */
-  const firstRunPacks = useMemo(
+  const firstRunMiniapps = useMemo(
     () =>
-      toFirstRunPacks(catalogueEntries).map((pack) => {
-        const fingerprint = publisherFingerprints.get(pack.id) ?? pinnedPublisherFingerprint;
-        return fingerprint === null ? pack : { ...pack, publisherFingerprint: fingerprint };
+      toFirstRunMiniapps(catalogueEntries).map((miniapp) => {
+        const fingerprint = publisherFingerprints.get(miniapp.id) ?? pinnedPublisherFingerprint;
+        return fingerprint === null ? miniapp : { ...miniapp, publisherFingerprint: fingerprint };
       }),
     [catalogueEntries, pinnedPublisherFingerprint, publisherFingerprints],
   );
@@ -801,10 +811,10 @@ export function App() {
       if (entry === undefined) {
         return { id, ok: false, detail: "This app is not in the catalogue this phone verified." };
       }
-      const result = await installCataloguePack(entry.id, entry.version);
+      const result = await installCatalogueMiniapp(entry.id, entry.version);
       return { id, ok: result.ok, detail: result.message };
     },
-    [catalogueEntries, installCataloguePack],
+    [catalogueEntries, installCatalogueMiniapp],
   );
 
   const finishFirstRun = useCallback(() => {
@@ -849,39 +859,39 @@ export function App() {
       const tab = tabs.tabs.find((candidate) => candidate.id === tabId);
       if (tab === undefined) return;
       const next = closeTab(tabs, tabId);
-      if (tab.kind === "pack") await releaseModule(tab.packId);
+      if (tab.kind === "miniapp") await releaseModule(tab.miniappId);
       setTabs(next);
       if (next.active !== null) {
         const active = next.tabs.find((candidate) => candidate.id === next.active);
-        if (active?.kind === "pack") {
-          setMounted((ids) => (ids.includes(active.packId) ? ids : [...ids, active.packId]));
+        if (active?.kind === "miniapp") {
+          setMounted((ids) => (ids.includes(active.miniappId) ? ids : [...ids, active.miniappId]));
         }
       }
     },
     [tabs, releaseModule],
   );
 
-  const removePack = useCallback(
+  const removeMiniapp = useCallback(
     async (moduleId: string) => {
       await releaseModule(moduleId);
-      const next = removePackTabs(tabs, moduleId);
+      const next = removeMiniappTabs(tabs, moduleId);
       setTabs(next);
-      await packs.uninstall(moduleId);
-      await consent?.clearForPack(moduleId);
+      await miniapps.uninstall(moduleId);
+      await consent?.clearForMiniapp(moduleId);
       setConsentVersion((value) => value + 1);
-      await reloadPacks();
+      await reloadMiniapps();
       if (next.active !== null) {
         const active = next.tabs.find((candidate) => candidate.id === next.active);
-        if (active?.kind === "pack") {
-          setMounted((ids) => (ids.includes(active.packId) ? ids : [...ids, active.packId]));
+        if (active?.kind === "miniapp") {
+          setMounted((ids) => (ids.includes(active.miniappId) ? ids : [...ids, active.miniappId]));
         }
       }
       setNotice("Removed. Its documents stay on this device.");
     },
-    [consent, reloadPacks, releaseModule, tabs],
+    [consent, reloadMiniapps, releaseModule, tabs],
   );
 
-  // Inactive packs flush and unmount after a grace period; the tab remains and
+  // Inactive miniapps flush and unmount after a grace period; the tab remains and
   // remounts on switch. Returning before the timer clears it.
   useEffect(() => {
     for (const id of mounted) {
@@ -914,7 +924,7 @@ export function App() {
     };
   }, [mounted, flushModule]);
 
-  // Escape closes Settings on a keyboard host; the Android back button does the same.
+  // Escape closes Settings on a keyboard superapp; the Android back button does the same.
   useEffect(() => {
     if (!settingsOpen) return;
     const onKeyDown = (event: KeyboardEvent): void => {
@@ -939,28 +949,28 @@ export function App() {
   }, [settingsOpen, commandOpen, tabs.active, homeId, showHomeTab]);
 
   const consentIdentity = useCallback(
-    (moduleId: string): PackConsentIdentity => {
-      const pack = installed.find((candidate) => candidate.manifest.id === moduleId);
+    (moduleId: string): MiniappConsentIdentity => {
+      const miniapp = installed.find((candidate) => candidate.manifest.id === moduleId);
       const module = ordered.find((candidate) => candidate.id === moduleId);
       return {
-        publisherId: pack?.manifest.publisher?.id ?? FIRST_PARTY_PUBLISHER_ID,
-        packId: moduleId,
-        version: pack?.manifest.version ?? "0.0.0",
-        name: pack?.manifest.name ?? module?.name ?? moduleId,
+        publisherId: miniapp?.manifest.publisher?.id ?? FIRST_PARTY_PUBLISHER_ID,
+        miniappId: moduleId,
+        version: miniapp?.manifest.version ?? "0.0.0",
+        name: miniapp?.manifest.name ?? module?.name ?? moduleId,
       };
     },
     [installed, ordered],
   );
 
   const askConsent = useCallback(
-    async (moduleId: string, capability: PackCapability): Promise<boolean> => {
+    async (moduleId: string, capability: MiniappCapability): Promise<boolean> => {
       if (consent === null) return false;
       const identity = consentIdentity(moduleId);
       const reason = CAPABILITY_REASONS[capability] ?? capability;
       return consent.ensure(
         {
           publisherId: identity.publisherId,
-          packId: identity.packId,
+          miniappId: identity.miniappId,
           version: identity.version,
           capability,
           reason,
@@ -968,7 +978,7 @@ export function App() {
         () =>
           new Promise<boolean>((resolve) => {
             setPendingConsent({
-              packName: identity.name,
+              miniappName: identity.name,
               capability,
               reason,
               resolve,
@@ -984,13 +994,13 @@ export function App() {
   }, [askConsent]);
 
   const reaskConsent = useCallback(
-    async (packId: string, capability: string) => {
-      if (consent === null || !isPackCapability(capability)) return;
-      const identity = consentIdentity(packId);
+    async (miniappId: string, capability: string) => {
+      if (consent === null || !isMiniappCapability(capability)) return;
+      const identity = consentIdentity(miniappId);
       const reason = CAPABILITY_REASONS[capability] ?? capability;
       await consent.forget({
         publisherId: identity.publisherId,
-        packId: identity.packId,
+        miniappId: identity.miniappId,
         version: identity.version,
         capability,
         reason,
@@ -999,14 +1009,14 @@ export function App() {
       const granted = await consent.ensure(
         {
           publisherId: identity.publisherId,
-          packId: identity.packId,
+          miniappId: identity.miniappId,
           version: identity.version,
           capability,
           reason,
         },
         () =>
           new Promise<boolean>((resolve) => {
-            setPendingConsent({ packName: identity.name, capability, reason, resolve });
+            setPendingConsent({ miniappName: identity.name, capability, reason, resolve });
           }),
       );
       setConsentVersion((value) => value + 1);
@@ -1015,36 +1025,36 @@ export function App() {
     [consent, consentIdentity],
   );
 
-  const hosts = useMemo(() => {
-    const map = new Map<string, ModuleHost>();
-    const host = (moduleId: string): ModuleHost => {
+  const superapps = useMemo(() => {
+    const map = new Map<string, ModuleSuperapp>();
+    const superapp = (moduleId: string): ModuleSuperapp => {
       const existing = map.get(moduleId);
       if (existing !== undefined) return existing;
-      const pack = installed.find((candidate) => candidate.manifest.id === moduleId);
-      const manifest = pack?.manifest;
+      const miniapp = installed.find((candidate) => candidate.manifest.id === moduleId);
+      const manifest = miniapp?.manifest;
       const identityInfo = {
         publisherId: manifest?.publisher?.id ?? FIRST_PARTY_PUBLISHER_ID,
-        packId: moduleId,
+        miniappId: moduleId,
       };
-      const declaredIdentity = manifest?.capabilities.includes("identity.pack") === true;
+      const declaredIdentity = manifest?.capabilities.includes("identity.miniapp") === true;
       const identity =
         declaredIdentity && deviceKey !== null
-          ? createPackIdentity(deviceKey, identityInfo.publisherId, identityInfo.packId)
-          : refusedPackIdentity(
+          ? createMiniappIdentity(deviceKey, identityInfo.publisherId, identityInfo.miniappId)
+          : refusedMiniappIdentity(
               declaredIdentity
-                ? `${manifest?.name ?? moduleId} declared "identity.pack", but this host has no usable device key.`
-                : `${manifest?.name ?? moduleId} did not declare "identity.pack"; this host has no key for it.`,
+                ? `${manifest?.name ?? moduleId} declared "identity.miniapp", but this superapp has no usable device key.`
+                : `${manifest?.name ?? moduleId} did not declare "identity.miniapp"; this superapp has no key for it.`,
             );
-      const moduleFiles = createPackFiles(
-        manifest === undefined ? { packId: moduleId } : packFilesScopeOf(manifest),
+      const moduleFiles = createMiniappFiles(
+        manifest === undefined ? { miniappId: moduleId } : miniappFilesScopeOf(manifest),
       );
-      const next: ModuleHost = {
+      const next: ModuleSuperapp = {
         moduleId,
         documents,
         storage: createKeyValueStore(moduleId),
         navigation: {
           setTitle: () => {
-            // The tab carries the declared name; a pack's own title is drawn in its frame.
+            // The tab carries the declared name; a miniapp's own title is drawn in its frame.
           },
           close: showHomeTab,
         },
@@ -1064,7 +1074,7 @@ export function App() {
       map.set(moduleId, next);
       return next;
     };
-    for (const module of ordered) host(module.id);
+    for (const module of ordered) superapp(module.id);
     return map;
   }, [ordered, installed, theme, deviceKey, refreshRecents, showHomeTab]);
 
@@ -1119,20 +1129,20 @@ export function App() {
       const targetId = targetModuleId || captureTarget?.id;
       if (!targetId) return;
       const intent: CaptureIntent = { kind: "text", body, source: "shell.capture" };
-      activatePack(targetId);
+      activateMiniapp(targetId);
       setCaptureIntent(intent, targetId);
     },
-    [activatePack, captureTarget, setCaptureIntent],
+    [activateMiniapp, captureTarget, setCaptureIntent],
   );
 
   const publisherViews = useMemo<PublisherViews>(
     () => ({
       of: (id: string) => {
         const fingerprint = publisherFingerprints.get(id);
-        const pack = installed.find((candidate) => candidate.manifest.id === id);
-        if (fingerprint === undefined || pack === undefined) return null;
+        const miniapp = installed.find((candidate) => candidate.manifest.id === id);
+        if (fingerprint === undefined || miniapp === undefined) return null;
         return {
-          id: pack.manifest.publisher?.id ?? FIRST_PARTY_PUBLISHER_ID,
+          id: miniapp.manifest.publisher?.id ?? FIRST_PARTY_PUBLISHER_ID,
           fingerprint,
         };
       },
@@ -1141,12 +1151,12 @@ export function App() {
   );
 
   const denialsFor = useCallback(
-    (publisherId: string, packId: string, version: string) => {
+    (publisherId: string, miniappId: string, version: string) => {
       // The record mutates in place after an answer; the counter is the re-render signal.
       void consentVersion;
       if (consent === null) return [];
       return consent
-        .answersFor({ publisherId, packId })
+        .answersFor({ publisherId, miniappId })
         .filter((entry) => entry.version === version && entry.answer === "denied")
         .map((entry) => ({ capability: entry.capability, label: consentLabel(entry.capability) }));
     },
@@ -1154,38 +1164,38 @@ export function App() {
   );
 
   const installProgressFor = useCallback(
-    (packId: string): PackInstallProgress | null => installProgress.get(packId) ?? null,
+    (miniappId: string): MiniappInstallProgress | null => installProgress.get(miniappId) ?? null,
     [installProgress],
   );
 
-  const library = useMemo<PackLibraryProps>(
+  const library = useMemo<MiniappLibraryProps>(
     () => ({
-      packs: toPackRows(installed, catalogueEntries, publisherViews, denialsFor),
+      miniapps: toMiniappRows(installed, catalogueEntries, publisherViews, denialsFor),
       catalogue: toCatalogueRows(catalogueEntries, installed),
       cataloguePresent: catalogueEntries.length > 0,
       catalogueSource: "The signed catalogue at flatpak.suite.run.",
       refusalLabel: refusalActionLabel,
       query: libraryQuery,
       onQuery: setLibraryQuery,
-      openPackIds: tabs.tabs.filter((tab) => tab.kind === "pack").map((tab) => tab.packId),
-      onOpenPack: (id) => activatePack(id),
-      onInstallPack: (id, version) => installFromCatalogue(id, version),
-      onReaskConsent: (packId, capability) => void reaskConsent(packId, capability),
-      onUninstallPack: (id) => void removePack(id),
-      onAddPack: () => installFromFile(),
+      openMiniappIds: tabs.tabs.filter((tab) => tab.kind === "miniapp").map((tab) => tab.miniappId),
+      onOpenMiniapp: (id) => activateMiniapp(id),
+      onInstallMiniapp: (id, version) => installFromCatalogue(id, version),
+      onReaskConsent: (miniappId, capability) => void reaskConsent(miniappId, capability),
+      onUninstallMiniapp: (id) => void removeMiniapp(id),
+      onAddMiniapp: () => installFromFile(),
       onRotateKey: async () => {
         throw new Error(
-          "Suite Go trusts the build's pinned pack key; rotating a publisher key is a desk action.",
+          "Suite Go trusts the build's pinned miniapp key; rotating a publisher key is a desk action.",
         );
       },
       onAddRevocation: async () => {
-        throw new Error("Suite Go has no revocation list; a refused pack is removed from here.");
+        throw new Error("Suite Go has no revocation list; a refused miniapp is removed from here.");
       },
       onError: (error) => setNotice(error instanceof Error ? error.message : String(error)),
       installProgress: installProgressFor,
     }),
     [
-      activatePack,
+      activateMiniapp,
       tabs.tabs,
       catalogueEntries,
       denialsFor,
@@ -1196,25 +1206,25 @@ export function App() {
       libraryQuery,
       publisherViews,
       reaskConsent,
-      removePack,
+      removeMiniapp,
     ],
   );
 
   /**
    * Home's launcher body: installed apps as marks, plus the catalogue path.
    *
-   * Settings keeps the library; Home is a shelf, not a second library. The host
+   * Settings keeps the library; Home is a shelf, not a second library. The superapp
    * still owns every launch and the catalogue hand-off.
    */
   const homeGrid = useMemo<AppShelfProps>(
     () => ({
-      packs: library.packs,
-      onOpen: library.onOpenPack,
+      miniapps: library.miniapps,
+      onOpen: library.onOpenMiniapp,
       onAddApps: () => {
-        setSettingsSection("packs");
+        setSettingsSection("miniapps");
         setSettingsOpen(true);
       },
-      ...(library.onAddPack === undefined ? {} : { onAddPack: library.onAddPack }),
+      ...(library.onAddMiniapp === undefined ? {} : { onAddMiniapp: library.onAddMiniapp }),
       ...(library.onError === undefined ? {} : { onError: library.onError }),
     }),
     [library],
@@ -1381,18 +1391,18 @@ export function App() {
         return runScreen(async () => set()?.undo(target) ?? false, "There is nothing to undo.");
       },
       openCatalogue: () => {
-        setSettingsSection("packs");
+        setSettingsSection("miniapps");
         setSettingsOpen(true);
       },
       newTab: () => setOpenPicker((value) => value + 1),
-      installPack: () => void installFromFile(),
-      openPack: (id) => activatePack(id),
-      newDocument: (id) => activatePack(id),
+      installMiniapp: () => void installFromFile(),
+      openMiniapp: (id) => activateMiniapp(id),
+      newDocument: (id) => activateMiniapp(id),
     };
-  }, [activatePack, activateScreen, homeId, installed, installFromFile, tabs]);
+  }, [activateMiniapp, activateScreen, homeId, installed, installFromFile, tabs]);
 
   const activeTab = tabs.tabs.find((tab) => tab.id === tabs.active) ?? null;
-  const activePackId = activeTab?.kind === "pack" ? activeTab.packId : null;
+  const activeMiniappId = activeTab?.kind === "miniapp" ? activeTab.miniappId : null;
 
   const commandSource = useMemo<CommandSurfaceSource>(
     () => ({
@@ -1404,27 +1414,27 @@ export function App() {
             title: "Open Home",
             subtitle: "The Home Screen",
             scope: "global",
-            source: "host",
-            packId: null,
-            packName: "Suite Go",
+            source: "superapp",
+            miniappId: null,
+            miniappName: "Suite Go",
           });
           commands.push({
             id: "go.settings",
             title: "Open Settings",
             subtitle: "Appearance, Home and apps",
             scope: "global",
-            source: "host",
-            packId: null,
-            packName: "Suite Go",
+            source: "superapp",
+            miniappId: null,
+            miniappName: "Suite Go",
           });
           commands.push({
             id: "go.install",
             title: "Install an app from a file",
             subtitle: null,
             scope: "global",
-            source: "host",
-            packId: null,
-            packName: "Suite Go",
+            source: "superapp",
+            miniappId: null,
+            miniappName: "Suite Go",
           });
           for (const module of ordered) {
             commands.push({
@@ -1432,20 +1442,20 @@ export function App() {
               title: `Open ${module.name}`,
               subtitle: null,
               scope: "global",
-              source: "host",
-              packId: null,
-              packName: "Suite Go",
+              source: "superapp",
+              miniappId: null,
+              miniappName: "Suite Go",
             });
           }
-          if (activePackId !== null) {
+          if (activeMiniappId !== null) {
             commands.push({
               id: "go.export",
               title: "Share the open document",
               subtitle: null,
               scope: "global",
-              source: "host",
-              packId: null,
-              packName: "Suite Go",
+              source: "superapp",
+              miniappId: null,
+              miniappName: "Suite Go",
             });
           }
         }
@@ -1476,9 +1486,9 @@ export function App() {
         };
       },
 
-      async items(packId) {
+      async items(miniappId) {
         const rows = recent
-          .filter((entry) => entry.moduleId === packId)
+          .filter((entry) => entry.moduleId === miniappId)
           .map((entry) => ({ id: entry.documentId, title: entry.title }));
         return {
           ok: true,
@@ -1498,7 +1508,7 @@ export function App() {
           ? command.id.slice("go.open.".length)
           : null;
         if (moduleId !== null) {
-          activatePack(moduleId);
+          activateMiniapp(moduleId);
           return { outcome: { ok: true, message: "Opened." }, clearQuery: true };
         }
         if (command.id === "go.home") {
@@ -1512,10 +1522,13 @@ export function App() {
         }
         if (command.id === "go.install") {
           void installFromFile();
-          return { outcome: { ok: true, message: "Choose a signed pack file." }, clearQuery: true };
+          return {
+            outcome: { ok: true, message: "Choose a signed miniapp file." },
+            clearQuery: true,
+          };
         }
-        if (command.id === "go.export" && activePackId !== null) {
-          await exportActiveDocument(activePackId);
+        if (command.id === "go.export" && activeMiniappId !== null) {
+          await exportActiveDocument(activeMiniappId);
           return { outcome: { ok: true, message: "Shared." }, clearQuery: true };
         }
         return {
@@ -1524,12 +1537,12 @@ export function App() {
         };
       },
 
-      async capture(packId, _scopeId, text) {
-        const target = ordered.find((module) => module.id === packId);
+      async capture(miniappId, _scopeId, text) {
+        const target = ordered.find((module) => module.id === miniappId);
         if (target === undefined) {
           return { ok: false, message: "That app is not installed on this phone." };
         }
-        handleCapture(text, packId);
+        handleCapture(text, miniappId);
         return { ok: true, message: `Captured to ${target.name}.` };
       },
 
@@ -1551,8 +1564,8 @@ export function App() {
       },
     }),
     [
-      activePackId,
-      activatePack,
+      activeMiniappId,
+      activateMiniapp,
       captureTargets,
       exportActiveDocument,
       handleCapture,
@@ -1564,14 +1577,14 @@ export function App() {
     ],
   );
 
-  const hostBarActions = useMemo<HostMenuBarActions>(
+  const superappBarActions = useMemo<SuperappMenuBarActions>(
     () => ({
       activate: (id) => {
         const tab = tabs.tabs.find((candidate) => candidate.id === id);
         if (tab === undefined) return;
         setTabs(focusTab(tabs, id));
-        if (tab.kind === "pack") {
-          setMounted((ids) => (ids.includes(tab.packId) ? ids : [...ids, tab.packId]));
+        if (tab.kind === "miniapp") {
+          setMounted((ids) => (ids.includes(tab.miniappId) ? ids : [...ids, tab.miniappId]));
         }
       },
       close: (id) => void closeTabAction(id),
@@ -1584,9 +1597,9 @@ export function App() {
         setSettingsOpen(true);
         if (
           section !== undefined &&
-          packSettingsSections.includes(section as PackSettingsSection)
+          miniappSettingsSections.includes(section as MiniappSettingsSection)
         ) {
-          setSettingsSection(section as PackSettingsSection);
+          setSettingsSection(section as MiniappSettingsSection);
         }
       },
       openCommands: () => setCommandOpen((open) => !open),
@@ -1598,11 +1611,11 @@ export function App() {
         settingsTrigger.current = trigger;
         setSettingsOpen(true);
       },
-      packMenuAction: () => undefined,
+      miniappMenuAction: () => undefined,
       picker: {
-        load: async (): Promise<HostMenuBarPickerData> => ({
-          packs: ordered.map((module) => {
-            const pack = installed.find((candidate) => candidate.manifest.id === module.id);
+        load: async (): Promise<SuperappMenuBarPickerData> => ({
+          miniapps: ordered.map((module) => {
+            const miniapp = installed.find((candidate) => candidate.manifest.id === module.id);
             const entry = catalogueEntries.find((candidate) => candidate.id === module.id);
             return {
               id: module.id,
@@ -1610,7 +1623,7 @@ export function App() {
               description: entry?.description ?? null,
               noun: null,
               documents: null,
-              unavailable: pack === undefined && module.id !== scratchModule.id,
+              unavailable: miniapp === undefined && module.id !== scratchModule.id,
             };
           }),
           screens: (screens?.summaries() ?? []).map((summary) => ({
@@ -1619,9 +1632,9 @@ export function App() {
           })),
           openDocuments: [],
         }),
-        openPack: (id) => activatePack(id),
-        openDocument: (packId) => activatePack(packId),
-        newDocument: (packId) => activatePack(packId),
+        openMiniapp: (id) => activateMiniapp(id),
+        openDocument: (miniappId) => activateMiniapp(miniappId),
+        newDocument: (miniappId) => activateMiniapp(miniappId),
         openScreen: (id) => activateScreen(id),
         newScreen: () => {
           showHomeTab();
@@ -1630,7 +1643,7 @@ export function App() {
       },
     }),
     [
-      activatePack,
+      activateMiniapp,
       activateScreen,
       catalogueEntries,
       closeTabAction,
@@ -1682,14 +1695,14 @@ export function App() {
     [],
   );
 
-  const backupData = useMemo<PackSettingsDataProps>(() => {
+  const backupData = useMemo<MiniappSettingsDataProps>(() => {
     const failure = (error: unknown, fallback: string): string =>
       error instanceof Error ? error.message : fallback;
-    const installedPacks = installed.map((pack) => ({
-      id: pack.manifest.id,
-      publisher: pack.manifest.publisher?.id ?? FIRST_PARTY_PUBLISHER_ID,
-      version: pack.manifest.version,
-      capabilities: pack.manifest.capabilities,
+    const installedMiniapps = installed.map((miniapp) => ({
+      id: miniapp.manifest.id,
+      publisher: miniapp.manifest.publisher?.id ?? FIRST_PARTY_PUBLISHER_ID,
+      version: miniapp.manifest.version,
+      capabilities: miniapp.manifest.capabilities,
     }));
     return {
       busy: backupBusy,
@@ -1698,7 +1711,7 @@ export function App() {
       onExport: (passphrase) => {
         setBackupBusy(true);
         setBackupNotice(null);
-        void exportGoBackup({ store: backupStore, passphrase, installedPacks })
+        void exportGoBackup({ store: backupStore, passphrase, installedMiniapps })
           .then(async (bytes) => {
             const outcome = await files.share({
               name: backupFileName(),
@@ -1797,7 +1810,7 @@ export function App() {
         setResetBusy(true);
         setResetNotice(null);
         void (async () => {
-          // Release every mounted pack first: its cleanup flushes the document and
+          // Release every mounted miniapp first: its cleanup flushes the document and
           // removes the frame, so no live writer recreates what the wipe clears.
           for (const moduleId of [...cleanups.current.keys()]) {
             await releaseModule(moduleId);
@@ -1826,9 +1839,9 @@ export function App() {
     [changeTheme, changeDensity, density],
   );
 
-  const renderHostWidget = useCallback(
+  const renderSuperappWidget = useCallback(
     (widget: ScreenWidget) =>
-      widget.source === "host" && widget.registryId === GO_APPS_WIDGET ? (
+      widget.source === "superapp" && widget.registryId === GO_APPS_WIDGET ? (
         <AppShelf {...homeGrid} />
       ) : null,
     [homeGrid],
@@ -1838,7 +1851,7 @@ export function App() {
   const shownNotices: string | null = notice ?? catalogueNotice;
 
   // The wizard covers the whole shell, the way Desk hides its chrome for it. The
-  // packs are already discovered behind it, so Home is ready when `onComplete` runs.
+  // miniapps are already discovered behind it, so Home is ready when `onComplete` runs.
   if (firstRun === null) {
     if (probeFailed) {
       return (
@@ -1890,7 +1903,7 @@ export function App() {
     return (
       <div className="flex min-h-0 flex-1 flex-col overflow-auto p-3 sm:p-4">
         <FirstRun
-          packs={firstRunPacks}
+          miniapps={firstRunMiniapps}
           theme={firstRunTheme}
           onThemeChange={changeFirstRunTheme}
           onInstall={installFromFirstRun}
@@ -1906,9 +1919,9 @@ export function App() {
 
   return (
     <>
-      <div className="host-bar">
-        <HostMenuBar
-          tabs={toHostTabs(tabs.tabs)}
+      <div className="superapp-bar">
+        <SuperappMenuBar
+          tabs={toSuperappTabs(tabs.tabs)}
           activeTabId={tabs.active}
           sync={{
             situation: "local",
@@ -1917,18 +1930,18 @@ export function App() {
             open: false,
           }}
           commandOpen={commandOpen}
-          packKey={tabs.active ?? "none"}
+          miniappKey={tabs.active ?? "none"}
           openPicker={openPicker}
           homeLabel="Suite Home"
-          actions={hostBarActions}
+          actions={superappBarActions}
         />
       </div>
 
-      <NoticeBar id="host-notice" message={shownNotices} />
+      <NoticeBar id="superapp-notice" message={shownNotices} />
 
       <main className="content">
         <ScreensSurface
-          hostLabel={GO_HOST_APP_NAME}
+          superappLabel={GO_SUPERAPP_APP_NAME}
           view={{
             tabs: tabs.tabs,
             activeTabId: tabs.active,
@@ -1942,25 +1955,25 @@ export function App() {
             // does not add a second live region with the same sentence.
             notice: null,
             reminderStatus: null,
-            packs: toScreenPacks(installed),
+            miniapps: toScreenMiniapps(installed),
             compose,
           }}
           actions={screenActions}
-          renderHostWidget={renderHostWidget}
+          renderSuperappWidget={renderSuperappWidget}
         />
 
         {mounted.map((moduleId) => {
           const module = ordered.find((candidate) => candidate.id === moduleId);
-          const host = hosts.get(moduleId);
-          if (module === undefined || host === undefined) return null;
+          const superapp = superapps.get(moduleId);
+          if (module === undefined || superapp === undefined) return null;
           const delivery =
             captureDelivery?.moduleId === moduleId ? captureDelivery.intent : undefined;
-          const hidden = tabs.active !== packTabId(moduleId);
+          const hidden = tabs.active !== miniappTabId(moduleId);
           return (
-            <div key={moduleId} className="module-host" hidden={hidden}>
+            <div key={moduleId} className="module-superapp" hidden={hidden}>
               <MountedModule
                 module={module}
-                host={host}
+                superapp={superapp}
                 {...(delivery ? { intent: delivery } : {})}
                 onCleanupReady={(cleanup) => {
                   cleanups.current.set(moduleId, cleanup);
@@ -1976,27 +1989,27 @@ export function App() {
 
       <CommandSurface
         open={commandOpen}
-        activePackId={null}
+        activeMiniappId={null}
         source={commandSource}
         onClose={() => setCommandOpen(false)}
       />
 
-      <PackSettings
+      <MiniappSettings
         open={settingsOpen}
         section={settingsSection}
         theme={chromeTheme}
         themeChoices={themeChoices}
         screens={screenList}
         library={library}
-        focusPackId={focusPackId}
+        focusMiniappId={focusMiniappId}
         toast={
           settingsOpen ? (
-            <PackToast
+            <MiniappToast
               notices={installNotices}
               placement="dialog"
               onDetails={(notice) => {
-                setSettingsSection("packs");
-                setFocusPackId(notice.id);
+                setSettingsSection("miniapps");
+                setFocusMiniappId(notice.id);
                 setInstallNotices([]);
               }}
               onDismiss={() => setInstallNotices([])}
@@ -2007,7 +2020,7 @@ export function App() {
         onSection={setSettingsSection}
         onClose={() => {
           setSettingsOpen(false);
-          setFocusPackId(null);
+          setFocusMiniappId(null);
         }}
         returnFocusTo={settingsTrigger.current}
         onSetTheme={onSetTheme}
@@ -2023,13 +2036,13 @@ export function App() {
       />
 
       {settingsOpen ? null : (
-        <PackToast
+        <MiniappToast
           notices={installNotices}
-          placement="host"
+          placement="superapp"
           onDetails={(notice) => {
             setSettingsOpen(true);
-            setSettingsSection("packs");
-            setFocusPackId(notice.id);
+            setSettingsSection("miniapps");
+            setFocusMiniappId(notice.id);
             setInstallNotices([]);
           }}
           onDismiss={() => setInstallNotices([])}
@@ -2038,7 +2051,7 @@ export function App() {
 
       <ConsentSheet
         open={pendingConsent !== null}
-        packName={pendingConsent?.packName ?? ""}
+        miniappName={pendingConsent?.miniappName ?? ""}
         capability={pendingConsent?.capability ?? null}
         reason={pendingConsent?.reason ?? ""}
         onAnswer={(granted) => {

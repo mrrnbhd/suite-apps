@@ -1,63 +1,63 @@
-import type { PackCapability } from "./capabilities.js";
+import type { MiniappCapability } from "./capabilities.js";
 
 /**
- * Host kinds and platform fit.
+ * Superapp kinds and platform fit.
  *
- * `platforms` in a manifest is a declaration of intent: which host kinds the
- * pack is meant for. A host declares what it is — its kind and the capabilities
- * it actually serves — and the catalogue compares the two. The pack does not get
- * to say which capabilities this host implements, and a host does not get to
+ * `platforms` in a manifest is a declaration of intent: which superapp kinds the
+ * miniapp is meant for. A superapp declares what it is — its kind and the capabilities
+ * it actually serves — and the catalogue compares the two. The miniapp does not get
+ * to say which capabilities this superapp implements, and a superapp does not get to
  * pretend it is another kind.
  *
- * Host kinds are an open vocabulary. `desktop` and `mobile` are today's hosts,
+ * Superapp kinds are an open vocabulary. `desktop` and `mobile` are today's superapps,
  * not the limit: a television, tablet, foldable, headset or car display is the
  * same question. A value this parser does not know is still a safe, opaque value;
- * it simply matches no host that has not declared that kind. That exception to
+ * it simply matches no superapp that has not declared that kind. That exception to
  * strict enum parsing is deliberate (see `manifest.schema.json`), because
- * rejecting the whole manifest would make a pack uninstallable everywhere.
+ * rejecting the whole manifest would make a miniapp uninstallable everywhere.
  */
 
-/** A host kind a host reports about itself, or a pack names in `platforms`. Opaque by design. */
-export type HostKind = string;
+/** A superapp kind a superapp reports about itself, or a miniapp names in `platforms`. Opaque by design. */
+export type SuperappKind = string;
 
-/** One value in a pack's `platforms` declaration. The same open vocabulary as `HostKind`. */
-export type PackPlatform = string;
+/** One value in a miniapp's `platforms` declaration. The same open vocabulary as `SuperappKind`. */
+export type MiniappPlatform = string;
 
 const PLATFORM_KIND = /^[a-z][a-z0-9-]{0,31}$/u;
 
 /** A lowercase kind such as `desktop`, `mobile`, `tv`, `tablet`, `foldable` or `xr`. */
-export function isSafePackPlatform(value: unknown): value is PackPlatform {
+export function isSafeMiniappPlatform(value: unknown): value is MiniappPlatform {
   return typeof value === "string" && PLATFORM_KIND.test(value);
 }
 
 /**
- * What one host is and what it actually serves.
+ * What one superapp is and what it actually serves.
  *
  * The capability list is a fact about this build, not a wish: a capability is
- * here only when a request for it has an enforcement point. The two hosts share
+ * here only when a request for it has an enforcement point. The two superapps share
  * the declaration shape so the catalogue compares them with one rule instead of
  * copying a list into each catalogue.
  */
-export interface HostDeclaration {
-  /** A stable id for logs and tests; not a pack id. */
+export interface SuperappDeclaration {
+  /** A stable id for logs and tests; not a miniapp id. */
   readonly id: string;
   /** The name a person sees in a refusal: "Suite", "Go". */
   readonly name: string;
-  /** The kind this host reports about itself. */
-  readonly kind: HostKind;
-  /** The capabilities this host serves today. A pack asking for more is refused. */
-  readonly capabilities: readonly PackCapability[];
+  /** The kind this superapp reports about itself. */
+  readonly kind: SuperappKind;
+  /** The capabilities this superapp serves today. A miniapp asking for more is refused. */
+  readonly capabilities: readonly MiniappCapability[];
 }
 
-/** The desktop host: Suite Desk — Electron, its document and file services, and the pack bridge. */
-export const DESK_HOST = {
+/** The desktop superapp: Suite Desk — Electron, its document and file services, and the miniapp bridge. */
+export const DESK_SUPERAPP = {
   id: "desk",
   name: "Suite Desk",
   kind: "desktop",
   capabilities: [
     "documents",
     "files",
-    "identity.pack",
+    "identity.miniapp",
     "network",
     "notifications",
     "recents",
@@ -66,14 +66,14 @@ export const DESK_HOST = {
     // frames; a phone has no relay to supervise and says so by leaving it out.
     "relay",
   ],
-} as const satisfies HostDeclaration;
+} as const satisfies SuperappDeclaration;
 
 /**
- * Suite Go on a phone. It serves its own scoped file store, so a pack that
+ * Suite Go on a phone. It serves its own scoped file store, so a miniapp that
  * declares `files` is mobile-ready; the picker and share sheet are the
  * person-consented half of the same capability.
  */
-export const GO_HOST = {
+export const GO_SUPERAPP = {
   id: "go",
   name: "Go",
   kind: "mobile",
@@ -84,50 +84,50 @@ export const GO_HOST = {
     "recents",
     "notifications",
     "network",
-    "identity.pack",
+    "identity.miniapp",
   ],
-} as const satisfies HostDeclaration;
+} as const satisfies SuperappDeclaration;
 
-/** Every host build in this tree, for a checker that needs to judge a declaration. */
-export const HOST_DECLARATIONS: readonly HostDeclaration[] = [DESK_HOST, GO_HOST];
+/** Every superapp build in this tree, for a checker that needs to judge a declaration. */
+export const SUPERAPP_DECLARATIONS: readonly SuperappDeclaration[] = [DESK_SUPERAPP, GO_SUPERAPP];
 
-/** The hosts that report a kind, in declaration order. Empty means this tree has no such host. */
-export function hostsOfKind(kind: HostKind): readonly HostDeclaration[] {
-  return HOST_DECLARATIONS.filter((host) => host.kind === kind);
+/** The superapps that report a kind, in declaration order. Empty means this tree has no such superapp. */
+export function hostsOfKind(kind: SuperappKind): readonly SuperappDeclaration[] {
+  return SUPERAPP_DECLARATIONS.filter((superapp) => superapp.kind === kind);
 }
 
 /**
- * The pack fields a fit depends on.
+ * The miniapp fields a fit depends on.
  *
- * `platforms` is optional because a pack built before the field existed has no
+ * `platforms` is optional because a miniapp built before the field existed has no
  * declaration. That state is "unknown", never "available": treating an absent
  * declaration as universal is how the first mobile install fails at launch.
  */
-export interface PackPlatformClaim {
+export interface MiniappPlatformClaim {
   readonly platforms?: readonly string[];
-  readonly capabilities: readonly PackCapability[];
+  readonly capabilities: readonly MiniappCapability[];
 }
 
 export type PlatformFitState = "available" | "unavailable" | "unknown";
 
 export interface PlatformFit {
-  /** `unknown` when the pack declares nothing; it is never reported as `available`. */
+  /** `unknown` when the miniapp declares nothing; it is never reported as `available`. */
   readonly state: PlatformFitState;
   /** The declaration, or null when the manifest has none. */
   readonly platforms: readonly string[] | null;
-  readonly hostKind: HostKind;
-  readonly hostName: string;
-  /** Required capabilities this host does not serve. Empty when every one is covered. */
-  readonly missingCapabilities: readonly PackCapability[];
+  readonly superappKind: SuperappKind;
+  readonly superappName: string;
+  /** Required capabilities this superapp does not serve. Empty when every one is covered. */
+  readonly missingCapabilities: readonly MiniappCapability[];
   /** A sentence for the catalogue; null only when the state is `available`. */
   readonly reason: string | null;
 }
 
-function hostCanRunKind(host: HostDeclaration, declared: readonly string[]): boolean {
-  return declared.includes(host.kind);
+function superappCanRunKind(superapp: SuperappDeclaration, declared: readonly string[]): boolean {
+  return declared.includes(superapp.kind);
 }
 
-function quotedCapabilities(capabilities: readonly PackCapability[]): string {
+function quotedCapabilities(capabilities: readonly MiniappCapability[]): string {
   return capabilities.map((capability) => `\`${capability}\``).join(", ");
 }
 
@@ -136,27 +136,30 @@ function quotedPlatforms(platforms: readonly string[]): string {
 }
 
 /**
- * Compare a pack's declaration with one host.
+ * Compare a miniapp's declaration with one superapp.
  *
  * Three outcomes, and the third is the one that must not become "supported":
  *
- * - `available`: the host's kind is declared and every required capability is served.
+ * - `available`: the superapp's kind is declared and every required capability is served.
  * - `unavailable`: the kind is not declared, or a required capability is missing. The
  *   reason names whichever facts apply, so a refusal is actionable (S4.8).
- * - `unknown`: the manifest has no `platforms`. An older pack is not universal; the
+ * - `unknown`: the manifest has no `platforms`. An older miniapp is not universal; the
  *   catalogue says so instead of guessing.
  *
  * A missing capability is checked even when `platforms` is absent: the index may
- * carry capabilities without a platform declaration, and a capability this host
+ * carry capabilities without a platform declaration, and a capability this superapp
  * cannot serve is a definite refusal.
  */
-export function platformFit(claim: PackPlatformClaim, host: HostDeclaration): PlatformFit {
+export function platformFit(
+  claim: MiniappPlatformClaim,
+  superapp: SuperappDeclaration,
+): PlatformFit {
   const declared =
     claim.platforms === undefined || claim.platforms.length === 0 ? null : claim.platforms;
   const missingCapabilities = claim.capabilities.filter(
-    (capability) => !host.capabilities.includes(capability),
+    (capability) => !superapp.capabilities.includes(capability),
   );
-  const wrongKind = declared !== null && !hostCanRunKind(host, declared);
+  const wrongKind = declared !== null && !superappCanRunKind(superapp, declared);
 
   if (missingCapabilities.length > 0 || wrongKind) {
     const facts: string[] = [];
@@ -167,10 +170,10 @@ export function platformFit(claim: PackPlatformClaim, host: HostDeclaration): Pl
     return {
       state: "unavailable",
       platforms: declared,
-      hostKind: host.kind,
-      hostName: host.name,
+      superappKind: superapp.kind,
+      superappName: superapp.name,
       missingCapabilities,
-      reason: `not available on ${host.name} — ${facts.join(" and ")}`,
+      reason: `not available on ${superapp.name} — ${facts.join(" and ")}`,
     };
   }
 
@@ -178,24 +181,24 @@ export function platformFit(claim: PackPlatformClaim, host: HostDeclaration): Pl
     return {
       state: "unknown",
       platforms: null,
-      hostKind: host.kind,
-      hostName: host.name,
+      superappKind: superapp.kind,
+      superappName: superapp.name,
       missingCapabilities,
-      reason: `platform unknown — this pack declares no platforms; it may not run on ${host.name}`,
+      reason: `platform unknown — this miniapp declares no platforms; it may not run on ${superapp.name}`,
     };
   }
 
   return {
     state: "available",
     platforms: declared,
-    hostKind: host.kind,
-    hostName: host.name,
+    superappKind: superapp.kind,
+    superappName: superapp.name,
     missingCapabilities,
     reason: null,
   };
 }
 
-/** The shape an IPC boundary carries. The host-only analysis stays in `PlatformFit`. */
+/** The shape an IPC boundary carries. The superapp-only analysis stays in `PlatformFit`. */
 export interface PlatformFitView {
   readonly state: PlatformFitState;
   /** A sentence for the chrome; null when the state is `available`. */

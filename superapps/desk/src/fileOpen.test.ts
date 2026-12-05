@@ -2,13 +2,13 @@ import { describe, expect, it } from "vitest";
 import { associatedFileFromArgv } from "./fileOpen.js";
 
 describe("associatedFileFromArgv", () => {
-  it("reads a Windows pack path", () => {
+  it("reads a Windows miniapp path", () => {
     expect(
       associatedFileFromArgv([
         "C:\\Users\\Aurora\\AppData\\Local\\Programs\\Suite Desk Slop\\suite.exe",
         "C:\\Users\\Aurora\\Downloads\\Budget 0.8.0.suiteminiapp",
       ]),
-    ).toEqual({ kind: "pack", path: "C:\\Users\\Aurora\\Downloads\\Budget 0.8.0.suiteminiapp" });
+    ).toEqual({ kind: "miniapp", path: "C:\\Users\\Aurora\\Downloads\\Budget 0.8.0.suiteminiapp" });
   });
 
   it("reads a screen file regardless of case", () => {

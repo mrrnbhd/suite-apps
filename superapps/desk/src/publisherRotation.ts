@@ -12,7 +12,7 @@ import {
  * Publisher key rotation (S2.3).
  *
  * A rotation is a statement, not a new manifest: the outgoing key signs the new
- * key, the stable publisher id and a sequence. The host resolves it against the
+ * key, the stable publisher id and a sequence. The superapp resolves it against the
  * trust store before it shows the person the new fingerprint; only a second
  * call, carrying the fingerprint the person confirmed, writes the store.
  *
@@ -23,7 +23,7 @@ import {
  *
  * A rotation retires the outgoing key instead of deleting it. Installed
  * versions were signed with it, so the scan still accepts them; a new install
- * must use the current key. That is what "installed packs keep running" means
+ * must use the current key. That is what "installed miniapps keep running" means
  * here.
  */
 
@@ -158,11 +158,11 @@ function refusal(
 }
 
 /**
- * Decide whether a statement is a rotation this host can offer to the person.
+ * Decide whether a statement is a rotation this superapp can offer to the person.
  *
  * This writes nothing. `applyPublisherRotation` runs the same check and then
  * requires the fingerprint the person confirmed. Every failure is a reason the
- * host can name, so a refusal can say "replayed" rather than "invalid".
+ * superapp can name, so a refusal can say "replayed" rather than "invalid".
  */
 export async function checkPublisherRotation(
   statement: RotationStatement,

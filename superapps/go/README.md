@@ -4,7 +4,7 @@
 document, and stays out of its way.
 
 > **v0: the shell, tabs and an install path.** Scratch is the reference module that proves the
-> contract in a development build. A signed pack installs from the catalogue or a file, opens in its
+> contract in a development build. A signed miniapp installs from the catalogue or a file, opens in its
 > own tab, and appears on Home through the same declaration path.
 > [Planner's state](../../docs/developer/reference/go/planner.md) is where the first real domain stands.
 
@@ -31,14 +31,14 @@ module, hand it a document handle, and nothing else.
 
 | Area                 | State                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@suite/go` contract | Module declarations, capability routing, capture intents, host services, teardown isolation, the per-pack identity derivation and its sign guard                                                                                                                                                                                                                                                                                   |
+| `@suite/go` contract | Module declarations, capability routing, capture intents, superapp services, teardown isolation, the per-miniapp identity derivation and its sign guard                                                                                                                                                                                                                                                                                   |
 | Shell                | Open-app tabs that persist and restore, Home with a suite mark and the verified catalogue's shadow shelf, a first-run wizard on a fresh profile or after Reset, Settings → Apps and Backup, a capture bar, pinned apps and recents; honest empty states                                                                                                                                                                            |
 | Domain modules       | Scratch proves mount, document handoff, capture and teardown in development builds; no built-in domain ships in a release build                                                                                                                                                                                                                                                                                                    |
-| Packs                | A signed pack installs from a file; **Browse apps** lists, installs, updates, reinstalls and removes from the operator-signed catalogue; a pack declaring `files` gets its own scoped store and the platform picker/share sheet; `identity.pack` is derived per `(publisher, pack)`; consent is remembered per version and capability; [Planner's state](../../docs/developer/reference/go/planner.md) records where the first real domain stands |
-| Document bridge      | Document bytes cross the pack frame as `Uint8Array` (structured clone and a bounded transfer), not base64; file payloads keep their own format                                                                                                                                                                                                                                                                                     |
+| Miniapps                | A signed miniapp installs from a file; **Browse apps** lists, installs, updates, reinstalls and removes from the operator-signed catalogue; a miniapp declaring `files` gets its own scoped store and the platform picker/share sheet; `identity.miniapp` is derived per `(publisher, miniapp)`; consent is remembered per version and capability; [Planner's state](../../docs/developer/reference/go/planner.md) records where the first real domain stands |
+| Document bridge      | Document bytes cross the miniapp frame as `Uint8Array` (structured clone and a bounded transfer), not base64; file payloads keep their own format                                                                                                                                                                                                                                                                                     |
 | Android              | Debug APK installs and launches on a physical device over USB; the adaptive launcher icon keeps the suite mark inside the safe zone                                                                                                                                                                                                                                                                                                |
 | iOS                  | Parked: wired by convention but built nowhere, so there is no simulator artifact until the build returns                                                                                                                                                                                                                                                                                                                           |
-| Sync                 | Seam designed, no transport. `ModuleHost` is where it will arrive                                                                                                                                                                                                                                                                                                                                                                  |
+| Sync                 | Seam designed, no transport. `ModuleSuperapp` is where it will arrive                                                                                                                                                                                                                                                                                                                                                                  |
 
 ## First run
 
@@ -61,28 +61,28 @@ launch is a first run again.
 ## Backup
 
 **Settings → Backup** writes one encrypted `.suitebackup` file through the share sheet. The adapter
-(`src/host/backup.ts`) joins the shell's `suite-go:` key-value state, the documents in IndexedDB, the
-pack files under `pack-files/` and the device key under `identity/`, then uses the shared container,
-KDF and inclusion rule (`@suite/host-policy/backup`). The manifest records `host: "go"` and a Desk
-bundle is refused before any store is touched; cross-host portability is #575 and S2.8. Installed apps
-are recorded as `{id, publisher, version, capabilities}`; pack archives are not copied and nothing
+(`src/superapp/backup.ts`) joins the shell's `suite-go:` key-value state, the documents in IndexedDB, the
+miniapp files under `miniapp-files/` and the device key under `identity/`, then uses the shared container,
+KDF and inclusion rule (`@suite/superapp-policy/backup`). The manifest records `superapp: "go"` and a Desk
+bundle is refused before any store is touched; cross-superapp portability is #575 and S2.8. Installed apps
+are recorded as `{id, publisher, version, capabilities}`; miniapp archives are not copied and nothing
 reinstalls them automatically.
 
 Restore uses the system file picker, decrypts and verifies in memory, shows the contents and date, and
 requires an explicit replace confirmation. It saves a pre-restore bundle with its own random key; the
 key is written as the matching `.key` file in the app's documents directory. If a later write fails,
-Suite Go puts the previous keys, documents, pack files and identity back; if even that rollback fails,
+Suite Go puts the previous keys, documents, miniapp files and identity back; if even that rollback fails,
 restore the named pre-restore file and its key from **Settings → Backup → Choose a backup…**. The
 device identity is a separate choice: turning it on replaces this device's key, and turning it off (or
 restoring a bundle with no identity) keeps the current key. Two live devices with one identity can
 conflict in sync. The shell reloads after a successful restore.
 
 **Settings → Backup → Reset Suite** clears the same stores and reloads. It releases every mounted
-pack first, then cancels the OS-scheduled reminders and removes the `suite-go:` key-value entries
+miniapp first, then cancels the OS-scheduled reminders and removes the `suite-go:` key-value entries
 (tabs, theme, density, recents, Screens, consent and the first-run flag), the IndexedDB documents,
-`pack-files/`, the installed pack directories under `miniapps/` and `identity/device.json`. The app
+`miniapp-files/`, the installed miniapp directories under `miniapps/` and `identity/device.json`. The app
 code stays. The reload shows the first-run wizard again, gated by
-`suite-go:shell:first-run`; see [First run](#first-run). The adapter is `src/host/reset.ts`, and a
+`suite-go:shell:first-run`; see [First run](#first-run). The adapter is `src/superapp/reset.ts`, and a
 failure returns a sentence while Settings stays usable.
 
 ## Run it
@@ -144,8 +144,8 @@ the channels, the `versionCode` rule, the keystore and the device.
 
 | Path                        | Owns                                                                             | Does not own                                     |
 | --------------------------- | -------------------------------------------------------------------------------- | ------------------------------------------------ |
-| `superapps/go/src/contract` | Module declarations, routing, host interfaces, teardown                          | Any domain schema, any I/O, any React at runtime |
-| `src`                       | The shell: home, capture resolution, document store, Settings and the host theme | What any document means                          |
+| `superapps/go/src/contract` | Module declarations, routing, superapp interfaces, teardown                          | Any domain schema, any I/O, any React at runtime |
+| `src`                       | The shell: home, capture resolution, document store, Settings and the superapp theme | What any document means                          |
 
 See [the contract](../../docs/developer/reference/go/contract.md) for what a module may do, and
 [adding a domain](../../docs/developer/how-to/add-a-miniapp.md) for how little the container needs to change.

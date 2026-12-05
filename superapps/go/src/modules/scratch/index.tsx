@@ -1,4 +1,8 @@
-import type { ModuleHost, SuiteGoModule, SuiteGoModuleRegistration } from "../../contract/index.js";
+import type {
+  ModuleSuperapp,
+  SuiteGoModule,
+  SuiteGoModuleRegistration,
+} from "../../contract/index.js";
 import { createScratchController } from "./controller.js";
 import { ScratchView } from "./ScratchView.js";
 
@@ -23,10 +27,10 @@ export const scratchModule: SuiteGoModule = {
   register: registerScratch,
 };
 
-function registerScratch(host: ModuleHost): SuiteGoModuleRegistration {
+function registerScratch(superapp: ModuleSuperapp): SuiteGoModuleRegistration {
   // One controller per mount, shared by the view and the capture handler. Two would
   // mean a share and a keystroke editing different documents.
-  const controller = createScratchController(host);
+  const controller = createScratchController(superapp);
 
   return {
     view: () => <ScratchView controller={controller} />,

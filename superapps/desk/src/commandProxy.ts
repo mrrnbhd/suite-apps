@@ -7,7 +7,7 @@ import { commandClearsQuery, commandInvocationArgs, isOverlayCommand } from "./s
  * The overlay's Command Surface proxy.
  *
  * The surface is live, so the overlay page has to ask for discovery, search, scope
- * rows, invocation, capture and recents. It never has the broker, a pack or a
+ * rows, invocation, capture and recents. It never has the broker, a miniapp or a
  * document; it forwards one validated request and main calls the same helpers the
  * chrome channels use. A malformed request answers `undefined` before any service
  * call, which is the whole security boundary on this channel.
@@ -15,16 +15,16 @@ import { commandClearsQuery, commandInvocationArgs, isOverlayCommand } from "./s
 export interface CommandProxyOperations {
   listing(query: string): CommandListing;
   search(query: string, scope: string): Promise<SearchView>;
-  items(packId: string, scopeId: string, limit: number | undefined): Promise<ScopeView>;
+  items(miniappId: string, scopeId: string, limit: number | undefined): Promise<ScopeView>;
   invoke(commandId: string, scope: string, args: unknown): Promise<CommandOutcome>;
-  capture(packId: string, scopeId: string, values: unknown): Promise<CommandOutcome>;
-  openItem(packId: string, scopeId: string, itemId: string): Promise<CommandOutcome>;
+  capture(miniappId: string, scopeId: string, values: unknown): Promise<CommandOutcome>;
+  openItem(miniappId: string, scopeId: string, itemId: string): Promise<CommandOutcome>;
   openLink(link: string): Promise<void>;
   clearRecents(): CommandListing;
 }
 
 /**
- * Validate one request, then call the host operation it names.
+ * Validate one request, then call the superapp operation it names.
  *
  * `invoke` carries text rather than arguments: main applies the one quick-capture rule
  * (`commandInvocationArgs`) and answers whether the surface should clear its input
@@ -39,7 +39,7 @@ export function routeOverlayCommand(request: unknown, operations: CommandProxyOp
     case "search":
       return operations.search(request.query, request.scope);
     case "items":
-      return operations.items(request.packId, request.scopeId, request.limit);
+      return operations.items(request.miniappId, request.scopeId, request.limit);
     case "invoke":
       return operations
         .invoke(
@@ -54,9 +54,9 @@ export function routeOverlayCommand(request: unknown, operations: CommandProxyOp
           }),
         );
     case "capture":
-      return operations.capture(request.packId, request.scopeId, { title: request.text });
+      return operations.capture(request.miniappId, request.scopeId, { title: request.text });
     case "open-item":
-      return operations.openItem(request.packId, request.scopeId, request.itemId);
+      return operations.openItem(request.miniappId, request.scopeId, request.itemId);
     case "open-hit":
       return operations.openLink(request.link);
     case "clear-recents":

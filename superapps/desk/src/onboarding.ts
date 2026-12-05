@@ -5,7 +5,7 @@ import { join } from "node:path";
  * Whether this data root has seen the first-run wizard.
  *
  * A missing, unreadable or older record is a first run: the worst a repeated wizard can do is
- * ask again. A completed record is a small file beside the host's other profile choices, so a
+ * ask again. A completed record is a small file beside the superapp's other profile choices, so a
  * fresh launch is one read and no write.
  *
  * A root that already has a space document or a Screen was used before this build knew about
@@ -63,7 +63,7 @@ export async function completeOnboarding(dataRoot: string): Promise<void> {
 }
 
 /**
- * One-time host data migrations.
+ * One-time superapp data migrations.
  *
  * Content is a bad migration marker: a person may re-add what a migration removed. A small
  * record beside the profile says which migrations ran, so an upgrade happens once and a

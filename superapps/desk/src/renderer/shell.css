@@ -1,13 +1,13 @@
 /*
  * The Desk page.
  *
- * This file owns what belongs to the window: the document fallbacks before the host's
+ * This file owns what belongs to the window: the document fallbacks before the superapp's
  * theme sheet paints, the page frame, the Home grid's desktop geometry and the one or two
  * places where Desk's surface treatment differs from the shared one.
  *
  * The chrome itself — cards, tiles, pills, Settings, the Command Surface, Screens and the
- * pack rail — is `@suite/ui/chrome.css`, imported by `react/chrome.css`. A rule here may
- * adjust a component for this host; it must not become a second copy of it.
+ * miniapp rail — is `@suite/ui/chrome.css`, imported by `react/chrome.css`. A rule here may
+ * adjust a component for this superapp; it must not become a second copy of it.
  */
 
 :root {
@@ -56,15 +56,15 @@ body {
 }
 
 /*
- * The host bar's first row follows the shared menu bar's height, which follows density;
- * the optional pack row sits under it and the renderer reports the total to the main
- * process so pack views stay below both.
+ * The superapp bar's first row follows the shared menu bar's height, which follows density;
+ * the optional miniapp row sits under it and the renderer reports the total to the main
+ * process so miniapp views stay below both.
  */
-#host-bar {
+#superapp-bar {
   flex: 0 0 auto;
 }
 
-#host-bar header {
+#superapp-bar header {
   height: var(--menu-bar-height, var(--tabbar));
 }
 
@@ -258,7 +258,7 @@ section:not(.widget):not(.widget-row):not(.home-empty) {
   font-size: clamp(28px, 3.4vw, 40px);
 }
 
-/* The Sync surface the tray app used to own. Host chrome, not pack content. */
+/* The Sync surface the tray app used to own. Superapp chrome, not miniapp content. */
 .sync-panel {
   flex: 0 0 auto;
   padding: 16px 24px 18px;
