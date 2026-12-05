@@ -9,9 +9,13 @@
  * an empty select or a spinner over one.
  */
 
-import { STARTER_TEMPLATES, type WorkspaceTemplate, workspaceTemplateSchema } from "../graph/index.js";
-import { decode, parse } from "../graph/schemaSupport.js";
 import { Schema } from "effect";
+import {
+  STARTER_TEMPLATES,
+  type WorkspaceTemplate,
+  workspaceTemplateSchema,
+} from "../graph/index.js";
+import { decode, parse } from "../graph/schemaSupport.js";
 import { isStandalone } from "../session/mode";
 
 /** Public on purpose: the launcher needs the list before anyone has signed in. */

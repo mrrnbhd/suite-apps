@@ -17,6 +17,7 @@ import {
   type Placement,
   sectionSchema,
 } from "../schema.js";
+import { decode } from "../schemaSupport.js";
 import type { SurfaceStyle } from "../style.js";
 import {
   DEFAULT_BOARD_ID,
@@ -26,7 +27,6 @@ import {
 } from "./constants.js";
 import type { DocContext } from "./context.js";
 import type { DuplicateBoardOptions } from "./model.js";
-import { decode } from "../schemaSupport.js";
 
 /**
  * Owns boards: their CRUD, colour, paint, tags, covers, templates, the portal target a

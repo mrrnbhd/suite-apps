@@ -69,11 +69,15 @@ const colourRoleSchema = Schema.Literals(styleColourRoles);
 
 export const edgeStyleSchema = Schema.Struct({
   paint: Schema.Literals(styleEdgePaints),
-  width: Schema.optional(Schema.Finite.check(Schema.isGreaterThan(0), Schema.isLessThanOrEqualTo(12))),
+  width: Schema.optional(
+    Schema.Finite.check(Schema.isGreaterThan(0), Schema.isLessThanOrEqualTo(12)),
+  ),
   colour: Schema.optional(colourRoleSchema),
   flow: Schema.optional(Schema.Literals(styleEdgeFlows)),
   /** Seconds per dash cycle; slower reads as calmer. */
-  speed: Schema.optional(Schema.Finite.check(Schema.isGreaterThan(0), Schema.isLessThanOrEqualTo(20))),
+  speed: Schema.optional(
+    Schema.Finite.check(Schema.isGreaterThan(0), Schema.isLessThanOrEqualTo(20)),
+  ),
 });
 export type EdgeStyle = Parsed<typeof edgeStyleSchema>;
 
@@ -275,7 +279,9 @@ export const surfaceStyleSchema = Schema.Struct({
   surface: Schema.optional(Schema.Union([colourRoleSchema, Schema.Literal("none")])),
   ink: Schema.optional(colourRoleSchema),
   shape: Schema.optional(Schema.Literals(styleShapes)),
-  radius: Schema.optional(Schema.Finite.check(Schema.isGreaterThanOrEqualTo(0), Schema.isLessThanOrEqualTo(999))),
+  radius: Schema.optional(
+    Schema.Finite.check(Schema.isGreaterThanOrEqualTo(0), Schema.isLessThanOrEqualTo(999)),
+  ),
   /** Only the sides that differ from the inherited style are written. */
   sides: Schema.optional(sidesSchema),
   opacity: Schema.optional(
@@ -319,9 +325,7 @@ function clamp(value: number, min: number, max: number): number {
 export function clampStyle(style: SurfaceStyle): SurfaceStyle {
   return {
     ...style,
-    ...(style.opacity === undefined
-      ? {}
-      : { opacity: clamp(style.opacity, OPACITY_FLOOR, 1) }),
+    ...(style.opacity === undefined ? {} : { opacity: clamp(style.opacity, OPACITY_FLOOR, 1) }),
     ...(style.textScale === undefined
       ? {}
       : { textScale: clamp(style.textScale, TEXT_SCALE_MIN, TEXT_SCALE_MAX) }),

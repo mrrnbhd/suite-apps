@@ -1,5 +1,5 @@
-import { type LoroDoc, LoroMap, LoroText } from "loro-crdt";
 import { Array as Arr, Record as Rec } from "effect";
+import { type LoroDoc, LoroMap, LoroText } from "loro-crdt";
 import { WorkspaceDocument } from "../loro/WorkspaceDocument.js";
 import { mentionTargets, outgoingReferences, type ReferenceIndex } from "../references.js";
 import type { Card } from "../schema.js";

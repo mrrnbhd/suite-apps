@@ -1,7 +1,7 @@
+import { decode, parse } from "../schemaSupport.js";
 import { DEFAULT_PALETTE, type PaletteSwatch, paletteSwatchSchema } from "../style.js";
 import { cleanWorkspaceName, DEFAULT_WORKSPACE_NAME, STRUCT_ORIGIN } from "./constants.js";
 import type { DocContext } from "./context.js";
-import { decode, parse } from "../schemaSupport.js";
 
 /**
  * Owns the workspace's own meta: name, seeding, and the home and new-tab board. These

@@ -1,4 +1,5 @@
 import { isMap, readIdSet, readNumber, readString, writeIdSet } from "../records/values.js";
+import { decode, parse } from "../schemaSupport.js";
 import type { ViewCollection, ViewPresentationKind, ViewQuery, ViewRender } from "../views.js";
 import {
   type SavedView,
@@ -10,7 +11,6 @@ import {
 import { STRUCT_ORIGIN } from "./constants.js";
 import type { DocContext } from "./context.js";
 import type { CreateViewInput } from "./model.js";
-import { decode, parse } from "../schemaSupport.js";
 
 /**
  * Owns saved views: the named queries kept beside the boards they read, and the

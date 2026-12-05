@@ -13,10 +13,10 @@ import {
 import { placementFromMap, sortByLayer } from "../records/entities.js";
 import { isMap, readNumber } from "../records/values.js";
 import type { Card, Placement } from "../schema.js";
+import { parse } from "../schemaSupport.js";
 import { MIN_RANK_GAP, PORTAL_BOARD_FIELD_ID, placementKey, STRUCT_ORIGIN } from "./constants.js";
 import type { DocContext } from "./context.js";
 import { type LayerAction, type PlacementMoveInput, placementMoveSchema } from "./model.js";
-import { parse } from "../schemaSupport.js";
 
 /**
  * Owns placements: which card sits where on which board, its size, its stacking order,

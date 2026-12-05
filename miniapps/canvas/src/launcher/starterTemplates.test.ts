@@ -1,6 +1,10 @@
-import { STARTER_TEMPLATES, type WorkspaceTemplate, workspaceTemplateSchema } from "../graph/index.js";
-import { decode } from "../graph/schemaSupport.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  STARTER_TEMPLATES,
+  type WorkspaceTemplate,
+  workspaceTemplateSchema,
+} from "../graph/index.js";
+import { decode } from "../graph/schemaSupport.js";
 import {
   CHOSEN_TEMPLATE_KEY,
   cacheStarterTemplates,

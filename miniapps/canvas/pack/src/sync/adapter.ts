@@ -1,4 +1,5 @@
 import type { FileHandle, FilesService, RelayService } from "@suite/miniapp-runtime";
+import type { SyncStatus } from "@suite/miniapp-runtime/relay";
 import type { RelayWebSocketFactory } from "@suite/sync";
 
 import { packStoreFiles } from "./files.js";
@@ -21,14 +22,15 @@ import { createPackSyncService, type PackSyncService } from "./service.js";
 export interface PackSyncInfo {
   readonly workspaceId: string | null;
   readonly deviceId: string;
-  readonly status:
-    | { readonly state: "off" }
-    | { readonly state: "connecting" }
-    | { readonly state: "syncing"; readonly count: number }
-    | { readonly state: "asleep"; readonly reason: string }
-    | { readonly state: "refused"; readonly reason: string }
-    | { readonly state: "waiting" }
-    | { readonly state: "removed" };
+  /**
+   * What sync is doing, in the shared lifecycle's own vocabulary.
+   *
+   * The union is `@suite/miniapp-runtime`'s `SyncStatus`, not a second copy of
+   * it: the renderer reads the same seven states the relay lifecycle publishes,
+   * so a state the lifecycle adds is a compile error here rather than a state the
+   * dialog silently cannot show.
+   */
+  readonly status: SyncStatus;
   readonly members: readonly {
     readonly deviceId: string;
     readonly name: string;

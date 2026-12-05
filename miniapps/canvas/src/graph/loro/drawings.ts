@@ -15,9 +15,9 @@ import {
 } from "../records/entities.js";
 import { isMap, isMovableList, readNumber } from "../records/values.js";
 import { entityIdSchema } from "../schema.js";
+import { decode } from "../schemaSupport.js";
 import { STRUCT_ORIGIN } from "./constants.js";
 import type { DocContext } from "./context.js";
-import { decode } from "../schemaSupport.js";
 
 /**
  * Owns whiteboard drawings: one scene per card, its elements, their version and

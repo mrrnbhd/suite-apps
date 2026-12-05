@@ -1,5 +1,5 @@
-import type { LoroMap } from "loro-crdt";
 import { Array as Arr } from "effect";
+import type { LoroMap } from "loro-crdt";
 import { defaultConnectors } from "../../connectors.js";
 import { cardFromMap, normalizeCard } from "../../records/cards.js";
 import { copyContainerTree } from "../../records/containers.js";
@@ -13,6 +13,7 @@ import {
   type Placement,
   type PropertyValue,
 } from "../../schema.js";
+import { decode } from "../../schemaSupport.js";
 import type { SurfaceStyle } from "../../style.js";
 import { expandTitleTemplate, hasTitleToken, titleTemplateValues } from "../../templateTitle.js";
 import {
@@ -29,7 +30,6 @@ import type {
   CreatePortalCardInput,
   DuplicateCardOptions,
 } from "../model.js";
-import { decode } from "../../schemaSupport.js";
 
 /**
  * Owns the card record itself: create, read, duplicate, move, trash and the type, tag and

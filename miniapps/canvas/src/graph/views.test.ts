@@ -1,7 +1,7 @@
 import { LoroMap, LoroText } from "loro-crdt";
 import { describe, expect, it } from "vitest";
-import { accepts, decode } from "./schemaSupport.js";
 import { WorkspaceDocument } from "./loro/WorkspaceDocument.js";
+import { accepts, decode } from "./schemaSupport.js";
 import { buildSearchText } from "./search.js";
 import {
   emptyViewQuery,
@@ -447,12 +447,8 @@ describe("savedViewSchema kind", () => {
   });
 
   it("should reject a mode, a layout or a kind outside the enum", () => {
-    expect(accepts(savedViewSchema, { ...view({}), collection: { mode: "kanban" } })).toBe(
-      false,
-    );
-    expect(accepts(savedViewSchema, { ...view({}), render: { layout: "graph-3d" } })).toBe(
-      false,
-    );
+    expect(accepts(savedViewSchema, { ...view({}), collection: { mode: "kanban" } })).toBe(false);
+    expect(accepts(savedViewSchema, { ...view({}), render: { layout: "graph-3d" } })).toBe(false);
     expect(accepts(savedViewSchema, { ...view({}), kind: "table" })).toBe(false);
   });
 

@@ -1,5 +1,5 @@
-import type { LoroMap } from "loro-crdt";
 import { Array as Arr } from "effect";
+import type { LoroMap } from "loro-crdt";
 import { defaultConnectors } from "../connectors.js";
 import { CONNECTORS_FIELD } from "../loro/constants.js";
 import {
@@ -9,10 +9,10 @@ import {
   DEFAULT_TYPE_ID,
   type PropertyValue,
 } from "../schema.js";
+import { decode } from "../schemaSupport.js";
 import { connectorFromMap } from "./entities.js";
 import { readStoredValue } from "./propertyValues.js";
 import { isMap, readIdSet, readNumber, readString, readSurfaceStyle } from "./values.js";
-import { decode } from "../schemaSupport.js";
 
 /**
  * Owns card records: the schema mapper and the normaliser every card read goes through,

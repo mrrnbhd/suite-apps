@@ -2,6 +2,7 @@ import { PORTAL_BOARD_FIELD_ID, PORTAL_TYPE_ID } from "./loro/constants.js";
 import type { WorkspaceDocument } from "./loro/WorkspaceDocument.js";
 import { ATTACHMENT_NODE_NAME, loroTreeToJson, type PortableNode } from "./portable.js";
 import { DEFAULT_TYPE_ID } from "./schema.js";
+import { decode } from "./schemaSupport.js";
 import { sectionMembership } from "./sections.js";
 import {
   TEMPLATE_ASSET_MAX_BYTES,
@@ -13,7 +14,6 @@ import {
   type WorkspaceTemplate,
   workspaceTemplateSchema,
 } from "./workspaceTemplate.js";
-import { decode } from "./schemaSupport.js";
 
 /**
  * Turning a workspace back into a template.

@@ -1,3 +1,4 @@
+import { mergeAttributes, Node, ReactNodeViewRenderer } from "@tiptap/react";
 import {
   parseStep,
   STEP_ATTRIBUTES,
@@ -9,7 +10,6 @@ import {
   tourStepAdvanceModes,
 } from "../graph/index.js";
 import { parse } from "../graph/schemaSupport.js";
-import { mergeAttributes, Node, ReactNodeViewRenderer } from "@tiptap/react";
 import { TourStepView } from "./TourStepView";
 
 export interface TourStepOptions {

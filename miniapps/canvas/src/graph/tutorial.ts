@@ -24,7 +24,7 @@ import { Schema } from "effect";
 import { isContainer, LoroList, LoroMap } from "loro-crdt";
 
 import type { Card, CardType, FieldDefinition, PropertyValue } from "./schema.js";
-import { finite, nonEmpty, parse, type Parsed } from "./schemaSupport.js";
+import { finite, nonEmpty, type Parsed, parse } from "./schemaSupport.js";
 import { type Target, targetSchema } from "./target.js";
 
 /** The Tiptap node name a step block stores in a card body. */

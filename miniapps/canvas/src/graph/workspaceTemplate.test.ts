@@ -1,6 +1,5 @@
 import { Schema } from "effect";
 import { describe, expect, it } from "vitest";
-import { decode } from "./schemaSupport.js";
 import { documentAttachments } from "./cardAttachments.js";
 import { textNodes } from "./loro/cards/richText.js";
 import {
@@ -9,6 +8,7 @@ import {
   WorkspaceDocument,
 } from "./loro/WorkspaceDocument.js";
 import { proposeReflowPlan } from "./propagator/index.js";
+import { decode } from "./schemaSupport.js";
 import { captureWorkspaceTemplate } from "./templateCapture.js";
 import {
   applyWorkspaceTemplate,
@@ -372,7 +372,8 @@ describe("the extended template shape", () => {
   }
 
   it("parses keys, edges, portals and inline assets", () => {
-    const parsed = decode(workspaceTemplateSchema, 
+    const parsed = decode(
+      workspaceTemplateSchema,
       oneBoard({
         assets: [{ key: "pic", mime: "image/png", data: "AQID" }],
         boards: [
@@ -410,7 +411,8 @@ describe("the extended template shape", () => {
   it("refuses an asset over the documented cap", () => {
     const oversize = "A".repeat(Math.ceil((TEMPLATE_ASSET_MAX_BYTES * 4) / 3) + 4);
     expect(() =>
-      decode(workspaceTemplateSchema, 
+      decode(
+        workspaceTemplateSchema,
         oneBoard({ assets: [{ key: "huge", mime: "image/png", data: oversize }] }),
       ),
     ).toThrow(/cap/u);
@@ -418,7 +420,8 @@ describe("the extended template shape", () => {
 
   it("refuses a picture that is not base64", () => {
     expect(() =>
-      decode(workspaceTemplateSchema, 
+      decode(
+        workspaceTemplateSchema,
         oneBoard({ assets: [{ key: "bad", mime: "image/png", data: "not base64!" }] }),
       ),
     ).toThrow();

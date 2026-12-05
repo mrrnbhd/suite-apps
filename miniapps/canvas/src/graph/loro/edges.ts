@@ -19,6 +19,7 @@ import {
   graphEdgeSchema,
   type Section,
 } from "../schema.js";
+import { decode } from "../schemaSupport.js";
 import type { SurfaceStyle } from "../style.js";
 import {
   CONNECTORS_FIELD,
@@ -28,7 +29,6 @@ import {
 } from "./constants.js";
 import type { DocContext } from "./context.js";
 import type { CreateEdgeInput } from "./model.js";
-import { decode } from "../schemaSupport.js";
 
 /**
  * Owns edges: the links between cards, sections and boards, their routes and styles,

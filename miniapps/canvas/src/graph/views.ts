@@ -25,7 +25,10 @@ export const viewSortKeys = ["title", "updated", "created", "section"] as const;
 
 export const viewScopeSchema = Schema.Literals(viewScopes);
 export const viewOrderSchema = Schema.Literals(viewOrders);
-export const viewGroupBySchema = Schema.Union([Schema.Literals(viewGroupBys), viewGroupByFieldSchema]);
+export const viewGroupBySchema = Schema.Union([
+  Schema.Literals(viewGroupBys),
+  viewGroupByFieldSchema,
+]);
 export const viewSortKeySchema = Schema.Literals(viewSortKeys);
 
 /**
@@ -128,9 +131,7 @@ export const viewQuerySchema = Schema.Struct({
   order: viewOrderSchema,
   /** v2 sorts, applied after `order`; a stable tiebreak on title always follows. */
   sorts: Schema.optional(
-    Schema.Array(
-      Schema.Struct({ by: viewSortKeySchema, dir: Schema.Literals(["asc", "desc"]) }),
-    ),
+    Schema.Array(Schema.Struct({ by: viewSortKeySchema, dir: Schema.Literals(["asc", "desc"]) })),
   ),
   /**
    * v2 predicates: every group must pass, `any` is one level of OR, `not` is a

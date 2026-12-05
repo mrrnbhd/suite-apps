@@ -9,6 +9,7 @@ import {
   type FieldDefinition,
   type SelectOption,
 } from "../schema.js";
+import { decode } from "../schemaSupport.js";
 import { isEmptyStyle, type SurfaceStyle, surfaceStyleSchema } from "../style.js";
 import { normalizeTemplate } from "../template.js";
 import {
@@ -19,7 +20,6 @@ import {
 } from "./constants.js";
 import type { DocContext } from "./context.js";
 import type { CreateFieldInput, CreateTypeInput } from "./model.js";
-import { decode } from "../schemaSupport.js";
 
 /**
  * Owns card types: their CRUD, the fields and select options a type declares, the

@@ -1,7 +1,7 @@
+import type { Schema } from "effect";
 import { Result } from "effect";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import type { Schema } from "effect";
 import {
   boardSchema,
   cardSchema,

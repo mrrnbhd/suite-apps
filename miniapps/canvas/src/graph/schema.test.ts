@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { decode, accepts } from "./schemaSupport.js";
 import { cardTypeSchema, sectionColorSchema, sectionColors, typePluralName } from "./schema.js";
+import { accepts, decode } from "./schemaSupport.js";
 
 const base = {
   id: "character",

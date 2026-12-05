@@ -57,19 +57,21 @@ export {
   DEFAULT_WORKSPACE_NAME,
   INDEX_ORIGIN,
   INIT_ORIGIN,
+  isSupportedSchemaVersion,
   PORTAL_BOARD_FIELD_ID,
   PORTAL_TYPE_ID,
   PROPERTY_BLOCK_NODE_NAME,
   placementKey,
-  isSupportedSchemaVersion,
-  SCHEMA_VERSION,
   SCHEMA_REPAIRS as schemaRepairs,
+  SCHEMA_VERSION,
   SUPPORTED_SCHEMA_VERSIONS,
   TEXT_ORIGIN_PREFIX,
   WORKSPACE_NAME_MAX_LENGTH,
   workspaceNameProblem,
 } from "./constants.js";
+
 import { isSupportedSchemaVersion, SCHEMA_VERSION } from "./constants.js";
+
 export type {
   CardContainers,
   CardFieldView,

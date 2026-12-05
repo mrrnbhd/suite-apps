@@ -1,5 +1,5 @@
-import type { WorkspaceDocument } from "../graph/index.js";
 import { Result } from "effect";
+import type { WorkspaceDocument } from "../graph/index.js";
 import { boardForPath, prepareBoards } from "./boards.js";
 import { importCanvas } from "./canvases.js";
 import type { LinkResolver } from "./convert.js";
@@ -65,121 +65,121 @@ export function importObsidianVault(
   const imported = Result.try({
     try: () =>
       workspace.batch(IMPORT_ORIGIN, () => {
-      const notes: VaultFile[] = [];
-      const canvases: VaultFile[] = [];
-      for (const file of [...files].sort((a, b) =>
-        a.path < b.path ? -1 : a.path > b.path ? 1 : 0,
-      )) {
-        if (isVaultInternal(file.path)) {
-          report.files.skipped += 1;
-          report.skipped.push({
-            path: file.path,
-            reason: "Obsidian's own settings folder is not imported.",
-          });
-          continue;
-        }
-        switch (fileKind(file)) {
-          case "note":
-            notes.push(file);
-            break;
-          case "canvas":
-            canvases.push(file);
-            break;
-          case "attachment":
-            report.files.attachments += 1;
-            break;
-          default:
+        const notes: VaultFile[] = [];
+        const canvases: VaultFile[] = [];
+        for (const file of [...files].sort((a, b) =>
+          a.path < b.path ? -1 : a.path > b.path ? 1 : 0,
+        )) {
+          if (isVaultInternal(file.path)) {
             report.files.skipped += 1;
             report.skipped.push({
               path: file.path,
-              reason:
-                "This file type is not a note, a canvas or an attachment, so it was not read.",
+              reason: "Obsidian's own settings folder is not imported.",
             });
+            continue;
+          }
+          switch (fileKind(file)) {
+            case "note":
+              notes.push(file);
+              break;
+            case "canvas":
+              canvases.push(file);
+              break;
+            case "attachment":
+              report.files.attachments += 1;
+              break;
+            default:
+              report.files.skipped += 1;
+              report.skipped.push({
+                path: file.path,
+                reason:
+                  "This file type is not a note, a canvas or an attachment, so it was not read.",
+              });
+          }
         }
-      }
 
-      const folders = [...new Set(notes.map((note) => folderOf(note.path)))];
-      const plan = prepareBoards(workspace, folders, {
-        homeBoardName: options.homeBoardName,
-        report,
-      });
-
-      const index = new VaultIndex();
-      const pending: PendingNote[] = [];
-      const slots = new Map<string, number>();
-      const defaultTypeId = options.defaultTypeId ?? DEFAULT_NOTE_TYPE_ID;
-
-      for (const note of notes) {
-        if (note.text === undefined) {
-          report.files.skipped += 1;
-          report.skipped.push({ path: note.path, reason: "The note's text was not provided." });
-          continue;
-        }
-        const boardId = boardForPath(plan, folderOf(note.path));
-        const slot = slots.get(boardId) ?? 0;
-        slots.set(boardId, slot + 1);
-        const created = createNoteCard({
-          workspace,
-          path: note.path,
-          text: note.text,
-          boardId,
-          slot,
-          defaultTypeId,
-          tagId,
-        });
-        pending.push(created);
-        index.add(note.path, created.cardId);
-        report.files.notes += 1;
-        report.records.cards += 1;
-      }
-
-      for (const note of pending) {
-        const resolve = (target: string) => index.resolve(target, note.folder);
-        const resolver: LinkResolver = {
-          resolve: (target: string) => {
-            const found = resolve(target);
-            return { cardId: found.cardId, ambiguous: found.ambiguous };
-          },
-        };
-        const resolveCard = propertyCardResolver(index, note.folder);
-        finishNote({
-          workspace,
-          note,
-          resolve: resolver,
-          fieldByKey: options.fieldByKey,
-          resolveCard,
+        const folders = [...new Set(notes.map((note) => folderOf(note.path)))];
+        const plan = prepareBoards(workspace, folders, {
+          homeBoardName: options.homeBoardName,
           report,
         });
-      }
 
-      for (const canvas of canvases) {
-        if (canvas.text === undefined) {
-          report.files.skipped += 1;
-          report.skipped.push({
-            path: canvas.path,
-            reason: "The canvas's text was not provided.",
+        const index = new VaultIndex();
+        const pending: PendingNote[] = [];
+        const slots = new Map<string, number>();
+        const defaultTypeId = options.defaultTypeId ?? DEFAULT_NOTE_TYPE_ID;
+
+        for (const note of notes) {
+          if (note.text === undefined) {
+            report.files.skipped += 1;
+            report.skipped.push({ path: note.path, reason: "The note's text was not provided." });
+            continue;
+          }
+          const boardId = boardForPath(plan, folderOf(note.path));
+          const slot = slots.get(boardId) ?? 0;
+          slots.set(boardId, slot + 1);
+          const created = createNoteCard({
+            workspace,
+            path: note.path,
+            text: note.text,
+            boardId,
+            slot,
+            defaultTypeId,
+            tagId,
           });
-          continue;
+          pending.push(created);
+          index.add(note.path, created.cardId);
+          report.files.notes += 1;
+          report.records.cards += 1;
         }
-        const folder = folderOf(canvas.path);
-        const resolver: LinkResolver = {
-          resolve: (target: string) => {
-            const found = index.resolve(target, folder);
-            return { cardId: found.cardId, ambiguous: found.ambiguous };
-          },
-        };
-        const result = importCanvas({
-          workspace,
-          path: canvas.path,
-          text: canvas.text,
-          resolve: resolver,
-          index,
-          defaultTypeId,
-          report,
-        });
-        if (result) report.records.cards += result.cardIds.length;
-        report.records.sections += result?.sectionIds.length ?? 0;
-      }
+
+        for (const note of pending) {
+          const resolve = (target: string) => index.resolve(target, note.folder);
+          const resolver: LinkResolver = {
+            resolve: (target: string) => {
+              const found = resolve(target);
+              return { cardId: found.cardId, ambiguous: found.ambiguous };
+            },
+          };
+          const resolveCard = propertyCardResolver(index, note.folder);
+          finishNote({
+            workspace,
+            note,
+            resolve: resolver,
+            fieldByKey: options.fieldByKey,
+            resolveCard,
+            report,
+          });
+        }
+
+        for (const canvas of canvases) {
+          if (canvas.text === undefined) {
+            report.files.skipped += 1;
+            report.skipped.push({
+              path: canvas.path,
+              reason: "The canvas's text was not provided.",
+            });
+            continue;
+          }
+          const folder = folderOf(canvas.path);
+          const resolver: LinkResolver = {
+            resolve: (target: string) => {
+              const found = index.resolve(target, folder);
+              return { cardId: found.cardId, ambiguous: found.ambiguous };
+            },
+          };
+          const result = importCanvas({
+            workspace,
+            path: canvas.path,
+            text: canvas.text,
+            resolve: resolver,
+            index,
+            defaultTypeId,
+            report,
+          });
+          if (result) report.records.cards += result.cardIds.length;
+          report.records.sections += result?.sectionIds.length ?? 0;
+        }
       }),
     catch: (error: unknown) => ({
       kind: "write-failed" as const,

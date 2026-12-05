@@ -1,4 +1,3 @@
-import { decode, parse } from "../schemaSupport.js";
 import { isContainer, type LoroMap, type Value } from "loro-crdt";
 import { type DrawingElement, type DrawingVersion, drawingElementSchema } from "../drawings.js";
 import { CONNECTORS_FIELD } from "../loro/constants.js";
@@ -24,6 +23,7 @@ import {
   type Tag,
   tagSchema,
 } from "../schema.js";
+import { decode, parse } from "../schemaSupport.js";
 import {
   isMap,
   isMovableList,

@@ -13,6 +13,10 @@ import { RelayPinError } from "@suite/miniapp-runtime/relay";
  * anything. `relay.connect` is not, so the adapter is a placeholder with listener queues that
  * flushes once the host's connection resolves — the same late-open case a browser WebSocket
  * has.
+ *
+ * It is deliberately the last hand-rolled seam in Canvas's sync. `@suite/miniapp-runtime` gains
+ * the same adapter as `hostRelaySocket` with Planner's port, and the day that lands this file
+ * deletes: `architecture.test.ts` fails if a second copy is ever added beside it.
  */
 
 interface Listener {

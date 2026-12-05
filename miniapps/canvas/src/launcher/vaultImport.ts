@@ -1,5 +1,6 @@
 import { Result } from "effect";
-
+import { LoroDoc } from "loro-crdt";
+import { LoroIndexeddbPersistence } from "../collab/loroPersistence";
 import { WorkspaceDocument } from "../graph/index.js";
 import {
   collectVaultFiles,
@@ -10,8 +11,6 @@ import {
   reportSummary,
   type VaultFile,
 } from "../import-obsidian/index.js";
-import { LoroDoc } from "loro-crdt";
-import { LoroIndexeddbPersistence } from "../collab/loroPersistence";
 
 /**
  * Owns the launcher's Obsidian import: read the dropped folder, write it into a

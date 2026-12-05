@@ -46,9 +46,9 @@ export function decodeResult<S extends Schema.Constraint>(
   schema: S,
   value: unknown,
 ): Result.Result<Parsed<S>, Schema.SchemaError> {
-  const result = Schema.decodeUnknownResult(
-    schema as unknown as Schema.ConstraintDecoder<unknown>,
-  )(value);
+  const result = Schema.decodeUnknownResult(schema as unknown as Schema.ConstraintDecoder<unknown>)(
+    value,
+  );
   return Result.isSuccess(result)
     ? Result.succeed(result.success as Parsed<S>)
     : Result.fail(result.failure);

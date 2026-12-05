@@ -1,5 +1,6 @@
 import * as ed from "@noble/ed25519";
 import { sha256, sha512 } from "@noble/hashes/sha2.js";
+import { Result } from "effect";
 import { decodeBase64, encodeBase64 } from "@suite/sync";
 import type { SyncIdentity } from "@suite/miniapp-runtime/relay";
 
@@ -51,13 +52,14 @@ export async function readStoredIdentity(
 ): Promise<StoredIdentityFile | null> {
   const bytes = await files.read(IDENTITY_FILE);
   if (bytes === null) return null;
-  try {
-    const parsed = JSON.parse(decodeStoreText(bytes)) as StoredIdentity;
-    if (typeof parsed.publicKey !== "string" || typeof parsed.privateKey !== "string") return null;
-    return { version: 1, publicKey: parsed.publicKey, privateKey: parsed.privateKey };
-  } catch {
-    return null;
-  }
+  const decoded = Result.try({
+    try: () => JSON.parse(decodeStoreText(bytes)) as StoredIdentity,
+    catch: () => null,
+  });
+  if (Result.isFailure(decoded)) return null;
+  const parsed = decoded.success;
+  if (typeof parsed.publicKey !== "string" || typeof parsed.privateKey !== "string") return null;
+  return { version: 1, publicKey: parsed.publicKey, privateKey: parsed.privateKey };
 }
 
 /**
@@ -112,14 +114,14 @@ export function verifyEd25519(
   signature: string,
   publicKeyBase64: string,
 ): boolean {
-  try {
-    const publicKey = decodeBase64(publicKeyBase64);
-    const signatureBytes = decodeBase64(signature);
-    if (publicKey === null || signatureBytes === null) return false;
-    return ed.verify(signatureBytes, asBytes(payload), publicKey);
-  } catch {
-    return false;
-  }
+  const publicKey = decodeBase64(publicKeyBase64);
+  const signatureBytes = decodeBase64(signature);
+  if (publicKey === null || signatureBytes === null) return false;
+  const verified = Result.try({
+    try: () => ed.verify(signatureBytes, asBytes(payload), publicKey),
+    catch: () => false,
+  });
+  return Result.isSuccess(verified) ? verified.success : false;
 }
 
 function asBytes(payload: Uint8Array | string): Uint8Array {

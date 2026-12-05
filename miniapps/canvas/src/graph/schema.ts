@@ -58,7 +58,10 @@ export const edgeKindSchema = Schema.Literals(edgeKinds);
 export const edgePathSchema = Schema.Literals(edgePaths);
 export const fieldKindSchema = Schema.Literals(fieldKinds);
 /** A palette swatch id, as wide as a board's `color`: a workspace palette may add its own. */
-export const sectionColorSchema = Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(64));
+export const sectionColorSchema = Schema.String.check(
+  Schema.isMinLength(1),
+  Schema.isMaxLength(64),
+);
 export const edgeEndpointKindSchema = Schema.Literals(edgeEndpointKinds);
 
 export const entityIdSchema = Schema.String.check(Schema.isMinLength(1));
@@ -285,13 +288,12 @@ const nestedPropertyValueRecordSchema: Schema.Constraint = Schema.Record(
   Schema.suspend(() => propertyValueSchema),
 );
 
-export const propertyValueSchema: Schema.Schema<PropertyValue> = Schema.suspend(
-  () =>
-    Schema.Union([
-      scalarPropertyValueSchema,
-      nestedPropertyValueListSchema,
-      nestedPropertyValueRecordSchema,
-    ]),
+export const propertyValueSchema: Schema.Schema<PropertyValue> = Schema.suspend(() =>
+  Schema.Union([
+    scalarPropertyValueSchema,
+    nestedPropertyValueListSchema,
+    nestedPropertyValueRecordSchema,
+  ]),
 ) as Schema.Schema<PropertyValue>;
 
 const cardBase = {

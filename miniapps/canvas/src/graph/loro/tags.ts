@@ -1,9 +1,9 @@
 import { tagFromMap } from "../records/entities.js";
 import { isMap } from "../records/values.js";
 import { type Tag, tagSchema } from "../schema.js";
+import { decode } from "../schemaSupport.js";
 import { STRUCT_ORIGIN } from "./constants.js";
 import type { DocContext } from "./context.js";
-import { decode } from "../schemaSupport.js";
 
 /**
  * Owns tags: the flat label vocabulary a board, section or card may carry.

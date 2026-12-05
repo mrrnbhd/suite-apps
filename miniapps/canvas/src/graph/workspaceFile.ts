@@ -8,13 +8,7 @@ import {
   SUPPORTED_SCHEMA_VERSIONS,
   WorkspaceDocument,
 } from "./loro/WorkspaceDocument.js";
-import {
-  decodeResult,
-  nonEmpty,
-  positiveInt,
-  type Parsed,
-  withDefault,
-} from "./schemaSupport.js";
+import { decodeResult, nonEmpty, type Parsed, positiveInt, withDefault } from "./schemaSupport.js";
 
 /**
  * The envelope a `.canvas` file uses. The document itself is opaque to readers.
@@ -68,7 +62,10 @@ export const workspaceFileAttachmentSchema = Schema.Struct({
 export const workspaceFileSchema = Schema.Struct({
   // A v3 writer emits `suite.canvas`; a v1 or v2 file says `suite.workspace`.
   // Accepting both here is what makes the rename a rename rather than a break.
-  kind: Schema.Union([Schema.Literal(WORKSPACE_FILE_KIND), Schema.Literal(LEGACY_WORKSPACE_FILE_KIND)]),
+  kind: Schema.Union([
+    Schema.Literal(WORKSPACE_FILE_KIND),
+    Schema.Literal(LEGACY_WORKSPACE_FILE_KIND),
+  ]),
   version: positiveInt,
   schemaVersion: positiveInt,
   exportedAt: nonEmpty,

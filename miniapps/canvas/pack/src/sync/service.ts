@@ -37,6 +37,7 @@ import {
   type SyncStatus,
 } from "@suite/miniapp-runtime/relay";
 import { gcm } from "@noble/ciphers/aes.js";
+import { Result } from "effect";
 
 import type { SyncStoreFiles } from "./files.js";
 import {
@@ -159,14 +160,14 @@ export async function createPackSyncService(
     const key = await presenceKey();
     const bytes = decodeBase64(payload);
     if (key === null || bytes === null || bytes.length <= 28) return null;
-    try {
-      return gcm(key, bytes.subarray(0, 12)).decrypt(
-        concat([bytes.subarray(28), bytes.subarray(12, 28)]),
-      );
-    } catch {
-      // A cursor this device cannot read is what a device in another epoch sees, by design.
-      return null;
-    }
+    // A cursor this device cannot read is what a device in another epoch sees, by
+    // design, so the cipher's refusal is an answer rather than an exception.
+    const opened = Result.try({
+      try: () =>
+        gcm(key, bytes.subarray(0, 12)).decrypt(concat([bytes.subarray(28), bytes.subarray(12, 28)])),
+      catch: () => null,
+    });
+    return Result.isSuccess(opened) ? opened.success : null;
   }
 
   const webSocketFor = (fingerprint: string | null) => {
@@ -214,12 +215,13 @@ export async function createPackSyncService(
   async function loadKitState(): Promise<"made" | "declined" | null> {
     const bytes = await options.files.read("sync/kit.json");
     if (bytes === null) return null;
-    try {
-      const parsed = JSON.parse(new TextDecoder().decode(bytes)) as { state?: unknown };
-      return parsed.state === "made" || parsed.state === "declined" ? parsed.state : null;
-    } catch {
-      return null;
-    }
+    const parsed = Result.try({
+      try: () => JSON.parse(new TextDecoder().decode(bytes)) as { state?: unknown },
+      catch: () => null,
+    });
+    if (Result.isFailure(parsed)) return null;
+    const state = parsed.success.state;
+    return state === "made" || state === "declined" ? state : null;
   }
 
   return {

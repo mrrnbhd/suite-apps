@@ -68,9 +68,7 @@ export const annotationAnchorSchema = Schema.Union([
      * Fractions of the chapter's column, not pixels, for the same reason a page anchor's rectangles are: the reader's
      * width is theirs to change.
      */
-    rects: Schema.optional(
-      Schema.Array(anchorRectSchema).check(Schema.isMaxLength(64)),
-    ),
+    rects: Schema.optional(Schema.Array(anchorRectSchema).check(Schema.isMaxLength(64))),
   }),
   Schema.Struct({
     kind: Schema.Literal("page"),
@@ -138,52 +136,44 @@ export type AnnotationAuthor = typeof annotationAuthorSchema.Type;
  * and a second copy of a derivable fact is the thing that goes stale.
  */
 const annotationShape = Schema.Struct({
-    id: entityIdSchema,
-    /** The card whose body holds the source: a book, a PDF, a video. */
-    sourceCardId: entityIdSchema,
-    /** An `AnnotationStyle`, which is shared across media because a colour is a colour. */
-    styleId: entityIdSchema,
-    anchor: annotationAnchorSchema,
-    excerpt: Schema.optional(
-      Schema.String.check(Schema.isMaxLength(ANNOTATION_QUOTE_MAX_LENGTH)),
-    ),
-    /** The card it was promoted into, once it has one. A highlight has no card until it earns one. */
-    cardId: Schema.optional(entityIdSchema),
-    /**
-     * What the reader thought, on the mark itself.
-     *
-     * A comment used to need a card: the argument was that a card is where writing belongs. That is true of a *note*, and
-     * false of the sentence a reader wants to attach to a passage while reading — promoting one to say "this contradicts
-     * chapter two" fills the library with cards nobody wrote a note on. So the note lives on the record, and the card is
-     * still where a longer thought goes.
-     *
-     * Additive: absent is a highlight nobody has written on, which is most of them.
-     */
-    note: Schema.optional(
-      Schema.String.check(Schema.isMaxLength(ANNOTATION_MAX_NOTE_LENGTH)),
-    ),
-    /** The collaborator who made the highlight, when attribution is known. */
-    author: Schema.optional(annotationAuthorSchema),
-    /**
-     * The workspace's tags, so a mark can join a collection the reader already keeps.
-     *
-     * The *kind* is the colour and stays the colour; a tag crosses kinds, which is the whole point of having both: "this
-     * is a claim" and "this is from the chapter on retrieval" are different questions about the same sentence. Stored by
-     * id and read through the workspace, so renaming a tag renames it here too.
-     */
-    tagIds: Schema.optional(
-      Schema.Array(entityIdSchema).check(Schema.isMaxLength(24)),
-    ),
-    /**
-     * The ranges a reader broke this highlight into, and where each one goes.
-     *
-     * Absent means "the whole quote is the passage", which is the ordinary case: a part exists because somebody
-     * decided the concept was not at the start of the sentence.
-     */
-    parts: Schema.optional(
-      Schema.Array(annotationPartSchema).check(Schema.isMaxLength(24)),
-    ),
-    createdAt: nonNegativeInt,
+  id: entityIdSchema,
+  /** The card whose body holds the source: a book, a PDF, a video. */
+  sourceCardId: entityIdSchema,
+  /** An `AnnotationStyle`, which is shared across media because a colour is a colour. */
+  styleId: entityIdSchema,
+  anchor: annotationAnchorSchema,
+  excerpt: Schema.optional(Schema.String.check(Schema.isMaxLength(ANNOTATION_QUOTE_MAX_LENGTH))),
+  /** The card it was promoted into, once it has one. A highlight has no card until it earns one. */
+  cardId: Schema.optional(entityIdSchema),
+  /**
+   * What the reader thought, on the mark itself.
+   *
+   * A comment used to need a card: the argument was that a card is where writing belongs. That is true of a *note*, and
+   * false of the sentence a reader wants to attach to a passage while reading — promoting one to say "this contradicts
+   * chapter two" fills the library with cards nobody wrote a note on. So the note lives on the record, and the card is
+   * still where a longer thought goes.
+   *
+   * Additive: absent is a highlight nobody has written on, which is most of them.
+   */
+  note: Schema.optional(Schema.String.check(Schema.isMaxLength(ANNOTATION_MAX_NOTE_LENGTH))),
+  /** The collaborator who made the highlight, when attribution is known. */
+  author: Schema.optional(annotationAuthorSchema),
+  /**
+   * The workspace's tags, so a mark can join a collection the reader already keeps.
+   *
+   * The *kind* is the colour and stays the colour; a tag crosses kinds, which is the whole point of having both: "this
+   * is a claim" and "this is from the chapter on retrieval" are different questions about the same sentence. Stored by
+   * id and read through the workspace, so renaming a tag renames it here too.
+   */
+  tagIds: Schema.optional(Schema.Array(entityIdSchema).check(Schema.isMaxLength(24))),
+  /**
+   * The ranges a reader broke this highlight into, and where each one goes.
+   *
+   * Absent means "the whole quote is the passage", which is the ordinary case: a part exists because somebody
+   * decided the concept was not at the start of the sentence.
+   */
+  parts: Schema.optional(Schema.Array(annotationPartSchema).check(Schema.isMaxLength(24))),
+  createdAt: nonNegativeInt,
 });
 
 /** A highlight's invariants, checked once on the decoded value. */
@@ -236,9 +226,7 @@ export const annotationStyleSchema = Schema.Struct({
    * writes once, and a new green highlight starts with those parts empty and named. The highlight stays the truth,
    * because the words a part covers are the reader's choice every time.
    */
-  recipe: Schema.optional(
-    Schema.Array(annotationPartTargetSchema).check(Schema.isMaxLength(12)),
-  ),
+  recipe: Schema.optional(Schema.Array(annotationPartTargetSchema).check(Schema.isMaxLength(12))),
 });
 
 export type AnchorRect = Parsed<typeof anchorRectSchema>;

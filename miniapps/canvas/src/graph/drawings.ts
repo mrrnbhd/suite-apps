@@ -62,21 +62,23 @@ const elementShape = Schema.Struct({
 export const drawingElementSchema = Schema.StructWithRest(elementShape, [
   Schema.Record(Schema.String, Schema.Unknown),
 ]).check(
-  Schema.makeFilter((element: Schema.Schema.Type<typeof elementShape> & { [key: string]: unknown }) => {
-    const issues: { path: ReadonlyArray<PropertyKey>; issue: string }[] = [];
-    for (const [key, value] of Object.entries(element)) {
-      if (key === "id") continue;
-      if (value === undefined) {
-        // Absent optional fields are omitted by callers; an explicit
-        // `undefined` is not storable and would be dropped on write.
-        issues.push({ path: [key], issue: `${key} is not a JSON value` });
-        continue;
+  Schema.makeFilter(
+    (element: Schema.Schema.Type<typeof elementShape> & { [key: string]: unknown }) => {
+      const issues: { path: ReadonlyArray<PropertyKey>; issue: string }[] = [];
+      for (const [key, value] of Object.entries(element)) {
+        if (key === "id") continue;
+        if (value === undefined) {
+          // Absent optional fields are omitted by callers; an explicit
+          // `undefined` is not storable and would be dropped on write.
+          issues.push({ path: [key], issue: `${key} is not a JSON value` });
+          continue;
+        }
+        const problem = jsonValueProblem(value);
+        if (problem) issues.push({ path: [key], issue: `${key} ${problem}` });
       }
-      const problem = jsonValueProblem(value);
-      if (problem) issues.push({ path: [key], issue: `${key} ${problem}` });
-    }
-    return issues;
-  }),
+      return issues;
+    },
+  ),
 );
 
 /** The scene version: Excalidraw's own version, or a counter we keep. */

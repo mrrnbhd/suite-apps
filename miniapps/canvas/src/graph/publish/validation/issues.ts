@@ -1,5 +1,4 @@
 import type { PlacementSnapshot } from "../../merge.js";
-import { accepts } from "../../schemaSupport.js";
 import {
   edgeKinds,
   edgePaths,
@@ -7,6 +6,7 @@ import {
   type Section,
   sectionColorSchema,
 } from "../../schema.js";
+import { accepts } from "../../schemaSupport.js";
 
 import { DEFAULT_PUBLISH_LIMITS, type PublishLimits, utf8ByteLength } from "./limits.js";
 

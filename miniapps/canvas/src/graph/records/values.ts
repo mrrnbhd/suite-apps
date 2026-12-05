@@ -6,8 +6,8 @@ import {
   type LoroMovableList,
   type LoroText,
 } from "loro-crdt";
-import { isEmptyStyle, type SurfaceStyle, surfaceStyleSchema } from "../style.js";
 import { decode, parse } from "../schemaSupport.js";
+import { isEmptyStyle, type SurfaceStyle, surfaceStyleSchema } from "../style.js";
 
 /**
  * Owns the Loro value seam: the guards that narrow a raw container to a typed one, and
