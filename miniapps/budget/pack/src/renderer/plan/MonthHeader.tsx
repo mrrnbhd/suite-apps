@@ -1,6 +1,5 @@
-import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { formatMoney, type MonthState, monthLabel } from "../../core/index.js";
-import { Button } from "@suite/ui";
+import { Button, DropdownMenu, DropdownMenuItem } from "@suite/ui";
 import { ChevronDown, ChevronLeft, ChevronRight, Plus, SlidersHorizontal } from "lucide-react";
 import { IconButton } from "../components/IconButton";
 
@@ -54,33 +53,27 @@ export function MonthHeader({
           Today
         </Button>
         <div className="flex flex-wrap items-center gap-2 md:ml-auto">
-          <DropdownMenu.Root modal={false}>
-            <DropdownMenu.Trigger asChild>
+          <DropdownMenu
+            trigger={
               <Button size="sm">
                 <SlidersHorizontal size={13} />
                 Auto-assign
                 <ChevronDown size={12} />
               </Button>
-            </DropdownMenu.Trigger>
-            <DropdownMenu.Portal>
-              <DropdownMenu.Content
-                align="end"
-                sideOffset={6}
-                className="z-50 w-64 rounded-lg border border-line bg-panel p-1 shadow-xl"
-              >
-                {(Object.keys(LABELS) as AutoAssignKind[]).map((kind) => (
-                  <DropdownMenu.Item
-                    key={kind}
-                    onSelect={() => onAutoAssign(kind)}
-                    className="cursor-default select-none rounded-md px-2 py-2 outline-none data-[highlighted]:bg-raised"
-                  >
-                    <p className="text-[12px] font-medium text-ink">{LABELS[kind]}</p>
-                    <p className="mt-0.5 text-[11px] text-faint">{DESCRIPTIONS[kind]}</p>
-                  </DropdownMenu.Item>
-                ))}
-              </DropdownMenu.Content>
-            </DropdownMenu.Portal>
-          </DropdownMenu.Root>
+            }
+            align="end"
+            sideOffset={6}
+            className="w-64"
+          >
+            {(Object.keys(LABELS) as AutoAssignKind[]).map((kind) => (
+              <DropdownMenuItem
+                key={kind}
+                label={LABELS[kind]}
+                description={DESCRIPTIONS[kind]}
+                onSelect={() => onAutoAssign(kind)}
+              />
+            ))}
+          </DropdownMenu>
           <Button size="sm" onClick={onMoveMoney}>
             Move money
           </Button>

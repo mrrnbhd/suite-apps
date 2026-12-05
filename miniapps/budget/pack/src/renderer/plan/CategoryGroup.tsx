@@ -1,4 +1,3 @@
-import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import {
   type Category,
   type CategoryGroup as CategoryGroupRecord,
@@ -6,6 +5,7 @@ import {
   type GroupMonthState,
   type MonthKey,
 } from "../../core/index.js";
+import { DropdownMenu, DropdownMenuItem, DropdownMenuSeparator } from "@suite/ui";
 import { ChevronDown, MoreHorizontal, Plus } from "lucide-react";
 
 import { CategoryRow } from "./CategoryRow";
@@ -82,8 +82,8 @@ export function CategoryGroup({
         >
           {money(group.availableMinor)}
         </span>
-        <DropdownMenu.Root modal={false}>
-          <DropdownMenu.Trigger asChild>
+        <DropdownMenu
+          trigger={
             <button
               type="button"
               aria-label={`Actions for ${group.group.name}`}
@@ -91,24 +91,28 @@ export function CategoryGroup({
             >
               <MoreHorizontal size={14} />
             </button>
-          </DropdownMenu.Trigger>
-          <DropdownMenu.Portal>
-            <DropdownMenu.Content
-              sideOffset={4}
-              className="z-50 min-w-44 rounded-lg border border-line bg-panel p-1 shadow-xl"
-            >
-              <Item onSelect={() => onAddCategory(group.group.id)}>Add category</Item>
-              <Item onSelect={() => onRenameGroup(group.group)}>Rename group</Item>
-              <Item onSelect={() => onHideGroup(group.group)}>
-                {group.group.hidden ? "Show group" : "Hide group"}
-              </Item>
-              <DropdownMenu.Separator className="my-1 h-px bg-line" />
-              <Item danger onSelect={() => onDeleteGroup(group.group)}>
-                Delete group
-              </Item>
-            </DropdownMenu.Content>
-          </DropdownMenu.Portal>
-        </DropdownMenu.Root>
+          }
+          sideOffset={4}
+        >
+          <DropdownMenuItem
+            label="Add category"
+            onSelect={() => onAddCategory(group.group.id)}
+          />
+          <DropdownMenuItem
+            label="Rename group"
+            onSelect={() => onRenameGroup(group.group)}
+          />
+          <DropdownMenuItem
+            label={group.group.hidden ? "Show group" : "Hide group"}
+            onSelect={() => onHideGroup(group.group)}
+          />
+          <DropdownMenuSeparator />
+          <DropdownMenuItem
+            label="Delete group"
+            danger
+            onSelect={() => onDeleteGroup(group.group)}
+          />
+        </DropdownMenu>
       </div>
 
       {collapsed ? null : (
@@ -147,23 +151,3 @@ export function CategoryGroup({
   );
 }
 
-function Item({
-  children,
-  danger = false,
-  onSelect,
-}: {
-  children: string;
-  danger?: boolean;
-  onSelect: () => void;
-}) {
-  return (
-    <DropdownMenu.Item
-      onSelect={onSelect}
-      className={`cursor-default select-none rounded-md px-2 py-1.5 text-[12px] outline-none data-[highlighted]:bg-raised ${
-        danger ? "text-danger" : "text-ink"
-      }`}
-    >
-      {children}
-    </DropdownMenu.Item>
-  );
-}

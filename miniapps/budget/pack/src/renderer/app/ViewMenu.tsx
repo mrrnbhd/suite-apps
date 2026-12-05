@@ -1,5 +1,5 @@
-import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import { Check, ChevronDown } from "lucide-react";
+import { DropdownMenu, DropdownMenuCheckItem } from "@suite/ui";
+import { ChevronDown } from "lucide-react";
 
 import { useUiStore } from "../state/atoms";
 import { PRIMARY_VIEWS, VIEW_CHROME } from "./views";
@@ -18,8 +18,8 @@ export function ViewMenu() {
   const ActiveIcon = active.icon;
 
   return (
-    <DropdownMenu.Root modal={false}>
-      <DropdownMenu.Trigger asChild>
+    <DropdownMenu
+      trigger={
         <button
           type="button"
           aria-label={`Switch view (${active.label})`}
@@ -29,31 +29,20 @@ export function ViewMenu() {
           <span className="min-w-0 flex-1 truncate text-left">{active.label}</span>
           <ChevronDown size={13} aria-hidden="true" />
         </button>
-      </DropdownMenu.Trigger>
-      <DropdownMenu.Portal>
-        <DropdownMenu.Content
-          align="start"
-          sideOffset={6}
-          className="z-50 min-w-40 rounded-lg border border-line bg-panel p-1 shadow-xl"
-        >
-          {PRIMARY_VIEWS.map((destination) => {
-            const Icon = destination.icon;
-            const current = destination.id === view;
-            return (
-              <DropdownMenu.Item
-                key={destination.id}
-                aria-current={current ? "page" : undefined}
-                onSelect={() => setView(destination.id)}
-                className="flex cursor-default select-none items-center gap-2 rounded-md px-2 py-1.5 text-[12px] text-ink outline-none data-[highlighted]:bg-raised"
-              >
-                <Icon size={14} />
-                <span className="flex-1">{destination.label}</span>
-                {current ? <Check size={13} aria-hidden="true" /> : null}
-              </DropdownMenu.Item>
-            );
-          })}
-        </DropdownMenu.Content>
-      </DropdownMenu.Portal>
-    </DropdownMenu.Root>
+      }
+      align="start"
+      sideOffset={6}
+      className="min-w-40"
+    >
+      {PRIMARY_VIEWS.map((destination) => (
+        <DropdownMenuCheckItem
+          key={destination.id}
+          checked={destination.id === view}
+          icon={<destination.icon size={14} />}
+          label={destination.label}
+          onSelect={() => setView(destination.id)}
+        />
+      ))}
+    </DropdownMenu>
   );
 }
