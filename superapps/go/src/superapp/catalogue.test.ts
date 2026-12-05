@@ -1,9 +1,11 @@
 import {
+  canonicalMiniappIndexBytes,
   generateMiniappKeyPair,
   MINIAPP_INDEX_VERSION,
   type MiniappIndexCore,
   type MiniappIndexEntry,
   miniappIndexDigest,
+  signBytes,
   signMiniappIndex,
 } from "@suite/miniapp";
 import { describe, expect, it } from "vitest";
@@ -355,6 +357,35 @@ describe("loading a catalogue index", () => {
       sequence: number;
     };
     expect(recorded.sequence).toBe(6);
+  });
+
+  it("lists a miniapp from an index published before the superapp/miniapp rename", async () => {
+    // spec: S12.9 — a live index carries its floor as `minHost`; the reader must
+    // accept it as `minSuperapp` and verify over the bytes that spelling covers.
+    const legacyCore = core([entry({ minSuperapp: 1 })]);
+    const entriesWithHost = legacyCore.entries.map((value) => {
+      const { minSuperapp, ...rest } = value;
+      return minSuperapp === undefined ? rest : { ...rest, minHost: minSuperapp };
+    });
+    const text = JSON.stringify({
+      ...legacyCore,
+      entries: entriesWithHost,
+      signatures: [
+        {
+          key: operator.publicKeyBase64,
+          signature: signBytes(
+            canonicalMiniappIndexBytes(legacyCore, "minHost"),
+            operator.secretKeyBase64,
+          ),
+        },
+      ],
+    });
+
+    const loaded = await catalogueFor(text).catalogue.load();
+
+    expect(loaded.ok).toBe(true);
+    if (!loaded.ok) return;
+    expect(loaded.entries.map((row) => [row.id, row.version])).toEqual([["probe", "1.0.0"]]);
   });
 
   it("accepts the next index in the chain and records its digest", async () => {

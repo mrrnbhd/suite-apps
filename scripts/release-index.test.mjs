@@ -1,13 +1,18 @@
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { after, describe, it } from "node:test";
+import { fileURLToPath } from "node:url";
 import {
+  canonicalMiniappIndexBytes,
   generateMiniappKeyPair,
   miniappIndexDigest,
   parseMiniappIndexJson,
+  publicKeyFromSecret,
   publisherKeyFingerprint,
+  signBytes,
+  SUITE_INDEX_PUBLIC_KEY,
   verifyBytes,
   verifyMiniappIndex,
 } from "@suite/miniapp";
@@ -16,9 +21,26 @@ import { bundleMiniapp } from "./miniapp.mjs";
 import {
   NO_MINIAPPS_MESSAGE,
   prepareIndex,
+  priorState,
   publishPrepared,
+  readBackStagedIndex,
   splitCommandLine,
 } from "./release-index.mjs";
+
+/** The real sequence-13 index, published before the superapp/miniapp rename. */
+const SEQUENCE_13 = readFileSync(
+  join(
+    dirname(fileURLToPath(import.meta.url)),
+    "..",
+    "packages",
+    "miniapp",
+    "src",
+    "fixtures",
+    "catalogue-sequence-13.json",
+  ),
+  "utf8",
+);
+const SEQUENCE_13_DIGEST = "a028f1f5b929d13f9a71b0e4514b8a2dc0be7262ab173ecf3c6a5bf2f38fd14a";
 
 const roots = [];
 
@@ -112,6 +134,49 @@ async function fixtureMiniapp(
 
 const GENERATED_AT = new Date("2026-01-01T00:00:00.000Z");
 const NOW = new Date("2026-01-15T00:00:00.000Z");
+
+/**
+ * The sequence-13 document re-signed over the bytes its `minHost` spelling covers.
+ *
+ * `priorState` verifies with the key that published the index. The live file's
+ * key is the pinned operator, whose private half is not in this repository, so a
+ * test that needs a *verified* legacy predecessor signs the same shape with an
+ * ephemeral key. The document shape, its `minHost` spelling and its canonical
+ * bytes are the live ones, which is the property under test.
+ */
+async function legacySignedIndex(text, secretKeyBase64) {
+  const parsed = parseMiniappIndexJson(text);
+  assert.equal(parsed.ok, true);
+  if (!parsed.ok) throw new Error("the legacy fixture did not parse");
+  const core = {
+    format: parsed.value.format,
+    version: parsed.value.version,
+    sequence: parsed.value.sequence,
+    generatedAt: parsed.value.generatedAt,
+    ...(parsed.value.previous === undefined ? {} : { previous: parsed.value.previous }),
+    expires: parsed.value.expires,
+    threshold: 1,
+    entries: parsed.value.entries,
+  };
+  // The written document spells the floor the way the published one did.
+  const document = {
+    ...core,
+    entries: core.entries.map((entry) => {
+      const { minSuperapp, ...rest } = entry;
+      return minSuperapp === undefined ? rest : { ...rest, minHost: minSuperapp };
+    }),
+    signatures: [
+      {
+        key: publicKeyFromSecret(secretKeyBase64),
+        signature: signBytes(canonicalMiniappIndexBytes(core, "minHost"), secretKeyBase64),
+      },
+    ],
+  };
+  return {
+    text: `${JSON.stringify(document, null, 2)}\n`,
+    digest: await miniappIndexDigest(core, "minHost"),
+  };
+}
 
 describe("a --build value", () => {
   it("is a program and an argument list, never shell syntax", () => {
@@ -640,6 +705,228 @@ describe("release catalogue index refusals", () => {
         log: () => {},
       }),
       /produced no \.suiteminiapp/u,
+    );
+  });
+});
+
+describe("the published index before the rename", () => {
+  // spec: S12.2
+  it("reads, verifies and digests the live sequence-13 document under minHost", async () => {
+    const prior = await priorState(SEQUENCE_13, SUITE_INDEX_PUBLIC_KEY);
+    assert.equal(prior.sequence, 13);
+    assert.equal(prior.digest, SEQUENCE_13_DIGEST);
+    assert.equal(prior.entries.length, 4);
+    // The caller sees one entry type with the current field name.
+    assert.equal(prior.entries[0]?.minSuperapp, 1);
+    assert.equal("minHost" in (prior.entries[0] ?? {}), false);
+  });
+
+  // spec: S12.2 — the next index names the digest of the bytes actually published.
+  it("chains a corrected index from a legacy-spelled predecessor", async () => {
+    const root = workspace();
+    const fixture = await fixtureMiniapp(root);
+    const operator = await generateMiniappKeyPair();
+
+    // Re-sign the live document's shape with this test's operator, over the
+    // bytes its `minHost` spelling covers. That is what a real legacy
+    // predecessor is: a verified index whose signature sits on the old key.
+    const legacy = await legacySignedIndex(SEQUENCE_13, operator.secretKeyBase64);
+    const staged = await prepareIndex({
+      builds: [fixture.build],
+      miniappsDir: fixture.miniappsDir,
+      outDir: join(root, "out"),
+      privateKey: operator.secretKeyBase64,
+      expectedFingerprint: await publisherKeyFingerprint(operator.publicKeyBase64),
+      priorIndex: legacy.text,
+      now: new Date("2026-06-02T00:00:00.000Z"),
+      log: () => {},
+    });
+
+    assert.equal(staged.prepared, true);
+    assert.equal(staged.index.sequence, 14);
+    // `previous` names the legacy bytes, not a re-spelled copy of them.
+    assert.equal(staged.index.previous, legacy.digest);
+    assert.equal(legacy.digest, SEQUENCE_13_DIGEST);
+
+    // The corrected index writes the current spelling and still parses.
+    const written = readFileSync(join(root, "out", "index.json"), "utf8");
+    assert.equal(written.includes('"minHost"'), false);
+    const corrected = parseMiniappIndexJson(written);
+    assert.equal(corrected.ok, true);
+    if (corrected.ok) {
+      assert.equal(corrected.value.entries[0]?.id, "demo");
+      assert.equal(corrected.value.previous, SEQUENCE_13_DIGEST);
+    }
+  });
+});
+
+describe("the index this release writes", () => {
+  // spec: S12.2
+  it("is decoded and verified from disk before anything is uploaded", async () => {
+    const root = workspace();
+    const fixture = await fixtureMiniapp(root);
+    const operator = await generateMiniappKeyPair();
+    const outDir = join(root, "out");
+
+    const staged = await prepareIndex({
+      builds: [fixture.build],
+      miniappsDir: fixture.miniappsDir,
+      outDir,
+      privateKey: operator.secretKeyBase64,
+      expectedFingerprint: await publisherKeyFingerprint(operator.publicKeyBase64),
+      now: GENERATED_AT,
+      log: () => {},
+    });
+    assert.equal(staged.prepared, true);
+
+    // The same bytes the release holds, read back through this commit's schema.
+    const back = await readBackStagedIndex(readFileSync(join(outDir, "index.json"), "utf8"), {
+      operatorKeys: [operator.publicKeyBase64],
+      now: GENERATED_AT,
+      digest: staged.digest,
+      archiveBase: "https://flatpak.suite.run/miniapps/",
+      archiveNames: ["demo-0.1.0.suiteminiapp"],
+    });
+    assert.equal(back.digest, staged.digest);
+    assert.equal(back.index.entries.length, 1);
+  });
+
+  it("refuses an index naming an archive this publication will not upload", async () => {
+    const root = workspace();
+    const fixture = await fixtureMiniapp(root);
+    const operator = await generateMiniappKeyPair();
+    const outDir = join(root, "out");
+    const staged = await prepareIndex({
+      builds: [fixture.build],
+      miniappsDir: fixture.miniappsDir,
+      outDir,
+      privateKey: operator.secretKeyBase64,
+      expectedFingerprint: await publisherKeyFingerprint(operator.publicKeyBase64),
+      now: GENERATED_AT,
+      log: () => {},
+    });
+    const text = readFileSync(join(outDir, "index.json"), "utf8");
+
+    // A 404 in the catalogue: the entry points at a name nobody uploads.
+    await assert.rejects(
+      readBackStagedIndex(text, {
+        operatorKeys: [operator.publicKeyBase64],
+        now: GENERATED_AT,
+        digest: staged.digest,
+        archiveBase: "https://flatpak.suite.run/miniapps/",
+        archiveNames: [],
+      }),
+      /nothing will upload/u,
+    );
+
+    // An archive under another base is not the file this run publishes.
+    await assert.rejects(
+      readBackStagedIndex(text, {
+        operatorKeys: [operator.publicKeyBase64],
+        now: GENERATED_AT,
+        digest: staged.digest,
+        archiveBase: "https://flatpak.suite.run/packs/",
+        archiveNames: ["demo-0.1.0.suiteminiapp"],
+      }),
+      /nothing will upload/u,
+    );
+
+    // A reuse is reachable even though this run uploads no bytes for it.
+    await readBackStagedIndex(text, {
+      operatorKeys: [operator.publicKeyBase64],
+      now: GENERATED_AT,
+      digest: staged.digest,
+      archiveBase: "https://flatpak.suite.run/miniapps/",
+      archiveNames: [],
+      reusedUrls: new Set(["https://flatpak.suite.run/miniapps/demo-0.1.0.suiteminiapp"]),
+    });
+  });
+
+  it("refuses an index naming an archive the store does not serve", async () => {
+    const root = workspace();
+    const fixture = await fixtureMiniapp(root);
+    const operator = await generateMiniappKeyPair();
+    const outDir = join(root, "out");
+    const staged = await prepareIndex({
+      builds: [fixture.build],
+      miniappsDir: fixture.miniappsDir,
+      outDir,
+      privateKey: operator.secretKeyBase64,
+      expectedFingerprint: await publisherKeyFingerprint(operator.publicKeyBase64),
+      now: GENERATED_AT,
+      log: () => {},
+    });
+    const text = readFileSync(join(outDir, "index.json"), "utf8");
+    const archiveUrl = "https://flatpak.suite.run/miniapps/demo-0.1.0.suiteminiapp";
+    const options = {
+      operatorKeys: [operator.publicKeyBase64],
+      now: GENERATED_AT,
+      digest: staged.digest,
+      archiveBase: "https://flatpak.suite.run/miniapps/",
+      archiveNames: [],
+      reusedUrls: new Set([archiveUrl]),
+    };
+
+    // A reused entry is not re-uploaded, so its URL is the store's to serve. A
+    // legacy `packs/` reference that 404s must fail the release now.
+    await assert.rejects(
+      readBackStagedIndex(text, {
+        ...options,
+        fetchImpl: async () => new Response("not found", { status: 404 }),
+      }),
+      /the store does not serve/u,
+    );
+
+    // A served archive passes, without being uploaded by this run.
+    await readBackStagedIndex(text, {
+      ...options,
+      fetchImpl: async () => new Response(null, { status: 200 }),
+    });
+  });
+
+  it("refuses an index file or digest that disagrees with the report", async () => {
+    const root = workspace();
+    const fixture = await fixtureMiniapp(root);
+    const operator = await generateMiniappKeyPair();
+    const outDir = join(root, "out");
+    const staged = await prepareIndex({
+      builds: [fixture.build],
+      miniappsDir: fixture.miniappsDir,
+      outDir,
+      privateKey: operator.secretKeyBase64,
+      expectedFingerprint: await publisherKeyFingerprint(operator.publicKeyBase64),
+      now: GENERATED_AT,
+      log: () => {},
+    });
+    const text = readFileSync(join(outDir, "index.json"), "utf8");
+    const options = {
+      operatorKeys: [operator.publicKeyBase64],
+      now: GENERATED_AT,
+      archiveBase: "https://flatpak.suite.run/miniapps/",
+      archiveNames: ["demo-0.1.0.suiteminiapp"],
+    };
+
+    // A digest the file does not produce is a release that would misreport its chain.
+    await assert.rejects(
+      readBackStagedIndex(text, { ...options, digest: "b".repeat(64) }),
+      /the file and the report disagree/u,
+    );
+
+    // A document this commit's schema cannot read fails now, not at first run.
+    await assert.rejects(
+      readBackStagedIndex(`{"format":"suite.catalogue","version":3}`, {
+        ...options,
+        digest: staged.digest,
+      }),
+      /does not parse/u,
+    );
+
+    // A signature over different bytes is a tampered index, not a publishable one.
+    const tampered = JSON.parse(text);
+    tampered.entries[0].name = "Another name";
+    await assert.rejects(
+      readBackStagedIndex(JSON.stringify(tampered), { ...options, digest: staged.digest }),
+      /does not verify/u,
     );
   });
 });

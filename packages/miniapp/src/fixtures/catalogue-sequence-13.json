@@ -1,0 +1,86 @@
+{
+  "format": "suite.catalogue",
+  "version": 2,
+  "sequence": 13,
+  "generatedAt": "2026-12-05T00:26:35.174Z",
+  "previous": "d4cb5846c215f1766c58478231582f606db85b189cae6bc61416be78c3af6023",
+  "expires": "2027-01-04T00:26:35.174Z",
+  "threshold": 1,
+  "entries": [
+    {
+      "id": "budget",
+      "name": "Suite Budget",
+      "publisher": "suite",
+      "version": "0.4.7",
+      "ring": "stable",
+      "contractVersion": 1,
+      "minHost": 1,
+      "description": "A local-first envelope budget.",
+      "capabilities": ["documents", "files"],
+      "platforms": ["desktop", "mobile"],
+      "archive": {
+        "url": "https://flatpak.suite.run/packs/budget-0.4.7.suitepack",
+        "size": 1709894,
+        "sha256": "dee32ffbc39b6ecb8f0b818484d21ec146aa23b4edf504f276d06a6639b23dcb"
+      },
+      "signature": "dLVOdhi44GKrGWshEDeswGmnM3WCRIqDwHlgeVbrLLNVnipVq6DxcIHlbX2mu02VkJGluxTRx8Vgzb6Q2LGvAw=="
+    },
+    {
+      "id": "canvas",
+      "name": "Suite Canvas",
+      "publisher": "suite",
+      "version": "0.2.2",
+      "ring": "stable",
+      "contractVersion": 1,
+      "description": "A local-first canvas of boards, cards and links.",
+      "capabilities": ["documents", "files"],
+      "platforms": ["desktop", "mobile"],
+      "archive": {
+        "url": "https://flatpak.suite.run/packs/canvas-0.2.2.suitepack",
+        "size": 18331192,
+        "sha256": "05e5e77e063ef6d7aa1376f6ba01a695523d3967f453c6dbde3a6ae8d59e6d78"
+      },
+      "signature": "xNc37qK88NeyTNuG/MoIiQgZ4oyM4XIHnRDD6y6wDIHGbM/BbGUuTQzHLohCX2oU7iXkJHVMUJlUbipcS9q6Dw=="
+    },
+    {
+      "id": "help",
+      "name": "Suite Help",
+      "publisher": "suite",
+      "version": "0.1.11",
+      "ring": "stable",
+      "contractVersion": 1,
+      "description": "The repository handbook and code explorer, offline in one pack.",
+      "capabilities": [],
+      "platforms": ["desktop", "mobile"],
+      "archive": {
+        "url": "https://flatpak.suite.run/packs/help-0.1.11.suitepack",
+        "size": 7935238,
+        "sha256": "5c4f9958ab0a168709702cca35d640dff164dc58dc9d6e257f619388084b9276"
+      },
+      "signature": "FUO1qPU7WRyzocWIDeOF+0vD7Ovv2l0iu8p6DmhUsYxiQnL1DeO9TMWti62BlSUkiMBflT9L4iUIUeqSzhqnDg=="
+    },
+    {
+      "id": "planner",
+      "name": "Suite Planner",
+      "publisher": "suite",
+      "version": "0.5.7",
+      "ring": "stable",
+      "contractVersion": 1,
+      "description": "A local-first day plan in one file.",
+      "capabilities": ["documents", "files", "notifications", "recents"],
+      "platforms": ["desktop", "mobile"],
+      "archive": {
+        "url": "https://flatpak.suite.run/packs/planner-0.5.7.suitepack",
+        "size": 1886097,
+        "sha256": "b20dc6cb4d2e8c4de711e10de090e6ffcd1d2196cf07bfec0d6d84a912967160"
+      },
+      "signature": "AvB51GTpHcNiu7gKS6qmK1KiqZjzGwcgmKM2oDpjctNZ5d+GiZbm+wQvGof8lArfIoH4wZPQKx0whmFiatQOCA=="
+    }
+  ],
+  "signatures": [
+    {
+      "key": "g/0ccvgNKdfiHC+i5wPDQqvPVhAyxBX8ZjrdzTi1zF8=",
+      "signature": "3QSj+Pf+Sad13CIG8RGD2TKpivNpCv6VqJ0BhGsuJk9iA6qjFUxFMRT3NV2AZWJIQFoX/tkTcRL8JCe69LVCDQ=="
+    }
+  ]
+}

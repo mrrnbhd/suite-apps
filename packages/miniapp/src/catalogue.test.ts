@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "@effect/vitest";
 import {
   canonicalMiniappIndexBytes,
@@ -11,10 +14,27 @@ import {
   miniappIndexDigest,
   parseMiniappIndex,
   parseMiniappIndexJson,
+  SUITE_INDEX_PUBLIC_KEY,
   SUITE_MINIAPP_PUBLIC_KEY,
   signMiniappIndex,
   verifyMiniappIndex,
+  verifyMiniappIndexJson,
 } from "./index.js";
+
+/**
+ * The real index the store published as sequence 13.
+ *
+ * It was generated before the superapp/miniapp rename, so every entry carries
+ * `minHost`. It is kept verbatim: the point of the fixture is its bytes, which
+ * the operator signature covers.
+ */
+const SEQUENCE_13 = readFileSync(
+  join(dirname(fileURLToPath(import.meta.url)), "fixtures", "catalogue-sequence-13.json"),
+  "utf8",
+);
+
+/** The digest `index-release.json` recorded for the live sequence-13 file. */
+const SEQUENCE_13_DIGEST = "a028f1f5b929d13f9a71b0e4514b8a2dc0be7262ab173ecf3c6a5bf2f38fd14a";
 
 /** 2026-06-01: the verification time every test uses unless it is testing expiry. */
 const NOW = new Date("2026-06-01T00:00:00.000Z");
@@ -493,5 +513,139 @@ describe("catalogue index", () => {
     const large = parseMiniappIndexJson(tooLarge);
     expect(large.ok).toBe(false);
     if (!large.ok) expect(large.issues[0]?.message).toContain("larger");
+  });
+});
+
+/**
+ * The index published before the superapp/miniapp rename (S12.9).
+ *
+ * It carries `minHost` where a current index writes `minSuperapp`. The field is
+ * the same fact, but it sits in a different sorted position, so the operator
+ * signature covers different bytes. Reading it must accept the old spelling and
+ * remember it; a corrected index must sign over the new one.
+ */
+describe("a catalogue index published before the rename", () => {
+  // spec: S12.9
+  it("parses, verifies and digests the live sequence-13 document under minHost", async () => {
+    const parsed = parseMiniappIndexJson(SEQUENCE_13);
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+
+    // The document is read, not rewritten: the caller sees one entry type with
+    // the current field name, and the parse records the spelling it saw.
+    expect(parsed.floorSpelling).toBe("minHost");
+    expect(parsed.value.version).toBe(2);
+    expect(parsed.value.sequence).toBe(13);
+    expect(parsed.value.entries).toHaveLength(4);
+    expect(parsed.value.entries[0]?.minSuperapp).toBe(1);
+    expect(parsed.value.entries[0]).not.toHaveProperty("minHost");
+
+    const verified = await verifyMiniappIndex(parsed.value, {
+      operatorKeys: [SUITE_INDEX_PUBLIC_KEY],
+      now: new Date(parsed.value.generatedAt),
+      floorSpelling: parsed.floorSpelling,
+    });
+    expect(verified.ok).toBe(true);
+    if (!verified.ok) return;
+
+    // The digest names the bytes that were actually published, which is what
+    // the next index must carry as `previous`.
+    expect(verified.digest).toBe(SEQUENCE_13_DIGEST);
+    expect(await miniappIndexDigest(parsed.value, parsed.floorSpelling)).toBe(SEQUENCE_13_DIGEST);
+    expect(new TextDecoder().decode(canonicalMiniappIndexBytes(parsed.value, "minHost"))).toContain(
+      '"minHost":1',
+    );
+
+    // Text in, one call: the same parse's spelling reaches verification.
+    const verifiedJson = await verifyMiniappIndexJson(SEQUENCE_13, {
+      operatorKeys: [SUITE_INDEX_PUBLIC_KEY],
+      now: new Date(parsed.value.generatedAt),
+    });
+    expect(verifiedJson.ok).toBe(true);
+    if (verifiedJson.ok) expect(verifiedJson.digest).toBe(SEQUENCE_13_DIGEST);
+  });
+
+  // spec: S12.9
+  it("signs and verifies a corrected index over minSuperapp", async () => {
+    const live = parseMiniappIndexJson(SEQUENCE_13);
+    expect(live.ok).toBe(true);
+    if (!live.ok) return;
+
+    const operator = await generateMiniappKeyPair();
+    const corrected: MiniappIndexCore = {
+      format: live.value.format,
+      version: live.value.version,
+      sequence: live.value.sequence,
+      generatedAt: live.value.generatedAt,
+      ...(live.value.previous === undefined ? {} : { previous: live.value.previous }),
+      expires: live.value.expires,
+      threshold: 1,
+      entries: live.value.entries,
+    };
+    const signed = signMiniappIndex(corrected, [operator.secretKeyBase64]);
+
+    // A corrected index writes the current spelling, and its entries do not
+    // gain the old key.
+    expect(signed.entries[0]?.minSuperapp).toBe(1);
+    const text = new TextDecoder().decode(canonicalMiniappIndexBytes(signed));
+    expect(text).toContain('"minSuperapp":1');
+    expect(text).not.toContain('"minHost"');
+
+    const verified = await verifyMiniappIndex(signed, {
+      operatorKeys: [operator.publicKeyBase64],
+      now: new Date(corrected.generatedAt),
+    });
+    expect(verified.ok).toBe(true);
+    if (!verified.ok) return;
+
+    // Renaming the key really does change the bytes: the corrected document
+    // cannot name the legacy digest as its own.
+    expect(verified.digest).not.toBe(SEQUENCE_13_DIGEST);
+    // Nor does the legacy spelling verify a corrected signature.
+    const asLegacyBytes = await verifyMiniappIndex(signed, {
+      operatorKeys: [operator.publicKeyBase64],
+      now: new Date(corrected.generatedAt),
+      floorSpelling: "minHost",
+    });
+    expect(asLegacyBytes.ok).toBe(false);
+    if (!asLegacyBytes.ok) expect(asLegacyBytes.reason).toBe("signature");
+  });
+
+  // spec: S12.9
+  it("refuses an index that carries both floor spellings", async () => {
+    const operator = await generateMiniappKeyPair();
+    const signed = signMiniappIndex(core(), [operator.secretKeyBase64]);
+
+    // Both on one entry: the reader would have to choose which value the
+    // signature covers.
+    const plannerHost = { ...entry({ id: "planner" }), minHost: 1 };
+    const perEntry = parseMiniappIndex({
+      ...signed,
+      entries: [{ ...entry({ minSuperapp: 1 }), minHost: 1 }],
+    });
+    expect(perEntry.ok).toBe(false);
+    if (!perEntry.ok) {
+      expect(perEntry.issues.map((issue) => issue.path)).toContain("entries.0.minSuperapp");
+    }
+
+    // One entry each: one index records one spelling, so a mixed document is
+    // refused rather than half-written by canonicalisation.
+    const mixed = parseMiniappIndex({
+      ...signed,
+      entries: [entry({ id: "canvas", minSuperapp: 1 }), plannerHost],
+    });
+    expect(mixed.ok).toBe(false);
+    if (!mixed.ok) {
+      expect(mixed.issues.map((issue) => issue.path)).toContain("entries");
+    }
+
+    // And through JSON, where the duplicate-key scan cannot see two different
+    // keys carrying the same fact.
+    const mixedText = JSON.parse(JSON.stringify(signed)) as {
+      entries: Record<string, unknown>[];
+      signatures: unknown[];
+    };
+    mixedText.entries = [{ ...entry({ id: "canvas", minSuperapp: 1 }) }, { ...plannerHost }];
+    expect(parseMiniappIndexJson(JSON.stringify(mixedText)).ok).toBe(false);
   });
 });

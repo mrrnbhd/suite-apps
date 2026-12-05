@@ -617,6 +617,13 @@ directory. The signed `index.json` entry does **not** gain a field for it: a sta
 strict entry parser keeps reading the index, and a superapp that has verified an entry can derive the
 card URL and fetch it for an uninstalled shadow tile without downloading the archive.
 
+New entries and their archives live under `/miniapps/`; the release uploads them before the index that
+names them and does not keep a second copy under the older `/packs/` path. An index published before
+the superapp/miniapp rename is still read — it names its archive under `/packs/` and carries the
+superapp floor as `minHost` — but those bytes are the store's history, not something a new publication
+re-uploads. The parser accepts `minHost` as `minSuperapp` and canonicalises over the spelling the
+document used, so the published signature keeps verifying; a corrected index writes `minSuperapp`.
+
 The card is one JSON object, format `suite.miniapp.card`, version `1`:
 
 | Field | What it is |

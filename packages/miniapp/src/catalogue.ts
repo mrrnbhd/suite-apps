@@ -50,6 +50,18 @@ export const MINIAPP_INDEX_VERSION = 2;
 export const MINIAPP_INDEX_VERSIONS = [1, 2] as const;
 export type MiniappIndexVersion = (typeof MINIAPP_INDEX_VERSIONS)[number];
 
+/**
+ * The key a v2 index uses for the superapp floor.
+ *
+ * An index published before the superapp/miniapp rename carries the floor as
+ * `minHost`. It is read as the same fact, but the canonical bytes keep the
+ * spelling the document used: keys are sorted, so renaming one produces
+ * different bytes and would break the operator signature. A parse records which
+ * spelling it saw, and canonicalisation writes that one back.
+ */
+export const MINIAPP_INDEX_FLOOR_SPELLINGS = ["minSuperapp", "minHost"] as const;
+export type MiniappIndexFloorSpelling = (typeof MINIAPP_INDEX_FLOOR_SPELLINGS)[number];
+
 /** A superapp refuses an index file larger than this before parsing it. */
 export const MAX_INDEX_BYTES = 2 * 1024 * 1024;
 export const MAX_INDEX_ENTRIES = 2048;
@@ -168,7 +180,16 @@ export interface MiniappIndexIssue {
 }
 
 export type MiniappIndexParse =
-  | { readonly ok: true; readonly value: MiniappIndex }
+  | {
+      readonly ok: true;
+      readonly value: MiniappIndex;
+      /**
+       * The floor key the document used. Canonicalisation writes this spelling
+       * back, so a signature over an index published before the rename still
+       * verifies; a current document parses as `minSuperapp`.
+       */
+      readonly floorSpelling: MiniappIndexFloorSpelling;
+    }
   | { readonly ok: false; readonly issues: readonly MiniappIndexIssue[] };
 
 /** Standard base64 of a 64-byte Ed25519 signature, the manifest signature a v2 entry copies. */
@@ -236,6 +257,13 @@ const entryV2Schema = Schema.Struct({
   ring: Schema.Literals(MINIAPP_RINGS),
   contractVersion: Schema.Int.check(Schema.isGreaterThan(0)),
   minSuperapp: Schema.optional(Schema.Int.check(Schema.isGreaterThan(0))),
+  /**
+   * The floor under its pre-rename spelling. An index published before the
+   * superapp/miniapp rename carries `minHost`; it is read as the same fact and
+   * canonicalised under the key the document used, because a rename changes the
+   * sorted bytes and would break the operator signature.
+   */
+  minHost: Schema.optional(Schema.Int.check(Schema.isGreaterThan(0))),
   archive: archiveSchema,
   signature: Schema.String.check(
     Schema.isPattern(MINIAPP_SIGNATURE, { message: "a 64-byte base64 Ed25519 signature" }),
@@ -257,7 +285,12 @@ function unique<T>(items: readonly T[]): boolean {
 
 const indexRules = Schema.makeFilter(
   (value: {
-    readonly entries: ReadonlyArray<{ readonly id: string; readonly version: string }>;
+    readonly entries: ReadonlyArray<{
+      readonly id: string;
+      readonly version: string;
+      readonly minSuperapp?: number | undefined;
+      readonly minHost?: number | undefined;
+    }>;
     readonly signatures: ReadonlyArray<{ readonly key: string }>;
     readonly threshold: number;
     readonly expires: string;
@@ -267,13 +300,37 @@ const indexRules = Schema.makeFilter(
   }) => {
     const issues: Array<{ readonly path: ReadonlyArray<PropertyKey>; readonly issue: string }> = [];
     const versions = new Set<string>();
+    let sawSuperapp = false;
+    let sawHost = false;
     value.entries.forEach((entry, index) => {
       const key = `${entry.id}@${entry.version}`;
       if (versions.has(key)) {
         issues.push({ path: ["entries", index, "version"], issue: `duplicate entry ${key}` });
       }
       versions.add(key);
+
+      // The floor has two spellings because the field was renamed; one entry may
+      // carry one of them, never both, or a reader would have to choose which
+      // value the signature covers.
+      if (entry.minSuperapp !== undefined && entry.minHost !== undefined) {
+        issues.push({
+          path: ["entries", index, "minSuperapp"],
+          issue:
+            `minSuperapp (${entry.minSuperapp}) and minHost (${entry.minHost}) are the same ` +
+            "superapp floor; carry one spelling, not both",
+        });
+      }
+      if (entry.minSuperapp !== undefined) sawSuperapp = true;
+      if (entry.minHost !== undefined) sawHost = true;
     });
+    // One index records one spelling: the canonical bytes write the same key for
+    // every entry, so a document that mixes them could not round-trip.
+    if (sawSuperapp && sawHost) {
+      issues.push({
+        path: ["entries"],
+        issue: "one index may not mix the minSuperapp and minHost spellings across entries",
+      });
+    }
 
     const keys = new Set<string>();
     value.signatures.forEach((signature, index) => {
@@ -384,20 +441,25 @@ function normaliseIndex(value: RawMiniappIndex): MiniappIndex {
   if (value.version === 2) {
     return {
       ...head,
-      entries: value.entries.map((entry) => ({
-        id: entry.id,
-        name: entry.name,
-        publisher: entry.publisher,
-        version: entry.version,
-        ring: entry.ring,
-        contractVersion: entry.contractVersion,
-        ...(entry.minSuperapp === undefined ? {} : { minSuperapp: entry.minSuperapp }),
-        ...(entry.description === undefined ? {} : { description: entry.description }),
-        capabilities: entry.capabilities,
-        ...(entry.platforms === undefined ? {} : { platforms: entry.platforms }),
-        archive: entry.archive,
-        signature: entry.signature,
-      })),
+      entries: value.entries.map((entry) => {
+        // `minHost` is the same floor under its pre-rename spelling. The parser
+        // already refused an entry that carries both, so one of these is present.
+        const floor = entry.minSuperapp ?? entry.minHost;
+        return {
+          id: entry.id,
+          name: entry.name,
+          publisher: entry.publisher,
+          version: entry.version,
+          ring: entry.ring,
+          contractVersion: entry.contractVersion,
+          ...(floor === undefined ? {} : { minSuperapp: floor }),
+          ...(entry.description === undefined ? {} : { description: entry.description }),
+          capabilities: entry.capabilities,
+          ...(entry.platforms === undefined ? {} : { platforms: entry.platforms }),
+          archive: entry.archive,
+          signature: entry.signature,
+        };
+      }),
     };
   }
 
@@ -418,6 +480,18 @@ function normaliseIndex(value: RawMiniappIndex): MiniappIndex {
   };
 }
 
+/**
+ * The floor key a raw v2 document used.
+ *
+ * `minSuperapp` is the current spelling and the default; a document that carries
+ * `minHost` is one published before the rename. The parser refuses a document
+ * that mixes the two, so a single answer covers the whole index.
+ */
+function floorSpellingOf(value: RawMiniappIndex): MiniappIndexFloorSpelling {
+  if (value.version !== 2) return "minSuperapp";
+  return value.entries.some((entry) => entry.minHost !== undefined) ? "minHost" : "minSuperapp";
+}
+
 export function parseMiniappIndex(value: unknown): MiniappIndexParse {
   // Choose the member by the version discriminator before decoding, so a bad
   // field reports the path it sits at rather than the union's shape as a whole.
@@ -433,7 +507,11 @@ export function parseMiniappIndex(value: unknown): MiniappIndexParse {
   }
   const parsed = parseWith(version === 1 ? indexV1Schema : indexV2Schema, value);
   if (!parsed.ok) return { ok: false, issues: parsed.issues };
-  return { ok: true, value: normaliseIndex(parsed.value) };
+  return {
+    ok: true,
+    value: normaliseIndex(parsed.value),
+    floorSpelling: floorSpellingOf(parsed.value),
+  };
 }
 
 /**
@@ -508,8 +586,16 @@ const INDEX_FIELD_ORDER: readonly (keyof MiniappIndexCore)[] = [
  * contributes no key. Entries are sorted by id and version; each entry's keys are
  * put in code-unit order and its capabilities are deduplicated and sorted. No
  * `null` holes, no whitespace.
+ *
+ * `floorSpelling` names the key the superapp floor is written under. A current
+ * document uses `minSuperapp`; an index published before the rename carries
+ * `minHost`, and renaming the key would change the sorted bytes and break its
+ * operator signature, so the spelling a parse recorded is written back.
  */
-export function canonicalMiniappIndexBytes(index: MiniappIndexCore): Uint8Array {
+export function canonicalMiniappIndexBytes(
+  index: MiniappIndexCore,
+  floorSpelling: MiniappIndexFloorSpelling = "minSuperapp",
+): Uint8Array {
   const canonical: Record<string, unknown> = {};
   for (const field of INDEX_FIELD_ORDER) {
     const value = index[field];
@@ -518,7 +604,7 @@ export function canonicalMiniappIndexBytes(index: MiniappIndexCore): Uint8Array 
     if (field === "entries") {
       canonical.entries = [...index.entries]
         .sort(compareMiniappIndexEntries)
-        .map((entry) => canonicalEntry(entry, index.version));
+        .map((entry) => canonicalEntry(entry, index.version, floorSpelling));
     } else {
       canonical[field] = value;
     }
@@ -536,6 +622,7 @@ export function canonicalMiniappIndexBytes(index: MiniappIndexCore): Uint8Array 
 function canonicalEntry(
   entry: MiniappIndexEntry,
   version: MiniappIndexVersion,
+  floorSpelling: MiniappIndexFloorSpelling,
 ): Record<string, unknown> {
   const capabilities = [...new Set(entry.capabilities)].sort(compareCodeUnits);
 
@@ -557,7 +644,12 @@ function canonicalEntry(
     return canonicalJsonValue(canonical) as Record<string, unknown>;
   }
 
-  const canonical = canonicalJsonValue(entry) as Record<string, unknown>;
+  const { minSuperapp, ...rest } = entry;
+  // Build the floor under the spelling this document used before sorting, so it
+  // lands in code-unit order with every other key.
+  const canonical = canonicalJsonValue(
+    minSuperapp === undefined ? rest : { ...rest, [floorSpelling]: minSuperapp },
+  ) as Record<string, unknown>;
   canonical.capabilities = capabilities;
   if (entry.platforms !== undefined) {
     canonical.platforms = [...new Set(entry.platforms)].sort(compareCodeUnits);
@@ -566,8 +658,11 @@ function canonicalEntry(
 }
 
 /** The digest a later index names in `previous`. */
-export async function miniappIndexDigest(index: MiniappIndexCore): Promise<string> {
-  return sha256Hex(canonicalMiniappIndexBytes(index));
+export async function miniappIndexDigest(
+  index: MiniappIndexCore,
+  floorSpelling: MiniappIndexFloorSpelling = "minSuperapp",
+): Promise<string> {
+  return sha256Hex(canonicalMiniappIndexBytes(index, floorSpelling));
 }
 
 /**
@@ -617,6 +712,13 @@ export interface MiniappIndexVerifyOptions {
   readonly now?: Date;
   /** The trusted index this one replaces; omit on a first fetch. */
   readonly head?: MiniappIndexHead | null;
+  /**
+   * The floor key the document used, from `parseMiniappIndex`. Omit for an index
+   * this superapp built itself, which writes `minSuperapp`; pass the parsed
+   * spelling for a document published before the rename, whose bytes carry
+   * `minHost`.
+   */
+  readonly floorSpelling?: MiniappIndexFloorSpelling;
 }
 
 export type MiniappIndexFailureReason =
@@ -675,7 +777,7 @@ export async function verifyMiniappIndex(
     };
   }
 
-  const bytes = canonicalMiniappIndexBytes(index);
+  const bytes = canonicalMiniappIndexBytes(index, options.floorSpelling ?? "minSuperapp");
   const seen = new Set<string>();
   let verified = 0;
   for (const signature of index.signatures) {
@@ -726,7 +828,7 @@ export async function verifyMiniappIndex(
   }
 
   const head = options.head ?? null;
-  const digest = await miniappIndexDigest(index);
+  const digest = await miniappIndexDigest(index, options.floorSpelling ?? "minSuperapp");
   if (head !== null) {
     if (!Number.isInteger(head.sequence) || head.sequence < 0 || !isSha256Hex(head.digest)) {
       return {
@@ -785,5 +887,5 @@ export async function verifyMiniappIndexJson(
       message: parsed.issues.map((issue) => `${issue.path}: ${issue.message}`).join("; "),
     };
   }
-  return verifyMiniappIndex(parsed.value, options);
+  return verifyMiniappIndex(parsed.value, { ...options, floorSpelling: parsed.floorSpelling });
 }

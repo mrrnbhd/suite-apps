@@ -221,8 +221,13 @@ function clearOutputs(outDir) {
  * needs. It is verified at its own generation time so an index that lapsed
  * while nobody published can still be succeeded; the new `expires` is what a
  * superapp checks.
+ *
+ * The index may have been published before the superapp/miniapp rename, so the
+ * parse's recorded floor spelling is passed through verification and the digest:
+ * a legacy `minHost` document verifies and digests over the bytes it was signed
+ * with, and `previous` names the digest of what was actually published.
  */
-async function priorState(text, publicKey) {
+export async function priorState(text, publicKey) {
   const parsed = parseMiniappIndexJson(text);
   if (!parsed.ok) {
     throw new Error(
@@ -234,17 +239,119 @@ async function priorState(text, publicKey) {
   const verified = await verifyMiniappIndex(parsed.value, {
     operatorKeys: [publicKey],
     now: new Date(parsed.value.generatedAt),
+    floorSpelling: parsed.floorSpelling,
   });
   if (!verified.ok) {
     throw new Error(`the published index does not verify: ${verified.message}`);
   }
   return {
     sequence: parsed.value.sequence,
-    digest: await miniappIndexDigest(parsed.value),
+    digest: await miniappIndexDigest(parsed.value, parsed.floorSpelling),
     // The full verified entries are reusable verbatim when a rebuild produces
     // the same bytes for a version that is already published.
     entries: parsed.value.entries,
   };
+}
+
+/**
+ * Read the index this run just wrote back the way a superapp will.
+ *
+ * The release step must not publish an index its own commit cannot read. The
+ * check parses the file from disk with the schema this commit ships, verifies it
+ * against the operator key that signed it, and requires the digest to be the one
+ * the release reports. It also requires every archive reference to name a file
+ * this publication uploads — at the archive base this run declares — or an entry
+ * reused verbatim from the published index. An index naming an archive nobody
+ * uploads is a 404 on the first launch; a fresh entry pointing outside the base
+ * this run publishes under would not be the archive that was built.
+ *
+ * A reused entry is not uploaded, so its URL is the store's to serve. When a
+ * `fetchImpl` is given, each such URL is fetched and a missing one fails the
+ * release: a legacy `packs/` reference that has since been removed is a 404 the
+ * first launch would otherwise find, not this publication's problem to guess at.
+ *
+ * `now` is the generation time, so the check does not depend on the machine
+ * clock and an index that lapsed between staging and publishing still measures
+ * the bytes rather than the delay.
+ */
+export async function readBackStagedIndex(
+  text,
+  {
+    operatorKeys,
+    now,
+    digest,
+    archiveBase,
+    archiveNames,
+    reusedUrls = new Set(),
+    fetchImpl,
+  },
+) {
+  const parsed = parseMiniappIndexJson(text);
+  if (!parsed.ok) {
+    throw new Error(
+      `the index this commit wrote does not parse: ${parsed.issues
+        .map((issue) => `${issue.path}: ${issue.message}`)
+        .join("; ")}`,
+    );
+  }
+  const verified = await verifyMiniappIndex(parsed.value, {
+    operatorKeys,
+    now,
+    floorSpelling: parsed.floorSpelling,
+  });
+  if (!verified.ok) {
+    throw new Error(
+      `the index this commit wrote does not verify: ${verified.message}; ` +
+        "refusing to publish an index a superapp would refuse.",
+    );
+  }
+  if (verified.digest !== digest) {
+    throw new Error(
+      `the index this commit wrote digests to ${verified.digest.slice(0, 12)}…, ` +
+        `but the release reports ${String(digest).slice(0, 12)}…; the file and the report disagree.`,
+    );
+  }
+  const uploaded = new Set(
+    archiveNames.map((name) =>
+      new URL(name, archiveBase.endsWith("/") ? archiveBase : `${archiveBase}/`).toString(),
+    ),
+  );
+  const urls = parsed.value.entries.map((entry) => entry.archive.url);
+  const missing = urls.filter((url) => !uploaded.has(url) && !reusedUrls.has(url));
+  if (missing.length > 0) {
+    throw new Error(
+      `the index this commit wrote names ${missing.length} archive(s) nothing will upload: ` +
+        `${missing.join(", ")}; publishing it would ship a 404 in the catalogue.`,
+    );
+  }
+  if (fetchImpl !== undefined) {
+    const unserved = await unreachableArchives(urls, uploaded, fetchImpl);
+    if (unserved.length > 0) {
+      throw new Error(
+        `the index this commit wrote names ${unserved.length} archive(s) the store does not serve: ` +
+          `${unserved.join(", ")}; publishing it would ship a 404 in the catalogue.`,
+      );
+    }
+  }
+  return { index: parsed.value, digest: verified.digest };
+}
+
+/** The archive URLs a HEAD request does not answer 2xx, checked in parallel. */
+async function unreachableArchives(urls, uploaded, fetchImpl) {
+  const answers = await Promise.all(
+    urls.map(async (url) => {
+      if (uploaded.has(url)) return null;
+      try {
+        const response = await fetchImpl(url, { method: "HEAD" });
+        // A range-less HEAD is the cheapest existence check; 200 and 206 both
+        // mean the object is there, and a redirect is followed by `fetch`.
+        return response.ok ? null : url;
+      } catch {
+        return url;
+      }
+    }),
+  );
+  return answers.filter((url) => url !== null);
 }
 
 /** Compare two dotted numeric versions; a prerelease tag never sorts above its release. */
@@ -312,6 +419,7 @@ export async function prepareIndex({
   threshold,
   run = runBuild,
   log = write,
+  fetchImpl,
 }) {
   if (!Array.isArray(builds) || builds.length === 0) {
     clearOutputs(outDir);
@@ -375,6 +483,7 @@ export async function prepareIndex({
   const freshArchives = [];
   const entries = [];
   const reused = [];
+  const reusedUrls = new Set();
   for (const archive of archives) {
     const entry = await archiveEntry(archive, archiveBase);
     const before = published.get(entry.id);
@@ -385,6 +494,7 @@ export async function prepareIndex({
     ) {
       reused.push({ archive: basename(archive), entry: before });
       entries.push(before);
+      reusedUrls.add(before.archive.url);
       continue;
     }
     freshArchives.push(archive);
@@ -412,6 +522,20 @@ export async function prepareIndex({
     threshold,
     privateKeys: [seed],
     outPath: indexPath,
+  });
+
+  // The release must not publish an index its own schema cannot read, or name an
+  // archive nothing uploads. Decode the file just written, from disk, with this
+  // commit's schema and the key that signed it: a 404 or an unreadable index then
+  // fails the release rather than the first run of the next superapp.
+  await readBackStagedIndex(readFileSync(indexPath, "utf8"), {
+    operatorKeys: [publicKey],
+    now: new Date(state.generatedAt),
+    digest: built.digest,
+    archiveBase,
+    archiveNames: freshArchives.map((path) => basename(path)),
+    reusedUrls,
+    ...(fetchImpl === undefined ? {} : { fetchImpl }),
   });
 
   if (prior !== null) {
@@ -663,6 +787,9 @@ export async function main(argv, { fetchImpl = fetch } = {}) {
         : positiveInteger(expiresDays, "--expires-days"),
     urlBase,
     threshold: threshold === undefined ? undefined : positiveInteger(threshold, "--threshold"),
+    // The CLI probes a reused archive that this run does not upload, so a dead
+    // legacy reference fails the release instead of the first launch.
+    fetchImpl,
   });
   return 0;
 }
