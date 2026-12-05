@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "@effect/vitest";
 import { ScreenDocument } from "./document.js";
 import { HOME_SCREEN_FIXTURE, homeScreen, homeScreenDocument } from "./fixture.js";
 import { isScreenRow } from "./screen.js";

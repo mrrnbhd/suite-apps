@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "@effect/vitest";
+import { parseWith } from "./parse.js";
 import {
   SUITE_SYNC_STATUSES,
   type SuiteSyncCapability,
@@ -207,7 +208,7 @@ describe("the sync capability", () => {
 
     expect(states.map((status) => status.state)).toEqual(SUITE_SYNC_STATUSES);
     for (const status of states) {
-      expect(suiteSyncStatusSchema.parse(status)).toEqual(status);
+      expect(parseWith(suiteSyncStatusSchema, status)).toEqual({ ok: true, value: status });
     }
     await expect(fakeSuperapp([device]).capability.status()).resolves.toEqual({
       state: "syncing",
@@ -222,16 +223,19 @@ describe("the sync capability", () => {
       "Sync is not connected. Enable it before writing an invitation.",
     );
 
-    expect(suiteSyncErrorSchema.parse(failure.toJSON())).toEqual({
-      code: "not-connected",
-      operation: "invite",
-      message: "Sync is not connected. Enable it before writing an invitation.",
+    expect(parseWith(suiteSyncErrorSchema, failure.toJSON())).toEqual({
+      ok: true,
+      value: {
+        code: "not-connected",
+        operation: "invite",
+        message: "Sync is not connected. Enable it before writing an invitation.",
+      },
     });
     expect(failure).toBeInstanceOf(Error);
     expect(failure.message).not.toContain("Quarterly");
     expect(failure.message).not.toContain("acquisition");
-    expect(() =>
-      suiteSyncErrorSchema.parse({ code: "torn", operation: "invite", message: "no" }),
-    ).toThrow();
+    expect(
+      parseWith(suiteSyncErrorSchema, { code: "torn", operation: "invite", message: "no" }).ok,
+    ).toBe(false);
   });
 });

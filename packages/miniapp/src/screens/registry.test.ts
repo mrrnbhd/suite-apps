@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "@effect/vitest";
 import { parseWidgetCapture, type SuiteWidget } from "../contracts/index.js";
 import {
   buildWidgetCapture,

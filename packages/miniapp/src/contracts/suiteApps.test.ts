@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "@effect/vitest";
 import { suitePaths } from "./paths.js";
 import { appDocumentsFolder, SUITE_APPS, suiteDocumentsRoot } from "./suiteApps.js";
 

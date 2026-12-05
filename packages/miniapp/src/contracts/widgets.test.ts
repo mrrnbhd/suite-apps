@@ -1,5 +1,20 @@
-import { describe, expect, it } from "vitest";
-import { describeIssues } from "./parse.js";
+import { describe, expect, it } from "@effect/vitest";
+import { describeIssues, parseWith } from "./parse.js";
+
+function decodeWidgets(value: unknown) {
+  const parsed = parseWith(suiteWidgetsSchema, value);
+  return parsed.ok
+    ? { success: true as const, data: parsed.value }
+    : { success: false as const, error: { issues: parsed.issues } };
+}
+
+function decodeCapture(value: unknown) {
+  const parsed = parseWith(suiteWidgetCaptureSchema, value);
+  return parsed.ok
+    ? { success: true as const, data: parsed.value }
+    : { success: false as const, error: { issues: parsed.issues } };
+}
+
 import {
   parseWidgetCapture,
   parseWidgetCaptureResult,
@@ -28,7 +43,7 @@ const quickTask = {
 
 describe("the widget descriptor", () => {
   it("accepts a capture widget and fills the additive defaults", () => {
-    const parsed = suiteWidgetsSchema.safeParse([
+    const parsed = decodeWidgets([
       {
         ...quickTask,
         action: {
@@ -44,33 +59,31 @@ describe("the widget descriptor", () => {
   });
 
   it("refuses an unknown size class", () => {
-    const parsed = suiteWidgetsSchema.safeParse([{ ...quickTask, size: "3x1" }]);
+    const parsed = decodeWidgets([{ ...quickTask, size: "3x1" }]);
     expect(parsed.success).toBe(false);
   });
 
   it("refuses an unknown action", () => {
-    const parsed = suiteWidgetsSchema.safeParse([
-      { ...quickTask, action: { kind: "publish", fields: [] } },
-    ]);
+    const parsed = decodeWidgets([{ ...quickTask, action: { kind: "publish", fields: [] } }]);
     expect(parsed.success).toBe(false);
   });
 
   it("refuses a capture action the widget did not declare as a capability", () => {
-    const parsed = suiteWidgetsSchema.safeParse([{ ...quickTask, capabilities: [] }]);
+    const parsed = decodeWidgets([{ ...quickTask, capabilities: [] }]);
     expect(parsed.success).toBe(false);
     if (parsed.success) return;
     expect(parsed.error.issues.map((issue) => issue.message).join(" ")).toContain("capability");
   });
 
   it("refuses two widgets with the same id", () => {
-    const parsed = suiteWidgetsSchema.safeParse([quickTask, quickTask]);
+    const parsed = decodeWidgets([quickTask, quickTask]);
     expect(parsed.success).toBe(false);
     if (parsed.success) return;
     expect(parsed.error.issues.map((issue) => issue.message).join(" ")).toContain("duplicate");
   });
 
   it("refuses two fields with the same id", () => {
-    const parsed = suiteWidgetsSchema.safeParse([
+    const parsed = decodeWidgets([
       {
         ...quickTask,
         action: {
@@ -86,7 +99,7 @@ describe("the widget descriptor", () => {
   });
 
   it("refuses a length ceiling on a field that has its own", () => {
-    const parsed = suiteWidgetsSchema.safeParse([
+    const parsed = decodeWidgets([
       {
         ...quickTask,
         action: {
@@ -99,9 +112,7 @@ describe("the widget descriptor", () => {
   });
 
   it("refuses an executable key on a widget", () => {
-    expect(suiteWidgetsSchema.safeParse([{ ...quickTask, entry: "widget.js" }]).success).toBe(
-      false,
-    );
+    expect(decodeWidgets([{ ...quickTask, entry: "widget.js" }]).success).toBe(false);
   });
 });
 
@@ -148,14 +159,14 @@ const settingsWidget: SuiteWidget = {
 
 describe("the widget settings descriptor", () => {
   it("leaves a widget without settings exactly as it was", () => {
-    const parsed = suiteWidgetsSchema.safeParse([quickTask]);
+    const parsed = decodeWidgets([quickTask]);
     expect(parsed.success).toBe(true);
     if (!parsed.success) return;
     expect(parsed.data[0]?.settings).toBeUndefined();
   });
 
   it("accepts settings and applies their additive defaults", () => {
-    const parsed = suiteWidgetsSchema.safeParse([settingsWidget]);
+    const parsed = decodeWidgets([settingsWidget]);
     expect(parsed.success).toBe(true);
     if (!parsed.success) return;
     expect(parsed.data[0]?.settings?.[0]?.required).toBe(false);
@@ -166,14 +177,14 @@ describe("the widget settings descriptor", () => {
       ...quickTask,
       settings: [{ id: "days", label: "Days", type: "number", default: "seven" }],
     };
-    const parsed = suiteWidgetsSchema.safeParse([base]);
+    const parsed = decodeWidgets([base]);
     expect(parsed.success).toBe(false);
     if (parsed.success) return;
     expect(parsed.error.issues.map((issue) => issue.message).join(" ")).toContain("whole number");
   });
 
   it("refuses a day default that is not a calendar day", () => {
-    const parsed = suiteWidgetsSchema.safeParse([
+    const parsed = decodeWidgets([
       {
         ...quickTask,
         settings: [{ id: "from", label: "From", type: "day", default: "2026-02-31" }],
@@ -183,7 +194,7 @@ describe("the widget settings descriptor", () => {
   });
 
   it("refuses a text default over its own ceiling", () => {
-    const parsed = suiteWidgetsSchema.safeParse([
+    const parsed = decodeWidgets([
       {
         ...quickTask,
         settings: [
@@ -196,7 +207,7 @@ describe("the widget settings descriptor", () => {
 
   it("refuses an unknown setting field and an unknown type", () => {
     expect(
-      suiteWidgetsSchema.safeParse([
+      decodeWidgets([
         {
           ...quickTask,
           settings: [{ id: "project", label: "Project", type: "text", source: "api" }],
@@ -204,14 +215,14 @@ describe("the widget settings descriptor", () => {
       ]).success,
     ).toBe(false);
     expect(
-      suiteWidgetsSchema.safeParse([
+      decodeWidgets([
         { ...quickTask, settings: [{ id: "project", label: "Project", type: "colour" }] },
       ]).success,
     ).toBe(false);
   });
 
   it("refuses two settings with the same id", () => {
-    const parsed = suiteWidgetsSchema.safeParse([
+    const parsed = decodeWidgets([
       {
         ...quickTask,
         settings: [
@@ -226,7 +237,7 @@ describe("the widget settings descriptor", () => {
 
 describe("settings in a capture", () => {
   it("round-trips a capture through the schema with its settings", () => {
-    const parsed = suiteWidgetCaptureSchema.safeParse({
+    const parsed = decodeCapture({
       widget: "quick-task",
       action: "capture",
       values: { title: "Ship it" },
@@ -238,7 +249,7 @@ describe("settings in a capture", () => {
   });
 
   it("fills an empty settings record for a capture written before settings", () => {
-    const parsed = suiteWidgetCaptureSchema.safeParse({
+    const parsed = decodeCapture({
       widget: "quick-task",
       action: "capture",
       values: { title: "Ship it" },

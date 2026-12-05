@@ -1,5 +1,5 @@
+import { describe, expect, it } from "@effect/vitest";
 import { LoroDoc } from "loro-crdt";
-import { describe, expect, it } from "vitest";
 import { ScreenDocument } from "./document.js";
 import v1Fixture from "./fixtures/versions/v1.screen.json" with { type: "json" };
 import v2Fixture from "./fixtures/versions/v2.screen.json" with { type: "json" };

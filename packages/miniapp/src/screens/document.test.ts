@@ -1,5 +1,5 @@
+import { describe, expect, it } from "@effect/vitest";
 import { LoroDoc } from "loro-crdt";
-import { describe, expect, it } from "vitest";
 import { ScreenDocument } from "./document.js";
 import {
   isScreenRow,

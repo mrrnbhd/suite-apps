@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "@effect/vitest";
 import { flattenScreenEntries, screenLayout } from "./layout.js";
 import type { Screen } from "./screen.js";
 

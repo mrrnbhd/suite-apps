@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "@effect/vitest";
 import { deploymentAllows, parseDeployment, relayFor, sellsPlans } from "./deployment.js";
 import { describeIssues } from "./parse.js";
 

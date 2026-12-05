@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "@effect/vitest";
 
 import { parseSuiteArtifact, SUITE_ARTIFACT_FORMAT } from "./artifact.js";
 
