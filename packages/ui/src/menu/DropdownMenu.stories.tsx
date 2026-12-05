@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, within } from "storybook/test";
 import { useState } from "react";
+import { expect, userEvent, within } from "storybook/test";
 import { Button } from "../Button.js";
 import {
   DropdownMenu,
@@ -15,11 +15,7 @@ function MenuDemo() {
 
   return (
     <div className="flex flex-col items-start gap-4 p-6">
-      <DropdownMenu
-        trigger={<Button size="sm">Actions</Button>}
-        align="start"
-        className="min-w-56"
-      >
+      <DropdownMenu trigger={<Button size="sm">Actions</Button>} align="start" className="min-w-56">
         <DropdownMenuItem
           label="Rename"
           description="Keep the record, change its name"

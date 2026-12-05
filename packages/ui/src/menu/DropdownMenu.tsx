@@ -24,8 +24,7 @@ export interface DropdownMenuProps {
   readonly className?: string;
 }
 
-const CONTENT =
-  "z-50 min-w-44 rounded-lg border p-1 shadow-[var(--shadow-xl)] outline-none";
+const CONTENT = "z-50 min-w-44 rounded-lg border p-1 shadow-[var(--shadow-xl)] outline-none";
 
 export function DropdownMenu({
   trigger,
@@ -159,9 +158,5 @@ export function DropdownMenuCheckItem({
 }
 
 export function DropdownMenuSeparator({ className }: { readonly className?: string }) {
-  return (
-    <MenuPrimitive.Separator
-      className={cx("my-1 h-px bg-[var(--hairline)]", className)}
-    />
-  );
+  return <MenuPrimitive.Separator className={cx("my-1 h-px bg-[var(--hairline)]", className)} />;
 }

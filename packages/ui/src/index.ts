@@ -37,15 +37,6 @@ export { DetailView, type DetailViewProps } from "./DetailView.js";
 export { Drawer, type DrawerProps } from "./Drawer.js";
 export { EmptyState, type EmptyStateProps } from "./EmptyState.js";
 export { Field, type FieldProps } from "./Field.js";
-export {
-  DropdownMenu,
-  DropdownMenuCheckItem,
-  type DropdownMenuCheckItemProps,
-  DropdownMenuItem,
-  type DropdownMenuItemProps,
-  type DropdownMenuProps,
-  DropdownMenuSeparator,
-} from "./menu/DropdownMenu.js";
 export { IconButton, type IconButtonProps, type IconButtonSize } from "./IconButton.js";
 export type { ImportOption } from "./ImportMenu.js";
 export { Launch, type LaunchProps, type LaunchRecent } from "./Launch.js";
@@ -61,6 +52,15 @@ export {
   type MasterDetailProps,
 } from "./MasterDetail.js";
 export { Modal, type ModalProps } from "./Modal.js";
+export {
+  DropdownMenu,
+  DropdownMenuCheckItem,
+  type DropdownMenuCheckItemProps,
+  DropdownMenuItem,
+  type DropdownMenuItemProps,
+  type DropdownMenuProps,
+  DropdownMenuSeparator,
+} from "./menu/DropdownMenu.js";
 export { MenuBar, type MenuBarProps } from "./menu/MenuBar.js";
 export {
   focusFirstMenuItem,
