@@ -822,7 +822,7 @@ function assertVersionCodeCanShip({ config, channel }) {
  * only links them. Building the dependency closure first is what a scoped host
  * build needs: the slop Go-only path has no Desk package build ahead of it to
  * produce those `dist/` trees, and without this it fails with `Rolldown failed
- * to resolve import "@suite/pack"` (#448). The Desk path already does the same
+ * to resolve import "@suite/miniapp"` (#448). The Desk path already does the same
  * inside `flatpak.mjs`; this is the Go half of that symmetry.
  *
  * `@suite/go^...` is the app's dependencies without the app itself, so the

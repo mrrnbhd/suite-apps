@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import type { CommandOutcome } from "@suite/contracts";
+import type { CommandOutcome } from "@suite/miniapp/contracts";
 import type {
   CommandAppRow,
   CommandInvokeResult,

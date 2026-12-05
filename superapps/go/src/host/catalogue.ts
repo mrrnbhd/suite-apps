@@ -1,4 +1,3 @@
-import type { PackInstallFailedStage, PackInstallProgress } from "@suite/contracts";
 import {
   MAX_INDEX_BYTES,
   type PackCapability,
@@ -10,8 +9,9 @@ import {
   platformFitView,
   SUITE_INDEX_PUBLIC_KEY,
   verifyPackIndex,
-} from "@suite/pack";
-import { GO_HOST } from "@suite/pack/platforms";
+} from "@suite/miniapp";
+import type { PackInstallFailedStage, PackInstallProgress } from "@suite/miniapp/contracts";
+import { GO_HOST } from "@suite/miniapp/platforms";
 import type { KeyValueStore } from "../contract/index.js";
 import { comparePackVersions, sha256Hex } from "../contract/index.js";
 import {
@@ -26,8 +26,8 @@ import {
  * The published catalogue, read on the phone.
  *
  * This is the same index the desktop shell reads: the same pinned operator key, imported from
- * `@suite/pack` (`packages/pack/src/pinnedKey.ts`) rather than copied, the same
- * `https://flatpak.suite.run/index.json`, and the same `@suite/pack` verifier. Go does not parse
+ * `@suite/miniapp` (`packages/miniapp/src/pinnedKey.ts`) rather than copied, the same
+ * `https://flatpak.suite.run/index.json`, and the same `@suite/miniapp` verifier. Go does not parse
  * or check the index itself. `parsePackIndexJson` refuses an oversized file, a duplicate key and a
  * malformed entry; `verifyPackIndex` refuses an unsigned index, a changed one, one signed by a key
  * this host does not pin, an expired one and a lower `sequence`. A higher sequence is accepted on

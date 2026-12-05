@@ -1,4 +1,4 @@
-import type { RelayService } from "@suite/pack-runtime";
+import type { RelayService } from "@suite/miniapp-runtime";
 import type { RelayWebSocket, RelayWebSocketFactory } from "@suite/sync";
 import { PIN_REQUIRED_MESSAGE, RelayPinError } from "@suite/sync/node";
 

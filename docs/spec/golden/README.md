@@ -11,7 +11,7 @@ One signed pack manifest that a second implementation can verify with no shared 
 | File | Contents |
 | --- | --- |
 | [manifest.json](manifest.json) | The full signed manifest. Authored in a readable order, not the canonical order. |
-| [canonical.json](canonical.json) | The exact bytes the signature covers: 1352 UTF-8 bytes, one line, no trailing newline. |
+| [canonical.json](canonical.json) | The exact bytes the signature covers: 1355 UTF-8 bytes, one line, no trailing newline. |
 | [signature.b64](signature.b64) | The Ed25519 signature, standard base64 of 64 bytes. It equals `manifest.json`'s `signature` field. |
 | [public-key.b64](public-key.b64) | The Ed25519 public key, standard base64 of 32 bytes. It equals `publisher.key` in the manifest. |
 
@@ -42,7 +42,7 @@ does not use.
 
 ## How it was produced
 
-A fresh throwaway Ed25519 key pair was generated. `@suite/pack`'s `canonicalManifestBytes` produced
+A fresh throwaway Ed25519 key pair was generated. `@suite/miniapp`'s `canonicalManifestBytes` produced
 the canonical bytes and `signPackManifest` produced the signature. The secret half was discarded; it
 is not a release key and is not committed. The vector only has to verify, not to be re-signed.
 

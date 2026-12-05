@@ -1,4 +1,8 @@
-import { SUITE_WIDGET_SIZES, type SuiteWidget, type SuiteWidgetSize } from "@suite/contracts";
+import {
+  SUITE_WIDGET_SIZES,
+  type SuiteWidget,
+  type SuiteWidgetSize,
+} from "@suite/miniapp/contracts";
 import {
   createWidgetRegistry,
   isScreenRow,
@@ -14,7 +18,7 @@ import {
   screenPlacementCount,
   sizeCells,
   type WidgetRegistry,
-} from "@suite/screens";
+} from "@suite/miniapp/screens";
 import type { PackInfo } from "./packs.js";
 import type { ScreenSet } from "./screens.js";
 import type {

@@ -3,7 +3,7 @@ import type {
   CommandProviderResponse,
   CommandScope,
   CommandScopeItem,
-} from "@suite/pack-runtime";
+} from "@suite/miniapp-runtime";
 import {
   dayPlan,
   inboxTasks,

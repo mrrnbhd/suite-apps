@@ -3,7 +3,7 @@
  * publication chains to the last one, and the AWS commands that put it beside
  * the Flatpak summary.
  *
- * The format and its verification belong to `@suite/pack` (S12.2); this module
+ * The format and its verification belong to `@suite/miniapp` (S12.2); this module
  * only turns "the archives this job built" into the next published index. The
  * URL is the Flatpak remote's own origin, so a host adds no second host and no
  * second certificate to trust.

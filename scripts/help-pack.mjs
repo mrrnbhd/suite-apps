@@ -2,7 +2,7 @@
 /**
  * Build Help's renderer and handbook as a signed desktop pack.
  *
- *   pnpm help:pack [--key <base64>] [--out <file.suitepack>] [--version <semver>]
+ *   pnpm help:pack [--key <base64>] [--out <file.suiteminiapp>] [--version <semver>]
  *   pnpm help:pack --check-repro
  *
  * `miniapps/help/pack/vite.config.ts` builds Help's renderer, the compiled handbook pages and the
@@ -23,7 +23,7 @@ import { spawn } from "node:child_process";
 import { readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { digestPackFiles, sha256Hex } from "@suite/pack";
+import { digestPackFiles, sha256Hex } from "@suite/miniapp";
 import { KEYS, pinnedPublic, readKey } from "./lib/keys.mjs";
 import { writePackCard } from "./lib/packCard.mjs";
 import { bundlePack, platformsSummary, publicKeyOfSigningKey } from "./pack.mjs";
@@ -32,7 +32,7 @@ const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 const PACK_ROOT = join(ROOT, "miniapps", "help");
 const PACK_DIR = join(PACK_ROOT, "pack");
 const DIST = join(PACK_ROOT, ".dev", "pack");
-const SOURCE_MANIFEST = join(PACK_DIR, "manifest.json");
+const SOURCE_MANIFEST = join(PACK_DIR, "miniapp.json");
 
 /**
  * Refuse a signing key the tree does not pin.
@@ -220,14 +220,14 @@ function argumentValue(argv, flag) {
 function usage() {
   return `Suite Help pack
 
-  pnpm help:pack [--key <base64>] [--out <file.suitepack>] [--version <semver>]
+  pnpm help:pack [--key <base64>] [--out <file.suiteminiapp>] [--version <semver>]
                  [--contract <n>] [--min-host <n>]
   pnpm help:pack --check-repro
 
   --key          Ed25519 private key, base64 PKCS#8 or a bare seed; default
                  $${KEYS.pack.env}, then the pack key in the Suite keys directory
-  --out          archive to write; default miniapps/help/.dev/help-<version>.suitepack
-  --version      pack version to record; default the version in manifest.json
+  --out          archive to write; default miniapps/help/.dev/help-<version>.suiteminiapp
+  --version      pack version to record; default the version in miniapp.json
   --contract     override the manifest's contractVersion
   --min-host     minimum host version to record
   --check-repro  build twice into generated directories and compare every
@@ -285,7 +285,7 @@ async function main(argv) {
   const source = JSON.parse(readFileSync(SOURCE_MANIFEST, "utf8"));
   const manifest = manifestFor(source, argumentValue(argv, "--version"));
   const out =
-    argumentValue(argv, "--out") ?? join(PACK_ROOT, ".dev", `help-${manifest.version}.suitepack`);
+    argumentValue(argv, "--out") ?? join(PACK_ROOT, ".dev", `help-${manifest.version}.suiteminiapp`);
 
   const key = argumentValue(argv, "--key") ?? process.env[KEYS.pack.env] ?? readKey("pack");
   if (key === null || key === undefined || key.trim() === "") {
@@ -322,7 +322,7 @@ async function main(argv) {
   // `bundlePack` reads the development manifest from the directory and excludes it from the
   // payload, so the built copy carries only this build's version.
   checkPayload(collectPayload(DIST));
-  writeFileSync(join(DIST, "manifest.json"), `${JSON.stringify(manifest, null, 2)}\n`);
+  writeFileSync(join(DIST, "miniapp.json"), `${JSON.stringify(manifest, null, 2)}\n`);
   checkEntry(readFileSync(join(DIST, "index.html"), "utf8"));
 
   const result = await bundlePack({

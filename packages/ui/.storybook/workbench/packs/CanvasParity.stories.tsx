@@ -6,7 +6,7 @@ import {
   type WorkspaceFileManifest,
   WorkspaceDocument,
 } from "../../../../../miniapps/canvas/src/graph/index.js";
-import { createMemoryPackHost, memoryDocuments } from "@suite/pack-runtime/testing";
+import { createMemoryPackHost, memoryDocuments } from "@suite/miniapp-runtime/testing";
 import { useState } from "react";
 import { PortalCard } from "../../../../../miniapps/canvas/src/canvas/PortalCard";
 import { boardMiniature } from "../../../../../miniapps/canvas/src/canvas/portalMiniature";

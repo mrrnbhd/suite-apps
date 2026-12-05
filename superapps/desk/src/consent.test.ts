@@ -1,7 +1,7 @@
 import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { type ConsentHarness, describeConsentRecord } from "@suite/host-policy/testing";
+import { type ConsentHarness, describeConsentRecord } from "@suite/superapp-runtime/policy/testing";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { CONSENT_FILE, openConsentRecord } from "./consent.js";
 import { installConsentInput } from "./firstRunInstall.js";
@@ -9,7 +9,7 @@ import { installConsentInput } from "./firstRunInstall.js";
 /**
  * The shared consent rules against the desktop's file adapter.
  *
- * The rules themselves are in `@suite/host-policy`, where both hosts run the
+ * The rules themselves are in `@suite/superapp-runtime/policy`, where both hosts run the
  * same suite; this file supplies the file beside the trust store and keeps the
  * one assertion that is about this host's wiring rather than its policy.
  */

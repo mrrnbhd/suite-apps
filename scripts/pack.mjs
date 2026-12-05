@@ -2,14 +2,14 @@
 /**
  * Build a signed desktop Suite pack.
  *
- * A pack is a directory in development and an archive in release: `manifest.json` declares what it
+ * A pack is a directory in development and an archive in release: `miniapp.json` declares what it
  * is, every payload file is hashed into that manifest, and an Ed25519 signature covers the
  * canonical bytes. The host checks all three, so a signature made here with a key the tree does not
  * pin produces an artifact that installs nowhere. That is why this script compares the key's public
  * half with `SUITE_PACK_PUBLIC_KEY` before it signs, and refuses rather than discovering the
  * mismatch on a device.
  *
- *   node scripts/pack.mjs --dir <pack-dir> [--out <file.suitepack>] [--key <base64>]
+ *   node scripts/pack.mjs --dir <pack-dir> [--out <file.suiteminiapp>] [--key <base64>]
  *                         [--contract <n>] [--min-host <n>]
  *
  * The source manifest is the development manifest: it names the id, name, version, entry,
@@ -32,11 +32,11 @@ import {
   signPackManifest,
   SUITE_PACK_PUBLIC_KEY,
   SUITE_PUBLISHER_ID,
-} from "@suite/pack";
-import { buildPackArchive } from "@suite/pack-host";
+} from "@suite/miniapp";
+import { buildPackArchive } from "@suite/superapp-runtime/host";
 import { KEYS, pinnedPublic, publicOf, readKey } from "./lib/keys.mjs";
 
-const SOURCE_MANIFEST = "manifest.json";
+const SOURCE_MANIFEST = "miniapp.json";
 
 /** A DER Ed25519 PKCS#8 key is a fixed 16-byte prefix and the 32-byte seed. */
 const ED25519_PKCS8_PREFIX = Buffer.from("302e020100300506032b657004220420", "hex");
@@ -46,7 +46,7 @@ const PKCS8_BYTES = 48;
 /**
  * A private key in PKCS#8 base64, whichever form the caller had.
  *
- * `pnpm keys generate pack` writes PKCS#8, while `generatePackKeyPair()` in `@suite/pack` — and a
+ * `pnpm keys generate pack` writes PKCS#8, while `generatePackKeyPair()` in `@suite/miniapp` — and a
  * test that uses it — hands back the bare 32-byte seed. Both rebuild the same key object here, so
  * the pin check and the signature run on one representation.
  */
@@ -178,7 +178,7 @@ export async function bundlePack({
       ? undefined
       : positiveInteger(source.minHost, `${SOURCE_MANIFEST} minHost`);
 
-  const output = outPath ?? `${id}-${version}.suitepack`;
+  const output = outPath ?? `${id}-${version}.suiteminiapp`;
   const skip = new Set([resolve(output), resolve(`${output}.sha256`)]);
   const files = collectFiles(directory, skip);
   if (Object.keys(files).length === 0) {
@@ -263,11 +263,11 @@ export async function bundlePack({
 function usage() {
   return `Suite pack build
 
-  node scripts/pack.mjs --dir <pack-dir> [--out <file.suitepack>]
+  node scripts/pack.mjs --dir <pack-dir> [--out <file.suiteminiapp>]
                         [--key <base64>] [--contract <n>] [--min-host <n>]
 
-  --dir       source directory: manifest.json, an HTML entry and assets
-  --out       archive to write; default <id>-<version>.suitepack
+  --dir       source directory: miniapp.json, an HTML entry and assets
+  --out       archive to write; default <id>-<version>.suiteminiapp
   --key       Ed25519 private key, base64 PKCS#8; default $SUITE_PACK_KEY,
               then the pack key in the Suite keys directory
   --contract  override the manifest's contractVersion

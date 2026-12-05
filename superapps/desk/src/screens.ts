@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { copyFile, mkdir, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import type { SuiteWidgetSize } from "@suite/contracts";
+import type { SuiteWidgetSize } from "@suite/miniapp/contracts";
 import {
   exportScreenFile,
   isScreenRow,
@@ -20,7 +20,7 @@ import {
   SUITE_SCREEN_VERSION,
   screenPlacementCount,
   sizeCells,
-} from "@suite/screens";
+} from "@suite/miniapp/screens";
 import { defaultHomeScreen, HOME_SCREEN_ID } from "./home.js";
 
 /**
@@ -28,7 +28,7 @@ import { defaultHomeScreen, HOME_SCREEN_ID } from "./home.js";
  *
  * A Screen is the host's own composition: which widgets are placed, at what size and
  * with which instance settings. It is not a pack document and it never holds app data.
- * `@suite/screens` owns the shape, the Loro containers and every mutation; this module
+ * `@suite/miniapp/screens` owns the shape, the Loro containers and every mutation; this module
  * owns the one thing that package cannot: the path, the atomic write and the backup.
  *
  * The store starts from Home when the file is missing. A file that cannot be read is

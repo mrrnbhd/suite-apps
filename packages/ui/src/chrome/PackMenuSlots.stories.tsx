@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fn, screen, userEvent, within } from "storybook/test";
-import type { MenuSlotAction, MenuSlots } from "@suite/contracts";
+import type { MenuSlotAction, MenuSlots } from "@suite/miniapp/contracts";
 import { packMenuZones } from "./PackMenuSlots.js";
 
 interface PackSlotsPreviewProps {

@@ -164,7 +164,7 @@ async function signedManifest(
 ): Promise<{ manifest: PackManifest; files: Record<string, Uint8Array> }> {
   const files = { "index.html": encoder.encode(html), ...extraFiles };
   const core = {
-    format: "suite.pack" as const,
+    format: "suite.miniapp" as const,
     id: "probe",
     name: "Probe",
     version: "1.0.0",
@@ -315,7 +315,7 @@ describe("the network rule, through the pack store", () => {
     resetDisk();
     const { manifest, files } = await signedManifest(unsealed);
     const dir = `packs/probe/1.0.0`;
-    disk.set(`${dir}/manifest.json`, encoder.encode(JSON.stringify(manifest)));
+    disk.set(`${dir}/miniapp.json`, encoder.encode(JSON.stringify(manifest)));
     for (const [path, bytes] of Object.entries(files)) disk.set(`${dir}/${path}`, bytes);
 
     const discovered = await store().discover();
@@ -326,7 +326,7 @@ describe("the network rule, through the pack store", () => {
     resetDisk();
     const { manifest, files } = await signedManifest(sealed);
     const dir = `packs/probe/1.0.0`;
-    disk.set(`${dir}/manifest.json`, encoder.encode(JSON.stringify(manifest)));
+    disk.set(`${dir}/miniapp.json`, encoder.encode(JSON.stringify(manifest)));
     for (const [path, bytes] of Object.entries(files)) disk.set(`${dir}/${path}`, bytes);
 
     const discovered = await store().discover();
@@ -373,7 +373,7 @@ describe("the archive contract, at install", () => {
     const { manifest, files } = await signedManifest(sealed);
     const index = files["index.html"] as Uint8Array;
     const archive = zipEntries([
-      { name: "manifest.json", bytes: encoder.encode(JSON.stringify(manifest)) },
+      { name: "miniapp.json", bytes: encoder.encode(JSON.stringify(manifest)) },
       { name: "index.html", bytes: index },
       { name: "index.html", bytes: index },
     ]);
@@ -387,7 +387,7 @@ describe("the archive contract, at install", () => {
     resetDisk();
     const { manifest } = await signedManifest(sealed);
     const archive = zipEntries([
-      { name: "manifest.json", bytes: encoder.encode(JSON.stringify(manifest)) },
+      { name: "miniapp.json", bytes: encoder.encode(JSON.stringify(manifest)) },
       { name: "../escape", bytes: encoder.encode("no") },
     ]);
 
@@ -401,7 +401,7 @@ describe("the archive contract, at install", () => {
     const { manifest, files } = await signedManifest(sealed);
     const index = files["index.html"] as Uint8Array;
     const archive = zipEntries([
-      { name: "manifest.json", bytes: encoder.encode(JSON.stringify(manifest)) },
+      { name: "miniapp.json", bytes: encoder.encode(JSON.stringify(manifest)) },
       { name: "index.html", bytes: index, unixMode: 0o12_07_77 },
     ]);
 
@@ -618,7 +618,7 @@ describe("the capability a host serves (S4.8)", () => {
     resetDisk();
     const { manifest, files } = await signedManifest(sealed, ["files"]);
     const dir = "packs/probe/1.0.0";
-    disk.set(`${dir}/manifest.json`, encoder.encode(JSON.stringify(manifest)));
+    disk.set(`${dir}/miniapp.json`, encoder.encode(JSON.stringify(manifest)));
     for (const [path, bytes] of Object.entries(files)) disk.set(`${dir}/${path}`, bytes);
 
     const packs = store({ capabilities: ["documents"] });
@@ -653,7 +653,7 @@ describe("the ring a host offers (S3.12)", () => {
       ring: "preview",
     });
     const dir = "packs/probe/1.0.0";
-    disk.set(`${dir}/manifest.json`, encoder.encode(JSON.stringify(manifest)));
+    disk.set(`${dir}/miniapp.json`, encoder.encode(JSON.stringify(manifest)));
     for (const [path, bytes] of Object.entries(files)) disk.set(`${dir}/${path}`, bytes);
 
     const refused = store();

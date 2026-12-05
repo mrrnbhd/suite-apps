@@ -1,16 +1,20 @@
-import { type ConsentCopy, ConsentRecord, type ConsentStorage } from "@suite/host-policy/consent";
+import {
+  type ConsentCopy,
+  ConsentRecord,
+  type ConsentStorage,
+} from "@suite/superapp-runtime/policy/consent";
 import type { KeyValueStore, PackCapability } from "../contract/index.js";
 
 /**
  * Go's consent adapter (S4.2, S4.3).
  *
- * The rules live in `@suite/host-policy/consent`, the same module the desktop
+ * The rules live in `@suite/superapp-runtime/policy/consent`, the same module the desktop
  * runs; this file is what is genuinely Go's: the shell's key-value store, the
  * `[go]` warning prefix and the copy the shell shows. A WebView has no Node
  * filesystem, so the store is injected rather than opened here.
  */
 
-export * from "@suite/host-policy/consent";
+export * from "@suite/superapp-runtime/policy/consent";
 
 export const CONSENT_KEY = "consent";
 

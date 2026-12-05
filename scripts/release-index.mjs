@@ -3,7 +3,7 @@
  * Build and publish the signed catalogue index from the packs a release built.
  *
  * The release job ships Flatpaks and an APK; a pack is published separately.
- * Each pack build command this script is given writes its `.suitepack` into
+ * Each pack build command this script is given writes its `.suiteminiapp` into
  * `.dev/release/packs`, and the index is then built from exactly those bytes
  * with `scripts/pack-index.mjs`, so an entry hash describes what shipped.
  *
@@ -53,7 +53,7 @@ import {
   signBytes,
   verifyBytes,
   verifyPackIndex,
-} from "@suite/pack";
+} from "@suite/miniapp";
 import {
   DEFAULT_PUBLIC_URL,
   INDEX_FILE,
@@ -186,7 +186,7 @@ function runBuild(build) {
 function archivesIn(directory) {
   if (!existsSync(directory)) return [];
   return readdirSync(directory, { withFileTypes: true })
-    .filter((entry) => entry.isFile() && entry.name.toLowerCase().endsWith(".suitepack"))
+    .filter((entry) => entry.isFile() && entry.name.toLowerCase().endsWith(".suiteminiapp"))
     .map((entry) => join(directory, entry.name))
     .sort();
 }
@@ -357,7 +357,7 @@ export async function prepareIndex({
   const archives = archivesIn(packsDir);
   if (archives.length === 0) {
     throw new Error(
-      `The ${builds.length} pack build command(s) produced no .suitepack in ${packsDir}; ` +
+      `The ${builds.length} pack build command(s) produced no .suiteminiapp in ${packsDir}; ` +
         "refusing to publish an index that describes nothing.",
     );
   }
@@ -575,7 +575,7 @@ function usage() {
   node scripts/release-index.mjs [--build "<command>"]… [options]
   node scripts/release-index.mjs --publish
 
-  --build <command>       build one pack and write its .suitepack into
+  --build <command>       build one pack and write its .suiteminiapp into
                           ${PACKS_DIR}; repeatable, all four packs today. The
                           value is a program and arguments, not shell syntax:
                           quote an argument that contains spaces.

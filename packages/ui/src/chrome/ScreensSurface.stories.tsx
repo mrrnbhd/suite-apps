@@ -13,7 +13,7 @@ import {
   type ScreensSurfaceView,
 } from "./ScreensSurface.js";
 import type { ScreenDetail, ScreenEntry, ScreenWidget } from "./types.js";
-import type { SuiteWidgetSize } from "@suite/contracts";
+import type { SuiteWidgetSize } from "@suite/miniapp/contracts";
 
 /**
  * Home and the Screen editor, with a small live host.

@@ -1,11 +1,11 @@
-import { DocumentReplica as SharedDocumentReplica } from "@suite/document-runtime";
+import { DocumentReplica as SharedDocumentReplica } from "@suite/miniapp-runtime";
 import { WorkspaceDocument, type WorkspaceSnapshot } from "../../core/index.js";
 import { createContext, useContext, useSyncExternalStore } from "react";
 
 import { getBridge } from "../platform/bridge";
 
 /**
- * The renderer's replica of the document. `@suite/document-runtime` owns the single `observe`
+ * The renderer's replica of the document. `@suite/miniapp-runtime` owns the single `observe`
  * call site: edits are merged locally, forwarded to main as CRDT updates, and the UI reads a
  * rebuilt snapshot. This file names Planner's document and bridge for that runtime.
  */

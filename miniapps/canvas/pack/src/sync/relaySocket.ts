@@ -1,6 +1,6 @@
-import type { RelayService } from "@suite/pack-runtime";
+import type { RelayService } from "@suite/miniapp-runtime";
 import type { RelayWebSocket, RelayWebSocketFactory } from "@suite/sync";
-import { RelayPinError } from "@suite/sync-desktop/relay";
+import { RelayPinError } from "@suite/miniapp-runtime/relay";
 
 /**
  * The relay as a WebSocket, over the host's opaque-frame service.

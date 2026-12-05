@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { mkdir, open, readFile, rename, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import { isSafePackPath, type PackBlob } from "@suite/pack";
+import { isSafePackPath, type PackBlob } from "@suite/miniapp";
 import type { BlobScope, BlobStores } from "./blobs.js";
 
 /**

@@ -1,7 +1,7 @@
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { isSafePackPath } from "@suite/pack/manifest";
+import { isSafePackPath } from "@suite/miniapp/manifest";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   discoverPacks,
@@ -37,7 +37,7 @@ async function writePack(
   const directory = join(root, id);
   await mkdir(directory, { recursive: true });
   const manifest = {
-    format: "suite.pack",
+    format: "suite.miniapp",
     id,
     name: id,
     version: "0.1.0",
@@ -46,7 +46,7 @@ async function writePack(
     capabilities: ["documents"],
     ...overrides,
   };
-  await writeFile(join(directory, "manifest.json"), JSON.stringify(manifest));
+  await writeFile(join(directory, "miniapp.json"), JSON.stringify(manifest));
   await writeFile(join(directory, "index.html"), `<!doctype html><title>${id}</title>`);
 }
 

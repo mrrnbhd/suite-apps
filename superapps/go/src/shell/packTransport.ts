@@ -13,7 +13,7 @@ import type {
   PackTransportReplies,
   PackTransportRequest,
   RecentDocument,
-} from "@suite/pack-runtime";
+} from "@suite/miniapp-runtime";
 import {
   createFrameChannel,
   fromBase64,

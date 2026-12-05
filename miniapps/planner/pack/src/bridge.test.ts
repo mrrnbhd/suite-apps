@@ -1,4 +1,4 @@
-import type { ProjectedReminder, ProjectionDocument } from "@suite/pack-runtime";
+import type { ProjectedReminder, ProjectionDocument } from "@suite/miniapp-runtime";
 import {
   decodeWorkspaceFile,
   encodeWorkspaceFile,

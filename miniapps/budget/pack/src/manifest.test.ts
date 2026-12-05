@@ -1,6 +1,6 @@
 import { SCHEMA_VERSION } from "./core/index.js";
 import { describe, expect, it } from "vitest";
-import manifestText from "../manifest.json?raw";
+import manifestText from "../miniapp.json?raw";
 
 /**
  * The source manifest and Budget's document layer agree.

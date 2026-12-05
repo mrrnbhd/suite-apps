@@ -2,7 +2,7 @@
 /**
  * Build Planner's renderer as a signed desktop pack.
  *
- *   pnpm planner:pack [--key <base64>] [--out <file.suitepack>] [--version <semver>]
+ *   pnpm planner:pack [--key <base64>] [--out <file.suiteminiapp>] [--version <semver>]
  *
  * `miniapps/planner/pack/vite.config.ts` builds the renderer and its bridge into
  * `miniapps/planner/.dev/pack`, which is the pack's build output, not its source.
@@ -27,7 +27,7 @@ const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 const PACK_ROOT = join(ROOT, "miniapps", "planner");
 const PACK_DIR = join(PACK_ROOT, "pack");
 const DIST = join(PACK_ROOT, ".dev", "pack");
-const SOURCE_MANIFEST = join(PACK_DIR, "manifest.json");
+const SOURCE_MANIFEST = join(PACK_DIR, "miniapp.json");
 
 /**
  * Refuse a signing key the tree does not pin.
@@ -106,13 +106,13 @@ function argumentValue(argv, flag) {
 function usage() {
   return `Suite Planner pack
 
-  pnpm planner:pack [--key <base64>] [--out <file.suitepack>] [--version <semver>]
+  pnpm planner:pack [--key <base64>] [--out <file.suiteminiapp>] [--version <semver>]
                     [--contract <n>] [--min-host <n>]
 
   --key       Ed25519 private key, base64 PKCS#8 or a bare seed; default
               $${KEYS.pack.env}, then the pack key in the Suite keys directory
-  --out       archive to write; default miniapps/planner/.dev/planner-<version>.suitepack
-  --version   pack version to record; default the version in manifest.json
+  --out       archive to write; default miniapps/planner/.dev/planner-<version>.suiteminiapp
+  --version   pack version to record; default the version in miniapp.json
   --contract  override the manifest's contractVersion
   --min-host  minimum host version to record
 
@@ -139,7 +139,7 @@ async function main(argv) {
   const source = JSON.parse(readFileSync(SOURCE_MANIFEST, "utf8"));
   const manifest = manifestFor(source, argumentValue(argv, "--version"));
   const out =
-    argumentValue(argv, "--out") ?? join(PACK_ROOT, ".dev", `planner-${manifest.version}.suitepack`);
+    argumentValue(argv, "--out") ?? join(PACK_ROOT, ".dev", `planner-${manifest.version}.suiteminiapp`);
 
   const key = argumentValue(argv, "--key") ?? process.env[KEYS.pack.env] ?? readKey("pack");
   if (key === null || key === undefined || key.trim() === "") {
@@ -174,7 +174,7 @@ async function main(argv) {
 
   // `bundlePack` reads the development manifest from the directory and excludes it from the
   // payload, so the built copy carries only this build's version.
-  writeFileSync(join(DIST, "manifest.json"), `${JSON.stringify(manifest, null, 2)}\n`);
+  writeFileSync(join(DIST, "miniapp.json"), `${JSON.stringify(manifest, null, 2)}\n`);
   checkEntry(readFileSync(join(DIST, "index.html"), "utf8"));
 
   const result = await bundlePack({

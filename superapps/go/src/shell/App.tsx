@@ -1,11 +1,11 @@
 import { App as NativeApp } from "@capacitor/app";
-import type { PackInstallProgress } from "@suite/contracts";
-import { publisherKeyFingerprint } from "@suite/pack";
+import { publisherKeyFingerprint } from "@suite/miniapp";
+import type { PackInstallProgress } from "@suite/miniapp/contracts";
 import {
   MAX_SCREEN_PLACEMENTS,
   SCREEN_FILE_MEDIA_TYPE,
   screenPlacementCount,
-} from "@suite/screens";
+} from "@suite/miniapp/screens";
 import {
   AppShelf,
   type AppShelfProps,
@@ -528,7 +528,7 @@ export function App() {
     setNotice(null);
     try {
       const picked = await files.pickOpen([
-        { name: "Suite pack", extensions: ["suitepack", "pack"] },
+        { name: "Suite pack", extensions: ["suiteminiapp", "pack"] },
       ]);
       if (!picked) return;
       const outcome = await packs.install(picked.bytes);

@@ -34,7 +34,7 @@ function workspace({ pack = true, manifest = {}, packageJson = {} } = {}) {
   );
   const packDir = join(root, "miniapps", "budget", "pack");
   write(
-    join(packDir, "manifest.json"),
+    join(packDir, "miniapp.json"),
     json({
       id: "budget",
       name: "Suite Budget",
@@ -118,9 +118,9 @@ describe("the pack shape check", () => {
 
     const result = check(root);
     assert.equal(result.ok, false);
-    assert.ok(result.problems.some((problem) => problem.includes("manifest.json: files is generated")));
+    assert.ok(result.problems.some((problem) => problem.includes("miniapp.json: files is generated")));
     assert.ok(
-      result.problems.some((problem) => problem.includes("manifest.json: signature is generated")),
+      result.problems.some((problem) => problem.includes("miniapp.json: signature is generated")),
     );
   });
 
@@ -154,7 +154,7 @@ describe("the pack shape check", () => {
     assert.equal(result.ok, false);
     assert.ok(
       result.problems.some((problem) =>
-        problem.includes("manifest.json.aspirational: manifest.schema.json declares no such field"),
+        problem.includes("miniapp.json.aspirational: manifest.schema.json declares no such field"),
       ),
     );
   });
@@ -166,7 +166,7 @@ describe("the pack shape check", () => {
     assert.equal(result.ok, false);
     assert.ok(
       result.problems.some((problem) =>
-        problem.includes('manifest.json.capabilities[1]: "telepathy" is not a value'),
+        problem.includes('miniapp.json.capabilities[1]: "telepathy" is not a value'),
       ),
     );
   });

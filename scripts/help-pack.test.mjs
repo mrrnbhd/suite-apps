@@ -8,8 +8,8 @@ import {
   parsePackManifest,
   verifyPackFiles,
   verifyPackSignature,
-} from "@suite/pack";
-import { readPackArchive } from "@suite/pack-host";
+} from "@suite/miniapp";
+import { readPackArchive } from "@suite/superapp-runtime/host";
 import { checkEntry, checkPayload, comparePayloads, manifestFor } from "./help-pack.mjs";
 import { bundlePack } from "./pack.mjs";
 
@@ -69,7 +69,7 @@ describe("the signed Help pack", () => {
       writeFileSync(target, bytes);
     }
     writeFileSync(
-      join(directory, "manifest.json"),
+      join(directory, "miniapp.json"),
       JSON.stringify({
         id: "help",
         name: "Suite Help",
@@ -81,7 +81,7 @@ describe("the signed Help pack", () => {
     );
 
     const keys = await generatePackKeyPair();
-    const outPath = join(directory, "help.suitepack");
+    const outPath = join(directory, "help.suiteminiapp");
     const built = await bundlePack({
       directory,
       privateKeyBase64: keys.secretKeyBase64,
@@ -96,7 +96,7 @@ describe("the signed Help pack", () => {
     );
 
     const archive = await readPackArchive(new Uint8Array(readFileSync(outPath)));
-    assert.equal(archive.files.has("manifest.json"), false);
+    assert.equal(archive.files.has("miniapp.json"), false);
     const parsed = parsePackManifest(JSON.parse(new TextDecoder().decode(archive.manifestBytes)));
     assert.equal(parsed.ok, true);
     if (parsed.ok) {

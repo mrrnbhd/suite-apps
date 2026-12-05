@@ -6,8 +6,8 @@ import { defineConfig } from "vitest/config";
  * not depend on a prior build; a git consumer installs `dist`, which is what the
  * committed output check protects.
  */
-const protocolRoot = fileURLToPath(new URL("./packages/protocol/src/index.ts", import.meta.url));
-const protocolNode = fileURLToPath(new URL("./packages/protocol/src/node.ts", import.meta.url));
+const protocolRoot = fileURLToPath(new URL("../../packages/sync/src/index.ts", import.meta.url));
+const protocolNode = fileURLToPath(new URL("../../packages/sync/src/node.ts", import.meta.url));
 const hostRoot = fileURLToPath(new URL("./packages/host/src/index.ts", import.meta.url));
 
 export default defineConfig({
@@ -21,13 +21,6 @@ export default defineConfig({
   test: {
     testTimeout: 15_000,
     projects: [
-      {
-        test: {
-          name: "protocol",
-          environment: "node",
-          include: ["packages/protocol/src/**/*.test.ts"],
-        },
-      },
       {
         test: {
           name: "host",

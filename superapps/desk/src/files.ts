@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
-import { isSafePublisherId } from "@suite/pack/trust";
-import { FileStoreError, PackFileStore, type RemoveOptions } from "@suite/pack-host";
-import type { FileEntry, FileReadOptions, FileWriteOptions } from "@suite/pack-runtime";
+import { isSafePublisherId } from "@suite/miniapp/trust";
+import type { FileEntry, FileReadOptions, FileWriteOptions } from "@suite/miniapp-runtime";
+import { FileStoreError, PackFileStore, type RemoveOptions } from "@suite/superapp-runtime/host";
 import { isSafeContainerId } from "./container.js";
 import { FIRST_PARTY_PUBLISHER_ID, packStorageKey } from "./packIdentity.js";
 import { isSafePackId, packAllows } from "./packs.js";

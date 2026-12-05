@@ -18,7 +18,7 @@ describe("isSuiteGoModuleId", () => {
   });
 
   it("stays exactly as permissive as a suite app id, so an id can carry over", () => {
-    // `suiteAppIdSchema` in @suite/contracts permits a trailing hyphen, so a stricter
+    // `suiteAppIdSchema` in @suite/miniapp/contracts permits a trailing hyphen, so a stricter
     // rule here would make a legal suite app id an illegal module id. The awkward
     // cases are the price of the promise in module.ts.
     expect(isSuiteGoModuleId("notes-")).toBe(true);

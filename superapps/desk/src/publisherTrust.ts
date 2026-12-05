@@ -12,8 +12,8 @@ import {
   SUITE_PACK_PUBLIC_KEY,
   SUITE_PUBLISHER_ID,
   type TrustedPublisher,
-} from "@suite/pack";
-import { publisherKeyFingerprint } from "@suite/pack/trust";
+} from "@suite/miniapp";
+import { publisherKeyFingerprint } from "@suite/miniapp/trust";
 import {
   checkPublisherRotation,
   type RotationCheck,

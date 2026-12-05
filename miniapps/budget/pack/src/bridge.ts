@@ -1,4 +1,4 @@
-import type { DocumentSummary } from "@suite/pack-runtime";
+import type { DocumentSummary } from "@suite/miniapp-runtime";
 import {
   type PackBridgeHost,
   PackFilePickerError,
@@ -11,7 +11,7 @@ import {
   withPickedFile,
   withSaveFile,
   writeTextToHandle,
-} from "@suite/pack-runtime";
+} from "@suite/miniapp-runtime";
 import {
   type BudgetBridge,
   BudgetDocument,
@@ -42,7 +42,7 @@ import {
  * cannot parse and must never be handed a raw or empty `LoroDoc`.
  *
  * The save boundary, the picker, the notice list and disposal live in
- * `@suite/pack-runtime`; this file supplies Budget's library, its file codec and
+ * `@suite/miniapp-runtime`; this file supplies Budget's library, its file codec and
  * its snapshot policy.
  *
  * Nothing here is desktop-only: no Node, no Electron, no absolute path. The host

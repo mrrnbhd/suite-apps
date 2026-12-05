@@ -3,7 +3,7 @@ import type {
   CommandScope,
   MenuSlotAction,
   PackInstallProgressUpdate,
-} from "@suite/contracts";
+} from "@suite/miniapp/contracts";
 import type { CommandListing, ScopeView, SearchView } from "../../../commandBroker.js";
 import type {
   BackupActionResult,

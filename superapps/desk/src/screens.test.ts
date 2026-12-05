@@ -7,7 +7,7 @@ import {
   MAX_SCREEN_PLACEMENTS,
   type ScreenEntry,
   screenEntryRegistryIds,
-} from "@suite/screens";
+} from "@suite/miniapp/screens";
 import { LoroDoc } from "loro-crdt";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {

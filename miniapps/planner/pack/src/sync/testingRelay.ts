@@ -1,4 +1,4 @@
-import type { RelayConnectOptions, RelayConnection, RelayService } from "@suite/pack-runtime";
+import type { RelayConnectOptions, RelayConnection, RelayService } from "@suite/miniapp-runtime";
 
 /**
  * A relay service double that records opaque frames and lets a test deliver one.

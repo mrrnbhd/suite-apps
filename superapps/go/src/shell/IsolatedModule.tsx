@@ -1,4 +1,4 @@
-import type { RecentDocument } from "@suite/pack-runtime";
+import type { RecentDocument } from "@suite/miniapp-runtime";
 import { applyScale, scaleVariables } from "@suite/theme";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {

@@ -9,8 +9,8 @@ import {
   type PackManifestCore,
   publicKeyFromSecret,
   signPackManifest,
-} from "@suite/pack";
-import { buildPackArchive } from "@suite/pack-host";
+} from "@suite/miniapp";
+import { buildPackArchive } from "@suite/superapp-runtime/host";
 import { afterEach, describe, expect, it } from "vitest";
 import { BlobStores } from "./blobs.js";
 import { installCataloguePack, loadCatalogue, type VerifiedCatalogueIndex } from "./catalogue.js";

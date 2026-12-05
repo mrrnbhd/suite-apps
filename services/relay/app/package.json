@@ -16,7 +16,6 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@suite/desktop": "workspace:*",
     "@suite/host": "workspace:*",
     "@suite/sync": "workspace:*",
     "@suite/sync-server": "workspace:*"

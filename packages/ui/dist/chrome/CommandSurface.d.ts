@@ -1,4 +1,4 @@
-import type { CommandOutcome } from "@suite/contracts";
+import type { CommandOutcome } from "@suite/miniapp/contracts";
 import type { CommandInvokeResult, CommandListingView, CommandMode, CommandRow, CommandScopeView, CommandSearchHit, CommandSearchView } from "./types.js";
 /** Everything the surface draws. Only what a person typed or which row is chosen is here. */
 export interface CommandSurfaceState {

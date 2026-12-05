@@ -11,7 +11,7 @@ import {
   parsePackIndexJson,
   SUITE_INDEX_PUBLIC_KEY,
   verifyPackIndex,
-} from "@suite/pack";
+} from "@suite/miniapp";
 import type { VerifiedCatalogueIndex, VerifiedIndexPack } from "./catalogue.js";
 import { retryFs } from "./fsRetry.js";
 import { MAX_ARCHIVE_BYTES } from "./installedPacks.js";
@@ -20,7 +20,7 @@ import { MAX_ARCHIVE_BYTES } from "./installedPacks.js";
  * The published catalogue index (S12.2).
  *
  * The index is a second trust root, separate from a pack's publisher key. Its operator key is
- * pinned once in `@suite/pack`, beside the pack pin (`packages/pack/src/pinnedKey.ts`), and
+ * pinned once in `@suite/miniapp`, beside the pack pin (`packages/miniapp/src/pinnedKey.ts`), and
  * imported here: a constant compiled into the host, never a value the network supplies, and never
  * a second copy. An index that names its own trust set proves only that a signature matches
  * whatever the caller was handed, so the key this module verifies against is fixed in source and

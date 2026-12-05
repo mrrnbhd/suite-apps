@@ -46,8 +46,8 @@ import {
   SUITE_PUBLISHER_ID,
   verifyPackFiles,
   verifyPackSignature,
-} from "@suite/pack";
-import { readPackArchive } from "@suite/pack-host";
+} from "@suite/miniapp";
+import { readPackArchive } from "@suite/superapp-runtime/host";
 import { KEYS, pinnedPublic, readKey } from "./lib/keys.mjs";
 import { publicKeyOfSigningKey } from "./pack.mjs";
 
@@ -69,7 +69,7 @@ export const READINESS_PACKS = [
     name: "Budget",
     package: "@suite/budget",
     buildScript: "budget:pack",
-    sourceManifest: "miniapps/budget/pack/manifest.json",
+    sourceManifest: "miniapps/budget/pack/miniapp.json",
     devDir: "miniapps/budget/.dev",
     primary: ["src/PackRender.test.tsx"],
     phone: ["src/renderer/app/Shell.test.tsx"],
@@ -80,7 +80,7 @@ export const READINESS_PACKS = [
     name: "Planner",
     package: "@suite/planner",
     buildScript: "planner:pack",
-    sourceManifest: "miniapps/planner/pack/manifest.json",
+    sourceManifest: "miniapps/planner/pack/miniapp.json",
     devDir: "miniapps/planner/.dev",
     primary: ["src/PackRender.test.tsx"],
     phone: [
@@ -97,7 +97,7 @@ export const READINESS_PACKS = [
     name: "Canvas",
     package: "@suite/canvas",
     buildScript: "canvas:pack",
-    sourceManifest: "miniapps/canvas/pack/manifest.json",
+    sourceManifest: "miniapps/canvas/pack/miniapp.json",
     devDir: "miniapps/canvas/.dev",
     primary: ["src/PackRender.test.tsx"],
     phone: [],
@@ -109,7 +109,7 @@ export const READINESS_PACKS = [
     name: "Help",
     package: "@suite/help",
     buildScript: "help:pack",
-    sourceManifest: "miniapps/help/pack/manifest.json",
+    sourceManifest: "miniapps/help/pack/miniapp.json",
     devDir: "miniapps/help/.dev",
     primary: ["src/PackExplorer.test.tsx", "src/Handbook.test.tsx"],
     phone: ["src/PhoneLayout.test.tsx"],
@@ -119,7 +119,7 @@ export const READINESS_PACKS = [
 
 /** The archive the builder writes for one app. */
 export function archivePathFor(pack, version, root = ROOT) {
-  return join(root, pack.devDir, `${pack.app}-${version}.suitepack`);
+  return join(root, pack.devDir, `${pack.app}-${version}.suiteminiapp`);
 }
 
 /**
@@ -129,11 +129,11 @@ export function archivePathFor(pack, version, root = ROOT) {
  * exit code alone: a run that wrote no archive has not proved anything.
  */
 export function parseBuildOutput(text) {
-  const archive = /^(.*\.suitepack)\s+(\d+) files\s+(\d+) bytes\s+id=(\S+) v(\S+)\s*$/mu.exec(
+  const archive = /^(.*\.suiteminiapp)\s+(\d+) files\s+(\d+) bytes\s+id=(\S+) v(\S+)\s*$/mu.exec(
     text ?? "",
   );
   if (archive === null) return null;
-  const sha = /^(.*\.suitepack)\.sha256\s+([0-9a-f]{64})\s*$/mu.exec(text);
+  const sha = /^(.*\.suiteminiapp)\.sha256\s+([0-9a-f]{64})\s*$/mu.exec(text);
   return {
     archivePath: archive[1],
     fileCount: Number(archive[2]),
@@ -397,7 +397,7 @@ async function installAndRemove(app, verified) {
     }
 
     const installedManifest = parsePackManifest(
-      JSON.parse(readFileSync(join(installed.root, "manifest.json"), "utf8")),
+      JSON.parse(readFileSync(join(installed.root, "miniapp.json"), "utf8")),
     );
     if (!installedManifest.ok) throw new Error("the installed manifest is invalid");
     if (

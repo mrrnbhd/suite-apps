@@ -1,11 +1,10 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { type SuiteWidget, suiteWidgetsSchema } from "@suite/contracts";
+import { type SuiteWidget, suiteWidgetsSchema } from "@suite/miniapp/contracts";
 import {
   packCommandContributionSchema,
   packProviderContributionSchema,
-} from "@suite/contracts/commands";
-import { resolveProtocolAsset } from "@suite/desktop";
+} from "@suite/miniapp/contracts/commands";
 import {
   DEFAULT_PACK_RING,
   type HostContract,
@@ -23,14 +22,15 @@ import {
   packFitsHost,
   packMinimumHost,
   packRing,
-} from "@suite/pack/manifest";
-import { DESK_HOST, type HostDeclaration, platformFit } from "@suite/pack/platforms";
+} from "@suite/miniapp/manifest";
+import { DESK_HOST, type HostDeclaration, platformFit } from "@suite/miniapp/platforms";
 import { z } from "zod";
 import { DEFAULT_CONTAINER_ID } from "./container.js";
+import { resolveProtocolAsset } from "./desktop/index.js";
 import { FIRST_PARTY_PUBLISHER_ID, packStorageKey } from "./packIdentity.js";
 import { PACK_CAPABILITIES, PACK_SCHEME, type PackCapability, type PackSummary } from "./shared.js";
 
-export { isSafePackId, PACK_FORMAT, packAllows } from "@suite/pack/manifest";
+export { isSafePackId, PACK_FORMAT, packAllows } from "@suite/miniapp/manifest";
 
 /**
  * A pack on disk.
@@ -70,7 +70,7 @@ export function hostRingsFor(value: string | undefined): readonly PackRing[] {
 /**
  * The capabilities this host actually serves.
  *
- * The declaration lives in `@suite/pack/platforms` beside the Go host's, so the
+ * The declaration lives in `@suite/miniapp/platforms` beside the Go host's, so the
  * catalogue compares one shared fact rather than a copy. `relay` is part of the
  * desk declaration there: the supervisor starts the relay worker and the pack
  * broker forwards opaque frames, while Go has no relay to supervise.
@@ -246,7 +246,7 @@ export function packPartition(
 }
 
 function readPack(directory: string, host: HostContract): PackInfo | null {
-  const manifestPath = join(directory, "manifest.json");
+  const manifestPath = join(directory, "miniapp.json");
   if (!existsSync(manifestPath)) return null;
 
   try {

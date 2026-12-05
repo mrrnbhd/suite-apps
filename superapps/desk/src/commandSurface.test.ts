@@ -1,4 +1,4 @@
-import type { PackProviderContribution } from "@suite/contracts/commands";
+import type { PackProviderContribution } from "@suite/miniapp/contracts/commands";
 import { describe, expect, it } from "vitest";
 import {
   CommandRecency,

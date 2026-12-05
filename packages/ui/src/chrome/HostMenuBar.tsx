@@ -1,4 +1,4 @@
-import type { MenuSlotAction } from "@suite/contracts";
+import type { MenuSlotAction } from "@suite/miniapp/contracts";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { IconButton } from "../IconButton.js";
 import { SyncPill, type SyncSituation } from "../menu/SyncPill.js";

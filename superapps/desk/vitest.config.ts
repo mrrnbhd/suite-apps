@@ -3,6 +3,7 @@ import { defineConfig } from "vitest/config";
 /**
  * The host's own gate. The workspace store, the pack resolver and the document
  * scoping are pure enough to test in Node; no window and no Electron runtime.
+ * The shared packages' suites run in the gate prelude.
  */
 export default defineConfig({
   resolve: {
@@ -17,20 +18,6 @@ export default defineConfig({
           name: "desk",
           environment: "node",
           include: ["src/**/*.test.ts", "src/**/*.test.tsx"],
-        },
-      },
-      {
-        test: {
-          name: "pack",
-          environment: "node",
-          include: ["../../packages/pack/src/**/*.test.ts"],
-        },
-      },
-      {
-        test: {
-          name: "host",
-          environment: "node",
-          include: ["../../packages/pack-host/src/**/*.test.ts"],
         },
       },
     ],

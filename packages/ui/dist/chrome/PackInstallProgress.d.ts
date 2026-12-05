@@ -1,4 +1,4 @@
-import type { PackInstallProgress } from "@suite/contracts";
+import type { PackInstallProgress } from "@suite/miniapp/contracts";
 /**
  * A pack install's progress, in the words a person reads.
  *

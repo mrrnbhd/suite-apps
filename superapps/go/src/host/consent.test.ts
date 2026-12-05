@@ -1,4 +1,4 @@
-import { type ConsentHarness, describeConsentRecord } from "@suite/host-policy/testing";
+import { type ConsentHarness, describeConsentRecord } from "@suite/superapp-runtime/policy/testing";
 import { describe, expect, it } from "vitest";
 import type { KeyValueStore } from "../contract/index.js";
 import { CONSENT_KEY, keyValueConsentStorage, openConsentRecord } from "./consent.js";

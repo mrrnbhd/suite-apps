@@ -6,7 +6,7 @@ import {
   useRef,
   useState,
 } from "react";
-import type { SuiteWidgetSize } from "@suite/contracts";
+import type { SuiteWidgetSize } from "@suite/miniapp/contracts";
 import { Button } from "../Button.js";
 import { Drawer } from "../Drawer.js";
 import { Sheet } from "../Sheet.js";

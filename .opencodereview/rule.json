@@ -20,7 +20,7 @@
       "merge_system_rule": true
     },
     {
-      "path": "packages/document-runtime/**",
+      "path": "packages/miniapp-runtime/**",
       "rule": "Shared document runtime for Planner and Budget. Enforce:\n\n- Exactly one renderer replica owns the observe() call site.\n- One main-process store owns debounced, atomic save (temp file, flush, rename) and backups.\n- A load tries the main file then the backup; an unsupported newer schema or format is a terminal refusal, not a silent fresh document.\n- Incoming sync/import replaces the document through the declared event, not by mutating the replica in place.",
       "merge_system_rule": true
     },
@@ -45,12 +45,12 @@
       "merge_system_rule": true
     },
     {
-      "path": "packages/pack/**",
+      "path": "packages/miniapp/**",
       "rule": "The pack contract. Enforce:\n\n- Canonical bytes use fixed field order, omit absent optionals (never null), and sort deterministically.\n- Unknown manifest fields and unknown capabilities are refused.\n- Duplicate JSON keys are refused before JSON.parse at the host entry point, not only in the parser helper.\n- Publisher trust is checked before signature verification; publish key and catalogue operator key are separate trust roots.\n- A rotation or revocation path must not bypass the compile-time pin.\n- This package must not import Electron or Node.",
       "merge_system_rule": true
     },
     {
-      "path": "packages/pack-host/**",
+      "path": "packages/superapp-runtime/**",
       "rule": "Host-side pack mechanics. Enforce:\n\n- Archive paths are refused for traversal, absolute paths, duplicates, symlinks, and device nodes before decompression, and rechecked after.\n- File size, count, and total limits are enforced before decompression.\n- File set and every size/hash are verified on install and on every load; extra files are refused.\n- Scoped file access refuses absolute paths, .., symlinks, and non-regular files.\n- No Electron import.",
       "merge_system_rule": true
     },

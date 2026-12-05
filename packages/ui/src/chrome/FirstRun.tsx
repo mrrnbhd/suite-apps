@@ -1,6 +1,6 @@
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import type { ReactNode, RefObject } from "react";
-import type { PackInstallProgress as PackInstallProgressValue } from "@suite/contracts";
+import type { PackInstallProgress as PackInstallProgressValue } from "@suite/miniapp/contracts";
 import { DENSITIES, DENSITY_LABELS, type Density, PRESETS, type ThemeMode } from "@suite/theme";
 import { Button } from "../Button.js";
 import { cx } from "../cx.js";

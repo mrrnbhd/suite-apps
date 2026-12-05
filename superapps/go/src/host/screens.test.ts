@@ -1,4 +1,4 @@
-import { exportScreenFile, isScreenRow, ScreenDocument } from "@suite/screens";
+import { exportScreenFile, isScreenRow, ScreenDocument } from "@suite/miniapp/screens";
 import { describe, expect, it, vi } from "vitest";
 import type { KeyValueStore } from "../contract/index.js";
 import {
@@ -31,7 +31,7 @@ function memory(): KeyValueStore {
 /**
  * The host's Screen set.
  *
- * It owns the bytes, not the shape: `@suite/screens` decides what a Screen is, and
+ * It owns the bytes, not the shape: `@suite/miniapp/screens` decides what a Screen is, and
  * these tests are about the host's rules — Home always exists, a created Screen is
  * written, a removal needs a replacement for Home, and a portable file round-trips.
  */

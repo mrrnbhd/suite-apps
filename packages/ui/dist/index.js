@@ -8,7 +8,7 @@
  *
  * ## Consuming this
  *
- * 1. Add the package at a tag, like `@suite/contracts`.
+ * 1. Add the package at a tag, like `@suite/miniapp/contracts`.
  * 2. Teach Tailwind to scan the built package, or every class compiles to nothing:
  *
  *    ```css

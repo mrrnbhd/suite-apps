@@ -1,4 +1,4 @@
-import type { PackDocument, PackDocumentMigration } from "@suite/pack";
+import type { PackDocument, PackDocumentMigration } from "@suite/miniapp";
 import { DocumentRefusal, type DocumentStore } from "./documents.js";
 
 /**

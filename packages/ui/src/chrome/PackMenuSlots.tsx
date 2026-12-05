@@ -5,7 +5,7 @@ import type {
 	MenuSlotAction,
 	MenuSlots,
 	MenuStatus,
-} from "@suite/contracts";
+} from "@suite/miniapp/contracts";
 import { Fragment, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { cx } from "../cx.js";

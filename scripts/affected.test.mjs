@@ -28,8 +28,8 @@ const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 
 const PROJECTS = [
   { name: "@suite/ui", dir: "packages/ui", dependencies: [] },
-  { name: "@suite/contracts", dir: "packages/contracts", dependencies: [] },
-  { name: "@suite/canvas", dir: "miniapps/canvas", dependencies: ["@suite/ui", "@suite/contracts"] },
+  { name: "@suite/miniapp", dir: "packages/miniapp", dependencies: [] },
+  { name: "@suite/canvas", dir: "miniapps/canvas", dependencies: ["@suite/ui", "@suite/miniapp"] },
   { name: "@suite/desk", dir: "superapps/desk", dependencies: ["@suite/ui"] },
   { name: "@suite/budget", dir: "miniapps/budget", dependencies: ["@suite/ui"] },
 ];
@@ -64,7 +64,7 @@ describe("affected selection", () => {
   });
 
   it("includes a dependent reached through another dependent", () => {
-    const closure = dependentClosure(PROJECTS, ["@suite/contracts"]);
+    const closure = dependentClosure(PROJECTS, ["@suite/miniapp"]);
     assert.ok(closure.has("@suite/canvas"));
     assert.ok(!closure.has("@suite/budget"), "Budget's pack does not consume contracts in this graph");
   });
@@ -190,7 +190,7 @@ describe("workspace reading", () => {
   it("maps a real shared package to its consumers", () => {
     const projects = readProjects(ROOT);
     const result = computeAffected({
-      paths: ["packages/desktop/src/index.ts"],
+      paths: ["superapps/desk/src/desktop/index.ts"],
       projects,
       rows: PIPELINE,
     });

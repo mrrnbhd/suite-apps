@@ -19,7 +19,7 @@ export interface AppShelfProps {
     readonly onOpen: (id: string) => void;
     /** Open the existing catalogue in Settings → Packs. */
     readonly onAddApps: () => void;
-    /** Choose a `.suitepack` the device already holds, when the host offers it. */
+    /** Choose a `.suiteminiapp` the device already holds, when the host offers it. */
     readonly onAddPack?: () => Promise<unknown> | unknown;
     readonly onError?: (error: unknown) => void;
     readonly "data-testid"?: string;

@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import type { PackInstallProgress as PackInstallProgressValue } from "@suite/contracts";
+import type { PackInstallProgress as PackInstallProgressValue } from "@suite/miniapp/contracts";
 import { PackInstallProgress } from "./PackInstallProgress.js";
 
 /**

@@ -1,5 +1,5 @@
-import { isSafePackId } from "@suite/pack/manifest";
-import type { PackLaunchContext } from "@suite/pack-runtime";
+import { isSafePackId } from "@suite/miniapp/manifest";
+import type { PackLaunchContext } from "@suite/miniapp-runtime";
 import type { PackInfo } from "./packs.js";
 
 /**

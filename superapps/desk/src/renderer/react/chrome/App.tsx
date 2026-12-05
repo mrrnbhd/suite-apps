@@ -1,4 +1,4 @@
-import type { PackInstallProgress } from "@suite/contracts";
+import type { PackInstallProgress } from "@suite/miniapp/contracts";
 import {
   AppShelf,
   type AppShelfProps,

@@ -1,4 +1,4 @@
-import type { CommandOutcome, PackInstallProgress } from "@suite/contracts";
+import type { CommandOutcome, PackInstallProgress } from "@suite/miniapp/contracts";
 import {
   type BackupSummaryView,
   type ChromeTheme,

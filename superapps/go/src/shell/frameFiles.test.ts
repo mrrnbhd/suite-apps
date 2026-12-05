@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import declaration from "../../../../miniapps/planner/pack/manifest.json";
+import declaration from "../../../../miniapps/planner/pack/miniapp.json";
 import {
   createFrameHost,
   type FileService,
@@ -166,7 +166,7 @@ function host(): ModuleHost {
 
 function manifest(id: string, capabilities: PackManifest["capabilities"]): PackManifest {
   return {
-    format: "suite.pack",
+    format: "suite.miniapp",
     id,
     name: id,
     version: "1.0.0",

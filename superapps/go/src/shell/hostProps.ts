@@ -1,4 +1,4 @@
-import type { SuiteWidget, SuiteWidgetSize } from "@suite/contracts";
+import type { SuiteWidget, SuiteWidgetSize } from "@suite/miniapp/contracts";
 import {
   createWidgetRegistry,
   isScreenRow,
@@ -10,7 +10,7 @@ import {
   screenLayout,
   sizeCells,
   type WidgetRegistry,
-} from "@suite/screens";
+} from "@suite/miniapp/screens";
 import {
   type CataloguePackRow,
   type ChromeTab,

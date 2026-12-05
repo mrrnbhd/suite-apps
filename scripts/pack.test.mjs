@@ -17,8 +17,8 @@ import {
   publisherKeyDigest,
   verifyPackFiles,
   verifyPackSignature,
-} from "@suite/pack";
-import { readPackArchive } from "@suite/pack-host";
+} from "@suite/miniapp";
+import { readPackArchive } from "@suite/superapp-runtime/host";
 import { bundlePack } from "./pack.mjs";
 
 const decoder = new TextDecoder();
@@ -31,7 +31,7 @@ function sourcePack() {
   roots.push(directory);
   mkdirSync(join(directory, "assets"));
   writeFileSync(
-    join(directory, "manifest.json"),
+    join(directory, "miniapp.json"),
     JSON.stringify(
       {
         id: "demo-pack",
@@ -63,7 +63,7 @@ describe("bundlePack", () => {
   it("builds a signed archive whose manifest names every payload file", async () => {
     const directory = sourcePack();
     const keys = await generatePackKeyPair();
-    const outPath = join(directory, "demo-pack.suitepack");
+    const outPath = join(directory, "demo-pack.suiteminiapp");
 
     const built = await bundlePack({
       directory,
@@ -91,7 +91,7 @@ describe("bundlePack", () => {
     );
 
     const archive = await readArchive(outPath);
-    assert.equal(archive.files.has("manifest.json"), false);
+    assert.equal(archive.files.has("miniapp.json"), false);
     assert.deepEqual(
       [...archive.files.keys()].sort(),
       ["assets/app.js", "index.html"],
@@ -110,17 +110,17 @@ describe("bundlePack", () => {
     assert.deepEqual(mismatches, []);
 
     const checksum = readFileSync(`${outPath}.sha256`, "utf8");
-    assert.equal(checksum, `${built.sha256}  demo-pack.suitepack\n`);
+    assert.equal(checksum, `${built.sha256}  demo-pack.suiteminiapp\n`);
     assert.equal(built.sha256, await shaOf(readFileSync(outPath)));
   });
 
   it("carries optional capabilities into the signed manifest", async () => {
     const directory = sourcePack();
-    const source = JSON.parse(readFileSync(join(directory, "manifest.json"), "utf8"));
+    const source = JSON.parse(readFileSync(join(directory, "miniapp.json"), "utf8"));
     source.optionalCapabilities = ["commands"];
-    writeFileSync(join(directory, "manifest.json"), JSON.stringify(source));
+    writeFileSync(join(directory, "miniapp.json"), JSON.stringify(source));
     const keys = await generatePackKeyPair();
-    const outPath = join(directory, "optional.suitepack");
+    const outPath = join(directory, "optional.suiteminiapp");
 
     const built = await bundlePack({
       directory,
@@ -143,7 +143,7 @@ describe("bundlePack", () => {
     const keys = await generatePackKeyPair();
     const other = await generatePackKeyPair();
     writeFileSync(
-      join(directory, "manifest.json"),
+      join(directory, "miniapp.json"),
       JSON.stringify({
         id: "demo-pack",
         name: "Demo Pack",
@@ -160,7 +160,7 @@ describe("bundlePack", () => {
         directory,
         privateKeyBase64: keys.secretKeyBase64,
         expectedPublicKeyBase64: keys.publicKeyBase64,
-        outPath: join(directory, "refused.suitepack"),
+        outPath: join(directory, "refused.suiteminiapp"),
       }),
       /publisher key that is not the signing key/u,
     );
@@ -170,7 +170,7 @@ describe("bundlePack", () => {
     const directory = sourcePack();
     const signing = await generatePackKeyPair();
     const other = await generatePackKeyPair();
-    const outPath = join(directory, "refused.suitepack");
+    const outPath = join(directory, "refused.suiteminiapp");
 
     await assert.rejects(
       bundlePack({
@@ -188,7 +188,7 @@ describe("bundlePack", () => {
     const directory = sourcePack();
     writeFileSync(join(directory, "__proto__"), "proto payload");
     const keys = await generatePackKeyPair();
-    const outPath = join(directory, "proto.suitepack");
+    const outPath = join(directory, "proto.suiteminiapp");
 
     const built = await bundlePack({
       directory,
@@ -209,7 +209,7 @@ describe("bundlePack", () => {
   it("does not hash a previous build written inside the source directory", async () => {
     const directory = sourcePack();
     const keys = await generatePackKeyPair();
-    const outPath = join(directory, "demo-pack.suitepack");
+    const outPath = join(directory, "demo-pack.suiteminiapp");
 
     const first = await bundlePack({
       directory,
@@ -238,7 +238,7 @@ describe("bundlePack", () => {
 
 describe("the pack pin", () => {
   const root = fileURLToPath(new URL("..", import.meta.url));
-  const pinFile = "packages/pack/src/pinnedKey.ts";
+  const pinFile = "packages/miniapp/src/pinnedKey.ts";
 
   it("has one source, which the phone imports rather than repeats", () => {
     const pinSource = readFileSync(join(root, pinFile), "utf8");
@@ -247,7 +247,7 @@ describe("the pack pin", () => {
     const pinned = match[1];
 
     const goSource = readFileSync(join(root, "superapps/go/src/host/packs.ts"), "utf8");
-    assert.match(goSource, /from "@suite\/pack\/pinned-key"/u);
+    assert.match(goSource, /from "@suite\/miniapp\/pinned-key"/u);
     assert.match(goSource, /SUITE_PACK_PUBLIC_KEY/u);
     assert.equal(
       goSource.includes(pinned),
@@ -257,7 +257,7 @@ describe("the pack pin", () => {
 
     // The key tooling must read that same constant, or `pnpm keys status` would check another pin.
     const librarySource = readFileSync(join(root, "scripts/lib/keys.mjs"), "utf8");
-    assert.match(librarySource, /pinFile: "packages\/pack\/src\/pinnedKey\.ts"/u);
+    assert.match(librarySource, /pinFile: "packages\/miniapp\/src\/pinnedKey.ts"/u);
     assert.match(librarySource, /pinName: "SUITE_PACK_PUBLIC_KEY"/u);
   });
 });

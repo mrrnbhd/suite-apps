@@ -1,4 +1,4 @@
-import type { MenuSlotAction } from "@suite/contracts";
+import type { MenuSlotAction } from "@suite/miniapp/contracts";
 import type { PackSettingsSection, ThemeChoice } from "@suite/ui/chrome";
 import type { OverlayAction, OverlayClosedMessage } from "../../../shared.js";
 

@@ -5,7 +5,7 @@ import type {
   RecentDocument,
   RecentsService,
   RelayService,
-} from "@suite/pack-runtime";
+} from "@suite/miniapp-runtime";
 import {
   type PackBridgeHost,
   createEmitter,
@@ -17,7 +17,7 @@ import {
   withPickedFile,
   withSaveFile,
   writeTextToHandle,
-} from "@suite/pack-runtime";
+} from "@suite/miniapp-runtime";
 import {
   decodeWorkspaceFile,
   type ExportResult,
@@ -52,7 +52,7 @@ import { createPlannerSync, type PlannerSync } from "./sync/service";
  * backup scheme, because two can disagree.
  *
  * The debounce, the boundary listeners, the picker and the notice list live in
- * `@suite/pack-runtime`; this file supplies Planner's document layer, its export/import codec and
+ * `@suite/miniapp-runtime`; this file supplies Planner's document layer, its export/import codec and
  * its projection.
  *
  * It goes through `WorkspaceDocument` rather than `loro-crdt` on purpose: this repository keeps

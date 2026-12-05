@@ -5,15 +5,16 @@
  * `channels.test.ts` reads them and fails if a channel name drifts. Types are
  * duplicated nowhere: both sides of IPC use these shapes.
  */
+
+import { PACK_CAPABILITIES, type PackCapability } from "@suite/miniapp/capabilities";
 import type {
   MenuSlotAction,
   MenuSlots,
   SuiteWidgetFieldType,
   SuiteWidgetSize,
-} from "@suite/contracts";
-import type { ConsentTier } from "@suite/host-policy";
-import { PACK_CAPABILITIES, type PackCapability } from "@suite/pack/capabilities";
-import type { FileHandleInfo } from "@suite/pack-runtime";
+} from "@suite/miniapp/contracts";
+import type { FileHandleInfo } from "@suite/miniapp-runtime";
+import type { ConsentTier } from "@suite/superapp-runtime/policy";
 import type { Density } from "@suite/theme";
 import type {
   CataloguePackRow,
@@ -836,7 +837,7 @@ export type {
   ProjectionsService,
   RecentDocument,
   RecentsService,
-} from "@suite/pack-runtime";
+} from "@suite/miniapp-runtime";
 export { PACK_CAPABILITIES, type PackCapability };
 
 /**

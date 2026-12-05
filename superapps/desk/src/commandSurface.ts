@@ -5,7 +5,7 @@ import {
   type PackCommandContribution,
   type PackProviderContribution,
   scopeCacheKey,
-} from "@suite/contracts/commands";
+} from "@suite/miniapp/contracts/commands";
 import type { PackInfo } from "./packs.js";
 
 /**

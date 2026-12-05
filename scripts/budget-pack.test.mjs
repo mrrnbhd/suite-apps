@@ -8,8 +8,8 @@ import {
   parsePackManifest,
   verifyPackFiles,
   verifyPackSignature,
-} from "@suite/pack";
-import { readPackArchive } from "@suite/pack-host";
+} from "@suite/miniapp";
+import { readPackArchive } from "@suite/superapp-runtime/host";
 import { injectPrelude, manifestFor, requirePinnedSigningKey } from "./budget-pack.mjs";
 import { bundlePack, publicKeyOfSigningKey } from "./pack.mjs";
 
@@ -22,7 +22,7 @@ function sourcePack() {
   roots.push(directory);
   mkdirSync(join(directory, "assets"));
   writeFileSync(
-    join(directory, "manifest.json"),
+    join(directory, "miniapp.json"),
     JSON.stringify(
       {
         id: "budget",
@@ -56,7 +56,7 @@ describe("the signed Budget pack", () => {
   it("round-trips with an ephemeral key and verifies against its public half", async () => {
     const directory = sourcePack();
     const keys = await generatePackKeyPair();
-    const outPath = join(directory, "budget.suitepack");
+    const outPath = join(directory, "budget.suiteminiapp");
 
     const built = await bundlePack({
       directory,
@@ -80,7 +80,7 @@ describe("the signed Budget pack", () => {
     );
 
     const archive = await readPackArchive(new Uint8Array(readFileSync(outPath)));
-    assert.equal(archive.files.has("manifest.json"), false);
+    assert.equal(archive.files.has("miniapp.json"), false);
     assert.equal(decoder.decode(archive.files.get("prelude.js")), "console.log('prelude');");
 
     const parsed = parsePackManifest(JSON.parse(decoder.decode(archive.manifestBytes)));
@@ -105,7 +105,7 @@ describe("the signed Budget pack", () => {
     const directory = sourcePack();
     const signing = await generatePackKeyPair();
     const other = await generatePackKeyPair();
-    const outPath = join(directory, "refused.suitepack");
+    const outPath = join(directory, "refused.suiteminiapp");
 
     await assert.rejects(
       bundlePack({

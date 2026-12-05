@@ -31,8 +31,8 @@ import {
   type TrustedPublisher,
   verifyPackFiles,
   verifyPackSignature,
-} from "@suite/pack";
-import { readPackArchive } from "@suite/pack-host";
+} from "@suite/miniapp";
+import { readPackArchive } from "@suite/superapp-runtime/host";
 import { retryFs } from "./fsRetry.js";
 import { isPackRevoked, type RevocationAdvisory } from "./packRevocation.js";
 import type { PackInfo } from "./packs.js";
@@ -53,7 +53,7 @@ import type { PackCapability, PackPublisherView } from "./shared.js";
 const MIB = 1024 * 1024;
 /** The compressed archive size this host accepts. The reader enforces its own entry limits too. */
 export const MAX_ARCHIVE_BYTES = 64 * MIB;
-const MANIFEST_NAME = "manifest.json";
+const MANIFEST_NAME = "miniapp.json";
 /** The identity record in a pack's id directory: who owns this public id here. */
 const IDENTITY_NAME = "publisher.json";
 const TEMPORARY_PREFIX = ".tmp-";
@@ -946,7 +946,7 @@ function parseArchiveManifest(bytes: Uint8Array): PackManifest {
   } catch {
     throw new InstalledPackError({
       reason: "invalid",
-      message: "The archive's manifest.json is not valid JSON.",
+      message: "The archive's miniapp.json is not valid JSON.",
     });
   }
 
@@ -954,7 +954,7 @@ function parseArchiveManifest(bytes: Uint8Array): PackManifest {
   if (!parsed.ok) {
     throw new InstalledPackError({
       reason: "invalid",
-      message: `The archive's manifest.json is not a pack manifest: ${describeIssues(parsed.issues)}`,
+      message: `The archive's miniapp.json is not a pack manifest: ${describeIssues(parsed.issues)}`,
     });
   }
   return parsed.value;
@@ -987,7 +987,7 @@ async function verifyInstalledDirectory(
   } catch (error) {
     return refuse(
       isNotFound(error)
-        ? { reason: "unreadable", message: `${id} ${version} has no manifest.json.` }
+        ? { reason: "unreadable", message: `${id} ${version} has no miniapp.json.` }
         : { reason: "io", message: `${id} ${version} has a manifest that could not be read.` },
     );
   }
@@ -998,7 +998,7 @@ async function verifyInstalledDirectory(
   } catch {
     return refuse({
       reason: "invalid",
-      message: `${id} ${version} has an unreadable manifest.json.`,
+      message: `${id} ${version} has an unreadable miniapp.json.`,
     });
   }
 
@@ -1180,7 +1180,7 @@ function checkFileSet(manifest: PackManifest, present: readonly string[]): Refus
   if (expected.has(MANIFEST_NAME)) {
     return {
       reason: "invalid",
-      message: `${manifest.id} lists manifest.json as a payload file.`,
+      message: `${manifest.id} lists miniapp.json as a payload file.`,
     };
   }
 
@@ -1269,7 +1269,7 @@ async function pathExists(path: string): Promise<boolean> {
   }
 }
 
-/** True when `realPath` is `realRoot` or a child of it, in the style of `@suite/pack-host`. */
+/** True when `realPath` is `realRoot` or a child of it, in the style of `@suite/superapp-runtime/host`. */
 function isInside(realPath: string, realRoot: string): boolean {
   const boundary = realRoot.endsWith(sep) ? realRoot : `${realRoot}${sep}`;
   return realPath === realRoot || realPath.startsWith(boundary);

@@ -2,7 +2,7 @@ import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { bytesToBase64, publicKeyFromSecret, verifyBytes } from "@suite/pack";
+import { bytesToBase64, publicKeyFromSecret, verifyBytes } from "@suite/miniapp";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   DEVICE_KEY_FILE,

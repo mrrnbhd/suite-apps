@@ -4,7 +4,7 @@
  *
  * The governing rule: the host may carry a document but may not read one. Bytes go
  * in and come out; the envelope shape (`.planner`, `.budget`, `.canvas`) belongs to
- * the domain that wrote it, for the same reason `@suite/files` shares the mechanics
+ * the domain that wrote it, for the same reason `@suite/superapp-runtime` shares the mechanics
  * of an envelope and refuses its shape. If this interface ever grows a `parse`, the
  * container has started becoming the monolith.
  */

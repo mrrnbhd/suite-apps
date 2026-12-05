@@ -6,8 +6,8 @@ import {
 } from "@noble/ed25519";
 import { sha256, sha512 } from "@noble/hashes/sha2.js";
 import { bytesToHex } from "@noble/hashes/utils.js";
-import type { FilesService } from "@suite/pack-runtime";
-import type { SyncIdentity } from "@suite/sync-desktop";
+import type { FilesService } from "@suite/miniapp-runtime";
+import type { SyncIdentity } from "@suite/miniapp-runtime/sync";
 import { decodeBase64, encodeBase64 } from "@suite/sync";
 
 hashes.sha512 = sha512;

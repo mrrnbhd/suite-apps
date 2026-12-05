@@ -1,5 +1,5 @@
 import { type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
-import type { SuiteWidgetSize } from "@suite/contracts";
+import type { SuiteWidgetSize } from "@suite/miniapp/contracts";
 import type { ChromeSurface, ChromeTab, ScreenDetail, ScreenPack, ScreenRow, ScreenSummary, ScreenWidget } from "./types.js";
 /** What a Screen surface may ask its host to do. */
 export interface ScreensActions {

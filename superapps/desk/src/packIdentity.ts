@@ -1,6 +1,6 @@
 import { join } from "node:path";
-import { isSafePackId } from "@suite/pack/manifest";
-import { isSafePublisherId, SUITE_PUBLISHER_ID } from "@suite/pack/trust";
+import { isSafePackId } from "@suite/miniapp/manifest";
+import { isSafePublisherId, SUITE_PUBLISHER_ID } from "@suite/miniapp/trust";
 
 /**
  * Where a publisher's pack keeps its storage (S2.2).

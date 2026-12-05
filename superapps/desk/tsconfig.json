@@ -5,8 +5,8 @@
     "types": ["node"],
     "jsx": "react-jsx",
     "paths": {
-      "@suite/host-policy": ["../../packages/host-policy/src/index.ts"],
-      "@suite/host-policy/*": ["../../packages/host-policy/src/*"]
+      "@suite/superapp-runtime/policy": ["../../packages/superapp-runtime/src/policy/index.ts"],
+      "@suite/superapp-runtime/policy/*": ["../../packages/superapp-runtime/src/policy/*"]
     }
   },
   "include": [

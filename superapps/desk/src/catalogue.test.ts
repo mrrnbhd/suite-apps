@@ -11,8 +11,8 @@ import {
   type PackManifest,
   type PackManifestCore,
   signPackManifest,
-} from "@suite/pack";
-import { buildPackArchive } from "@suite/pack-host";
+} from "@suite/miniapp";
+import { buildPackArchive } from "@suite/superapp-runtime/host";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   catalogueEntry,
@@ -181,7 +181,7 @@ describe("catalogue scanning", () => {
   it("lists a valid signed archive as trusted", async () => {
     const root = await temporaryRoot();
     const fixturePack = await fixture({ description: "A catalogue demo." });
-    await writeArchive(root, "demo-1.0.0.suitepack", fixturePack.archive);
+    await writeArchive(root, "demo-1.0.0.suiteminiapp", fixturePack.archive);
 
     const entries = await loadCatalogue(root, trust(fixturePack.publicKey));
     expect(entries).toHaveLength(1);
@@ -206,7 +206,7 @@ describe("catalogue scanning", () => {
   it("treats a manifest without platforms as unknown, never supported", async () => {
     const root = await temporaryRoot();
     const fixturePack = await fixture();
-    await writeArchive(root, "demo-1.0.0.suitepack", fixturePack.archive);
+    await writeArchive(root, "demo-1.0.0.suiteminiapp", fixturePack.archive);
 
     const entries = await loadCatalogue(root, trust(fixturePack.publicKey));
     expect(entries[0]?.platform.state).toBe("unknown");
@@ -224,7 +224,7 @@ describe("catalogue scanning", () => {
       capabilities: ["documents"],
       platforms: ["desktop"],
     });
-    await writeArchive(root, "demo-1.0.0.suitepack", fixturePack.archive);
+    await writeArchive(root, "demo-1.0.0.suiteminiapp", fixturePack.archive);
 
     const entries = await loadCatalogue(root, trust(fixturePack.publicKey), null, GO_HOST);
     expect(entries[0]?.platform).toEqual({
@@ -247,7 +247,7 @@ describe("catalogue scanning", () => {
   it("refuses a pack that does not declare this host's kind", async () => {
     const root = await temporaryRoot();
     const fixturePack = await fixture({ platforms: ["desktop"] });
-    await writeArchive(root, "demo-1.0.0.suitepack", fixturePack.archive);
+    await writeArchive(root, "demo-1.0.0.suiteminiapp", fixturePack.archive);
 
     const entries = await loadCatalogue(root, trust(fixturePack.publicKey), null, GO_HOST);
     expect(entries[0]?.platform).toEqual({
@@ -262,7 +262,7 @@ describe("catalogue scanning", () => {
     const trusted = await generatePackKeyPair();
     const other = await generatePackKeyPair();
     const fixturePack = await fixture({ keys: other });
-    await writeArchive(root, "demo-1.0.0.suitepack", fixturePack.archive);
+    await writeArchive(root, "demo-1.0.0.suiteminiapp", fixturePack.archive);
 
     const entries = await loadCatalogue(root, trust(trusted.publicKeyBase64));
     expect(entries).toHaveLength(1);
@@ -285,7 +285,7 @@ describe("catalogue scanning", () => {
         "index.html": encoder.encode("<!doctype html><title>Tampered</title>"),
       },
     });
-    await writeArchive(root, "demo-1.0.0.suitepack", fixturePack.archive);
+    await writeArchive(root, "demo-1.0.0.suiteminiapp", fixturePack.archive);
 
     const entries = await loadCatalogue(root, trust(fixturePack.publicKey));
     expect(entries[0]).toMatchObject({ trusted: false, reason: "files" });
@@ -303,7 +303,7 @@ describe("catalogue scanning", () => {
     const root = await temporaryRoot();
     const keys = await generatePackKeyPair();
     const fixturePack = await fixture({ unsigned: true });
-    await writeArchive(root, "demo-1.0.0.suitepack", fixturePack.archive);
+    await writeArchive(root, "demo-1.0.0.suiteminiapp", fixturePack.archive);
 
     const entries = await loadCatalogue(root, trust(keys.publicKeyBase64));
     expect(entries[0]).toMatchObject({ trusted: false, reason: "invalid" });
@@ -315,7 +315,7 @@ describe("catalogue installation and lifecycle", () => {
     const catalogueRoot = await temporaryRoot();
     const packsRoot = await temporaryRoot();
     const fixturePack = await fixture();
-    await writeArchive(catalogueRoot, "demo-1.0.0.suitepack", fixturePack.archive);
+    await writeArchive(catalogueRoot, "demo-1.0.0.suiteminiapp", fixturePack.archive);
 
     const installed = await installFromCatalogue(
       catalogueRoot,
@@ -335,7 +335,7 @@ describe("catalogue installation and lifecycle", () => {
     const catalogueRoot = await temporaryRoot();
     const packsRoot = await temporaryRoot();
     const fixturePack = await fixture();
-    await writeArchive(catalogueRoot, "demo-1.0.0.suitepack", fixturePack.archive);
+    await writeArchive(catalogueRoot, "demo-1.0.0.suiteminiapp", fixturePack.archive);
     const entries = await loadCatalogue(catalogueRoot, trust(fixturePack.publicKey));
     const entry = entries[0];
     if (entry === undefined) throw new Error("missing catalogue entry");
@@ -399,8 +399,8 @@ describe("catalogue installation and lifecycle", () => {
   });
 
   it.each([
-    ["EACCES", "EACCES: permission denied, open '/home/aurora/private/demo.suitepack'"],
-    ["ENOENT", "ENOENT: no such file or directory, open '/var/tmp/secret/demo.suitepack'"],
+    ["EACCES", "EACCES: permission denied, open '/home/aurora/private/demo.suiteminiapp'"],
+    ["ENOENT", "ENOENT: no such file or directory, open '/var/tmp/secret/demo.suiteminiapp'"],
   ])("keeps a hostile %s message out of the download failure", async (_kind, hostile) => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     try {
@@ -497,8 +497,8 @@ describe("catalogue installation and lifecycle", () => {
     const keys = await generatePackKeyPair();
     const older = await fixture({ version: "1.0.0", keys });
     const newer = await fixture({ version: "1.1.0", keys });
-    await writeArchive(catalogueRoot, "demo-1.0.0.suitepack", older.archive);
-    await writeArchive(catalogueRoot, "demo-1.1.0.suitepack", newer.archive);
+    await writeArchive(catalogueRoot, "demo-1.0.0.suiteminiapp", older.archive);
+    await writeArchive(catalogueRoot, "demo-1.1.0.suiteminiapp", newer.archive);
 
     await installFromCatalogue(catalogueRoot, packsRoot, newer.publicKey, "demo", "1.0.0");
     await installFromCatalogue(catalogueRoot, packsRoot, newer.publicKey, "demo", "1.1.0");
@@ -520,8 +520,8 @@ describe("catalogue availability", () => {
     const keys = await generatePackKeyPair();
     const older = await fixture({ version: "1.0.0", keys });
     const newer = await fixture({ version: "1.1.0", keys });
-    await writeArchive(catalogueRoot, "demo-1.0.0.suitepack", older.archive);
-    await writeArchive(catalogueRoot, "demo-1.1.0.suitepack", newer.archive);
+    await writeArchive(catalogueRoot, "demo-1.0.0.suiteminiapp", older.archive);
+    await writeArchive(catalogueRoot, "demo-1.1.0.suiteminiapp", newer.archive);
 
     const entries = await loadCatalogue(catalogueRoot, trust(newer.publicKey));
     const one = entries.find((entry) => entry.version === "1.0.0");
@@ -632,7 +632,7 @@ describe("catalogue reinstall and rollback", () => {
     const keys = await generatePackKeyPair();
     await writeArchive(
       catalogueRoot,
-      "demo-1.0.0.suitepack",
+      "demo-1.0.0.suiteminiapp",
       (await fixture({ keys, title: "first" })).archive,
     );
     await installFromCatalogue(catalogueRoot, packsRoot, keys.publicKeyBase64, "demo", "1.0.0");
@@ -640,7 +640,7 @@ describe("catalogue reinstall and rollback", () => {
 
     await writeArchive(
       catalogueRoot,
-      "demo-1.0.0.suitepack",
+      "demo-1.0.0.suiteminiapp",
       (await fixture({ keys, title: "second" })).archive,
     );
     await installFromCatalogue(
@@ -670,7 +670,7 @@ describe("catalogue reinstall and rollback", () => {
     const keys = await generatePackKeyPair();
     await writeArchive(
       catalogueRoot,
-      "demo-1.0.0.suitepack",
+      "demo-1.0.0.suiteminiapp",
       (await fixture({ keys, title: "first" })).archive,
     );
     await installFromCatalogue(catalogueRoot, packsRoot, keys.publicKeyBase64, "demo", "1.0.0");
@@ -682,7 +682,7 @@ describe("catalogue reinstall and rollback", () => {
       title: "second",
       archivePayload: { "index.html": encoder.encode("<!doctype html><title>tampered</title>") },
     });
-    await writeArchive(catalogueRoot, "demo-1.0.0.suitepack", tampered.archive);
+    await writeArchive(catalogueRoot, "demo-1.0.0.suiteminiapp", tampered.archive);
 
     const entries = await loadCatalogue(catalogueRoot, trust(keys.publicKeyBase64));
     const entry = entries.find((candidate) => candidate.version === "1.0.0");
@@ -706,7 +706,7 @@ describe("catalogue reinstall and rollback", () => {
     const keys = await generatePackKeyPair();
     await writeArchive(
       catalogueRoot,
-      "demo-1.0.0.suitepack",
+      "demo-1.0.0.suiteminiapp",
       (await fixture({ keys, title: "first" })).archive,
     );
     await installFromCatalogue(catalogueRoot, packsRoot, keys.publicKeyBase64, "demo", "1.0.0");
@@ -716,7 +716,7 @@ describe("catalogue reinstall and rollback", () => {
       version: "1.1.0",
       archivePayload: { "index.html": encoder.encode("<!doctype html><title>tampered</title>") },
     });
-    await writeArchive(catalogueRoot, "demo-1.1.0.suitepack", tampered.archive);
+    await writeArchive(catalogueRoot, "demo-1.1.0.suiteminiapp", tampered.archive);
 
     const entries = await loadCatalogue(catalogueRoot, trust(keys.publicKeyBase64));
     const entry = entries.find((candidate) => candidate.version === "1.1.0");
@@ -738,7 +738,7 @@ describe("catalogue reinstall and rollback", () => {
     const dataRoot = await temporaryRoot();
     const packsRoot = join(dataRoot, "packs");
     const pack = await fixture();
-    await writeArchive(dataRoot, "demo.suitepack", pack.archive);
+    await writeArchive(dataRoot, "demo.suiteminiapp", pack.archive);
     const entries = await loadCatalogue(dataRoot, trust(pack.publicKey));
     const entry = entries.find((candidate) => candidate.trusted);
     if (entry === undefined) throw new Error("missing catalogue entry");

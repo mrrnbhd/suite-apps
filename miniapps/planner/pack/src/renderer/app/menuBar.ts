@@ -3,7 +3,7 @@ import {
 	type MenuSlotAction,
 	type MenuSlots,
 	SUITE_MENU_SLOTS_FORMAT,
-} from "@suite/contracts";
+} from "@suite/miniapp/contracts";
 import { type SyncInfo, todayKey } from "../../core/index.js";
 import { type MenuBarBridge, useMenuAction, useMenuSlots } from "@suite/ui";
 import { useEffect, useMemo, useState } from "react";

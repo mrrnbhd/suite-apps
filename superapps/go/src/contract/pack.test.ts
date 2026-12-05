@@ -1,9 +1,9 @@
-import type { SuiteWidget } from "@suite/contracts/widgets";
 import {
   generatePackKeyPair,
   signPackManifest,
   verifyPackSignature as verifySharedPackSignature,
-} from "@suite/pack";
+} from "@suite/miniapp";
+import type { SuiteWidget } from "@suite/miniapp/contracts/widgets";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   bytesToBase64,
@@ -41,7 +41,7 @@ async function sign(manifest: Omit<PackManifest, "signature">): Promise<string> 
 async function makeManifest(overrides: Partial<PackManifest> = {}): Promise<PackManifest> {
   const body = encoder.encode("<!doctype html><title>pack</title>\n");
   const core = {
-    format: "suite.pack" as const,
+    format: "suite.miniapp" as const,
     id: "probe",
     name: "Probe",
     version: "1.0.0",
@@ -348,12 +348,12 @@ describe("verifyPackSignature", () => {
   });
 
   it("verifies the one artifact the shared build signs", async () => {
-    // The build scripts sign with `@suite/pack`; Go must verify the same bytes,
+    // The build scripts sign with `@suite/miniapp`; Go must verify the same bytes,
     // including the fields only the desktop host used to parse. This is what
-    // makes one `.suitepack` installable on both.
+    // makes one `.suiteminiapp` installable on both.
     const pair = await generatePackKeyPair();
     const core = {
-      format: "suite.pack",
+      format: "suite.miniapp",
       id: "planner",
       name: "Suite Planner",
       description: "A local-first day plan in one file.",

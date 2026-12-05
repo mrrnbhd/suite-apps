@@ -2,7 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import type { Dirent } from "node:fs";
 import { copyFile, lstat, mkdir, open, readdir, readFile, rename, rm } from "node:fs/promises";
 import { basename, dirname, join, sep } from "node:path";
-import type { PackDocument } from "@suite/pack/manifest";
+import type { PackDocument } from "@suite/miniapp/manifest";
 import { isSafeContainerId } from "./container.js";
 import { isSafePackId } from "./packs.js";
 import type { DocumentRecord, DocumentSummary } from "./shared.js";

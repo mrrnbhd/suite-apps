@@ -221,7 +221,7 @@ describe("the pack ledger", () => {
     draw({ packs: [], catalogue: [], cataloguePresent: false, onAddPack });
     expect(screen.getByText("No apps yet")).toBeInTheDocument();
     expect(
-      screen.getByText(/Open a signed .suitepack file/u),
+      screen.getByText(/Open a signed .suiteminiapp file/u),
     ).toBeInTheDocument();
     fireEvent.click(
       screen.getAllByRole("button", {

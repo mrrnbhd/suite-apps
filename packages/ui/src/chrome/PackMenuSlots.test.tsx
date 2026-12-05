@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import type { MenuSlots } from "@suite/contracts";
+import type { MenuSlots } from "@suite/miniapp/contracts";
 import { packMenuZones } from "./PackMenuSlots.js";
 
 const slots: MenuSlots = {

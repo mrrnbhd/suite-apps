@@ -1,4 +1,4 @@
-import type { MenuSlotAction, MenuSlots } from "@suite/contracts";
+import type { MenuSlotAction, MenuSlots } from "@suite/miniapp/contracts";
 import { type ReactNode } from "react";
 /**
  * The active pack's material, drawn in the host's one menu bar.

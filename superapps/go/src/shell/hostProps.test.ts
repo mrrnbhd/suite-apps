@@ -1,5 +1,5 @@
-import type { Screen } from "@suite/screens";
-import { SUITE_SCREEN_FORMAT, SUITE_SCREEN_VERSION } from "@suite/screens";
+import type { Screen } from "@suite/miniapp/screens";
+import { SUITE_SCREEN_FORMAT, SUITE_SCREEN_VERSION } from "@suite/miniapp/screens";
 import { describe, expect, it } from "vitest";
 import type { CatalogueEntry } from "../host/catalogue.js";
 import type { InstalledPack } from "../host/packs.js";
@@ -17,7 +17,7 @@ import {
 function pack(id: string, name: string, version = "1.0.0"): InstalledPack {
   return {
     manifest: {
-      format: "suite.pack",
+      format: "suite.miniapp",
       id,
       name,
       version,
@@ -54,7 +54,7 @@ function catalogueEntry(id: string, name: string): CatalogueEntry {
     platform: { state: "available", reason: null },
     sizeBytes: 2048,
     sha256: "a".repeat(64),
-    url: "https://flatpak.suite.run/a.suitepack",
+    url: "https://flatpak.suite.run/a.suiteminiapp",
     publisher: "suite",
     installedVersion: null,
     action: "install",

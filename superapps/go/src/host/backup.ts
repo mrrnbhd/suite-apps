@@ -8,7 +8,7 @@ import {
   createBackup,
   DEFAULT_BACKUP_LIMITS,
   openBackup,
-} from "@suite/host-policy/backup";
+} from "@suite/superapp-runtime/policy/backup";
 
 /**
  * Suite Go's encrypted backup adapter.

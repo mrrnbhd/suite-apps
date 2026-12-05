@@ -29,8 +29,8 @@ import {
   parsePackManifest,
   publisherKeyFingerprint,
   signPackManifest,
-} from "@suite/pack";
-import { buildPackArchive } from "@suite/pack-host";
+} from "@suite/miniapp";
+import { buildPackArchive } from "@suite/superapp-runtime/host";
 import { checkForSlopUpdate, prepareSlopUpdate, silentInstallerArgs } from "../dist/appUpdater.js";
 import { catalogueEntry } from "../dist/catalogue.js";
 import { catalogueIndexUrlFor, loadCatalogueIndex } from "../dist/indexTrust.js";
@@ -59,7 +59,7 @@ async function signedArchive(keyPair, version) {
     "index.html": encoder.encode(`<!doctype html><title>Smoke ${version}</title>`),
   };
   const core = {
-    format: "suite.pack",
+    format: "suite.miniapp",
     id: "smoke-pack",
     name: "Smoke pack",
     version,

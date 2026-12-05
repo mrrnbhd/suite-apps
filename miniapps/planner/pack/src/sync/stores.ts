@@ -1,5 +1,5 @@
-import type { FilesService } from "@suite/pack-runtime";
-import type { SyncStores } from "@suite/sync-desktop";
+import type { FilesService } from "@suite/miniapp-runtime";
+import type { SyncStores } from "@suite/miniapp-runtime/sync";
 import {
   addContact as addToBook,
   contactsFileSchema,
@@ -16,7 +16,7 @@ import {
   type SyncContact,
 } from "@suite/sync";
 
-import type { PendingJoin } from "@suite/sync-desktop";
+import type { PendingJoin } from "@suite/miniapp-runtime/sync";
 
 /**
  * The sync state this pack keeps in its own files root.

@@ -12,7 +12,7 @@ import {
   SUITE_SCREEN_VERSION,
   screenPlacementCount,
   sizeCells,
-} from "@suite/screens";
+} from "@suite/miniapp/screens";
 import type { KeyValueStore } from "../contract/index.js";
 
 /**
@@ -20,7 +20,7 @@ import type { KeyValueStore } from "../contract/index.js";
  *
  * A Screen is the host's own composition: which widgets exist, at what size, with
  * which instance settings. It is not a pack document and it never holds app data.
- * `@suite/screens` owns the shape, the Loro containers and every mutation; this
+ * `@suite/miniapp/screens` owns the shape, the Loro containers and every mutation; this
  * module owns the one thing that package cannot: where the bytes live.
  *
  * The store is the shell's key-value store rather than a file, because a WebView has

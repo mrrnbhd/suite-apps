@@ -65,7 +65,7 @@ protocols:
 # one: `main.ts` routes the argument through the same verified, confirmed path as
 # the file picker. A pack file is signed and checked before anything is written.
 fileAssociations:
-  - ext: suitepack
+  - ext: suiteminiapp
     name: Suite pack
     description: A signed Suite app pack
     role: Editor

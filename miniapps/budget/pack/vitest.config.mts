@@ -4,13 +4,9 @@ import react from "@vitejs/plugin-react";
 import { defineConfig } from "vitest/config";
 
 const runtime = fileURLToPath(
-  new URL("../../../packages/pack-runtime/src/index.ts", import.meta.url),
+  new URL("../../../packages/miniapp-runtime/src/index.ts", import.meta.url),
 );
 const ui = fileURLToPath(new URL("../../../packages/ui/src/index.ts", import.meta.url));
-const documentRuntime = fileURLToPath(
-  new URL("../../../packages/document-runtime/src/index.ts", import.meta.url),
-);
-
 const repoRoot = fileURLToPath(new URL("../../../", import.meta.url));
 
 export default defineConfig({
@@ -36,9 +32,8 @@ export default defineConfig({
         plugins: [react()],
         resolve: {
           alias: {
-            "@suite/pack-runtime": runtime,
+            "@suite/miniapp-runtime": runtime,
             "@suite/ui": ui,
-            "@suite/document-runtime": documentRuntime,
           },
         },
         test: {

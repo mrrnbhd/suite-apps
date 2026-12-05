@@ -178,7 +178,7 @@ checksum and installer downloads. The feed design is recorded in
 The catalogue has two sources, and the Apps widget names the one in use. The local directory is
 `.suitepack` files under `<dataRoot>/catalogue` (or `SUITE_DESK_CATALOGUE`). The published index is
 `https://flatpak.suite.run/index.json` (or `SUITE_DESK_INDEX`), fetched at launch and verified
-against the operator key pinned in `packages/pack/src/pinnedKey.ts`, which both hosts import. The
+against the operator key pinned in `packages/miniapp/src/pinnedKey.ts`, which both hosts import. The
 pin is a compile-time constant, never a value the index supplies. An index entry is listed only
 after the index verified; the archive it names is still read and verified before it is listed, and
 again before install.

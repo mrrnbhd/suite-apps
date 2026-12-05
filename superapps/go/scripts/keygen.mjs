@@ -2,7 +2,7 @@
 /**
  * Make a pack-signing keypair, once.
  *
- * Prints the public half for `SUITE_PACK_PUBLIC_KEY` in `packages/pack/src/pinnedKey.ts` and the
+ * Prints the public half for `SUITE_PACK_PUBLIC_KEY` in `packages/miniapp/src/pinnedKey.ts` and the
  * private half for wherever release secrets live. `PACK_PUBLIC_KEY` in `superapps/go/src/host/packs.ts`
  * re-exports the pin, so a rotation edits the shared constant and rebuilds every pack. Nothing here
  * is stored: a key this script wrote to disk would be a key in a repository, and this repository is

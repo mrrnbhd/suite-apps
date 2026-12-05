@@ -7,7 +7,7 @@
  * verifies the signature, the manifest hashes, the publisher trust and the host fit before
  * it writes anything, so an archive this refuses is one the app would refuse too.
  *
- *   node superapps/desk/scripts/install-local-pack.mjs <pack.suitepack> [...]
+ *   node superapps/desk/scripts/install-local-pack.mjs <pack.suiteminiapp> [...]
  *
  * The host modules are loaded from `dist` through computed paths on purpose. They are build
  * output, and a static `../dist/x.js` import sends Biome through the workspace symlinks
@@ -31,7 +31,7 @@ const packsRoot = join(dataRoot, "packs");
 
 const files = process.argv.slice(2);
 if (files.length === 0) {
-  console.error("usage: install-local-pack.mjs <pack.suitepack> [...]");
+  console.error("usage: install-local-pack.mjs <pack.suiteminiapp> [...]");
   process.exit(1);
 }
 

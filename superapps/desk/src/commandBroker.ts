@@ -7,7 +7,7 @@ import {
   type CommandSearchResult,
   isScopeId,
   parseCommandProviderResponse,
-} from "@suite/contracts/commands";
+} from "@suite/miniapp/contracts/commands";
 import {
   type CommandApp,
   type CommandEntry,

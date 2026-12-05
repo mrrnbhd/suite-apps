@@ -1,4 +1,4 @@
-import { createPackHost, type PackHost } from "@suite/pack-runtime";
+import { createPackHost, type PackHost } from "@suite/miniapp-runtime";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { FrameEnvelope, FrameRequest, ModuleHost } from "../contract/index.js";
 import { createFrameServer } from "./frameBridge.js";
@@ -130,7 +130,7 @@ function harness(options: { readonly context?: PackBootstrapContext } = {}): Har
   const server = createFrameServer({
     host: host(),
     manifest: () => ({
-      format: "suite.pack",
+      format: "suite.miniapp",
       id: "alpha",
       name: "Alpha",
       version: "1.0.0",

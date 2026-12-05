@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { mkdtemp, readdir, readFile, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { PackBlob } from "@suite/pack";
+import type { PackBlob } from "@suite/miniapp";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { BlobStores } from "./blobs.js";
 import {

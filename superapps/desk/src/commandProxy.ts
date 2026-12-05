@@ -1,4 +1,4 @@
-import type { CommandOutcome } from "@suite/contracts";
+import type { CommandOutcome } from "@suite/miniapp/contracts";
 import type { CommandInvokeResult } from "@suite/ui/chrome";
 import type { CommandListing, ScopeView, SearchView } from "./commandBroker.js";
 import { commandClearsQuery, commandInvocationArgs, isOverlayCommand } from "./shared.js";

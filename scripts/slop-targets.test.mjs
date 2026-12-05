@@ -21,9 +21,8 @@ const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 const PROJECTS = [
   { name: "@suite/theme", dir: "packages/theme", dependencies: [] },
   { name: "@suite/ui", dir: "packages/ui", dependencies: ["@suite/theme"] },
-  { name: "@suite/contracts", dir: "packages/contracts", dependencies: [] },
-  { name: "@suite/pack", dir: "packages/pack", dependencies: ["@suite/contracts"] },
-  { name: "@suite/desk", dir: "superapps/desk", dependencies: ["@suite/ui", "@suite/pack"] },
+  { name: "@suite/miniapp", dir: "packages/miniapp", dependencies: [] },
+  { name: "@suite/desk", dir: "superapps/desk", dependencies: ["@suite/ui", "@suite/miniapp"] },
   { name: "@suite/go", dir: "superapps/go", dependencies: ["@suite/ui"] },
   { name: "@suite/canvas", dir: "miniapps/canvas", dependencies: ["@suite/ui"] },
 ];
@@ -70,8 +69,8 @@ describe("slop host scoping", () => {
   });
 
   it("builds only the host that depends on the package", () => {
-    const result = selected(["packages/contracts/src/index.ts"]);
-    assert.equal(result.desk, true, "Desk reaches contracts through @suite/pack");
+    const result = selected(["packages/miniapp/src/contracts/index.ts"]);
+    assert.equal(result.desk, true, "Desk reaches contracts through @suite/miniapp");
     assert.equal(result.go, false, "Go does not depend on contracts in this graph");
   });
 
@@ -147,7 +146,7 @@ describe("slop targets in this repository", () => {
 
   it("scopes a real shared package change to both hosts", () => {
     const result = computeSlopTargets({
-      paths: ["packages/pack/src/catalogue.ts"],
+      paths: ["packages/miniapp/src/catalogue.ts"],
       projects: readProjects(ROOT),
       targets: slopTargets(PIPELINE),
     });
@@ -156,15 +155,15 @@ describe("slop targets in this repository", () => {
   });
 
   it("keeps a shared package in each host's dependency closure", () => {
-    // A host-only build still has to produce @suite/pack's dist; the workflow
+    // A host-only build still has to produce @suite/miniapp's dist; the workflow
     // cannot drop the dependency build when it drops one host (#448).
     const projects = readProjects(ROOT);
     const byName = new Map(projects.map((project) => [project.name, project]));
     for (const target of slopTargets(PIPELINE)) {
       const host = byName.get(target.package);
       assert.ok(
-        host.dependencies.includes("@suite/pack"),
-        `${target.package} imports @suite/pack`,
+        host.dependencies.includes("@suite/miniapp"),
+        `${target.package} imports @suite/miniapp`,
       );
     }
   });

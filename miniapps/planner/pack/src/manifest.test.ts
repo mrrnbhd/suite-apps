@@ -1,6 +1,6 @@
 import { SCHEMA_VERSION, WORKSPACE_FILE_FORMAT } from "./core/index.js";
 import { describe, expect, it } from "vitest";
-import manifestText from "../manifest.json?raw";
+import manifestText from "../miniapp.json?raw";
 
 /**
  * The source manifest and Planner's document layer agree.

@@ -12,9 +12,9 @@
  * What it checks, for every declared packable app:
  *
  *   1. `pack/` holds the required files and has at least one pack test.
- *   2. `manifest.json`'s version equals the app's `package.json` version.
+ *   2. `miniapp.json`'s version equals the app's `package.json` version.
  *   3. No generated directory (`dist/`, `node_modules/`, …) is in the tree.
- *   4. `manifest.json` names no field, value or capability the shipped schema
+ *   4. `miniapp.json` names no field, value or capability the shipped schema
  *      does not define (S3.7). The field list is read from
  *      `docs/spec/manifest.schema.json`; this file does not repeat it.
  *   5. Every declared `platforms` kind that this tree has a host for can actually
@@ -36,13 +36,13 @@ import { fileURLToPath } from "node:url";
 // The host declarations are the same values Desk and Go import. Node's type
 // stripping loads this source file without a build step; the file has no runtime
 // imports of its own.
-import { HOST_DECLARATIONS, platformFit } from "../packages/pack/src/platforms.ts";
+import { HOST_DECLARATIONS, platformFit } from "../packages/miniapp/src/platforms.ts";
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 
 /** The minimum a pack source directory holds. Extra files are allowed. */
 export const REQUIRED = [
-  { path: "manifest.json", kind: "file" },
+  { path: "miniapp.json", kind: "file" },
   { path: "vite.config.ts", kind: "file" },
   { path: "README.md", kind: "file" },
   { path: "src", kind: "directory" },
@@ -184,7 +184,7 @@ export function schemaProblems(schema, manifest) {
     }
   }
 
-  visit(schema, manifest, "manifest.json");
+  visit(schema, manifest, "miniapp.json");
   return problems;
 }
 
@@ -361,7 +361,7 @@ export function checkPackShape({
       );
     }
 
-    const manifestPath = join(packDir, "manifest.json");
+    const manifestPath = join(packDir, "miniapp.json");
     if (!isFile(manifestPath)) continue;
     const manifest = readJson(manifestPath);
 
@@ -429,7 +429,7 @@ is docs/build-a-pack/authoring.md.
 
   const result = checkPackShape();
   for (const pack of result.packs) {
-    const manifestPath = join(ROOT, pack.dir, "manifest.json");
+    const manifestPath = join(ROOT, pack.dir, "miniapp.json");
     const manifest = isFile(manifestPath) ? readJson(manifestPath) : null;
     process.stdout.write(
       `ok    ${pack.app.padEnd(10)} ${pack.dir}  packs for: ${platformsSummary(manifest)}\n`,

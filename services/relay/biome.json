@@ -3,11 +3,25 @@
   "vcs": {
     "enabled": true,
     "clientKind": "git",
-    "useIgnoreFile": true
+    "useIgnoreFile": false
   },
   "files": {
     "ignoreUnknown": true,
-    "includes": ["**", "!**/dist", "!**/node_modules", "!**/release"]
+    "includes": [
+      "src/**",
+      "packages/**",
+      "app/**",
+      "scripts/**",
+      "deploy/**",
+      "*.ts",
+      "*.mjs",
+      "*.json",
+      "*.yml",
+      "*.yaml",
+      "!**/dist",
+      "!**/node_modules",
+      "!**/release"
+    ]
   },
   "formatter": {
     "enabled": true,

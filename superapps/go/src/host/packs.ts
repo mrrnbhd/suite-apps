@@ -1,12 +1,12 @@
 import { Directory, Filesystem } from "@capacitor/filesystem";
-import { SUITE_PACK_PUBLIC_KEY } from "@suite/pack/pinned-key";
-import { GO_HOST, platformFit } from "@suite/pack/platforms";
+import { SUITE_PACK_PUBLIC_KEY } from "@suite/miniapp/pinned-key";
+import { GO_HOST, platformFit } from "@suite/miniapp/platforms";
 import {
   buildPackArchive,
   PackArchiveError,
   type PackArchiveLimits,
   readPackArchive,
-} from "@suite/pack-host/archive";
+} from "@suite/superapp-runtime/host/archive";
 import {
   bytesToBase64,
   checkNetworkPolicy,
@@ -54,7 +54,7 @@ export const MAX_ARCHIVE_BYTES = 64 * MIB;
 /**
  * The key that signs packs, re-exported from the shared trust root.
  *
- * `@suite/pack` pins `SUITE_PACK_PUBLIC_KEY` at `packages/pack/src/pinnedKey.ts`, and the desktop
+ * `@suite/miniapp` pins `SUITE_PACK_PUBLIC_KEY` at `packages/miniapp/src/pinnedKey.ts`, and the desktop
  * host reads the same constant. Keeping one copy is the point: two pins would let the phone and the
  * desktop accept different packs while both calling themselves Suite. An empty value refuses every
  * pack, which is the correct default for a build with no key: an unverified pack is never better
@@ -85,7 +85,7 @@ export const HOST_VERSION = 1;
 /**
  * The pack capabilities this host actually serves.
  *
- * The list itself lives in `@suite/pack/platforms`, beside Desk's, so the
+ * The list itself lives in `@suite/miniapp/platforms`, beside Desk's, so the
  * catalogue compares one shared fact rather than a copy that drifts. Go serves
  * `documents`, `storage`, `recents`, `notifications`, `files` and the per-pack
  * `identity.pack`; `network` is the pack's own declared egress, which the host
@@ -179,7 +179,7 @@ export function packFileUrl(absoluteDir: string, relativePath: string): string {
 
 interface ManifestEnvelope {
   readonly manifest: PackManifest;
-  /** Payload files from the archive, excluding `manifest.json`. */
+  /** Payload files from the archive, excluding `miniapp.json`. */
   readonly files: ReadonlyMap<string, Uint8Array>;
 }
 
@@ -221,7 +221,7 @@ function unsupportedCapability(
  * `readPackArchive` is the same reader the desktop host uses: it streams the zip, checks each
  * entry's declared size before decompressing and the bytes produced after, and refuses unsafe
  * paths, duplicates, symlinks and non-regular entries, too many files, and an archive without a
- * root `manifest.json`. This function owns only the manifest parse; the archive owns the zip.
+ * root `miniapp.json`. This function owns only the manifest parse; the archive owns the zip.
  */
 async function readEnvelope(
   bytes: Uint8Array,
@@ -251,7 +251,7 @@ async function readEnvelope(
   } catch {
     return {
       ok: false,
-      issue: refusal("invalid", "That pack's manifest.json is not valid JSON."),
+      issue: refusal("invalid", "That pack's miniapp.json is not valid JSON."),
     };
   }
 
@@ -333,7 +333,7 @@ async function pathExists(path: string): Promise<boolean> {
 }
 
 interface InstalledListing {
-  /** Relative slash-separated paths, `manifest.json` included. */
+  /** Relative slash-separated paths, `miniapp.json` included. */
   readonly files: readonly string[];
   /** Entries that are neither a regular file nor a directory. */
   readonly nonRegular: readonly string[];
@@ -344,7 +344,7 @@ interface InstalledListing {
  *
  * The plugin's `readdir` reports each entry's type. A symlink or a device node is refused rather
  * than read: a pack's files are bytes it declared, and a link is a path outside the pack wearing
- * one of those names. `manifest.json` is listed too so the caller can exempt it from the file set.
+ * one of those names. `miniapp.json` is listed too so the caller can exempt it from the file set.
  */
 async function listInstalledFiles(directory: string, prefix = ""): Promise<InstalledListing> {
   const listing = await Filesystem.readdir({ path: directory, directory: Directory.Data });
@@ -505,9 +505,9 @@ export function createPackStore(
 
     let raw: unknown;
     try {
-      raw = JSON.parse(await readTextFile(`${dir}/manifest.json`));
+      raw = JSON.parse(await readTextFile(`${dir}/miniapp.json`));
     } catch {
-      return refuse("unreadable", `${id} ${version} has no readable manifest.json.`);
+      return refuse("unreadable", `${id} ${version} has no readable miniapp.json.`);
     }
 
     const parsed = parsePackManifest(raw);
@@ -558,8 +558,8 @@ export function createPackStore(
     }
 
     const listed = new Set(manifest.files.map((file) => file.path));
-    if (listed.has("manifest.json")) {
-      return refuse("invalid", `${id} ${version} lists manifest.json as a payload file.`);
+    if (listed.has("miniapp.json")) {
+      return refuse("invalid", `${id} ${version} lists miniapp.json as a payload file.`);
     }
     if ([...listed].some(isHostGeneratedEntry)) {
       return refuse(
@@ -569,7 +569,7 @@ export function createPackStore(
     }
 
     const extra = listing.files.filter(
-      (path) => path !== "manifest.json" && !listed.has(path) && !isHostGeneratedEntry(path),
+      (path) => path !== "miniapp.json" && !listed.has(path) && !isHostGeneratedEntry(path),
     );
     if (extra.length > 0) {
       return refuse("files", `${id} ${version} includes unlisted files: ${extra.join(", ")}.`);
@@ -790,11 +790,11 @@ export function createPackStore(
       }
 
       const listed = new Set(manifest.files.map((file) => file.path));
-      if (listed.has("manifest.json")) {
+      if (listed.has("miniapp.json")) {
         return {
           ok: false,
           reason: "invalid",
-          message: "That pack lists manifest.json as a payload file.",
+          message: "That pack lists miniapp.json as a payload file.",
         };
       }
 
@@ -853,7 +853,7 @@ export function createPackStore(
         await ensureDir(temporary);
         // The manifest is written too, not just the payload. Discovery reads it to decide what
         // is installed, and an install that left it behind would vanish on the next launch.
-        await writeTextFile(`${temporary}/manifest.json`, JSON.stringify(manifest));
+        await writeTextFile(`${temporary}/miniapp.json`, JSON.stringify(manifest));
         for (const file of manifest.files) {
           const content = payload[file.path];
           if (content === undefined) continue;

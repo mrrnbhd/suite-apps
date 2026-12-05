@@ -1,11 +1,11 @@
 import { BudgetDocument, type BudgetSnapshot } from "../../core/index.js";
-import { DocumentReplica as SharedDocumentReplica } from "@suite/document-runtime";
+import { DocumentReplica as SharedDocumentReplica } from "@suite/miniapp-runtime";
 import { createContext, useContext, useSyncExternalStore } from "react";
 
 import { getBridge } from "../platform/bridge";
 
 /**
- * The renderer's replica of the open budget. `@suite/document-runtime` owns the single `observe`
+ * The renderer's replica of the open budget. `@suite/miniapp-runtime` owns the single `observe`
  * call site: edits are merged locally, forwarded to main as CRDT updates, and the UI reads a
  * rebuilt snapshot. This file names Budget's document and bridge for that runtime.
  */

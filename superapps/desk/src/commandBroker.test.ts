@@ -2,7 +2,7 @@ import type {
   CommandProviderRequest,
   CommandProviderResponse,
   PackProviderContribution,
-} from "@suite/contracts/commands";
+} from "@suite/miniapp/contracts/commands";
 import { describe, expect, it, vi } from "vitest";
 import { CommandBroker, type CommandProviderSender } from "./commandBroker";
 import { CommandRecency } from "./commandSurface";

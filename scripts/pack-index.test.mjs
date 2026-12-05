@@ -9,7 +9,7 @@ import {
   parsePackIndexJson,
   sha256Hex,
   verifyPackIndexJson,
-} from "@suite/pack";
+} from "@suite/miniapp";
 import { buildPackIndex, main } from "./pack-index.mjs";
 import { bundlePack } from "./pack.mjs";
 
@@ -43,7 +43,7 @@ async function buildPack(
   const directory = join(root, `${id}-${version}`);
   mkdirSync(join(directory, "assets"), { recursive: true });
   writeFileSync(
-    join(directory, "manifest.json"),
+    join(directory, "miniapp.json"),
     JSON.stringify({
       id,
       name,
@@ -60,7 +60,7 @@ async function buildPack(
   writeFileSync(join(directory, "index.html"), `<!doctype html><title>${name}</title>`);
   writeFileSync(join(directory, "assets", "app.js"), `console.log(${JSON.stringify(id)});`);
   const keys = await generatePackKeyPair();
-  const outPath = join(root, `${id}-${version}.suitepack`);
+  const outPath = join(root, `${id}-${version}.suiteminiapp`);
   await bundlePack({
     directory,
     privateKeyBase64: keys.secretKeyBase64,
@@ -119,7 +119,7 @@ describe("pack-index build", () => {
     assert.deepEqual(canvasEntry.platforms, ["desktop"]);
     assert.equal(canvasEntry.ring, "stable");
     assert.equal(canvasEntry.contractVersion, 1);
-    assert.equal(canvasEntry.archive.url, "https://packs.suite.run/canvas-0.2.0.suitepack");
+    assert.equal(canvasEntry.archive.url, "https://packs.suite.run/canvas-0.2.0.suiteminiapp");
     const canvasBytes = readFileSync(canvas);
     assert.equal(canvasEntry.archive.size, statSync(canvas).size);
     assert.equal(canvasEntry.archive.sha256, await sha256Hex(canvasBytes));
@@ -322,7 +322,7 @@ describe("pack-index build", () => {
       /duplicate entry canvas@0\.2\.0/u,
     );
 
-    const notAnArchive = join(root, "not-a-pack.suitepack");
+    const notAnArchive = join(root, "not-a-pack.suiteminiapp");
     writeFileSync(notAnArchive, "this is not a zip");
     await assert.rejects(
       buildPackIndex({

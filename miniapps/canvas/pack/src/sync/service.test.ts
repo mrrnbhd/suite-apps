@@ -8,7 +8,7 @@ import {
 import {
   createSyncStoresFor,
   type SyncStoreFiles,
-} from "@suite/sync-desktop/relay";
+} from "@suite/miniapp-runtime/relay";
 import { describe, expect, it, vi } from "vitest";
 
 import { createPackSyncService } from "./service.js";

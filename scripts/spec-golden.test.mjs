@@ -11,7 +11,7 @@ import {
   verifyGoldenVector,
 } from "./spec-golden.mjs";
 
-const GOLDEN_CANONICAL_BYTES = 1352;
+const GOLDEN_CANONICAL_BYTES = 1355;
 
 function tamperedSignature(vector) {
   const signature = Buffer.from(vector.signature.trim(), "base64");
@@ -24,7 +24,7 @@ function tamperedSignature(vector) {
 
 describe("the golden vector", () => {
   // spec: S3.4
-  it("verifies with node:crypto and no @suite/pack import", () => {
+  it("verifies with node:crypto and no @suite/miniapp import", () => {
     const vector = readGoldenVector();
     const result = verifyGoldenVector(vector);
     assert.deepEqual(result.problems, []);
@@ -48,7 +48,7 @@ describe("the golden vector", () => {
   // spec: S3.11
   it("signs and verifies a vector that carries both ring and minHost in field order", () => {
     const manifest = {
-      format: "suite.pack",
+      format: "suite.miniapp",
       id: "rings",
       name: "Rings",
       version: "1.0.0",

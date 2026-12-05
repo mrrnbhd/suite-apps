@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Build a signed catalogue index from built `.suitepack` archives (S12.2).
+ * Build a signed catalogue index from built `.suiteminiapp` archives (S12.2).
  *
  * The publisher does not hand-write the index: it is a function of the artifacts
  * the pack build already produced. Each archive is read, its manifest signature
@@ -12,7 +12,7 @@
  *                               --sequence <n> --expires <ISO timestamp>
  *                               [--previous <sha256>] [--threshold <n>]
  *                               [--generated-at <ISO timestamp>]
- *                               [--key <base64>]… <file.suitepack>…
+ *                               [--key <base64>]… <file.suiteminiapp>…
  *
  * `--key` is an operator signing key, repeatable. It never falls back to the
  * pack publisher key: an index and a pack are separate trust roots. The same
@@ -45,8 +45,8 @@ import {
   signPackIndex,
   verifyPackFiles,
   verifyPackSignature,
-} from "@suite/pack";
-import { readPackArchive } from "@suite/pack-host";
+} from "@suite/miniapp";
+import { readPackArchive } from "@suite/superapp-runtime/host";
 
 /** A DER Ed25519 PKCS#8 key is a fixed 16-byte prefix and the 32-byte seed. */
 const ED25519_PKCS8_PREFIX = Buffer.from("302e020100300506032b657004220420", "hex");
@@ -157,7 +157,7 @@ export async function buildPackIndex({
 }) {
   const entries = Array.isArray(givenEntries) ? [...givenEntries] : [];
   if (entries.length === 0 && (!Array.isArray(archives) || archives.length === 0)) {
-    throw new Error("At least one built .suitepack archive or a reused entry is required.");
+    throw new Error("At least one built .suiteminiapp archive or a reused entry is required.");
   }
   if (typeof urlBase !== "string" || urlBase.length === 0) {
     throw new Error("A --url-base is required, so the index carries a stable archive URL.");
@@ -168,7 +168,7 @@ export async function buildPackIndex({
 
   if (givenEntries === undefined) {
     if (!Array.isArray(archives) || archives.length === 0) {
-      throw new Error("At least one built .suitepack archive is required.");
+      throw new Error("At least one built .suiteminiapp archive is required.");
     }
     for (const archive of archives) {
       entries.push(await archiveEntry(archive, urlBase));
@@ -221,10 +221,10 @@ function usage() {
                               --sequence <n> --expires <ISO timestamp>
                               [--previous <sha256>] [--threshold <n>]
                               [--generated-at <ISO timestamp>]
-                              [--key <base64>]… <file.suitepack>…
+                              [--key <base64>]… <file.suiteminiapp>…
 
   --out           index file to write; default index.json
-  --url-base      HTTPS directory the .suitepack archives are published under
+  --url-base      HTTPS directory the .suiteminiapp archives are published under
   --sequence      catalogue generation; it must increase on every publish
   --expires       after this instant a host refuses the index
   --previous      digest of the index this one replaces; required after sequence 1

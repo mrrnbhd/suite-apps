@@ -1,6 +1,6 @@
-import type { FileHandle, FilesService, RelayConnection } from "@suite/pack-runtime";
+import type { FileHandle, FilesService, RelayConnection } from "@suite/miniapp-runtime";
 import { createDeviceIdentity, createWorkspaceGroup, RELAY_PROTOCOL_VERSION } from "@suite/sync";
-import { createSyncStoresFor } from "@suite/sync-desktop/relay";
+import { createSyncStoresFor } from "@suite/miniapp-runtime/relay";
 import { describe, expect, it, vi } from "vitest";
 
 import { createPackSyncAdapter } from "./adapter.js";

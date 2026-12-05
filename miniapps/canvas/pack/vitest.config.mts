@@ -9,13 +9,13 @@ const require = createRequire(import.meta.url);
 const reactDir = dirname(require.resolve("react/package.json"));
 const reactDomDir = dirname(require.resolve("react-dom/package.json"));
 const runtime = fileURLToPath(
-  new URL("../../../packages/pack-runtime/src/index.ts", import.meta.url),
+  new URL("../../../packages/miniapp-runtime/src/index.ts", import.meta.url),
 );
 const sync = fileURLToPath(
-  new URL("../../../services/relay/packages/protocol/src/index.ts", import.meta.url),
+  new URL("../../../packages/sync/src/index.ts", import.meta.url),
 );
 const syncDesktopRelay = fileURLToPath(
-  new URL("../../../packages/sync-desktop/src/relay.ts", import.meta.url),
+  new URL("../../../packages/miniapp-runtime/src/relay.ts", import.meta.url),
 );
 const ui = fileURLToPath(new URL("../../../packages/ui/src/index.ts", import.meta.url));
 const repoRoot = fileURLToPath(new URL("../../..", import.meta.url));
@@ -35,9 +35,9 @@ export default defineConfig({
       { find: /^react\/(.*)$/, replacement: join(reactDir, "$1") },
       { find: /^react-dom$/, replacement: join(reactDomDir, "index.js") },
       { find: /^react-dom\/(.*)$/, replacement: join(reactDomDir, "$1") },
-      { find: "@suite/pack-runtime", replacement: runtime },
+      { find: /^@suite\/miniapp-runtime\/relay$/, replacement: syncDesktopRelay },
+      { find: /^@suite\/miniapp-runtime$/, replacement: runtime },
       { find: "@suite/sync", replacement: sync },
-      { find: "@suite/sync-desktop/relay", replacement: syncDesktopRelay },
       { find: "@suite/ui", replacement: ui },
     ],
     dedupe: ["react", "react-dom"],

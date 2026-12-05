@@ -1,5 +1,5 @@
 import { Directory, Filesystem } from "@capacitor/filesystem";
-import { isSafePackId, isSafePublisherId, SUITE_PUBLISHER_ID } from "@suite/pack";
+import { isSafePackId, isSafePublisherId, SUITE_PUBLISHER_ID } from "@suite/miniapp";
 import {
   assertRelativePath,
   FileStoreError,
@@ -7,7 +7,7 @@ import {
   joinUnderRoot,
   LockTable,
   PACK_FILE_MAX_BYTES,
-} from "@suite/pack-host/files/core";
+} from "@suite/superapp-runtime/host/files/core";
 import {
   bytesToBase64,
   type FileEntry,
@@ -25,9 +25,9 @@ import { createFileService } from "./files.js";
  * The mechanics are the desktop's: one root per `(publisher, pack)` under the
  * host's data directory, relative slash-separated paths only, host-owned atomic
  * writes, backups and locks, and the same byte cap. What is different is the
- * filesystem. `PackFileStore` in `@suite/pack-host/files` is Node-backed and
+ * filesystem. `PackFileStore` in `@suite/superapp-runtime/host/files` is Node-backed and
  * cannot be bundled into a WebView, so this store enforces the shared rules
- * (`@suite/pack-host/files/core`) over Capacitor's Filesystem plugin.
+ * (`@suite/superapp-runtime/host/files/core`) over Capacitor's Filesystem plugin.
  *
  * Two guarantees need a sentence each:
  *

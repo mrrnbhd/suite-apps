@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseMenuSlots } from "@suite/contracts";
+import { parseMenuSlots } from "@suite/miniapp/contracts";
 import { MENU_IDS, plannerMenuSlots, viewIdFromAction } from "./menuBar";
 
 describe("Planner's bar material", () => {

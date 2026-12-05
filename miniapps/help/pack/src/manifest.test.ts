@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import manifestText from "../manifest.json?raw";
+import manifestText from "../miniapp.json?raw";
 
 /**
  * Help's source manifest and the app that owns it agree.

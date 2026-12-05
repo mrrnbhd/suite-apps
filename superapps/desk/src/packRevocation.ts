@@ -9,7 +9,7 @@ import {
   signBytes,
   type TrustedPublisher,
   verifyBytes,
-} from "@suite/pack";
+} from "@suite/miniapp";
 
 /**
  * Pack revocation advisories (S2.4).
@@ -30,7 +30,7 @@ import {
  * of being guessed at. That gap is the reason S2.4 stays `Partial`.
  */
 
-export const REVOCATION_KIND = "suite.pack-revocation";
+export const REVOCATION_KIND = "suite.miniapp-revocation";
 export const REVOCATION_STORE_FILE = "revocations.json";
 export const REVOCATION_STORE_VERSION = 1;
 

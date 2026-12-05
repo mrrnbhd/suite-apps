@@ -2,7 +2,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, within } from "storybook/test";
 import { BudgetDocument } from "../../../../../miniapps/budget/pack/src/core/index.js";
-import { createMemoryPackHost, memoryDocuments } from "@suite/pack-runtime/testing";
+import { createMemoryPackHost, memoryDocuments } from "@suite/miniapp-runtime/testing";
 import { useEffect, useMemo } from "react";
 import { PlanView } from "../../../../../miniapps/budget/pack/src/renderer/plan/PlanView";
 import { DocumentReplica, WorkspaceContext } from "../../../../../miniapps/budget/pack/src/renderer/store/snapshotStore";

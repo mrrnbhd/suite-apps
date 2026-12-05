@@ -1,7 +1,7 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { checkPublisherTrust, generatePackKeyPair, publisherKeyFingerprint } from "@suite/pack";
+import { checkPublisherTrust, generatePackKeyPair, publisherKeyFingerprint } from "@suite/miniapp";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   checkPublisherRotation,

@@ -1,12 +1,16 @@
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
-import { type ConsentCopy, ConsentRecord, type ConsentStorage } from "@suite/host-policy/consent";
-import type { PackCapability } from "@suite/pack/capabilities";
+import type { PackCapability } from "@suite/miniapp/capabilities";
+import {
+  type ConsentCopy,
+  ConsentRecord,
+  type ConsentStorage,
+} from "@suite/superapp-runtime/policy/consent";
 
 /**
  * The desktop's consent adapter (S4.2, S4.3).
  *
- * The rules live in `@suite/host-policy/consent`; this module is what is
+ * The rules live in `@suite/superapp-runtime/policy/consent`; this module is what is
  * genuinely the desktop's: the file beside the publisher trust store, the atomic
  * write, the quarantined copy, the `[desk]` warning prefix and the copy a person
  * reads. Both install paths and every capability call the shared record through
@@ -15,7 +19,7 @@ import type { PackCapability } from "@suite/pack/capabilities";
  * This module imports no Electron. The dialog lives in `main.ts`.
  */
 
-export * from "@suite/host-policy/consent";
+export * from "@suite/superapp-runtime/policy/consent";
 
 export const CONSENT_FILE = "consent.json";
 

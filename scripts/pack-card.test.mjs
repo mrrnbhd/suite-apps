@@ -81,27 +81,27 @@ function card(overrides = {}) {
 
 describe("the pack card sidecar", () => {
   it("names the card beside the archive and derives its URL from the archive URL", () => {
-    assert.equal(cardFileNameFor("canvas-0.1.13.suitepack"), `canvas-0.1.13${CARD_SUFFIX}`);
+    assert.equal(cardFileNameFor("canvas-0.1.13.suiteminiapp"), `canvas-0.1.13${CARD_SUFFIX}`);
     assert.equal(
-      cardPathForArchive("/tmp/packs/canvas-0.1.13.suitepack"),
+      cardPathForArchive("/tmp/packs/canvas-0.1.13.suiteminiapp"),
       `/tmp/packs/canvas-0.1.13${CARD_SUFFIX}`,
     );
     assert.equal(
-      cardUrlForArchiveUrl("https://flatpak.suite.run/packs/canvas-0.1.13.suitepack"),
+      cardUrlForArchiveUrl("https://flatpak.suite.run/packs/canvas-0.1.13.suiteminiapp"),
       `https://flatpak.suite.run/packs/canvas-0.1.13${CARD_SUFFIX}`,
     );
     // A query survives; a fragment never reaches a server and is dropped.
     assert.equal(
-      cardUrlForArchiveUrl("https://flatpak.suite.run/packs/canvas-0.1.13.suitepack?v=1#x"),
+      cardUrlForArchiveUrl("https://flatpak.suite.run/packs/canvas-0.1.13.suiteminiapp?v=1#x"),
       `https://flatpak.suite.run/packs/canvas-0.1.13${CARD_SUFFIX}?v=1`,
     );
-    assert.throws(() => cardFileNameFor("canvas.zip"), /\.suitepack/u);
-    assert.throws(() => cardUrlForArchiveUrl("https://flatpak.suite.run/packs/canvas.zip"), /\.suitepack/u);
+    assert.throws(() => cardFileNameFor("canvas.zip"), /\.suiteminiapp/u);
+    assert.throws(() => cardUrlForArchiveUrl("https://flatpak.suite.run/packs/canvas.zip"), /\.suiteminiapp/u);
   });
 
   it("writes a readable card beside the archive", () => {
     const root = workspace();
-    const archivePath = join(root, "canvas-0.1.13.suitepack");
+    const archivePath = join(root, "canvas-0.1.13.suiteminiapp");
     const written = writePackCard({ archivePath, manifest });
 
     assert.equal(written.path, join(root, `canvas-0.1.13${CARD_SUFFIX}`));
@@ -140,7 +140,7 @@ describe("the pack card sidecar", () => {
     const shelves = [];
     for (const [id, value] of Object.entries(manifests)) {
       const written = writePackCard({
-        archivePath: join(workspace(), `${id}-${value.version}.suitepack`),
+        archivePath: join(workspace(), `${id}-${value.version}.suiteminiapp`),
         manifest: value,
       });
       assert.equal(written.card.id, id);

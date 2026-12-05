@@ -1,0 +1,187 @@
+{
+  "name": "@suite/miniapp",
+  "version": "0.17.0",
+  "description": "The Suite miniapp contract: the suite.miniapp manifest, capabilities, contributions, screens, widgets, commands, file hashes and Ed25519 verification. Pure TypeScript and WebCrypto; no Node, no Electron, no DOM, no React.",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "development": "./src/index.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./capabilities": {
+      "types": "./dist/capabilities.d.ts",
+      "development": "./src/capabilities.ts",
+      "import": "./dist/capabilities.js",
+      "default": "./dist/capabilities.js"
+    },
+    "./card": {
+      "types": "./dist/card.d.ts",
+      "development": "./src/card.ts",
+      "import": "./dist/card.js",
+      "default": "./dist/card.js"
+    },
+    "./catalogue": {
+      "types": "./dist/catalogue.d.ts",
+      "development": "./src/catalogue.ts",
+      "import": "./dist/catalogue.js",
+      "default": "./dist/catalogue.js"
+    },
+    "./manifest": {
+      "types": "./dist/manifest.d.ts",
+      "development": "./src/manifest.ts",
+      "import": "./dist/manifest.js",
+      "default": "./dist/manifest.js"
+    },
+    "./pinned-key": {
+      "types": "./dist/pinnedKey.d.ts",
+      "development": "./src/pinnedKey.ts",
+      "import": "./dist/pinnedKey.js",
+      "default": "./dist/pinnedKey.js"
+    },
+    "./platforms": {
+      "types": "./dist/platforms.d.ts",
+      "development": "./src/platforms.ts",
+      "import": "./dist/platforms.js",
+      "default": "./dist/platforms.js"
+    },
+    "./signature": {
+      "types": "./dist/signature.d.ts",
+      "development": "./src/signature.ts",
+      "import": "./dist/signature.js",
+      "default": "./dist/signature.js"
+    },
+    "./trust": {
+      "types": "./dist/trust.d.ts",
+      "development": "./src/trust.ts",
+      "import": "./dist/trust.js",
+      "default": "./dist/trust.js"
+    },
+    "./contracts": {
+      "types": "./dist/contracts/index.d.ts",
+      "development": "./src/contracts/index.ts",
+      "import": "./dist/contracts/index.js",
+      "default": "./dist/contracts/index.js"
+    },
+    "./contracts/app-manifest": {
+      "types": "./dist/contracts/appManifest.d.ts",
+      "development": "./src/contracts/appManifest.ts",
+      "import": "./dist/contracts/appManifest.js",
+      "default": "./dist/contracts/appManifest.js"
+    },
+    "./contracts/commands": {
+      "types": "./dist/contracts/commands.d.ts",
+      "development": "./src/contracts/commands.ts",
+      "import": "./dist/contracts/commands.js",
+      "default": "./dist/contracts/commands.js"
+    },
+    "./contracts/deployment": {
+      "types": "./dist/contracts/deployment.d.ts",
+      "development": "./src/contracts/deployment.ts",
+      "import": "./dist/contracts/deployment.js",
+      "default": "./dist/contracts/deployment.js"
+    },
+    "./contracts/menu-bar": {
+      "types": "./dist/contracts/menuBar.d.ts",
+      "development": "./src/contracts/menuBar.ts",
+      "import": "./dist/contracts/menuBar.js",
+      "default": "./dist/contracts/menuBar.js"
+    },
+    "./contracts/deep-link": {
+      "types": "./dist/contracts/deepLink.d.ts",
+      "development": "./src/contracts/deepLink.ts",
+      "import": "./dist/contracts/deepLink.js",
+      "default": "./dist/contracts/deepLink.js"
+    },
+    "./contracts/version": {
+      "types": "./dist/contracts/contractVersion.d.ts",
+      "development": "./src/contracts/contractVersion.ts",
+      "import": "./dist/contracts/contractVersion.js",
+      "default": "./dist/contracts/contractVersion.js"
+    },
+    "./contracts/release": {
+      "types": "./dist/contracts/release.d.ts",
+      "development": "./src/contracts/release.ts",
+      "import": "./dist/contracts/release.js",
+      "default": "./dist/contracts/release.js"
+    },
+    "./contracts/suite-apps": {
+      "types": "./dist/contracts/suiteApps.d.ts",
+      "development": "./src/contracts/suiteApps.ts",
+      "import": "./dist/contracts/suiteApps.js",
+      "default": "./dist/contracts/suiteApps.js"
+    },
+    "./contracts/sync": {
+      "types": "./dist/contracts/sync.d.ts",
+      "development": "./src/contracts/sync.ts",
+      "import": "./dist/contracts/sync.js",
+      "default": "./dist/contracts/sync.js"
+    },
+    "./contracts/widgets": {
+      "types": "./dist/contracts/widgets.d.ts",
+      "development": "./src/contracts/widgets.ts",
+      "import": "./dist/contracts/widgets.js",
+      "default": "./dist/contracts/widgets.js"
+    },
+    "./screens": {
+      "types": "./dist/screens/index.d.ts",
+      "development": "./src/screens/index.ts",
+      "import": "./dist/screens/index.js",
+      "default": "./dist/screens/index.js"
+    },
+    "./screens/document": {
+      "types": "./dist/screens/document.d.ts",
+      "development": "./src/screens/document.ts",
+      "import": "./dist/screens/document.js",
+      "default": "./dist/screens/document.js"
+    },
+    "./screens/fixture": {
+      "types": "./dist/screens/fixture.d.ts",
+      "development": "./src/screens/fixture.ts",
+      "import": "./dist/screens/fixture.js",
+      "default": "./dist/screens/fixture.js"
+    },
+    "./screens/registry": {
+      "types": "./dist/screens/registry.d.ts",
+      "development": "./src/screens/registry.ts",
+      "import": "./dist/screens/registry.js",
+      "default": "./dist/screens/registry.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json && node scripts/copy-fixtures.mjs",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "lint": "node ../../scripts/lint.mjs",
+    "format": "biome format --write .",
+    "check": "node ../../scripts/lint.mjs && tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@noble/ed25519": "^3.2.0",
+    "@noble/hashes": "^2.4.0",
+    "loro-crdt": "^1.17.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.4",
+    "@types/node": "^26.6.5",
+    "typescript": "~5.9.3",
+    "vitest": "5.1.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mrrnbhd/suite-apps.git",
+    "directory": "packages/miniapp"
+  },
+  "author": {
+    "name": "Suite contributors",
+    "email": "maintainers@suite.run"
+  },
+  "license": "MIT"
+}

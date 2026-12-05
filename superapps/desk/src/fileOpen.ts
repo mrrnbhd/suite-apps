@@ -19,7 +19,7 @@ export interface AssociatedFile {
 }
 
 const EXTENSIONS: Readonly<Record<string, AssociatedFileKind>> = {
-  ".suitepack": "pack",
+  ".suiteminiapp": "pack",
   ".screen": "screen",
 };
 

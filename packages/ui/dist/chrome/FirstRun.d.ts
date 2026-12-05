@@ -1,4 +1,4 @@
-import type { PackInstallProgress as PackInstallProgressValue } from "@suite/contracts";
+import type { PackInstallProgress as PackInstallProgressValue } from "@suite/miniapp/contracts";
 import { type Density, type ThemeMode } from "@suite/theme";
 import type { PackStatus } from "./PackCard.js";
 /**

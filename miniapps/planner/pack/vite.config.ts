@@ -35,12 +35,12 @@ export default defineConfig({
     // same names and refuses the Node-only socket factory. The host's relay service is
     // the only transport a pack gets.
     //
-    // The package root also re-exports Node file stores, so the browser points at the
-    // lifecycle source itself. That keeps `node:fs` out of a pack bundle.
-    alias: {
-      "@suite/sync-desktop": browserSyncDesktop,
-      "@suite/sync/node": browserNode,
-    },
+    // The package's Node sync entry re-exports file stores, so the browser points at
+    // the lifecycle source itself. That keeps `node:fs` out of a pack bundle.
+    alias: [
+      { find: /^@suite\/miniapp-runtime\/sync$/, replacement: browserSyncDesktop },
+      { find: /^@suite\/sync\/node$/, replacement: browserNode },
+    ],
   },
   optimizeDeps: {
     // Loro ships a wasm-bindgen entry; pre-bundling it breaks the wasm URL.

@@ -1,4 +1,4 @@
-import type { MenuSlotAction } from "@suite/contracts";
+import type { MenuSlotAction } from "@suite/miniapp/contracts";
 import { type ReactNode } from "react";
 import type { PackMenuControl } from "./PackMenuSlots.js";
 /**

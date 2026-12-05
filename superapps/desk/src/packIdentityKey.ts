@@ -10,7 +10,7 @@ import {
   publicKeyFromSecret,
   publisherKeyFingerprint,
   signBytes,
-} from "@suite/pack";
+} from "@suite/miniapp";
 
 /**
  * The host's device key and the per-pack keys derived from it (S2.6, S4.7).

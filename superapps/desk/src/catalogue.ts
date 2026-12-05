@@ -2,9 +2,9 @@ import { createHash } from "node:crypto";
 import { createReadStream } from "node:fs";
 import { readdir, stat } from "node:fs/promises";
 import { join } from "node:path";
-import type { PackInstallFailedStage, PackInstallProgress } from "@suite/contracts";
-import { type HostDeclaration, isPublisherKey, platformFit, platformFitView } from "@suite/pack";
-import { publisherKeyDigest, publisherKeyFingerprint } from "@suite/pack/trust";
+import { type HostDeclaration, isPublisherKey, platformFit, platformFitView } from "@suite/miniapp";
+import type { PackInstallFailedStage, PackInstallProgress } from "@suite/miniapp/contracts";
+import { publisherKeyDigest, publisherKeyFingerprint } from "@suite/miniapp/trust";
 import {
   checkPackArchive,
   comparePackVersions,
@@ -27,7 +27,7 @@ import type {
  * The pack catalogue.
  *
  * The local directory is the distribution path the decision record names:
- * `.suitepack` files in `<dataRoot>/catalogue` by default, overridable with
+ * `.suiteminiapp` files in `<dataRoot>/catalogue` by default, overridable with
  * `SUITE_DESK_CATALOGUE`. A person may always install from a file without it
  * (S12.1).
  *
@@ -43,7 +43,7 @@ import type {
  * extracted and `installCataloguePack` refuses it again before reading bytes.
  */
 
-const PACK_SUFFIX = ".suitepack";
+const PACK_SUFFIX = ".suiteminiapp";
 const SHA256 = /^[a-f0-9]{64}$/u;
 
 /**
@@ -118,7 +118,7 @@ export function catalogueRootFor(
  * Scan a catalogue directory and, when present, the verified index.
  *
  * A missing directory is an empty catalogue, not a failure: a new machine has
- * nothing to offer yet. Only regular files with the `.suitepack` suffix are
+ * nothing to offer yet. Only regular files with the `.suiteminiapp` suffix are
  * considered; a directory, a symlink or another extension is skipped.
  *
  * An index entry supersedes a local file with the same id and version: the

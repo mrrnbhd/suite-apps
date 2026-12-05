@@ -2,9 +2,9 @@ import { randomUUID } from "node:crypto";
 import type { Dirent, Stats } from "node:fs";
 import { lstat, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
-import { isSafePackPath } from "@suite/pack";
-import { PACK_FILE_MAX_BYTES } from "@suite/pack-host";
-import type { FileEntry, FileFilter, ImportedFolder } from "@suite/pack-runtime";
+import { isSafePackPath } from "@suite/miniapp";
+import type { FileEntry, FileFilter, ImportedFolder } from "@suite/miniapp-runtime";
+import { PACK_FILE_MAX_BYTES } from "@suite/superapp-runtime/host";
 import { type FilesScope, type FilesSender, filesScope, type PackFilesService } from "./files.js";
 import type { IssuedFileHandle } from "./shared.js";
 
@@ -54,7 +54,7 @@ const MIB = 1024 * 1024;
 /**
  * A folder import is bounded exactly as the pack archive reader is (S3.2): a
  * fixed entry count, a per-file size and a total size, all checked before any
- * byte is written. The numbers follow `packages/pack-host/src/archive.ts`.
+ * byte is written. The numbers follow `packages/superapp-runtime/src/host/archive.ts`.
  */
 export const FOLDER_IMPORT_LIMITS = Object.freeze({
   maxEntries: 2048,

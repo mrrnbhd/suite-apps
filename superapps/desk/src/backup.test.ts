@@ -1,7 +1,7 @@
 import { mkdir, mkdtemp, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createBackup, openBackup } from "@suite/host-policy/backup";
+import { createBackup, openBackup } from "@suite/superapp-runtime/policy/backup";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   BackupRestoreError,
@@ -59,7 +59,7 @@ async function populate(root: string): Promise<void> {
   await write(root, "documents/suite/planner/notes.tmp-1", "temp");
   await write(root, "documents/suite/planner/notes.corrupt-123", "corrupt");
   await write(root, "packs/suite/planner/1.0.0/index.html", "pack code");
-  await write(root, "catalogue/pack.suitepack", "archive");
+  await write(root, "catalogue/pack.suiteminiapp", "archive");
   await write(root, "relay/frames.jsonl", "frame");
 }
 

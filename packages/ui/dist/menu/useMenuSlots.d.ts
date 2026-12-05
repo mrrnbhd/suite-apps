@@ -1,6 +1,6 @@
-import type { MenuSlotAction, MenuSlots } from "@suite/contracts";
+import type { MenuSlotAction, MenuSlots } from "@suite/miniapp/contracts";
 /**
- * The React half of the host's menu bar (`@suite/contracts/menu-bar`).
+ * The React half of the host's menu bar (`@suite/miniapp/contracts/menu-bar`).
  *
  * A pack that runs inside a host draws no bar. It publishes its bar material and receives
  * back the id it put on the control that was used. These two hooks are that plumbing, and

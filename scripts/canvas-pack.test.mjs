@@ -8,8 +8,8 @@ import {
   parsePackManifest,
   verifyPackFiles,
   verifyPackSignature,
-} from "@suite/pack";
-import { readPackArchive } from "@suite/pack-host";
+} from "@suite/miniapp";
+import { readPackArchive } from "@suite/superapp-runtime/host";
 import { bundlePack, publicKeyOfSigningKey } from "./pack.mjs";
 import { checkEntry, manifestFor, requirePinnedSigningKey } from "./canvas-pack.mjs";
 
@@ -22,7 +22,7 @@ function sourcePack() {
   roots.push(directory);
   mkdirSync(join(directory, "assets"));
   writeFileSync(
-    join(directory, "manifest.json"),
+    join(directory, "miniapp.json"),
     JSON.stringify(
       {
         id: "canvas",
@@ -55,7 +55,7 @@ describe("the signed Canvas pack", () => {
   it("round-trips with an ephemeral key and carries the workspace declaration", async () => {
     const directory = sourcePack();
     const keys = await generatePackKeyPair();
-    const outPath = join(directory, "canvas.suitepack");
+    const outPath = join(directory, "canvas.suiteminiapp");
 
     const built = await bundlePack({
       directory,
@@ -78,7 +78,7 @@ describe("the signed Canvas pack", () => {
     );
 
     const archive = await readPackArchive(new Uint8Array(readFileSync(outPath)));
-    assert.equal(archive.files.has("manifest.json"), false);
+    assert.equal(archive.files.has("miniapp.json"), false);
     const parsed = parsePackManifest(JSON.parse(decoder.decode(archive.manifestBytes)));
     assert.equal(parsed.ok, true);
     if (parsed.ok) {
@@ -101,7 +101,7 @@ describe("the signed Canvas pack", () => {
         directory,
         privateKeyBase64: signing.secretKeyBase64,
         expectedPublicKeyBase64: other.publicKeyBase64,
-        outPath: join(directory, "refused.suitepack"),
+        outPath: join(directory, "refused.suiteminiapp"),
       }),
       /does not match the expected public key/u,
     );

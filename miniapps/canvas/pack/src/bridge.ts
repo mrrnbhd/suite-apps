@@ -13,7 +13,7 @@ import type {
   RecentDocument,
   RecentsService,
   RelayService,
-} from "@suite/pack-runtime";
+} from "@suite/miniapp-runtime";
 import {
   type PackBridgeHost,
   createPackBridge,
@@ -24,7 +24,7 @@ import {
   withPickedFile,
   withSaveFile,
   writeTextToHandle,
-} from "@suite/pack-runtime";
+} from "@suite/miniapp-runtime";
 import type {
   BridgeAttachment,
   BridgeCreateRequest,
@@ -53,7 +53,7 @@ import {
  * `.canvas` envelope — snapshot, manifest and embedded images — because that is the file a person
  * exports and re-imports. The host never parses it, and the pack never sees a path.
  *
- * Everything that is not Canvas's schema lives in `@suite/pack-runtime`: the save debounce, the
+ * Everything that is not Canvas's schema lives in `@suite/miniapp-runtime`: the save debounce, the
  * boundary flush, the picker and notice sentences, and the disposal list. This file is the adapter
  * that owns the `.canvas` envelope, the attachment store and the recent-title memory.
  *

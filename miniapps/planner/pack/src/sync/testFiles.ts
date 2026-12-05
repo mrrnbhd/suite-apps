@@ -1,4 +1,4 @@
-import type { FileEntry, FilesService } from "@suite/pack-runtime";
+import type { FileEntry, FilesService } from "@suite/miniapp-runtime";
 
 /**
  * The scoped files root a pack receives, in memory.

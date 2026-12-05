@@ -1,5 +1,5 @@
 /**
- * The renderer-safe entry to `@suite/sync-desktop`.
+ * The renderer-safe entry to `@suite/miniapp-runtime`.
  *
  * The package root also exports its Node stores, which import `node:fs`,
  * `node:path` and `node:crypto`. A pack must not carry those, even as unused
@@ -10,7 +10,7 @@
  * This is a pack-side build alias, not a fork. The shared package stays the one
  * owner of the group, cursor, pending join and frame queue.
  */
-export { createSyncLifecycle, EchoRefused } from "../../../../../packages/sync-desktop/src/lifecycle";
+export { createSyncLifecycle, EchoRefused } from "../../../../../packages/miniapp-runtime/src/lifecycle";
 export type {
   JoinRequestResult,
   PreparedJoin,
@@ -19,4 +19,4 @@ export type {
   SyncLifecycle,
   SyncLifecycleOptions,
   SyncStatus,
-} from "../../../../../packages/sync-desktop/src/lifecycle";
+} from "../../../../../packages/miniapp-runtime/src/lifecycle";

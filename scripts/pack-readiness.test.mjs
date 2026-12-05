@@ -21,12 +21,12 @@ describe("the pack readiness command", () => {
   it("reads the archive line a pack builder prints", () => {
     const text = [
       "✓ built in 413ms",
-      "/repo/miniapps/budget/.dev/budget-0.4.2.suitepack  6 files  5013939 bytes  id=budget v0.4.2",
-      "/repo/miniapps/budget/.dev/budget-0.4.2.suitepack.sha256  9477e84e8ee399ae3c1aa19888f65f242e80c2efa2ec4e345c91aaf273c16e93",
+      "/repo/miniapps/budget/.dev/budget-0.4.2.suiteminiapp  6 files  5013939 bytes  id=budget v0.4.2",
+      "/repo/miniapps/budget/.dev/budget-0.4.2.suiteminiapp.sha256  9477e84e8ee399ae3c1aa19888f65f242e80c2efa2ec4e345c91aaf273c16e93",
       "packs for: desktop, mobile",
     ].join("\n");
     assert.deepEqual(parseBuildOutput(text), {
-      archivePath: "/repo/miniapps/budget/.dev/budget-0.4.2.suitepack",
+      archivePath: "/repo/miniapps/budget/.dev/budget-0.4.2.suiteminiapp",
       fileCount: 6,
       totalBytes: 5013939,
       id: "budget",
@@ -44,7 +44,7 @@ describe("the pack readiness command", () => {
     assert.ok(budget);
     assert.equal(
       archivePathFor(budget, "1.2.3", "/repo"),
-      "/repo/miniapps/budget/.dev/budget-1.2.3.suitepack",
+      "/repo/miniapps/budget/.dev/budget-1.2.3.suiteminiapp",
     );
   });
 

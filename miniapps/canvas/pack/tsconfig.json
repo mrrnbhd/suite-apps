@@ -12,14 +12,14 @@
       "vite/client"
     ],
     "paths": {
-      "@suite/pack-runtime": [
-        "../../../packages/pack-runtime/src/index.ts"
+      "@suite/miniapp-runtime": [
+        "../../../packages/miniapp-runtime/src/index.ts"
+      ],
+      "@suite/miniapp-runtime/*": [
+        "../../../packages/miniapp-runtime/src/*"
       ],
       "@suite/sync": [
-        "../../../services/relay/packages/protocol/src/index.ts"
-      ],
-      "@suite/sync-desktop/relay": [
-        "../../../packages/sync-desktop/src/relay.ts"
+        "../../../packages/sync/src/index.ts"
       ],
       "@suite/ui": [
         "../../../packages/ui/src/index.ts"

@@ -1,4 +1,4 @@
-import type { PackCapability } from "@suite/pack";
+import type { PackCapability } from "@suite/miniapp";
 import { describe, expect, it } from "vitest";
 import type { CataloguePack } from "./catalogue.js";
 import { reviewedArchiveChange, reviewedCatalogueRow } from "./firstRunInstall.js";

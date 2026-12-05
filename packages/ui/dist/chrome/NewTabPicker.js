@@ -187,7 +187,7 @@ export function NewTabPicker({ open, packs, screens, openDocuments, onClose, onO
                 group: "Start",
                 rank: 0,
                 label: "Install a pack",
-                description: "Choose a .suitepack this machine already holds",
+                description: "Choose a .suiteminiapp this machine already holds",
                 disabled: false,
                 run: () => onOpenSettings("packs"),
             });

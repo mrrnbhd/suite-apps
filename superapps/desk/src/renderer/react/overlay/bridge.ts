@@ -1,4 +1,4 @@
-import type { PackInstallProgressUpdate } from "@suite/contracts";
+import type { PackInstallProgressUpdate } from "@suite/miniapp/contracts";
 import type {
   BackupActionResult,
   BackupInspectResult,

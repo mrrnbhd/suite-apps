@@ -1,4 +1,4 @@
-import type { MenuSlotAction } from "@suite/contracts";
+import type { MenuSlotAction } from "@suite/miniapp/contracts";
 import type { Decorator } from "@storybook/react-vite";
 import { type ReactNode, useState } from "react";
 import { AppMark } from "../src/AppMark.js";

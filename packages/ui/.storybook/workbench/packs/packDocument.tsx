@@ -1,4 +1,4 @@
-import type { PackHost } from "@suite/pack-runtime";
+import type { PackHost } from "@suite/miniapp-runtime";
 import { useEffect, useState, type ReactNode } from "react";
 
 /**

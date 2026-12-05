@@ -11,8 +11,8 @@ import {
   publisherKeyFingerprint,
   signPackManifest,
   type TrustedPublisher,
-} from "@suite/pack";
-import { buildPackArchive } from "@suite/pack-host";
+} from "@suite/miniapp";
+import { buildPackArchive } from "@suite/superapp-runtime/host";
 import { afterEach, describe, expect, it } from "vitest";
 import { DocumentStore } from "./documents.js";
 import { filesScope, PackFilesService } from "./files.js";
@@ -236,7 +236,7 @@ describe("installed pack verification", () => {
     };
     const directory = join(root, "unsigned", "1.0.0");
     await mkdir(directory, { recursive: true });
-    await writeFile(join(directory, "manifest.json"), JSON.stringify(core));
+    await writeFile(join(directory, "miniapp.json"), JSON.stringify(core));
     await writeFile(join(directory, "index.html"), files["index.html"] as Uint8Array);
 
     const scan = await loadInstalledPacks(root, trust(keys.publicKeyBase64));
@@ -828,7 +828,7 @@ describe("publisher trust at install", () => {
     // against the one key every host preinstalls.
     const directory = join(root, "demo", "1.0.0");
     await mkdir(directory, { recursive: true });
-    await writeFile(join(directory, "manifest.json"), JSON.stringify(pack.manifest));
+    await writeFile(join(directory, "miniapp.json"), JSON.stringify(pack.manifest));
     await writeFile(join(directory, "index.html"), pack.payload["index.html"] as Uint8Array);
 
     const scan = await loadInstalledPacks(root, trust(pack.publicKey));
@@ -886,7 +886,7 @@ describe("publisher install identity", () => {
     // An install from before S2.2: a version directory, no publisher record.
     const directory = join(packsRoot, "demo", "1.0.0");
     await mkdir(directory, { recursive: true });
-    await writeFile(join(directory, "manifest.json"), JSON.stringify(legacy.manifest));
+    await writeFile(join(directory, "miniapp.json"), JSON.stringify(legacy.manifest));
     await writeFile(join(directory, "index.html"), legacy.payload["index.html"] as Uint8Array);
 
     const options = trustFor([

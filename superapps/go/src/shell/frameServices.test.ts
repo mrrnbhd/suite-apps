@@ -69,7 +69,7 @@ function host(): ModuleHost {
 
 function manifest(capabilities: PackManifest["capabilities"]): PackManifest {
   return {
-    format: "suite.pack",
+    format: "suite.miniapp",
     id: "alpha",
     name: "Alpha",
     version: "1.0.0",

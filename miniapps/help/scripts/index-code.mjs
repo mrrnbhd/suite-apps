@@ -907,9 +907,10 @@ async function main() {
 
   // Written and composed tours plus the generated full descent.
   const MODULE_ORDER = [
-    "packages/contracts",
-    "packages/files",
-    "packages/desktop",
+    "packages/miniapp",
+    "packages/superapp-runtime",
+    "packages/miniapp-runtime",
+    "packages/sync",
     "packages/theme",
     "packages/ui",
     "superapps/desk",

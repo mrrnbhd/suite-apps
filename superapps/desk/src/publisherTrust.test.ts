@@ -7,7 +7,7 @@ import {
   publisherKeyFingerprint,
   SUITE_PACK_PUBLIC_KEY,
   SUITE_PUBLISHER_ID,
-} from "@suite/pack";
+} from "@suite/miniapp";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   addTrustedPublisher,

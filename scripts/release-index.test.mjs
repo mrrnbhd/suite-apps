@@ -10,7 +10,7 @@ import {
   publisherKeyFingerprint,
   verifyBytes,
   verifyPackIndex,
-} from "@suite/pack";
+} from "@suite/miniapp";
 import {
   NO_PACKS_MESSAGE,
   prepareIndex,
@@ -32,7 +32,7 @@ function workspace() {
   return root;
 }
 
-/** One signed .suitepack and card fixture, plus a build command that copies them into place. */
+/** One signed .suiteminiapp and card fixture, plus a build command that copies them into place. */
 async function fixturePack(
   root,
   {
@@ -48,7 +48,7 @@ async function fixturePack(
   const source = join(root, `${id}-source`);
   mkdirSync(join(source, "assets"), { recursive: true });
   writeFileSync(
-    join(source, "manifest.json"),
+    join(source, "miniapp.json"),
     JSON.stringify({
       id,
       name,
@@ -64,7 +64,7 @@ async function fixturePack(
   writeFileSync(join(source, "assets", "app.js"), `console.log(${JSON.stringify(id)});`);
 
   const keys = await generatePackKeyPair();
-  const archive = join(root, `${id}-${version}.suitepack`);
+  const archive = join(root, `${id}-${version}.suiteminiapp`);
   const card = join(root, `${id}-${version}.card.json`);
   await bundlePack({
     directory: source,
@@ -91,7 +91,7 @@ async function fixturePack(
   );
 
   const packsDir = join(root, "packs");
-  const staged = join(packsDir, `${id}-${version}.suitepack`);
+  const staged = join(packsDir, `${id}-${version}.suiteminiapp`);
   const stagedCard = join(packsDir, `${id}-${version}.card.json`);
   const builder = join(root, `stage-${id}.mjs`);
   writeFileSync(
@@ -115,11 +115,11 @@ const NOW = new Date("2026-01-15T00:00:00.000Z");
 
 describe("a --build value", () => {
   it("is a program and an argument list, never shell syntax", () => {
-    assert.deepEqual(splitCommandLine("pnpm budget:pack --out dir/a.suitepack"), [
+    assert.deepEqual(splitCommandLine("pnpm budget:pack --out dir/a.suiteminiapp"), [
       "pnpm",
       "budget:pack",
       "--out",
-      "dir/a.suitepack",
+      "dir/a.suiteminiapp",
     ]);
     // Shell operators are ordinary arguments now; nothing here opens a pipe or
     // runs a second command.
@@ -133,11 +133,11 @@ describe("a --build value", () => {
   });
 
   it("keeps a quoted argument whole and refuses an unbalanced quote", () => {
-    assert.deepEqual(splitCommandLine(`node build.mjs --out "a path/x.suitepack"`), [
+    assert.deepEqual(splitCommandLine(`node build.mjs --out "a path/x.suiteminiapp"`), [
       "node",
       "build.mjs",
       "--out",
-      "a path/x.suitepack",
+      "a path/x.suiteminiapp",
     ]);
     assert.throws(() => splitCommandLine(`node build.mjs "unfinished`), /unbalanced quote/u);
     assert.throws(() => splitCommandLine("  "), /empty/u);
@@ -169,7 +169,7 @@ describe("release catalogue index", () => {
     assert.equal(staged.index.entries[0]?.id, "demo");
     assert.equal(
       staged.index.entries[0]?.archive.url,
-      "https://flatpak.suite.run/packs/demo-0.1.0.suitepack",
+      "https://flatpak.suite.run/packs/demo-0.1.0.suiteminiapp",
     );
 
     const text = readFileSync(join(outDir, "index.json"), "utf8");
@@ -244,7 +244,7 @@ describe("release catalogue index", () => {
     });
 
     assert.equal(next.prepared, true);
-    assert.deepEqual(next.reused, ["demo-0.1.0.suitepack"]);
+    assert.deepEqual(next.reused, ["demo-0.1.0.suiteminiapp"]);
     assert.equal(next.index.entries.length, 1);
     assert.equal(next.index.entries[0]?.id, "demo");
     assert.match(messages.join(""), /reusing published demo 0\.1\.0/u);
@@ -254,7 +254,7 @@ describe("release catalogue index", () => {
     const metadata = JSON.parse(readFileSync(join(nextDir, "index-release.json"), "utf8"));
     assert.deepEqual(metadata.packPaths, []);
     assert.deepEqual(metadata.cards, []);
-    assert.deepEqual(metadata.reusedPacks, ["demo-0.1.0.suitepack"]);
+    assert.deepEqual(metadata.reusedPacks, ["demo-0.1.0.suiteminiapp"]);
 
     const calls = [];
     publishPrepared({
@@ -310,14 +310,14 @@ describe("release catalogue index", () => {
       log: () => {},
     });
 
-    assert.deepEqual(next.reused, ["demo-0.1.0.suitepack"]);
+    assert.deepEqual(next.reused, ["demo-0.1.0.suiteminiapp"]);
     const metadata = JSON.parse(readFileSync(join(nextDir, "index-release.json"), "utf8"));
     assert.deepEqual(metadata.packs.sort(), [
-      "demo-0.1.0.suitepack",
-      "other-0.2.0.suitepack",
+      "demo-0.1.0.suiteminiapp",
+      "other-0.2.0.suiteminiapp",
     ]);
     assert.equal(metadata.packPaths.length, 1);
-    assert.match(metadata.packPaths[0], /other-0\.2\.0\.suitepack$/u);
+    assert.match(metadata.packPaths[0], /other-0\.2\.0\.suiteminiapp$/u);
     assert.deepEqual(next.index.entries.map((entry) => entry.id), ["demo", "other"]);
   });
 
@@ -444,7 +444,7 @@ describe("release catalogue index", () => {
       .filter((call) => call[1] === "s3" && call[2] === "cp")
       .map((call) => call[4]);
     assert.deepEqual(uploadTargets, [
-      "s3://suite-store/packs/demo-0.1.0.suitepack",
+      "s3://suite-store/packs/demo-0.1.0.suiteminiapp",
       "s3://suite-store/packs/demo-0.1.0.card.json",
       "s3://suite-store/index.json.sig",
       "s3://suite-store/index.json",
@@ -636,7 +636,7 @@ describe("release catalogue index refusals", () => {
         expectedFingerprint: await publisherKeyFingerprint(operator.publicKeyBase64),
         log: () => {},
       }),
-      /produced no \.suitepack/u,
+      /produced no \.suiteminiapp/u,
     );
   });
 });

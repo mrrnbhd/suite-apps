@@ -8,7 +8,7 @@
  *     [--network https://example.com,wss://relay.example.com]
  *
  * The private key is never in this repository. `pnpm pack:keygen` prints a pair once;
- * the public half goes into `SUITE_PACK_PUBLIC_KEY` in `packages/pack/src/pinnedKey.ts`
+ * the public half goes into `SUITE_PACK_PUBLIC_KEY` in `packages/miniapp/src/pinnedKey.ts`
  * (`PACK_PUBLIC_KEY` in `superapps/go/src/host/packs.ts` re-exports it, so a rotation edits the
  * shared pin and rebuilds every pack) and the private half is kept wherever release secrets live.
  *
@@ -19,7 +19,7 @@
  */
 import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
-import { bytesToBase64, canonicalManifestBytes, sha256Hex } from "@suite/pack";
+import { bytesToBase64, canonicalManifestBytes, sha256Hex } from "@suite/miniapp";
 import { zipSync } from "fflate";
 
 const args = process.argv.slice(2);
@@ -92,7 +92,7 @@ for (const path of Object.keys(files).sort()) {
 }
 
 const core = {
-  format: "suite.pack",
+  format: "suite.miniapp",
   id,
   name,
   version,
@@ -133,7 +133,7 @@ const manifest = { ...core, signature: bytesToBase64(new Uint8Array(signature)) 
 
 const archive = zipSync(
   {
-    "manifest.json": new TextEncoder().encode(JSON.stringify(manifest, null, 2)),
+    "miniapp.json": new TextEncoder().encode(JSON.stringify(manifest, null, 2)),
     ...files,
   },
   { level: 6 },

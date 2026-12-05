@@ -1,7 +1,7 @@
 /**
  * The Node side of the pack card sidecar.
  *
- * The format, URL rule and validation live in `@suite/pack` (`card.ts`), where
+ * The format, URL rule and validation live in `@suite/miniapp` (`card.ts`), where
  * the phone can import them. This module re-exports those helpers for the
  * release scripts and keeps what only a build machine can do: read the icon
  * artwork, choose the shelf order, and write the JSON beside the archive.
@@ -17,7 +17,7 @@ import {
   cardFileNameFor,
   cardUrlForArchiveUrl,
   parsePackCard,
-} from "@suite/pack";
+} from "@suite/miniapp";
 
 export {
   CARD_SUFFIX,

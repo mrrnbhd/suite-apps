@@ -1,6 +1,6 @@
 {
   "name": "Golden vector",
-  "format": "suite.pack",
+  "format": "suite.miniapp",
   "version": "1.0.0",
   "id": "golden",
   "description": "A committed pack manifest for the S3.4 conformance vector.",
@@ -8,7 +8,7 @@
   "entry": "index.html",
   "publisher": {
     "id": "golden",
-    "key": "JA8+hveTDx97TpH06zzKWOZqehcYNwdmYDMS36O80IA="
+    "key": "tCCnza7Hy1U2gjE27tovubSRpwm2osaSUZhs7jEZins="
   },
   "capabilities": [
     "relay",
@@ -97,5 +97,5 @@
       "bytes": 500
     }
   ],
-  "signature": "atOzb25tH/aSHkIPOF+A4hSZBqyXV+l2HzZv8bgUl66pqRTX1arW3zOfeqWNfZoKda3XtGXyItbH2ckDLFO4Bw=="
+  "signature": "PpW2W8BG6Jryo4/fS7YhZ5H+WeNUaRxJT5ZAUEsFiRjt5WqhZsb6tg+71CGoDt5ydJ7zmfipwZQmTqBH0584CA=="
 }

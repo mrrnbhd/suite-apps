@@ -1,5 +1,5 @@
-import { FileStoreError } from "@suite/pack-host/files/core";
-import type { PackLaunchContext, RecentDocument } from "@suite/pack-runtime";
+import type { PackLaunchContext, RecentDocument } from "@suite/miniapp-runtime";
+import { FileStoreError } from "@suite/superapp-runtime/host/files/core";
 import type {
   DocumentSummary,
   FileEntry,

@@ -1,4 +1,4 @@
-import type { ProjectedReminder } from "@suite/pack-runtime";
+import type { ProjectedReminder } from "@suite/miniapp-runtime";
 import { pendingReminders, WorkspaceDocument } from "./core/index.js";
 
 /**

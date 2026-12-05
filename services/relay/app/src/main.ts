@@ -2,8 +2,6 @@ import { existsSync } from "node:fs";
 import { homedir, networkInterfaces } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-
-import { desktopCsp, isTrustedSender, resolveProtocolAsset } from "@suite/desktop";
 import {
   app,
   BrowserWindow,
@@ -17,7 +15,6 @@ import {
   shell,
   Tray,
 } from "electron";
-
 import {
   AUTOSTART_APP_ID,
   type AutostartLocation,
@@ -28,6 +25,7 @@ import {
   enableAutostart,
 } from "./autostart.js";
 import { readScope, relayConfigPath, writeScope } from "./config.js";
+import { desktopCsp, isTrustedSender, resolveProtocolAsset } from "./desktop/index.js";
 import { RelayService, type RelayState } from "./relay.js";
 import {
   checkScopeChange,

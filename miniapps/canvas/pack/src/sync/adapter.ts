@@ -1,4 +1,4 @@
-import type { FileHandle, FilesService, RelayService } from "@suite/pack-runtime";
+import type { FileHandle, FilesService, RelayService } from "@suite/miniapp-runtime";
 import type { RelayWebSocketFactory } from "@suite/sync";
 
 import { packStoreFiles } from "./files.js";

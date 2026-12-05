@@ -2,7 +2,7 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { type PackDocument, parsePackManifest } from "@suite/pack";
+import { type PackDocument, parsePackManifest } from "@suite/miniapp";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   DocumentEntryError,
@@ -53,7 +53,7 @@ beforeEach(async () => {
   store = new DocumentStore(root);
   calls = [];
 
-  const path = fileURLToPath(new URL("./fixtures/migration-pack/manifest.json", import.meta.url));
+  const path = fileURLToPath(new URL("./fixtures/migration-pack/miniapp.json", import.meta.url));
   const parsed = parsePackManifest(JSON.parse(await readFile(path, "utf8")));
   expect(parsed.ok).toBe(true);
   if (!parsed.ok) throw new Error("the fixture manifest is not a pack manifest");

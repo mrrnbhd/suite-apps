@@ -1,4 +1,4 @@
-import type { PackCapability } from "@suite/pack";
+import type { PackCapability } from "@suite/miniapp";
 import type { CataloguePack } from "./catalogue.js";
 import type { InstalledPackInfo } from "./installedPacks.js";
 

@@ -6,9 +6,9 @@ describe("associatedFileFromArgv", () => {
     expect(
       associatedFileFromArgv([
         "C:\\Users\\Aurora\\AppData\\Local\\Programs\\Suite Desk Slop\\suite.exe",
-        "C:\\Users\\Aurora\\Downloads\\Budget 0.8.0.suitepack",
+        "C:\\Users\\Aurora\\Downloads\\Budget 0.8.0.suiteminiapp",
       ]),
-    ).toEqual({ kind: "pack", path: "C:\\Users\\Aurora\\Downloads\\Budget 0.8.0.suitepack" });
+    ).toEqual({ kind: "pack", path: "C:\\Users\\Aurora\\Downloads\\Budget 0.8.0.suiteminiapp" });
   });
 
   it("reads a screen file regardless of case", () => {
@@ -24,13 +24,13 @@ describe("associatedFileFromArgv", () => {
         "--updated",
         "suite://planner/today",
         "/tmp/notes.txt",
-        "C:\\a\\b.suitepack\u0000.exe",
+        "C:\\a\\b.suiteminiapp\u0000.exe",
       ]),
     ).toBeNull();
   });
 
   it("takes the last associated file", () => {
-    expect(associatedFileFromArgv(["/tmp/one.suitepack", "/tmp/two.screen"])?.path).toBe(
+    expect(associatedFileFromArgv(["/tmp/one.suiteminiapp", "/tmp/two.screen"])?.path).toBe(
       "/tmp/two.screen",
     );
   });

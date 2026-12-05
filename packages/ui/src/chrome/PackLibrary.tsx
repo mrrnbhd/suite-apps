@@ -318,7 +318,7 @@ export function PackLibrary({
                 <>
                   <h3>No apps yet</h3>
                   <p>
-                    Open a signed .suitepack file to add one. This device has no
+                    Open a signed .suiteminiapp file to add one. This device has no
                     catalogue, so there is nothing to browse.
                   </p>
                   <Button

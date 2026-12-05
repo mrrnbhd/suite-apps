@@ -28,14 +28,14 @@ import {
   type SyncContact,
   verifyFriendInvite,
 } from "@suite/sync";
-import type { RelayService } from "@suite/pack-runtime";
+import type { RelayService } from "@suite/miniapp-runtime";
 import {
   createRelaySyncLifecycle,
   createSyncStoresFor,
   EchoRefused,
   type SyncLifecycle,
   type SyncStatus,
-} from "@suite/sync-desktop/relay";
+} from "@suite/miniapp-runtime/relay";
 import { gcm } from "@noble/ciphers/aes.js";
 
 import type { SyncStoreFiles } from "./files.js";
@@ -57,7 +57,7 @@ import { createHostRelaySocketFactory } from "./relaySocket.js";
  * a sealed frame, and a frame from another device leaves as bytes the document imports.
  *
  * This is Canvas's existing service with its Node edges replaced by the host's services: the
- * stores are the shared `@suite/sync-desktop` formats over the pack's `files` root, the socket
+ * stores are the shared `@suite/miniapp-runtime` formats over the pack's `files` root, the socket
  * is the host's relay connection, and identity, the recovery kit and presence use renderer
  * primitives. The protocol, the group, the cursor and the reconnect policy are the same code
  * the frozen shell runs.

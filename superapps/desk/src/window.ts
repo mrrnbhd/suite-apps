@@ -1,8 +1,15 @@
 import { join } from "node:path";
-import type { MenuSlotAction, MenuSlots, PackInstallProgressUpdate } from "@suite/contracts";
-import { originKey } from "@suite/desktop";
-import { SUITE_PUBLISHER_ID } from "@suite/pack";
-import { isWidgetRegistryId, MAX_SCREEN_PLACEMENTS, screenPlacementCount } from "@suite/screens";
+import { SUITE_PUBLISHER_ID } from "@suite/miniapp";
+import type {
+  MenuSlotAction,
+  MenuSlots,
+  PackInstallProgressUpdate,
+} from "@suite/miniapp/contracts";
+import {
+  isWidgetRegistryId,
+  MAX_SCREEN_PLACEMENTS,
+  screenPlacementCount,
+} from "@suite/miniapp/screens";
 import type { PackInstallNotice } from "@suite/ui/chrome";
 import {
   app,
@@ -17,6 +24,7 @@ import {
 import { clearCommandEntries } from "./commandInvocation.js";
 import { DEFAULT_CONTAINER_ID } from "./container.js";
 import { LAUNCHER_CONTEXT, parseSuiteLink } from "./deepLink.js";
+import { originKey } from "./desktop/index.js";
 import { navigationReleasesLocks } from "./files.js";
 import {
   isWidgetSize,

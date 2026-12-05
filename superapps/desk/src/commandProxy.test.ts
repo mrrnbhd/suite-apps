@@ -1,4 +1,4 @@
-import type { CommandOutcome } from "@suite/contracts";
+import type { CommandOutcome } from "@suite/miniapp/contracts";
 import { describe, expect, it, vi } from "vitest";
 import type { CommandListing, ScopeView, SearchView } from "./commandBroker.js";
 import { type CommandProxyOperations, routeOverlayCommand } from "./commandProxy.js";

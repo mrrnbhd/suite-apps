@@ -6,7 +6,7 @@ import {
   signBytes,
   type TrustedPublisher,
   verifyBytes,
-} from "@suite/pack";
+} from "@suite/miniapp";
 
 /**
  * Publisher key rotation (S2.3).

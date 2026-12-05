@@ -1,6 +1,6 @@
 import { SCHEMA_VERSION, WORKSPACE_FILE_KIND } from "../../src/graph/index.js";
 import { describe, expect, it } from "vitest";
-import manifestText from "../manifest.json?raw";
+import manifestText from "../miniapp.json?raw";
 
 /**
  * The source manifest and Canvas's document layer agree.

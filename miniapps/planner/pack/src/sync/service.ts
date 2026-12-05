@@ -1,4 +1,4 @@
-import type { FilesService, RelayService } from "@suite/pack-runtime";
+import type { FilesService, RelayService } from "@suite/miniapp-runtime";
 import type { SyncInfo, SyncState } from "../core/index.js";
 import { sha256 } from "@noble/hashes/sha2.js";
 import { bytesToHex } from "@noble/hashes/utils.js";
@@ -27,7 +27,7 @@ import {
   type SyncLifecycle,
   type SyncStores,
   type SyncStatus,
-} from "@suite/sync-desktop";
+} from "@suite/miniapp-runtime/sync";
 
 import { loadOrCreateIdentity, type PackSyncIdentity, verifyEd25519 } from "./identity";
 import { requireSyncFiles, createPackSyncStores } from "./stores";
@@ -42,7 +42,7 @@ import { createHostRelayWebSocketFactory } from "./transport";
  * path. Every key, contact, group, cursor and pending join is a file in the
  * pack's own scoped root, not browser storage.
  *
- * The mechanics are `@suite/sync-desktop`'s: the group, relay pin, cursor,
+ * The mechanics are `@suite/miniapp-runtime`'s: the group, relay pin, cursor,
  * pending join, ordered frame queue and reconnect policy are the same ones the
  * frozen desktop shell uses. This file is the seam that gives them a renderer
  * identity (WebCrypto-adjacent noble keys), a pack-side store, and the host's

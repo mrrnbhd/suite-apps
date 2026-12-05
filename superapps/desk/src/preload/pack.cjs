@@ -12,7 +12,7 @@
  */
 const { contextBridge, ipcRenderer } = require("electron");
 
-// Keep in sync with the default in @suite/pack-host. This guard only avoids
+// Keep in sync with the default in @suite/superapp-runtime/host. This guard only avoids
 // cloning an obviously oversized buffer across IPC; the store enforces the cap.
 const MAX_FILE_BYTES = 256 * 1024 * 1024;
 // The same kind of guard for the pack's own signing call; the host enforces it.

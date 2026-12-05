@@ -21,11 +21,11 @@
  */
 import { hashes, verify as nobleVerify } from "@noble/ed25519";
 import { sha512 } from "@noble/hashes/sha2.js";
-import { type SuiteWidget, suiteWidgetsSchema } from "@suite/contracts/widgets";
 import {
   canonicalManifestBytes as canonicalPackManifestBytes,
   type PackManifestCore as SharedPackManifestCore,
-} from "@suite/pack";
+} from "@suite/miniapp";
+import { type SuiteWidget, suiteWidgetsSchema } from "@suite/miniapp/contracts/widgets";
 import { isSuiteGoModuleId } from "./module.js";
 
 /**
@@ -41,7 +41,7 @@ import { isSuiteGoModuleId } from "./module.js";
  */
 hashes.sha512 = sha512;
 
-export const PACK_FORMAT = "suite.pack";
+export const PACK_FORMAT = "suite.miniapp";
 
 /**
  * The rings a pack may declare (S3.11).
@@ -533,7 +533,7 @@ export function parsePackManifest(value: unknown): PackParse {
 /**
  * The exact bytes a signature covers.
  *
- * The canonical field order, sort and nested-object rules live in `@suite/pack`,
+ * The canonical field order, sort and nested-object rules live in `@suite/miniapp`,
  * the package the build scripts sign with. A second implementation here was how
  * a Go-only build could verify an artifact the desktop signed and the shared
  * one could not: the two agreed on the fields they both knew and silently

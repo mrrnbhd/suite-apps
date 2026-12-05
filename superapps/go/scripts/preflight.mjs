@@ -184,7 +184,7 @@ async function main() {
     warn(
       "pack signing key",
       "absent — `pnpm planner:pack` cannot sign",
-      "pnpm keys generate pack, then put its public half in SUITE_PACK_PUBLIC_KEY at packages/pack/src/pinnedKey.ts",
+      "pnpm keys generate pack, then put its public half in SUITE_PACK_PUBLIC_KEY at packages/miniapp/src/pinnedKey.ts",
     );
   else if (packKey.ok)
     pass(

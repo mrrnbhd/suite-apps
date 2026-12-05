@@ -41,8 +41,8 @@
   "devDependencies": {
     "@commitlint/cli": "^21.2.4",
     "@commitlint/config-conventional": "^21.2.4",
-    "@suite/pack": "workspace:*",
-    "@suite/pack-host": "workspace:*",
+    "@suite/miniapp": "workspace:*",
+    "@suite/superapp-runtime": "workspace:*",
     "husky": "^9.1.7"
   }
 }

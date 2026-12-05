@@ -1,9 +1,9 @@
-import type { FilesService } from "@suite/pack-runtime";
+import type { FilesService } from "@suite/miniapp-runtime";
 import {
   decodeStoreText,
   encodeStoreText,
   type SyncStoreFiles,
-} from "@suite/sync-desktop/relay";
+} from "@suite/miniapp-runtime/relay";
 
 export { decodeStoreText, encodeStoreText };
 export type { SyncStoreFiles };

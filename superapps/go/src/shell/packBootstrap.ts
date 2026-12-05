@@ -1,4 +1,4 @@
-import { createPackHost, installPackHost } from "@suite/pack-runtime";
+import { createPackHost, installPackHost } from "@suite/miniapp-runtime";
 import { decodePackContext } from "./packContext.js";
 import { createGoPackTransport } from "./packTransport.js";
 

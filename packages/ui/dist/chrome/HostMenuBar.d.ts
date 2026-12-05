@@ -1,4 +1,4 @@
-import type { MenuSlotAction } from "@suite/contracts";
+import type { MenuSlotAction } from "@suite/miniapp/contracts";
 import { type ReactNode } from "react";
 import { type SyncSituation } from "../menu/SyncPill.js";
 import { type HostBarOverlayAnchor, type HostBarOverlayRequest, type HostTab, type HostTabBarProps } from "./HostTabBar.js";

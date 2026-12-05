@@ -2,7 +2,7 @@ import type {
   CommandProviderRequest,
   CommandProviderResponse,
   CommandsService,
-} from "@suite/pack-runtime";
+} from "@suite/miniapp-runtime";
 import { WorkspaceDocument } from "./core/index.js";
 import { afterEach, describe, expect, it } from "vitest";
 import { createPlannerPack, type PlannerPack } from "./bridge";

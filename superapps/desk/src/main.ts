@@ -4,18 +4,21 @@ import { existsSync, readFileSync } from "node:fs";
 import { mkdir, readFile, stat } from "node:fs/promises";
 import { basename, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { isPublisherKeyTrusted, type PackDocument, SUITE_PUBLISHER_ID } from "@suite/miniapp";
+import { isPackCapability, type PackCapability } from "@suite/miniapp/capabilities";
 import {
   type CommandOutcome,
   isMenuSlotAction,
   type PackInstallProgress,
   type PackInstallProgressUpdate,
   parseMenuSlots,
-} from "@suite/contracts";
-import { desktopCsp, isTrustedSender, resolveProtocolAsset } from "@suite/desktop";
-import { DEFAULT_BACKUP_LIMITS } from "@suite/host-policy/backup";
-import { isPublisherKeyTrusted, type PackDocument, SUITE_PUBLISHER_ID } from "@suite/pack";
-import { isPackCapability, type PackCapability } from "@suite/pack/capabilities";
-import { SCREEN_FILE_EXTENSION, SCREEN_FILE_MAX_BYTES, SUITE_SCREEN_VERSION } from "@suite/screens";
+} from "@suite/miniapp/contracts";
+import {
+  SCREEN_FILE_EXTENSION,
+  SCREEN_FILE_MAX_BYTES,
+  SUITE_SCREEN_VERSION,
+} from "@suite/miniapp/screens";
+import { DEFAULT_BACKUP_LIMITS } from "@suite/superapp-runtime/policy/backup";
 import { DENSITIES, DENSITY_LABELS } from "@suite/theme";
 import type { PackInstallNotice } from "@suite/ui/chrome";
 import {
@@ -91,6 +94,7 @@ import {
 } from "./consent.js";
 import { DEFAULT_CONTAINER_ID } from "./container.js";
 import { LAUNCHER_CONTEXT, suiteLinkFromArgv } from "./deepLink.js";
+import { desktopCsp, isTrustedSender, resolveProtocolAsset } from "./desktop/index.js";
 import { DocumentMigrations, findDocument } from "./documentMigrations.js";
 import { DocumentStore, declaredDocumentSchemaVersion } from "./documents.js";
 import { type ExternalDialog, ExternalFilesService } from "./external.js";
@@ -390,7 +394,7 @@ if (!gotLock) {
   registerSuiteProtocol();
 
   // A second launch is how Linux and Windows deliver a `suite://` link or an
-  // associated `.suitepack`/`.screen`. The lock keeps one host; this event
+  // associated `.suiteminiapp`/`.screen`. The lock keeps one host; this event
   // focuses it and routes the argument it arrived with. A file association is a
   // way to choose a file, not to skip the verification and confirmation path.
   app.on("second-instance", (_event, argv) => {
@@ -1552,7 +1556,7 @@ function hostCommands(): readonly HostCommand[] {
       id: "desk.install-pack",
       title: "Install a pack",
       subtitle: "Suite Desk",
-      keywords: ["install", "add", "pack", "suitepack"],
+      keywords: ["install", "add", "pack", "suiteminiapp"],
       run: async () => {
         await installPackFromFile();
         return { ok: true, message: "The install dialog closed." };
@@ -2606,7 +2610,7 @@ async function installPackFromFile(): Promise<void> {
     title: "Install a pack",
     buttonLabel: "Install",
     properties: ["openFile"],
-    filters: [{ name: "Suite pack", extensions: ["suitepack"] }],
+    filters: [{ name: "Suite pack", extensions: ["suiteminiapp"] }],
   });
   if (selection.canceled) return;
   const file = selection.filePaths[0];

@@ -1,4 +1,4 @@
-import type { MenuSlots } from "@suite/contracts";
+import type { MenuSlots } from "@suite/miniapp/contracts";
 import type { SyncSituation } from "@suite/ui";
 import { type HostTab, hasPackMark, PackMark, type PackMenuControl } from "@suite/ui/chrome";
 import { createElement, type ReactNode } from "react";

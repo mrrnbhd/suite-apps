@@ -10,7 +10,7 @@ import {
   packIndexDigest,
   sha256Hex,
   signPackIndex,
-} from "@suite/pack";
+} from "@suite/miniapp";
 import { afterEach, describe, expect, it } from "vitest";
 import { installCataloguePack, loadCatalogue } from "./catalogue.js";
 import {
@@ -26,7 +26,7 @@ const encoder = new TextEncoder();
 const roots: string[] = [];
 const NOW = new Date("2026-11-24T00:00:00.000Z");
 const INDEX_URL = "https://flatpak.suite.run/index.json";
-const ARCHIVE_URL = "https://flatpak.suite.run/packs/demo-1.0.0.suitepack";
+const ARCHIVE_URL = "https://flatpak.suite.run/packs/demo-1.0.0.suiteminiapp";
 
 const trust: PackTrustOptions = {
   publishers: [],

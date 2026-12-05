@@ -118,7 +118,7 @@ function host(
 
 function manifest(capabilities: PackManifest["capabilities"] = ["documents"]): PackManifest {
   return {
-    format: "suite.pack",
+    format: "suite.miniapp",
     id: "planner",
     name: "Planner",
     version: "1.0.0",

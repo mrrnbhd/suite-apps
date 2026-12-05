@@ -35,7 +35,7 @@ export interface PackHomeGridProps {
     readonly onReaskConsent: (packId: string, capability: string) => void;
     /** A sentence for a refused entry's disabled action; the host owns the words. */
     readonly refusalLabel?: (entry: CataloguePackRow) => string;
-    /** Choose a `.suitepack` the device already holds. Omitted, no file action is drawn. */
+    /** Choose a `.suiteminiapp` the device already holds. Omitted, no file action is drawn. */
     readonly onAddPack?: () => Promise<unknown> | unknown;
     readonly onError?: (error: unknown) => void;
     /** The stage a pack install is at, by id; absent when that pack is not installing. */

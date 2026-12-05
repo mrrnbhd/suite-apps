@@ -10,8 +10,8 @@ import {
   publisherKeyFingerprint,
   signPackManifest,
   type TrustedPublisher,
-} from "@suite/pack";
-import { buildPackArchive } from "@suite/pack-host";
+} from "@suite/miniapp";
+import { buildPackArchive } from "@suite/superapp-runtime/host";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   type InstalledPackInfo,

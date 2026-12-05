@@ -1,4 +1,4 @@
-import { FileStoreError } from "@suite/pack-host/files/core";
+import { FileStoreError } from "@suite/superapp-runtime/host/files/core";
 import { describe, expect, it } from "vitest";
 import {
   createPackFilesWith,

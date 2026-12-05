@@ -4,14 +4,14 @@ import type {
   CommandScopeItem,
   SuiteWidgetFieldType,
   SuiteWidgetSize,
-} from "@suite/contracts";
+} from "@suite/miniapp/contracts";
 
 export type {
   PackInstallFailedStage,
   PackInstallProgress,
   PackInstallProgressUpdate,
   PackInstallStage,
-} from "@suite/contracts";
+} from "@suite/miniapp/contracts";
 
 /**
  * The vocabulary the shared host surfaces draw.

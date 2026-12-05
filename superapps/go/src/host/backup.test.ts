@@ -1,4 +1,4 @@
-import { createBackup, openBackup } from "@suite/host-policy/backup";
+import { createBackup, openBackup } from "@suite/superapp-runtime/policy/backup";
 import { describe, expect, it } from "vitest";
 import { derivePackKey, generateDeviceKey } from "../contract/index.js";
 import {

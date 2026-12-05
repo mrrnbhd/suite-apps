@@ -5,7 +5,7 @@ import {
   type PackIndexEntry,
   packIndexDigest,
   signPackIndex,
-} from "@suite/pack";
+} from "@suite/miniapp";
 import { describe, expect, it } from "vitest";
 import { type PackManifest, sha256Hex } from "../contract/index.js";
 import {
@@ -45,7 +45,7 @@ function entry(overrides: Partial<PackIndexEntry> = {}): PackIndexEntry {
     description: "A small app",
     capabilities: ["documents"],
     archive: {
-      url: "https://flatpak.suite.run/packs/probe-1.0.0.suitepack",
+      url: "https://flatpak.suite.run/packs/probe-1.0.0.suiteminiapp",
       size: 120,
       sha256: "a".repeat(64),
     },
@@ -108,7 +108,7 @@ function installed(
   manifest: Partial<PackManifest> & Pick<PackManifest, "id" | "version">,
 ): InstalledPack {
   const full: PackManifest = {
-    format: "suite.pack",
+    format: "suite.miniapp",
     name: manifest.id,
     entry: "index.html",
     contractVersion: 1,
@@ -198,7 +198,7 @@ function catalogueFor(
     fetch: fetch.fetch,
     now: NOW,
     // Pinning a test key keeps the production key out of fixtures; the shared pin is tested in
-    // `packages/pack/src/pinnedKey.test.ts`.
+    // `packages/miniapp/src/pinnedKey.test.ts`.
     operatorKeys: [operator.publicKeyBase64],
   });
   return { catalogue, values, fetch };
@@ -418,7 +418,7 @@ describe("installing from the catalogue", () => {
     return entry({
       version: installedVersion === null ? "1.0.0" : "2.0.0",
       archive: {
-        url: "https://flatpak.suite.run/packs/probe.suitepack",
+        url: "https://flatpak.suite.run/packs/probe.suiteminiapp",
         size: archive.byteLength,
         sha256: digest,
       },
@@ -430,7 +430,7 @@ describe("installing from the catalogue", () => {
     const fake = fakePacks();
     const { catalogue } = catalogueFor(
       text,
-      { "https://flatpak.suite.run/packs/probe.suitepack": archive },
+      { "https://flatpak.suite.run/packs/probe.suiteminiapp": archive },
       fake.packs,
     );
     await catalogue.load();
@@ -462,7 +462,7 @@ describe("installing from the catalogue", () => {
     const fake = fakePacks();
     const { catalogue } = catalogueFor(
       text,
-      { "https://flatpak.suite.run/packs/probe.suitepack": response("no", 503) },
+      { "https://flatpak.suite.run/packs/probe.suiteminiapp": response("no", 503) },
       fake.packs,
     );
     await catalogue.load();
@@ -482,7 +482,7 @@ describe("installing from the catalogue", () => {
     const fake = fakePacks();
     const { catalogue } = catalogueFor(
       text,
-      { "https://flatpak.suite.run/packs/probe.suitepack": new TextEncoder().encode("changed") },
+      { "https://flatpak.suite.run/packs/probe.suiteminiapp": new TextEncoder().encode("changed") },
       fake.packs,
     );
     await catalogue.load();
@@ -510,7 +510,7 @@ describe("installing from the catalogue", () => {
     };
     const { catalogue } = catalogueFor(
       text,
-      { "https://flatpak.suite.run/packs/probe.suitepack": archive },
+      { "https://flatpak.suite.run/packs/probe.suiteminiapp": archive },
       packs,
     );
     await catalogue.load();
@@ -530,7 +530,7 @@ describe("installing from the catalogue", () => {
     const fake = fakePacks();
     const { catalogue } = catalogueFor(
       text,
-      { "https://flatpak.suite.run/packs/probe.suitepack": archive },
+      { "https://flatpak.suite.run/packs/probe.suiteminiapp": archive },
       fake.packs,
     );
     await catalogue.load();
@@ -555,7 +555,7 @@ describe("installing from the catalogue", () => {
     const fake = fakePacks([installed({ id: "probe", version: "1.0.0" })]);
     const { catalogue } = catalogueFor(
       text,
-      { "https://flatpak.suite.run/packs/probe.suitepack": archive },
+      { "https://flatpak.suite.run/packs/probe.suiteminiapp": archive },
       fake.packs,
     );
     await catalogue.load();
@@ -571,7 +571,7 @@ describe("installing from the catalogue", () => {
     const fake = fakePacks([installed({ id: "probe", version: "2.0.0" })]);
     const { catalogue } = catalogueFor(
       text,
-      { "https://flatpak.suite.run/packs/probe.suitepack": archive },
+      { "https://flatpak.suite.run/packs/probe.suiteminiapp": archive },
       fake.packs,
     );
     await catalogue.load();
@@ -587,7 +587,7 @@ describe("installing from the catalogue", () => {
     const fake = fakePacks();
     const { catalogue } = catalogueFor(
       text,
-      { "https://flatpak.suite.run/packs/probe.suitepack": new TextEncoder().encode("changed") },
+      { "https://flatpak.suite.run/packs/probe.suiteminiapp": new TextEncoder().encode("changed") },
       fake.packs,
     );
     await catalogue.load();
@@ -603,7 +603,7 @@ describe("installing from the catalogue", () => {
     const fake = fakePacks();
     const { catalogue } = catalogueFor(
       text,
-      { "https://flatpak.suite.run/packs/probe.suitepack": archive },
+      { "https://flatpak.suite.run/packs/probe.suiteminiapp": archive },
       fake.packs,
     );
     await catalogue.load();

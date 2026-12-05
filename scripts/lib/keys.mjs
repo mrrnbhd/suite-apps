@@ -51,7 +51,7 @@ export const KEYS = {
     algorithm: "Ed25519",
     encoding: "base64 PKCS#8, one line",
     env: "SUITE_PACK_KEY",
-    pinFile: "packages/pack/src/pinnedKey.ts",
+    pinFile: "packages/miniapp/src/pinnedKey.ts",
     pinName: "SUITE_PACK_PUBLIC_KEY",
     pinKind: "base64-raw",
     generate: "pnpm keys generate pack",
@@ -63,7 +63,7 @@ export const KEYS = {
     algorithm: "Ed25519",
     encoding: "PKCS#8 PEM",
     env: "SUITE_UPDATE_KEY",
-    pinFile: "packages/desktop/src/updateSignature.ts",
+    pinFile: "superapps/desk/src/desktop/updateSignature.ts",
     pinName: "SUITE_UPDATE_PUBLIC_KEY",
     pinKind: "spki-pem",
     generate: "pnpm keys generate update",
@@ -165,7 +165,7 @@ export function pinnedPublic(name, root = ROOT) {
 /**
  * A short fingerprint of a public key: SHA-256 over the SPKI DER, first 128 bits.
  *
- * The same rule `updateKeyFingerprint()` uses in `@suite/desktop`, so a number printed here can be
+ * The same rule `updateKeyFingerprint()` uses in `superapps/desk/src/desktop`, so a number printed here can be
  * compared with the one the app computes. A fingerprint identifies a key without exposing it.
  */
 export function fingerprintOf(publicText, pinKind = "spki-pem") {

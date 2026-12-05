@@ -1,6 +1,6 @@
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
-import type { RecentDocument } from "@suite/pack-runtime";
+import type { RecentDocument } from "@suite/miniapp-runtime";
 import { isSafeDocumentId } from "./documents.js";
 import { isSafePackId } from "./packs.js";
 
