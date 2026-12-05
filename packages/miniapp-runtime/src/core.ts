@@ -154,10 +154,7 @@ export interface SyncLifecycleOptions {
    * the relay no longer holds it. The app must surface it rather than show the
    * workspace as current.
    */
-  readonly onGap?: (gap: {
-    readonly missingFrom: number;
-    readonly oldestIndex: number;
-  }) => void;
+  readonly onGap?: (gap: { readonly missingFrom: number; readonly oldestIndex: number }) => void;
   /** Called once, when a first share creates the group and marks it owned. */
   readonly onGroupCreated?: (context: {
     readonly group: DeviceGroup;
