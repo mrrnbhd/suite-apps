@@ -68,6 +68,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
       - name: pnpm
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
@@ -79,6 +81,26 @@ jobs:
           cache: pnpm
       - name: Install
         run: pnpm install --frozen-lockfile
+      - name: Resolve the base
+        # `lint:changed` and `check:coverage` both read the diff, so the fast job
+        # needs the same base the detect job used. A shallow clone cannot answer
+        # the merge-queue base sha.
+        run: |
+          if [ "${GITHUB_EVENT_NAME}" = "merge_group" ]; then
+            echo "SUITE_BASE=${{ github.event.merge_group.base_sha }}" >> "$GITHUB_ENV"
+          else
+            git fetch --no-tags origin "+refs/heads/${GITHUB_BASE_REF}:refs/remotes/origin/${GITHUB_BASE_REF}"
+            echo "SUITE_BASE=origin/${GITHUB_BASE_REF}" >> "$GITHUB_ENV"
+          fi
+      - name: Lint changed files
+        # Every changed or new source file, including miniapps, against the
+        # recorded lint debt. `check:fast` also runs this for the edit loop; the
+        # explicit step keeps the pull-request gate visible.
+        run: pnpm lint:changed
+      - name: Changed-line coverage
+        # The 80% bar applies to the lines this change adds in @suite/sync, the
+        # package with the recorded coverage baseline.
+        run: pnpm check:coverage
       - name: Go
         # Only a workflow diff needs actionlint; installing Go on every pull
         # request was the separate `workflows` job (#422).

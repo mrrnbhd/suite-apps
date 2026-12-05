@@ -46,6 +46,11 @@ const affected = computeAffected({
   rows: PIPELINE,
 });
 
+// The fast checks and the coverage intersection both read the diff. Export the
+// base this command resolved so a nested `lint:changed` or `check:coverage`
+// compares against the same ref instead of falling back to `origin/main`.
+process.env.SUITE_BASE = base;
+
 process.stdout.write(
   affected.global
     ? `workspace-wide change: every row is affected\n`
@@ -56,6 +61,15 @@ process.stdout.write(
 
 const fast = run(["run", "check:fast"], "check:fast");
 if (fast !== 0) process.exit(fast);
+
+// `check:fast` already lints changed files. Run it explicitly here too: this is
+// the pull-request entry point, and the step must stay visible (and keep the
+// base it was given) even if the edit-loop subset changes.
+const lintChanged = run(["run", "lint:changed"], "lint:changed");
+if (lintChanged !== 0) process.exit(lintChanged);
+
+const coverage = run(["run", "check:coverage"], "coverage (changed lines)");
+if (coverage !== 0) process.exit(coverage);
 
 if (affected.global) {
   const full = run(["run", "check"], "check (workspace-wide)");

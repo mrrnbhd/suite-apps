@@ -17,6 +17,7 @@
     "check:floor": "node scripts/floor-guard.mjs",
     "check:test-layout": "node scripts/tests-beside-code.mjs",
     "check:security": "pnpm audit --audit-level high",
+    "check:coverage": "node scripts/coverage-changed.mjs",
     "check:mutation": "node scripts/mutation.mjs",
     "typecheck": "node scripts/tasks.mjs typecheck",
     "lint": "biome check packages/miniapp packages/miniapp-runtime packages/superapp-runtime packages/sync superapps/desk superapps/go services/relay",

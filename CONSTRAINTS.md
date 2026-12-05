@@ -65,9 +65,9 @@ These run on every change and block a merge.
 
 `pnpm check:fast` is the edit-loop subset: lint, changed-file lint, types,
 architecture, floor, test layout and docs. `pnpm check:changed` is the
-pull-request shape: the same fast checks, then the affected rows' `check:full`.
-`pnpm check` is the full workspace gate. CI calls these names; a person runs the
-same commands.
+pull-request shape: the same fast checks, the changed-file lint and the
+changed-line coverage, then the affected rows' `check:full`. `pnpm check` is the
+full workspace gate. CI calls these names; a person runs the same commands.
 
 ## Ratcheted (slow checks, recorded baseline)
 
@@ -77,14 +77,21 @@ and an expiry, and the direction is up, never down.
 
 | Dimension | Rule | Checked by | Baseline | Owner | Expires |
 | --- | --- | --- | --- | --- | --- |
-| Changed-line coverage | ≥ 80% | `pnpm --filter @suite/sync run test --coverage` | 89.09% lines, 87.51% statements, 83.4% branches on `@suite/sync` (project coverage; the changed-line intersection is still pending) | D | 2027-01-15 |
-| Mutation score | ≥ 60% on changed files | `pnpm check:mutation` | 59.28% on `@suite/sync` (below the 60% target; D raises it or records why not) | D | 2027-01-15 |
+| Changed-line coverage | ≥ 80% on the lines a change adds | `pnpm check:coverage` | 89.09% lines, 87.51% statements, 83.4% branches on `@suite/sync` (project coverage); 87.52% of 721 added lines against `origin/main` on the Foundation branch | D | 2027-01-15 |
+| Mutation score | ≥ 60% on changed files | `pnpm check:mutation` | 67.91% on the source-only `@suite/sync` run after adding focused `roles` and `version` tests (35 more mutants killed) | D | 2027-01-15 |
 | Accessibility | Zero critical or serious axe violations | `pnpm --filter @suite/ui run test:stories` | existing suite green; lint debt below | `@suite/ui` | 2027-06-01 |
 | Bundle budget | Recorded per desktop and mobile artifact; must not grow | `pnpm build` plus the release size check | recorded in the release page | `@suite/desk` | 2027-06-01 |
 
 `pnpm test --coverage` runs each project's own suite with coverage enabled.
-`pnpm check:mutation` runs Stryker on the changed shared-package files only,
-using `stryker.config.json` and `vitest.mutation.config.mts`. A whole-tree
+`pnpm check:coverage` runs `scripts/coverage-changed.mjs`: it runs the
+`@suite/sync` suite with V8 coverage, reads the added line numbers from
+`git diff --unified=0`, and fails when fewer than 80% of the added statement
+lines are covered. The command is scoped to `packages/sync/src` while it is the
+recorded baseline; another package joins when it has the same coverage
+baseline. A file the suite never loads has no coverage entry and is outside the
+intersection; the project coverage number records that gap rather than counting
+it as covered. `pnpm check:mutation` runs Stryker on the changed shared-package files
+only, using `stryker.config.json` and `vitest.mutation.config.mts`. A whole-tree
 mutation run is not a gate; it is the nightly job when one exists. The recorded
 sync baseline took seven minutes, so a changed-file run is the affordable gate.
 
