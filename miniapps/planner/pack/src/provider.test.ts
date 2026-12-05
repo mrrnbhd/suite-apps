@@ -167,6 +167,55 @@ describe("Planner's Command Surface provider", () => {
     }
   });
 
+  it("refuses a day it cannot read and moves a task back to the inbox", () => {
+    const doc = documentWithInboxTask("Buy milk");
+    const task = doc.listTasks()[0];
+    if (task === undefined) throw new Error("expected an inbox task");
+
+    const unknownDay = handlePlannerCommand(
+      doc,
+      {
+        kind: "commands",
+        commandId: "planner.schedule-task",
+        scope: "global",
+        arguments: { taskId: task.id, date: "the twelfth" },
+      },
+      { now: () => now },
+    );
+    expect(unknownDay.ok).toBe(false);
+
+    const moved = handlePlannerCommand(
+      doc,
+      {
+        kind: "commands",
+        commandId: "planner.move-task",
+        scope: "global",
+        arguments: { taskId: task.id, date: "inbox" },
+      },
+      { now: () => now },
+    );
+    expect(moved.ok).toBe(true);
+    expect(doc.getTask(task.id)?.scheduledFor).toBeNull();
+  });
+
+  it("refuses a command aimed at a task that is no longer in the workspace", () => {
+    const doc = WorkspaceDocument.create({ now });
+    const missing = "task_missing";
+    for (const commandId of ["planner.complete-task", "planner.move-task"]) {
+      const response = handlePlannerCommand(
+        doc,
+        {
+          kind: "commands",
+          commandId,
+          scope: "global",
+          arguments: { taskId: missing, date: "inbox" },
+        },
+        { now: () => now },
+      );
+      expect(response.ok).toBe(false);
+    }
+  });
+
   it("lists today and inbox rows with ids and display metadata only", () => {
     const doc = documentWithInboxTask("Buy milk");
     const plan = doc.createTask(
