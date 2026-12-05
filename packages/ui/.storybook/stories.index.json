@@ -2545,6 +2545,20 @@
       ]
     },
     {
+      "id": "components-dropdownmenu--default",
+      "title": "Components/DropdownMenu",
+      "root": "Components",
+      "name": "Default",
+      "importPath": "src/menu/DropdownMenu.stories.tsx",
+      "module": "packages/ui/src/menu/DropdownMenu.stories.tsx",
+      "tags": [
+        "miniapp:suite",
+        "layer:primitive",
+        "status:ready",
+        "play-fn"
+      ]
+    },
+    {
       "id": "components-emptystate--default",
       "title": "Components/EmptyState",
       "root": "Components",
