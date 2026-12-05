@@ -16,8 +16,9 @@ entry in `miniapps/chat`.
 Install **Suite Chat** from the superapp catalogue, or open its `.suiteminiapp` file directly. The archive
 is signed, so the superapp refuses one whose files or signature do not match the manifest. Chat asks for
 `documents`, `files`, `relay` and `commands`. It does not ask for notifications, and it runs on Desk only
-for now. Suite Go serves neither relay nor commands. The `files` grant is Chat's own scoped folder: its
-identity, contacts and sync position live there, never in browser storage.
+for now. Suite Go serves neither relay nor commands. The `files` grant is Chat's own scoped folder and the person-consented file picker. The identity
+private key, contacts, workspace id and sync position live in that folder, never in browser storage;
+export and import use the picker.
 
 ## Pair
 
@@ -86,14 +87,22 @@ Open **Files** from the Chat header. **Export conversation…** writes the open 
 `suite.chat.conversation` JSON to a destination you choose. **Import conversation…** opens one of those
 files as a new conversation on this device.
 
-Export is plaintext: it leaves the encrypted workspace boundary, so store it where you would store any
-other readable copy. Import reads and checks the whole file before it creates anything. A refused file
-explains the reason, usually a newer schema, a damaged document or one that is not a Chat conversation,
-and leaves the open conversation untouched.
+Export is plaintext: it leaves this device's own store, so store it where you would store any other
+readable copy. This build does not encrypt the conversation at rest; the `files` grant holds the
+conversation and the sync identity as plaintext in the superapp's scoped store.
 
-At rest, a conversation can be written in the minimal encrypted envelope v2 when a workspace key is
-supplied. The full encrypted workspace in [#593](https://github.com/mrrnbhd/suite-apps/issues/593),
-including passphrase and recovery wraps, unlock and migration, is not part of this slice.
+The export carries the conversation, not the installation's workspace id or identity key. Importing on
+another device is a local copy under that device's own workspace, not a pairing. Importing on the same
+device gives the copy a new conversation id, so the list never holds two conversations with one id.
+Import reads and checks the whole file before it creates anything. A refused file explains the reason,
+usually a newer schema, a damaged document, an id already present or one that is not a Chat
+conversation, and leaves the open conversation untouched.
+
+The minimal encrypted envelope v2 exists in `src/atRest.ts`, but this build does not supply a workspace
+key. The conversation document, the identity private key, contacts and the workspace id are therefore
+plaintext in the superapp's scoped store. The full encrypted workspace in
+[#593](https://github.com/mrrnbhd/suite-apps/issues/593), including passphrase and recovery wraps,
+unlock and migration, is not part of this slice.
 
 ## Limits
 
