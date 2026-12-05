@@ -12,7 +12,8 @@ import { SCHEMA_VERSION } from "./core/schema.js";
  * through the `reminders` projection. `commands` is optional because a host that
  * does not serve the Command Surface (Go until #227) runs the same archive as a
  * local-only planner; `relay` stays optional for the same reason, and the sync
- * slice owns its rewrite rather than this one.
+ * scope is the one document Planner syncs. Desk serves the opaque-frame service,
+ * Go does not and so runs the same archive local-only.
  */
 export const plannerMiniapp = defineMiniapp({
   id: "planner",
@@ -36,6 +37,9 @@ export const plannerMiniapp = defineMiniapp({
       projection: "reminders",
     },
   ],
+  sync: {
+    documents: ["workspace"],
+  },
   contributions: {
     commands: [
       {

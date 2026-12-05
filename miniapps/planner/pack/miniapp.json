@@ -7,26 +7,50 @@
   "contractVersion": 1,
   "ring": "stable",
   "minSuperapp": 1,
-  "capabilities": ["documents", "files", "notifications", "recents"],
-  "optionalCapabilities": ["relay", "commands"],
-  "platforms": ["desktop", "mobile"],
+  "capabilities": [
+    "documents",
+    "files",
+    "notifications",
+    "recents"
+  ],
+  "optionalCapabilities": [
+    "relay",
+    "commands"
+  ],
+  "platforms": [
+    "desktop",
+    "mobile"
+  ],
   "documents": [
     {
       "id": "workspace",
       "format": "suite.planner",
       "version": 3,
-      "name": { "singular": "Planner", "plural": "Planners" },
+      "name": {
+        "singular": "Planner",
+        "plural": "Planners"
+      },
       "mode": "multi",
       "projection": "reminders"
     }
   ],
+  "sync": {
+    "documents": [
+      "workspace"
+    ]
+  },
   "contributions": {
     "commands": [
       {
         "id": "planner.quick-task",
         "title": "Quick task",
         "subtitle": "Capture into Planner",
-        "keywords": ["task", "todo", "capture", "add"],
+        "keywords": [
+          "task",
+          "todo",
+          "capture",
+          "add"
+        ],
         "scope": "global",
         "provider": "commands"
       },
@@ -34,7 +58,11 @@
         "id": "planner.complete-task",
         "title": "Complete task",
         "subtitle": "Planner",
-        "keywords": ["done", "finish", "complete"],
+        "keywords": [
+          "done",
+          "finish",
+          "complete"
+        ],
         "scope": "global",
         "provider": "commands"
       },
@@ -42,7 +70,11 @@
         "id": "planner.move-task",
         "title": "Move task",
         "subtitle": "Planner",
-        "keywords": ["move", "reschedule", "inbox"],
+        "keywords": [
+          "move",
+          "reschedule",
+          "inbox"
+        ],
         "scope": "global",
         "provider": "commands"
       },
@@ -50,7 +82,11 @@
         "id": "planner.schedule-task",
         "title": "Schedule task",
         "subtitle": "Planner",
-        "keywords": ["schedule", "plan", "day"],
+        "keywords": [
+          "schedule",
+          "plan",
+          "day"
+        ],
         "scope": "global",
         "provider": "commands"
       },
@@ -58,7 +94,11 @@
         "id": "planner.today",
         "title": "Open Today",
         "subtitle": "Planner",
-        "keywords": ["today", "day", "plan"],
+        "keywords": [
+          "today",
+          "day",
+          "plan"
+        ],
         "scope": "global",
         "provider": "commands"
       },
@@ -66,14 +106,31 @@
         "id": "planner.inbox",
         "title": "Open Inbox",
         "subtitle": "Planner",
-        "keywords": ["inbox", "unscheduled", "tasks"],
+        "keywords": [
+          "inbox",
+          "unscheduled",
+          "tasks"
+        ],
         "scope": "global",
         "provider": "commands"
       }
     ],
     "providers": [
-      { "kind": "commands", "entry": "commands", "scopes": ["global"] },
-      { "kind": "scopes", "entry": "scopes", "scopes": ["today", "inbox"] }
+      {
+        "kind": "commands",
+        "entry": "commands",
+        "scopes": [
+          "global"
+        ]
+      },
+      {
+        "kind": "scopes",
+        "entry": "scopes",
+        "scopes": [
+          "today",
+          "inbox"
+        ]
+      }
     ]
   }
 }

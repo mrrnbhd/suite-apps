@@ -121,8 +121,9 @@ The two desktop apps reach this contract from where each one now lives:
 
 Canvas's miniapp bridge is both ends of the boundary — it owns the document and seals the frames — so
 `send` carries the app's payload and the service seals it before the relay sees it. Planner's miniapp
-runs the shared `@suite/sync-desktop` lifecycle over the superapp's opaque-frame service, with its own
-identity, stores and transport; the superapp moves the sealed frames and never reads the document. A superapp
+runs the shared `@suite/miniapp-runtime/relay` lifecycle over the superapp's opaque-frame service, with
+its own identity and people-facing sentences; the group, cursor, relay pin, contacts and pending join
+are the shared stores, and the superapp moves the sealed frames without reading the document. A superapp
 that implements `SuiteSyncCapability` later receives the sealed frames instead, and neither app's UI
 has to change.
 

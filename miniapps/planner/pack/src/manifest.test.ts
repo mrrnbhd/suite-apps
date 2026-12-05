@@ -33,6 +33,10 @@ describe("Planner's declared document", () => {
     ]);
   });
 
+  it("declares the one document sync covers", () => {
+    expect(plannerMiniapp.sync).toEqual({ documents: ["workspace"] });
+  });
+
   it("asks the host only for what it uses", () => {
     // `documents` holds the workspace; `files` is the picker and the pack's own sync
     // state; `notifications` lets the host invoke the reminder projection; `recents`
