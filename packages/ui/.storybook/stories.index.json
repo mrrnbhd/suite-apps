@@ -3773,6 +3773,177 @@
       ]
     },
     {
+      "id": "miniapps-chat-chat--composer",
+      "title": "Miniapps/Chat/Chat",
+      "root": "Miniapps",
+      "name": "Composer",
+      "importPath": "../../miniapps/chat/pack/src/renderer/workbench/Chat.stories.tsx",
+      "module": "miniapps/chat/pack/src/renderer/workbench/Chat.stories.tsx",
+      "tags": [
+        "miniapp:chat",
+        "layer:surface",
+        "status:ready"
+      ]
+    },
+    {
+      "id": "miniapps-chat-chat--connecting",
+      "title": "Miniapps/Chat/Chat",
+      "root": "Miniapps",
+      "name": "Connecting",
+      "importPath": "../../miniapps/chat/pack/src/renderer/workbench/Chat.stories.tsx",
+      "module": "miniapps/chat/pack/src/renderer/workbench/Chat.stories.tsx",
+      "tags": [
+        "miniapp:chat",
+        "layer:surface",
+        "status:ready"
+      ]
+    },
+    {
+      "id": "miniapps-chat-chat--connection",
+      "title": "Miniapps/Chat/Chat",
+      "root": "Miniapps",
+      "name": "Connection",
+      "importPath": "../../miniapps/chat/pack/src/renderer/workbench/Chat.stories.tsx",
+      "module": "miniapps/chat/pack/src/renderer/workbench/Chat.stories.tsx",
+      "tags": [
+        "miniapp:chat",
+        "layer:surface",
+        "status:ready"
+      ]
+    },
+    {
+      "id": "miniapps-chat-chat--conversation-list",
+      "title": "Miniapps/Chat/Chat",
+      "root": "Miniapps",
+      "name": "Conversation List",
+      "importPath": "../../miniapps/chat/pack/src/renderer/workbench/Chat.stories.tsx",
+      "module": "miniapps/chat/pack/src/renderer/workbench/Chat.stories.tsx",
+      "tags": [
+        "miniapp:chat",
+        "layer:surface",
+        "status:ready"
+      ]
+    },
+    {
+      "id": "miniapps-chat-chat--default",
+      "title": "Miniapps/Chat/Chat",
+      "root": "Miniapps",
+      "name": "Default",
+      "importPath": "../../miniapps/chat/pack/src/renderer/workbench/Chat.stories.tsx",
+      "module": "miniapps/chat/pack/src/renderer/workbench/Chat.stories.tsx",
+      "tags": [
+        "miniapp:chat",
+        "layer:surface",
+        "status:ready"
+      ]
+    },
+    {
+      "id": "miniapps-chat-chat--error-state",
+      "title": "Miniapps/Chat/Chat",
+      "root": "Miniapps",
+      "name": "Error State",
+      "importPath": "../../miniapps/chat/pack/src/renderer/workbench/Chat.stories.tsx",
+      "module": "miniapps/chat/pack/src/renderer/workbench/Chat.stories.tsx",
+      "tags": [
+        "miniapp:chat",
+        "layer:surface",
+        "status:ready"
+      ]
+    },
+    {
+      "id": "miniapps-chat-chat--gap",
+      "title": "Miniapps/Chat/Chat",
+      "root": "Miniapps",
+      "name": "Gap",
+      "importPath": "../../miniapps/chat/pack/src/renderer/workbench/Chat.stories.tsx",
+      "module": "miniapps/chat/pack/src/renderer/workbench/Chat.stories.tsx",
+      "tags": [
+        "miniapp:chat",
+        "layer:surface",
+        "status:ready"
+      ]
+    },
+    {
+      "id": "miniapps-chat-chat--loading",
+      "title": "Miniapps/Chat/Chat",
+      "root": "Miniapps",
+      "name": "Loading",
+      "importPath": "../../miniapps/chat/pack/src/renderer/workbench/Chat.stories.tsx",
+      "module": "miniapps/chat/pack/src/renderer/workbench/Chat.stories.tsx",
+      "tags": [
+        "miniapp:chat",
+        "layer:surface",
+        "status:ready"
+      ]
+    },
+    {
+      "id": "miniapps-chat-chat--no-conversations",
+      "title": "Miniapps/Chat/Chat",
+      "root": "Miniapps",
+      "name": "No Conversations",
+      "importPath": "../../miniapps/chat/pack/src/renderer/workbench/Chat.stories.tsx",
+      "module": "miniapps/chat/pack/src/renderer/workbench/Chat.stories.tsx",
+      "tags": [
+        "miniapp:chat",
+        "layer:surface",
+        "status:ready"
+      ]
+    },
+    {
+      "id": "miniapps-chat-chat--offline",
+      "title": "Miniapps/Chat/Chat",
+      "root": "Miniapps",
+      "name": "Offline",
+      "importPath": "../../miniapps/chat/pack/src/renderer/workbench/Chat.stories.tsx",
+      "module": "miniapps/chat/pack/src/renderer/workbench/Chat.stories.tsx",
+      "tags": [
+        "miniapp:chat",
+        "layer:surface",
+        "status:ready"
+      ]
+    },
+    {
+      "id": "miniapps-chat-chat--send-failure",
+      "title": "Miniapps/Chat/Chat",
+      "root": "Miniapps",
+      "name": "Send Failure",
+      "importPath": "../../miniapps/chat/pack/src/renderer/workbench/Chat.stories.tsx",
+      "module": "miniapps/chat/pack/src/renderer/workbench/Chat.stories.tsx",
+      "tags": [
+        "miniapp:chat",
+        "layer:surface",
+        "status:ready",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "miniapps-chat-chat--send-message",
+      "title": "Miniapps/Chat/Chat",
+      "root": "Miniapps",
+      "name": "Send Message",
+      "importPath": "../../miniapps/chat/pack/src/renderer/workbench/Chat.stories.tsx",
+      "module": "miniapps/chat/pack/src/renderer/workbench/Chat.stories.tsx",
+      "tags": [
+        "miniapp:chat",
+        "layer:surface",
+        "status:ready",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "miniapps-chat-chat--thread",
+      "title": "Miniapps/Chat/Chat",
+      "root": "Miniapps",
+      "name": "Thread",
+      "importPath": "../../miniapps/chat/pack/src/renderer/workbench/Chat.stories.tsx",
+      "module": "miniapps/chat/pack/src/renderer/workbench/Chat.stories.tsx",
+      "tags": [
+        "miniapp:chat",
+        "layer:surface",
+        "status:ready"
+      ]
+    },
+    {
       "id": "miniapps-help-explorer-and-handbook--desktop",
       "title": "Miniapps/Help/Explorer and handbook",
       "root": "Miniapps",

@@ -1,0 +1,214 @@
+import { RegistryProvider } from "@effect/atom-react";
+import type { Meta, StoryObj } from "@storybook/react-vite";
+import { expect, userEvent, within } from "storybook/test";
+
+import { ChatAtomsProvider } from "../atoms.js";
+import { ChatApp } from "../ChatApp.js";
+import { Composer as ComposerView } from "../components/Composer.js";
+import { ConnectionState } from "../components/ConnectionState.js";
+import { ConversationList as ConversationListView } from "../components/ConversationList.js";
+import { Thread as ThreadView } from "../components/Thread.js";
+import type { ChatConversation, ChatState } from "../model.js";
+import { createMemoryChatPort } from "../port.js";
+import "../styles.css";
+
+const now = Date.now();
+const hour = 3_600_000;
+
+const conversation: ChatConversation = {
+  id: "c1",
+  title: "Ada and Grace",
+  members: ["Ada", "Grace"],
+  createdAt: new Date(now - 4 * hour).toISOString(),
+  lastReadMessageId: "m2",
+  messages: [
+    {
+      id: "m1",
+      author: "Ada",
+      body: "The relay is on the kitchen table machine now. Try sending while it is off.",
+      sentAt: new Date(now - 26 * hour).toISOString(),
+    },
+    {
+      id: "m2",
+      author: "You",
+      body: "Queued it. It still says offline, which is what I expected.",
+      sentAt: new Date(now - 25 * hour).toISOString(),
+    },
+    {
+      id: "m3",
+      author: "Ada",
+      body: "Reconnected and it caught up without dropping anything.",
+      sentAt: new Date(now - 2 * hour).toISOString(),
+    },
+    {
+      id: "m4",
+      author: "You",
+      body: "Good. Leave it running for the evening.",
+      sentAt: new Date(now - 1 * hour).toISOString(),
+    },
+  ],
+};
+
+const second: ChatConversation = {
+  id: "c2",
+  title: "Planning",
+  members: ["Ada", "Grace", "Sam"],
+  createdAt: new Date(now - 9 * hour).toISOString(),
+  messages: [
+    {
+      id: "p1",
+      author: "Sam",
+      body: "I can take the Thursday call.",
+      sentAt: new Date(now - 60 * 60_000).toISOString(),
+    },
+  ],
+};
+
+type Seed = Parameters<typeof createMemoryChatPort>[0];
+
+function surface(state: Partial<Seed> = {}) {
+  const base: Seed = {
+    conversations: [conversation, second],
+    selectedId: "c1",
+    connection: "synced",
+    ...state,
+  };
+  return (
+    <RegistryProvider>
+      <ChatAtomsProvider port={createMemoryChatPort(base)}>
+        <ChatApp />
+      </ChatAtomsProvider>
+    </RegistryProvider>
+  );
+}
+
+const meta = {
+  title: "Miniapps/Chat/Chat",
+  component: ChatApp,
+  tags: ["miniapp:chat", "layer:surface", "status:ready"],
+  parameters: { layout: "fullscreen", ownFrame: true },
+} satisfies Meta<typeof ChatApp>;
+
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+export const Default: Story = { render: () => surface() };
+
+export const Offline: Story = { render: () => surface({ connection: "offline" }) };
+
+export const Connecting: Story = { render: () => surface({ connection: "connecting" }) };
+
+export const Gap: Story = {
+  render: () => surface({ connection: "gap", gap: { missingFrom: 4, oldestIndex: 9 } }),
+};
+
+export const NoConversations: Story = {
+  render: () => surface({ conversations: [], selectedId: null, connection: "offline" }),
+};
+
+export const Loading: Story = {
+  render: () => {
+    const port = createMemoryChatPort({ conversations: [], selectedId: null });
+    const initial: ChatState = { ...port.initial(), phase: "loading" };
+    return (
+      <RegistryProvider>
+        <ChatAtomsProvider port={{ ...port, initial: () => initial }}>
+          <ChatApp />
+        </ChatAtomsProvider>
+      </RegistryProvider>
+    );
+  },
+};
+
+export const ErrorState: Story = {
+  render: () => {
+    const port = createMemoryChatPort({ conversations: [], selectedId: null });
+    const initial: ChatState = {
+      ...port.initial(),
+      phase: "error",
+      error: "The document service did not answer.",
+    };
+    return (
+      <RegistryProvider>
+        <ChatAtomsProvider port={{ ...port, initial: () => initial }}>
+          <ChatApp />
+        </ChatAtomsProvider>
+      </RegistryProvider>
+    );
+  },
+};
+
+export const SendMessage: Story = {
+  render: () => surface(),
+  play: ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const input = canvas.getByRole("textbox", { name: "Message" });
+    return userEvent
+      .type(input, "A message typed in the workbench")
+      .then(() => userEvent.click(canvas.getByRole("button", { name: "Send" })))
+      .then(() => canvas.findAllByText("A message typed in the workbench"))
+      .then((found) => expect(found.length).toBeGreaterThan(0));
+  },
+};
+
+/** The failure path leaves the draft gone, the message marked and a Retry beside it. */
+export const SendFailure: Story = {
+  render: () => surface({ failSend: "The relay is not answering." }),
+  play: ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    return userEvent
+      .type(canvas.getByRole("textbox", { name: "Message" }), "This one fails")
+      .then(() => userEvent.click(canvas.getByRole("button", { name: "Send" })))
+      .then(() => canvas.findByRole("alert"))
+      .then((alert) => expect(alert).toHaveTextContent("The relay is not answering."))
+      .then(() => expect(canvas.getByRole("button", { name: "Retry" })).toBeInTheDocument());
+  },
+};
+
+export const ConversationList: StoryObj = {
+  render: () => (
+    <div className="h-[32rem] w-80 overflow-y-auto">
+      <ConversationListView
+        conversations={[conversation, second]}
+        selectedId="c1"
+        onSelect={() => {}}
+        onActivate={() => {}}
+      />
+    </div>
+  ),
+};
+
+export const Thread: StoryObj = {
+  render: () => (
+    <div className="mx-auto max-w-2xl p-4">
+      <ThreadView conversation={conversation} />
+    </div>
+  ),
+};
+
+export const Composer: StoryObj = {
+  render: () => (
+    <div className="mx-auto max-w-2xl p-4">
+      <ComposerView
+        draft="A draft"
+        sending={false}
+        error={null}
+        failedSend={null}
+        onDraftChange={() => {}}
+        onSend={() => {}}
+        onRetry={() => {}}
+      />
+    </div>
+  ),
+};
+
+export const Connection: StoryObj = {
+  render: () => (
+    <div className="flex flex-col gap-3 p-4">
+      <ConnectionState connection="synced" gap={null} />
+      <ConnectionState connection="connecting" gap={null} />
+      <ConnectionState connection="offline" gap={null} />
+      <ConnectionState connection="gap" gap={{ missingFrom: 4, oldestIndex: 9 }} />
+    </div>
+  ),
+};
