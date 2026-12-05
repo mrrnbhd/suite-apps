@@ -16,7 +16,7 @@ import { EmptyState } from "../components/EmptyState";
 import { IconButton } from "../components/IconButton";
 import { Modal } from "../components/Modal";
 import { useReplica, useWorkspaceSnapshot } from "../store/snapshotStore";
-import { useUiStore } from "../store/uiStore";
+import { useUiStore } from "../state/atoms";
 import { Result } from "effect";
 
 const FREQUENCIES: { id: ScheduleFrequency; name: string }[] = [

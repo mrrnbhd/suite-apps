@@ -16,7 +16,7 @@ import { useMemo, useState } from "react";
 import { EmptyState } from "../components/EmptyState";
 import { TextPrompt } from "../components/TextPrompt";
 import { useReplica, useWorkspaceSnapshot } from "../store/snapshotStore";
-import { useUiStore } from "../store/uiStore";
+import { useUiStore } from "../state/atoms";
 import { CategoryGroup } from "./CategoryGroup";
 import { type AutoAssignKind, MonthHeader } from "./MonthHeader";
 

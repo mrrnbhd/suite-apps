@@ -6,7 +6,7 @@ import { Result } from "effect";
 import { Modal } from "../components/Modal";
 import { getBridge } from "../platform/bridge";
 import { useReplica, useWorkspaceSnapshot } from "../store/snapshotStore";
-import { useUiStore } from "../store/uiStore";
+import { useUiStore } from "../state/atoms";
 
 type Entry = {
   id: string;

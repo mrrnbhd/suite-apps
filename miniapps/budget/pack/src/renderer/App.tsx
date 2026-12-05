@@ -8,7 +8,7 @@ import { BudgetLauncher } from "./launcher/BudgetLauncher";
 import { NewBudgetDialog } from "./launcher/NewBudgetDialog";
 import { getBridge } from "./platform/bridge";
 import { bootDocument, type DocumentReplica, WorkspaceContext } from "./store/snapshotStore";
-import { useUiStore } from "./store/uiStore";
+import { useUiStore } from "./state/atoms";
 
 export function App() {
   const [openInfo, setOpenInfo] = useState<OpenBudgetInfo | null>(null);

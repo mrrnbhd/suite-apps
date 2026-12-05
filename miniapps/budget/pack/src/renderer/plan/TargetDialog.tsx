@@ -16,7 +16,7 @@ import { Button, Field, TextInput } from "@suite/ui";
 import { useEffect, useMemo, useState } from "react";
 import { Modal } from "../components/Modal";
 import { useReplica, useWorkspaceSnapshot } from "../store/snapshotStore";
-import { useUiStore } from "../store/uiStore";
+import { useUiStore } from "../state/atoms";
 import { Result } from "effect";
 
 const KINDS: { id: TargetKind; name: string; hint: string }[] = [

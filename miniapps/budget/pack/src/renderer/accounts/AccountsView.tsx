@@ -3,7 +3,7 @@ import { Button } from "@suite/ui";
 import { CircleDollarSign, Pencil, Plus, Scale, Wallet } from "lucide-react";
 import { EmptyState } from "../components/EmptyState";
 import { useReplica, useWorkspaceSnapshot } from "../store/snapshotStore";
-import { useUiStore } from "../store/uiStore";
+import { useUiStore } from "../state/atoms";
 import { Register } from "./Register";
 
 export function AccountsView() {

@@ -6,7 +6,7 @@ import { CategoryPicker } from "../components/CategoryPicker";
 import { EmptyState } from "../components/EmptyState";
 import { Modal } from "../components/Modal";
 import { useReplica, useWorkspaceSnapshot } from "../store/snapshotStore";
-import { useUiStore } from "../store/uiStore";
+import { useUiStore } from "../state/atoms";
 
 export function PayeesView() {
   const snapshot = useWorkspaceSnapshot();

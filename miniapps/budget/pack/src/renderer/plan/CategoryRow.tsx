@@ -11,7 +11,7 @@ import { AmountInput } from "../components/AmountInput";
 import { IconButton } from "../components/IconButton";
 import { Progress } from "../components/Progress";
 import { useReplica } from "../store/snapshotStore";
-import { useUiStore } from "../store/uiStore";
+import { useUiStore } from "../state/atoms";
 
 export function CategoryRow({
   entry,

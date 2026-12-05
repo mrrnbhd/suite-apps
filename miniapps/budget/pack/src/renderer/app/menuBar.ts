@@ -8,7 +8,7 @@ import { useEffect, useMemo, useState } from "react";
 
 import { getBridge } from "../platform/bridge";
 import { useReplica, useWorkspaceSnapshot } from "../store/snapshotStore";
-import { useUiStore } from "../store/uiStore";
+import { useUiStore } from "../state/atoms";
 import { PRIMARY_VIEWS } from "./views";
 
 /**

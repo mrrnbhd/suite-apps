@@ -1,6 +1,6 @@
 import { Toast as SharedToast } from "@suite/ui";
 
-import { useUiStore } from "../store/uiStore";
+import { useUiStore } from "../state/atoms";
 
 /**
  * The app's toast, on the shared one.

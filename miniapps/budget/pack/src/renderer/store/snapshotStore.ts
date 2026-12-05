@@ -1,6 +1,8 @@
 import { BudgetDocument, type BudgetSnapshot } from "../../core/index.js";
 import { DocumentReplica as SharedDocumentReplica } from "@suite/miniapp-runtime";
-import { createContext, useContext, useSyncExternalStore } from "react";
+import { useAtomValue } from "@effect/atom-react";
+import { Atom } from "effect/reactivity";
+import { createContext, useContext, useMemo } from "react";
 
 import { getBridge } from "../platform/bridge";
 
@@ -48,7 +50,21 @@ export function useReplica(): DocumentReplica {
   return replica;
 }
 
+/**
+ * The open budget's snapshot as an atom.
+ *
+ * The replica stays the single source: the atom subscribes to it, writes each new snapshot
+ * to itself, and React renders the value the atom holds. No component keeps document state.
+ */
 export function useWorkspaceSnapshot(): BudgetSnapshot {
   const replica = useReplica();
-  return useSyncExternalStore(replica.subscribe, replica.getSnapshot, replica.getSnapshot);
+  const snapshot = useMemo(
+    () =>
+      Atom.readable((get) => {
+        get.addFinalizer(replica.subscribe(() => get.setSelf(replica.getSnapshot())));
+        return replica.getSnapshot();
+      }),
+    [replica],
+  );
+  return useAtomValue(snapshot);
 }

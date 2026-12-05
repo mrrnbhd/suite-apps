@@ -19,7 +19,7 @@ import { ArrowDown, ArrowUp, Plus, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { BarChart, BarList, LineChart, moneyFormatter, monthLabels, Stat } from "../charts/Charts";
 import { useReplica, useWorkspaceSnapshot } from "../store/snapshotStore";
-import { useUiStore } from "../store/uiStore";
+import { useUiStore } from "../state/atoms";
 
 type ReportKind =
   | "dashboard"

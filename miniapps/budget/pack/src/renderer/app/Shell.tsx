@@ -32,7 +32,7 @@ import { RulesView } from "../rules/RulesView";
 import { ScheduleAutoEnterNotice } from "../schedules/ScheduleAutoEnterNotice";
 import { SchedulesView } from "../schedules/SchedulesView";
 import { useReplica, useWorkspaceSnapshot } from "../store/snapshotStore";
-import { useUiStore, type View } from "../store/uiStore";
+import { useUiStore, type View } from "../state/atoms";
 import { BudgetMark } from "./BudgetMark";
 import { useBudgetMenuBar } from "./menuBar";
 import { Sidebar } from "./Sidebar";

@@ -1,7 +1,7 @@
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { Check, ChevronDown } from "lucide-react";
 
-import { useUiStore } from "../store/uiStore";
+import { useUiStore } from "../state/atoms";
 import { PRIMARY_VIEWS, VIEW_CHROME } from "./views";
 
 /**

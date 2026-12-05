@@ -5,7 +5,7 @@ import { ChevronDown, Download, Plus } from "lucide-react";
 import { useState } from "react";
 import { IconButton } from "../components/IconButton";
 import { useReplica, useWorkspaceSnapshot } from "../store/snapshotStore";
-import { useUiStore, type View } from "../store/uiStore";
+import { useUiStore, type View } from "../state/atoms";
 import { BudgetMark } from "./BudgetMark";
 import { PRIMARY_VIEWS, TOOL_VIEWS } from "./views";
 
