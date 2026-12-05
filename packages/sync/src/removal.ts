@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { Schema } from "effect";
 import { canonicalJson } from "./canonical.js";
 import { deviceIdSchema, workspaceIdSchema } from "./ids.js";
 
@@ -15,20 +15,18 @@ import { deviceIdSchema, workspaceIdSchema } from "./ids.js";
  * in. That is the honest shape of forward secrecy, and the app says so with one sentence
  * rather than pretending the copy is gone.
  */
-export const removalRecordSchema = z
-  .object({
-    workspaceId: workspaceIdSchema,
-    /** The device being taken out. */
-    deviceId: deviceIdSchema,
-    /** ISO-8601, written by the owner. */
-    removedAt: z.string().min(1),
-    /** The owner's device. */
-    signerId: deviceIdSchema,
-    signature: z.string().min(1),
-  })
-  .strict();
+export const removalRecordSchema = Schema.Struct({
+  workspaceId: workspaceIdSchema,
+  /** The device being taken out. */
+  deviceId: deviceIdSchema,
+  /** ISO-8601, written by the owner. */
+  removedAt: Schema.NonEmptyString,
+  /** The owner's device. */
+  signerId: deviceIdSchema,
+  signature: Schema.NonEmptyString,
+});
 
-export type RemovalRecord = z.infer<typeof removalRecordSchema>;
+export type RemovalRecord = typeof removalRecordSchema.Type;
 
 export interface RemovalState {
   readonly workspaceId: string;
@@ -36,7 +34,7 @@ export interface RemovalState {
   readonly removed: Readonly<Record<string, string>>;
 }
 
-export const removalRejectionSchema = z.enum([
+export const removalRejectionSchema = Schema.Literals([
   "wrong-workspace",
   "invalid-signature",
   "not-owner",
@@ -44,7 +42,7 @@ export const removalRejectionSchema = z.enum([
   "self",
 ]);
 
-export type RemovalRejection = z.infer<typeof removalRejectionSchema>;
+export type RemovalRejection = typeof removalRejectionSchema.Type;
 
 export type RemovalResult =
   | { readonly ok: true; readonly state: RemovalState }

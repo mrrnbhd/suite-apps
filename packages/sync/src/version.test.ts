@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "@effect/vitest";
 import { isProtocolCompatible, SYNC_PROTOCOL_VERSION } from "./version.js";
 
 describe("the sync protocol version", () => {

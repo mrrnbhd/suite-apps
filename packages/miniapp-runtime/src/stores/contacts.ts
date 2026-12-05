@@ -3,6 +3,7 @@ import {
   contactsFileSchema,
   learnContact,
   type NewContact,
+  parseWith,
   removeContact as removeFromBook,
   type SyncContact,
 } from "@suite/sync";
@@ -50,8 +51,8 @@ export function createContactsStore(files: SyncStoreFiles): ContactsStore {
       const bytes = await files.read(target);
       if (bytes === null) return [];
       try {
-        const parsed = contactsFileSchema.safeParse(JSON.parse(decodeStoreText(bytes)));
-        return parsed.success ? parsed.data.contacts : [];
+        const parsed = parseWith(contactsFileSchema, JSON.parse(decodeStoreText(bytes)));
+        return parsed.ok ? parsed.value.contacts : [];
       } catch {
         return [];
       }

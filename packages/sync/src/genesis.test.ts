@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "@effect/vitest";
 import {
   type GenesisRecord,
   genesisNamesItsRoot,
@@ -8,6 +8,7 @@ import {
   verifyGenesis,
   workspaceIdFromRootKey,
 } from "./genesis.js";
+import { parses } from "./schema.js";
 
 const rootPublicKey = Buffer.alloc(32, 7).toString("base64");
 const deviceId = "b".repeat(64);
@@ -75,12 +76,8 @@ describe("the genesis the root signs", () => {
   });
 
   it("is strict about what a record may carry", () => {
-    expect(genesisRecordSchema.safeParse(record()).success).toBe(true);
-    expect(genesisRecordSchema.safeParse({ ...record(), documentId: "not a field" }).success).toBe(
-      false,
-    );
-    expect(genesisRecordSchema.safeParse({ ...record(), workspaceId: "not-an-id" }).success).toBe(
-      false,
-    );
+    expect(parses(genesisRecordSchema, record())).toBe(true);
+    expect(parses(genesisRecordSchema, { ...record(), documentId: "not a field" })).toBe(false);
+    expect(parses(genesisRecordSchema, { ...record(), workspaceId: "not-an-id" })).toBe(false);
   });
 });

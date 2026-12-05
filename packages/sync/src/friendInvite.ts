@@ -1,5 +1,5 @@
 import { sha256 } from "@noble/hashes/sha2.js";
-import { z } from "zod";
+import { Schema } from "effect";
 import { decodeBase64 } from "./base64.js";
 import { canonicalJson } from "./canonical.js";
 import { normaliseFingerprint } from "./fingerprint.js";
@@ -20,7 +20,11 @@ import { isLoopbackRelayUrl } from "./relayAddress.js";
  * The envelope travels out of band, inside the link a person sends. The relay never
  * sees it and learns no friend code it was not given.
  */
-const friendCodeSchema = z.string().refine(isFriendCode, "a friend code is 16 Crockford symbols");
+const friendCodeSchema = Schema.String.check(
+  Schema.makeFilter((value) =>
+    isFriendCode(value) ? undefined : "a friend code is 16 Crockford symbols",
+  ),
+);
 
 /**
  * A full ISO-8601 timestamp with an explicit zone.
@@ -32,44 +36,43 @@ const friendCodeSchema = z.string().refine(isFriendCode, "a friend code is 16 Cr
  */
 const isoDateTime = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/u;
 
-const expiresAtSchema = z
-  .string()
-  .refine(
-    (value) => isoDateTime.test(value) && !Number.isNaN(Date.parse(value)),
-    "expiresAt is an ISO-8601 timestamp",
-  );
+const expiresAtSchema = Schema.String.check(
+  Schema.makeFilter((value) =>
+    isoDateTime.test(value) && !Number.isNaN(Date.parse(value))
+      ? undefined
+      : "expiresAt is an ISO-8601 timestamp",
+  ),
+);
 
-export const friendInviteSchema = z
-  .object({
-    /** The inviter's installation, and the public half of the key that signed this. */
-    from: z
-      .object({
-        deviceId: deviceIdSchema,
-        /** Base64 of the 32 raw Ed25519 public-key bytes. */
-        publicKey: z.string().min(1),
-      })
-      .strict(),
-    /** Where to connect, and the certificate pin that makes a self-signed relay safe. */
-    relay: z
-      .object({
-        url: z.string().regex(/^wss?:\/\/\S+$/u, "a relay address starts with ws:// or wss://"),
-        /** Null only for a loopback `ws://` relay, which has no certificate to pin. */
-        fingerprint: z.string().min(1).nullable(),
-      })
-      .strict(),
-    workspace: workspaceIdSchema,
-    invite: inviteIdSchema,
-    /** Optional: the friend code this invitation was written for, as a hint to the app. */
-    to: friendCodeSchema.optional(),
-    /** ISO-8601. The relay refuses the invite, and a reader refuses the envelope. */
-    expiresAt: expiresAtSchema,
-    /** Random and single-use. It makes two envelopes for one invite distinguishable. */
-    nonce: z.string().min(1),
-    signature: z.string().min(1),
-  })
-  .strict();
+export const friendInviteSchema = Schema.Struct({
+  /** The inviter's installation, and the public half of the key that signed this. */
+  from: Schema.Struct({
+    deviceId: deviceIdSchema,
+    /** Base64 of the 32 raw Ed25519 public-key bytes. */
+    publicKey: Schema.NonEmptyString,
+  }),
+  /** Where to connect, and the certificate pin that makes a self-signed relay safe. */
+  relay: Schema.Struct({
+    url: Schema.String.check(
+      Schema.isPattern(/^wss?:\/\/\S+$/u, {
+        message: "a relay address starts with ws:// or wss://",
+      }),
+    ),
+    /** Null only for a loopback `ws://` relay, which has no certificate to pin. */
+    fingerprint: Schema.NullOr(Schema.NonEmptyString),
+  }),
+  workspace: workspaceIdSchema,
+  invite: inviteIdSchema,
+  /** Optional: the friend code this invitation was written for, as a hint to the app. */
+  to: Schema.optional(friendCodeSchema),
+  /** ISO-8601. The relay refuses the invite, and a reader refuses the envelope. */
+  expiresAt: expiresAtSchema,
+  /** Random and single-use. It makes two envelopes for one invite distinguishable. */
+  nonce: Schema.NonEmptyString,
+  signature: Schema.NonEmptyString,
+});
 
-export type FriendInvite = z.infer<typeof friendInviteSchema>;
+export type FriendInvite = typeof friendInviteSchema.Type;
 
 /** The part of an envelope that is signed, and the part that is not. */
 export type FriendInviteBody = Omit<FriendInvite, "signature">;
@@ -80,7 +83,7 @@ export type FriendInviteVerifier = (
   publicKey: string,
 ) => boolean;
 
-export const friendInviteRejectionSchema = z.enum([
+export const friendInviteRejectionSchema = Schema.Literals([
   "malformed-key",
   "device-key-mismatch",
   "unpinned-relay",
@@ -88,7 +91,7 @@ export const friendInviteRejectionSchema = z.enum([
   "invalid-signature",
 ]);
 
-export type FriendInviteRejection = z.infer<typeof friendInviteRejectionSchema>;
+export type FriendInviteRejection = typeof friendInviteRejectionSchema.Type;
 
 export type FriendInviteResult =
   | { readonly ok: true; readonly record: FriendInvite }

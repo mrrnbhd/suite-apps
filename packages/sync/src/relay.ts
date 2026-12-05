@@ -1,10 +1,11 @@
-import { z } from "zod";
+import { Schema } from "effect";
 import { frameRejectionSchema, frameSchema, sealedFrameSchema } from "./frame.js";
 import { deviceIdSchema, workspaceIdSchema } from "./ids.js";
 import { inviteRecordSchema, inviteRejectionSchema } from "./invite.js";
 import { removalRecordSchema, removalRejectionSchema } from "./removal.js";
 import { roleRecordSchema, roleRejectionSchema } from "./roleRecord.js";
 import { memberRoleSchema } from "./roles.js";
+import { parseWith } from "./schema.js";
 
 /**
  * What a host and a client say to each other.
@@ -27,34 +28,32 @@ export const RELAY_PROTOCOL_VERSION = 4;
  * against that key afterwards. Pinning is not a claim that the device is trustworthy —
  * membership in the MLS group is — it is what lets the host tell one device from another.
  */
-const joinSchema = z
-  .object({
-    type: z.literal("join"),
-    protocolVersion: z.number().int().positive(),
-    workspaceId: workspaceIdSchema,
-    deviceId: deviceIdSchema,
-    /** Base64 of the device's Ed25519 public key. */
-    publicKey: z.string().min(1),
-    /**
-     * What to call this device in an interface.
-     *
-     * Carried because a person cannot tell two fingerprints apart, and every decision they are
-     * asked to make about a device — let it in, remove it — is a decision about which one.
-     */
-    name: z.string().min(1).max(80),
-    /**
-     * The invitation this device is holding, when it is holding one.
-     *
-     * Normally the host learns this from the key package. It is here so a device that an owner
-     * has taken out can say "I have been asked back" at the door, rather than being told it is
-     * removed and having no way to explain itself.
-     */
-    inviteId: z.string().min(1).optional(),
-  })
-  .strict();
+const joinSchema = Schema.Struct({
+  type: Schema.Literal("join"),
+  protocolVersion: Schema.Int.check(Schema.isGreaterThan(0)),
+  workspaceId: workspaceIdSchema,
+  deviceId: deviceIdSchema,
+  /** Base64 of the device's Ed25519 public key. */
+  publicKey: Schema.NonEmptyString,
+  /**
+   * What to call this device in an interface.
+   *
+   * Carried because a person cannot tell two fingerprints apart, and every decision they are
+   * asked to make about a device — let it in, remove it — is a decision about which one.
+   */
+  name: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(80)),
+  /**
+   * The invitation this device is holding, when it is holding one.
+   *
+   * Normally the host learns this from the key package. It is here so a device that an owner
+   * has taken out can say "I have been asked back" at the door, rather than being told it is
+   * removed and having no way to explain itself.
+   */
+  inviteId: Schema.optional(Schema.NonEmptyString),
+});
 
 /** An invite an owner wrote. The host keeps it and asks nothing else about it. */
-const inviteSchema = z.object({ type: z.literal("invite"), record: inviteRecordSchema }).strict();
+const inviteSchema = Schema.Struct({ type: Schema.Literal("invite"), record: inviteRecordSchema });
 
 /**
  * A key package from a device that has no role yet.
@@ -63,19 +62,17 @@ const inviteSchema = z.object({ type: z.literal("invite"), record: inviteRecordS
  * them before it can check the signature — and this is the only message a device sends
  * before it is a member.
  */
-const keyPackageSchema = z
-  .object({
-    type: z.literal("keypackage"),
-    inviteId: z.string().min(1),
-    deviceId: deviceIdSchema,
-    publicKey: z.string().min(1),
-    name: z.string().min(1).max(80),
-    frame: sealedFrameSchema,
-  })
-  .strict();
+const keyPackageSchema = Schema.Struct({
+  type: Schema.Literal("keypackage"),
+  inviteId: Schema.NonEmptyString,
+  deviceId: deviceIdSchema,
+  publicKey: Schema.NonEmptyString,
+  name: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(80)),
+  frame: sealedFrameSchema,
+});
 
 /** A role record, so the host can refuse a viewer without reading anything. */
-const roleSchema = z.object({ type: z.literal("role"), record: roleRecordSchema }).strict();
+const roleSchema = Schema.Struct({ type: Schema.Literal("role"), record: roleRecordSchema });
 
 /**
  * A message that is forwarded and forgotten.
@@ -91,31 +88,31 @@ const roleSchema = z.object({ type: z.literal("role"), record: roleRecordSchema 
  * group instead (see `ephemeralKey`), so it can be late, out of order, or absent without ever
  * costing the thing it is merely describing.
  */
-const ephemeralSchema = z
-  .object({
-    type: z.literal("ephemeral"),
-    workspaceId: workspaceIdSchema,
-    deviceId: deviceIdSchema,
-    /** Base64 of this device's sealed presence bytes. */
-    payload: z.string().min(1),
-    signature: z.string().min(1),
-  })
-  .strict();
+const ephemeralSchema = Schema.Struct({
+  type: Schema.Literal("ephemeral"),
+  workspaceId: workspaceIdSchema,
+  deviceId: deviceIdSchema,
+  /** Base64 of this device's sealed presence bytes. */
+  payload: Schema.NonEmptyString,
+  signature: Schema.NonEmptyString,
+});
 
 /** An owner taking a device out. Public metadata, signed, kept beside the role records. */
-const removalSchema = z
-  .object({ type: z.literal("removal"), record: removalRecordSchema })
-  .strict();
+const removalSchema = Schema.Struct({
+  type: Schema.Literal("removal"),
+  record: removalRecordSchema,
+});
 
 /** One sealed frame, on its way to the store and everybody else. */
-const sealedSchema = z.object({ type: z.literal("frame"), frame: sealedFrameSchema }).strict();
+const sealedSchema = Schema.Struct({ type: Schema.Literal("frame"), frame: sealedFrameSchema });
 
 /** The first index to send. `0` means everything, which is what a device that has never synced sends. */
-const sinceSchema = z
-  .object({ type: z.literal("since"), after: z.number().int().nonnegative() })
-  .strict();
+const sinceSchema = Schema.Struct({
+  type: Schema.Literal("since"),
+  after: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
+});
 
-export const relayClientMessageSchema = z.discriminatedUnion("type", [
+export const relayClientMessageSchema = Schema.Union([
   joinSchema,
   inviteSchema,
   keyPackageSchema,
@@ -126,7 +123,7 @@ export const relayClientMessageSchema = z.discriminatedUnion("type", [
   sinceSchema,
 ]);
 
-export type RelayClientMessage = z.infer<typeof relayClientMessageSchema>;
+export type RelayClientMessage = typeof relayClientMessageSchema.Type;
 
 /**
  * One device the host will accept a frame from, as the host already knows it: the name it
@@ -136,55 +133,49 @@ export type RelayClientMessage = z.infer<typeof relayClientMessageSchema>;
  * per device, so it holds exactly these three fields and is telling members what it must
  * already know to do its job.
  */
-const memberSchema = z
-  .object({
-    deviceId: deviceIdSchema,
-    name: z.string().min(1).max(80),
-    role: memberRoleSchema,
-  })
-  .strict();
+const memberSchema = Schema.Struct({
+  deviceId: deviceIdSchema,
+  name: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(80)),
+  role: memberRoleSchema,
+});
 
-const joinedSchema = z
-  .object({
-    type: z.literal("joined"),
-    protocolVersion: z.number().int().positive(),
-    workspaceId: workspaceIdSchema,
-    /** The newest epoch the host has stored, or null for a workspace it has never seen. */
-    newestEpoch: z.number().int().nonnegative().nullable(),
-    /** How many frames it holds, so a client knows whether to ask for a catch-up. */
-    frames: z.number().int().nonnegative(),
-    /**
-     * The oldest position the log can still serve.
-     *
-     * A client whose cursor is below this has missed what retention dropped: it needs a
-     * snapshot from a peer rather than an empty catch-up. It is the position the next frame
-     * will take while the log is empty, so a fresh workspace reports `0`.
-     *
-     * Optional because a host that predates the field says nothing, and a client must still
-     * read the rest of the greeting.
-     */
-    oldestIndex: z.number().int().nonnegative().optional(),
-    /**
-     * Who is in the workspace and what each of them may do.
-     *
-     * A device is told who its neighbours are, because every decision a person is asked to
-     * make here — hand this on, remove that one — is a decision about a named device. The
-     * exchange is metadata only: not one byte of anyone's document is involved.
-     */
-    members: z.array(memberSchema),
-  })
-  .strict();
+const joinedSchema = Schema.Struct({
+  type: Schema.Literal("joined"),
+  protocolVersion: Schema.Int.check(Schema.isGreaterThan(0)),
+  workspaceId: workspaceIdSchema,
+  /** The newest epoch the host has stored, or null for a workspace it has never seen. */
+  newestEpoch: Schema.NullOr(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))),
+  /** How many frames it holds, so a client knows whether to ask for a catch-up. */
+  frames: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
+  /**
+   * The oldest position the log can still serve.
+   *
+   * A client whose cursor is below this has missed what retention dropped: it needs a
+   * snapshot from a peer rather than an empty catch-up. It is the position the next frame
+   * will take while the log is empty, so a fresh workspace reports `0`.
+   *
+   * Optional because a host that predates the field says nothing, and a client must still
+   * read the rest of the greeting.
+   */
+  oldestIndex: Schema.optional(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))),
+  /**
+   * Who is in the workspace and what each of them may do.
+   *
+   * A device is told who its neighbours are, because every decision a person is asked to
+   * make here — hand this on, remove that one — is a decision about a named device. The
+   * exchange is metadata only: not one byte of anyone's document is involved.
+   */
+  members: Schema.Array(memberSchema),
+});
 
 /** A forwarded presence message. Not numbered, because nothing keeps it. */
-const ephemeralOutSchema = z
-  .object({
-    type: z.literal("ephemeral"),
-    workspaceId: workspaceIdSchema,
-    deviceId: deviceIdSchema,
-    payload: z.string().min(1),
-    signature: z.string().min(1),
-  })
-  .strict();
+const ephemeralOutSchema = Schema.Struct({
+  type: Schema.Literal("ephemeral"),
+  workspaceId: workspaceIdSchema,
+  deviceId: deviceIdSchema,
+  payload: Schema.NonEmptyString,
+  signature: Schema.NonEmptyString,
+});
 
 /**
  * The one sentence a removed device is owed.
@@ -192,16 +183,14 @@ const ephemeralOutSchema = z
  * Its socket is about to close, and "the host is not answering" is the wrong answer: the app
  * would offer to retry something that can never work, and the person would keep trying.
  */
-const removedSchema = z.object({ type: z.literal("removed") }).strict();
+const removedSchema = Schema.Struct({ type: Schema.Literal("removed") });
 
 /** A frame with its position, so a client can ask for what comes after it. */
-const frameOutSchema = z
-  .object({
-    type: z.literal("frame"),
-    index: z.number().int().nonnegative(),
-    frame: frameSchema,
-  })
-  .strict();
+const frameOutSchema = Schema.Struct({
+  type: Schema.Literal("frame"),
+  index: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
+  frame: frameSchema,
+});
 
 /**
  * A role record the host applied, echoed to the device that sent it.
@@ -209,19 +198,18 @@ const frameOutSchema = z
  * Without this a client cannot tell whether its role landed, and an app has to know it is
  * an owner before it offers to invite anything.
  */
-const appliedSchema = z
-  .object({
-    type: z.literal("applied"),
-    deviceId: deviceIdSchema,
-    role: z.enum(["owner", "editor", "viewer"]),
-    seq: z.number().int().nonnegative(),
-  })
-  .strict();
+const appliedSchema = Schema.Struct({
+  type: Schema.Literal("applied"),
+  deviceId: deviceIdSchema,
+  role: memberRoleSchema,
+  seq: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
+});
 
 /** An invite the host accepted, echoed to the owner so it knows the code is live. */
-const invitedSchema = z
-  .object({ type: z.literal("invited"), inviteId: z.string().min(1) })
-  .strict();
+const invitedSchema = Schema.Struct({
+  type: Schema.Literal("invited"),
+  inviteId: Schema.NonEmptyString,
+});
 
 /**
  * A device is waiting to be let in, and this is the invitation it spent.
@@ -231,45 +219,39 @@ const invitedSchema = z
  * up locally. The host read the invitation to decide whether to honour it, so it is the one
  * party that can answer. The invitation is already spent by the time this is sent.
  */
-const waitingSchema = z
-  .object({
-    type: z.literal("waiting"),
-    deviceId: deviceIdSchema,
-    name: z.string().min(1).max(80),
-    inviteId: z.string().min(1),
-    role: memberRoleSchema,
-  })
-  .strict();
+const waitingSchema = Schema.Struct({
+  type: Schema.Literal("waiting"),
+  deviceId: deviceIdSchema,
+  name: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(80)),
+  inviteId: Schema.NonEmptyString,
+  role: memberRoleSchema,
+});
 
-const refusedSchema = z
-  .object({
-    type: z.literal("refused"),
-    /** A frame the host would not store, or a record it would not apply. */
-    reason: z.union([
-      frameRejectionSchema,
-      roleRejectionSchema,
-      inviteRejectionSchema,
-      removalRejectionSchema,
-    ]),
-  })
-  .strict();
+const refusedSchema = Schema.Struct({
+  type: Schema.Literal("refused"),
+  /** A frame the host would not store, or a record it would not apply. */
+  reason: Schema.Union([
+    frameRejectionSchema,
+    roleRejectionSchema,
+    inviteRejectionSchema,
+    removalRejectionSchema,
+  ]),
+});
 
-export const relayErrorCodeSchema = z.enum([
+export const relayErrorCodeSchema = Schema.Literals([
   "protocol-version",
   "not-joined",
   "malformed",
   "unknown",
 ]);
 
-export type RelayErrorCode = z.infer<typeof relayErrorCodeSchema>;
+export type RelayErrorCode = typeof relayErrorCodeSchema.Type;
 
-const errorSchema = z
-  .object({
-    type: z.literal("error"),
-    code: relayErrorCodeSchema,
-    message: z.string(),
-  })
-  .strict();
+const errorSchema = Schema.Struct({
+  type: Schema.Literal("error"),
+  code: relayErrorCodeSchema,
+  message: Schema.String,
+});
 
 /**
  * Who is in the workspace now.
@@ -278,11 +260,12 @@ const errorSchema = z
  * its neighbours does not depend on when it happened to join. `joined` carries the same list
  * for the moment of joining; this is what keeps it true afterwards.
  */
-const rosterSchema = z
-  .object({ type: z.literal("roster"), members: z.array(memberSchema) })
-  .strict();
+const rosterSchema = Schema.Struct({
+  type: Schema.Literal("roster"),
+  members: Schema.Array(memberSchema),
+});
 
-export const relayHostMessageSchema = z.discriminatedUnion("type", [
+export const relayHostMessageSchema = Schema.Union([
   joinedSchema,
   appliedSchema,
   invitedSchema,
@@ -295,11 +278,11 @@ export const relayHostMessageSchema = z.discriminatedUnion("type", [
   errorSchema,
 ]);
 
-export type RelayHostMessage = z.infer<typeof relayHostMessageSchema>;
-export type RelayJoined = z.infer<typeof joinedSchema>;
-export type RelayApplied = z.infer<typeof appliedSchema>;
-export type RelayWaiting = z.infer<typeof waitingSchema>;
-export type RelayEphemeral = z.infer<typeof ephemeralOutSchema>;
+export type RelayHostMessage = typeof relayHostMessageSchema.Type;
+export type RelayJoined = typeof joinedSchema.Type;
+export type RelayApplied = typeof appliedSchema.Type;
+export type RelayWaiting = typeof waitingSchema.Type;
+export type RelayEphemeral = typeof ephemeralOutSchema.Type;
 
 /** The part of a presence message that is signed, and the part that is not. */
 export type EphemeralBody = Omit<RelayEphemeral, "type" | "signature">;
@@ -318,22 +301,22 @@ export function ephemeralPayload(message: EphemeralBody): Uint8Array {
     ["ephemeral", message.workspaceId, message.deviceId, message.payload].join("\n"),
   );
 }
-export type RelayRoster = z.infer<typeof rosterSchema>;
-export type RelayMember = z.infer<typeof memberSchema>;
-export type RelayFrame = z.infer<typeof frameOutSchema>;
+export type RelayRoster = typeof rosterSchema.Type;
+export type RelayMember = typeof memberSchema.Type;
+export type RelayFrame = typeof frameOutSchema.Type;
 
 export function encodeRelayMessage(message: RelayClientMessage | RelayHostMessage): string {
   return JSON.stringify(message);
 }
 
 export function parseClientMessage(value: unknown): RelayClientMessage | null {
-  const parsed = relayClientMessageSchema.safeParse(value);
-  return parsed.success ? parsed.data : null;
+  const parsed = parseWith(relayClientMessageSchema, value);
+  return parsed.ok ? parsed.value : null;
 }
 
 export function parseHostMessage(value: unknown): RelayHostMessage | null {
-  const parsed = relayHostMessageSchema.safeParse(value);
-  return parsed.success ? parsed.data : null;
+  const parsed = parseWith(relayHostMessageSchema, value);
+  return parsed.ok ? parsed.value : null;
 }
 
 /** Whether a client may speak to this host at all. */

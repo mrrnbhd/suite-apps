@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { Schema } from "effect";
 
 /**
  * An id is a 32-byte fingerprint encoded as 64 lower-case hex characters.
@@ -9,30 +9,32 @@ import { z } from "zod";
  */
 const ID_PATTERN = /^[a-f0-9]{64}$/u;
 
-const idSchema = z.string().regex(ID_PATTERN, "an id is 64 lower-case hex characters");
+const idSchema = Schema.String.check(
+  Schema.isPattern(ID_PATTERN, { message: "an id is 64 lower-case hex characters" }),
+);
 
 export const workspaceIdSchema = idSchema;
 export const deviceIdSchema = idSchema;
 export const memberIdSchema = idSchema;
 export const inviteIdSchema = idSchema;
 
-export type WorkspaceId = z.infer<typeof workspaceIdSchema>;
-export type DeviceId = z.infer<typeof deviceIdSchema>;
-export type MemberId = z.infer<typeof memberIdSchema>;
-export type InviteId = z.infer<typeof inviteIdSchema>;
+export type WorkspaceId = typeof workspaceIdSchema.Type;
+export type DeviceId = typeof deviceIdSchema.Type;
+export type MemberId = typeof memberIdSchema.Type;
+export type InviteId = typeof inviteIdSchema.Type;
 
 export function isWorkspaceId(value: unknown): value is WorkspaceId {
-  return workspaceIdSchema.safeParse(value).success;
+  return Schema.is(workspaceIdSchema)(value);
 }
 
 export function isDeviceId(value: unknown): value is DeviceId {
-  return deviceIdSchema.safeParse(value).success;
+  return Schema.is(deviceIdSchema)(value);
 }
 
 export function isMemberId(value: unknown): value is MemberId {
-  return memberIdSchema.safeParse(value).success;
+  return Schema.is(memberIdSchema)(value);
 }
 
 export function isInviteId(value: unknown): value is InviteId {
-  return inviteIdSchema.safeParse(value).success;
+  return Schema.is(inviteIdSchema)(value);
 }

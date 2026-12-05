@@ -1,5 +1,5 @@
 import { sha256 } from "@noble/hashes/sha2.js";
-import { z } from "zod";
+import { Schema } from "effect";
 import { decodeBase64 } from "./base64.js";
 import { canonicalJson } from "./canonical.js";
 import { deviceIdSchema, workspaceIdSchema } from "./ids.js";
@@ -20,25 +20,23 @@ import { deviceIdSchema, workspaceIdSchema } from "./ids.js";
  * no genesis. That is not an invalid workspace; it is one without an identity root,
  * and nothing here migrates it.
  */
-export const genesisRecordSchema = z
-  .object({
-    /** The workspace this record founds. */
-    workspaceId: workspaceIdSchema,
-    /** Base64 of the workspace's Ed25519 root public key. */
-    rootPublicKey: z.string().min(1),
-    /** ISO-8601, written by the device that founded the workspace. */
-    createdAt: z.string().min(1),
-    /** The creating device, which is the only device that holds the root. */
-    deviceId: deviceIdSchema,
-    /** Base64 of the creating device's install key, so the genesis names who made it. */
-    devicePublicKey: z.string().min(1),
-    /** The relay address the workspace was created against. */
-    relay: z.string().min(1),
-    signature: z.string().min(1),
-  })
-  .strict();
+export const genesisRecordSchema = Schema.Struct({
+  /** The workspace this record founds. */
+  workspaceId: workspaceIdSchema,
+  /** Base64 of the workspace's Ed25519 root public key. */
+  rootPublicKey: Schema.NonEmptyString,
+  /** ISO-8601, written by the device that founded the workspace. */
+  createdAt: Schema.NonEmptyString,
+  /** The creating device, which is the only device that holds the root. */
+  deviceId: deviceIdSchema,
+  /** Base64 of the creating device's install key, so the genesis names who made it. */
+  devicePublicKey: Schema.NonEmptyString,
+  /** The relay address the workspace was created against. */
+  relay: Schema.NonEmptyString,
+  signature: Schema.NonEmptyString,
+});
 
-export type GenesisRecord = z.infer<typeof genesisRecordSchema>;
+export type GenesisRecord = typeof genesisRecordSchema.Type;
 
 /** The part of a genesis that is signed, and the part that is not. */
 export type GenesisBody = Omit<GenesisRecord, "signature">;

@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { Schema } from "effect";
 
 /**
  * The three roles the server enforces.
@@ -7,9 +7,9 @@ import { z } from "zod";
  * out of scope until the membership log has a two-owner story. `editor` writes,
  * `viewer` reads and receives live updates.
  */
-export const memberRoleSchema = z.enum(["owner", "editor", "viewer"]);
+export const memberRoleSchema = Schema.Literals(["owner", "editor", "viewer"]);
 
-export type MemberRole = z.infer<typeof memberRoleSchema>;
+export type MemberRole = typeof memberRoleSchema.Type;
 
 export function canWrite(role: MemberRole): boolean {
   return role !== "viewer";

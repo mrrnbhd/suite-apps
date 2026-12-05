@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { Schema } from "effect";
 import { deviceIdSchema, workspaceIdSchema } from "./ids.js";
 
 /**
@@ -11,23 +11,24 @@ import { deviceIdSchema, workspaceIdSchema } from "./ids.js";
  * A frame is signed by the device that sent it, so a reader can attribute a change
  * without trusting the host's ordering.
  */
-export const frameKindSchema = z.enum(["keypackage", "commit", "welcome", "application"]);
+export const frameKindSchema = Schema.Literals(["keypackage", "commit", "welcome", "application"]);
 
-export type FrameKind = z.infer<typeof frameKindSchema>;
+export type FrameKind = typeof frameKindSchema.Type;
 
-export const frameHeaderSchema = z
-  .object({
-    kind: frameKindSchema,
-    workspaceId: workspaceIdSchema,
-    deviceId: deviceIdSchema,
-    /** The MLS epoch the sender was in when it wrote this. */
-    epoch: z.number().int().nonnegative(),
-    /** Base64 of the encoded MLS message. */
-    payload: z.string().min(1),
-  })
-  .strict();
+/** The routing header. Split out so the sealed and stored forms keep one shape. */
+const frameHeaderFields = {
+  kind: frameKindSchema,
+  workspaceId: workspaceIdSchema,
+  deviceId: deviceIdSchema,
+  /** The MLS epoch the sender was in when it wrote this. */
+  epoch: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
+  /** Base64 of the encoded MLS message. */
+  payload: Schema.NonEmptyString,
+} as const;
 
-export type FrameHeader = z.infer<typeof frameHeaderSchema>;
+export const frameHeaderSchema = Schema.Struct(frameHeaderFields);
+
+export type FrameHeader = typeof frameHeaderSchema.Type;
 
 /**
  * A frame as a sender writes it: the header plus its signature, and no arrival time.
@@ -36,23 +37,22 @@ export type FrameHeader = z.infer<typeof frameHeaderSchema>;
  * client-side clock is exactly the sort of thing that decides which of two frames looks
  * newer.
  */
-export const sealedFrameSchema = frameHeaderSchema
-  .extend({
-    /** Device-key signature over the header fields and the payload. */
-    signature: z.string().min(1),
-  })
-  .strict();
+export const sealedFrameSchema = Schema.Struct({
+  ...frameHeaderFields,
+  /** Device-key signature over the header fields and the payload. */
+  signature: Schema.NonEmptyString,
+});
 
-export type SealedFrame = z.infer<typeof sealedFrameSchema>;
+export type SealedFrame = typeof sealedFrameSchema.Type;
 
-export const frameSchema = sealedFrameSchema
-  .extend({
-    /** Stamped by the host on arrival, not claimed by the sender. */
-    receivedAt: z.string().min(1),
-  })
-  .strict();
+export const frameSchema = Schema.Struct({
+  ...frameHeaderFields,
+  signature: Schema.NonEmptyString,
+  /** Stamped by the host on arrival, not claimed by the sender. */
+  receivedAt: Schema.NonEmptyString,
+});
 
-export type Frame = z.infer<typeof frameSchema>;
+export type Frame = typeof frameSchema.Type;
 
 /** The bytes a device signs, and the bytes a reader verifies. */
 export function framePayload(header: FrameHeader): Uint8Array {
@@ -74,7 +74,7 @@ export function framePayload(header: FrameHeader): Uint8Array {
  * when an owner has taken it out: distinct from `not-authorized`, because it is a decision
  * somebody made rather than a permission that was never granted.
  */
-export const frameRejectionSchema = z.enum([
+export const frameRejectionSchema = Schema.Literals([
   "wrong-workspace",
   "stale-epoch",
   "not-authorized",
@@ -82,7 +82,7 @@ export const frameRejectionSchema = z.enum([
   "removed",
 ]);
 
-export type FrameRejection = z.infer<typeof frameRejectionSchema>;
+export type FrameRejection = typeof frameRejectionSchema.Type;
 
 /**
  * Whether a client may read this frame.
