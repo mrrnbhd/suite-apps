@@ -4,15 +4,12 @@ import { qrMatrix } from "@suite/sync";
  * A friend link as a QR, from the matrix `@suite/sync` already owns.
  *
  * The payload is the link the dialog also shows as text, so a scan and a paste
- * add the same contact. An incomplete link returns nothing and the text stays.
+ * add the same contact. QR modules need true black on true white to scan, so the
+ * two colours are literal here rather than theme roles.
  */
 export function FriendQr({ payload }: { readonly payload: string }) {
-  let matrix: ReturnType<typeof qrMatrix>;
-  try {
-    matrix = qrMatrix(payload);
-  } catch {
-    return null;
-  }
+  if (payload.length === 0) return null;
+  const matrix = qrMatrix(payload);
 
   const border = 4;
   const dimension = matrix.size + border * 2;
@@ -26,7 +23,7 @@ export function FriendQr({ payload }: { readonly payload: string }) {
   return (
     <svg
       role="img"
-      aria-label="Friend link QR code"
+      aria-label={`Friend link QR code: ${payload}`}
       data-testid="friend-qr"
       data-payload={payload}
       viewBox={`0 0 ${dimension} ${dimension}`}

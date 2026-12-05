@@ -10,19 +10,9 @@ import type { SyncStoreFiles } from "@suite/miniapp-runtime/relay";
  */
 export function createFilesSyncPort(files: FilesService): SyncStoreFiles {
   return {
-    async read(path) {
-      const entry = await files.stat(path);
-      if (entry === null) return null;
-      return files.read(path);
-    },
-
-    async write(path, bytes) {
-      await files.write(path, bytes);
-    },
-
-    async remove(path) {
-      const entry = await files.stat(path);
-      if (entry !== null) await files.remove(path);
-    },
+    read: (path) => files.stat(path).then((entry) => (entry === null ? null : files.read(path))),
+    write: (path, bytes) => files.write(path, bytes).then(() => undefined),
+    remove: (path) =>
+      files.stat(path).then((entry) => (entry === null ? undefined : files.remove(path))),
   };
 }

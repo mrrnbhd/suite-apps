@@ -225,20 +225,20 @@ export const Pairing: Story = {
       pairing: {
         friendCode: demoCode,
         friendLink: demoLink,
-        contacts: [
-          { code: demoCode, name: "Ada" },
-        ],
+        contacts: [{ code: demoCode, name: "Ada" }],
       },
     }),
-  play: async ({ canvasElement }) => {
+  play: ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(canvas.getByRole("button", { name: "Pair" }));
-    const page = within(canvasElement.ownerDocument.body);
-    await page.findByRole("heading", { name: "Pair another device" });
-    expect(page.getByTestId("friend-code")).toHaveTextContent(formatFriendCode(demoCode));
-    expect(page.getByRole("img", { name: "Friend link QR code" })).toBeInTheDocument();
-    const contacts = page.getByRole("list", { name: "Contacts" });
-    expect(within(contacts).getByText("Ada")).toBeInTheDocument();
+    return userEvent.click(canvas.getByRole("button", { name: "Pair" })).then(() => {
+      const page = within(canvasElement.ownerDocument.body);
+      return page.findByRole("heading", { name: "Pair another device" }).then(() => {
+        expect(page.getByTestId("friend-code")).toHaveTextContent(formatFriendCode(demoCode));
+        expect(page.getByRole("img", { name: /Friend link QR code/ })).toBeInTheDocument();
+        const contacts = page.getByRole("list", { name: "Contacts" });
+        expect(within(contacts).getByText("Ada")).toBeInTheDocument();
+      });
+    });
   },
 };
 
@@ -251,63 +251,76 @@ export const PairingInviteRefused: Story = {
       },
       joinRefusal: "That invitation has expired. Ask for a fresh one.",
     }),
-  play: async ({ canvasElement }) => {
+  play: ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(canvas.getByRole("button", { name: "Pair" }));
-    const page = within(canvasElement.ownerDocument.body);
-    await page.findByRole("heading", { name: "Pair another device" });
-    await userEvent.type(
-      page.getByRole("textbox", { name: "Invitation link" }),
-      "suite://join?h=ws%3A%2F%2F127.0.0.1%3A8787%2Fsync&w=demo&i=demo",
-    );
-    await userEvent.click(page.getByRole("button", { name: "Join" }));
-    const alert = await page.findByRole("alert");
-    expect(alert).toHaveTextContent("That invitation has expired");
+    return userEvent.click(canvas.getByRole("button", { name: "Pair" })).then(() => {
+      const page = within(canvasElement.ownerDocument.body);
+      return page
+        .findByRole("heading", { name: "Pair another device" })
+        .then(() =>
+          userEvent.type(
+            page.getByRole("textbox", { name: "Invitation link" }),
+            "suite://join?h=ws%3A%2F%2F127.0.0.1%3A8787%2Fsync&w=demo&i=demo",
+          ),
+        )
+        .then(() => userEvent.click(page.getByRole("button", { name: "Join" })))
+        .then(() => page.findByRole("alert"))
+        .then((alert) => expect(alert).toHaveTextContent("That invitation has expired"));
+    });
   },
 };
 
 export const Relay: Story = {
   render: () => surface({ relay: { configured: false } }),
-  play: async ({ canvasElement }) => {
+  play: ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(canvas.getByRole("button", { name: "Relay" }));
-    const page = within(canvasElement.ownerDocument.body);
-    await page.findByRole("heading", { name: "Relay" });
-    expect(page.getByText(/Local only/)).toBeInTheDocument();
-    await userEvent.type(
-      page.getByRole("textbox", { name: "Relay address" }),
-      "ws://127.0.0.1:8787/sync",
-    );
-    await userEvent.click(page.getByRole("button", { name: "Connect" }));
-    expect(await page.findByText(/Connected\./)).toBeInTheDocument();
+    return userEvent.click(canvas.getByRole("button", { name: "Relay" })).then(() => {
+      const page = within(canvasElement.ownerDocument.body);
+      return page
+        .findByRole("heading", { name: "Relay" })
+        .then(() => {
+          expect(page.getByText(/Local only/)).toBeInTheDocument();
+          return userEvent.type(
+            page.getByRole("textbox", { name: "Relay address" }),
+            "ws://127.0.0.1:8787/sync",
+          );
+        })
+        .then(() => userEvent.click(page.getByRole("button", { name: "Connect" })))
+        .then(() => page.findByText(/Connected\./))
+        .then((found) => expect(found).toBeInTheDocument());
+    });
   },
 };
 
 export const Files: Story = {
   render: () => surface(),
-  play: async ({ canvasElement }) => {
+  play: ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(canvas.getByRole("button", { name: "Files" }));
-    const page = within(canvasElement.ownerDocument.body);
-    await page.findByRole("heading", { name: "Files" });
-    await userEvent.click(page.getByRole("button", { name: /Export conversation/ }));
-    expect(await page.findByText(/Exported as plaintext/)).toBeInTheDocument();
-    await userEvent.click(page.getByRole("button", { name: /Import conversation/ }));
-    expect(
-      await page.findByText(/Imported as a new conversation/),
-    ).toBeInTheDocument();
+    return userEvent.click(canvas.getByRole("button", { name: "Files" })).then(() => {
+      const page = within(canvasElement.ownerDocument.body);
+      return page
+        .findByRole("heading", { name: "Files" })
+        .then(() => userEvent.click(page.getByRole("button", { name: /Export conversation/ })))
+        .then(() => page.findByText(/Exported as plaintext/))
+        .then((found) => expect(found).toBeInTheDocument())
+        .then(() => userEvent.click(page.getByRole("button", { name: /Import conversation/ })))
+        .then(() => page.findByText(/Imported as a new conversation/))
+        .then((found) => expect(found).toBeInTheDocument());
+    });
   },
 };
 
 export const FilesImportRefused: Story = {
   render: () => surface({ importRefusal: "That file is not a Chat conversation." }),
-  play: async ({ canvasElement }) => {
+  play: ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(canvas.getByRole("button", { name: "Files" }));
-    const page = within(canvasElement.ownerDocument.body);
-    await page.findByRole("heading", { name: "Files" });
-    await userEvent.click(page.getByRole("button", { name: /Import conversation/ }));
-    const alert = await page.findByRole("alert");
-    expect(alert).toHaveTextContent("That file is not a Chat conversation.");
+    return userEvent.click(canvas.getByRole("button", { name: "Files" })).then(() => {
+      const page = within(canvasElement.ownerDocument.body);
+      return page
+        .findByRole("heading", { name: "Files" })
+        .then(() => userEvent.click(page.getByRole("button", { name: /Import conversation/ })))
+        .then(() => page.findByRole("alert"))
+        .then((alert) => expect(alert).toHaveTextContent("That file is not a Chat conversation."));
+    });
   },
 };

@@ -22,6 +22,7 @@ export function PairingDialog() {
   const addContact = useAtomSet(atoms.addContact);
   const createInvite = useAtomSet(atoms.createInvite);
   const joinInvite = useAtomSet(atoms.joinInvite);
+  const cancelJoin = useAtomSet(atoms.cancelJoin);
   const pairing = state.pairing;
   const open = state.dialog === "pairing";
 
@@ -44,13 +45,13 @@ export function PairingDialog() {
       setProblem("That could not be copied. Select it and copy it by hand.");
       return;
     }
-    void clipboard
-      .writeText(value)
-      .then(() => {
+    void clipboard.writeText(value).then(
+      () => {
         setCopied(what);
         setProblem(null);
-      })
-      .catch(() => setProblem("That could not be copied. Select it and copy it by hand."));
+      },
+      () => setProblem("That could not be copied. Select it and copy it by hand."),
+    );
   }
 
   function submitContact(): void {
@@ -69,8 +70,6 @@ export function PairingDialog() {
       name: name.trim(),
       ...(contact.value.publicKey === null ? {} : { publicKey: contact.value.publicKey }),
     });
-    setCode("");
-    setName("");
   }
 
   function invite(): void {
@@ -85,7 +84,6 @@ export function PairingDialog() {
     }
     setProblem(null);
     joinInvite(join.trim());
-    setJoin("");
   }
 
   const displayed = friendCodeLabel(pairing.friendCode);
@@ -95,8 +93,8 @@ export function PairingDialog() {
     <Modal open={open} onClose={() => closeDialog(undefined)} label="Pair another device" size="lg">
       <div className="flex flex-col gap-4">
         <div>
-          <h2 className="text-[15px] font-semibold tracking-tight">Pair another device</h2>
-          <p className="mt-1 text-[12px] leading-relaxed text-[var(--ink-muted)]">
+          <h2 className="text-[length:var(--text-title,15px)] font-semibold tracking-tight">Pair another device</h2>
+          <p className="mt-1 text-[length:var(--text-label,12px)] leading-relaxed text-[var(--ink-muted)]">
             Pairing is explicit. Show your code or send a link, and add the other person first so
             their signed invitation is recognised. There is no account and no directory.
           </p>
@@ -106,17 +104,17 @@ export function PairingDialog() {
           aria-labelledby="pairing-you"
           className="rounded-lg border border-[var(--hairline)] bg-[var(--surface)] p-3"
         >
-          <h3 id="pairing-you" className="text-[12px] font-medium">
+          <h3 id="pairing-you" className="text-[length:var(--text-label,12px)] font-medium">
             This device
           </h3>
           <div className="mt-2 flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0 flex-1">
-              <p className="text-[11px] leading-relaxed text-[var(--ink-muted)]">
+              <p className="text-[length:var(--text-caption,11px)] leading-relaxed text-[var(--ink-muted)]">
                 A friend code names this installation. It is not a password.
               </p>
               <code
                 data-testid="friend-code"
-                className="mt-2 block rounded-md border border-[var(--hairline)] bg-[var(--surface)] px-2 py-1 font-mono text-[12px] text-[var(--ink)]"
+                className="mt-2 block rounded-md border border-[var(--hairline)] bg-[var(--surface)] px-2 py-1 font-mono text-[length:var(--text-label,12px)] text-[var(--ink)]"
               >
                 <span className="sr-only">Your friend code: </span>
                 {displayed === "" ? "…" : displayed}
@@ -140,7 +138,7 @@ export function PairingDialog() {
                 </Button>
               </div>
               {pairing.friendLink === "" ? null : (
-                <p className="mt-2 break-all font-mono text-[10px] text-[var(--ink-muted)]">
+                <p className="mt-2 break-all font-mono text-[length:var(--text-caption,11px)] text-[var(--ink-muted)]">
                   {pairing.friendLink}
                 </p>
               )}
@@ -153,11 +151,11 @@ export function PairingDialog() {
           aria-labelledby="pairing-contacts"
           className="rounded-lg border border-[var(--hairline)] bg-[var(--surface)] p-3"
         >
-          <h3 id="pairing-contacts" className="text-[12px] font-medium">
+          <h3 id="pairing-contacts" className="text-[length:var(--text-label,12px)] font-medium">
             People you know
           </h3>
           {pairing.contacts.length === 0 ? (
-            <p className="mt-1 text-[11px] leading-relaxed text-[var(--ink-muted)]">
+            <p className="mt-1 text-[length:var(--text-caption,11px)] leading-relaxed text-[var(--ink-muted)]">
               Nobody yet. Add a friend's code and their invitation will be recognised.
             </p>
           ) : (
@@ -168,10 +166,10 @@ export function PairingDialog() {
                   className="flex items-center justify-between gap-3 rounded-md border border-[var(--hairline)] px-3 py-2"
                 >
                   <span className="min-w-0">
-                    <span className="block truncate text-[12px] text-[var(--ink)]">
+                    <span className="block truncate text-[length:var(--text-label,12px)] text-[var(--ink)]">
                       {contact.name}
                     </span>
-                    <span className="block truncate font-mono text-[10px] text-[var(--ink-muted)]">
+                    <span className="block truncate font-mono text-[length:var(--text-caption,11px)] text-[var(--ink-muted)]">
                       {friendCodeLabel(contact.code)}
                     </span>
                   </span>
@@ -202,10 +200,10 @@ export function PairingDialog() {
           aria-labelledby="pairing-invite"
           className="rounded-lg border border-[var(--hairline)] bg-[var(--surface)] p-3"
         >
-          <h3 id="pairing-invite" className="text-[12px] font-medium">
+          <h3 id="pairing-invite" className="text-[length:var(--text-label,12px)] font-medium">
             Invite someone to this conversation
           </h3>
-          <p className="mt-1 text-[11px] leading-relaxed text-[var(--ink-muted)]">
+          <p className="mt-1 text-[length:var(--text-caption,11px)] leading-relaxed text-[var(--ink-muted)]">
             An invitation is one use and expires after a day. It needs the relay to answer; set
             the relay first if you have not.
           </p>
@@ -228,7 +226,7 @@ export function PairingDialog() {
             </div>
           )}
           {pairing.invitationPending ? (
-            <p role="status" className="mt-2 text-[11px] leading-relaxed text-[var(--ink-muted)]">
+            <p role="status" className="mt-2 text-[length:var(--text-caption,11px)] leading-relaxed text-[var(--ink-muted)]">
               Waiting for the other device to join. This surface changes when it does.
             </p>
           ) : null}
@@ -238,10 +236,10 @@ export function PairingDialog() {
           aria-labelledby="pairing-join"
           className="rounded-lg border border-[var(--hairline)] bg-[var(--surface)] p-3"
         >
-          <h3 id="pairing-join" className="text-[12px] font-medium">
+          <h3 id="pairing-join" className="text-[length:var(--text-label,12px)] font-medium">
             Join with an invitation
           </h3>
-          <p className="mt-1 text-[11px] leading-relaxed text-[var(--ink-muted)]">
+          <p className="mt-1 text-[length:var(--text-caption,11px)] leading-relaxed text-[var(--ink-muted)]">
             Open a link somebody sent you. The conversation arrives here when the relay and the
             other device answer.
           </p>
@@ -257,19 +255,24 @@ export function PairingDialog() {
             </Button>
           </div>
           {pairing.joinPending ? (
-            <p role="status" className="mt-2 text-[11px] leading-relaxed text-[var(--ink-muted)]">
-              Invitation accepted. Waiting for the conversation to arrive.
-            </p>
+            <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+              <p role="status" className="text-[length:var(--text-caption,11px)] leading-relaxed text-[var(--ink-muted)]">
+                Invitation accepted. Waiting for the conversation to arrive.
+              </p>
+              <Button size="sm" variant="ghost" onClick={() => cancelJoin(undefined)}>
+                Cancel
+              </Button>
+            </div>
           ) : null}
         </section>
 
         {error === null ? null : (
-          <p role="alert" className="text-[12px] leading-relaxed text-[var(--danger)]">
+          <p role="alert" className="text-[length:var(--text-label,12px)] leading-relaxed text-[var(--danger)]">
             {error}
           </p>
         )}
         {pairing.message === null || error !== null ? null : (
-          <p role="status" className="text-[12px] leading-relaxed text-[var(--ink-muted)]">
+          <p role="status" className="text-[length:var(--text-label,12px)] leading-relaxed text-[var(--ink-muted)]">
             {pairing.message}
           </p>
         )}

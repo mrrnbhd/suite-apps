@@ -65,9 +65,10 @@ function openSocket(options: HostRelaySocketOptions, url: string): RelayWebSocke
     while (queue.length > 0) {
       const next = queue.shift();
       if (next === undefined) continue;
-      void connection.send(new TextEncoder().encode(next)).catch((error: unknown) => {
-        emitError(refusal(error));
-      });
+      void connection.send(new TextEncoder().encode(next)).then(
+        () => undefined,
+        (error: unknown) => emitError(refusal(error)),
+      );
     }
   };
 
@@ -90,31 +91,33 @@ function openSocket(options: HostRelaySocketOptions, url: string): RelayWebSocke
           url,
           ...(pin === null ? {} : { certificateSha256: pin }),
         })
-        .then((opened) => {
-          if (closed) {
-            void opened.close();
-            return;
-          }
-          connection = opened;
-          opened.onFrame((frame) => {
+        .then(
+          (opened) => {
+            if (closed) {
+              void opened.close();
+              return;
+            }
+            connection = opened;
+            opened.onFrame((frame) => {
+              if (closed) return;
+              const data = new TextDecoder().decode(frame);
+              for (const listener of message) listener({ data });
+            });
+            opened.onClose(() => {
+              if (closed) return;
+              closed = true;
+              emitClose();
+            });
+            ready = true;
+            drain();
+            for (const listener of open) listener();
+          },
+          (error: unknown) => {
             if (closed) return;
-            const data = new TextDecoder().decode(frame);
-            for (const listener of message) listener({ data });
-          });
-          opened.onClose(() => {
-            if (closed) return;
-            closed = true;
+            emitError(refusal(error));
             emitClose();
-          });
-          ready = true;
-          drain();
-          for (const listener of open) listener();
-        })
-        .catch((error: unknown) => {
-          if (closed) return;
-          emitError(refusal(error));
-          emitClose();
-        });
+          },
+        );
     }
   }
 
@@ -125,16 +128,20 @@ function openSocket(options: HostRelaySocketOptions, url: string): RelayWebSocke
         queue.push(data);
         return;
       }
-      void connection.send(new TextEncoder().encode(data)).catch((error: unknown) => {
-        emitError(refusal(error));
-      });
+      void connection.send(new TextEncoder().encode(data)).then(
+        () => undefined,
+        (error: unknown) => emitError(refusal(error)),
+      );
     },
 
     close() {
       if (closed) return;
       closed = true;
       queue.length = 0;
-      void connection?.close().catch(() => undefined);
+      void connection?.close().then(
+        () => undefined,
+        () => undefined,
+      );
       emitClose();
     },
 
