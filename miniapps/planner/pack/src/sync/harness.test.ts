@@ -25,11 +25,22 @@ const workspaceId = "workspace-harness";
 const TITLE = "top secret task title";
 const now = new Date("2026-12-05T12:00:00.000Z");
 
-function hostRelay(): RelayService {
-  return {
+/**
+ * A real socket to the relay, plus the ability to drop it.
+ *
+ * Dropping the socket is what a network that goes away looks like to the lifecycle:
+ * the connection closes, the reconnect policy takes over, and the next join asks for
+ * the frames after the durable cursor. That is the path the harness has to exercise;
+ * disposing the service and building a new one is a cold start, not a reconnect.
+ */
+function hostRelay(): { relay: RelayService; drop(): void } {
+  const sockets = new Set<WebSocket>();
+  const relay: RelayService = {
     connect(request): Promise<RelayConnection> {
       return new Promise((resolve, reject) => {
         const socket = new WebSocket(request.url);
+        sockets.add(socket);
+        socket.addEventListener("close", () => sockets.delete(socket));
         socket.addEventListener("open", () => {
           resolve({
             async send(frame) {
@@ -54,6 +65,13 @@ function hostRelay(): RelayService {
         });
         socket.addEventListener("error", () => reject(new Error("the relay did not answer")));
       });
+    },
+  };
+  return {
+    relay,
+    drop() {
+      for (const socket of [...sockets]) socket.close();
+      sockets.clear();
     },
   };
 }
@@ -99,9 +117,12 @@ function instance(
   files: ReturnType<typeof memoryFiles>,
   document: WorkspaceDocument,
   received: Uint8Array[],
+  relay: RelayService = hostRelay().relay,
 ): PlannerSync {
   const service = createPlannerSync({
-    host: { relay: hostRelay(), files: files.service as unknown as FilesService },
+    host: { relay, files: files.service as unknown as FilesService },
+    // A fast backoff: the test asserts the policy ran, not how long it waited.
+    reconnect: { delayMs: 20, maxDelayMs: 100 },
     workspace: async () => workspaceId,
     onDocumentUpdate: (update) => {
       received.push(update);
@@ -122,8 +143,9 @@ async function pair(server: SyncServer) {
   const joinerDocument = WorkspaceDocument.fromSnapshot(base.snapshot());
   const ownerReceived: Uint8Array[] = [];
   const joinerReceived: Uint8Array[] = [];
+  const joinerRelay = hostRelay();
   const owner = instance(ownerFiles, ownerDocument, ownerReceived);
-  const joiner = instance(joinerFiles, joinerDocument, joinerReceived);
+  const joiner = instance(joinerFiles, joinerDocument, joinerReceived, joinerRelay.relay);
 
   await owner.enable(server.url);
   await waitFor(async () => (await owner.info()).status.state === "syncing");
@@ -146,40 +168,59 @@ async function pair(server: SyncServer) {
   await waitFor(async () => (await joiner.info()).status.state === "syncing");
   await waitFor(async () => (await owner.info()).members.length === 2);
 
-  return { owner, joiner, ownerFiles, joinerFiles, ownerDocument, joinerDocument, joinerReceived };
+  return {
+    owner,
+    joiner,
+    joinerRelay,
+    ownerFiles,
+    joinerFiles,
+    ownerDocument,
+    joinerDocument,
+    ownerReceived,
+    joinerReceived,
+  };
 }
 
 describe("two Planner instances and one local relay", () => {
-  it("pairs, sends offline, reconnects, backfills, reloads and says nothing in plaintext", async () => {
+  it("pairs, loses the socket, reconnects into the backlog and says nothing in plaintext", async () => {
     const store = new MemoryHostStore();
     const server = await startServer(store);
-    const { owner, joiner, joinerFiles, ownerDocument, joinerDocument, joinerReceived } =
-      await pair(server);
+    const {
+      owner,
+      joiner,
+      joinerRelay,
+      joinerFiles,
+      ownerDocument,
+      joinerDocument,
+      joinerReceived,
+    } = await pair(server);
 
     const workspaceKey = (await owner.info()).workspaceId;
     ownerDocument.createTask({ title: TITLE, scheduledFor: "2026-12-05" }, now);
     owner.publish(ownerDocument.snapshot());
-    await waitFor(() => joinerReceived.length > 0);
+    // The greeting's own snapshot arrives first, then the frame the owner published.
     await waitFor(() => joinerDocument.listTasks().some((task) => task.title === TITLE));
 
+    // The relay saw ciphertext only: no task text, no snapshot field, no title.
     const stored = JSON.stringify(await store.loadFrames(workspaceKey ?? ""));
     expect(stored).not.toContain(TITLE);
     expect(stored).not.toContain("scheduledFor");
     expect(stored).toContain(workspaceKey);
 
+    // The socket goes away. The same instance has to notice and say so.
+    joinerRelay.drop();
+    await waitFor(async () => (await joiner.info()).status.state === "asleep");
+
     // Offline send: the joiner is gone, the owner edits, the relay keeps the frame.
-    await joiner.dispose();
     ownerDocument.createTask({ title: "sent while Grace was away" }, now);
     const beforeOffline = (await store.loadFrames(workspaceKey ?? "")).length;
     owner.publish(ownerDocument.snapshot());
     await waitFor(async () => (await store.loadFrames(workspaceKey ?? "")).length > beforeOffline);
 
-    // Reconnect and backfill from the durable cursor.
-    const backReceived: Uint8Array[] = [];
-    const back = instance(joinerFiles, joinerDocument, backReceived);
-    await back.enable(server.url);
-    await waitFor(() => backReceived.length > 0);
+    // Reconnect is the lifecycle's own policy: no `enable()` and no new instance.
+    await waitFor(async () => (await joiner.info()).status.state === "syncing");
     await waitFor(() => joinerDocument.listTasks().length === 2);
+    expect(joinerReceived.length).toBeGreaterThan(0);
     expect(joinerDocument.listTasks().map((task) => task.title).sort()).toEqual([
       "sent while Grace was away",
       TITLE,
@@ -187,14 +228,19 @@ describe("two Planner instances and one local relay", () => {
 
     // Replay idempotence: the same snapshot twice changes nothing in the document.
     owner.publish(ownerDocument.snapshot());
-    await waitFor(() => backReceived.length > 1);
+    const settled = joinerReceived.length;
+    await waitFor(() => joinerReceived.length > settled);
     expect(joinerDocument.listTasks()).toHaveLength(2);
 
     // Reload: a fresh service over the same sync files still has the group and cursor.
-    const reloaded = instance(joinerFiles, WorkspaceDocument.fromSnapshot(joinerDocument.snapshot()), []);
+    const reloaded = instance(
+      joinerFiles,
+      WorkspaceDocument.fromSnapshot(joinerDocument.snapshot()),
+      [],
+    );
     await reloaded.enable(server.url);
     await waitFor(async () => (await reloaded.info()).status.state === "syncing");
-    expect((await reloaded.info()).deviceId).toBe((await back.info()).deviceId);
+    expect((await reloaded.info()).deviceId).toBe((await joiner.info()).deviceId);
     expect(reloaded.gap()).toBeNull();
   });
 

@@ -6,8 +6,11 @@ import { SCHEMA_VERSION } from "./core/schema.js";
 /**
  * Planner's source declaration.
  *
- * `miniapp.json` is the file the build signs; this is the typed authoring form
- * and `manifest.test.ts` keeps the two equal. Planner uses the document store,
+ * `miniapp.json` is the file the build signs and `planner-miniapp.mjs` reads; this
+ * typed declaration is a second source for the same facts, and `manifest.test.ts`
+ * keeps them equal. The build is not generated from this file: the two are one
+ * fact kept in step by a test, which is why a change to either belongs with a
+ * change to the other. Planner uses the document store,
  * its own file picker and recents, and asks the host for notification delivery
  * through the `reminders` projection. `commands` is optional because a host that
  * does not serve the Command Surface (Go until #227) runs the same archive as a

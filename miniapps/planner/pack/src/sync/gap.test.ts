@@ -36,23 +36,23 @@ describe("retention gaps", () => {
     expect(gapFrom(2, 5)).toEqual({ missingFrom: 3, oldestIndex: 5 });
   });
 
-  it("is monotone: a newer cursor never invents a gap the older one did not have", () => {
+  it("only ever closes: a gap at one cursor implies a gap at every earlier cursor", () => {
     fc.assert(
       fc.property(
         fc.nat({ max: 1_000 }),
         fc.nat({ max: 1_000 }),
-        fc.nat({ max: 32 }),
-        (cursor, oldestIndex, ahead) => {
-          const older = gapFrom(cursor, oldestIndex);
-          const newer = gapFrom(cursor + ahead, oldestIndex);
-          if (older === null) return true;
-          return newer === null || newer.oldestIndex >= older.oldestIndex;
+        fc.nat({ max: 64 }),
+        (cursor, oldestIndex, back) => {
+          // Catching up can close a gap and can never open one, so a missing range at
+          // `cursor` must also be missing at any cursor behind it.
+          if (gapFrom(cursor, oldestIndex) === null) return true;
+          return gapFrom(Math.max(0, cursor - back), oldestIndex) !== null;
         },
       ),
     );
   });
 
-  it("reports the gap from the relay's joined greeting once", async () => {
+  it("reports the gap from the relay's joined greeting, once per gap", async () => {
     const base = fakeSocket();
     const gaps: Array<{ missingFrom: number; oldestIndex: number }> = [];
     const factory = createGapObservingFactory({
@@ -78,7 +78,22 @@ describe("retention gaps", () => {
     await Promise.resolve();
     await Promise.resolve();
 
+    // A second greeting on the same socket is the same gap, not a new event.
+    base.deliver(
+      JSON.stringify({
+        type: "joined",
+        protocolVersion: 4,
+        workspaceId: "a".repeat(64),
+        newestEpoch: 1,
+        frames: 10,
+        oldestIndex: 7,
+        members: [],
+      }),
+    );
+    await Promise.resolve();
+    await Promise.resolve();
+
     expect(gaps).toEqual([{ missingFrom: 3, oldestIndex: 7 }]);
-    expect(seen).toHaveLength(1);
+    expect(seen).toHaveLength(2);
   });
 });

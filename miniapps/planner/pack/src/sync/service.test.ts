@@ -226,6 +226,42 @@ describe("a workspace switch during a build", () => {
   });
 });
 
+describe("dispose during a build", () => {
+  it("closes the build instead of leaving a lifecycle to reconnect", async () => {
+    let release = (): void => undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const store = memoryScopedFiles();
+    const relay = fakeRelay();
+    const service = createPlannerSync({
+      host: {
+        files: store.service as unknown as FilesService,
+        relay: relay.relay,
+        info: async () => {
+          await gate;
+          return { platform: "linux" };
+        },
+      },
+      workspace: async () => "workspace_1",
+      onDocumentUpdate: () => undefined,
+      onDocumentSnapshot: () => null,
+      now: () => now,
+    });
+    running.push(service);
+
+    const pending = service.info();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await service.dispose();
+    release();
+
+    expect((await pending).status).toEqual({ state: "off" });
+    // The lifecycle the build made was closed, so it never joined the relay.
+    expect(relay.sent).toHaveLength(0);
+    expect((await service.info()).status).toEqual({ state: "off" });
+  });
+});
+
 // Dispose the services this suite started, after each test's assertions have run.
 afterEach(async () => {
   for (const service of running.splice(0)) await service.dispose();

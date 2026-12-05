@@ -68,7 +68,12 @@ export function decodeWorkspaceFile(
   });
   if (Result.isFailure(parsed)) return Result.fail(parsed.failure);
 
-  const decoded = Schema.decodeUnknownResult(envelopeSchema)(parsed.success);
+  // Exact on purpose: this envelope is the one direct schema decode in the document
+  // path, so a field this build does not know is a refusal rather than a silent
+  // pass-through that a later writer would drop.
+  const decoded = Schema.decodeUnknownResult(envelopeSchema)(parsed.success, {
+    onExcessProperty: "error",
+  });
   if (Result.isFailure(decoded)) {
     return Result.fail(
       fileError("wrong-format", "The file is not a Suite Planner workspace file"),

@@ -11,7 +11,8 @@ import { SCHEMA_VERSION, WORKSPACE_FILE_FORMAT } from "./core/index.js";
  * pack reads a payload with the schema its core writes. A drift between the two
  * numbers would make the host refuse a document the pack can read, or accept one
  * it cannot, so this test reads the manifest the build signs and compares it to
- * the typed declaration the build is generated from.
+ * the typed declaration beside it. The build reads `miniapp.json`; this test is the
+ * thing that stops the two from drifting.
  */
 const manifest = JSON.parse(manifestText) as unknown;
 

@@ -55,6 +55,8 @@ export function createGapObservingFactory(options: GapObservingOptions): RelayWe
     const message: Array<(event: { data: unknown }) => void> = [];
     const close: Array<() => void> = [];
     const error: Array<(event: { error?: Error }) => void> = [];
+    /** The gap already reported on this socket, so a repeated greeting is not a second event. */
+    let reported: PlannerGap | null = null;
 
     const inspect = (text: string): void => {
       const greeting = parseHostMessage(parseText(text));
@@ -62,7 +64,10 @@ export function createGapObservingFactory(options: GapObservingOptions): RelayWe
       const oldestIndex = greeting.oldestIndex;
       void options.cursor().then((cursor) => {
         const next = gapFrom(cursor, oldestIndex);
-        if (next !== null) options.onGap(next);
+        if (next === null) return;
+        if (reported !== null && reported.missingFrom === next.missingFrom) return;
+        reported = next;
+        options.onGap(next);
       }, () => undefined);
     };
 

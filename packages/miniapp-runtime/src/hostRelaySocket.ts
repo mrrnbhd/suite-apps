@@ -145,17 +145,20 @@ function connect(options: HostRelaySocketOptions, url: string): RelayWebSocket {
 /**
  * Name a host refusal for what it is.
  *
- * A capability that was not granted and a certificate that did not match are
- * decisions, not a relay that went quiet: the lifecycle must publish `refused`
- * with the host's sentence rather than retry something that cannot work. Anything
- * else keeps its own words and is retried.
+ * A capability that was not granted, a certificate that did not match and a tab
+ * that already holds as many connections as it may are decisions, not a relay that
+ * went quiet: the lifecycle must publish `refused` with the host's sentence rather
+ * than retry something that cannot work. Anything else keeps its own words and is
+ * retried.
  */
 function refusal(cause: unknown): Error {
   const message =
     cause instanceof Error && cause.message.length > 0
       ? cause.message
       : "the host could not open the relay connection";
-  return /capabilit|certificate|fingerprint|malformed|only to this host/iu.test(message)
+  return /capabilit|certificate|fingerprint|malformed|only to this host|as many relay connections/iu.test(
+    message,
+  )
     ? new RelayPinError(message)
     : cause instanceof Error
       ? cause

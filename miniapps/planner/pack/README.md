@@ -20,7 +20,7 @@ steps live in [the pack authoring reference](../../../docs/developer/reference/m
 - `src/bridge.ts` is the adapter: the host document envelope carries a Loro snapshot unchanged, and
   the pack owns the schema, the snapshot export/import codec and the reminder projection. The
   debounce, boundary flush, picker handle lifecycle, notices and disposal come from
-  `@suite/pack-runtime`'s shared bridge; this file keeps Planner's `WorkspaceDocument`.
+  `@suite/miniapp-runtime`'s shared bridge; this file keeps Planner's `WorkspaceDocument`.
 - `src/sync/` is Planner's sync, run inside the pack. It is the shared
   `@suite/miniapp-runtime/relay` lifecycle — group, sealed frames, ordered apply, durable cursor,
   reconnect and pending join — over the superapp's opaque-frame relay service, the same seam Chat

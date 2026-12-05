@@ -13,9 +13,11 @@ import { decodeWorkspaceFile, encodeWorkspaceFile } from "./workspaceFile";
  *
  * `workspace-v1.planner` is the shape an older Planner left on disk: schema 1, no
  * `notificationsAskedAt`. `workspace-v2.planner` is a real file this build wrote
- * before the Effect-`Schema` port. `workspace-v4.planner` is a document a newer
- * Planner would write. Each is opened through the same decode path the app uses,
- * so a change that stops either direction from working fails here.
+ * before the Effect-`Schema` port. `workspace-v3.planner` is a file this build
+ * writes today, so it proves the current schema opens without a migration.
+ * `workspace-v4.planner` is a document a newer Planner would write. Each is opened
+ * through the same decode path the app uses, so a change that stops any direction
+ * from working fails here.
  */
 function fixture(name: string): string {
   return readFileSync(new URL(`./__fixtures__/${name}`, import.meta.url), "utf8");
@@ -77,6 +79,21 @@ describe("a file written by the current Planner before the port", () => {
     );
     expect(snapshot.settings.notificationsAskedAt).toBeNull();
     expect(snapshot.settings.remindersEnabled).toBe(true);
+  });
+});
+
+describe("a file written by the current Planner", () => {
+  it("opens without a migration and keeps its records", () => {
+    const decoded = decodeWorkspaceFile(fixture("workspace-v3.planner"));
+    expect(Result.isSuccess(decoded)).toBe(true);
+    if (Result.isFailure(decoded)) return;
+
+    const document = WorkspaceDocument.fromSnapshot(decoded.success);
+    const snapshot = document.getSnapshot();
+
+    expect(document.migratedFrom).toBeNull();
+    expect(snapshot.meta.schemaVersion).toBe(SCHEMA_VERSION);
+    expect(snapshot.tasks.map((task) => task.title)).toContain("A task written by the older app");
   });
 });
 

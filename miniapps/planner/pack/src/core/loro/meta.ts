@@ -22,11 +22,11 @@ export function initializeMeta(doc: LoroDoc, now: Date = new Date()): WorkspaceM
 /**
  * Bring a document up to this build's schema, or refuse it.
  *
- * The chain is additive by rule. Schema 2 only added a nullable settings field;
- * schema 3 is the Effect-`Schema` writer, so it fills any settings a document
- * written before that port left out and stamps the version. A migration that
- * has to rewrite a record belongs here, and the fixture test that opens a real
- * version 1 and a real version 2 file is what proves each step runs.
+ * The chain is additive by rule. Schema 2 added a nullable settings field, and
+ * schema 3 changed the writer to Effect `Schema` without changing a record, so its
+ * migration is the version stamp alone. A migration that has to rewrite a record
+ * belongs here, and the fixture test that opens real version 1, 2 and 3 files is
+ * what proves each step runs.
  *
  * The write happens on open, before the renderer sees the document, so the stamp
  * is never something some code paths remember and others do not.
@@ -51,16 +51,6 @@ export function ensureCurrentSchema(
       // new field. A map that already has settings only needs the field schema 2 added.
       if (settings.size > 0 && settings.get("notificationsAskedAt") === undefined) {
         settings.set("notificationsAskedAt", null);
-      }
-    }
-
-    if (found < 3) {
-      // Schema 3 is the first writer to decode every record with Effect `Schema`.
-      // A version 2 document already has the record shape; ensuring the settings
-      // map is complete is the one write the upgrade needs before the stamp.
-      const settings = doc.getMap(ROOTS.settings);
-      if (settings.size > 0 && settings.get("remindersEnabled") === undefined) {
-        settings.set("remindersEnabled", true);
       }
     }
 

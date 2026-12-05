@@ -33,7 +33,7 @@ import { bytesToHex } from "@noble/hashes/utils.js";
 import type { SyncInfo, SyncState } from "../core/index.js";
 import { PlannerInviteError, PlannerSyncError, describeCause } from "./errors";
 import { adoptLegacySyncState, requireSyncFiles } from "./files";
-import { createGapObservingFactory, GAP_MESSAGE, type PlannerGap, type GapObservingOptions } from "./gap";
+import { createGapObservingFactory, GAP_MESSAGE, type PlannerGap } from "./gap";
 import { loadOrCreateIdentity, resolveInvite, type PackSyncIdentity } from "./identity";
 
 /**
@@ -225,19 +225,20 @@ export function createPlannerSync(options: PlannerSyncOptions): PlannerSync {
         if (relay === undefined) return refusingFactory(NO_RELAY_MESSAGE);
         return createHostRelaySocketFactory({ relay, fingerprint });
       };
-      const gapOptions: GapObservingOptions = {
-        base: socketFor(null),
-        cursor: () => stores.cursor.load(),
-        onGap: (next) => {
-          gap = next;
-          const current = runtime;
-          if (current !== null) current.lifecycle.refuse(GAP_MESSAGE);
-          options.onChange?.();
-        },
+      const onGap = (next: PlannerGap): void => {
+        gap = next;
+        const current = runtime;
+        if (current !== null) current.lifecycle.refuse(GAP_MESSAGE);
+        options.onChange?.();
       };
       // The lifecycle asks for a fresh factory per connection, with the pin it resolved.
+      // The gap observer wraps that factory, so it sees the same socket the client does.
       const webSocketFor = (fingerprint: string | null): RelayWebSocketFactory =>
-        createGapObservingFactory({ ...gapOptions, base: socketFor(fingerprint) });
+        createGapObservingFactory({
+          base: socketFor(fingerprint),
+          cursor: () => stores.cursor.load(),
+          onGap,
+        });
 
       const lifecycle = yield* Effect.tryPromise({
         try: () =>
@@ -641,6 +642,13 @@ export function createPlannerSync(options: PlannerSyncOptions): PlannerSync {
       );
     },
 
+    /**
+     * The retention gap this session found, or null.
+     *
+     * The refusal it publishes is not sticky: `enable()` clears the gap and asks the
+     * lifecycle to connect again, so a person who has copied the file from a peer can
+     * retry without reloading the app.
+     */
     gap() {
       return gap;
     },
