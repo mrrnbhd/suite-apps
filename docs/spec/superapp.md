@@ -455,7 +455,10 @@ only place an entry carries where the archive is and what it hashes to. `signatu
 Ed25519 signature, standard base64, so the superapp can compare the entry with the manifest it unpacked
 (S12.7) before it installs. The index is generated, not authored: an entry with an unknown ring, or
 with no `ring`, is refused. An index written before this clause keeps `version` 1, whose entries carry
-`url`, `size` and `sha256` at the top level and no ring; every such entry is `stable`.
+`url`, `size` and `sha256` at the top level and no ring; every such entry is `stable`. An index
+published before the superapp/miniapp rename is still readable: it carries the floor as `minHost`, a
+reader MUST accept that spelling as the same `minSuperapp` value, and the canonical bytes keep whichever
+spelling the document used so its operator signature still verifies.
 
 **S12.10** A superapp offers a set of rings, and the default is `stable` alone; `preview` is added only by
 the person's explicit choice, which is a superapp setting and never something a miniapp can widen. For one

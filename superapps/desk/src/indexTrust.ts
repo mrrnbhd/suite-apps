@@ -157,6 +157,7 @@ export async function loadCatalogueIndex(
     operatorKeys,
     ...(options.now === undefined ? {} : { now: options.now }),
     head,
+    floorSpelling: parsed.floorSpelling,
   });
   if (!verified.ok) {
     return {

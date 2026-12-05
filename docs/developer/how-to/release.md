@@ -396,6 +396,19 @@ A fresh digest that differs for that version is still refused; bump the miniapp 
 bytes get a new URL. The index itself is still re-signed with a new sequence and expiry, even when
 every miniapp was reused.
 
+The step reads the index the remote serves today before it signs the next one. That index may have
+been published before the superapp/miniapp rename, when the entry carried the floor as `minHost`; the
+reader accepts that spelling as `minSuperapp` and canonicalises over the spelling the document used,
+so the published signature still verifies and `previous` names the digest of the bytes that were
+actually published. A current index writes `minSuperapp`, and the entry schema stays exact.
+
+Before anything is uploaded, the step decodes and verifies the `index.json` it just wrote with the
+schema compiled into the same commit, and refuses a file the schema cannot read, a file whose digest
+is not the one the release reports, or an entry naming an archive this publication does not upload.
+Archives and cards go to `miniapps/`, the path new entries use, and are uploaded before the index
+that names them; the older `packs/` copies an index published before the rename still points at are
+left as they are and are not uploaded again.
+
 ## What a publish refuses
 
 The publish paths stop before copying or building when any of these is true, and print every reason

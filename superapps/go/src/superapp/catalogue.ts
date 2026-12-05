@@ -235,6 +235,7 @@ export function createCatalogue(options: CatalogueOptions): Catalogue {
       operatorKeys,
       now: now(),
       head,
+      floorSpelling: parsed.floorSpelling,
     });
     if (!verified.ok) {
       return {

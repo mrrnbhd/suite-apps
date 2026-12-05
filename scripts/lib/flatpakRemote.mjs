@@ -25,6 +25,14 @@ export const DEFAULT_PUBLIC_URL = "https://flatpak.suite.run/";
  * The catalogue index and miniapp archives live beside the Flatpak summary, on the
  * same origin. `index.json` is re-fetched on every publication, so it is
  * no-cache; an archive is named for the bytes it holds, so it is immutable.
+ *
+ * New entries name their archive under `miniapps/`, and a publication uploads the
+ * archive and card before the index that references them. The `packs/` path is
+ * history: an index published before the superapp/miniapp rename points there,
+ * and those objects stay reachable, but a publication does not copy new bytes
+ * into `packs/` and does not mirror `miniapps/` there. A verifier that reads the
+ * legacy index still gets a working URL; a corrected index moves the entry to
+ * `miniapps/` the next time that miniapp is built.
  */
 export const INDEX_FILE = "index.json";
 export const INDEX_SIGNATURE_FILE = "index.json.sig";

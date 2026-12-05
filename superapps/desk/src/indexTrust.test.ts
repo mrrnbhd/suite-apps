@@ -2,6 +2,7 @@ import { mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
+  canonicalMiniappIndexBytes,
   generateMiniappKeyPair,
   MINIAPP_INDEX_FORMAT,
   MINIAPP_INDEX_VERSION,
@@ -9,6 +10,7 @@ import {
   type MiniappIndexEntry,
   miniappIndexDigest,
   sha256Hex,
+  signBytes,
   signMiniappIndex,
 } from "@suite/miniapp";
 import { afterEach, describe, expect, it } from "vitest";
@@ -132,6 +134,51 @@ describe("loading a verified index", () => {
       sequence: 1,
       digest: await miniappIndexDigest(index),
     });
+  });
+
+  it("verifies an index published before the superapp/miniapp rename", async () => {
+    // spec: S12.9 — the entry carries its floor as `minHost`; the reader accepts
+    // it as `minSuperapp` and verifies over the bytes that spelling covers.
+    const operator = await generateMiniappKeyPair();
+    const built = await fixture();
+    const core: MiniappIndexCore = {
+      ...built.core,
+      entries: built.core.entries.map((entry) => ({ ...entry, minSuperapp: 1 })),
+    };
+    const archive = built.archive;
+    const entriesWithHost = core.entries.map((entry) => {
+      const { minSuperapp, ...rest } = entry;
+      return minSuperapp === undefined ? rest : { ...rest, minHost: minSuperapp };
+    });
+    const index = {
+      ...core,
+      entries: entriesWithHost,
+      signatures: [
+        {
+          key: operator.publicKeyBase64,
+          signature: signBytes(
+            canonicalMiniappIndexBytes(core, "minHost"),
+            operator.secretKeyBase64,
+          ),
+        },
+      ],
+    };
+
+    const loaded = await loadCatalogueIndex({
+      url: INDEX_URL,
+      headRoot: await temporaryRoot(),
+      operatorKeys: [operator.publicKeyBase64],
+      now: NOW,
+      fetch: fetcher({ [INDEX_URL]: JSON.stringify(index), [ARCHIVE_URL]: archive }),
+    });
+
+    expect(loaded.ok).toBe(true);
+    if (!loaded.ok) return;
+    expect(loaded.index.miniapps).toHaveLength(1);
+    // The digest is over the published bytes, so a later index can name it.
+    expect(loaded.digest).toBe(
+      await miniappIndexDigest({ ...core, entries: core.entries }, "minHost"),
+    );
   });
 
   it("refuses an index whose bytes changed after signing", async () => {
