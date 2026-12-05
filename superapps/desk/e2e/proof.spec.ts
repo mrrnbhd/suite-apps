@@ -81,7 +81,13 @@ test("opens Home, visits Settings and creates a Screen document", {
     timeout: 30_000,
   });
 
-  const page = await app.firstWindow({ timeout: 20_000 });
+  // Desk opens a hidden overlay window first (a failed-load scrim), so
+  // `firstWindow()` hands back the wrong page. Wait for the chrome itself.
+  const page = await app.waitForEvent("window", {
+    predicate: (window) => window.url().startsWith("suite-desk://app/index"),
+    timeout: 30_000,
+  });
+  await page.waitForLoadState("domcontentloaded");
   await page.context().tracing.start({ screenshots: true, snapshots: true });
 
   try {
