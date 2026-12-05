@@ -24,11 +24,13 @@ that restates `AGENTS.md`, a gate script, or a docs page has two homes for one f
 ## Placement
 
 - User-level, cross-project: `~/.agents/skills/<name>/SKILL.md`.
-- Repository: `.agents/skills/<name>/SKILL.md`, committed.
-- `.opencode/skills` is a symlink to `.agents/skills` so OpenCode and Command Code read one copy.
-
-`.commandcode/skills/` also works, but this repository uses the `.agents/` convention for both
-agents. Do not keep a second copy under `.opencode/` or `.commandcode/`.
+- Repository: `.agents/skills/<name>/SKILL.md`, committed. OpenCode V2 discovers this directory
+  directly; do not keep a second copy under `.opencode/` or `.commandcode/`.
+- `skills-lock.json` records each project install, its source commit and its content hash. Commit it
+  and restore with `npx skills install --frozen-lockfile` in CI.
+- The active catalog is `.agents/skills/`. A skill under evaluation that should not load every turn
+  stays outside that directory, for example in `.agents/skill-bank/`, until it is promoted. The
+  current install is deliberately larger than the target; see [Cost and pruning](#cost-and-pruning).
 
 ## Authoring
 
@@ -53,7 +55,10 @@ Every installed skill's name and description loads on every turn. A catalog of t
 skills is a recurring tax and a mis-trigger risk: "deploy", "storage", or "security" will match the
 wrong playbook before the repository context does.
 
-- Keep the active catalog small. This repository targets roughly fifteen active skills total.
+- Keep the active catalog small. The long-term target is roughly fifteen active skills total.
+- The 2026-12 refactor stack is a deliberate temporary exception: 21 repository skills plus the five
+  global Orca skills. The architecture review is the prune checkpoint; do not let the temporary size
+  become the new target.
 - Before adding one, ask whether the task has failed twice without it.
 - Remove or archive a skill that has not been invoked in a month. Archive outside the skills
   directory so it is reversible but not scanned.
@@ -77,24 +82,37 @@ minimal `allowed-tools`, and no instruction to fetch and execute a remote payloa
 
 ## Current set
 
-Repository skills:
+The repository uses OpenCode V2. Skills are instructions; hooks from Claude Code, Codex, Cursor or
+Command Code manifests do not run here. Deterministic checks belong in the gate, not a prose hook.
 
-| Skill | Use |
+Repository skills (21):
+
+| Area | Skills |
 | --- | --- |
-| `suite-gate` | Run and interpret the gate; `--only`, `--fresh`, what a status proves |
-| `suite-document-change` | Change a document layer safely |
-| `suite-pack` | Change the pack contract or host |
-| `suite-release` | Publish a channel (explicit invocation only) |
-| `suite-docs` | Author or review module notes and tours |
-| `suite-review` | Review a diff with native OCR on DeepRelay, then Suite's invariants |
-| `storybook-workbench` | Build and verify UI in the Storybook catalog, patterns and theme proofs; use the Storybook MCP |
-| `impeccable` | Design, critique, polish, adapt or harden a UI against `DESIGN.md`; Apache 2.0, installed under `.agents/skills/impeccable` |
+| Effect | `effect-fp-skill`, `effect-ts` |
+| Requirements and quality | `interview-me`, `constraint-driven-development`, `ci-cd-and-automation`, `git-workflow-and-versioning`, `debugging-and-error-recovery` |
+| Security and review | `sharp-edges`, `differential-review`, `supply-chain-risk-auditor`, `agentic-actions-auditor`, `gh-cli`, `mutation-testing`, `review-walkthrough`, `open-sourcing`, `second-opinion`, `openai-gh-fix-ci`, `openai-security-threat-model` |
+| Documentation | `writing-diataxis-documentation`, `humanize` |
+| Design | `impeccable` |
 
-`impeccable` is the one vendor skill in the shared directory. It is read from
-`.agents/skills/impeccable`; `.opencode/skills` is the same directory through a symlink, so
-OpenCode, Command Code, Codex and Antigravity see one copy. Its `LICENSE` and `NOTICE`
-sit beside `SKILL.md`.
+`impeccable` is vendored under `.agents/skills/impeccable` and is the UI authority. The rest are
+installed from their upstream sources and tracked in `skills-lock.json`; update them through the
+skills CLI rather than by hand.
 
-User-level skills are machine-local and not listed here. The review rules for open-code-review live
-in `.opencodereview/rule.json`; the generic delegation skill is
-`~/.agents/skills/open-code-review-delegate/`.
+`insecure-defaults` is not installed. Trail of Bits ships it as a Claude Code plugin command with no
+`SKILL.md`; it depends on Claude's `Workflow` tool and `${CLAUDE_PLUGIN_ROOT}`. Do not add a wrapper
+that pretends it works in OpenCode. Use `sharp-edges`, `differential-review` and
+`supply-chain-risk-auditor` until an OpenCode-native adapter exists.
+
+`constraint-driven-development` owns the new written quality bar in `CONSTRAINTS.md`. The refactor
+replaces the current `docs/spec/standards.md` bar with it; do not maintain both. Until that lands,
+`docs/spec/standards.md` and the gate are the current bar.
+
+`humanize` is an on-demand prose pass, not a standing hook. Use `--profile=docs` for documentation
+and `--profile=commit` for commit messages. Edit `CONSTRAINTS.md`, `PRODUCT.md`, `DESIGN.md` and the
+spec deliberately; do not let a prose pass rewrite machine or policy markdown.
+
+User-level skills are machine-local and not listed here. The five Orca skills (`orca-cli`,
+`orca-computer-use`, `orca-emulator-android`, `orca-per-workspace-env`, `orchestration`) and
+`open-code-review-delegate` live in `~/.agents/skills`. The review rules for open-code-review live
+in `.opencodereview/rule.json`; the local OCR wrapper is `scripts/review.mjs`.

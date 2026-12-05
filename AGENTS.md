@@ -94,12 +94,40 @@ These still hold, from the old workspace skill:
   `docs/reference/decisions.md`, or [docs/reference/decisions.md](docs/reference/decisions.md)
   when it spans apps.
 
+## Skill routing and precedence
+
+OpenCode V2 loads the repository skills from `.agents/skills/`; the install is tracked in
+`skills-lock.json`. A skill is a procedure, not a second source of product truth. When a skill and a
+spec clause disagree, the spec wins until the refactor lands a deliberate replacement. OpenCode does
+not run Claude Code or Codex hook manifests, so keep enforceable checks in the gate or lint.
+
+1. **Effect v4 API truth:** once Effect is installed, `node_modules/effect/AGENTS.md` and
+   `node_modules/effect/src` are the authority. `effect-fp-skill` is the architecture standard;
+   follow the package when an unstable subpath example disagrees.
+2. **Backend and core TypeScript:** follow `effect-fp-skill` for domain types, tagged errors,
+   `Context.Service`/`Layer`, `@effect/vitest`, `production.md` and `code-review.md`. Do not mix
+   Effect 3 and Effect 4.
+3. **Requirements and quality bar:** use `interview-me` before a non-trivial feature.
+   `CONSTRAINTS.md` is the written bar once `constraint-driven-development` creates it; until then
+   `docs/spec/standards.md` and the gate are the current bar. Never weaken a check to pass.
+4. **UI and design:** defer to `impeccable`, [`DESIGN.md`](DESIGN.md) and the
+   [Storybook workbench](docs/design/storybook-workbench.md).
+5. **Orchestration:** Orca owns worktrees and multi-agent coordination. Never delete an Orca-managed
+   worktree by hand.
+6. **CI, git and security:** use `ci-cd-and-automation`, `git-workflow-and-versioning`,
+   `openai-gh-fix-ci`, and the Trail of Bits audits (`differential-review`, `sharp-edges`,
+   `supply-chain-risk-auditor`, `agentic-actions-auditor`) before a high-risk merge.
+7. **Docs and prose:** use `writing-diataxis-documentation` for structure and `humanize` for the
+   prose pass (`--profile=docs`; `--profile=commit` for commits). Do not let a prose pass rewrite
+   `CONSTRAINTS.md`, `PRODUCT.md`, `DESIGN.md` or the spec.
+
 ## Design work
 
 - Before any UI work, load the `impeccable` skill and read [`DESIGN.md`](DESIGN.md).
   [`docs/design/README.md`](docs/design/README.md) is the map.
-- Query the Storybook MCP (`docs-list`, `docs-show`) before guessing a component prop. The
-  workbench is `packages/ui/.storybook` on `http://localhost:6007`.
+- Read the [Storybook workbench](docs/design/storybook-workbench.md) and query the Storybook MCP
+  (`docs-list`, `docs-show`) before guessing a component prop. The workbench is
+  `packages/ui/.storybook` on `http://localhost:6007`.
 - Build from `@suite/ui` and `@suite/theme` tokens. A local palette, raw px font size,
   radius or shadow is a bug, not a style choice.
 - A component is done with a story, an axe-green render, a `play` test where it

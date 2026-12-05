@@ -38,13 +38,13 @@ and the credit balance rather than retrying.
 
 ## Run a review
 
-The wrapper lives beside the skill and previews for free before spending:
+The wrapper lives in `scripts/` and previews for free before spending:
 
 ```sh
-node .agents/skills/suite-review/scripts/review.mjs --from main
-node .agents/skills/suite-review/scripts/review.mjs --workspace
-node .agents/skills/suite-review/scripts/review.mjs --commit <sha>
-node .agents/skills/suite-review/scripts/review.mjs --workspace --print-preview
+node scripts/review.mjs --from main
+node scripts/review.mjs --workspace
+node scripts/review.mjs --commit <sha>
+node scripts/review.mjs --workspace --print-preview
 ```
 
 Rules and excludes live in `.opencodereview/rule.json`. Project rules apply per path and merge with
@@ -111,4 +111,4 @@ cost control, not the token cap. The shared workflow is `.github/workflows/ocr-b
 - Output: `review.json` as the `ocr-<channel>-<run_id>` workflow artifact.
 - Manual test or spot check: dispatch `ocr-boundary.yml` with `channel`, `effort`, `budget`, and an
   optional `from` ref.
-- Local pre-PR review stays available: `node .agents/skills/suite-review/scripts/review.mjs --from main`.
+- Local pre-PR review stays available: `node scripts/review.mjs --from main`.
