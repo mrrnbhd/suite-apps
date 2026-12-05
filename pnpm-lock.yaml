@@ -847,6 +847,9 @@ importers:
       '@suite/host':
         specifier: workspace:*
         version: link:../packages/host
+      '@suite/superapp-runtime':
+        specifier: workspace:*
+        version: link:../../../packages/superapp-runtime
       '@suite/sync':
         specifier: workspace:*
         version: link:../../../packages/sync

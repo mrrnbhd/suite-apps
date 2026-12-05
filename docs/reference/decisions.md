@@ -997,7 +997,7 @@ second grammar.
   `kind` is `commands`, `search` or `scopes`, `entry` is the pack-side method the host invokes, and
   `scopes` names the scope ids that provider serves. A provider the manifest does not list is
   refused, not called. The schema, canonical bytes and fixtures live in
-  `packages/contracts/src/commands.ts`, `packages/pack/src/manifest.ts` and
+  `packages/miniapp/src/contracts/commands.ts`, `packages/miniapp/src/manifest.ts` and
   [the manifest schema](../spec/manifest.schema.json).
 - **Discovery is installed packs plus the host.** The host lists its own commands and those of
   installed packs whose manifest parses and whose `commands` capability is granted (S4.6). A provider
@@ -1014,7 +1014,7 @@ second grammar.
   `{ok, message, open?}`; the host parses `open` as a `suite://` link before opening it. No document
   bytes cross the channel, and a pack may declare `commands` without `documents`. The host side is
   `superapps/desk/src/commandInvocation.ts`, the pack side is `commands.provide(entry, handler)` in
-  `packages/pack-runtime/src/services.ts`, and the sender decides the pack as it does for documents
+  `packages/miniapp-runtime/src/services.ts`, and the sender decides the pack as it does for documents
   and files.
 - **Search.** A search provider returns opaque result ids plus display metadata for a query and a
   scope; the host aggregates and opens a result through a deep link (S5.2). The host never indexes
@@ -1041,11 +1041,11 @@ second grammar.
 
 Implemented on 2026-11-25, end to end:
 
-- **Declaration.** `packages/contracts/src/commands.ts` owns the provider/command vocabulary and the
+- **Declaration.** `packages/miniapp/src/contracts/commands.ts` owns the provider/command vocabulary and the
   request/response shapes. `@suite/pack` parses `contributions.providers` and the extended command
   entry, refuses an undeclared provider and an icon that is not a listed file, and keeps provider and
   scope order in canonical bytes. `docs/spec/manifest.schema.json`, `docs/spec/fixtures.json` and
-  `packages/pack/src/manifest.test.ts` agree.
+  `packages/miniapp/src/manifest.test.ts` agree.
 - **Host surface.** `superapps/desk/src/commandSurface.ts` discovers the host's own commands and installed
   packs' commands, ranks them, and keeps the session recency and the display-row cache.
   `superapps/desk/src/commandBroker.ts` owns consent and invocation. The chrome overlay in

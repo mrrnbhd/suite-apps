@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { CommandProviderRequest } from "@suite/miniapp/contracts/commands";
+import { isTrustedSender } from "@suite/superapp-runtime/electron";
 import { type IpcMainEvent, type IpcMainInvokeEvent, ipcMain, type WebContents } from "electron";
-import { isTrustedSender } from "./desktop/index.js";
 import { packOrigin } from "./packs.js";
 import { type PackSender, packSender } from "./senders.js";
 import { PACK_COMMAND } from "./shared.js";

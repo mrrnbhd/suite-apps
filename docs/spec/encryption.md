@@ -397,7 +397,7 @@ moves inside the ciphertext or is dropped. This is an implementation requirement
 
 ### 7.1 `.suitebackup` has two passphrases
 
-The backup codec in `packages/host-policy/src/backup.ts` carries entry bytes opaquely, so the v2
+The backup codec in `packages/superapp-runtime/src/policy/backup.ts` carries entry bytes opaquely, so the v2
 envelopes travel unchanged and the entry table stays inside the bundle ciphertext. The bundle keeps
 its own passphrase and format version; nothing about the outer container changes.
 

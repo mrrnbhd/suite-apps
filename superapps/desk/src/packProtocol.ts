@@ -1,7 +1,7 @@
 import { pathToFileURL } from "node:url";
+import { desktopCsp } from "@suite/superapp-runtime/electron";
 import { net, type Session } from "electron";
 import { DEFAULT_CONTAINER_ID } from "./container.js";
-import { desktopCsp } from "./desktop/index.js";
 import { type PackInfo, resolvePackRequest } from "./packs.js";
 import { PACK_SCHEME } from "./shared.js";
 

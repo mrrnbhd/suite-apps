@@ -615,7 +615,7 @@ jobs:
           cache: pnpm
       - name: Install
         run: pnpm install --frozen-lockfile
-      # Go imports @suite/pack, which resolves through its built dist.
+      # Go imports @suite/miniapp, which resolves through its built dist.
       - name: Build the workspace libraries
         run: pnpm --filter "./packages/*" run build
       - name: Build the web bundle

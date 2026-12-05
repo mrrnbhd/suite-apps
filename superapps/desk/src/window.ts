@@ -10,6 +10,7 @@ import {
   MAX_SCREEN_PLACEMENTS,
   screenPlacementCount,
 } from "@suite/miniapp/screens";
+import { originKey } from "@suite/superapp-runtime/electron";
 import type { PackInstallNotice } from "@suite/ui/chrome";
 import {
   app,
@@ -24,7 +25,6 @@ import {
 import { clearCommandEntries } from "./commandInvocation.js";
 import { DEFAULT_CONTAINER_ID } from "./container.js";
 import { LAUNCHER_CONTEXT, parseSuiteLink } from "./deepLink.js";
-import { originKey } from "./desktop/index.js";
 import { navigationReleasesLocks } from "./files.js";
 import {
   isWidgetSize,

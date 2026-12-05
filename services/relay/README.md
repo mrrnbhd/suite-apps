@@ -150,7 +150,7 @@ The host, the apps and the sync server share one repository and one gate. Start 
 - **Sync is sealed frames.** A client seals one document update into one MLS application message and
   sends it as a `frame`; the relay numbers and stores it. A client that reconnects asks for
   `since(cursor + 1)` and applies the frames in index order. The WebSocket client is
-  [`RelayClient`](packages/protocol/src/relayClient.ts); the relay's message set is in
+  [`RelayClient`](../../packages/sync/src/relayClient.ts); the relay's message set is in
   [the protocol](../../docs/host/sync/protocol.md#relay-transport).
 - **The relay sees ciphertext.** For each workspace it keeps `<workspaceId>.frames.jsonl` (sealed
   frames with their positions), `.roles.jsonl`, `.invites.jsonl`, `.keys.jsonl` and

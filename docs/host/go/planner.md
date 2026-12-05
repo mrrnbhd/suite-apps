@@ -99,7 +99,7 @@ mise exec -- pnpm android:install # the shell; install the pack from the catalog
 ```
 
 The public half of the signing key is `SUITE_PACK_PUBLIC_KEY` in
-`packages/pack/src/pinnedKey.ts`, the one pin every host imports; `PACK_PUBLIC_KEY` in
+`packages/miniapp/src/pinnedKey.ts`, the one pin every host imports; `PACK_PUBLIC_KEY` in
 `superapps/go/src/host/packs.ts` only re-exports it. A rotation edits that shared pin and rebuilds every
 pack — editing the re-export would reintroduce a second trust source. `pnpm keys status` says whether
 the key on this machine agrees with the pin — a pack signed by any other key is refused on the device
@@ -128,5 +128,5 @@ Import and export go through the host's `files` service. A picked file is a hand
 pack never reads out; `importFile` copies it into the pack's own root, and a save handle writes into
 the app's documents on Go or the destination the person chose on Desk. Neither side learns an
 absolute path. The pack declares `documents`, `files`, `recents` and `notifications` in
-`miniapps/planner/pack/manifest.json`, which both hosts read; `relay` and `commands` are optional, so
+`miniapps/planner/pack/miniapp.json`, which both hosts read; `relay` and `commands` are optional, so
 the same artifact installs on Go where they do not exist.

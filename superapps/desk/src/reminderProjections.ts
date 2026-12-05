@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
+import { isTrustedSender } from "@suite/superapp-runtime/electron";
 import { type IpcMainEvent, type IpcMainInvokeEvent, ipcMain, type WebContents } from "electron";
-import { isTrustedSender } from "./desktop/index.js";
 import type {
   DocumentEntryRunner,
   ScopedDocumentHandle,

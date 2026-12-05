@@ -15,7 +15,7 @@ declare an endpoint the host may call:
 
 | Mechanism                 | Declared in                                                                | Kinds today                    |
 | ------------------------- | -------------------------------------------------------------------------- | ------------------------------ |
-| `contributions.commands`  | [`contributions.ts`](../../packages/pack/src/contributions.ts)       | commands                       |
+| `contributions.commands`  | [`contributions.ts`](../../packages/miniapp/src/contributions.ts)       | commands                       |
 | `contributions.providers` | the same file, [`commandBroker.ts`](../../superapps/desk/src/commandBroker.ts)            | `commands`, `search`, `scopes` |
 | `documents[].projection`  | the manifest, [`reminderProjections.ts`](../../superapps/desk/src/reminderProjections.ts) | projection                     |
 | `manifest.export`         | the manifest, [`exportBundle.ts`](../../superapps/desk/src/exportBundle.ts)               | export                         |

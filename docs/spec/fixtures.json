@@ -1,7 +1,7 @@
 {
   "_comment": "The minimum positive and negative corpus for the superapp spec. `valid` must validate; each `invalid` entry must fail, and its clause must exist in superapp.md and ledger.md.",
   "valid": {
-    "format": "suite.pack",
+    "format": "suite.miniapp",
     "id": "chart",
     "name": "Chart",
     "description": "A local-first chart pack.",

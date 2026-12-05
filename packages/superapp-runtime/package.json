@@ -65,6 +65,30 @@
       "development": "./src/policy/testing.ts",
       "import": "./dist/policy/testing.js",
       "default": "./dist/policy/testing.js"
+    },
+    "./electron": {
+      "types": "./dist/electron/index.d.ts",
+      "development": "./src/electron/index.ts",
+      "import": "./dist/electron/index.js",
+      "default": "./dist/electron/index.js"
+    },
+    "./electron/csp": {
+      "types": "./dist/electron/csp.d.ts",
+      "development": "./src/electron/csp.ts",
+      "import": "./dist/electron/csp.js",
+      "default": "./dist/electron/csp.js"
+    },
+    "./electron/protocol": {
+      "types": "./dist/electron/protocol.d.ts",
+      "development": "./src/electron/protocol.ts",
+      "import": "./dist/electron/protocol.js",
+      "default": "./dist/electron/protocol.js"
+    },
+    "./electron/trust": {
+      "types": "./dist/electron/trust.d.ts",
+      "development": "./src/electron/trust.ts",
+      "import": "./dist/electron/trust.js",
+      "default": "./dist/electron/trust.js"
     }
   },
   "files": [

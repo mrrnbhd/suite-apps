@@ -72,7 +72,7 @@ its Content-Security-Policy still hold.
 **Browse apps** on home shows what the published index offers next to what is installed. The
 index is `https://flatpak.suite.run/index.json`, the same URL the desktop shell reads, and it is
 verified by `@suite/pack`'s `parsePackIndexJson` and `verifyPackIndex` — Go does not implement a
-second parser. The operator key is pinned once in `packages/pack/src/pinnedKey.ts` and imported by
+second parser. The operator key is pinned once in `packages/miniapp/src/pinnedKey.ts` and imported by
 both hosts, so a rotation is one constant and one release rather than two edits that can disagree.
 
 Every one of these is a refusal before a row appears, not a warning beside it:
@@ -234,7 +234,7 @@ answers and they are the same fork as the isolation question:
 The second is the shape Canvas needs, and it is why the isolation spike is not optional. **Not decided
 here**, because it changes how every pack is built.
 
-**3. The key is the trust boundary.** `SUITE_PACK_PUBLIC_KEY` in `packages/pack/src/pinnedKey.ts` is
+**3. The key is the trust boundary.** `SUITE_PACK_PUBLIC_KEY` in `packages/miniapp/src/pinnedKey.ts` is
 pinned and never fetched: a feed that could hand over a new key has handed over the app.
 `PACK_PUBLIC_KEY` in `superapps/go/src/host/packs.ts` only re-exports it, because a second copy is a second
 trust root, and a rotation edits the shared pin and rebuilds every pack. The value in the repository

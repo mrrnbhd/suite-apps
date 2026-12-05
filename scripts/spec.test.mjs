@@ -402,7 +402,7 @@ describe("the superapp spec", () => {
   it("keeps the schema versioned and the capability vocabulary current", () => {
     assert.equal(SCHEMA.$schema, "https://json-schema.org/draft/2020-12/schema");
     assert.match(SCHEMA.$id, /\/0\.1\//u);
-    assert.equal(SCHEMA.properties.format.const, "suite.pack");
+    assert.equal(SCHEMA.properties.format.const, "suite.miniapp");
     for (const required of SCHEMA.required) {
       assert.ok(required in SCHEMA.properties, `${required} is required but not declared`);
     }

@@ -46,25 +46,18 @@ also owns the overrides, patches and build permissions the apps need.
 | `@suite/help` | `miniapps/help` | Help renderer, docs generator, pack build and app version |
 | `@suite/sync-server` | `services/relay` | Sync server |
 | `@suite/sync-app` | `services/relay/app` | The retired relay app the last `run.suite.sync` build packaged |
-| `@suite/sync` | `services/relay/packages/protocol` | Sync protocol |
+| `@suite/sync` | `packages/sync` | MLS, frames, contacts, friend codes and relay protocol |
 | `@suite/host` | `services/relay/packages/host` | Sync host |
 | `@suite/go` | `superapps/go` | Go container and its `src/contract` module contract |
 | `@suite/desk` | `superapps/desk` | Desktop host |
-| `@suite/contracts` | `packages/contracts` | Shared app, deployment and Command Surface contracts |
-| `@suite/files` | `packages/files` | Shared file envelopes |
-| `@suite/document-runtime` | `packages/document-runtime` | Shared document replica and atomic store |
-| `@suite/sync-desktop` | `packages/sync-desktop` | Shared sync mechanics for Canvas and Planner |
-| `@suite/screens` | `packages/screens` | Shared Screens contract: `suite.screen` shape, Loro document and widget registry |
-| `@suite/desktop` | `packages/desktop` | Shared Electron policy |
+| `@suite/miniapp` | `packages/miniapp` | Miniapp manifest, signature, capabilities, widgets, screens and commands |
+| `@suite/superapp-runtime` | `packages/superapp-runtime` | Host documents, files, store, policy and archive |
+| `@suite/miniapp-runtime` | `packages/miniapp-runtime` | Miniapp bridge, services, document replica and lifecycle |
 | `@suite/theme` | `packages/theme` | Shared theme variables |
 | `@suite/ui` | `packages/ui` | Shared chrome |
-| `@suite/pack` | `packages/pack` | Pack manifest, capabilities, contributions and signature |
-| `@suite/pack-runtime` | `packages/pack-runtime` | Pack-side service types |
-| `@suite/pack-host` | `packages/pack-host` | Scoped pack file store, locks and backups |
-| `@suite/host-policy` | `packages/host-policy` | Shared consent policy for Desk and Go |
 
-The Command Surface vocabulary is in `packages/contracts/src/commands.ts`: the provider declaration
-(`{kind, entry, scopes?}`), the command entry, and the request/response shapes. `@suite/pack` parses
+The Command Surface vocabulary is in `packages/miniapp/src/contracts/commands.ts`: the provider declaration
+(`{kind, entry, scopes?}`), the command entry, and the request/response shapes. `@suite/miniapp` parses
 the manifest half; `superapps/desk/src/commandSurface.ts` and `commandBroker.ts` own discovery, ranking,
 consent and the session caches; `superapps/desk/src/commandInvocation.ts` is the separate scoped channel;
 and `miniapps/planner/pack/src/provider.ts` is the first provider. Go's half is still #227.

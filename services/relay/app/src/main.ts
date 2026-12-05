@@ -3,6 +3,11 @@ import { homedir, networkInterfaces } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import {
+  desktopCsp,
+  isTrustedSender,
+  resolveProtocolAsset,
+} from "@suite/superapp-runtime/electron";
+import {
   app,
   BrowserWindow,
   clipboard,
@@ -25,7 +30,6 @@ import {
   enableAutostart,
 } from "./autostart.js";
 import { readScope, relayConfigPath, writeScope } from "./config.js";
-import { desktopCsp, isTrustedSender, resolveProtocolAsset } from "./desktop/index.js";
 import { RelayService, type RelayState } from "./relay.js";
 import {
   checkScopeChange,

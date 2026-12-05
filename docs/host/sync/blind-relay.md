@@ -560,8 +560,8 @@ or a contact: those belong to each app's main process.
 
 - `mise exec -- node scripts/docs-check.mjs` — the root documentation check, which walks `docs/` and the
   root pages, not this page. Every relative link here was resolved against the repository by hand.
-- The behaviour described above is covered by `services/relay/packages/protocol/src/group.test.ts`,
-  `services/relay/packages/protocol/src/genesis.test.ts`, `services/relay/packages/host/src/blindRoom.test.ts`,
+- The behaviour described above is covered by `packages/sync/src/group.test.ts`,
+  `packages/sync/src/genesis.test.ts`, `services/relay/packages/host/src/blindRoom.test.ts`,
   `services/relay/packages/host/src/server.test.ts` and
   `miniapps/canvas/pack/src/sync/service.test.ts`.
 - `mise exec -- pnpm --filter @suite/sync-server test` — 146 tests, run against this tree.

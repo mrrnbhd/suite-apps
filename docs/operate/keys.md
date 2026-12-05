@@ -8,15 +8,15 @@ Four keys sign things the Suite ships, and no private half belongs in this repos
 has a public half pinned in the source that verifies it, so the question a build actually needs
 answered is narrow: **is the key on this machine the key this tree trusts?** `pnpm keys` answers it
 for the pack and update keys, `pnpm android:key` answers it for the Android keystore, and
-`packages/pack/src/pinnedKey.test.ts` answers it for the catalogue operator pin.
+`packages/miniapp/src/pinnedKey.test.ts` answers it for the catalogue operator pin.
 
 ## What exists
 
 | Key | Signs | Algorithm | Private half | Public half pinned in |
 | --- | --- | --- | --- | --- |
-| Pack signing | a signed app pack the phone and the desktop install | Ed25519 | `pack-key` | `SUITE_PACK_PUBLIC_KEY`, `packages/pack/src/pinnedKey.ts` |
-| Update signing | nothing the suite ships any more; it signed the retired relay tarball's `SHA256SUMS` | Ed25519 | `update-key.pem` | `SUITE_UPDATE_PUBLIC_KEY`, `packages/desktop/src/updateSignature.ts` |
-| Catalogue operator | the signed pack index | Ed25519 | `SUITE_INDEX_KEY` in the `release` environment | `SUITE_INDEX_PUBLIC_KEY`, `packages/pack/src/pinnedKey.ts` |
+| Pack signing | a signed app pack the phone and the desktop install | Ed25519 | `pack-key` | `SUITE_PACK_PUBLIC_KEY`, `packages/miniapp/src/pinnedKey.ts` |
+| Update signing | nothing the suite ships any more; it signed the retired relay tarball's `SHA256SUMS` | Ed25519 | `update-key.pem` | `SUITE_UPDATE_PUBLIC_KEY`, `superapps/desk/src/desktop/updateSignature.ts` |
+| Catalogue operator | the signed pack index | Ed25519 | `SUITE_INDEX_KEY` in the `release` environment | `SUITE_INDEX_PUBLIC_KEY`, `packages/miniapp/src/pinnedKey.ts` |
 | Android release | every Suite Go APK, on all four channels | RSA-4096 certificate | `suite-go-release.jks` and `suite-go-release.pass` | `ANDROID_RELEASE_CERT_SHA256`, `scripts/lib/androidKey.mjs` |
 
 The catalogue operator pin's fingerprint is
@@ -114,7 +114,7 @@ key lives, how to make one, and what losing it costs.
 
 A pin is a trust root, so rotation is a sequence, not an edit.
 
-**Pack key.** Generate, pin `SUITE_PACK_PUBLIC_KEY` in `packages/pack/src/pinnedKey.ts`, rebuild every
+**Pack key.** Generate, pin `SUITE_PACK_PUBLIC_KEY` in `packages/miniapp/src/pinnedKey.ts`, rebuild every
 pack and reinstall them. The pin is shared: Suite Go re-exports it as `PACK_PUBLIC_KEY` and the desktop
 host verifies with the same constant, so no host has a second copy. But the pin is a trust root, not
 an install-time receipt: the host re-verifies every installed manifest at boot, so moving the pin
@@ -130,7 +130,7 @@ channels](channels.md#the-signature).
 **Catalogue operator key.** Put the new private key in `SUITE_INDEX_KEY` and set
 `SUITE_INDEX_KEY_FINGERPRINT` to its fingerprint, so the release refuses to sign with anything else.
 Then update `SUITE_INDEX_PUBLIC_KEY` and `SUITE_INDEX_PUBLIC_KEY_FINGERPRINT` in
-`packages/pack/src/pinnedKey.ts` in the same release that publishes the first index signed by the new
+`packages/miniapp/src/pinnedKey.ts` in the same release that publishes the first index signed by the new
 key. Both hosts import that constant, so one edit moves the phone and the desktop together. A host
 still on the old release refuses the new index until it updates, which is a named refusal a person
 sees rather than a catalogue that half works. The signing key and the host pin stay separate values:

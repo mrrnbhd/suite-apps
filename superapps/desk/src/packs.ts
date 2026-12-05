@@ -24,9 +24,9 @@ import {
   packRing,
 } from "@suite/miniapp/manifest";
 import { DESK_HOST, type HostDeclaration, platformFit } from "@suite/miniapp/platforms";
+import { resolveProtocolAsset } from "@suite/superapp-runtime/electron";
 import { z } from "zod";
 import { DEFAULT_CONTAINER_ID } from "./container.js";
-import { resolveProtocolAsset } from "./desktop/index.js";
 import { FIRST_PARTY_PUBLISHER_ID, packStorageKey } from "./packIdentity.js";
 import { PACK_CAPABILITIES, PACK_SCHEME, type PackCapability, type PackSummary } from "./shared.js";
 

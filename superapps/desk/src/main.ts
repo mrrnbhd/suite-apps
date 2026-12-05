@@ -18,6 +18,11 @@ import {
   SCREEN_FILE_MAX_BYTES,
   SUITE_SCREEN_VERSION,
 } from "@suite/miniapp/screens";
+import {
+  desktopCsp,
+  isTrustedSender,
+  resolveProtocolAsset,
+} from "@suite/superapp-runtime/electron";
 import { DEFAULT_BACKUP_LIMITS } from "@suite/superapp-runtime/policy/backup";
 import { DENSITIES, DENSITY_LABELS } from "@suite/theme";
 import type { PackInstallNotice } from "@suite/ui/chrome";
@@ -94,7 +99,6 @@ import {
 } from "./consent.js";
 import { DEFAULT_CONTAINER_ID } from "./container.js";
 import { LAUNCHER_CONTEXT, suiteLinkFromArgv } from "./deepLink.js";
-import { desktopCsp, isTrustedSender, resolveProtocolAsset } from "./desktop/index.js";
 import { DocumentMigrations, findDocument } from "./documentMigrations.js";
 import { DocumentStore, declaredDocumentSchemaVersion } from "./documents.js";
 import { type ExternalDialog, ExternalFilesService } from "./external.js";
