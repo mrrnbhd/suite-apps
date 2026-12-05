@@ -6,7 +6,8 @@
     "jsx": "react-jsx",
     "paths": {
       "@suite/superapp-runtime/policy": ["../../packages/superapp-runtime/src/policy/index.ts"],
-      "@suite/superapp-runtime/policy/*": ["../../packages/superapp-runtime/src/policy/*"]
+      "@suite/superapp-runtime/policy/*": ["../../packages/superapp-runtime/src/policy/*"],
+      "@suite/sync-server/dist/child.js": ["../../services/relay/src/child.ts"]
     }
   },
   "include": [
