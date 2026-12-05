@@ -132,23 +132,24 @@ test("opens Home, visits Settings and creates a Screen document", {
 
     await test.step("Open Settings from the picker and change Home", async () => {
       await page.getByRole("button", { name: "New tab" }).click();
-      const picker = await overlayWindow(app);
-      await picker.getByRole("option", { name: /^Settings/u }).click();
-      await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
+      // Settings renders inside the same overlay window as the picker.
+      const overlay = await overlayWindow(app);
+      await overlay.getByRole("option", { name: /^Settings/u }).click();
+      await expect(overlay.getByRole("heading", { name: "Settings" })).toBeVisible();
 
-      await page.locator('#settings-nav button[data-section="home"]').click();
-      await expect(page.locator("#settings-screens .settings-screen").first()).toBeVisible();
-      await captureProofScreenshot(page, proofDir, "02-settings-home.png", testInfo);
+      await overlay.locator('#settings-nav button[data-section="home"]').click();
+      await expect(overlay.locator("#settings-screens .settings-screen").first()).toBeVisible();
+      await captureProofScreenshot(overlay, proofDir, "02-settings-home.png", testInfo);
 
-      await page.getByRole("button", { name: "Close settings" }).click();
-      await expect(page.locator("#settings-surface")).toBeHidden();
+      await overlay.getByRole("button", { name: "Close settings" }).click();
+      await expect(overlay.locator("#settings-surface")).toBeHidden();
     });
 
     await test.step("Create and open a Focus Screen document", async () => {
-      // The picker's New screen asks the Screens manager for the name field.
+      // The picker's New screen asks the chrome for the Screens manager.
       await page.getByRole("button", { name: "New tab" }).click();
-      const picker = await overlayWindow(app);
-      await picker.getByRole("option", { name: /^New screen/u }).click();
+      const overlay = await overlayWindow(app);
+      await overlay.getByRole("option", { name: /^New screen/u }).click();
       await page.getByLabel("New Screen name").fill("Focus");
       await page.getByRole("button", { name: "Create Screen" }).click();
 
