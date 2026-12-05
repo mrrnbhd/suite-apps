@@ -17,6 +17,10 @@ export const PIPELINE = [
   { repo: "sync", package: "@suite/sync-server", dir: "services/relay" },
   // The superapp. It depends on the shared Electron policy and theme, not on any app.
   { repo: "desk", package: "@suite/desk", dir: "superapps/desk", desktop: true },
+  // Chat is the first miniapp on the refactored contract. Its two-instance relay
+  // harness runs in the package suite, not the gate e2e handler, so the row stays
+  // out of the browser e2e matrix until that suite moves behind the same seam.
+  { repo: "chat", package: "@suite/chat", dir: "miniapps/chat" },
   // Help's shell is retired: the signed miniapp is the app and the only build.
   { repo: "help", package: "@suite/help", dir: "miniapps/help" },
   // Canvas's shell is retired: the signed miniapp is the app and the only build.

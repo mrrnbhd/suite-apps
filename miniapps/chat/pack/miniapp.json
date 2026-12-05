@@ -1,0 +1,31 @@
+{
+  "id": "chat",
+  "name": "Suite Chat",
+  "description": "A local-first conversation on the miniapp contract.",
+  "version": "0.1.0",
+  "entry": "index.html",
+  "contractVersion": 1,
+  "ring": "preview",
+  "minSuperapp": 1,
+  "capabilities": ["documents", "relay", "commands"],
+  "platforms": ["desktop"],
+  "documents": [
+    {
+      "id": "conversation",
+      "format": "suite.chat.conversation",
+      "version": 1,
+      "name": { "singular": "Conversation", "plural": "Conversations" },
+      "mode": "multi"
+    }
+  ],
+  "sync": {
+    "documents": ["conversation"]
+  },
+  "contributions": {
+    "commands": [
+      { "id": "chat.new-conversation", "title": "New conversation", "scope": "documents" },
+      { "id": "chat.send-message", "title": "Send message", "scope": "documents" },
+      { "id": "chat.mark-read", "title": "Mark read", "scope": "documents" }
+    ]
+  }
+}

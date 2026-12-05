@@ -1,0 +1,4 @@
+@import "tailwindcss";
+
+/* The shared primitives live in a package Tailwind does not scan by default. */
+@source "../../../node_modules/@suite/ui/dist";

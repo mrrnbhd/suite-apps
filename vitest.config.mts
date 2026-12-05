@@ -23,6 +23,7 @@ export default defineConfig({
       "services/relay",
       "miniapps/budget/pack",
       "miniapps/canvas/pack",
+      "miniapps/chat/pack",
       "miniapps/help/pack",
       "miniapps/planner/pack",
     ],

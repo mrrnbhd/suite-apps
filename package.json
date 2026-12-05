@@ -45,6 +45,7 @@
     "miniapp": "node scripts/miniapp.mjs",
     "miniapp:index": "node scripts/miniapp-index.mjs",
     "budget:miniapp": "node scripts/budget-miniapp.mjs",
+    "chat:miniapp": "pnpm --filter @suite/chat run build:miniapp",
     "planner:miniapp": "node scripts/planner-miniapp.mjs",
     "canvas:miniapp": "node scripts/canvas-miniapp.mjs",
     "help:miniapp": "node scripts/help-miniapp.mjs",

@@ -50,6 +50,7 @@ export type {
   MiniappMenuContribution,
   MiniappProviderContribution,
 } from "./contributions.js";
+export { defineMiniapp, type MiniappSource } from "./define.js";
 export {
   canonicalManifestBytes,
   compareMiniappPaths,
