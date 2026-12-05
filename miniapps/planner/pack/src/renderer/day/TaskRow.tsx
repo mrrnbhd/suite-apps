@@ -1,9 +1,16 @@
-import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { type DayTask, formatDuration, type Project, type Tag } from "../../core/index.js";
-import { IconButton } from "@suite/ui";
-import { Bell, ChevronRight, Maximize2, MoreHorizontal, Repeat, Timer } from "lucide-react";
+import {
+  Checkbox,
+  DropdownMenu,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
+  IconButton,
+} from "@suite/ui";
+import { Bell, Maximize2, MoreHorizontal, Repeat, Timer } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { TaskCheckbox } from "../components/TaskCheckbox";
 import { useReplica } from "../store/snapshotStore";
 import { useUiStore } from "../store/uiStore";
 import { eveningReminder, inMinutes, reminderLabel, tomorrowMorning } from "./reminderPresets";
@@ -96,7 +103,8 @@ export function TaskRow({ entry, project, tags }: TaskRowProps) {
 
   return (
     <li className="group flex items-start gap-2 rounded-xl border border-transparent px-2 py-2.5 transition-colors hover:border-line hover:bg-panel sm:gap-3 sm:px-3">
-      <TaskCheckbox
+      <Checkbox
+        className="touch"
         checked={entry.done}
         onCheckedChange={toggle}
         label={entry.done ? `Mark ${entry.task.title} not done` : `Complete ${entry.task.title}`}
@@ -178,104 +186,63 @@ export function TaskRow({ entry, project, tags }: TaskRowProps) {
         <Maximize2 size={14} />
       </button>
 
-      <DropdownMenu.Root>
-        <DropdownMenu.Trigger asChild>
+      <DropdownMenu
+        align="end"
+        sideOffset={4}
+        className="min-w-[180px]"
+        onCloseAutoFocus={(event) => {
+          if (!openDetailsOnClose.current) return;
+          openDetailsOnClose.current = false;
+          // Do not return focus to the trigger; the dialog opens next and takes it.
+          event.preventDefault();
+          openDetails();
+        }}
+        trigger={
           <IconButton label={`Actions for ${entry.task.title}`} className="touch">
             <MoreHorizontal size={15} />
           </IconButton>
-        </DropdownMenu.Trigger>
-        <DropdownMenu.Portal>
-          <DropdownMenu.Content
-            align="end"
-            sideOffset={4}
-            onCloseAutoFocus={(event) => {
-              if (!openDetailsOnClose.current) return;
-              openDetailsOnClose.current = false;
-              // Do not return focus to the trigger; the dialog opens next and takes it.
-              event.preventDefault();
-              openDetails();
-            }}
-            className="z-50 min-w-[180px] rounded-lg border border-line bg-panel p-1 shadow-2xl"
-          >
-            <DropdownMenu.Item
-              onSelect={() => {
-                openDetailsOnClose.current = true;
-              }}
-              className="cursor-default rounded-md px-2.5 py-1.5 text-sm text-ink outline-none data-[highlighted]:bg-raised"
-            >
-              Open details
-            </DropdownMenu.Item>
-            <DropdownMenu.Separator className="my-1 h-px bg-line" />
-            <DropdownMenu.Sub>
-              <DropdownMenu.SubTrigger className="flex cursor-default items-center justify-between gap-3 rounded-md px-2.5 py-1.5 text-sm text-ink outline-none data-[highlighted]:bg-raised data-[state=open]:bg-raised">
-                Remind me
-                <ChevronRight size={13} />
-              </DropdownMenu.SubTrigger>
-              <DropdownMenu.Portal>
-                <DropdownMenu.SubContent
-                  sideOffset={4}
-                  className="z-50 min-w-[180px] rounded-lg border border-line bg-panel p-1 shadow-2xl"
-                >
-                  <DropdownMenu.Item
-                    onSelect={() => setReminderTo(inMinutes(30))}
-                    className="cursor-default rounded-md px-2.5 py-1.5 text-sm text-ink outline-none data-[highlighted]:bg-raised"
-                  >
-                    In 30 minutes
-                  </DropdownMenu.Item>
-                  <DropdownMenu.Item
-                    onSelect={() => setReminderTo(inMinutes(60))}
-                    className="cursor-default rounded-md px-2.5 py-1.5 text-sm text-ink outline-none data-[highlighted]:bg-raised"
-                  >
-                    In 1 hour
-                  </DropdownMenu.Item>
-                  <DropdownMenu.Item
-                    onSelect={() => setReminderTo(inMinutes(180))}
-                    className="cursor-default rounded-md px-2.5 py-1.5 text-sm text-ink outline-none data-[highlighted]:bg-raised"
-                  >
-                    In 3 hours
-                  </DropdownMenu.Item>
-                  <DropdownMenu.Item
-                    onSelect={() => setReminderTo(eveningReminder())}
-                    className="cursor-default rounded-md px-2.5 py-1.5 text-sm text-ink outline-none data-[highlighted]:bg-raised"
-                  >
-                    This evening
-                  </DropdownMenu.Item>
-                  <DropdownMenu.Item
-                    onSelect={() => setReminderTo(tomorrowMorning())}
-                    className="cursor-default rounded-md px-2.5 py-1.5 text-sm text-ink outline-none data-[highlighted]:bg-raised"
-                  >
-                    Tomorrow at 9:00
-                  </DropdownMenu.Item>
-                  {entry.task.remindAt && (
-                    <>
-                      <DropdownMenu.Separator className="my-1 h-px bg-line" />
-                      <DropdownMenu.Item
-                        onSelect={() => clearReminder()}
-                        className="cursor-default rounded-md px-2.5 py-1.5 text-sm text-ink outline-none data-[highlighted]:bg-raised"
-                      >
-                        Clear reminder
-                      </DropdownMenu.Item>
-                    </>
-                  )}
-                </DropdownMenu.SubContent>
-              </DropdownMenu.Portal>
-            </DropdownMenu.Sub>
-            <DropdownMenu.Separator className="my-1 h-px bg-line" />
-            <DropdownMenu.Item
-              onSelect={() => replica.document.scheduleTask(entry.task.id, null)}
-              className="cursor-default rounded-md px-2.5 py-1.5 text-sm text-ink outline-none data-[highlighted]:bg-raised"
-            >
-              Move to inbox
-            </DropdownMenu.Item>
-            <DropdownMenu.Item
-              onSelect={() => replica.document.deleteTask(entry.task.id)}
-              className="cursor-default rounded-md px-2.5 py-1.5 text-sm text-danger outline-none data-[highlighted]:bg-raised"
-            >
-              Delete task
-            </DropdownMenu.Item>
-          </DropdownMenu.Content>
-        </DropdownMenu.Portal>
-      </DropdownMenu.Root>
+        }
+      >
+        <DropdownMenuItem
+          label="Open details"
+          onSelect={() => {
+            openDetailsOnClose.current = true;
+          }}
+        />
+        <DropdownMenuSeparator />
+        <DropdownMenuSub>
+          <DropdownMenuSubTrigger label="Remind me" />
+          <DropdownMenuSubContent className="min-w-[180px]">
+            <DropdownMenuItem label="In 30 minutes" onSelect={() => setReminderTo(inMinutes(30))} />
+            <DropdownMenuItem label="In 1 hour" onSelect={() => setReminderTo(inMinutes(60))} />
+            <DropdownMenuItem label="In 3 hours" onSelect={() => setReminderTo(inMinutes(180))} />
+            <DropdownMenuItem
+              label="This evening"
+              onSelect={() => setReminderTo(eveningReminder())}
+            />
+            <DropdownMenuItem
+              label="Tomorrow at 9:00"
+              onSelect={() => setReminderTo(tomorrowMorning())}
+            />
+            {entry.task.remindAt ? (
+              <>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem label="Clear reminder" onSelect={clearReminder} />
+              </>
+            ) : null}
+          </DropdownMenuSubContent>
+        </DropdownMenuSub>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem
+          label="Move to inbox"
+          onSelect={() => replica.document.scheduleTask(entry.task.id, null)}
+        />
+        <DropdownMenuItem
+          label="Delete task"
+          danger
+          onSelect={() => replica.document.deleteTask(entry.task.id)}
+        />
+      </DropdownMenu>
     </li>
   );
 }
