@@ -1,6 +1,7 @@
 import { Schema } from "effect";
 import { canonicalJson } from "./canonical.js";
 import { deviceIdSchema, workspaceIdSchema } from "./ids.js";
+import { strictSchema } from "./schema.js";
 
 /**
  * A device an owner has taken out of a workspace.
@@ -15,16 +16,18 @@ import { deviceIdSchema, workspaceIdSchema } from "./ids.js";
  * in. That is the honest shape of forward secrecy, and the app says so with one sentence
  * rather than pretending the copy is gone.
  */
-export const removalRecordSchema = Schema.Struct({
-  workspaceId: workspaceIdSchema,
-  /** The device being taken out. */
-  deviceId: deviceIdSchema,
-  /** ISO-8601, written by the owner. */
-  removedAt: Schema.NonEmptyString,
-  /** The owner's device. */
-  signerId: deviceIdSchema,
-  signature: Schema.NonEmptyString,
-});
+export const removalRecordSchema = strictSchema(
+  Schema.Struct({
+    workspaceId: workspaceIdSchema,
+    /** The device being taken out. */
+    deviceId: deviceIdSchema,
+    /** ISO-8601, written by the owner. */
+    removedAt: Schema.NonEmptyString,
+    /** The owner's device. */
+    signerId: deviceIdSchema,
+    signature: Schema.NonEmptyString,
+  }),
+);
 
 export type RemovalRecord = typeof removalRecordSchema.Type;
 

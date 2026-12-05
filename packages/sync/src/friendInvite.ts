@@ -6,6 +6,7 @@ import { normaliseFingerprint } from "./fingerprint.js";
 import { isFriendCode } from "./friendCode.js";
 import { deviceIdSchema, inviteIdSchema, workspaceIdSchema } from "./ids.js";
 import { isLoopbackRelayUrl } from "./relayAddress.js";
+import { strictSchema } from "./schema.js";
 
 /**
  * An invitation that says who sent it, and carries the key to prove it.
@@ -44,33 +45,35 @@ const expiresAtSchema = Schema.String.check(
   ),
 );
 
-export const friendInviteSchema = Schema.Struct({
-  /** The inviter's installation, and the public half of the key that signed this. */
-  from: Schema.Struct({
-    deviceId: deviceIdSchema,
-    /** Base64 of the 32 raw Ed25519 public-key bytes. */
-    publicKey: Schema.NonEmptyString,
+export const friendInviteSchema = strictSchema(
+  Schema.Struct({
+    /** The inviter's installation, and the public half of the key that signed this. */
+    from: Schema.Struct({
+      deviceId: deviceIdSchema,
+      /** Base64 of the 32 raw Ed25519 public-key bytes. */
+      publicKey: Schema.NonEmptyString,
+    }),
+    /** Where to connect, and the certificate pin that makes a self-signed relay safe. */
+    relay: Schema.Struct({
+      url: Schema.String.check(
+        Schema.isPattern(/^wss?:\/\/\S+$/u, {
+          message: "a relay address starts with ws:// or wss://",
+        }),
+      ),
+      /** Null only for a loopback `ws://` relay, which has no certificate to pin. */
+      fingerprint: Schema.NullOr(Schema.NonEmptyString),
+    }),
+    workspace: workspaceIdSchema,
+    invite: inviteIdSchema,
+    /** Optional: the friend code this invitation was written for, as a hint to the app. */
+    to: Schema.optional(friendCodeSchema),
+    /** ISO-8601. The relay refuses the invite, and a reader refuses the envelope. */
+    expiresAt: expiresAtSchema,
+    /** Random and single-use. It makes two envelopes for one invite distinguishable. */
+    nonce: Schema.NonEmptyString,
+    signature: Schema.NonEmptyString,
   }),
-  /** Where to connect, and the certificate pin that makes a self-signed relay safe. */
-  relay: Schema.Struct({
-    url: Schema.String.check(
-      Schema.isPattern(/^wss?:\/\/\S+$/u, {
-        message: "a relay address starts with ws:// or wss://",
-      }),
-    ),
-    /** Null only for a loopback `ws://` relay, which has no certificate to pin. */
-    fingerprint: Schema.NullOr(Schema.NonEmptyString),
-  }),
-  workspace: workspaceIdSchema,
-  invite: inviteIdSchema,
-  /** Optional: the friend code this invitation was written for, as a hint to the app. */
-  to: Schema.optional(friendCodeSchema),
-  /** ISO-8601. The relay refuses the invite, and a reader refuses the envelope. */
-  expiresAt: expiresAtSchema,
-  /** Random and single-use. It makes two envelopes for one invite distinguishable. */
-  nonce: Schema.NonEmptyString,
-  signature: Schema.NonEmptyString,
-});
+);
 
 export type FriendInvite = typeof friendInviteSchema.Type;
 

@@ -3,6 +3,7 @@ import { decodeBase64, decodeBase64Url } from "./base64.js";
 import { deriveFriendCode, parseFriendCode } from "./friendCode.js";
 import { deviceIdFromPublicKey, type FriendInvite } from "./friendInvite.js";
 import { deviceIdSchema } from "./ids.js";
+import { strictSchema } from "./schema.js";
 
 /**
  * The contact value type, and the decision an invitation gets.
@@ -32,27 +33,31 @@ const friendCodeSchema = Schema.String.check(
   }),
 );
 
-export const syncContactSchema = Schema.Struct({
-  /** The canonical code, which is also the key in the app's file. */
-  code: friendCodeSchema,
-  /** The name the person gave them. Never supplied by a relay. */
-  name: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(120)),
-  /** Filled in when the code came with a key, or by the first signed invitation. */
-  deviceId: Schema.optional(deviceIdSchema),
-  /** Base64 of the 32 raw Ed25519 bytes; the half a code cannot be reversed into. */
-  publicKey: Schema.optional(Schema.NonEmptyString),
-  addedAt: Schema.NonEmptyString,
-  lastSeenAt: Schema.optional(Schema.NonEmptyString),
-  /** Marked by the person. Adding a contact is the explicit act, so this starts true. */
-  trusted: Schema.Boolean,
-});
+export const syncContactSchema = strictSchema(
+  Schema.Struct({
+    /** The canonical code, which is also the key in the app's file. */
+    code: friendCodeSchema,
+    /** The name the person gave them. Never supplied by a relay. */
+    name: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(120)),
+    /** Filled in when the code came with a key, or by the first signed invitation. */
+    deviceId: Schema.optional(deviceIdSchema),
+    /** Base64 of the 32 raw Ed25519 bytes; the half a code cannot be reversed into. */
+    publicKey: Schema.optional(Schema.NonEmptyString),
+    addedAt: Schema.NonEmptyString,
+    lastSeenAt: Schema.optional(Schema.NonEmptyString),
+    /** Marked by the person. Adding a contact is the explicit act, so this starts true. */
+    trusted: Schema.Boolean,
+  }),
+);
 
 export type SyncContact = typeof syncContactSchema.Type;
 
-export const contactsFileSchema = Schema.Struct({
-  version: Schema.Literal(1),
-  contacts: Schema.Array(syncContactSchema),
-});
+export const contactsFileSchema = strictSchema(
+  Schema.Struct({
+    version: Schema.Literal(1),
+    contacts: Schema.Array(syncContactSchema),
+  }),
+);
 
 export type ContactsFile = typeof contactsFileSchema.Type;
 

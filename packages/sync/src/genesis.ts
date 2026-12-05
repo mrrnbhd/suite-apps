@@ -3,6 +3,7 @@ import { Schema } from "effect";
 import { decodeBase64 } from "./base64.js";
 import { canonicalJson } from "./canonical.js";
 import { deviceIdSchema, workspaceIdSchema } from "./ids.js";
+import { strictSchema } from "./schema.js";
 
 /**
  * The one record a workspace's root key signs.
@@ -20,21 +21,23 @@ import { deviceIdSchema, workspaceIdSchema } from "./ids.js";
  * no genesis. That is not an invalid workspace; it is one without an identity root,
  * and nothing here migrates it.
  */
-export const genesisRecordSchema = Schema.Struct({
-  /** The workspace this record founds. */
-  workspaceId: workspaceIdSchema,
-  /** Base64 of the workspace's Ed25519 root public key. */
-  rootPublicKey: Schema.NonEmptyString,
-  /** ISO-8601, written by the device that founded the workspace. */
-  createdAt: Schema.NonEmptyString,
-  /** The creating device, which is the only device that holds the root. */
-  deviceId: deviceIdSchema,
-  /** Base64 of the creating device's install key, so the genesis names who made it. */
-  devicePublicKey: Schema.NonEmptyString,
-  /** The relay address the workspace was created against. */
-  relay: Schema.NonEmptyString,
-  signature: Schema.NonEmptyString,
-});
+export const genesisRecordSchema = strictSchema(
+  Schema.Struct({
+    /** The workspace this record founds. */
+    workspaceId: workspaceIdSchema,
+    /** Base64 of the workspace's Ed25519 root public key. */
+    rootPublicKey: Schema.NonEmptyString,
+    /** ISO-8601, written by the device that founded the workspace. */
+    createdAt: Schema.NonEmptyString,
+    /** The creating device, which is the only device that holds the root. */
+    deviceId: deviceIdSchema,
+    /** Base64 of the creating device's install key, so the genesis names who made it. */
+    devicePublicKey: Schema.NonEmptyString,
+    /** The relay address the workspace was created against. */
+    relay: Schema.NonEmptyString,
+    signature: Schema.NonEmptyString,
+  }),
+);
 
 export type GenesisRecord = typeof genesisRecordSchema.Type;
 

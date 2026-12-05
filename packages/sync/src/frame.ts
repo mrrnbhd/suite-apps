@@ -1,5 +1,6 @@
 import { Schema } from "effect";
 import { deviceIdSchema, workspaceIdSchema } from "./ids.js";
+import { strictSchema } from "./schema.js";
 
 /**
  * One stored record, as the host sees it.
@@ -26,7 +27,7 @@ const frameHeaderFields = {
   payload: Schema.NonEmptyString,
 } as const;
 
-export const frameHeaderSchema = Schema.Struct(frameHeaderFields);
+export const frameHeaderSchema = strictSchema(Schema.Struct(frameHeaderFields));
 
 export type FrameHeader = typeof frameHeaderSchema.Type;
 
@@ -37,20 +38,24 @@ export type FrameHeader = typeof frameHeaderSchema.Type;
  * client-side clock is exactly the sort of thing that decides which of two frames looks
  * newer.
  */
-export const sealedFrameSchema = Schema.Struct({
-  ...frameHeaderFields,
-  /** Device-key signature over the header fields and the payload. */
-  signature: Schema.NonEmptyString,
-});
+export const sealedFrameSchema = strictSchema(
+  Schema.Struct({
+    ...frameHeaderFields,
+    /** Device-key signature over the header fields and the payload. */
+    signature: Schema.NonEmptyString,
+  }),
+);
 
 export type SealedFrame = typeof sealedFrameSchema.Type;
 
-export const frameSchema = Schema.Struct({
-  ...frameHeaderFields,
-  signature: Schema.NonEmptyString,
-  /** Stamped by the host on arrival, not claimed by the sender. */
-  receivedAt: Schema.NonEmptyString,
-});
+export const frameSchema = strictSchema(
+  Schema.Struct({
+    ...frameHeaderFields,
+    signature: Schema.NonEmptyString,
+    /** Stamped by the host on arrival, not claimed by the sender. */
+    receivedAt: Schema.NonEmptyString,
+  }),
+);
 
 export type Frame = typeof frameSchema.Type;
 

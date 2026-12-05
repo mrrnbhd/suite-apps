@@ -2,6 +2,7 @@ import { Schema } from "effect";
 import { canonicalJson } from "./canonical.js";
 import { deviceIdSchema, inviteIdSchema, workspaceIdSchema } from "./ids.js";
 import { type MemberRole, memberRoleSchema } from "./roles.js";
+import { strictSchema } from "./schema.js";
 
 /**
  * An invitation, as the host has to understand it.
@@ -15,17 +16,19 @@ import { type MemberRole, memberRoleSchema } from "./roles.js";
  * the invite is for: an invite is a bearer token by design, because the host must not be the
  * one deciding who is allowed in.
  */
-export const inviteRecordSchema = Schema.Struct({
-  workspaceId: workspaceIdSchema,
-  inviteId: inviteIdSchema,
-  /** The role the device will hold once an owner lets it in. */
-  role: memberRoleSchema,
-  /** ISO-8601. An expired invite is refused, and that is the whole revocation story here. */
-  expiresAt: Schema.NonEmptyString,
-  /** The owner's device. */
-  signerId: deviceIdSchema,
-  signature: Schema.NonEmptyString,
-});
+export const inviteRecordSchema = strictSchema(
+  Schema.Struct({
+    workspaceId: workspaceIdSchema,
+    inviteId: inviteIdSchema,
+    /** The role the device will hold once an owner lets it in. */
+    role: memberRoleSchema,
+    /** ISO-8601. An expired invite is refused, and that is the whole revocation story here. */
+    expiresAt: Schema.NonEmptyString,
+    /** The owner's device. */
+    signerId: deviceIdSchema,
+    signature: Schema.NonEmptyString,
+  }),
+);
 
 export type InviteRecord = typeof inviteRecordSchema.Type;
 

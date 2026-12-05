@@ -2,6 +2,7 @@ import { Schema } from "effect";
 import { canonicalJson } from "./canonical.js";
 import { deviceIdSchema, workspaceIdSchema } from "./ids.js";
 import { type MemberRole, memberRoleSchema } from "./roles.js";
+import { strictSchema } from "./schema.js";
 
 /**
  * Who may write, kept beside the group rather than inside it.
@@ -14,17 +15,19 @@ import { type MemberRole, memberRoleSchema } from "./roles.js";
  * Records are chained per device by `seq` rather than in one global log, so two owners
  * changing different people's roles cannot collide.
  */
-export const roleRecordSchema = Schema.Struct({
-  workspaceId: workspaceIdSchema,
-  /** The device whose role this sets. */
-  deviceId: deviceIdSchema,
-  role: memberRoleSchema,
-  /** Monotonic per device: the next record for a device is the last one plus one. */
-  seq: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
-  /** The device that wrote it. Must be an owner, or the device claiming ownership first. */
-  signerId: deviceIdSchema,
-  signature: Schema.NonEmptyString,
-});
+export const roleRecordSchema = strictSchema(
+  Schema.Struct({
+    workspaceId: workspaceIdSchema,
+    /** The device whose role this sets. */
+    deviceId: deviceIdSchema,
+    role: memberRoleSchema,
+    /** Monotonic per device: the next record for a device is the last one plus one. */
+    seq: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
+    /** The device that wrote it. Must be an owner, or the device claiming ownership first. */
+    signerId: deviceIdSchema,
+    signature: Schema.NonEmptyString,
+  }),
+);
 
 export type RoleRecord = typeof roleRecordSchema.Type;
 

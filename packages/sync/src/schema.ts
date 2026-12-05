@@ -1,4 +1,4 @@
-import { Result, Schema, SchemaIssue } from "effect";
+import { Result, Schema, SchemaIssue, SchemaParser } from "effect";
 
 /**
  * A parse outcome for a protocol record.
@@ -58,4 +58,25 @@ export function describeIssues(issues: readonly SyncIssue[]): string {
   const first = issues[0];
   if (!first) return "the record did not match the protocol";
   return first.path.length > 0 ? `${first.path}: ${first.message}` : first.message;
+}
+
+/**
+ * Make one exported schema exact on its own.
+ *
+ * `parseWith` sets `onExcessProperty: "error"` at the boundary, but a consumer
+ * that decodes an exported schema directly gets Effect's default, which strips an
+ * undeclared field instead of refusing it. The previous `.strict()` objects
+ * refused it, so the declared shape must too.
+ *
+ * Object-shaped schemas go through this; a scalar, enum or a union of them has no
+ * keys of its own to refuse.
+ */
+export function strictSchema<S extends Schema.Constraint & { readonly DecodingServices: never }>(
+  schema: S,
+): S {
+  const decode = SchemaParser.decodeUnknownEffect(schema);
+  return Schema.declareConstructor<S["Type"], S["Encoded"], readonly [S]>()(
+    [schema],
+    () => (input, _ast, options) => decode(input, { ...options, onExcessProperty: "error" }),
+  ) as unknown as S;
 }

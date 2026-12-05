@@ -5,7 +5,7 @@ import { inviteRecordSchema, inviteRejectionSchema } from "./invite.js";
 import { removalRecordSchema, removalRejectionSchema } from "./removal.js";
 import { roleRecordSchema, roleRejectionSchema } from "./roleRecord.js";
 import { memberRoleSchema } from "./roles.js";
-import { parseWith } from "./schema.js";
+import { parseWith, strictSchema } from "./schema.js";
 
 /**
  * What a host and a client say to each other.
@@ -112,16 +112,18 @@ const sinceSchema = Schema.Struct({
   after: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
 });
 
-export const relayClientMessageSchema = Schema.Union([
-  joinSchema,
-  inviteSchema,
-  keyPackageSchema,
-  roleSchema,
-  ephemeralSchema,
-  removalSchema,
-  sealedSchema,
-  sinceSchema,
-]);
+export const relayClientMessageSchema = strictSchema(
+  Schema.Union([
+    joinSchema,
+    inviteSchema,
+    keyPackageSchema,
+    roleSchema,
+    ephemeralSchema,
+    removalSchema,
+    sealedSchema,
+    sinceSchema,
+  ]),
+);
 
 export type RelayClientMessage = typeof relayClientMessageSchema.Type;
 
@@ -265,18 +267,20 @@ const rosterSchema = Schema.Struct({
   members: Schema.Array(memberSchema),
 });
 
-export const relayHostMessageSchema = Schema.Union([
-  joinedSchema,
-  appliedSchema,
-  invitedSchema,
-  waitingSchema,
-  rosterSchema,
-  ephemeralOutSchema,
-  removedSchema,
-  frameOutSchema,
-  refusedSchema,
-  errorSchema,
-]);
+export const relayHostMessageSchema = strictSchema(
+  Schema.Union([
+    joinedSchema,
+    appliedSchema,
+    invitedSchema,
+    waitingSchema,
+    rosterSchema,
+    ephemeralOutSchema,
+    removedSchema,
+    frameOutSchema,
+    refusedSchema,
+    errorSchema,
+  ]),
+);
 
 export type RelayHostMessage = typeof relayHostMessageSchema.Type;
 export type RelayJoined = typeof joinedSchema.Type;
