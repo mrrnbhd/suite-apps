@@ -58,7 +58,7 @@ export function App() {
         } else if (context.kind === "create") {
           useUiStore.getState().setNewBudgetOpen(true);
         }
-        // A launcher launch leaves the library visible: a pack host with no
+        // A launcher launch leaves the library visible: a miniapp host with no
         // window to hand a file to has to offer the first budget itself.
         if (live) setLaunchReady(true);
       })

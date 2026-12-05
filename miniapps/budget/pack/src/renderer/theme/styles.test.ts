@@ -7,7 +7,7 @@ import { describe, expect, it } from "@effect/vitest";
 /**
  * The stylesheet is a fallback, not the palette.
  *
- * A host paints every role onto the pack's document and marks the root with
+ * A host paints every role onto the miniapp's document and marks the root with
  * `data-theme-mode`, so the local values only cover the moment before that happens. The
  * light half must not apply under a host, and anything the components read as a colour has
  * to be a role: the transaction flags used to be literals here, so their dark pastels
@@ -18,7 +18,7 @@ const styles = readFileSync(
   "utf8",
 );
 
-describe("the pack's theme contract", () => {
+describe("the miniapp's theme contract", () => {
   it("guards the light fallback so a host's own mode always wins", () => {
     expect(styles).toContain("@media (prefers-color-scheme: light)");
     expect(styles).toContain(":root:not([data-theme-mode])");

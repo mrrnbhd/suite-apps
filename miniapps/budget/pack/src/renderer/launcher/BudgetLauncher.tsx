@@ -5,7 +5,7 @@ import { EmptyState } from "../components/EmptyState";
 import { getBridge } from "../platform/bridge";
 
 /**
- * The first screen on a host that mounts a pack with no budget open.
+ * The first screen on a host that mounts a miniapp with no budget open.
  *
  * Suite Go has no file picker or shell window to hand Budget a file, so a fresh
  * install lists no documents. The old launcher was removed when the host was

@@ -69,7 +69,7 @@ carries its whole payload, not only an entry page.
 | Signature | `SUITE_MINIAPP_PUBLIC_KEY`, `.sha256` sidecar and every payload hash |
 | Launch metadata | The entry has a CSP naming `default-src 'self'` and `connect-src 'self'` and a module script; this is not a rendered window |
 | Install/remove | Desk's verified path; installed tree, manifest and hashes checked; removal leaves no version and a clean scan |
-| Primary path | [`miniapps/budget/pack/src/PackRender.test.tsx`](../../../miniapps/budget/pack/src/PackRender.test.tsx): a budget opens through the launcher, an edit is flushed, the export is a `.budget` file and the re-import carries the edit |
+| Primary path | [`miniapps/budget/pack/src/Render.test.tsx`](../../../miniapps/budget/pack/src/Render.test.tsx): a budget opens through the launcher, an edit is flushed, the export is a `.budget` file and the re-import carries the edit |
 | Export/import | The miniapp writes the superapp picker's `.budget` file and re-imports it as a second document |
 | Phone smoke | [`miniapps/budget/pack/src/renderer/app/Shell.test.tsx`](../../../miniapps/budget/pack/src/renderer/app/Shell.test.tsx): the phone bar changes views and opens the tools sheet |
 | Intentionally absent | No network or sync; `reveal` is a notice; no commands, notifications or recents capability |

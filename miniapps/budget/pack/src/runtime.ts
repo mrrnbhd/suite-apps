@@ -34,11 +34,11 @@ import {
 } from "./core/index.js";
 
 /**
- * Budget's bridge, as a pack.
+ * Budget's bridge, as a miniapp.
  *
  * The renderer is the same Vite app the Electron build ships. It talks to the
  * machine only through `window.suiteBudget`; this file installs that object over
- * the container's `window.suite`. The pack owns the `BudgetDocument` and writes
+ * the container's `window.suite`. The miniapp owns the `BudgetDocument` and writes
  * a *snapshot* at a durability boundary, because the container carries bytes it
  * cannot parse and must never be handed a raw or empty `LoroDoc`.
  *
@@ -51,7 +51,7 @@ import {
  * `LibraryEntry.path` is a display value with the same value, never a path.
  */
 
-/** The pack may list this many budgets. One file read per budget is the cost. */
+/** The miniapp may list this many budgets. One file read per budget is the cost. */
 const MAX_LISTED_BUDGETS = 100;
 /** The import guard the desktop's `import:read` applies. */
 const MAX_IMPORT_BYTES = 100 * 1024 * 1024;
@@ -74,17 +74,17 @@ const SOURCE_FILTERS = [
  * at all; calling a budget method without it throws the sentence a person sees
  * in the app's error modal.
  */
-export type BudgetPackHost = MiniappBridgeSuperapp;
+export type BudgetSuperapp = MiniappBridgeSuperapp;
 
-export interface BudgetPackOptions {
-  readonly host: BudgetPackHost;
+export interface BudgetMiniappOptions {
+  readonly host: BudgetSuperapp;
   /** Injected by tests; production uses the wall clock. */
   readonly now?: (() => Date) | undefined;
   /** Tests turn this off when they drive `flush()` themselves. */
   readonly boundaries?: boolean | undefined;
 }
 
-export interface BudgetPack {
+export interface BudgetMiniapp {
   readonly bridge: BudgetBridge;
   /** Write the open document's snapshot when it has unsaved updates. */
   flush(): Promise<void>;
@@ -115,7 +115,7 @@ function entryFor(id: string, doc: BudgetDocument, lastOpenedAt: string): Librar
   return {
     id,
     name: meta.name,
-    // Display only. A pack never hands the renderer a filesystem path.
+    // Display only. A miniapp never hands the renderer a filesystem path.
     path: id,
     currency: settings.currency,
     createdAt: meta.createdAt,
@@ -127,7 +127,7 @@ function summaryOpenedAt(summary: DocumentSummary | null, fallback: Date): strin
   return summary === null ? fallback.toISOString() : new Date(summary.updatedAt).toISOString();
 }
 
-export function createBudgetPack(options: BudgetPackOptions): BudgetPack {
+export function createBudgetMiniapp(options: BudgetMiniappOptions): BudgetMiniapp {
   const { host } = options;
   const clock = options.now ?? (() => new Date());
   const withBoundaries = options.boundaries !== false;
@@ -208,7 +208,7 @@ export function createBudgetPack(options: BudgetPackOptions): BudgetPack {
   }
 
   /**
-   * Every budget the pack holds, newest first.
+   * Every budget the miniapp holds, newest first.
    *
    * The host's summary carries no budget-specific fields, so each document is
    * read to recover its name, currency and creation time. That is bounded to
@@ -335,9 +335,9 @@ export function createBudgetPack(options: BudgetPackOptions): BudgetPack {
   }
 
   async function revealBudget(id: string): Promise<void> {
-    // The host has no reveal, and a pack cannot name a path anyway. This is a
+    // The host has no reveal, and a miniapp cannot name a path anyway. This is a
     // notice, never an exception: the launcher's menu item stays harmless.
-    runtime.notice(`${id} lives in this pack's document store; this host cannot show it in a folder.`);
+    runtime.notice(`${id} lives in this miniapp's document store; this host cannot show it in a folder.`);
   }
 
   async function exportBudget(): Promise<FileResult> {

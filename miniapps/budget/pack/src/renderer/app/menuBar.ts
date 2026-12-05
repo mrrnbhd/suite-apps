@@ -90,7 +90,7 @@ export function budgetMenuSlots(input: {
 	};
 }
 
-/** The pack's own save check, the same poll the in-app bar uses. */
+/** The miniapp's own save check, the same poll the in-app bar uses. */
 function useSaveError(active: boolean): string | null {
 	const [error, setError] = useState<string | null>(null);
 

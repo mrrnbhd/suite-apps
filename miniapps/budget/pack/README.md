@@ -1,7 +1,7 @@
 # Budget's miniapp source
 
 Budget's renderer and document layer as one signed miniapp. The layout follows
-[docs/spec/repo-structure.md R2.2](../../../docs/spec/repo-structure.md#2-packs).
+[docs/spec/repo-structure.md](../../../docs/spec/repo-structure.md).
 
 - `miniapp.json` is the source manifest the build signs. Its `version` tracks
   Budget's app version, and its `documents` entry declares the snapshot format at
@@ -14,23 +14,24 @@ Budget's renderer and document layer as one signed miniapp. The layout follows
 - `src/renderer/` is Budget's one renderer source: styles, tests and test setup.
   The Electron shell is retired; the miniapp is the app and its version lives in
   `miniapps/budget/package.json`.
-- `src/` also holds the prelude and the bridge, with their tests. The bridge is
+- `src/` also holds the prelude and the bridge, with their tests. The runtime module is
   the adapter over `@suite/miniapp-runtime`'s shared save, boundary, picker and
   notice runtime: it keeps Budget's library entries, snapshot policy and file
-  codec. `src/PackRender.test.tsx` mounts the renderer over the prelude and opens,
-  edits, saves, exports and re-imports a budget.
+  codec. `src/Render.test.tsx` mounts the renderer over the prelude and opens,
+  edits, saves, exports and re-imports a budget; `src/runtime.test.ts` covers the
+  same library directly.
 - `vite.config.ts` builds into `miniapps/budget/.dev/pack`, outside this source
   tree.
 - `pnpm --dir ../.. run budget:miniapp` builds and signs the archive.
 
-Nothing generated belongs here: `node scripts/pack-shape.mjs` fails the gate if a
-`dist/` or `node_modules/` appears under `pack/`.
+Nothing generated belongs here: the gate's shape check fails if a `dist/` or
+`node_modules/` appears under `pack/`.
 
 ## Suite Go
 
 The installed miniapp opens on Go with the two capabilities it declares —
 `documents` and `files` — and nothing else. It is the same signed archive Desk
-installs. `src/GoHost.test.tsx` mounts the miniapp over a Go-shaped `window.suite`
+installs. `src/GoSuperapp.test.tsx` mounts the miniapp over a Go-shaped `window.suite`
 and opens a budget through the launcher. Budget asks for no relay, network,
 notification or command service, so Go withholds nothing this miniapp uses.
 

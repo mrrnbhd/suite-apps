@@ -4,21 +4,21 @@ import { App } from "./renderer/App";
 import { memoryDocuments, memoryFiles } from "./test/fakeHost";
 
 /**
- * A fresh pack host opens Budget with no document and a launcher context.
+ * A fresh miniapp host opens Budget with no document and a launcher context.
  *
- * Suite Go has no shell window to hand the pack a file and no file picker at
- * launch, so the pack has to offer the first budget itself. Before this, the
+ * Suite Go has no shell window to hand the miniapp a file and no file picker at
+ * launch, so the miniapp has to offer the first budget itself. Before this, the
  * app rendered nothing for that state.
  */
-describe("Budget on a fresh pack host", () => {
+describe("Budget on a fresh miniapp host", () => {
   afterEach(() => {
     const global = globalThis as {
-      __suiteBudgetPack?: { dispose(): void };
+      __suiteBudgetMiniapp?: { dispose(): void };
       suite?: unknown;
       suiteBudget?: unknown;
     };
-    global.__suiteBudgetPack?.dispose();
-    delete global.__suiteBudgetPack;
+    global.__suiteBudgetMiniapp?.dispose();
+    delete global.__suiteBudgetMiniapp;
     delete global.suiteBudget;
     delete global.suite;
   });

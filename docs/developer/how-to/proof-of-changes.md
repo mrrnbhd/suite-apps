@@ -26,7 +26,7 @@ primary path
 opens, edits, saves, exports and re-imports a canvas. Planner's headless primary path
 ([`miniapps/planner/pack/src/PackRender.test.tsx`](../../../miniapps/planner/pack/src/PackRender.test.tsx))
 opens, edits, saves, exports and re-imports a planner; Budget's
-([`miniapps/budget/pack/src/PackRender.test.tsx`](../../../miniapps/budget/pack/src/PackRender.test.tsx))
+([`miniapps/budget/pack/src/Render.test.tsx`](../../../miniapps/budget/pack/src/Render.test.tsx))
 does the same for a budget; Help's
 ([`PackExplorer.test.tsx`](../../../miniapps/help/pack/src/PackExplorer.test.tsx) and
 [`Handbook.test.tsx`](../../../miniapps/help/pack/src/Handbook.test.tsx)) renders the explorer, searches the

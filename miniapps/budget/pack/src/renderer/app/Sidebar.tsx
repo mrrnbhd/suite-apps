@@ -21,7 +21,7 @@ import { PRIMARY_VIEWS, TOOL_VIEWS } from "./views";
  * `AppShell` owns the desktop column and its landmark; this file owns what Budget puts in it: the
  * budget's name, the three everyday views, the accounts, the tools and the export footer. The view
  * lists are the shared `ListView`, so arrow keys, Home/End and Enter work the same way they do in
- * every other pack.
+ * every other miniapp.
  */
 export function Sidebar({
   onCloseBudget,

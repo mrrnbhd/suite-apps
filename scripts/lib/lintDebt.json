@@ -8,9 +8,6 @@
     "miniapps/budget/pack/src/ExistingDocument.test.tsx|assist/source/organizeImports|error": 1,
     "miniapps/budget/pack/src/MiniappRender.test.tsx|assist/source/organizeImports|error": 1,
     "miniapps/budget/pack/src/MiniappRender.test.tsx|format|error": 1,
-    "miniapps/budget/pack/src/bridge.test.ts|assist/source/organizeImports|error": 1,
-    "miniapps/budget/pack/src/bridge.ts|assist/source/organizeImports|error": 1,
-    "miniapps/budget/pack/src/bridge.ts|format|error": 1,
     "miniapps/budget/pack/src/manifest.test.ts|assist/source/organizeImports|error": 1,
     "miniapps/budget/pack/src/prelude.test.ts|assist/source/organizeImports|error": 1,
     "miniapps/budget/pack/src/renderer/App.tsx|assist/source/organizeImports|error": 1,
@@ -683,6 +680,9 @@
     "scripts/spec-golden.test.mjs|format|error": 1,
     "scripts/spec.test.mjs|assist/source/organizeImports|error": 1,
     "scripts/spec.test.mjs|format|error": 1,
-    "scripts/spec.test.mjs|lint/suspicious/useIterableCallbackReturn|error": 1
+    "scripts/spec.test.mjs|lint/suspicious/useIterableCallbackReturn|error": 1,
+    "miniapps/budget/pack/src/runtime.test.ts|assist/source/organizeImports|error": 1,
+    "miniapps/budget/pack/src/runtime.ts|assist/source/organizeImports|error": 1,
+    "miniapps/budget/pack/src/runtime.ts|format|error": 1
   }
 }

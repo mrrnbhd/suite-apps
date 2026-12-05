@@ -7,8 +7,8 @@ import { budgetMiniapp } from "./contract.js";
  * The source manifest, the signed file and Budget's document layer agree.
  *
  * The host stamps the envelope with the version the manifest declares, and the
- * pack reads a payload with the schema its core writes. A drift between the two
- * numbers would make the host refuse a document the pack can read, or accept one
+ * miniapp reads a payload with the schema its core writes. A drift between the two
+ * numbers would make the host refuse a document the miniapp can read, or accept one
  * it cannot, so this test reads the manifest the build signs.
  */
 const manifest = JSON.parse(manifestText) as unknown;

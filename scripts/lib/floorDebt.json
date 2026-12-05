@@ -2,7 +2,6 @@
   "note": "Recorded floor debt at the Foundation slice. Reduce a count by fixing the file; do not raise one to make a change pass.",
   "rules": {
     "async": {
-      "miniapps/budget/pack/src/bridge.ts": 25,
       "miniapps/budget/pack/src/renderer/App.tsx": 7,
       "miniapps/budget/pack/src/renderer/app/Shell.tsx": 1,
       "miniapps/budget/pack/src/renderer/app/menuBar.ts": 1,
@@ -195,10 +194,10 @@
       "superapps/go/src/shell/MountedModule.tsx": 1,
       "superapps/go/src/shell/frameBridge.ts": 2,
       "superapps/go/src/shell/mount.ts": 1,
-      "superapps/go/src/shell/miniappTransport.ts": 1
+      "superapps/go/src/shell/miniappTransport.ts": 1,
+      "miniapps/budget/pack/src/runtime.ts": 25
     },
     "await": {
-      "miniapps/budget/pack/src/bridge.ts": 35,
       "miniapps/budget/pack/src/renderer/App.tsx": 7,
       "miniapps/budget/pack/src/renderer/app/Shell.tsx": 1,
       "miniapps/budget/pack/src/renderer/app/menuBar.ts": 1,
@@ -388,7 +387,8 @@
       "superapps/go/src/shell/MountedModule.tsx": 1,
       "superapps/go/src/shell/frameBridge.ts": 37,
       "superapps/go/src/shell/mount.ts": 1,
-      "superapps/go/src/shell/miniappTransport.ts": 30
+      "superapps/go/src/shell/miniappTransport.ts": 30,
+      "miniapps/budget/pack/src/runtime.ts": 35
     },
     "skipped-test": {
       "miniapps/canvas/src/library/LibraryDrawer.test.tsx": 2
@@ -467,7 +467,6 @@
       "superapps/go/src/superapp/files.ts": 1
     },
     "throw": {
-      "miniapps/budget/pack/src/bridge.ts": 14,
       "miniapps/budget/pack/src/core/dates.ts": 3,
       "miniapps/budget/pack/src/core/loro/accounts.ts": 3,
       "miniapps/budget/pack/src/core/loro/categories.ts": 1,
@@ -631,10 +630,10 @@
       "superapps/go/src/superapp/screens.ts": 1,
       "superapps/go/src/main.tsx": 1,
       "superapps/go/src/shell/App.tsx": 3,
-      "superapps/go/src/shell/miniappTransport.ts": 10
+      "superapps/go/src/shell/miniappTransport.ts": 10,
+      "miniapps/budget/pack/src/runtime.ts": 14
     },
     "try-catch": {
-      "miniapps/budget/pack/src/bridge.ts": 21,
       "miniapps/budget/pack/src/core/file/budgetFile.ts": 4,
       "miniapps/budget/pack/src/core/file/recordsFile.ts": 2,
       "miniapps/budget/pack/src/core/loro/BudgetDocument.ts": 3,
@@ -888,7 +887,8 @@
       "superapps/go/src/shell/IsolatedModule.tsx": 2,
       "superapps/go/src/shell/frameBridge.ts": 3,
       "superapps/go/src/shell/mount.ts": 6,
-      "superapps/go/src/shell/miniappContext.ts": 4
+      "superapps/go/src/shell/miniappContext.ts": 4,
+      "miniapps/budget/pack/src/runtime.ts": 21
     },
     "zod": {
       "miniapps/budget/pack/src/core/file/recordsFile.ts": 1,

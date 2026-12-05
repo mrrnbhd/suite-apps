@@ -6,7 +6,7 @@
   "suite": {
     "miniapp": true
   },
-  "description": "Budget's pack source, its build and its app version. The Electron shell is retired.",
+  "description": "Budget's miniapp source, its build and its app version. The Electron shell is retired.",
   "scripts": {
     "build": "vite build --config pack/vite.config.ts",
     "typecheck": "tsc --noEmit -p pack/tsconfig.json",

@@ -6,7 +6,7 @@ import { memoryDocuments, memoryFiles } from "./test/fakeHost";
 import { Result } from "effect";
 
 /**
- * Budget's pack renderer, mounted the way the host mounts it.
+ * Budget's miniapp renderer, mounted the way the host mounts it.
  *
  * The prelude installs `window.suiteBudget` from the container's `window.suite`;
  * this test supplies the same two host services the shell's preload exposes and
@@ -16,15 +16,15 @@ import { Result } from "effect";
  * window and the `suite-miniapp://` protocol are exercised by the host's own tests;
  * a window is not launched here.
  */
-describe("Budget as a pack", () => {
+describe("Budget as a miniapp", () => {
   afterEach(() => {
     const global = globalThis as {
-      __suiteBudgetPack?: { dispose(): void };
+      __suiteBudgetMiniapp?: { dispose(): void };
       suite?: unknown;
       suiteBudget?: unknown;
     };
-    global.__suiteBudgetPack?.dispose();
-    delete global.__suiteBudgetPack;
+    global.__suiteBudgetMiniapp?.dispose();
+    delete global.__suiteBudgetMiniapp;
     delete global.suiteBudget;
     delete global.suite;
   });
@@ -42,7 +42,7 @@ describe("Budget as a pack", () => {
 
     render(<App />);
 
-    // The host asked for a new document, so the pack opens its create dialog and
+    // The host asked for a new document, so the miniapp opens its create dialog and
     // never draws a launcher.
     fireEvent.click(await screen.findByRole("button", { name: /create budget/i }));
 
@@ -61,14 +61,14 @@ describe("Budget as a pack", () => {
     const source = BudgetDocument.fromSnapshot(await bridge.loadSnapshot());
     source.updateSettings({ currency: "EUR" });
     await bridge.commit(source.loro.export({ mode: "update" }));
-    await (globalThis as { __suiteBudgetPack?: { flush(): Promise<void> } }).__suiteBudgetPack
+    await (globalThis as { __suiteBudgetMiniapp?: { flush(): Promise<void> } }).__suiteBudgetMiniapp
       ?.flush();
 
     const saved = documents.files.get(open.id);
     expect(saved).toBeDefined();
     expect(BudgetDocument.fromSnapshot(saved as Uint8Array).getSettings().currency).toBe("EUR");
 
-    // Export: the pack writes a real `.budget` file through the host picker.
+    // Export: the miniapp writes a real `.budget` file through the host picker.
     const exported = await bridge.exportBudget();
     expect(exported.canceled).toBe(false);
     const written = files.saved.at(-1)?.bytes;
