@@ -1,7 +1,14 @@
 import { mkdir, mkdtemp, readdir, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { _electron as electron, expect, type Page, type TestInfo, test } from "@playwright/test";
+import {
+  type ElectronApplication,
+  _electron as electron,
+  expect,
+  type Page,
+  type TestInfo,
+  test,
+} from "@playwright/test";
 
 function isHeadless(): boolean {
   return (
@@ -58,6 +65,16 @@ async function captureProofScreenshot(
   });
 }
 
+/** Desk renders the tab picker in its own overlay window, not in the chrome. */
+async function overlayWindow(app: ElectronApplication): Promise<Page> {
+  const existing = app.windows().find((window) => window.url().includes("/overlay.html"));
+  if (existing !== undefined) return existing;
+  return app.waitForEvent("window", {
+    predicate: (window) => window.url().includes("/overlay.html"),
+    timeout: 20_000,
+  });
+}
+
 test("opens Home, visits Settings and creates a Screen document", {
   tag: "@proof",
 }, async () => {
@@ -74,11 +91,20 @@ test("opens Home, visits Settings and creates a Screen document", {
       SUITE_DESK_USER_DATA: userData,
       SUITE_DESK_DATA: dataDir,
       ELECTRON_DISABLE_SECURITY_WARNINGS: "1",
+      // The proof keeps the default published index on purpose: the first-run
+      // path it exercises is the one a fresh install takes, including a refused
+      // index. A hermetic fixture index is later work (#650).
     },
     timeout: 30_000,
   });
 
-  const page = await app.firstWindow({ timeout: 20_000 });
+  // Desk opens a hidden overlay window first (a failed-load scrim), so
+  // `firstWindow()` hands back the wrong page. Wait for the chrome itself.
+  const page = await app.waitForEvent("window", {
+    predicate: (window) => window.url().startsWith("suite-desk://app/index"),
+    timeout: 30_000,
+  });
+  await page.waitForLoadState("domcontentloaded");
   await page.context().tracing.start({ screenshots: true, snapshots: true });
 
   try {
@@ -94,29 +120,36 @@ test("opens Home, visits Settings and creates a Screen document", {
     await test.step("Open the empty Home Screen", async () => {
       await expect(page.locator("#screen-name")).toHaveText("Home");
       await expect(page.locator(".home-empty")).toBeVisible();
+      const empty = page.locator(".home-empty");
       await expect(
-        page.getByText("No apps are installed yet. Add one, then make a document or add a widget."),
+        empty.getByText("Add an app from the catalogue, or install a signed file."),
       ).toBeVisible();
-      await expect(page.getByRole("button", { name: "Install from a file…" })).toBeVisible();
-      await expect(page.getByRole("button", { name: "Choose an app" })).toBeVisible();
+      // The shelf also offers this action, so scope to the empty state.
+      await expect(empty.getByRole("button", { name: "Install from a file…" })).toBeVisible();
+      await expect(empty.getByRole("button", { name: "Add apps" })).toBeVisible();
       await captureProofScreenshot(page, proofDir, "01-home-screen.png", testInfo);
     });
 
     await test.step("Open Settings from the picker and change Home", async () => {
-      await page.getByRole("button", { name: "Choose an app" }).click();
-      await page.getByRole("option", { name: /^Settings/u }).click();
-      await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
+      await page.getByRole("button", { name: "New tab" }).click();
+      // Settings renders inside the same overlay window as the picker.
+      const overlay = await overlayWindow(app);
+      await overlay.getByRole("option", { name: /^Settings/u }).click();
+      await expect(overlay.getByRole("heading", { name: "Settings" })).toBeVisible();
 
-      await page.locator('#settings-nav button[data-section="home"]').click();
-      await expect(page.locator("#settings-screens .settings-screen").first()).toBeVisible();
-      await captureProofScreenshot(page, proofDir, "02-settings-home.png", testInfo);
+      await overlay.locator('#settings-nav button[data-section="home"]').click();
+      await expect(overlay.locator("#settings-screens .settings-screen").first()).toBeVisible();
+      await captureProofScreenshot(overlay, proofDir, "02-settings-home.png", testInfo);
 
-      await page.getByRole("button", { name: "Close settings" }).click();
-      await expect(page.locator("#settings-surface")).toBeHidden();
+      await overlay.getByRole("button", { name: "Close settings" }).click();
+      await expect(overlay.locator("#settings-surface")).toBeHidden();
     });
 
     await test.step("Create and open a Focus Screen document", async () => {
-      await page.getByRole("button", { name: "Screens", exact: true }).click();
+      // The picker's New screen asks the chrome for the Screens manager.
+      await page.getByRole("button", { name: "New tab" }).click();
+      const overlay = await overlayWindow(app);
+      await overlay.getByRole("option", { name: /^New screen/u }).click();
       await page.getByLabel("New Screen name").fill("Focus");
       await page.getByRole("button", { name: "Create Screen" }).click();
 

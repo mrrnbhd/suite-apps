@@ -163,7 +163,7 @@ describe("FirstRun", () => {
     expect(screen.queryByText("Installing…")).not.toBeInTheDocument();
   });
 
-  it("shows the catalogue's own sentence and never completes while it is unknown", () => {
+  it("shows the catalogue's own sentence and still lets a person skip a refused index", () => {
     const onComplete = vi.fn();
     const onRefreshCatalogue = vi.fn();
     renderFirstRun({
@@ -175,10 +175,19 @@ describe("FirstRun", () => {
     });
 
     expect(screen.getByRole("alert")).toHaveTextContent("offline");
-    expect(screen.getByRole("button", { name: "Continue" })).toBeDisabled();
+    // A refused index falls back to the local directory, so first run may go on.
+    expect(screen.getByRole("button", { name: "Continue" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Skip choosing for now" })).toBeEnabled();
     fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
     expect(onRefreshCatalogue).toHaveBeenCalledTimes(1);
     expect(onComplete).not.toHaveBeenCalled();
+  });
+
+  it("waits for the catalogue while it is still loading", () => {
+    renderFirstRun({ miniapps: [], catalogueState: "loading" });
+
+    expect(screen.getByRole("button", { name: "Continue" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Skip choosing for now" })).toBeDisabled();
   });
 
   it("shows a loading line instead of an empty picker", () => {
@@ -198,7 +207,7 @@ describe("FirstRun", () => {
     expect(screen.getByRole("button", { name: "Continue" })).toBeEnabled();
   });
 
-  it("does not finish from the appearance step while the catalogue is unknown", () => {
+  it("finishes from the appearance step after a refused index", () => {
     const onComplete = vi.fn();
     renderFirstRun({
       miniapps: [],
@@ -209,9 +218,9 @@ describe("FirstRun", () => {
     });
 
     const home = screen.getByRole("button", { name: "Continue to Home" });
-    expect(home).toBeDisabled();
+    expect(home).toBeEnabled();
     fireEvent.click(home);
-    expect(onComplete).not.toHaveBeenCalled();
+    expect(onComplete).toHaveBeenCalledTimes(1);
   });
 
   it("shows a refused install and retries only the failed app", async () => {

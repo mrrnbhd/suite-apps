@@ -200,10 +200,14 @@ export function computeAffected({ paths, projects, rows }) {
   }
 
   const closure = dependentClosure(projects, direct);
-  // A row owns an e2e suite only when the pipeline marks it. No row does after
-  // Start's suite left, but the flag stays a property of the row rather than a
-  // hard-coded app name.
-  const e2e = !global && rows.some((row) => row.e2e === true && closure.has(row.package));
+  // A row owns an e2e suite only when the pipeline marks it. Desk marks one now,
+  // so a change that reaches Desk also pulls the browser proof in. The flag stays
+  // a property of the row rather than a hard-coded app name.
+  //
+  // A global change selects every row, so it must also select every marked e2e
+  // suite. Excluding global here meant a change to the gate scripts — the one
+  // change most likely to break the e2e path — skipped it.
+  const e2e = rows.some((row) => row.e2e === true && (global || closure.has(row.package)));
   const selected = global ? rows : rows.filter((row) => closure.has(row.package));
   const proofRows = selected.filter((row) => row.desktop === true);
 

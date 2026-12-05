@@ -172,7 +172,40 @@ describe("workspace reading", () => {
       result.rows.map((row) => row.repo),
       ["desk"],
     );
+    // Desk marks an e2e suite, so its change pulls the browser proof in.
+    assert.equal(result.e2e, true);
+  });
+
+  it("leaves e2e off for a row that does not mark one", () => {
+    const projects = readProjects(ROOT);
+    const result = computeAffected({
+      paths: ["miniapps/chat/pack/src/schema.ts"],
+      projects,
+      rows: PIPELINE,
+    });
     assert.equal(result.e2e, false);
+  });
+
+  it("pulls e2e in when a shared package reaches a marked row", () => {
+    const projects = readProjects(ROOT);
+    const result = computeAffected({
+      paths: ["packages/theme/src/index.ts"],
+      projects,
+      rows: PIPELINE,
+    });
+    assert.ok(result.rows.some((row) => row.repo === "desk"));
+    assert.equal(result.e2e, true);
+  });
+
+  it("runs every marked e2e suite when the change is global", () => {
+    const projects = readProjects(ROOT);
+    const result = computeAffected({
+      paths: ["scripts/gate.mjs"],
+      projects,
+      rows: PIPELINE,
+    });
+    assert.equal(result.e2e, true);
+    assert.ok(result.rows.some((row) => row.repo === "desk"));
   });
 
   it("runs e2e only for a row that marks one", () => {
