@@ -128,7 +128,7 @@ export function UpcomingView() {
                           <Button
                             size="sm"
                             variant="ghost"
-                            aria-label={`Open ${task.title}`}
+                            aria-label={`Open day for ${task.title}`}
                             onClick={() => openDay(dateKey)}
                             className="touch"
                           >

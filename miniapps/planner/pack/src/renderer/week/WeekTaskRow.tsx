@@ -1,6 +1,10 @@
-import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { type DayTask, formatDuration, type Project } from "../../core/index.js";
-import { IconButton } from "@suite/ui";
+import {
+  DropdownMenu,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  IconButton,
+} from "@suite/ui";
 import { MoreHorizontal, Repeat } from "lucide-react";
 import type { KeyboardEvent } from "react";
 
@@ -55,44 +59,28 @@ export function WeekTaskRow({ entry, project, movable, onMove, onOpenDay }: Week
         >
           {entry.task.title}
         </button>
-        <DropdownMenu.Root>
-          <DropdownMenu.Trigger asChild>
+        <DropdownMenu
+          align="end"
+          sideOffset={4}
+          className="min-w-[190px]"
+          trigger={
             <IconButton label={`Actions for ${entry.task.title}`} className="touch">
               <MoreHorizontal size={14} />
             </IconButton>
-          </DropdownMenu.Trigger>
-          <DropdownMenu.Portal>
-            <DropdownMenu.Content
-              align="end"
-              sideOffset={4}
-              className="z-50 min-w-[190px] rounded-lg border border-line bg-panel p-1 shadow-2xl"
-            >
-              <DropdownMenu.Item
-                onSelect={onOpenDay}
-                className="cursor-default rounded-md px-2.5 py-1.5 text-sm text-ink outline-none data-[highlighted]:bg-raised"
-              >
-                Open day
-              </DropdownMenu.Item>
-              {movable && (
-                <>
-                  <DropdownMenu.Separator className="my-1 h-px bg-line" />
-                  <DropdownMenu.Item
-                    onSelect={() => onMove(entry, -1)}
-                    className="cursor-default rounded-md px-2.5 py-1.5 text-sm text-ink outline-none data-[highlighted]:bg-raised"
-                  >
-                    Move to previous day
-                  </DropdownMenu.Item>
-                  <DropdownMenu.Item
-                    onSelect={() => onMove(entry, 1)}
-                    className="cursor-default rounded-md px-2.5 py-1.5 text-sm text-ink outline-none data-[highlighted]:bg-raised"
-                  >
-                    Move to next day
-                  </DropdownMenu.Item>
-                </>
-              )}
-            </DropdownMenu.Content>
-          </DropdownMenu.Portal>
-        </DropdownMenu.Root>
+          }
+        >
+          <DropdownMenuItem label="Open day" onSelect={onOpenDay} />
+          {movable ? (
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                label="Move to previous day"
+                onSelect={() => onMove(entry, -1)}
+              />
+              <DropdownMenuItem label="Move to next day" onSelect={() => onMove(entry, 1)} />
+            </>
+          ) : null}
+        </DropdownMenu>
       </div>
 
       <div className="mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 pl-0.5 text-[11px] text-faint">

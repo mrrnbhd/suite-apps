@@ -1,10 +1,9 @@
 import type { ChecklistItem, Project, Tag, Task, WorkspaceDocument } from "../../core/index.js";
 import { createId } from "../../core/index.js";
-import { Button, Field, IconButton, Modal, useViewport } from "@suite/ui";
+import { Button, Checkbox, Field, IconButton, Modal, useViewport } from "@suite/ui";
 import { Plus, Trash2, X } from "lucide-react";
 import { useEffect, useState } from "react";
 
-import { TaskCheckbox } from "../components/TaskCheckbox";
 import { useReplica, useWorkspaceSnapshot } from "../store/snapshotStore";
 import { useUiStore } from "../store/uiStore";
 import { TaskNotesEditor } from "./TaskNotesEditor";
@@ -331,7 +330,8 @@ function TaskDetailDialog({
             <ul className="mt-1.5 space-y-1">
               {task.checklist.map((item) => (
                 <li key={item.id} className="flex items-center gap-2">
-                  <TaskCheckbox
+                  <Checkbox
+                    className="touch"
                     checked={item.done}
                     onCheckedChange={() => onToggleChecklist(item.id)}
                     label={`Toggle ${item.title}`}

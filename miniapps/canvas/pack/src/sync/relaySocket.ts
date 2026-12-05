@@ -119,16 +119,19 @@ function connect(
 /**
  * Name a host refusal for what it is.
  *
- * A certificate mismatch and a missing capability are decisions, not a relay that went quiet:
- * the lifecycle must publish `refused` with the host's sentence rather than "asleep" and a
- * retry that cannot work. Everything else keeps its own words and is retried.
+ * A certificate mismatch, a missing capability and a tab that already holds as many
+ * connections as it may are decisions, not a relay that went quiet: the lifecycle must publish
+ * `refused` with the host's sentence rather than "asleep" and a retry that cannot work.
+ * Everything else keeps its own words and is retried.
  */
 function refusal(error: unknown): Error {
   const message =
     error instanceof Error && error.message.length > 0
       ? error.message
       : "the host could not open the relay connection";
-  return /capabilit|certificate|fingerprint|malformed|only to this host/iu.test(message)
+  return /capabilit|certificate|fingerprint|malformed|only to this host|as many relay connections/iu.test(
+    message,
+  )
     ? new RelayPinError(message)
     : error instanceof Error
       ? error

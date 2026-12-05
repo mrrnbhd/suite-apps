@@ -1,3 +1,4 @@
+import { Result } from "effect";
 import type {
   CommandsService,
   MiniappLaunchContext,
@@ -422,16 +423,19 @@ export function createPlannerPack(options: PlannerPackOptions): PlannerPack {
       async (handle) => {
         const bytes = await handle.read();
         const file = decodeWorkspaceFile(new TextDecoder().decode(bytes));
-        if (file.isErr()) throw file.error;
+        if (Result.isFailure(file)) throw file.failure;
 
         let next: WorkspaceDocument;
-        try {
-          next = WorkspaceDocument.fromSnapshot(file.value);
-        } catch (error) {
-          throw new Error(`That workspace could not be opened: ${describeError(error)}`);
+        const opened = Result.try({
+          try: () => WorkspaceDocument.fromSnapshot(file.success),
+          catch: (error) => error,
+        });
+        if (Result.isFailure(opened)) {
+          throw new Error(`That workspace could not be opened: ${describeError(opened.failure)}`);
         }
+        next = opened.success;
         const validation = next.validate();
-        if (validation.isErr()) {
+        if (Result.isFailure(validation)) {
           throw new Error("That workspace file failed validation.");
         }
         return next;

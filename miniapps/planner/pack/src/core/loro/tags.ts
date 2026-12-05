@@ -1,7 +1,8 @@
 import type { LoroDoc } from "loro-crdt";
 
+import { tagNotFound } from "../errors";
 import { createId } from "../ids";
-import { type Tag, tagSchema } from "../schema";
+import { type Tag, tagSchema, decodeSync } from "../schema";
 import { ROOTS } from "./constants";
 import { asMap, definedEntries, readRecord, writeFields } from "./helpers";
 
@@ -24,7 +25,7 @@ export function createTag(
   input: { name: string; color?: string | null },
   now: Date = new Date(),
 ): Tag {
-  const tag = tagSchema.parse({
+  const tag = decodeSync(tagSchema, {
     id: createId("tag"),
     name: input.name.trim(),
     color: input.color ?? null,
@@ -42,10 +43,10 @@ export function updateTag(
   patch: Partial<Pick<Tag, "name" | "color">>,
 ): Tag {
   const current = getTag(doc, id);
-  if (!current) throw new Error(`Tag ${id} does not exist`);
-  const next = tagSchema.parse({ ...current, ...patch });
+  if (!current) throw tagNotFound(id);
+  const next = decodeSync(tagSchema, { ...current, ...patch });
   const map = asMap(doc.getMap(ROOTS.tags).get(id));
-  if (!map) throw new Error(`Tag ${id} is not a map`);
+  if (!map) throw tagNotFound(id);
   const entries = definedEntries(patch);
   writeFields(
     map,

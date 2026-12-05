@@ -4,18 +4,20 @@ import type { FileEntry, FilesService } from "@suite/miniapp-runtime";
  * The scoped files root a pack receives, in memory.
  *
  * The shared fake host's `memoryFiles` is the picker/file-handle half, not the
- * pack-root half. Sync needs `read` and `write` under the pack's own root, so
- * these tests use a small store that records exactly the paths the pack wrote.
+ * pack-root half. Sync needs `read`, `stat` and `write` under the pack's own root,
+ * so these tests use a small store that records exactly the paths the pack wrote.
  */
 export interface MemoryScopedFiles {
   readonly files: Map<string, Uint8Array>;
   readonly paths: string[];
   readonly service: Partial<FilesService> &
-    Pick<FilesService, "read" | "write" | "remove" | "mkdir">;
+    Pick<FilesService, "read" | "write" | "remove" | "mkdir" | "stat" | "list">;
 }
 
 export function memoryScopedFiles(initial: Record<string, Uint8Array> = {}): MemoryScopedFiles {
-  const files = new Map(Object.entries(initial).map(([path, bytes]) => [path, new Uint8Array(bytes)]));
+  const files = new Map(
+    Object.entries(initial).map(([path, bytes]) => [path, new Uint8Array(bytes)]),
+  );
   const paths: string[] = [];
 
   function entry(path: string): FileEntry {

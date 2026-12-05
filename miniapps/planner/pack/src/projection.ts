@@ -1,3 +1,4 @@
+import { Result } from "effect";
 import type { ProjectedReminder } from "@suite/miniapp-runtime";
 import { pendingReminders, WorkspaceDocument } from "./core/index.js";
 
@@ -58,20 +59,23 @@ export function reminderLink(miniappId: string, taskId: string): string {
 
 /** The task id a `suite://<pack>/task/<id>` launch names, or null. */
 export function taskIdFromLaunch(url: string, miniappId: string): string | null {
-  let parsed: URL;
-  try {
-    parsed = new URL(url);
-  } catch {
+  const parsed = Result.try({
+    try: () => new URL(url),
+    catch: () => null,
+  });
+  if (Result.isFailure(parsed)) return null;
+  const location = parsed.success;
+  if (
+    location.protocol !== "suite:" ||
+    location.hostname.toLowerCase() !== miniappId.toLowerCase()
+  ) {
     return null;
   }
-  if (parsed.protocol !== "suite:" || parsed.hostname.toLowerCase() !== miniappId.toLowerCase()) {
-    return null;
-  }
-  const match = /^\/task\/(.+)$/u.exec(parsed.pathname);
+  const match = /^\/task\/(.+)$/u.exec(location.pathname);
   if (match === null) return null;
-  try {
-    return decodeURIComponent(match[1] ?? "");
-  } catch {
-    return null;
-  }
+  const decoded = Result.try({
+    try: () => decodeURIComponent(match[1] ?? ""),
+    catch: () => null,
+  });
+  return Result.isFailure(decoded) ? null : decoded.success;
 }

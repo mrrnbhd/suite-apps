@@ -1,59 +1,63 @@
+import { Effect } from "effect";
 import type { FilesService, RelayService } from "@suite/miniapp-runtime";
-import type { SyncInfo, SyncState } from "../core/index.js";
-import { sha256 } from "@noble/hashes/sha2.js";
-import { bytesToHex } from "@noble/hashes/utils.js";
+import {
+  createHostRelaySocketFactory,
+  createRelaySyncLifecycle,
+  createSyncStoresFor,
+  RelayPinError,
+  type SyncLifecycle,
+  type SyncStatus,
+  type SyncStores,
+} from "@suite/miniapp-runtime/relay";
 import {
   deriveFriendCode,
   type FriendInvite,
   type FriendInviteBody,
-  type FriendInviteRejection,
-  formatFriendCode,
   formatFriendLink,
   formatInvite,
   friendInvitePayload,
-  isLoopbackRelayUrl,
   type InviteRecord,
   inviteRecordPayload,
+  isLoopbackRelayUrl,
   type NewContact,
   normaliseFingerprint,
   parseFriendCode,
   parseInvite,
-  resolveFriendInvite,
+  type RelayWebSocket,
+  type RelayWebSocketFactory,
   type SyncContact,
-  verifyFriendInvite,
 } from "@suite/sync";
-import {
-  createSyncLifecycle,
-  type SyncLifecycle,
-  type SyncStores,
-  type SyncStatus,
-} from "@suite/miniapp-runtime/sync";
+import { sha256 } from "@noble/hashes/sha2.js";
+import { bytesToHex } from "@noble/hashes/utils.js";
 
-import { loadOrCreateIdentity, type PackSyncIdentity, verifyEd25519 } from "./identity";
-import { requireSyncFiles, createPackSyncStores } from "./stores";
-import { createHostRelayWebSocketFactory } from "./transport";
+import type { SyncInfo, SyncState } from "../core/index.js";
+import { PlannerInviteError, PlannerSyncError, describeCause } from "./errors";
+import { adoptLegacySyncState, requireSyncFiles } from "./files";
+import { createGapObservingFactory, GAP_MESSAGE, type PlannerGap } from "./gap";
+import { loadOrCreateIdentity, resolveInvite, type PackSyncIdentity } from "./identity";
 
 /**
  * Planner's sync, in the pack.
  *
  * The document authority is the pack, so the keys and the sealed frames are too.
- * The host supplies one narrow service: open a socket to the relay it supervises
- * and move opaque bytes. It never sees a frame's plaintext, a workspace id or a
- * path. Every key, contact, group, cursor and pending join is a file in the
- * pack's own scoped root, not browser storage.
+ * The superapp supplies one narrow service: open a socket to the relay it supervises
+ * and move opaque bytes. It never sees a frame's plaintext, a workspace id or a path.
+ * Every key, contact, group, cursor and pending join is a file in the pack's own
+ * scoped root, not browser storage.
  *
- * The mechanics are `@suite/miniapp-runtime`'s: the group, relay pin, cursor,
- * pending join, ordered frame queue and reconnect policy are the same ones the
- * frozen desktop shell uses. This file is the seam that gives them a renderer
- * identity (WebCrypto-adjacent noble keys), a pack-side store, and the host's
- * relay transport.
+ * The mechanics are `@suite/miniapp-runtime/relay`'s: the group, relay pin, cursor,
+ * pending join, ordered frame queue, reconnect policy and retention-gap observation
+ * are the same code Chat runs. Planner supplies only what differs: the document's
+ * own opaque workspace id, its installation key and its people-facing sentences.
  */
-
 const INVITE_LIFETIME_MS = 24 * 60 * 60 * 1000;
 
 /** A legacy link carries no signature, so only a loopback demo may still use one. */
 const LEGACY_REMOTE_MESSAGE =
   "That is an old invitation without a signature. Ask for a new signed invitation.";
+
+const NO_RELAY_MESSAGE =
+  "This host does not offer the relay capability, so this workspace stays local.";
 
 export interface PlannerSyncHost {
   readonly relay?: RelayService | undefined;
@@ -73,6 +77,9 @@ export interface PlannerSyncOptions {
   readonly onChange?: (() => void) | undefined;
   /** Tests pin the clock; production uses the wall clock. */
   readonly now?: (() => Date) | undefined;
+  /** Tests drive a real headless relay through this factory instead of a superapp. */
+  readonly webSocket?: RelayWebSocketFactory | undefined;
+  readonly reconnect?: { readonly delayMs?: number; readonly maxDelayMs?: number } | undefined;
 }
 
 export interface PlannerSync {
@@ -88,6 +95,8 @@ export interface PlannerSync {
   /** The open workspace was replaced; the next call builds against its id. */
   workspaceChanged(): Promise<void>;
   dispose(): Promise<void>;
+  /** The retention gap this session found, if any. */
+  gap(): PlannerGap | null;
 }
 
 interface Runtime {
@@ -99,7 +108,7 @@ interface Runtime {
   contacts: readonly SyncContact[];
 }
 
-function toSyncWorkspaceId(plannerWorkspaceId: string): string {
+export function toSyncWorkspaceId(plannerWorkspaceId: string): string {
   return bytesToHex(sha256(new TextEncoder().encode(`suite-planner/workspace\n${plannerWorkspaceId}`)));
 }
 
@@ -125,141 +134,246 @@ function emptyInfo(status: SyncState = { state: "off" }): SyncInfo {
   };
 }
 
-function friendRejection(reason: FriendInviteRejection): string {
-  switch (reason) {
-    case "expired":
-      return "That invitation has expired. Ask for a fresh one.";
-    case "unpinned-relay":
-      return "That invitation does not pin its relay certificate.";
-    case "device-key-mismatch":
-      return "That invitation's device id does not match its key.";
-    case "invalid-signature":
-      return "That invitation's signature is not valid. Ask for a fresh one.";
-    case "malformed-key":
-      return "That invitation does not carry a usable identity key.";
-  }
+function failure(cause: unknown): PlannerSyncError {
+  return new PlannerSyncError({ message: describeCause(cause) });
 }
 
-function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
+function inviteFailure(message: string): PlannerInviteError {
+  return new PlannerInviteError({ reason: message, message });
+}
+
+/** A socket that refuses a connection on a host with no relay service. */
+function refusingSocket(message: string): RelayWebSocket {
+  const close: Array<() => void> = [];
+  const error: Array<(event: { error?: Error }) => void> = [];
+  queueMicrotask(() => {
+    for (const listener of error) listener({ error: new RelayPinError(message) });
+    for (const listener of close) listener();
+  });
+  return {
+    send: () => undefined,
+    close: () => undefined,
+    addEventListener(type: string, listener: never) {
+      switch (type) {
+        case "close":
+          close.push(listener as () => void);
+          return;
+        case "error":
+          error.push(listener as (event: { error?: Error }) => void);
+          return;
+      }
+    },
+  } as RelayWebSocket;
+}
+
+function refusingFactory(message: string): RelayWebSocketFactory {
+  return () => refusingSocket(message);
 }
 
 export function createPlannerSync(options: PlannerSyncOptions): PlannerSync {
   const { host } = options;
   let runtime: Runtime | null = null;
   let opening: Promise<Runtime> | null = null;
-  /** The certificate each relay URL must present, read by the transport at connect time. */
-  const pins = new Map<string, string>();
+  let gap: PlannerGap | null = null;
+  /**
+   * Bumped whenever the open workspace is replaced or the service is disposed.
+   *
+   * A build that started before the bump must not install itself: it belongs to a
+   * workspace (or a session) that no longer exists. Without this a build finishing
+   * after `workspaceChanged()` would overwrite the new runtime with its lifecycle,
+   * and `publish()` would seal the new document's updates against the old group.
+   */
+  let buildGeneration = 0;
+  let disposed = false;
+  /** How many switches one call follows before it stops rather than looping. */
+  const MAX_WORKSPACE_SWITCHES = 4;
 
-  function rememberPin(url: string, fingerprint: string | undefined): void {
-    if (fingerprint === undefined || fingerprint.trim() === "") {
-      pins.delete(url);
-      return;
-    }
-    pins.set(url, normaliseFingerprint(fingerprint) ?? fingerprint.trim());
+  const run = <A, E>(effect: Effect.Effect<A, E>): Promise<A> => Effect.runPromise(effect);
+
+  function deviceName(): Effect.Effect<string> {
+    const info = host.info;
+    if (info === undefined) return Effect.succeed("Planner");
+    return Effect.tryPromise({ try: () => info(), catch: failure }).pipe(
+      Effect.map((facts) =>
+        typeof facts.platform === "string" && facts.platform.length > 0
+          ? `Planner on ${facts.platform}`
+          : "Planner",
+      ),
+      Effect.orElseSucceed(() => "Planner"),
+    );
   }
 
-  async function deviceName(): Promise<string> {
-    if (host.info === undefined) return "Planner";
-    try {
-      const platform = (await host.info()).platform;
-      return typeof platform === "string" && platform.length > 0
-        ? `Planner on ${platform}`
-        : "Planner";
-    } catch {
-      return "Planner";
-    }
+  function closeRuntime(previous: Runtime): Effect.Effect<void, PlannerSyncError> {
+    return Effect.tryPromise({
+      try: () => previous.lifecycle.disconnect(),
+      catch: failure,
+    }).pipe(Effect.ignore);
   }
 
-  async function closeRuntime(): Promise<void> {
-    const previous = runtime;
-    runtime = null;
-    opening = null;
-    if (previous !== null) await previous.lifecycle.disconnect().catch(() => undefined);
+  function buildRuntime(plannerWorkspaceId: string): Effect.Effect<Runtime, PlannerSyncError> {
+    return Effect.gen(function* () {
+      const files = yield* requireSyncFiles(host.files);
+      const identity = yield* loadOrCreateIdentity(files);
+      const workspaceId = toSyncWorkspaceId(plannerWorkspaceId);
+      yield* adoptLegacySyncState(files, workspaceId);
+      const stores = createSyncStoresFor(files, workspaceId);
+      const name = yield* deviceName();
+
+      const relay = host.relay;
+      const socketFor = (fingerprint: string | null): RelayWebSocketFactory => {
+        if (options.webSocket !== undefined) return options.webSocket;
+        if (relay === undefined) return refusingFactory(NO_RELAY_MESSAGE);
+        return createHostRelaySocketFactory({ relay, fingerprint });
+      };
+      const onGap = (next: PlannerGap): void => {
+        gap = next;
+        const current = runtime;
+        if (current !== null) current.lifecycle.refuse(GAP_MESSAGE);
+        options.onChange?.();
+      };
+      // The lifecycle asks for a fresh factory per connection, with the pin it resolved.
+      // The gap observer wraps that factory, so it sees the same socket the client does.
+      const webSocketFor = (fingerprint: string | null): RelayWebSocketFactory =>
+        createGapObservingFactory({
+          base: socketFor(fingerprint),
+          cursor: () => stores.cursor.load(),
+          onGap,
+        });
+
+      const lifecycle = yield* Effect.tryPromise({
+        try: () =>
+          createRelaySyncLifecycle({
+            stores,
+            workspaceId,
+            deviceName: name,
+            identity: () => identity,
+            catchUpOn: "joined",
+            reconnect: options.reconnect ?? {},
+            webSocketFor,
+            onGroupChanged: () => options.onChange?.(),
+          }),
+        catch: failure,
+      });
+
+      const next: Runtime = {
+        plannerWorkspaceId,
+        workspaceId,
+        identity,
+        stores,
+        lifecycle,
+        contacts: yield* Effect.tryPromise({
+          try: () => stores.contacts.load(),
+          catch: failure,
+        }),
+      };
+
+      lifecycle.onUpdate((update) => {
+        if (runtime !== next) return;
+        void options.onDocumentUpdate(update);
+      });
+      lifecycle.onStatus(() => {
+        if (runtime !== next) return;
+        options.onChange?.();
+      });
+      lifecycle.onMembers(() => {
+        if (runtime !== next) return;
+        options.onChange?.();
+      });
+      const handOver = (): void => {
+        if (runtime !== next) return;
+        const snapshot = options.onDocumentSnapshot();
+        if (snapshot !== null) {
+          void Effect.runPromise(
+            Effect.tryPromise({
+              try: () => lifecycle.publish(snapshot),
+              catch: failure,
+            }).pipe(Effect.ignore),
+          );
+        }
+      };
+      lifecycle.onJoinedByAnother(handOver);
+      lifecycle.onConnected(handOver);
+
+      // A join that was still waiting when the pack closed picks itself up here.
+      void Effect.runPromise(
+        Effect.tryPromise({ try: () => lifecycle.resume(), catch: failure }).pipe(Effect.ignore),
+      );
+      return next;
+    });
   }
 
-  async function buildRuntime(): Promise<Runtime> {
-    const plannerWorkspaceId = await options.workspace();
-    if (plannerWorkspaceId === null) throw new Error("No workspace is open.");
-
-    const files = requireSyncFiles(host.files);
-    const identity = await loadOrCreateIdentity(files);
-    const workspaceId = toSyncWorkspaceId(plannerWorkspaceId);
-    const stores = createPackSyncStores({ files, workspaceId });
-    const storedRelay = await stores.relay.load();
-    if (storedRelay !== null && storedRelay.fingerprint !== null) {
-      pins.set(storedRelay.host, storedRelay.fingerprint);
-    }
-
-    const webSocket = createHostRelayWebSocketFactory({
-      relay: host.relay,
-      pinFor: (url) => pins.get(url) ?? null,
+  /**
+   * Build the runtime for the workspace that is open now.
+   *
+   * A build is asynchronous (it reads the identity, the group and the contacts), and
+   * the person can open another workspace while it runs. Two things therefore have to
+   * be true when it finishes: it only installs if the workspace it built is still the
+   * one that was asked for, and a build that lost the race is closed rather than left
+   * to reconnect and publish. A generation counter covers the case a workspace id
+   * alone cannot: `workspaceChanged()` may leave the id the same (a reload), and a
+   * build that started before it must still not install over the new runtime.
+   */
+  function ensure(): Effect.Effect<Runtime, PlannerSyncError> {
+    return Effect.gen(function* () {
+      const plannerWorkspaceId = yield* Effect.tryPromise({
+        try: () => options.workspace(),
+        catch: failure,
+      });
+      if (plannerWorkspaceId === null) {
+        return yield* new PlannerSyncError({ message: "No workspace is open." });
+      }
+      return yield* ensureWorkspace(plannerWorkspaceId, 0);
     });
-
-    const lifecycle = await createSyncLifecycle({
-      stores,
-      workspaceId,
-      deviceName: await deviceName(),
-      identity: () => identity,
-      // The lifecycle's Node factory is replaced by the host transport; this is the
-      // one place a renderer opens a relay connection and it never sees a URL's socket.
-      webSocket,
-      catchUpOn: "joined",
-      reconnect: {},
-      onGroupChanged: () => options.onChange?.(),
-    });
-
-    const next: Runtime = {
-      plannerWorkspaceId,
-      workspaceId,
-      identity,
-      stores,
-      lifecycle,
-      contacts: await stores.contacts.load(),
-    };
-
-    lifecycle.onUpdate((update) => {
-      if (runtime !== next) return;
-      void options.onDocumentUpdate(update);
-    });
-    lifecycle.onStatus(() => {
-      if (runtime !== next) return;
-      options.onChange?.();
-    });
-    lifecycle.onMembers(() => {
-      if (runtime !== next) return;
-      options.onChange?.();
-    });
-    const handOver = (): void => {
-      if (runtime !== next) return;
-      const snapshot = options.onDocumentSnapshot();
-      if (snapshot !== null) void lifecycle.publish(snapshot).catch(() => undefined);
-    };
-    lifecycle.onJoinedByAnother(handOver);
-    lifecycle.onConnected(handOver);
-
-    runtime = next;
-    // A join that was still waiting when the pack closed picks itself up here.
-    void lifecycle.resume().catch(() => undefined);
-    return next;
   }
 
-  async function ensure(): Promise<Runtime> {
-    const plannerWorkspaceId = await options.workspace();
-    if (plannerWorkspaceId === null) throw new Error("No workspace is open.");
-    if (runtime !== null && runtime.plannerWorkspaceId === plannerWorkspaceId) return runtime;
-    if (opening !== null) {
-      const pending = await opening;
-      if (pending.plannerWorkspaceId === plannerWorkspaceId) return pending;
-      // A different workspace finished opening first; drop it before building this one,
-      // so two builds cannot race to assign `runtime`.
-      await closeRuntime();
-    }
-    if (runtime !== null) await closeRuntime();
-    opening = buildRuntime().finally(() => {
-      opening = null;
+  function ensureWorkspace(
+    plannerWorkspaceId: string,
+    attempt: number,
+  ): Effect.Effect<Runtime, PlannerSyncError> {
+    return Effect.gen(function* () {
+      if (disposed || attempt > MAX_WORKSPACE_SWITCHES) {
+        return yield* new PlannerSyncError({
+          message: disposed
+            ? "Sync has been closed."
+            : "The open workspace kept changing, so sync did not start. Try again.",
+        });
+      }
+      const current = runtime;
+      if (current !== null && current.plannerWorkspaceId === plannerWorkspaceId) return current;
+      if (opening === null) {
+        const previous = current;
+        const generation = buildGeneration;
+        runtime = null;
+        gap = null;
+        opening = Effect.runPromise(
+          Effect.gen(function* () {
+            if (previous !== null) yield* closeRuntime(previous);
+            const built = yield* buildRuntime(plannerWorkspaceId);
+            // A switch or a dispose during the build owns the outcome now. The build
+            // still resolves, so the caller can compare ids, but it is never installed
+            // and its lifecycle is closed before it can reconnect or publish.
+            if (buildGeneration !== generation || disposed) {
+              yield* closeRuntime(built);
+              return built;
+            }
+            runtime = built;
+            return built;
+          }),
+        ).finally(() => {
+          opening = null;
+        });
+      }
+      const pending = opening;
+      if (pending === null) return yield* new PlannerSyncError({ message: "No workspace is open." });
+      const built = yield* Effect.tryPromise({ try: () => pending, catch: failure });
+      if (built.plannerWorkspaceId === plannerWorkspaceId && runtime === built) return built;
+
+      // A build for another workspace finished first. Drop it before building the one
+      // that was asked for, so two builds cannot race to assign `runtime`.
+      if (runtime === built) runtime = null;
+      yield* closeRuntime(built);
+      return yield* ensureWorkspace(plannerWorkspaceId, attempt + 1);
     });
-    return opening;
   }
 
   function infoOf(current: Runtime, status: SyncState = friendly(current.lifecycle.status())): SyncInfo {
@@ -293,179 +407,260 @@ export function createPlannerSync(options: PlannerSyncOptions): PlannerSync {
   }
 
   return {
-    async info() {
-      try {
-        return infoOf(await ensure());
-      } catch (error) {
-        return emptyInfo(runtime === null ? { state: "off" } : friendly(runtime.lifecycle.status()));
-      }
+    info() {
+      return run(
+        Effect.gen(function* () {
+          const current = yield* ensure();
+          return infoOf(current);
+        }).pipe(Effect.orElseSucceed(() => emptyInfo({ state: "off" }))),
+      );
     },
 
-    async enable(url, fingerprint) {
-      if (host.relay === undefined) {
-        return refusal("This host does not offer the relay capability, so this workspace stays local.");
+    enable(url, fingerprint) {
+      if (host.relay === undefined && options.webSocket === undefined) {
+        return Promise.resolve(refusal(NO_RELAY_MESSAGE));
       }
-      try {
-        const current = await ensure();
-        rememberPin(url, fingerprint);
-        const status = await current.lifecycle.connect(url, fingerprint);
-        options.onChange?.();
-        return infoOf(current, status);
-      } catch (error) {
-        return refusal(messageOf(error));
+      if (!/^wss?:\/\//u.test(url)) {
+        return Promise.resolve(refusal("A relay address starts with ws:// or wss://."));
       }
+      return run(
+        Effect.gen(function* () {
+          const current = yield* ensure();
+          gap = null;
+          const status = yield* Effect.tryPromise({
+            try: () => current.lifecycle.connect(url, fingerprint),
+            catch: failure,
+          });
+          options.onChange?.();
+          return infoOf(current, status);
+        }).pipe(
+          Effect.matchEffect({
+            onSuccess: (info) => Effect.succeed(info),
+            onFailure: (error) => Effect.succeed(refusal(error.message)),
+          }),
+        ),
+      );
     },
 
-    async disable() {
-      if (runtime === null) return emptyInfo({ state: "off" });
-      await runtime.lifecycle.disconnect();
-      options.onChange?.();
-      return infoOf(runtime, { state: "off" });
+    disable() {
+      return run(
+        Effect.gen(function* () {
+          const current = yield* ensure();
+          yield* Effect.tryPromise({
+            try: () => current.lifecycle.disconnect(),
+            catch: failure,
+          });
+          gap = null;
+          options.onChange?.();
+          return infoOf(current, { state: "off" });
+        }).pipe(
+          Effect.orElseSucceed(() =>
+            runtime === null
+              ? emptyInfo({ state: "off" })
+              : infoOf(runtime, { state: "off" }),
+          ),
+        ),
+      );
     },
 
-    async invite(role, to) {
-      const current = await ensure();
-      const relay = current.lifecycle.client();
-      const hostUrl = current.lifecycle.hostUrl();
-      if (relay === null || hostUrl === null) throw new Error("Sync is not connected.");
+    invite(role, to) {
+      return run(
+        Effect.gen(function* () {
+          const current = yield* ensure();
+          const relay = current.lifecycle.client();
+          const hostUrl = current.lifecycle.hostUrl();
+          if (relay === null || hostUrl === null) {
+            return yield* inviteFailure("Sync is not connected, so no invitation was written.");
+          }
 
-      const expiresAt = new Date((options.now?.() ?? new Date()).getTime() + INVITE_LIFETIME_MS).toISOString();
-      const inviteId = randomHex(32);
-      let target: string | undefined;
-      if (to !== undefined) {
-        const parsedTo = parseFriendCode(to);
-        if (!parsedTo.ok) throw new Error(parsedTo.reason);
-        target = parsedTo.code;
-      }
-      const unsigned = {
-        workspaceId: current.workspaceId,
-        inviteId,
-        role,
-        expiresAt,
-        signerId: current.identity.deviceId,
-      };
-      const record: InviteRecord = {
-        ...unsigned,
-        signature: current.identity.sign(inviteRecordPayload(unsigned)),
-      };
-      relay.sendInvite(record);
+          const expiresAt = new Date(
+            (options.now?.() ?? new Date()).getTime() + INVITE_LIFETIME_MS,
+          ).toISOString();
+          const inviteId = randomHex(32);
+          let target: string | undefined;
+          if (to !== undefined) {
+            const parsedTo = parseFriendCode(to);
+            if (!parsedTo.ok) return yield* inviteFailure(parsedTo.reason);
+            target = parsedTo.code;
+          }
+          const unsigned = {
+            workspaceId: current.workspaceId,
+            inviteId,
+            role,
+            expiresAt,
+            signerId: current.identity.deviceId,
+          };
+          const record: InviteRecord = {
+            ...unsigned,
+            signature: current.identity.sign(inviteRecordPayload(unsigned)),
+          };
+          relay.sendInvite(record);
 
-      const body: FriendInviteBody = {
-        from: {
-          deviceId: current.identity.deviceId,
-          publicKey: current.identity.publicKey,
-        },
-        relay: { url: hostUrl, fingerprint: current.lifecycle.relayFingerprint() },
-        workspace: current.workspaceId,
-        invite: inviteId,
-        ...(target !== undefined ? { to: target } : {}),
-        expiresAt,
-        nonce: randomHex(16),
-      };
-      const friend: FriendInvite = {
-        ...body,
-        signature: current.identity.sign(friendInvitePayload(body)),
-      };
-      return formatInvite({ host: hostUrl, workspaceId: current.workspaceId, inviteId, friend });
+          const body: FriendInviteBody = {
+            from: {
+              deviceId: current.identity.deviceId,
+              publicKey: current.identity.publicKey,
+            },
+            relay: { url: hostUrl, fingerprint: current.lifecycle.relayFingerprint() },
+            workspace: current.workspaceId,
+            invite: inviteId,
+            ...(target === undefined ? {} : { to: target }),
+            expiresAt,
+            nonce: randomHex(16),
+          };
+          const friend: FriendInvite = {
+            ...body,
+            signature: current.identity.sign(friendInvitePayload(body)),
+          };
+          return formatInvite({
+            host: hostUrl,
+            workspaceId: current.workspaceId,
+            inviteId,
+            friend,
+          });
+        }),
+      );
     },
 
-    async join(link, fingerprint) {
-      const current = await ensure();
-      const parsed = parseInvite(link);
-      if (!parsed.ok) throw new Error(parsed.reason);
-      if (parsed.value.workspaceId !== current.workspaceId) {
-        throw new Error(
-          "That invitation is for another workspace. Open a copy of the same workspace first.",
-        );
-      }
-      if (current.lifecycle.group() !== null) {
-        throw new Error("This device is already in this workspace.");
-      }
-      if (parsed.value.friend === undefined && !isLoopbackRelayUrl(parsed.value.host)) {
-        throw new Error(LEGACY_REMOTE_MESSAGE);
-      }
-
-      let suppliedPin = fingerprint;
-      const friend = parsed.value.friend;
-      if (friend !== undefined) {
-        const checked = verifyFriendInvite(friend, verifyEd25519);
-        if (!checked.ok) throw new Error(friendRejection(checked.reason));
-
-        const resolution = resolveFriendInvite(
-          friend,
-          current.contacts,
-          deriveFriendCode(current.identity.publicKey),
-        );
-        switch (resolution.status) {
-          case "known":
-            current.contacts = await current.stores.contacts.noteSeen(current.contacts, friend);
-            break;
-          case "unknown":
-            throw new Error(
-              `This invitation is from friend code ${formatFriendCode(resolution.code)}. Add that code in Contacts, then join again.`,
-            );
-          case "untrusted":
-            throw new Error(
-              `Friend code ${formatFriendCode(resolution.code)} is saved but not trusted. Trust it in Contacts, then join again.`,
-            );
-          case "key-mismatch":
-            throw new Error(
-              `This invitation claims to be from ${formatFriendCode(resolution.code)}, but its key is not the one saved here. Remove and re-add the contact only if you trust this device.`,
-            );
-          case "for-someone-else":
-            throw new Error("That invitation was written for a different friend code.");
-          case "malformed-key":
-            throw new Error("That invitation does not carry a usable identity key.");
-        }
-
-        if (friend.relay.fingerprint !== null && suppliedPin !== undefined) {
-          const typed = normaliseFingerprint(suppliedPin);
-          if (typed !== null && typed !== friend.relay.fingerprint) {
-            throw new Error(
-              "That invitation's certificate does not match the one in the field. Ask for a fresh invitation.",
+    join(link, fingerprint) {
+      return run(
+        Effect.gen(function* () {
+          const current = yield* ensure();
+          const parsed = parseInvite(link);
+          if (!parsed.ok) return yield* inviteFailure(parsed.reason);
+          if (parsed.value.workspaceId !== current.workspaceId) {
+            return yield* inviteFailure(
+              "That invitation is for another workspace. Open a copy of the same workspace first.",
             );
           }
-        }
-        suppliedPin = friend.relay.fingerprint ?? suppliedPin;
-      }
+          if (current.lifecycle.group() !== null) {
+            return yield* inviteFailure("This device is already in this workspace.");
+          }
+          if (parsed.value.friend === undefined && !isLoopbackRelayUrl(parsed.value.host)) {
+            return yield* inviteFailure(LEGACY_REMOTE_MESSAGE);
+          }
 
-      rememberPin(parsed.value.host, suppliedPin);
-      const requested = await current.lifecycle.requestJoin({
-        host: parsed.value.host,
-        inviteId: parsed.value.inviteId,
-        ...(suppliedPin === undefined ? {} : { fingerprint: suppliedPin }),
-      });
-      if (!requested.ok) throw new Error(requested.reason);
-      options.onChange?.();
-      return infoOf(current, requested.status);
+          let suppliedPin = fingerprint;
+          const friend = parsed.value.friend;
+          if (friend !== undefined) {
+            const resolution = resolveFriendInviteFor(current, friend);
+            if (!resolution.ok) return yield* inviteFailure(resolution.reason);
+            current.contacts = yield* Effect.tryPromise({
+              try: () => current.stores.contacts.noteSeen(current.contacts, friend),
+              catch: failure,
+            });
+
+            if (friend.relay.fingerprint !== null && suppliedPin !== undefined) {
+              const typed = normaliseFingerprint(suppliedPin);
+              if (typed !== null && typed !== friend.relay.fingerprint) {
+                return yield* inviteFailure(
+                  "That invitation's certificate does not match the one in the field. Ask for a fresh invitation.",
+                );
+              }
+            }
+            suppliedPin = friend.relay.fingerprint ?? suppliedPin;
+          }
+
+          const requested = yield* Effect.tryPromise({
+            try: () =>
+              current.lifecycle.requestJoin({
+                host: parsed.value.host,
+                inviteId: parsed.value.inviteId,
+                ...(suppliedPin === undefined ? {} : { fingerprint: suppliedPin }),
+              }),
+            catch: failure,
+          });
+          if (!requested.ok) return yield* inviteFailure(requested.reason);
+          options.onChange?.();
+          return infoOf(current, requested.status);
+        }),
+      );
     },
 
-    async addContact(input) {
-      const current = await ensure();
-      current.contacts = await current.stores.contacts.remember(current.contacts, input);
-      options.onChange?.();
-      return infoOf(current);
+    addContact(input) {
+      return run(
+        Effect.gen(function* () {
+          const current = yield* ensure();
+          current.contacts = yield* Effect.tryPromise({
+            try: () => current.stores.contacts.remember(current.contacts, input),
+            catch: failure,
+          });
+          options.onChange?.();
+          return infoOf(current);
+        }),
+      );
     },
 
-    async removeContact(code) {
-      const current = await ensure();
-      current.contacts = await current.stores.contacts.forget(current.contacts, code);
-      options.onChange?.();
-      return infoOf(current);
+    removeContact(code) {
+      return run(
+        Effect.gen(function* () {
+          const current = yield* ensure();
+          current.contacts = yield* Effect.tryPromise({
+            try: () => current.stores.contacts.forget(current.contacts, code),
+            catch: failure,
+          });
+          options.onChange?.();
+          return infoOf(current);
+        }),
+      );
     },
 
     publish(update) {
       const current = runtime;
       if (current === null) return;
-      void current.lifecycle.publish(update).catch(() => undefined);
+      void Effect.runPromise(
+        Effect.tryPromise({
+          try: () => current.lifecycle.publish(update),
+          catch: failure,
+        }).pipe(Effect.ignore),
+      );
     },
 
-    async workspaceChanged() {
-      await closeRuntime();
+    workspaceChanged() {
+      return run(
+        Effect.gen(function* () {
+          const previous = runtime;
+          buildGeneration += 1;
+          runtime = null;
+          gap = null;
+          if (previous !== null) yield* closeRuntime(previous);
+        }),
+      );
     },
 
-    async dispose() {
-      await closeRuntime();
+    dispose() {
+      return run(
+        Effect.gen(function* () {
+          const previous = runtime;
+          disposed = true;
+          buildGeneration += 1;
+          runtime = null;
+          opening = null;
+          gap = null;
+          if (previous !== null) yield* closeRuntime(previous);
+        }),
+      );
+    },
+
+    /**
+     * The retention gap this session found, or null.
+     *
+     * The refusal it publishes is not sticky: `enable()` clears the gap and asks the
+     * lifecycle to connect again, so a person who has copied the file from a peer can
+     * retry without reloading the app.
+     */
+    gap() {
+      return gap;
     },
   };
+}
+
+/** Resolve a signed invite against this installation's contacts, with Planner's words. */
+function resolveFriendInviteFor(
+  current: Runtime,
+  friend: FriendInvite,
+): { readonly ok: true } | { readonly ok: false; readonly reason: string } {
+  const ownCode = deriveFriendCode(current.identity.publicKey);
+  const resolution = resolveInvite(friend, current.contacts, ownCode);
+  return resolution.ok ? { ok: true } : { ok: false, reason: resolution.reason };
 }

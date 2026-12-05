@@ -19,10 +19,10 @@ import wasm from "vite-plugin-wasm";
  */
 const packRoot = fileURLToPath(new URL(".", import.meta.url));
 const outputRoot = new URL("../.dev/", import.meta.url);
-const browserNode = fileURLToPath(new URL("./src/sync/browserNode.ts", import.meta.url));
-const browserSyncDesktop = fileURLToPath(
-  new URL("./src/sync/browserSyncDesktop.ts", import.meta.url),
+const relay = fileURLToPath(
+  new URL("../../../packages/miniapp-runtime/src/relay.ts", import.meta.url),
 );
+const sync = fileURLToPath(new URL("../../../packages/sync/src/index.ts", import.meta.url));
 
 export default defineConfig({
   root: packRoot,
@@ -30,16 +30,12 @@ export default defineConfig({
   cacheDir: fileURLToPath(new URL("vite", outputRoot)),
   plugins: [react(), tailwindcss(), wasm()],
   resolve: {
-    // The shared sync lifecycle imports the protocol's Node entry for its pin class and
-    // its sentences. A pack has neither `node:https` nor `ws`; this entry supplies the
-    // same names and refuses the Node-only socket factory. The host's relay service is
-    // the only transport a pack gets.
-    //
-    // The package's Node sync entry re-exports file stores, so the browser points at
-    // the lifecycle source itself. That keeps `node:fs` out of a pack bundle.
+    // The renderer-safe lifecycle is `@suite/miniapp-runtime/relay`: the shared core with
+    // the superapp's relay socket. The package root also exports Node stores, so the
+    // source file is named directly rather than letting a bundler choose the Node entry.
     alias: [
-      { find: /^@suite\/miniapp-runtime\/sync$/, replacement: browserSyncDesktop },
-      { find: /^@suite\/sync\/node$/, replacement: browserNode },
+      { find: /^@suite\/miniapp-runtime\/relay$/, replacement: relay },
+      { find: /^@suite\/sync$/, replacement: sync },
     ],
   },
   optimizeDeps: {

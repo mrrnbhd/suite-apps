@@ -2399,6 +2399,59 @@
       ]
     },
     {
+      "id": "components-checkbox--checked",
+      "title": "Components/Checkbox",
+      "root": "Components",
+      "name": "Checked",
+      "importPath": "src/Checkbox.stories.tsx",
+      "module": "packages/ui/src/Checkbox.stories.tsx",
+      "tags": [
+        "miniapp:suite",
+        "layer:primitive",
+        "status:ready"
+      ]
+    },
+    {
+      "id": "components-checkbox--disabled",
+      "title": "Components/Checkbox",
+      "root": "Components",
+      "name": "Disabled",
+      "importPath": "src/Checkbox.stories.tsx",
+      "module": "packages/ui/src/Checkbox.stories.tsx",
+      "tags": [
+        "miniapp:suite",
+        "layer:primitive",
+        "status:ready"
+      ]
+    },
+    {
+      "id": "components-checkbox--toggle",
+      "title": "Components/Checkbox",
+      "root": "Components",
+      "name": "Toggle",
+      "importPath": "src/Checkbox.stories.tsx",
+      "module": "packages/ui/src/Checkbox.stories.tsx",
+      "tags": [
+        "miniapp:suite",
+        "layer:primitive",
+        "status:ready",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "components-checkbox--unchecked",
+      "title": "Components/Checkbox",
+      "root": "Components",
+      "name": "Unchecked",
+      "importPath": "src/Checkbox.stories.tsx",
+      "module": "packages/ui/src/Checkbox.stories.tsx",
+      "tags": [
+        "miniapp:suite",
+        "layer:primitive",
+        "status:ready"
+      ]
+    },
+    {
       "id": "components-detailview--default",
       "title": "Components/DetailView",
       "root": "Components",
@@ -4639,6 +4692,170 @@
         "miniapp:planner",
         "layer:surface",
         "status:experimental",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "miniapps-planner-screens--day",
+      "title": "Miniapps/Planner/Screens",
+      "root": "Miniapps",
+      "name": "Day",
+      "importPath": "../../miniapps/planner/pack/src/renderer/workbench/PlannerScreens.stories.tsx",
+      "module": "miniapps/planner/pack/src/renderer/workbench/PlannerScreens.stories.tsx",
+      "tags": [
+        "miniapp:planner",
+        "layer:surface",
+        "status:ready",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "miniapps-planner-screens--day-empty",
+      "title": "Miniapps/Planner/Screens",
+      "root": "Miniapps",
+      "name": "Day Empty",
+      "importPath": "../../miniapps/planner/pack/src/renderer/workbench/PlannerScreens.stories.tsx",
+      "module": "miniapps/planner/pack/src/renderer/workbench/PlannerScreens.stories.tsx",
+      "tags": [
+        "miniapp:planner",
+        "layer:surface",
+        "status:ready"
+      ]
+    },
+    {
+      "id": "miniapps-planner-screens--focus",
+      "title": "Miniapps/Planner/Screens",
+      "root": "Miniapps",
+      "name": "Focus",
+      "importPath": "../../miniapps/planner/pack/src/renderer/workbench/PlannerScreens.stories.tsx",
+      "module": "miniapps/planner/pack/src/renderer/workbench/PlannerScreens.stories.tsx",
+      "tags": [
+        "miniapp:planner",
+        "layer:surface",
+        "status:ready",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "miniapps-planner-screens--inbox",
+      "title": "Miniapps/Planner/Screens",
+      "root": "Miniapps",
+      "name": "Inbox",
+      "importPath": "../../miniapps/planner/pack/src/renderer/workbench/PlannerScreens.stories.tsx",
+      "module": "miniapps/planner/pack/src/renderer/workbench/PlannerScreens.stories.tsx",
+      "tags": [
+        "miniapp:planner",
+        "layer:surface",
+        "status:ready",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "miniapps-planner-screens--inbox-empty",
+      "title": "Miniapps/Planner/Screens",
+      "root": "Miniapps",
+      "name": "Inbox Empty",
+      "importPath": "../../miniapps/planner/pack/src/renderer/workbench/PlannerScreens.stories.tsx",
+      "module": "miniapps/planner/pack/src/renderer/workbench/PlannerScreens.stories.tsx",
+      "tags": [
+        "miniapp:planner",
+        "layer:surface",
+        "status:ready"
+      ]
+    },
+    {
+      "id": "miniapps-planner-screens--offline",
+      "title": "Miniapps/Planner/Screens",
+      "root": "Miniapps",
+      "name": "Offline",
+      "importPath": "../../miniapps/planner/pack/src/renderer/workbench/PlannerScreens.stories.tsx",
+      "module": "miniapps/planner/pack/src/renderer/workbench/PlannerScreens.stories.tsx",
+      "tags": [
+        "miniapp:planner",
+        "layer:surface",
+        "status:ready",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "miniapps-planner-screens--projects",
+      "title": "Miniapps/Planner/Screens",
+      "root": "Miniapps",
+      "name": "Projects",
+      "importPath": "../../miniapps/planner/pack/src/renderer/workbench/PlannerScreens.stories.tsx",
+      "module": "miniapps/planner/pack/src/renderer/workbench/PlannerScreens.stories.tsx",
+      "tags": [
+        "miniapp:planner",
+        "layer:surface",
+        "status:ready",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "miniapps-planner-screens--rituals",
+      "title": "Miniapps/Planner/Screens",
+      "root": "Miniapps",
+      "name": "Rituals",
+      "importPath": "../../miniapps/planner/pack/src/renderer/workbench/PlannerScreens.stories.tsx",
+      "module": "miniapps/planner/pack/src/renderer/workbench/PlannerScreens.stories.tsx",
+      "tags": [
+        "miniapp:planner",
+        "layer:surface",
+        "status:ready"
+      ]
+    },
+    {
+      "id": "miniapps-planner-screens--tags",
+      "title": "Miniapps/Planner/Screens",
+      "root": "Miniapps",
+      "name": "Tags",
+      "importPath": "../../miniapps/planner/pack/src/renderer/workbench/PlannerScreens.stories.tsx",
+      "module": "miniapps/planner/pack/src/renderer/workbench/PlannerScreens.stories.tsx",
+      "tags": [
+        "miniapp:planner",
+        "layer:surface",
+        "status:ready",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "miniapps-planner-screens--task-detail-screen",
+      "title": "Miniapps/Planner/Screens",
+      "root": "Miniapps",
+      "name": "Task Detail Screen",
+      "importPath": "../../miniapps/planner/pack/src/renderer/workbench/PlannerScreens.stories.tsx",
+      "module": "miniapps/planner/pack/src/renderer/workbench/PlannerScreens.stories.tsx",
+      "tags": [
+        "miniapp:planner",
+        "layer:surface",
+        "status:ready",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "miniapps-planner-screens--upcoming",
+      "title": "Miniapps/Planner/Screens",
+      "root": "Miniapps",
+      "name": "Upcoming",
+      "importPath": "../../miniapps/planner/pack/src/renderer/workbench/PlannerScreens.stories.tsx",
+      "module": "miniapps/planner/pack/src/renderer/workbench/PlannerScreens.stories.tsx",
+      "tags": [
+        "miniapp:planner",
+        "layer:surface",
+        "status:ready"
+      ]
+    },
+    {
+      "id": "miniapps-planner-screens--week",
+      "title": "Miniapps/Planner/Screens",
+      "root": "Miniapps",
+      "name": "Week",
+      "importPath": "../../miniapps/planner/pack/src/renderer/workbench/PlannerScreens.stories.tsx",
+      "module": "miniapps/planner/pack/src/renderer/workbench/PlannerScreens.stories.tsx",
+      "tags": [
+        "miniapp:planner",
+        "layer:surface",
+        "status:ready",
         "play-fn"
       ]
     },

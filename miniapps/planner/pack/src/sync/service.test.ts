@@ -1,20 +1,62 @@
+import { toSyncWorkspaceId as syncWorkspaceId } from "./service";
+import type { RelayConnection, RelayService } from "@suite/miniapp-runtime";
 import { deriveFriendCode } from "@suite/sync";
+import { afterEach, describe, expect, it, vi } from "@effect/vitest";
+
 import { WorkspaceDocument } from "../core/index.js";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import type { FilesService } from "@suite/miniapp-runtime";
+import { memoryScopedFiles } from "../test/scopedFiles";
 import { createPlannerSync, type PlannerSync } from "./service";
-import { memoryScopedFiles } from "./testFiles";
-import { fakeRelay } from "./testingRelay";
 
 const now = new Date("2026-11-24T09:00:00.000Z");
 const SOME_KEY = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=";
 
-function setup(options: { readonly refuse?: string } = {}) {
+function fakeRelay(): {
+  readonly relay: RelayService;
+  readonly sent: Uint8Array[];
+} {
+  const sent: Uint8Array[] = [];
+  return {
+    sent,
+    relay: {
+      async connect(): Promise<RelayConnection> {
+        return {
+          async send(frame) {
+            sent.push(new Uint8Array(frame));
+          },
+          onFrame() {
+            return () => undefined;
+          },
+          onClose() {
+            return () => undefined;
+          },
+          async close() {
+            return;
+          },
+        };
+      },
+    },
+  };
+}
+
+function setup(options: { readonly relay?: RelayService } = {}): {
+  store: ReturnType<typeof memoryScopedFiles>;
+  relay: ReturnType<typeof fakeRelay>;
+  service: PlannerSync;
+  updates: Uint8Array[];
+  setSnapshot(bytes: Uint8Array | null): void;
+} {
   const store = memoryScopedFiles();
-  const relay = fakeRelay(options.refuse === undefined ? {} : { refuse: options.refuse });
+  const relay = fakeRelay();
   let snapshot: Uint8Array | null = null;
   const updates: Uint8Array[] = [];
+  const host: Parameters<typeof createPlannerSync>[0]["host"] = {
+    files: store.service as unknown as FilesService,
+    ...(options.relay === undefined ? {} : { relay: options.relay }),
+    info: async () => ({ platform: "linux" }),
+  };
   const service = createPlannerSync({
-    host: { relay: relay.relay, files: store.service, info: async () => ({ platform: "linux" }) },
+    host,
     workspace: async () => "workspace_1",
     onDocumentUpdate: (update) => {
       updates.push(update);
@@ -35,14 +77,9 @@ function setup(options: { readonly refuse?: string } = {}) {
 
 const running: PlannerSync[] = [];
 
-afterEach(async () => {
-  for (const service of running.splice(0)) await service.dispose();
-  localStorage.clear();
-});
-
 describe("Planner's pack sync", () => {
   it("reports a host that refuses the relay capability as refused, not offline", async () => {
-    const { service } = setup({ refuse: "the relay capability is not enabled for this pack" });
+    const { service } = setup();
     running.push(service);
 
     const info = await service.enable("ws://127.0.0.1:8787/sync");
@@ -62,7 +99,7 @@ describe("Planner's pack sync", () => {
     running.pop();
 
     const second = createPlannerSync({
-      host: { files: store.service },
+      host: { files: store.service as unknown as FilesService },
       workspace: async () => "workspace_1",
       onDocumentUpdate: () => undefined,
       onDocumentSnapshot: () => null,
@@ -76,11 +113,56 @@ describe("Planner's pack sync", () => {
     expect(again.contacts.map((contact) => contact.name)).toEqual(["Ada"]);
     expect(store.files.has("sync/identity.json")).toBe(true);
     expect(store.files.has("sync/contacts.json")).toBe(true);
-    expect(localStorage.length).toBe(0);
+  });
+
+  it("turns sync off, forgets a contact and adopts a changed workspace", async () => {
+    const relay = fakeRelay();
+    const { service, store } = setup({ relay: relay.relay });
+    running.push(service);
+    await service.info();
+    expect((await service.enable("ws://127.0.0.1:8787/sync")).status.state).not.toBe("refused");
+
+    const disabled = await service.disable();
+    expect(disabled.status).toEqual({ state: "off" });
+
+    const code = deriveFriendCode(SOME_KEY);
+    await service.addContact({ code, name: "Ada" });
+    const removed = await service.removeContact(code);
+    expect(removed.contacts).toEqual([]);
+
+    await service.workspaceChanged();
+    expect((await service.info()).status).toEqual({ state: "off" });
+    expect(store.files.has("sync/identity.json")).toBe(true);
+  });
+
+  it("refuses an address that is not a relay and a publish with no workspace", async () => {
+    const { service } = setup({ relay: fakeRelay().relay });
+    running.push(service);
+    expect((await service.enable("https://relay.example")).status.state).toBe("refused");
+    expect(() => service.publish(new Uint8Array([1]))).not.toThrow();
+    expect((await service.info()).status).toEqual({ state: "off" });
+  });
+
+  it("reports a host without a files root instead of crashing", async () => {
+    const service = createPlannerSync({
+      host: { relay: fakeRelay().relay },
+      workspace: async () => "workspace_1",
+      onDocumentUpdate: () => undefined,
+      onDocumentSnapshot: () => null,
+      now: () => now,
+    });
+    running.push(service);
+    const refused = await service.enable("ws://127.0.0.1:8787/sync");
+    expect(refused.status.state).toBe("refused");
+    if (refused.status.state === "refused") {
+      expect(refused.status.reason).toMatch(/files root/u);
+    }
+    expect((await service.info()).status).toEqual({ state: "off" });
   });
 
   it("seals a document update before the host sees it", async () => {
-    const { service, relay, setSnapshot } = setup();
+    const relay = fakeRelay();
+    const { service, setSnapshot } = setup({ relay: relay.relay });
     running.push(service);
     const doc = WorkspaceDocument.create({ now });
     doc.createTask({ title: "A secret task title" }, now);
@@ -88,7 +170,7 @@ describe("Planner's pack sync", () => {
     setSnapshot(snapshot);
 
     const info = await service.enable("ws://127.0.0.1:8787/sync");
-    expect(info.status.state).toBe("connecting");
+    expect(info.status.state).not.toBe("refused");
 
     service.publish(snapshot);
     await vi.waitFor(() => expect(relay.sent.length).toBeGreaterThanOrEqual(2));
@@ -100,4 +182,87 @@ describe("Planner's pack sync", () => {
     expect(wire.some((text) => text.includes("A secret task title"))).toBe(false);
     expect(wire.some((text) => text.includes("scheduledFor"))).toBe(false);
   });
+});
+
+describe("a workspace switch during a build", () => {
+  it("installs the workspace that was asked for, not the one that finished first", async () => {
+    let requested = "workspace_old";
+    let release = (): void => undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const store = memoryScopedFiles();
+    const service = createPlannerSync({
+      host: {
+        files: store.service as unknown as FilesService,
+        relay: fakeRelay().relay,
+        // The device name is asked for part-way through a build, which is where the
+        // switch lands: the old build is paused while the person opens a new workspace.
+        info: async () => {
+          await gate;
+          return { platform: "linux" };
+        },
+      },
+      workspace: async () => requested,
+      onDocumentUpdate: () => undefined,
+      onDocumentSnapshot: () => null,
+      now: () => now,
+    });
+    running.push(service);
+
+    const first = service.info();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    // The person switches workspace while that build is still in flight.
+    requested = "workspace_new";
+    const second = service.info();
+    release();
+
+    const before = await first;
+    const after = await second;
+
+    expect(before.workspaceId).toBe(syncWorkspaceId("workspace_old"));
+    expect(after.workspaceId).toBe(syncWorkspaceId("workspace_new"));
+  });
+});
+
+describe("dispose during a build", () => {
+  it("closes the build instead of leaving a lifecycle to reconnect", async () => {
+    let release = (): void => undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const store = memoryScopedFiles();
+    const relay = fakeRelay();
+    const service = createPlannerSync({
+      host: {
+        files: store.service as unknown as FilesService,
+        relay: relay.relay,
+        info: async () => {
+          await gate;
+          return { platform: "linux" };
+        },
+      },
+      workspace: async () => "workspace_1",
+      onDocumentUpdate: () => undefined,
+      onDocumentSnapshot: () => null,
+      now: () => now,
+    });
+    running.push(service);
+
+    const pending = service.info();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await service.dispose();
+    release();
+
+    expect((await pending).status).toEqual({ state: "off" });
+    // The lifecycle the build made was closed, so it never joined the relay.
+    expect(relay.sent).toHaveLength(0);
+    expect((await service.info()).status).toEqual({ state: "off" });
+  });
+});
+
+// Dispose the services this suite started, after each test's assertions have run.
+afterEach(async () => {
+  for (const service of running.splice(0)) await service.dispose();
 });

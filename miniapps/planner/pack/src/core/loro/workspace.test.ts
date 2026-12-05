@@ -1,5 +1,6 @@
 import { LoroList, LoroMap, LoroText } from "loro-crdt";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "@effect/vitest";
+import { Result } from "effect";
 
 import { WorkspaceDocument } from "./WorkspaceDocument";
 
@@ -195,6 +196,6 @@ describe("WorkspaceDocument", () => {
   it("should validate a loaded document", () => {
     const workspace = createWorkspace();
     workspace.createTask({ title: "Draft" }, now);
-    expect(workspace.validate().isOk()).toBe(true);
+    expect(Result.isSuccess(workspace.validate())).toBe(true);
   });
 });

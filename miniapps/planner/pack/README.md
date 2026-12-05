@@ -5,9 +5,10 @@ app and `miniapps/planner/package.json` owns the shipped version. The layout is 
 [docs/spec/repo-structure.md R2.2](../../../docs/spec/repo-structure.md#2-packs), and the authoring
 steps live in [the pack authoring reference](../../../docs/developer/reference/miniapp-authoring.md).
 
-- `manifest.json` is the source manifest; its version tracks the app's `package.json`, and its
+- `miniapp.json` is the source manifest; its version tracks the app's `package.json`, and its
   `documents` entry declares the workspace at `SCHEMA_VERSION` from `miniapps/planner/pack/src/core` with the
-  `reminders` projection. The document layer lives in `miniapps/planner/pack/src/core`.
+  `reminders` projection. `sync.documents` names that same workspace as the one document sync covers.
+  The document layer lives in `miniapps/planner/pack/src/core`.
 - `capabilities` declares `documents`, `files`, `notifications` and `recents`. `recents` lets the
   launcher list the host's rows for this pack. `optionalCapabilities` declares `relay`: Desk serves
   the opaque frame transport, and a host without it runs the same pack as a local-only planner
@@ -19,14 +20,16 @@ steps live in [the pack authoring reference](../../../docs/developer/reference/m
 - `src/bridge.ts` is the adapter: the host document envelope carries a Loro snapshot unchanged, and
   the pack owns the schema, the snapshot export/import codec and the reminder projection. The
   debounce, boundary flush, picker handle lifecycle, notices and disposal come from
-  `@suite/pack-runtime`'s shared bridge; this file keeps Planner's `WorkspaceDocument`.
-- `src/sync/` is Planner's sync, run inside the pack. `service.ts` gives the shared
-  `@suite/sync-desktop` lifecycle a pack-side identity, store and transport; `identity.ts` keeps the
-  Ed25519 installation key in `sync/identity.json`; `stores.ts` keeps the group, relay pin, cursor,
-  pending join and contacts under the pack's `files` root; `transport.ts` is the WebSocket-shaped
-  adapter over `window.suite.relay`. The relay sees sealed frames only: the host never receives a
-  document, a key or a path. `browserNode.ts` and `browserSyncDesktop.ts` are build aliases that keep
-  the Node-only halves of the shared packages out of the renderer bundle.
+  `@suite/miniapp-runtime`'s shared bridge; this file keeps Planner's `WorkspaceDocument`.
+- `src/sync/` is Planner's sync, run inside the pack. It is the shared
+  `@suite/miniapp-runtime/relay` lifecycle — group, sealed frames, ordered apply, durable cursor,
+  reconnect and pending join — over the superapp's opaque-frame relay service, the same seam Chat
+  and Canvas use. `service.ts` adds only Planner's opaque workspace id, its identity and its
+  people-facing sentences. `identity.ts` keeps the Ed25519 installation key in
+  `sync/identity.json`; the shared stores keep the group, relay pin, cursor, pending join and
+  contacts under the pack's `files` root. `gap.ts` reads the relay's `joined` greeting and refuses
+  to pretend when retention dropped frames this device missed. The relay sees sealed frames only:
+  the host never receives a document, a key or a path.
 - `src/projection.ts` is the declared reminder projection: it returns display rows from one
   snapshot and never schedules, polls or shows a notification. The host calls it on save and on
   open, then owns the queue and delivery.

@@ -1,12 +1,14 @@
 import type { LoroDoc } from "loro-crdt";
 
 import type { DateKey } from "../dates";
+import { taskNotFound } from "../errors";
 import { createId } from "../ids";
 import {
   type ChecklistItem,
   type Recurrence,
   type Task,
   type TaskStatus,
+  decodeSync,
   taskSchema,
 } from "../schema";
 import { ROOTS } from "./constants";
@@ -30,13 +32,6 @@ export type NewTaskInput = {
 
 export type TaskPatch = Partial<Omit<Task, "id" | "createdAt">>;
 
-class TaskNotFoundError extends Error {
-  constructor(readonly taskId: string) {
-    super(`Task ${taskId} does not exist`);
-    this.name = "TaskNotFoundError";
-  }
-}
-
 export function listTasks(doc: LoroDoc): Task[] {
   const tasks: Task[] = [];
   for (const value of doc.getMap(ROOTS.tasks).values()) {
@@ -53,14 +48,14 @@ export function getTask(doc: LoroDoc, id: string): Task | undefined {
 
 function requireTask(doc: LoroDoc, id: string): Task {
   const task = getTask(doc, id);
-  if (!task) throw new TaskNotFoundError(id);
+  if (!task) throw taskNotFound(id);
   return task;
 }
 
 export function createTask(doc: LoroDoc, input: NewTaskInput, now: Date = new Date()): Task {
   const timestamp = now.toISOString();
   const scheduledFor = input.scheduledFor ?? null;
-  const task = taskSchema.parse({
+  const task = decodeSync(taskSchema, {
     id: createId("task"),
     title: input.title.trim(),
     projectId: input.projectId ?? null,
@@ -95,14 +90,14 @@ export function updateTask(
   // A new time is a new reminder. Keeping the old `remindedAt` would make the app treat the
   // replacement as already delivered, so changing (or clearing) `remindAt` resets it.
   const reminderChanged = changes.remindAt !== undefined && changes.remindAt !== current.remindAt;
-  const next = taskSchema.parse({
+  const next = decodeSync(taskSchema, {
     ...current,
     ...changes,
     ...(reminderChanged ? { remindedAt: null } : {}),
     updatedAt: now.toISOString(),
   });
   const map = asMap(doc.getMap(ROOTS.tasks).get(id));
-  if (!map) throw new TaskNotFoundError(id);
+  if (!map) throw taskNotFound(id);
   const keys = [...Object.keys(changes), ...(reminderChanged ? ["remindedAt"] : []), "updatedAt"];
   writeFields(map, next, keys);
   doc.commit();

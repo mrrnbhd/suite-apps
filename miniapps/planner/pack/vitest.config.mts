@@ -6,11 +6,11 @@ import { defineConfig } from "vitest/config";
 const runtime = fileURLToPath(
   new URL("../../../packages/miniapp-runtime/src/index.ts", import.meta.url),
 );
-const ui = fileURLToPath(new URL("../../../packages/ui/src/index.ts", import.meta.url));
-const browserNode = fileURLToPath(new URL("./src/sync/browserNode.ts", import.meta.url));
-const browserSyncDesktop = fileURLToPath(
-  new URL("./src/sync/browserSyncDesktop.ts", import.meta.url),
+const relay = fileURLToPath(
+  new URL("../../../packages/miniapp-runtime/src/relay.ts", import.meta.url),
 );
+const sync = fileURLToPath(new URL("../../../packages/sync/src/index.ts", import.meta.url));
+const ui = fileURLToPath(new URL("../../../packages/ui/src/index.ts", import.meta.url));
 const repoRoot = fileURLToPath(new URL("../../../", import.meta.url));
 
 export default defineConfig({
@@ -21,6 +21,14 @@ export default defineConfig({
   root: fileURLToPath(new URL(".", import.meta.url)),
   server: { fs: { allow: [repoRoot] } },
   cacheDir: fileURLToPath(new URL("../.dev/vitest", import.meta.url)),
+  resolve: {
+    alias: [
+      { find: /^@suite\/miniapp-runtime\/relay$/, replacement: relay },
+      { find: /^@suite\/miniapp-runtime$/, replacement: runtime },
+      { find: /^@suite\/sync$/, replacement: sync },
+      { find: /^@suite\/ui$/, replacement: ui },
+    ],
+  },
   test: {
     testTimeout: 20_000,
     projects: [
@@ -32,20 +40,20 @@ export default defineConfig({
         },
       },
       {
-        plugins: [react()],
-        resolve: {
-          alias: [
-            { find: "@suite/miniapp-runtime/sync", replacement: browserSyncDesktop },
-            { find: "@suite/miniapp-runtime", replacement: runtime },
-            { find: "@suite/sync/node", replacement: browserNode },
-            { find: "@suite/ui", replacement: ui },
-          ],
+        // Sync runs a real WebSocket to a real headless relay, so it is a Node suite.
+        test: {
+          name: "planner-sync",
+          environment: "node",
+          include: ["src/sync/**/*.test.ts"],
         },
+      },
+      {
+        plugins: [react()],
         test: {
           name: "planner-pack",
           environment: "jsdom",
           include: ["src/**/*.test.{ts,tsx}"],
-          exclude: ["src/core/**"],
+          exclude: ["src/core/**", "src/sync/**"],
           setupFiles: ["./src/renderer/test/setup.ts"],
         },
       },

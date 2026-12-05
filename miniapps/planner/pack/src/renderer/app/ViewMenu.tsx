@@ -1,6 +1,6 @@
-import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
+import { DropdownMenu, DropdownMenuItem } from "@suite/ui";
 import { todayKey } from "../../core/index.js";
-import { Check, ChevronDown } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 
 import { useUiStore } from "../store/uiStore";
 import { resolveView, views } from "./views";
@@ -24,8 +24,8 @@ export function ViewMenu() {
   }
 
   return (
-    <DropdownMenu.Root>
-      <DropdownMenu.Trigger asChild>
+    <DropdownMenu
+      trigger={
         <button
           type="button"
           aria-label={`Switch view (${active.label})`}
@@ -35,31 +35,23 @@ export function ViewMenu() {
           <span className="min-w-0 flex-1 truncate text-left">{active.label}</span>
           <ChevronDown size={13} aria-hidden="true" />
         </button>
-      </DropdownMenu.Trigger>
-      <DropdownMenu.Portal>
-        <DropdownMenu.Content
-          align="start"
-          sideOffset={6}
-          className="z-50 min-w-44 rounded-lg border border-line bg-panel p-1 shadow-xl"
-        >
-          {Object.values(views).map((destination) => {
-            const Icon = destination.icon;
-            const current = destination.id === view;
-            return (
-              <DropdownMenu.Item
-                key={destination.id}
-                aria-current={current ? "page" : undefined}
-                onSelect={() => go(destination.id)}
-                className="flex cursor-default select-none items-center gap-2 rounded-md px-2 py-1.5 text-[12px] text-ink outline-none data-[highlighted]:bg-raised"
-              >
-                <Icon size={14} />
-                <span className="flex-1">{destination.label}</span>
-                {current ? <Check size={13} aria-hidden="true" /> : null}
-              </DropdownMenu.Item>
-            );
-          })}
-        </DropdownMenu.Content>
-      </DropdownMenu.Portal>
-    </DropdownMenu.Root>
+      }
+      sideOffset={6}
+      className="min-w-44"
+    >
+      {Object.values(views).map((destination) => {
+        const Icon = destination.icon;
+        const current = destination.id === view;
+        return (
+          <DropdownMenuItem
+            key={destination.id}
+            label={destination.label}
+            icon={<Icon size={14} />}
+            current={current}
+            onSelect={() => go(destination.id)}
+          />
+        );
+      })}
+    </DropdownMenu>
   );
 }

@@ -1,8 +1,10 @@
 import type { LoroDoc } from "loro-crdt";
 
+import { eventNotFound } from "../errors";
+
 import type { DateKey } from "../dates";
 import { createId } from "../ids";
-import { type CalendarEvent, calendarEventSchema } from "../schema";
+import { type CalendarEvent, calendarEventSchema, decodeSync } from "../schema";
 import { ROOTS } from "./constants";
 import { asMap, definedEntries, readRecord, writeFields } from "./helpers";
 
@@ -34,7 +36,7 @@ export function createEvent(
   now: Date = new Date(),
 ): CalendarEvent {
   const timestamp = now.toISOString();
-  const event = calendarEventSchema.parse({
+  const event = decodeSync(calendarEventSchema, {
     ...input,
     id: createId("event"),
     notes: input.notes ?? "",
@@ -55,15 +57,15 @@ export function updateEvent(
   now: Date = new Date(),
 ): CalendarEvent {
   const current = getEvent(doc, id);
-  if (!current) throw new Error(`Event ${id} does not exist`);
+  if (!current) throw eventNotFound(id);
   const changes = Object.fromEntries(definedEntries(patch)) as Partial<CalendarEvent>;
-  const next = calendarEventSchema.parse({
+  const next = decodeSync(calendarEventSchema, {
     ...current,
     ...changes,
     updatedAt: now.toISOString(),
   });
   const map = asMap(doc.getMap(ROOTS.events).get(id));
-  if (!map) throw new Error(`Event ${id} is not a map`);
+  if (!map) throw eventNotFound(id);
   writeFields(map, next, [...Object.keys(changes), "updatedAt"]);
   doc.commit();
   return next;

@@ -1,3 +1,4 @@
+import { Result } from "effect";
 import type {
   CommandProviderRequest,
   CommandProviderResponse,
@@ -30,6 +31,9 @@ export const PLANNER_SCOPES_ENTRY = "scopes";
 export const PLANNER_PACK_ID = "planner";
 
 export const QUICK_TASK_COMMAND = "planner.quick-task";
+export const COMPLETE_TASK_COMMAND = "planner.complete-task";
+export const MOVE_TASK_COMMAND = "planner.move-task";
+export const SCHEDULE_TASK_COMMAND = "planner.schedule-task";
 export const TODAY_COMMAND = "planner.today";
 export const INBOX_COMMAND = "planner.inbox";
 
@@ -54,19 +58,18 @@ export function plannerInboxLink(): string {
 
 /** The view a planner deep link names, for the renderer's one resolver. */
 export function plannerDeepLinkView(url: string): "today" | "inbox" | null {
-  let parsed: URL;
-  try {
-    parsed = new URL(url);
-  } catch {
-    return null;
-  }
+  const parsed = Result.try({
+    try: () => new URL(url),
+    catch: () => null,
+  });
+  if (Result.isFailure(parsed)) return null;
   if (
-    parsed.protocol !== "suite:" ||
-    parsed.hostname.toLowerCase() !== PLANNER_PACK_ID
+    parsed.success.protocol !== "suite:" ||
+    parsed.success.hostname.toLowerCase() !== PLANNER_PACK_ID
   ) {
     return null;
   }
-  const path = parsed.pathname.replace(/\/+$/u, "");
+  const path = parsed.success.pathname.replace(/\/+$/u, "");
   if (path === "/today") return "today";
   if (path === "/inbox") return "inbox";
   return null;
@@ -167,43 +170,137 @@ export function captureTask(
         ? (parsed.dateKey ?? day)
         : parsed.dateKey;
 
-  try {
-    const task = document.createTask(
-      {
-        title: parsed.title,
-        scheduledFor,
-        estimateMinutes: parsed.estimateMinutes,
-        priority: parsed.priority,
-        source: "command-surface",
-      },
-      now,
-    );
-    const where =
-      scheduledFor === null
-        ? "the inbox"
-        : scheduledFor === day
-          ? "Today"
-          : scheduledFor;
-    return {
-      task,
-      response: {
-        ok: true,
-        message: `Added “${task.title}” to ${where}.`,
-        open: plannerTaskLink(task.id),
-      },
-    };
-  } catch (error) {
-    return {
-      task: null,
-      response: {
-        ok: false,
-        message:
-          error instanceof Error
-            ? error.message
-            : "Planner could not add that task.",
-      },
-    };
+  const created = Result.try({
+    try: () =>
+      document.createTask(
+        {
+          title: parsed.title,
+          scheduledFor,
+          estimateMinutes: parsed.estimateMinutes,
+          priority: parsed.priority,
+          source: "command-surface",
+        },
+        now,
+      ),
+    catch: (cause) =>
+      cause instanceof Error ? cause.message : "Planner could not add that task.",
+  });
+  if (Result.isFailure(created)) {
+    return { task: null, response: { ok: false, message: created.failure } };
   }
+
+  const task = created.success;
+  const where =
+    scheduledFor === null ? "the inbox" : scheduledFor === day ? "Today" : scheduledFor;
+  return {
+    task,
+    response: {
+      ok: true,
+      message: `Added “${task.title}” to ${where}.`,
+      open: plannerTaskLink(task.id),
+    },
+  };
+}
+
+function argument(request: Extract<CommandProviderRequest, { kind: "commands" }>, name: string) {
+  return (request.arguments[name] ?? "").trim();
+}
+
+function mutationMessage(cause: unknown): string {
+  return cause instanceof Error ? cause.message : "Planner could not change that task.";
+}
+
+function resolveDay(value: string, today: string): string | null {
+  const parsed = parseCapture(value, today);
+  return parsed.dateKey;
+}
+
+function completeTask(
+  document: WorkspaceDocument,
+  request: Extract<CommandProviderRequest, { kind: "commands" }>,
+  now: Date,
+): CommandProviderResponse {
+  const taskId = argument(request, "taskId");
+  if (taskId.length === 0) {
+    return { ok: false, message: "Planner needs a task id to complete." };
+  }
+  const occurrence = argument(request, "occurrence");
+  const changed = Result.try({
+    try: () =>
+      document.completeTask(
+        taskId,
+        occurrence.length === 0 ? null : occurrence,
+        now,
+      ),
+    catch: mutationMessage,
+  });
+  if (Result.isFailure(changed)) return { ok: false, message: changed.failure };
+  return {
+    ok: true,
+    message: `Completed “${changed.success.title}”.`,
+    open: plannerTaskLink(changed.success.id),
+  };
+}
+
+function moveTask(
+  document: WorkspaceDocument,
+  request: Extract<CommandProviderRequest, { kind: "commands" }>,
+  now: Date,
+): CommandProviderResponse {
+  const taskId = argument(request, "taskId");
+  if (taskId.length === 0) {
+    return { ok: false, message: "Planner needs a task id to move." };
+  }
+  const day = argument(request, "date");
+  const today = todayKey(now);
+  const scheduledFor =
+    day.length === 0 || day === "inbox" ? null : resolveDay(day, today);
+  if (day.length > 0 && day !== "inbox" && scheduledFor === null) {
+    return { ok: false, message: `Planner does not understand the day “${day}”.` };
+  }
+  const changed = Result.try({
+    try: () => document.scheduleTask(taskId, scheduledFor, now),
+    catch: mutationMessage,
+  });
+  if (Result.isFailure(changed)) return { ok: false, message: changed.failure };
+  return {
+    ok: true,
+    message:
+      scheduledFor === null
+        ? `Moved “${changed.success.title}” to the inbox.`
+        : `Moved “${changed.success.title}” to ${scheduledFor}.`,
+    open: plannerTaskLink(changed.success.id),
+  };
+}
+
+function scheduleTask(
+  document: WorkspaceDocument,
+  request: Extract<CommandProviderRequest, { kind: "commands" }>,
+  now: Date,
+): CommandProviderResponse {
+  const taskId = argument(request, "taskId");
+  if (taskId.length === 0) {
+    return { ok: false, message: "Planner needs a task id to schedule." };
+  }
+  const day = argument(request, "date");
+  if (day.length === 0) {
+    return { ok: false, message: "Planner needs a day to schedule." };
+  }
+  const today = todayKey(now);
+  const scheduledFor = resolveDay(day, today);
+  if (scheduledFor === null) {
+    return { ok: false, message: `Planner does not understand the day “${day}”.` };
+  }
+  const changed = Result.try({
+    try: () => document.scheduleTask(taskId, scheduledFor, now),
+    catch: mutationMessage,
+  });
+  if (Result.isFailure(changed)) return { ok: false, message: changed.failure };
+  return {
+    ok: true,
+    message: `Scheduled “${changed.success.title}” for ${scheduledFor}.`,
+    open: plannerTaskLink(changed.success.id),
+  };
 }
 
 export function handlePlannerCommand(
@@ -215,6 +312,15 @@ export function handlePlannerCommand(
   if (request.commandId === QUICK_TASK_COMMAND) {
     return captureTask(document, request.scope, request.arguments, now)
       .response;
+  }
+  if (request.commandId === COMPLETE_TASK_COMMAND) {
+    return completeTask(document, request, now);
+  }
+  if (request.commandId === MOVE_TASK_COMMAND) {
+    return moveTask(document, request, now);
+  }
+  if (request.commandId === SCHEDULE_TASK_COMMAND) {
+    return scheduleTask(document, request, now);
   }
   if (request.commandId === TODAY_COMMAND) {
     return { ok: true, message: "Opened Today.", open: plannerTodayLink() };

@@ -5,10 +5,9 @@ import {
   type Project,
   todayKey,
 } from "../../core/index.js";
-import { Button } from "@suite/ui";
+import { Button, Checkbox } from "@suite/ui";
 import { Inbox, Maximize2 } from "lucide-react";
 import { CaptureBar } from "../capture/CaptureBar";
-import { TaskCheckbox } from "../components/TaskCheckbox";
 import { useReplica, useWorkspaceSnapshot } from "../store/snapshotStore";
 import { useUiStore } from "../store/uiStore";
 import { TaskDetail } from "../task/TaskDetail";
@@ -60,7 +59,8 @@ export function InboxView() {
                   key={task.id}
                   className="group flex items-start gap-2 rounded-xl border border-transparent px-2 py-2.5 transition-colors hover:border-line hover:bg-panel sm:gap-3 sm:px-3"
                 >
-                  <TaskCheckbox
+                  <Checkbox
+                    className="touch"
                     checked={false}
                     onCheckedChange={() => replica.document.completeTask(task.id)}
                     label={`Complete ${task.title}`}

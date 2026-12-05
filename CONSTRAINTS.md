@@ -83,14 +83,14 @@ and an expiry, and the direction is up, never down.
 | Bundle budget | Recorded per desktop and mobile artifact; must not grow | `pnpm build` plus the release size check | recorded in the release page | `@suite/desk` | 2027-06-01 |
 
 `pnpm test --coverage` runs each project's own suite with coverage enabled.
-`pnpm check:coverage` runs `scripts/coverage-changed.mjs`: it runs the
-`@suite/sync` suite with V8 coverage, reads the added line numbers from
-`git diff --unified=0`, and fails when fewer than 80% of the added statement
-lines are covered. The command is scoped to `packages/sync/src` while it is the
-recorded baseline; another package joins when it has the same coverage
-baseline. A file the suite never loads has no coverage entry and is outside the
-intersection; the project coverage number records that gap rather than counting
-it as covered. `pnpm check:mutation` runs Stryker on the changed shared-package files
+`pnpm check:coverage` runs `scripts/coverage-changed.mjs` over each project in
+its `TARGETS` list: it runs that project's suite with V8 coverage, reads the
+added line numbers from `git diff --unified=0`, and fails when fewer than 80% of
+the added statement lines are covered. `--package @suite/planner` measures one
+project; the measured result is what a report quotes, not a hand count. A file
+the suite never loads has no coverage entry and is outside the intersection; the
+project coverage number records that gap rather than counting it as covered.
+`pnpm check:mutation` runs Stryker on the changed shared-package files
 only, using `stryker.config.json` and `vitest.mutation.config.mts`. A whole-tree
 mutation run is not a gate; it is the nightly job when one exists. The recorded
 sync baseline took seven minutes, so a changed-file run is the affordable gate.

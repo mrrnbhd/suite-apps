@@ -1,7 +1,8 @@
+import { Effect, Result } from "effect";
 import { LoroDoc } from "loro-crdt";
-import { err, ok, type Result } from "neverthrow";
 
 import type { DateKey } from "../dates";
+import { workspaceDocumentError, type WorkspaceDocumentError } from "../errors";
 import type {
   CalendarEvent,
   DayRecord,
@@ -34,7 +35,7 @@ import {
   startFocusSession,
   updateFocusSession,
 } from "./focus";
-import { ensureCurrentSchema, initializeMeta, readMeta } from "./meta";
+import { ensureCurrentSchema, initializeMeta, readMeta, type WorkspaceSchemaError } from "./meta";
 import { getNote, getNoteContainerId, getNoteDoc, getNoteText, setNote } from "./notes";
 import { createProject, deleteProject, listProjects, updateProject } from "./projects";
 import { ensureSettings, readSettings, updateSettings } from "./settings";
@@ -58,7 +59,7 @@ import {
 } from "./tasks";
 
 /**
- * The only writer of a workspace. Every mutation validates through Zod before it commits, and
+ * The only writer of a workspace. Every mutation decodes through Effect `Schema` before it commits, and
  * every field is written on its own key so concurrent edits merge instead of clobbering a record.
  */
 export class WorkspaceDocument {
@@ -84,15 +85,33 @@ export class WorkspaceDocument {
     return new WorkspaceDocument(doc);
   }
 
+  /**
+   * Open a snapshot, migrate it, and keep a refusal in the typed error channel.
+   *
+   * The renderer still calls `fromSnapshot`, which runs this once at the document
+   * boundary; new code should prefer `open` so a newer schema is a value it can
+   * show rather than an exception.
+   */
+  static open(
+    bytes: Uint8Array,
+  ): Effect.Effect<WorkspaceDocument, WorkspaceDocumentError | WorkspaceSchemaError> {
+    return Effect.gen(function* () {
+      const doc = yield* Effect.try({
+        try: () => LoroDoc.fromSnapshot(bytes),
+        catch: workspaceDocumentError,
+      });
+      // A replica must not reuse the peer id baked into the snapshot, or its first edit collides
+      // with the document that produced it.
+      doc.setPeerId(randomPeerId());
+      // Older documents are upgraded here, and a newer one is refused here: both before any caller
+      // can read a record through this build's schema.
+      const migratedFrom = yield* ensureCurrentSchema(doc);
+      return new WorkspaceDocument(doc, migratedFrom);
+    });
+  }
+
   static fromSnapshot(bytes: Uint8Array): WorkspaceDocument {
-    const doc = LoroDoc.fromSnapshot(bytes);
-    // A replica must not reuse the peer id baked into the snapshot, or its first edit collides
-    // with the document that produced it.
-    doc.setPeerId(randomPeerId());
-    // Older documents are upgraded here, and a newer one is refused here: both before any caller
-    // can read a record through this build's schema.
-    const migratedFrom = ensureCurrentSchema(doc);
-    return new WorkspaceDocument(doc, migratedFrom);
+    return Effect.runSync(WorkspaceDocument.open(bytes));
   }
 
   /** Escape hatch for the note editor, which binds a ProseMirror view to a Loro text container. */
@@ -117,12 +136,11 @@ export class WorkspaceDocument {
     return readWorkspaceSnapshot(this.#doc);
   }
 
-  validate(): Result<WorkspaceSnapshot, Error> {
-    try {
-      return ok(this.getSnapshot());
-    } catch (error) {
-      return err(error instanceof Error ? error : new Error(String(error)));
-    }
+  validate(): Result.Result<WorkspaceSnapshot, WorkspaceDocumentError> {
+    return Result.try({
+      try: () => this.getSnapshot(),
+      catch: workspaceDocumentError,
+    });
   }
 
   // Tasks
