@@ -35,8 +35,8 @@ export function ChatApp() {
   const conversation = selectedConversation(state);
 
   useEffect(() => {
-    if (state.phase === "loading") load(undefined);
-  }, [load, state.phase]);
+    load(undefined);
+  }, [load]);
 
   useEffect(
     () =>

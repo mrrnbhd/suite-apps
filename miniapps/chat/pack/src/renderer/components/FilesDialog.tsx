@@ -25,17 +25,17 @@ export function FilesDialog() {
     <Modal open={open} onClose={() => closeDialog(undefined)} label="Files" size="md">
       <div className="flex flex-col gap-4">
         <div>
-          <h2 className="text-[15px] font-semibold tracking-tight">Files</h2>
-          <p className="mt-1 text-[12px] leading-relaxed text-[var(--ink-muted)]">
+          <h2 className="text-[length:var(--text-title,15px)] font-semibold tracking-tight">Files</h2>
+          <p className="mt-1 text-[length:var(--text-label,12px)] leading-relaxed text-[var(--ink-muted)]">
             Export writes a plaintext copy of this conversation as{" "}
-            <span className="font-mono text-[11px]">suite.chat.conversation</span> JSON. It leaves
-            the encrypted workspace boundary, so keep it where you would keep any readable copy.
+            <span className="font-mono text-[length:var(--text-caption,11px)]">suite.chat.conversation</span> JSON. This build
+            does not encrypt the conversation at rest, so keep the file where you would keep any readable copy.
           </p>
         </div>
 
         <div className="rounded-lg border border-[var(--hairline)] bg-[var(--surface)] p-3">
-          <h3 className="text-[12px] font-medium">Export</h3>
-          <p className="mt-1 text-[11px] leading-relaxed text-[var(--ink-muted)]">
+          <h3 className="text-[length:var(--text-label,12px)] font-medium">Export</h3>
+          <p className="mt-1 text-[length:var(--text-caption,11px)] leading-relaxed text-[var(--ink-muted)]">
             {conversation === null
               ? "Choose a conversation first. Export writes the one that is open."
               : `Write “${conversation.title}” to a file you choose.`}
@@ -55,8 +55,8 @@ export function FilesDialog() {
         </div>
 
         <div className="rounded-lg border border-[var(--hairline)] bg-[var(--surface)] p-3">
-          <h3 className="text-[12px] font-medium">Import</h3>
-          <p className="mt-1 text-[11px] leading-relaxed text-[var(--ink-muted)]">
+          <h3 className="text-[length:var(--text-label,12px)] font-medium">Import</h3>
+          <p className="mt-1 text-[length:var(--text-caption,11px)] leading-relaxed text-[var(--ink-muted)]">
             Open a conversation file as a new conversation. The open conversation stays untouched,
             even when the file is refused.
           </p>
@@ -72,12 +72,12 @@ export function FilesDialog() {
         </div>
 
         {files.error === null ? null : (
-          <p role="alert" className="text-[12px] leading-relaxed text-[var(--danger)]">
+          <p role="alert" className="text-[length:var(--text-label,12px)] leading-relaxed text-[var(--danger)]">
             {files.error}
           </p>
         )}
         {files.message === null || files.error !== null ? null : (
-          <p role="status" className="text-[12px] leading-relaxed text-[var(--ink-muted)]">
+          <p role="status" className="text-[length:var(--text-label,12px)] leading-relaxed text-[var(--ink-muted)]">
             {files.message}
           </p>
         )}

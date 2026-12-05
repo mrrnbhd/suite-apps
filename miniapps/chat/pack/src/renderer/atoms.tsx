@@ -71,7 +71,12 @@ export function createChatAtoms(port: ChatPort) {
       const current = get(state);
       get.set(state, { ...current, phase: "loading", error: null });
       const next = yield* port.load();
-      get.set(state, { ...next, dialog: current.dialog });
+      const selectedId =
+        current.selectedId !== null &&
+        next.conversations.some((conversation) => conversation.id === current.selectedId)
+          ? current.selectedId
+          : next.selectedId;
+      get.set(state, { ...next, selectedId, dialog: current.dialog });
     }).pipe(
       Effect.catchTag("ChatFailure", (error: ChatFailure) =>
         Effect.sync(() => {
@@ -264,6 +269,8 @@ export function createChatAtoms(port: ChatPort) {
 
   const joinInvite = command<string>((link) => port.joinInvite(link));
 
+  const cancelJoin = command<void>(() => port.cancelJoin());
+
   const refreshRelay = command<void>(() => port.relayConfig());
 
   const connectRelay = Atom.fn((input: { address: string; pin: string }, get) =>
@@ -321,6 +328,7 @@ export function createChatAtoms(port: ChatPort) {
     addContact,
     createInvite,
     joinInvite,
+    cancelJoin,
     refreshRelay,
     connectRelay,
     disconnectRelay,
