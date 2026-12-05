@@ -7,6 +7,7 @@ import {
   inviteRecordSchema,
   type MemberRole,
   memberRoleSchema,
+  parseWith,
   type RemovalRecord,
   type RoleRecord,
   removalRecordSchema,
@@ -187,7 +188,10 @@ export class FileHostStore implements HostStore {
   }
 
   async loadRoles(workspaceId: string): Promise<readonly RoleRecord[]> {
-    return readLines(this.rolePath(workspaceId), (value) => roleRecordSchema.safeParse(value).data);
+    return readLines(this.rolePath(workspaceId), (value) => {
+      const parsed = parseWith(roleRecordSchema, value);
+      return parsed.ok ? parsed.value : undefined;
+    });
   }
 
   async appendRole(workspaceId: string, record: RoleRecord): Promise<void> {
@@ -195,10 +199,10 @@ export class FileHostStore implements HostStore {
   }
 
   async loadInvites(workspaceId: string): Promise<readonly InviteRecord[]> {
-    return readLines(
-      this.invitePath(workspaceId),
-      (value) => inviteRecordSchema.safeParse(value).data,
-    );
+    return readLines(this.invitePath(workspaceId), (value) => {
+      const parsed = parseWith(inviteRecordSchema, value);
+      return parsed.ok ? parsed.value : undefined;
+    });
   }
 
   async appendInvite(workspaceId: string, record: InviteRecord): Promise<void> {
@@ -215,8 +219,8 @@ export class FileHostStore implements HostStore {
 
   async loadRemovals(workspaceId: string): Promise<readonly RemovalRecord[]> {
     return readLines(this.removalPath(workspaceId), (value) => {
-      const parsed = removalRecordSchema.safeParse(value);
-      return parsed.success ? parsed.data : undefined;
+      const parsed = parseWith(removalRecordSchema, value);
+      return parsed.ok ? parsed.value : undefined;
     });
   }
 
@@ -270,9 +274,9 @@ export class FileHostStore implements HostStore {
         frames.push(entry);
         continue;
       }
-      const legacy = frameSchema.safeParse(value);
-      if (legacy.success) {
-        frames.push({ index: legacyIndex, frame: legacy.data });
+      const legacy = parseWith(frameSchema, value);
+      if (legacy.ok) {
+        frames.push({ index: legacyIndex, frame: legacy.value });
         legacyIndex += 1;
       }
     }
@@ -319,8 +323,8 @@ function storedFrame(value: unknown): StoredFrame | undefined {
   if (record.type !== "frame") return undefined;
   const index = record.index;
   if (typeof index !== "number" || !Number.isInteger(index) || index < 0) return undefined;
-  const parsed = frameSchema.safeParse(record.frame);
-  return parsed.success ? { index, frame: parsed.data } : undefined;
+  const parsed = parseWith(frameSchema, record.frame);
+  return parsed.ok ? { index, frame: parsed.value } : undefined;
 }
 
 /** The next position a file records, or null for a file that predates the record. */
@@ -369,9 +373,9 @@ function pinnedKey(value: unknown): PinnedKey | undefined {
 function invitedWith(value: unknown): Pick<PinnedKey, "invitedWith"> | undefined {
   if (typeof value !== "object" || value === null) return undefined;
   const record = value as Record<string, unknown>;
-  const role = memberRoleSchema.safeParse(record.role);
-  if (typeof record.inviteId !== "string" || !role.success) return undefined;
-  return { invitedWith: { inviteId: record.inviteId, role: role.data } };
+  const role = parseWith(memberRoleSchema, record.role);
+  if (typeof record.inviteId !== "string" || !role.ok) return undefined;
+  return { invitedWith: { inviteId: record.inviteId, role: role.value } };
 }
 
 function safeJson(line: string): unknown {

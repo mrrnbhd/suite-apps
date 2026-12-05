@@ -1,5 +1,6 @@
 import { normaliseFingerprint } from "./fingerprint.js";
 import { inviteIdSchema, workspaceIdSchema } from "./ids.js";
+import { parseWith } from "./schema.js";
 
 /**
  * The payload a future phone scans to meet a relay.
@@ -84,10 +85,10 @@ export function parseRelayLink(text: string): RelayLinkParse {
   if ((workspaceId === null) !== (inviteId === null)) {
     return { ok: false, reason: "That relay code has half an invitation. Ask for a fresh one." };
   }
-  if (workspaceId !== null && !workspaceIdSchema.safeParse(workspaceId).success) {
+  if (workspaceId !== null && !parseWith(workspaceIdSchema, workspaceId).ok) {
     return { ok: false, reason: "That relay code names a workspace that is not an id." };
   }
-  if (inviteId !== null && !inviteIdSchema.safeParse(inviteId).success) {
+  if (inviteId !== null && !parseWith(inviteIdSchema, inviteId).ok) {
     return { ok: false, reason: "That relay code has a malformed invitation." };
   }
 

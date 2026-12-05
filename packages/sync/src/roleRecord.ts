@@ -1,7 +1,8 @@
-import { z } from "zod";
+import { Schema } from "effect";
 import { canonicalJson } from "./canonical.js";
 import { deviceIdSchema, workspaceIdSchema } from "./ids.js";
 import { type MemberRole, memberRoleSchema } from "./roles.js";
+import { strictSchema } from "./schema.js";
 
 /**
  * Who may write, kept beside the group rather than inside it.
@@ -14,21 +15,21 @@ import { type MemberRole, memberRoleSchema } from "./roles.js";
  * Records are chained per device by `seq` rather than in one global log, so two owners
  * changing different people's roles cannot collide.
  */
-export const roleRecordSchema = z
-  .object({
+export const roleRecordSchema = strictSchema(
+  Schema.Struct({
     workspaceId: workspaceIdSchema,
     /** The device whose role this sets. */
     deviceId: deviceIdSchema,
     role: memberRoleSchema,
     /** Monotonic per device: the next record for a device is the last one plus one. */
-    seq: z.number().int().nonnegative(),
+    seq: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
     /** The device that wrote it. Must be an owner, or the device claiming ownership first. */
     signerId: deviceIdSchema,
-    signature: z.string().min(1),
-  })
-  .strict();
+    signature: Schema.NonEmptyString,
+  }),
+);
 
-export type RoleRecord = z.infer<typeof roleRecordSchema>;
+export type RoleRecord = typeof roleRecordSchema.Type;
 
 export interface RoleState {
   readonly workspaceId: string;
@@ -36,7 +37,7 @@ export interface RoleState {
   readonly roles: Readonly<Record<string, MemberRole>>;
 }
 
-export const roleRejectionSchema = z.enum([
+export const roleRejectionSchema = Schema.Literals([
   "wrong-workspace",
   "invalid-signature",
   "wrong-seq",
@@ -45,13 +46,7 @@ export const roleRejectionSchema = z.enum([
   "role-unchanged",
 ]);
 
-export type RoleRejection =
-  | "wrong-workspace"
-  | "invalid-signature"
-  | "wrong-seq"
-  | "not-owner"
-  | "last-owner"
-  | "role-unchanged";
+export type RoleRejection = typeof roleRejectionSchema.Type;
 
 export type RoleResult =
   | { readonly ok: true; readonly state: RoleState }

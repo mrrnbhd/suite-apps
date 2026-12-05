@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "@effect/vitest";
 import { addInvite, createInviteState, invitedRole, liveInvite, spendInvite } from "./invite.js";
 
 const workspaceId = "a".repeat(64);

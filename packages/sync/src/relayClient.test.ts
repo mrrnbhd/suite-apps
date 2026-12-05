@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "@effect/vitest";
 import { RELAY_PROTOCOL_VERSION } from "./relay.js";
 import { createRelayClient, type RelayWebSocket, signFrame } from "./relayClient.js";
 

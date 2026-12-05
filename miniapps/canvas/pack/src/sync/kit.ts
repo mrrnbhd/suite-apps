@@ -1,6 +1,6 @@
 import { gcm } from "@noble/ciphers/aes.js";
 import { scrypt } from "@noble/hashes/scrypt.js";
-import { type DeviceGroup, decodeGroup, encodeGroup, genesisRecordSchema } from "@suite/sync";
+import { type DeviceGroup, decodeGroup, encodeGroup, genesisRecordSchema, parses } from "@suite/sync";
 
 import { decodeStoreText, encodeStoreText } from "./files.js";
 import type { StoredIdentityFile } from "./identity.js";
@@ -165,8 +165,8 @@ function storedRoot(value: unknown): unknown | null {
   if (typeof value !== "object" || value === null) return null;
   const record = value as Record<string, unknown>;
   if (typeof record.publicKey !== "string" || typeof record.privateKey !== "string") return null;
-  const genesis = genesisRecordSchema.safeParse(record.genesis);
-  return genesis.success ? value : null;
+  const genesis = parses(genesisRecordSchema, record.genesis);
+  return genesis ? value : null;
 }
 
 function openSealed(sealed: NonNullable<KitFile["sealed"]>, passphrase: string | null): KitPayload {

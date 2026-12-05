@@ -9,7 +9,6 @@ import {
   RELAY_PROTOCOL_VERSION,
   type RelayHostMessage,
   roleRecordPayload,
-  sealedFrameSchema,
 } from "@suite/sync";
 import { describe, expect, it } from "vitest";
 import { deviceIdFromPublicKey, ed25519Verifier } from "./crypto.js";
@@ -138,7 +137,7 @@ function keyPackageMessage(actor: ReturnType<typeof device>) {
       deviceId: actor.deviceId,
       publicKey: actor.publicKey,
       name: "a test device",
-      frame: sealedFrameSchema.parse({ ...header, signature: actor.sign(framePayload(header)) }),
+      frame: { ...header, signature: actor.sign(framePayload(header)) },
     };
   });
 }

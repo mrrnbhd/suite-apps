@@ -1,5 +1,5 @@
 import { generateKeyPairSync } from "node:crypto";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "@effect/vitest";
 import {
   addContact,
   contactForCode,
@@ -11,6 +11,7 @@ import {
 } from "./contacts.js";
 import { deriveFriendCode, formatFriendCode } from "./friendCode.js";
 import { deviceIdFromPublicKey, type FriendInvite } from "./friendInvite.js";
+import { parses, parseWith } from "./schema.js";
 
 function key(): string {
   const { publicKey } = generateKeyPairSync("ed25519");
@@ -87,7 +88,7 @@ describe("a contact added by code", () => {
 
   it("normalises a display form when a contacts file is read", () => {
     const code = deriveFriendCode(key());
-    const parsed = contactsFileSchema.parse({
+    const parsed = parseWith(contactsFileSchema, {
       version: 1,
       contacts: [
         {
@@ -98,13 +99,15 @@ describe("a contact added by code", () => {
         },
       ],
     });
-    expect(parsed.contacts[0]?.code).toBe(code);
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    expect(parsed.value.contacts[0]?.code).toBe(code);
 
     expect(
-      contactsFileSchema.safeParse({
+      parses(contactsFileSchema, {
         version: 1,
         contacts: [{ code: "not a code", name: "Ada", addedAt: at.toISOString(), trusted: true }],
-      }).success,
+      }),
     ).toBe(false);
   });
 

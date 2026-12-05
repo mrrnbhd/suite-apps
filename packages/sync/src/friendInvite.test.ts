@@ -1,5 +1,5 @@
 import { createHash, createPublicKey, generateKeyPairSync, sign, verify } from "node:crypto";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "@effect/vitest";
 import { addContact, learnContact, resolveFriendInvite } from "./contacts.js";
 import { formatFingerprint } from "./fingerprint.js";
 import { deriveFriendCode, formatFriendCode } from "./friendCode.js";
@@ -11,6 +11,7 @@ import {
   verifyFriendInvite,
 } from "./friendInvite.js";
 import { formatInvite, parseInvite } from "./inviteLink.js";
+import { parses } from "./schema.js";
 
 const ED25519_SPKI_PREFIX = Buffer.from("302a300506032b6570032100", "hex");
 const PIN = formatFingerprint("cd".repeat(32));
@@ -132,7 +133,7 @@ describe("a signed friend invitation", () => {
     };
     const signed = { ...unsigned, signature: owner.sign(friendInvitePayload(unsigned)) };
 
-    expect(friendInviteSchema.safeParse(signed).success).toBe(false);
+    expect(parses(friendInviteSchema, signed)).toBe(false);
     expect(verifyFriendInvite(signed, verifier)).toEqual({ ok: false, reason: "expired" });
   });
 
@@ -140,7 +141,7 @@ describe("a signed friend invitation", () => {
     // 00:30 at +01:00 is 23:30 UTC on the previous day. Compared as text it looks later
     // than 00:00Z; compared as an instant it has already passed.
     const { record } = make({ expiresAt: "2099-01-01T00:30:00.000+01:00" });
-    expect(friendInviteSchema.safeParse(record).success).toBe(true);
+    expect(parses(friendInviteSchema, record)).toBe(true);
     expect(verifyFriendInvite(record, verifier, new Date("2099-01-01T00:00:00.000Z"))).toEqual({
       ok: false,
       reason: "expired",

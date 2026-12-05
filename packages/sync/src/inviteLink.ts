@@ -2,6 +2,7 @@ import { decodeBase64Url, encodeBase64Url } from "./base64.js";
 import { canonicalJson } from "./canonical.js";
 import { type FriendInvite, friendInviteSchema } from "./friendInvite.js";
 import { inviteIdSchema, workspaceIdSchema } from "./ids.js";
+import { parseWith } from "./schema.js";
 
 /**
  * The thing one person sends another.
@@ -98,12 +99,12 @@ export function parseInvite(text: string): InviteParse {
   }
 
   const workspaceId = url.searchParams.get("w") ?? "";
-  if (!workspaceIdSchema.safeParse(workspaceId).success) {
+  if (!parseWith(workspaceIdSchema, workspaceId).ok) {
     return { ok: false, reason: "That invitation is incomplete. Ask for a fresh one." };
   }
 
   const inviteId = url.searchParams.get("i") ?? "";
-  if (!inviteIdSchema.safeParse(inviteId).success) {
+  if (!parseWith(inviteIdSchema, inviteId).ok) {
     return { ok: false, reason: "That invitation is incomplete. Ask for a fresh one." };
   }
 
@@ -123,9 +124,9 @@ function parseEnvelope(
   } catch {
     return damaged();
   }
-  const parsed = friendInviteSchema.safeParse(value);
-  if (!parsed.success) return damaged();
-  return { ok: true, value: parsed.data };
+  const parsed = parseWith(friendInviteSchema, value);
+  if (!parsed.ok) return damaged();
+  return { ok: true, value: parsed.value };
 }
 
 function damaged(): { readonly ok: false; readonly reason: string } {

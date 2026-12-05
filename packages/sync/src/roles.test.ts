@@ -1,13 +1,15 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "@effect/vitest";
 import { canInvite, canWrite, hasRole, memberRoleSchema, roleRank } from "./roles.js";
+import { parses, parseWith } from "./schema.js";
 
 describe("member roles", () => {
   it("accepts the three roles and refuses anything else", () => {
     for (const role of ["owner", "editor", "viewer"]) {
-      expect(memberRoleSchema.parse(role)).toBe(role);
+      const parsed = parseWith(memberRoleSchema, role);
+      expect(parsed.ok && parsed.value).toBe(role);
     }
     for (const value of ["admin", "", "Owner", null, 1]) {
-      expect(memberRoleSchema.safeParse(value).success).toBe(false);
+      expect(parses(memberRoleSchema, value)).toBe(false);
     }
   });
 

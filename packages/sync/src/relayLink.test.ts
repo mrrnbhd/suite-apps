@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "@effect/vitest";
 import { formatFingerprint } from "./fingerprint.js";
 import { formatRelayLink, parseRelayLink } from "./relayLink.js";
 

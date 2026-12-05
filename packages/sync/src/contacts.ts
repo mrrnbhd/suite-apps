@@ -1,8 +1,9 @@
-import { z } from "zod";
+import { Schema, SchemaGetter } from "effect";
 import { decodeBase64, decodeBase64Url } from "./base64.js";
 import { deriveFriendCode, parseFriendCode } from "./friendCode.js";
 import { deviceIdFromPublicKey, type FriendInvite } from "./friendInvite.js";
 import { deviceIdSchema } from "./ids.js";
+import { strictSchema } from "./schema.js";
 
 /**
  * The contact value type, and the decision an invitation gets.
@@ -17,42 +18,48 @@ import { deviceIdSchema } from "./ids.js";
  * separators. Reading the display form here would let a hand-edited file hold a code that
  * no lookup can find, so a valid display form is normalised on the way in.
  */
-const friendCodeSchema = z.string().transform((value, context) => {
-  const parsed = parseFriendCode(value);
-  if (!parsed.ok) {
-    context.addIssue({ code: "custom", message: parsed.reason });
-    return z.NEVER;
-  }
-  return parsed.code;
-});
+const friendCodeSchema = Schema.String.check(
+  Schema.makeFilter((value) => {
+    const parsed = parseFriendCode(value);
+    return parsed.ok ? undefined : parsed.reason;
+  }),
+).pipe(
+  Schema.decodeTo(Schema.String, {
+    decode: SchemaGetter.transform((value) => {
+      const parsed = parseFriendCode(value);
+      return parsed.ok ? parsed.code : value;
+    }),
+    encode: SchemaGetter.transform((code) => code),
+  }),
+);
 
-export const syncContactSchema = z
-  .object({
+export const syncContactSchema = strictSchema(
+  Schema.Struct({
     /** The canonical code, which is also the key in the app's file. */
     code: friendCodeSchema,
     /** The name the person gave them. Never supplied by a relay. */
-    name: z.string().min(1).max(120),
+    name: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(120)),
     /** Filled in when the code came with a key, or by the first signed invitation. */
-    deviceId: deviceIdSchema.optional(),
+    deviceId: Schema.optional(deviceIdSchema),
     /** Base64 of the 32 raw Ed25519 bytes; the half a code cannot be reversed into. */
-    publicKey: z.string().min(1).optional(),
-    addedAt: z.string().min(1),
-    lastSeenAt: z.string().min(1).optional(),
+    publicKey: Schema.optional(Schema.NonEmptyString),
+    addedAt: Schema.NonEmptyString,
+    lastSeenAt: Schema.optional(Schema.NonEmptyString),
     /** Marked by the person. Adding a contact is the explicit act, so this starts true. */
-    trusted: z.boolean(),
-  })
-  .strict();
+    trusted: Schema.Boolean,
+  }),
+);
 
-export type SyncContact = z.infer<typeof syncContactSchema>;
+export type SyncContact = typeof syncContactSchema.Type;
 
-export const contactsFileSchema = z
-  .object({
-    version: z.literal(1),
-    contacts: z.array(syncContactSchema),
-  })
-  .strict();
+export const contactsFileSchema = strictSchema(
+  Schema.Struct({
+    version: Schema.Literal(1),
+    contacts: Schema.Array(syncContactSchema),
+  }),
+);
 
-export type ContactsFile = z.infer<typeof contactsFileSchema>;
+export type ContactsFile = typeof contactsFileSchema.Type;
 
 export type FriendInviteResolution =
   | { readonly status: "known"; readonly code: string; readonly contact: SyncContact }

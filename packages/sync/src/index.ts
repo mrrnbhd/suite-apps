@@ -236,4 +236,11 @@ export {
   memberRoleSchema,
   roleRank,
 } from "./roles.js";
+export {
+  describeIssues,
+  parses,
+  parseWith,
+  type SyncIssue,
+  type SyncParse,
+} from "./schema.js";
 export { isProtocolCompatible, SYNC_PROTOCOL_VERSION } from "./version.js";

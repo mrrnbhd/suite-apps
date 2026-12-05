@@ -12,6 +12,7 @@ import {
   learnContact,
   type NewContact,
   normaliseFingerprint,
+  parseWith,
   removeContact as removeFromBook,
   type SyncContact,
 } from "@suite/sync";
@@ -231,8 +232,8 @@ export function createPackSyncStores({ files, workspaceId }: PackStoreFiles): Sy
 
     contacts: {
       async load(): Promise<readonly SyncContact[]> {
-        const parsed = contactsFileSchema.safeParse(await readJson(files, CONTACTS_PATH));
-        return parsed.success ? parsed.data.contacts : [];
+        const parsed = parseWith(contactsFileSchema, await readJson(files, CONTACTS_PATH));
+        return parsed.ok ? parsed.value.contacts : [];
       },
       async remember(contacts, input: NewContact) {
         const next = addToBook(contacts, input);
