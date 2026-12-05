@@ -1,0 +1,32 @@
+{
+  "name": "@suite/chat",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "suite": {
+    "miniapp": true
+  },
+  "description": "Suite Chat: one local conversation document on the miniapp contract.",
+  "scripts": {
+    "build": "vite build --config pack/vite.config.ts",
+    "build:miniapp": "pnpm --dir ../.. run build:libs && pnpm run build && node ../../scripts/miniapp.mjs --dir .dev/pack --out .dev/chat.suiteminiapp",
+    "typecheck": "tsc --noEmit -p pack/tsconfig.json",
+    "test": "vitest run --config pack/vitest.config.mts",
+    "check": "pnpm typecheck && pnpm test",
+    "check:full": "pnpm check"
+  },
+  "dependencies": {
+    "@suite/miniapp": "workspace:*",
+    "@suite/miniapp-runtime": "workspace:*",
+    "effect": "4.2.0",
+    "loro-crdt": "^1.17.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.5",
+    "fast-check": "^4.10.2",
+    "typescript": "~5.9.3",
+    "vite": "^8.3.5",
+    "vitest": "5.1.0"
+  },
+  "license": "MIT"
+}
