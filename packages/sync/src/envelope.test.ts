@@ -83,7 +83,9 @@ describe("the encrypted document envelope", () => {
     const headerStart = 14;
     const headerEnd = headerStart + headerLength;
     const text = new TextDecoder().decode(sealed.subarray(headerStart, headerEnd));
-    const spaced = text.replace("{", "{ ");
+    // Corrupt the header on purpose: one extra byte after the opening brace, so
+    // the length prefix no longer matches. Only the first brace matters.
+    const spaced = `{ ${text.slice(1)}`;
     const rewritten = new TextEncoder().encode(spaced);
     const out = new Uint8Array(sealed.length - text.length + rewritten.length);
     out.set(sealed.subarray(0, headerStart));
