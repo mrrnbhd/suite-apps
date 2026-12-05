@@ -2,7 +2,7 @@
 /**
  * Build Budget's renderer as a signed desktop pack.
  *
- *   pnpm budget:pack [--key <base64>] [--out <file.suiteminiapp>] [--version <semver>]
+ *   pnpm budget:miniapp [--key <base64>] [--out <file.suiteminiapp>] [--version <semver>]
  *
  * `miniapps/budget/pack/vite.config.ts` builds the renderer and the prelude into
  * `miniapps/budget/.dev/pack`, which is the pack's build output, not its source.
@@ -110,7 +110,7 @@ function argumentValue(argv, flag) {
 function usage() {
   return `Suite Budget pack
 
-  pnpm budget:pack [--key <base64>] [--out <file.suiteminiapp>] [--version <semver>]
+  pnpm budget:miniapp [--key <base64>] [--out <file.suiteminiapp>] [--version <semver>]
                    [--contract <n>] [--min-host <n>]
 
   --key       Ed25519 private key, base64 PKCS#8 or a bare seed; default
@@ -157,7 +157,7 @@ async function main(argv) {
   const publicKey = requirePinnedSigningKey(key, pinned);
 
   // The renderer resolves shared packages through their published `dist`, as the
-  // monorepo gate does. Build them first so `pnpm budget:pack` works on a clean
+  // monorepo gate does. Build them first so `pnpm budget:miniapp` works on a clean
   // checkout, not only after some other build has run. Budget's core exports its
   // source, so it needs no build step of its own.
   await run(

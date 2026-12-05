@@ -6,6 +6,5 @@ coverage/
 # The host store a local `serve` writes.
 .suite-sync/
 
-# Build output: `pnpm --filter @suite/sync-app package:dir`, or the Flatpak
-# script that runs it, writes the unpacked app elsewhere. Never committed.
+# Build output from `pnpm --filter @suite/sync-server build`. Never committed.
 /dist/

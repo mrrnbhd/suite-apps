@@ -3,7 +3,6 @@ packages:
   - "miniapps/*"
   - "services/*"
   - "services/*/*"
-  - "services/*/packages/*"
   - "packages/*"
   - "site"
 

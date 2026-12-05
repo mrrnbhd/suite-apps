@@ -377,17 +377,11 @@ stays the Linux/APK workstation flow; Windows is built and published by the rele
 
 The relay is not a shipped app any more (#315). There is no new `run.suite.sync` build and no release
 of its own: the signed remote keeps the last published ref, and the superapp is the surface that will run
-and show it. A contributor can still reproduce the last artifact locally:
-
-```sh
-node scripts/flatpak.mjs --app sync                    # package, sign, install locally
-```
-
-Its manifest is `packaging/flatpak/run.suite.sync.yml` and it refuses `--channel`: a channel would be a
-second mailbox on the same data. The `sync-v<version>` tarball releases it used to ship are retired;
-[Leave a relay
-running](./leave-a-relay-running.md#building-the-last-artifact) has the local build detail.
-The build is not published; the superapp seam that takes the relay over is
+and show it. Its app and Flatpak build path are gone, so there is no local reproduction command and no
+manifest: a channel would have been a second mailbox on the same data. The `sync-v<version>` tarball
+releases it used to ship are retired; [Leave a relay
+running](./leave-a-relay-running.md) has the operation guide. The build is not published; the superapp
+seam that takes the relay over is
 [decided in Decisions](../reference/decisions.md#retiring-the-sync-tray-app-315).
 
 ## The miniapp catalogue

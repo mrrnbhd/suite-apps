@@ -37,7 +37,7 @@ steps live in [the pack authoring reference](../../../docs/developer/reference/m
 - `src/PackRender.test.tsx` mounts Canvas's own renderer over the same services the shell's preload
   exposes and opens a board, edits it, saves it, exports it and re-imports it.
 - `vite.config.ts` builds into `miniapps/canvas/.dev/pack`, outside this source tree.
-- `pnpm canvas:pack` builds and signs the archive.
+- `pnpm canvas:miniapp` builds and signs the archive.
 
 Nothing generated belongs here: `node scripts/pack-shape.mjs` fails the gate if a `dist/` or
 `node_modules/` appears under `pack/`.

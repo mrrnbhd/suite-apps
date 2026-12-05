@@ -40,7 +40,7 @@ mise exec -- pnpm docs:explain <node-id>
 mise exec -- pnpm docs:dev          # generate and start the miniapp's Vite dev server
 mise exec -- pnpm docs:build        # generate and build the miniapp renderer
 mise exec -- pnpm docs:clean        # remove .dev, .generated and public/data
-mise exec -- pnpm help:pack         # build and sign the miniapp
+mise exec -- pnpm help:miniapp         # build and sign the miniapp
 ```
 
 The renderer, the docs generator and the miniapp build live in [miniapps/help](../../../miniapps/help); its
@@ -48,7 +48,7 @@ The renderer, the docs generator and the miniapp build live in [miniapps/help](.
 
 ## Packaging
 
-Help is miniapp-only. A signed `.suiteminiapp` builds with `pnpm help:pack`, installs from the Desk
+Help is miniapp-only. A signed `.suiteminiapp` builds with `pnpm help:miniapp`, installs from the Desk
 catalogue or a file, and updates through the miniapp catalogue. The last `run.suite.help` Flatpak stays
 on the signed remote for anyone who already has it, but its local manifest and build lane are gone
 with the shell.

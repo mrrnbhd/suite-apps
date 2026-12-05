@@ -186,7 +186,7 @@ export interface PackRequest {
  * directory, and only `SUITE_DESK_DEV_PACKS=1` in a checkout opts into these.
  */
 export function packsRootFor(appPath: string): string {
-  return join(appPath, "packs");
+  return join(appPath, "builtin-miniapps");
 }
 
 export function packOrigin(id: string, containerId = DEFAULT_CONTAINER_ID): string {

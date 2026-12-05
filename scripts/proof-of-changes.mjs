@@ -183,8 +183,6 @@ function buildLibraries() {
     [
       "--filter",
       "./packages/*",
-      "--filter",
-      "./services/*/packages/*",
       "--workspace-concurrency=2",
       "run",
       "build",

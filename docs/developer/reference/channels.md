@@ -213,13 +213,12 @@ deployment or replaces it. A person uses the one `flatpak install` line the rele
 their last Flatpak refs stay installed and updatable, and their signed miniapps are the install paths
 from now on.
 
-Suite Desk has a live manifest. The retired `run.suite.sync` keeps its manifest so the last build can
-still be reproduced locally; Canvas's, Planner's, Budget's and Help's manifests and launchers are gone
-with their shells, and the last artifacts stay on the remote:
+Suite Desk is the only manifest left. Canvas's, Planner's, Budget's and Help's manifests and launchers
+went with their shells, and the retired `run.suite.sync` manifest went with its app; every last artifact
+stays on the remote:
 
 ```
 packaging/flatpak/run.suite.desk.yml
-packaging/flatpak/run.suite.sync.yml       # retired: reproduce the last artifact only
 ```
 
 The manifest packages the unpacked build `package:dir` produced, using zypak from
@@ -235,7 +234,6 @@ Nothing in the repository has an i18n framework or a translated string, so elect
 ```sh
 node scripts/flatpak.mjs                       # Canvas: package, build, publish, install
 node scripts/flatpak.mjs --app desk             # the superapp, same path
-node scripts/flatpak.mjs --app sync             # the retired relay build, local only
 node scripts/flatpak.mjs --app canvas --no-build   # reuse release/linux-unpacked
 node scripts/flatpak.mjs --app desk --channel slop    # the slop id on branch slop
 flatpak run run.suite.slop.desk
@@ -283,9 +281,9 @@ id, desktop entry, metainfo and icon names.
 
 ### The relay's last Flatpak
 
-`node scripts/flatpak.mjs --app sync` builds `run.suite.sync` from the same unpacked tree and zypak
-base. It is no longer published (#315); the signed remote keeps the last ref and the command is how a
-contributor reproduces that build locally. The last app had two entry points inside the one sandbox:
+The last published `run.suite.sync` build stays on the signed remote, but it is no longer built here
+(#315): its app, manifest and `node scripts/flatpak.mjs --app sync` path are gone. The last app had two
+entry points inside the one sandbox:
 
 ```sh
 flatpak run run.suite.sync                                  # tray app and window
@@ -293,9 +291,9 @@ flatpak run --command=suite-sync run.suite.sync serve …     # the relay withou
 ```
 
 The second is a launcher that runs the app's own binary with `ELECTRON_RUN_AS_NODE=1`, because the
-base app carries no Node runtime. `scripts/flatpak.mjs` refuses `--channel` for Sync: it ships no
-`suite.app.json`, and a channel would be a second mailbox on the same data. The tray is not the target
-surface; the relay becomes a superapp capability, and
+base app carries no Node runtime. It shipped no `suite.app.json`, so it had no channel: a channel would
+have been a second mailbox on the same data. The tray is not the target surface; the relay becomes a
+superapp capability, and
 [Decisions](./decisions.md#retiring-the-sync-tray-app-315) records the two shapes still
 owed.
 
@@ -517,10 +515,10 @@ app: loopback by default, the machine's tailnet when Tailscale is running, or th
 a confirmation. `SUITE_SYNC_BIND` overrides the bind for a test or a superapp unit. The superapp seam that
 owns the relay decides how that choice is stored and shown next.
 
-A contributor can still reproduce the last build from a checkout: `node scripts/flatpak.mjs --app sync`
-publishes it to `suite-local` and installs it from there. That is a local check of the last artifact,
-not a release path. The `sync-v<version>` tarball releases are retired too: they remain downloadable
-history, and nothing in this repository builds, signs or documents one as an install path any more.
+The last build is no longer reproducible from a checkout: its app and Flatpak path are gone, and the
+signed remote is the only place the ref remains. The `sync-v<version>` tarball releases are retired
+too: they remain downloadable history, and nothing in this repository builds, signs or documents one as
+an install path any more.
 
 ## Android APK
 

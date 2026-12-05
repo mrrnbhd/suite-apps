@@ -51,9 +51,9 @@ pnpm android:emulator --start suite-go-atd
 pnpm android:eval "…"     # evaluate an expression in the running WebView
 pnpm android:ax           # the accessibility tree Chromium hands to Android
 pnpm android:ax --assert  # fail on an unnamed interactive node
-pnpm pack:keygen          # a signing keypair, printed once, never stored
-pnpm pack:build -- --dir <dir> --id <id> --name <name> --version <v> --key <base64>
-pnpm --dir ../.. planner:pack   # the one signed Planner artifact, from the repository root
+pnpm miniapp:keygen          # a signing keypair, printed once, never stored
+pnpm miniapp:build -- --dir <dir> --id <id> --name <name> --version <v> --key <base64>
+pnpm --dir ../.. planner:miniapp   # the one signed Planner artifact, from the repository root
 ```
 
 There is no Go-only Planner build. `miniapps/planner` builds the renderer and its bridge once, and

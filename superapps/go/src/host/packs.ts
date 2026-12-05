@@ -61,7 +61,7 @@ export const MAX_ARCHIVE_BYTES = 64 * MIB;
  * than no pack.
  *
  * The private half is a release secret and lives outside this repository, at
- * `~/.config/suite/keys/pack-key` (or wherever `SUITE_KEYS_DIR` points). `pnpm planner:pack`
+ * `~/.config/suite/keys/pack-key` (or wherever `SUITE_KEYS_DIR` points). `pnpm planner:miniapp`
  * reads it from `$SUITE_PACK_KEY` or that file. `pnpm keys status` prints its fingerprint and
  * says whether the key on this machine is the key this constant trusts — the check that matters,
  * because a pack signed by anything else is refused on the device as `untrusted`.

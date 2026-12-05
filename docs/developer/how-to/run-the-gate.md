@@ -49,9 +49,10 @@ exception: its own `ui` row runs the suite. A shared suite that fails names its 
 script checks and the app rows, so `main`'s prelude proves the shared code without waiting for a superapp
 import.
 
-The tracked `dist` check runs first: five packages commit their built output, and the check fails
-when a tracked module imports a local file the commit does not carry. The build would recreate that
-file and hide the failure.
+The tracked `dist` check runs first: no generated build output is committed, and the check fails if
+any `dist/` path is in the index or the commit. The build would recreate that output and hide the
+failure. `pnpm check:fast` builds the shared packages before its typecheck for the same reason: a
+clean checkout has no `dist` until the build makes it.
 
 `@suite/theme` is one of the shared suites. Its test is the palette contrast check: every preset, in
 both modes, holds body text to 4.5:1, focus, `border-strong`, chart marks and the section `hue-*`

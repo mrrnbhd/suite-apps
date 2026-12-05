@@ -604,10 +604,10 @@ jobs:
           canvas_version="$(node -p 'require("./miniapps/canvas/pack/manifest.json").version')"
           help_version="$(node -p 'require("./miniapps/help/pack/manifest.json").version')"
           node scripts/release-index.mjs \
-            --build "pnpm budget:pack --out .dev/release/packs/budget-${budget_version}.suitepack" \
-            --build "pnpm planner:pack --out .dev/release/packs/planner-${planner_version}.suitepack" \
-            --build "pnpm canvas:pack --out .dev/release/packs/canvas-${canvas_version}.suitepack" \
-            --build "pnpm help:pack --out .dev/release/packs/help-${help_version}.suitepack"
+            --build "pnpm budget:miniapp --out .dev/release/packs/budget-${budget_version}.suiteminiapp" \
+            --build "pnpm planner:miniapp --out .dev/release/packs/planner-${planner_version}.suiteminiapp" \
+            --build "pnpm canvas:miniapp --out .dev/release/packs/canvas-${canvas_version}.suiteminiapp" \
+            --build "pnpm help:miniapp --out .dev/release/packs/help-${help_version}.suiteminiapp"
       - name: Attest the Flatpak provenance
         if: inputs.publish && inputs.channel != 'slop'
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2

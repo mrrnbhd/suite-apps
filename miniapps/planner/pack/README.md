@@ -33,7 +33,7 @@ steps live in [the pack authoring reference](../../../docs/developer/reference/m
 - `src/PackRender.test.tsx` mounts Planner's own renderer over the same services the shell's preload
   exposes and exercises a task, a day page, and an export/import pair.
 - `vite.config.ts` builds into `miniapps/planner/.dev/pack`, outside this source tree.
-- `pnpm planner:pack` builds and signs the archive.
+- `pnpm planner:miniapp` builds and signs the archive.
 
 Mobile follows the pack's Tailwind conventions: views trim their gutter below `sm`, and the
 `.touch` utility in `theme/styles.css` gives the pack's own small controls the 44px floor on a

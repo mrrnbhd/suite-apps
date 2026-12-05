@@ -7,7 +7,7 @@
  *     [--publisher-key <base64> [--publisher-id <id>]] \
  *     [--network https://example.com,wss://relay.example.com]
  *
- * The private key is never in this repository. `pnpm pack:keygen` prints a pair once;
+ * The private key is never in this repository. `pnpm miniapp:keygen` prints a pair once;
  * the public half goes into `SUITE_PACK_PUBLIC_KEY` in `packages/miniapp/src/pinnedKey.ts`
  * (`PACK_PUBLIC_KEY` in `superapps/go/src/host/packs.ts` re-exports it, so a rotation edits the
  * shared pin and rebuilds every pack) and the private half is kept wherever release secrets live.
@@ -114,7 +114,7 @@ const core = {
 if (!keyBase64) {
   console.error(
     "No signing key. Set --key <base64> or SUITE_PACK_KEY.\n" +
-      "Generate one with `pnpm pack:keygen`. A pack that is not signed is not installable, by design.",
+      "Generate one with `pnpm miniapp:keygen`. A pack that is not signed is not installable, by design.",
   );
   process.exit(1);
 }

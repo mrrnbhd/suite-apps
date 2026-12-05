@@ -65,7 +65,7 @@ carries its whole payload, not only an entry page.
 
 | Fact | Evidence |
 | --- | --- |
-| Artifact | `miniapps/budget/.dev/budget-<version>.suiteminiapp`, built by `pnpm budget:pack`; version from [its manifest](../../../miniapps/budget/pack/miniapp.json) |
+| Artifact | `miniapps/budget/.dev/budget-<version>.suiteminiapp`, built by `pnpm budget:miniapp`; version from [its manifest](../../../miniapps/budget/pack/miniapp.json) |
 | Signature | `SUITE_PACK_PUBLIC_KEY`, `.sha256` sidecar and every payload hash |
 | Launch metadata | The entry has a CSP naming `default-src 'self'` and `connect-src 'self'` and a module script; this is not a rendered window |
 | Install/remove | Desk's verified path; installed tree, manifest and hashes checked; removal leaves no version and a clean scan |
@@ -79,7 +79,7 @@ carries its whole payload, not only an entry page.
 
 | Fact | Evidence |
 | --- | --- |
-| Artifact | `miniapps/planner/.dev/planner-<version>.suiteminiapp`, built by `pnpm planner:pack`; version from [its manifest](../../../miniapps/planner/pack/miniapp.json) |
+| Artifact | `miniapps/planner/.dev/planner-<version>.suiteminiapp`, built by `pnpm planner:miniapp`; version from [its manifest](../../../miniapps/planner/pack/miniapp.json) |
 | Signature | `SUITE_PACK_PUBLIC_KEY`, `.sha256` sidecar and every payload hash |
 | Launch metadata | The entry has a CSP naming `default-src 'self'` and `connect-src 'self'` and a module script; this is not a rendered window |
 | Install/remove | Desk's verified path; the installed view carries the optional `relay` and `commands` capabilities and the command/scope providers |
@@ -93,7 +93,7 @@ carries its whole payload, not only an entry page.
 
 | Fact | Evidence |
 | --- | --- |
-| Artifact | `miniapps/canvas/.dev/canvas-<version>.suiteminiapp`, built by `pnpm canvas:pack`; version from [its manifest](../../../miniapps/canvas/pack/miniapp.json) |
+| Artifact | `miniapps/canvas/.dev/canvas-<version>.suiteminiapp`, built by `pnpm canvas:miniapp`; version from [its manifest](../../../miniapps/canvas/pack/miniapp.json) |
 | Signature | `SUITE_PACK_PUBLIC_KEY`, `.sha256` sidecar and every payload hash |
 | Launch metadata | The entry has a CSP naming `default-src 'self'` and `connect-src 'self'` and a module script; this is not a rendered window |
 | Install/remove | Desk's verified path; the installed view keeps the optional `relay` capability |
@@ -107,7 +107,7 @@ carries its whole payload, not only an entry page.
 
 | Fact | Evidence |
 | --- | --- |
-| Artifact | `miniapps/help/.dev/help-<version>.suiteminiapp`, built by `pnpm help:pack`; version from [its manifest](../../../miniapps/help/pack/miniapp.json) |
+| Artifact | `miniapps/help/.dev/help-<version>.suiteminiapp`, built by `pnpm help:miniapp`; version from [its manifest](../../../miniapps/help/pack/miniapp.json) |
 | Signature | `SUITE_PACK_PUBLIC_KEY`, `.sha256` sidecar and every payload hash |
 | Launch metadata | The entry has a CSP naming `default-src 'self'` and `connect-src 'self'` and a module script; this is not a rendered window |
 | Install/remove | Desk's verified path; the archive carries the generated index and compiled handbook pages |

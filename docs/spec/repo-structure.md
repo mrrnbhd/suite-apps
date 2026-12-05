@@ -23,7 +23,7 @@ retired.
 index, installs miniapps and opens them. It is the only desktop install path. The legacy Start hub was
 retired in [#314](https://github.com/mrrnbhd/suite-apps/issues/314); its catalogue and Home moved
 here, and a frozen Flatpak keeps its documented `flatpak install` line. Go is the mobile superapp. The
-relay is `services/relay`, with its app and server packages beside it.
+relay is `services/relay`, with the server and its relay store together in one package.
 
 **R1.4** Flatpak manifests live in `packaging/flatpak/`. The spec lives in `docs/spec/`. Cross-app
 docs live in `docs/` in three sections: the handbook, the developer documentation and the

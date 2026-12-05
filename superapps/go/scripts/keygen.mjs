@@ -8,7 +8,7 @@
  * is stored: a key this script wrote to disk would be a key in a repository, and this repository is
  * public.
  *
- *   pnpm pack:keygen
+ *   pnpm miniapp:keygen
  */
 const pair = await crypto.subtle.generateKey({ name: "Ed25519" }, true, ["sign", "verify"]);
 const rawPublic = new Uint8Array(await crypto.subtle.exportKey("raw", pair.publicKey));

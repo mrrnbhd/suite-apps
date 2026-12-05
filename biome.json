@@ -58,7 +58,7 @@
   },
   "overrides": [
     {
-      "includes": ["superapps/desk/packs/**"],
+      "includes": ["superapps/desk/builtin-miniapps/**"],
       "linter": {
         "rules": {
           "correctness": {

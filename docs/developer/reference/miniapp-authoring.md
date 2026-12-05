@@ -58,19 +58,19 @@ point. Budget, Planner, Canvas and Help are the worked examples:
 ```sh
 mise exec -- pnpm --filter @suite/budget run test
 mise exec -- pnpm --filter @suite/budget run typecheck
-mise exec -- pnpm budget:pack
+mise exec -- pnpm budget:miniapp
 
 mise exec -- pnpm --filter @suite/planner run test
 mise exec -- pnpm --filter @suite/planner run typecheck
-mise exec -- pnpm planner:pack
+mise exec -- pnpm planner:miniapp
 
 mise exec -- pnpm --filter @suite/canvas run test
 mise exec -- pnpm --filter @suite/canvas run typecheck
-mise exec -- pnpm canvas:pack
+mise exec -- pnpm canvas:miniapp
 
 mise exec -- pnpm --filter @suite/help run test
 mise exec -- pnpm --filter @suite/help run typecheck
-mise exec -- pnpm help:pack
+mise exec -- pnpm help:miniapp
 ```
 
 All four build to `miniapps/<app>/.dev/pack` and sign the archive from there. The output path is the
@@ -86,7 +86,7 @@ manifest and embedded images unchanged and a re-import returns the same content.
 Help also carries generated content, so its build has a second proof:
 
 ```sh
-mise exec -- pnpm help:pack --check-repro
+mise exec -- pnpm help:miniapp --check-repro
 ```
 
 It builds twice into generated directories and compares every payload path and SHA-256, with no

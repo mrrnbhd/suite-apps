@@ -2,8 +2,8 @@
 /**
  * Build Help's renderer and handbook as a signed desktop pack.
  *
- *   pnpm help:pack [--key <base64>] [--out <file.suiteminiapp>] [--version <semver>]
- *   pnpm help:pack --check-repro
+ *   pnpm help:miniapp [--key <base64>] [--out <file.suiteminiapp>] [--version <semver>]
+ *   pnpm help:miniapp --check-repro
  *
  * `miniapps/help/pack/vite.config.ts` builds Help's renderer, the compiled handbook pages and the
  * generated `public/data` index into `miniapps/help/.dev/pack`, which is the pack's build output, not
@@ -220,9 +220,9 @@ function argumentValue(argv, flag) {
 function usage() {
   return `Suite Help pack
 
-  pnpm help:pack [--key <base64>] [--out <file.suiteminiapp>] [--version <semver>]
+  pnpm help:miniapp [--key <base64>] [--out <file.suiteminiapp>] [--version <semver>]
                  [--contract <n>] [--min-host <n>]
-  pnpm help:pack --check-repro
+  pnpm help:miniapp --check-repro
 
   --key          Ed25519 private key, base64 PKCS#8 or a bare seed; default
                  $${KEYS.pack.env}, then the pack key in the Suite keys directory
@@ -299,7 +299,7 @@ async function main(argv) {
   const publicKey = requirePinnedSigningKey(key, pinned);
 
   // The renderer resolves shared packages through their published `dist`, as the monorepo gate
-  // does. Build them first so `pnpm help:pack` works on a clean checkout, not only after some other
+  // does. Build them first so `pnpm help:miniapp` works on a clean checkout, not only after some other
   // build has run.
   await run(
     "pnpm",

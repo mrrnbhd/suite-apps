@@ -2,7 +2,7 @@
 /**
  * Build Canvas's renderer as a signed desktop pack.
  *
- *   pnpm canvas:pack [--key <base64>] [--out <file.suiteminiapp>] [--version <semver>]
+ *   pnpm canvas:miniapp [--key <base64>] [--out <file.suiteminiapp>] [--version <semver>]
  *
  * `miniapps/canvas/pack/vite.config.ts` builds the renderer and its bridge into
  * `miniapps/canvas/.dev/pack`, which is the pack's build output, not its source.
@@ -118,7 +118,7 @@ function argumentValue(argv, flag) {
 function usage() {
   return `Suite Canvas pack
 
-  pnpm canvas:pack [--key <base64>] [--out <file.suiteminiapp>] [--version <semver>]
+  pnpm canvas:miniapp [--key <base64>] [--out <file.suiteminiapp>] [--version <semver>]
                     [--contract <n>] [--min-host <n>]
 
   --key       Ed25519 private key, base64 PKCS#8 or a bare seed; default
@@ -165,7 +165,7 @@ async function main(argv) {
   const publicKey = requirePinnedSigningKey(key, pinned);
 
   // The renderer resolves shared packages through their published `dist`, as the monorepo gate
-  // does. Build them first so `pnpm canvas:pack` works on a clean checkout, not only after some
+  // does. Build them first so `pnpm canvas:miniapp` works on a clean checkout, not only after some
   // other build has run.
   await run(
     "pnpm",

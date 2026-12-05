@@ -58,9 +58,8 @@ For the product story and the influences behind it, read
 | Path                                    | What it is                                                                                                                                                                  |
 | --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `packages/protocol`                     | `@suite/sync`: ids, roles, signed membership and role records, invites, sealed frames, relay messages, relay codes and QR. The root is pure and defines no document format. |
-| `packages/host`                         | `@suite/host`: the relay — frame admission, the numbered frame log, the file store, the WebSocket server and the loopback console.                                          |
-| `src`                                   | `suite-sync`: the CLI over `@suite/host` (`serve`, `status`, `--version`) and the host-supervised `child` entry.                                                            |
-| `app`                                   | `@suite/sync-app`: the Electron app the last `run.suite.sync` build packaged. It is not published any more; its tray and window are retired.                                |
+| `src/relay-store`                       | The relay: frame admission, the numbered frame log, the file store, the WebSocket server and the loopback console.                                                         |
+| `src`                                   | `suite-sync`: the CLI over the relay store (`serve`, `status`, `--version`) and the superapp-supervised `child` entry.                                                      |
 | [docs/host/sync](../../docs/developer/reference/sync/) | Protocol, threat model, and the decisions behind them.                                                                                                                      |
 
 ## Commands
@@ -81,15 +80,15 @@ refuses to start without it. The CLI runs `serve` in the foreground; the retired
 relay and kept no second copy of its frames. The store is a directory of `<workspaceId>.frames.jsonl`
 files; there is no `workspace init`, `membership.json` or `snapshot.loro`.
 
-The last published app made and kept the TLS pair under the relay store's `tls/` directory, mode 0600,
-so the fingerprint survived a restart. Its window showed that fingerprint and opened the console; a
-relay you run by hand uses `--tls-cert` and `--tls-key` as the guide describes.
+The retired app made and kept the TLS pair under the relay store's `tls/` directory, mode 0600, so the
+fingerprint survived a restart. Its window showed that fingerprint and opened the console; a relay you
+run by hand uses `--tls-cert` and `--tls-key` as the guide describes.
 
 ## Run the relay
 
 The relay is no longer a shipped app (#315). There is no new `run.suite.sync` build and the tray app is
-retired; the signed remote keeps the last published ref for anyone who already has it, and the host is
-the surface that will run and show the relay. Until the host's shape lands
+retired; the signed remote keeps the last published ref for anyone who already has it, and the superapp
+is the surface that will run and show the relay. Until the superapp's shape lands
 ([Decisions](../../docs/developer/reference/decisions.md#retiring-the-sync-tray-app-315)), a person running a
 relay uses the headless CLI from a checkout or from the last published Flatpak ref.
 
@@ -107,15 +106,14 @@ flatpak run --command=suite-sync run.suite.sync serve \
   --host 127.0.0.1 --port 8787 --trust-all
 ```
 
-`serve`, `status` and `--version` are the CLI in `src`, unchanged. The Flatpak carries no Node runtime
-of its own, so the `suite-sync` command runs the app's binary with `ELECTRON_RUN_AS_NODE=1`. A
-contributor can reproduce that build with `node scripts/flatpak.mjs --app sync`; it installs from the
-local `suite-local` repository, and the manifest is `packaging/flatpak/run.suite.sync.yml`.
+`serve`, `status` and `--version` are the CLI in `src`, unchanged. The last Flatpak carries no Node
+runtime of its own, so its `suite-sync` command runs the app's binary with `ELECTRON_RUN_AS_NODE=1`.
+The app's local build path is gone; the signed remote keeps the last published ref.
 [Leave a relay running](../../docs/developer/how-to/leave-a-relay-running.md) is the operation guide.
 
-The last app kept its store under its own data directory,
+The retired app kept its store under its own data directory,
 `~/.var/app/run.suite.sync/data/suite-sync`, and the certificate pair in `tls/` beside it, mode 0600.
-Nothing else in the home directory is touched except one autostart entry, which its tray wrote only
+Nothing else in the home directory was touched except one autostart entry, which its tray wrote only
 when asked. In the headless form the store is whatever `--store` names.
 
 Point each device at the relay's address — for example `wss://192.168.1.20:8787/sync` — and paste the

@@ -23,8 +23,8 @@ mise exec -- node scripts/gate.mjs --no-e2e        # skip a row marked with an e
 mise exec -- node scripts/affected.mjs --base origin/main  # rows a diff selects
 ```
 
-The gate checks the tracked `dist` output, builds the workspace libraries (`packages/*` and
-`services/*/packages/*`) once, runs every shared package suite two at a time
+The gate refuses tracked `dist` output, builds the workspace libraries (`packages/*`) once, runs
+every shared package suite two at a time
 (`packages/*` with a `test` script; `@suite/ui` runs in its own row), runs the root scripts' `node --test`
 checks (miniapp, affected, channel, release and spec), then runs each app's own `check:full` in dependency
 order. It writes `.dev/gate-status.json`. `--fresh` exports `HEAD` with `git archive`, installs from the
@@ -56,10 +56,10 @@ Each app owns its gate. Read `superapps/<app>/AGENTS.md` or
 
 | App | Command |
 | --- | --- |
-| Canvas | `node scripts/gate.mjs --only canvas`, `pnpm canvas:pack` |
+| Canvas | `node scripts/gate.mjs --only canvas`, `pnpm canvas:miniapp` |
 | Planner | `pnpm check`, `pnpm verify` |
-| Budget | `node scripts/gate.mjs --only budget`, `pnpm budget:pack` |
-| Help | `node scripts/gate.mjs --only help`, `pnpm help:pack` |
+| Budget | `node scripts/gate.mjs --only budget`, `pnpm budget:miniapp` |
+| Help | `node scripts/gate.mjs --only help`, `pnpm help:miniapp` |
 | Sync | `pnpm check` |
 | Go | `pnpm check` |
 
@@ -92,7 +92,7 @@ a backup has to preserve.
 ## Build a miniapp
 
 ```sh
-mise exec -- node scripts/pack.mjs --dir <miniapp-dir> [--out <file.suiteminiapp>] \
+mise exec -- pnpm miniapp --dir <miniapp-dir> [--out <file.suiteminiapp>] \
   [--key <base64>] [--contract <n>] [--min-superapp <n>]
 ```
 
@@ -117,9 +117,9 @@ The gate's libraries step does the same build before anything else runs.
 ### Build an app miniapp
 
 ```sh
-mise exec -- pnpm budget:pack [--key <base64>] [--out <file.suiteminiapp>] [--version <semver>]
-mise exec -- pnpm planner:pack [--key <base64>] [--out <file.suiteminiapp>] [--version <semver>]
-mise exec -- pnpm canvas:pack [--key <base64>] [--out <file.suiteminiapp>] [--version <semver>]
+mise exec -- pnpm budget:miniapp [--key <base64>] [--out <file.suiteminiapp>] [--version <semver>]
+mise exec -- pnpm planner:miniapp [--key <base64>] [--out <file.suiteminiapp>] [--version <semver>]
+mise exec -- pnpm canvas:miniapp [--key <base64>] [--out <file.suiteminiapp>] [--version <semver>]
 ```
 
 `scripts/budget-pack.mjs` builds Budget's own renderer and its prelude into

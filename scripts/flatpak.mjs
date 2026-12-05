@@ -7,7 +7,6 @@
  * the one the other artifact forms carry.
  *
  *   node scripts/flatpak.mjs --app desk      # Suite Desk (the host) stable, same path
- *   node scripts/flatpak.mjs --app sync      # the retired relay build, local only
  *   node scripts/flatpak.mjs --no-build      # reuse the unpacked build
  *   node scripts/flatpak.mjs --app desk --channel slop
  *                                            # the slop id on the slop branch
@@ -63,21 +62,6 @@ const APPS = {
     desktop: join(ROOT, "packaging", "flatpak", "run.suite.desk.desktop"),
     metainfo: join(ROOT, "packaging", "flatpak", "run.suite.desk.metainfo.xml"),
     unpacked: join(ROOT, "superapps", "desk", "release", "linux-unpacked"),
-  },
-  sync: {
-    id: "run.suite.sync",
-    name: "Suite Sync",
-    package: "@suite/sync-app",
-    project: join(ROOT, "services", "relay", "app"),
-    folder: "sync",
-    binary: "suite-sync",
-    manifest: join(ROOT, "packaging", "flatpak", "run.suite.sync.yml"),
-    desktop: join(ROOT, "packaging", "flatpak", "run.suite.sync.desktop"),
-    metainfo: join(ROOT, "packaging", "flatpak", "run.suite.sync.metainfo.xml"),
-    // Outside services/relay: the app depends on @suite/sync-server, whose package root that is, so
-    // an output inside it would be copied into the app as a dependency.
-    unpacked: join(ROOT, ".artifacts", "sync-app", "linux-unpacked"),
-    verify: join(ROOT, "services", "relay", "app", "scripts", "check-package.mjs"),
   },
 };
 
@@ -137,15 +121,6 @@ function metainfoVersionProblem(entry) {
 const metainfoMiss = metainfoVersionProblem(app);
 if (metainfoMiss !== null) {
   process.stderr.write(`${metainfoMiss}\n`);
-  process.exit(1);
-}
-
-// Sync ships no suite.app.json, so it has no pre-release app identity to
-// generate. Refuse before a package build or a manifest is written: it is a
-// server that happens to have a tray, and a channel would be a second mailbox on
-// the same data.
-if (appName === "sync" && isPreRelease(channel)) {
-  process.stderr.write("Suite Sync has no pre-release identity: it ships no suite.app.json\n");
   process.exit(1);
 }
 

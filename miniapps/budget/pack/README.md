@@ -16,7 +16,7 @@ steps live in [the pack authoring reference](../../../docs/developer/reference/m
   library entries, snapshot policy and file codec. `src/PackRender.test.tsx` mounts the pack renderer
   over the prelude and opens, edits, saves, exports and re-imports a budget.
 - `vite.config.ts` builds into `miniapps/budget/.dev/pack`, outside this source tree.
-- `pnpm --dir ../.. run budget:pack` builds and signs the archive.
+- `pnpm --dir ../.. run budget:miniapp` builds and signs the archive.
 
 Nothing generated belongs here: `node scripts/pack-shape.mjs` fails the gate if a `dist/` or
 `node_modules/` appears under `pack/`.

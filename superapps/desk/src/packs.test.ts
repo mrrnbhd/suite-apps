@@ -380,6 +380,6 @@ describe("pack paths", () => {
 
 describe("pack root", () => {
   it("keeps development packs beside the checkout", () => {
-    expect(packsRootFor("/repo/superapps/desk")).toBe("/repo/superapps/desk/packs");
+    expect(packsRootFor("/repo/superapps/desk")).toBe("/repo/superapps/desk/builtin-miniapps");
   });
 });

@@ -15,7 +15,7 @@ checkout.
 ## One build, two superapps
 
 ```sh
-mise exec -- pnpm planner:pack            # renderer + bridge prelude + signed artifact
+mise exec -- pnpm planner:miniapp            # renderer + bridge prelude + signed artifact
 mise exec -- pnpm --filter @suite/planner build   # prove the renderer still builds
 ```
 
@@ -94,7 +94,7 @@ layout, so this breakpoint is still Planner's own.
 ## Install on Go
 
 ```sh
-mise exec -- pnpm planner:pack    # the one artifact, from the repository root
+mise exec -- pnpm planner:miniapp    # the one artifact, from the repository root
 mise exec -- pnpm android:install # the shell; install the miniapp from the catalogue or a file
 ```
 

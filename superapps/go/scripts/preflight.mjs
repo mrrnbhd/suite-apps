@@ -183,7 +183,7 @@ async function main() {
   if (packKey.state === "absent")
     warn(
       "pack signing key",
-      "absent — `pnpm planner:pack` cannot sign",
+      "absent — `pnpm planner:miniapp` cannot sign",
       "pnpm keys generate pack, then put its public half in SUITE_PACK_PUBLIC_KEY at packages/miniapp/src/pinnedKey.ts",
     );
   else if (packKey.ok)

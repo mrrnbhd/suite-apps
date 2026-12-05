@@ -20,8 +20,8 @@ and the authoring steps live in [the pack authoring reference](../../../docs/dev
   The same scripts also report coverage, scaffold a note and clean the generated output.
 - `vite.config.ts` builds the renderer, the compiled MDX pages and the copied `public/data` index
   into `miniapps/help/.dev/pack`, outside this source tree.
-- From the repository root, `pnpm help:pack` regenerates the index and handbook, builds and signs the
-  archive. `pnpm help:pack --check-repro` builds twice and compares every payload path and SHA-256,
+- From the repository root, `pnpm help:miniapp` regenerates the index and handbook, builds and signs the
+  archive. `pnpm help:miniapp --check-repro` builds twice and compares every payload path and SHA-256,
   with no signing key.
 
 Nothing generated belongs here: `node scripts/pack-shape.mjs` fails the gate if a `dist/` or

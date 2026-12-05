@@ -7,8 +7,9 @@ import { fileURLToPath } from "node:url";
  *
  * The preloads are CommonJS because a sandboxed preload has no ESM. The chrome
  * page's React tree is built separately by Vite into the same directory; this copy
- * brings only the page's HTML and own stylesheet. Packs live in `packs/` as unsigned
- * development directories; they are not packaged and are not copied into `dist/`.
+ * brings only the page's HTML and own stylesheet. Built-in miniapps live in
+ * `builtin-miniapps/` as unsigned development directories; they are not packaged
+ * and are not copied into `dist/`.
  */
 const root = dirname(fileURLToPath(import.meta.url));
 const app = join(root, "..");

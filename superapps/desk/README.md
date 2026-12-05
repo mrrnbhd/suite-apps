@@ -26,7 +26,7 @@ boundary it proves is:
   and a bounded folder import that copies into the pack's own root;
 - the person's file and library surface: reveal a document where the host keeps it, a host recent
   list, and a document watch that reports changes while the pack is closed and while it is open;
-- a catalogue that reads local `.suitepack` files and the operator-signed published index, with
+- a catalogue that reads local `.suiteminiapp` files and the operator-signed published index, with
   verified install/refusal entries;
 - install, update, reinstall and uninstall, version by version;
 - `suite://<pack-id>/<path>` routing and a launch context per tab;
@@ -43,8 +43,8 @@ mise exec -- pnpm --filter @suite/desk dev
 ```
 
 `dev` builds the shared pack packages and the host, then opens the window. It sets
-`SUITE_DESK_DEV_PACKS=1` for both steps, so the unsigned sample directories in `packs/` load while
-iterating. To build without launching: `mise exec -- pnpm --filter @suite/desk build:all`.
+`SUITE_DESK_DEV_PACKS=1` for both steps, so the unsigned sample directories in
+`builtin-miniapps/` load while iterating. To build without launching: `mise exec -- pnpm --filter @suite/desk build:all`.
 
 `start` is plain: it opens a window with only verified installed packs. Do not run it in a headless
 session; the check path is:
@@ -55,7 +55,7 @@ mise exec -- node scripts/gate.mjs --only desk
 
 The app loads signed installs from `<dataRoot>/packs/<id>/<version>`. It never reads
 `resources/packs`, and `SUITE_DESK_DEV_PACKS=1` is ignored in a packaged build. A development pack
-directory is `packs/<id>/` beside the checkout and only loads when that switch is set. Data lives
+directory is `builtin-miniapps/<id>/` beside the checkout and only loads when that switch is set. Data lives
 under Electron's `userData` directory (`~/.config/Suite Desk/desk` on Linux); `SUITE_DESK_DATA` and
 `SUITE_DESK_USER_DATA` override the data and profile directories for a test. The local catalogue
 is `<dataRoot>/catalogue`; `SUITE_DESK_CATALOGUE` points it at another directory. The publisher
@@ -69,7 +69,7 @@ The shared pack work lives outside this app: `packages/pack` owns the manifest a
 `packages/pack-host` owns the scoped file store and the archive reader. The host uses the shared pack id, path and capability vocabulary. Menus, toolbar and status
 contributions and multi-window work are the next slices; commands, search and scopes are served now.
 
-The pack manifest, canonical bytes and pinned key are shared with Suite Go: one `.suitepack`
+The pack manifest, canonical bytes and pinned key are shared with Suite Go: one `.suiteminiapp`
 installs on either host. Go defaults `independent` when the shared manifest omits it, as it already
 defaults `isolation`. The hosts differ by transport (this contextBridge preload; Go's
 `suite.frame.v1` frame) and by the capabilities they serve (`relay` is desktop-only), not by the
@@ -114,7 +114,7 @@ the pre-release does not gain a `Documents/Suite Slop` folder: files still cross
 portals.
 
 Packs live in the sandbox data directory, `~/.var/app/run.suite.desk`, not in the checkout. A
-development pack under `packs/` therefore does not load in the Flatpak, and `SUITE_DESK_DEV_PACKS=1`
+development pack under `builtin-miniapps/` therefore does not load in the Flatpak, and `SUITE_DESK_DEV_PACKS=1`
 stays a convenience of an unpackaged build. The Flatpak's desktop entry claims
 `x-scheme-handler/suite`, and the app claims the scheme at runtime, so a `suite://` link reaches the
 host.
@@ -123,7 +123,7 @@ host.
 
 The rolling release carries an unsigned x64 NSIS installer, `Suite-Desk-Setup-<version>.exe`. It
 installs per user, creates Start-menu and desktop shortcuts, claims `suite://`, associates
-`.suitepack` and `.screen`, and opens the same host and packs as the Flatpak. Its data root is
+`.suiteminiapp` and `.screen`, and opens the same host and packs as the Flatpak. Its data root is
 Electron's `%APPDATA%\Suite Desk\desk`.
 
 It is not Authenticode-signed, so Windows SmartScreen warns on first run: choose **More info → Run
@@ -143,7 +143,7 @@ The app has a tray icon while it runs. Closing the window leaves the host in the
 **Open Suite Desk**, **New Tab**, **Settings…** and **Quit Suite Desk** are the way back. Double-click
 the icon to reopen the window. Every other platform keeps the window as the only surface.
 
-A `.suitepack` double-click or a `.screen` file opens through the installer's file association. The
+A `.suiteminiapp` double-click or a `.screen` file opens through the installer's file association. The
 file is still read, verified and confirmed exactly as if it came from **Add from a file…**; the
 association is not a way to skip a signature or a dialog. `suite://<pack-id>/<path>` works from the
 installer registration and from the second-instance argument path described in
@@ -176,7 +176,7 @@ checksum and installer downloads. The feed design is recorded in
 ## Installing, updating and removing a pack
 
 The catalogue has two sources, and the Apps widget names the one in use. The local directory is
-`.suitepack` files under `<dataRoot>/catalogue` (or `SUITE_DESK_CATALOGUE`). The published index is
+`.suiteminiapp` files under `<dataRoot>/catalogue` (or `SUITE_DESK_CATALOGUE`). The published index is
 `https://flatpak.suite.run/index.json` (or `SUITE_DESK_INDEX`), fetched at launch and verified
 against the operator key pinned in `packages/miniapp/src/pinnedKey.ts`, which both hosts import. The
 pin is a compile-time constant, never a value the index supplies. An index entry is listed only
@@ -186,7 +186,7 @@ again before install.
 The catalogue is in **Settings → Packs**, the same installed-pack and catalogue widget a Screen can
 hold; it can also be added to any Screen from **Edit**. A trusted entry offers **Install**; an
 installed pack with a newer trusted catalogue version offers **Update**. A refused entry stays
-visible with the sentence that explains it and cannot be installed. A `.suitepack` file can also be
+visible with the sentence that explains it and cannot be installed. A `.suiteminiapp` file can also be
 opened on its own, which is how a reinstall replaces an installed version.
 Removing a pack leaves its documents and files on disk until the person removes them.
 
@@ -226,7 +226,7 @@ The **Add from a file…** button is the original file picker. The host reads at
 archive with the same rules, refuses extra files and paths that leave the pack root, and only then
 writes `<dataRoot>/packs/<id>/<version>/`, with the active publisher recorded beside the versions.
 Installs are additive and an existing version is never overwritten except by an explicit reinstall. A
-`.suitepack` signed for Suite Go is the same format and installs here; a pack that declares a
+`.suiteminiapp` signed for Suite Go is the same format and installs here; a pack that declares a
 capability this host does not serve is refused at install with that reason.
 
 The install identity is `(publisher id, pack id)`. A different publisher under an existing pack id is
@@ -554,13 +554,13 @@ Planner's own parser and document layer, and the `today` and `inbox` scopes retu
 ## The pack contract
 
 An installed pack is one version directory, `<dataRoot>/packs/<id>/<version>/`, holding
-`manifest.json` and the files the manifest lists. It arrives as a `.suitepack` archive, which is a zip
+`manifest.json` and the files the manifest lists. It arrives as a `.suiteminiapp` archive, which is a zip
 whose `manifest.json` is signed. A development pack is a plain directory with the same shape under
-`packs/` beside the checkout:
+`builtin-miniapps/` beside the checkout:
 
 ```json
 {
-  "format": "suite.pack",
+  "format": "suite.miniapp",
   "id": "welcome",
   "name": "Welcome",
   "version": "0.1.0",
@@ -765,11 +765,11 @@ decision record owns that trade.
 
 These directories load only with `SUITE_DESK_DEV_PACKS=1`; their cards on Home carry a `dev` pill.
 
-- `packs/welcome` — notes, title updates, and three deliberate boundary tests: a blocked `fetch`, a
+- `builtin-miniapps/welcome` — notes, title updates, and three deliberate boundary tests: a blocked `fetch`, a
   refused sibling-path open, and a refused `files` call without the capability.
-- `packs/scratch` — one `scratch.txt`, plus a probe that cannot read Conformance's file from another
+- `builtin-miniapps/scratch` — one `scratch.txt`, plus a probe that cannot read Conformance's file from another
   pack root.
-- `packs/conformance` — the `files` service end to end: write/list/read, `mkdir`, rename, backup,
+- `builtin-miniapps/conformance` — the `files` service end to end: write/list/read, `mkdir`, rename, backup,
   remove, lock/refuse/unlock, traversal refusals and a cross-pack marker.
 
 ## Checks

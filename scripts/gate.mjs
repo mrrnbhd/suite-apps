@@ -178,12 +178,10 @@ if (!json) {
   );
 }
 
-// The tracked `dist` check runs before the libraries build on purpose. Five
-// packages commit their build output, and a source change can update the
-// tracked index while the module it imports stays ignored. The build below
-// recreates that module, which would hide the broken commit; reading the
-// tracked modules first keeps the failure visible in both a warm checkout and a
-// fresh export.
+// The tracked `dist` check runs before the libraries build on purpose. No
+// generated output is committed (#630), and the build below recreates `dist/`,
+// which would hide a tracked file; reading the tracked set first keeps the
+// failure visible in both a warm checkout and a fresh export.
 const dist =
   dry
     ? { ok: true, detail: "dry run" }
@@ -193,8 +191,6 @@ const dist =
           "node",
           [
             "scripts/dist-tracked.mjs",
-            "--root",
-            workdir,
             "--repo",
             ROOT,
             ...(fresh ? ["--rev", "HEAD"] : []),
@@ -203,7 +199,7 @@ const dist =
         );
         return {
           ok: result.status === 0,
-          detail: result.status === 0 ? "complete" : `exit ${result.status}`,
+          detail: result.status === 0 ? "none tracked" : `exit ${result.status}`,
         };
       })();
 
@@ -227,8 +223,6 @@ const build = dry
         [
           "--filter",
           "./packages/*",
-          "--filter",
-          "./services/*/packages/*",
           "--workspace-concurrency=2",
           "run",
           "build",

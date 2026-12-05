@@ -7,10 +7,12 @@
  * a check rather than a copy of its command line here. A failure names the step
  * and stops; the remaining steps would only report the same breakage.
  *
- * This is deliberately narrower than `pnpm check`: no build, no browser suite,
- * no package tests. Types, lint, the architecture boundary and the floor are
- * cheap enough to run on every change and are the checks that catch the class
- * of mistake this foundation slice exists to stop.
+ * This is deliberately narrower than `pnpm check`: no app build, no browser
+ * suite, no package tests. The shared packages do build first, because no
+ * generated `dist` is committed and a consumer typechecks against it. Types,
+ * lint, the architecture boundary and the floor are cheap enough to run on
+ * every change and catch the class of mistake this foundation slice exists to
+ * stop.
  */
 import { spawnSync } from "node:child_process";
 import { dirname } from "node:path";
@@ -19,6 +21,9 @@ import { fileURLToPath } from "node:url";
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 
 const steps = [
+  // The shared packages publish `dist/` and every consumer resolves through it.
+  // It is not committed, so a clean checkout has to build it before a typecheck.
+  ["libraries", ["run", "build:libs"]],
   ["lint", ["run", "lint"]],
   ["lint changed", ["run", "lint:changed"]],
   ["typecheck", ["run", "typecheck"]],

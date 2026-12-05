@@ -144,6 +144,6 @@ Only code used by more than one app belongs in a shared package:
 Everything else is app-private, even when it is a separate package: `miniapps/canvas/src/graph` is Canvas's,
 `miniapps/planner/pack/src/core` is Planner's, `miniapps/budget/pack/src/core` is Budget's, `@suite/budget` is
 Budget's desktop miniapp, `@suite/go` is the mobile contract, and `@suite/sync`/`@suite/superapp` belong to
-the sync app.
+the sync server.
 
 [Repository layout](../reference/repository-layout.md) lists the directories.

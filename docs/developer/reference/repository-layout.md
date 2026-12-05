@@ -20,7 +20,7 @@ miniapps/
   budget/       @suite/budget: budget miniapp source and core document layer
   help/         @suite/help: renderer, docs generator, miniapp source and app version
 services/
-  relay/        @suite/sync-server; packages/host is @suite/host; deploy and docs
+  relay/        @suite/sync-server; src/relay-store is the relay implementation; deploy and docs
 packages/       miniapp, miniapp-runtime, superapp-runtime, sync, theme, ui
 docs/           Cross-cutting documentation
 packaging/      Flatpak manifests
@@ -31,9 +31,8 @@ scripts/        gate.mjs, flatpak.mjs, ci/, docs-check.mjs
 as the handbook and developer reference. It is offline, ships as a signed miniapp, and
 never owns a documentation fact: the code and `docs/` are the source of truth.
 
-`pnpm-workspace.yaml` includes `superapps/*`, `miniapps/*`, `services/*`, `services/*/*`,
-`services/*/packages/*` and `packages/*`. It
-also owns the overrides, patches and build permissions the apps need.
+`pnpm-workspace.yaml` includes `superapps/*`, `miniapps/*`, `services/*`, `services/*/*`
+and `packages/*`. It also owns the overrides, patches and build permissions the apps need.
 
 ## Packages
 
@@ -43,8 +42,7 @@ also owns the overrides, patches and build permissions the apps need.
 | `@suite/planner` | `miniapps/planner` | Planner miniapp build, core document layer and app version |
 | `@suite/budget` | `miniapps/budget` | Budget miniapp build, core document layer and app version |
 | `@suite/help` | `miniapps/help` | Help renderer, docs generator, miniapp build and app version |
-| `@suite/sync-server` | `services/relay` | Relay CLI, deploy and docs |
-| `@suite/host` | `services/relay/packages/host` | The relay's sealed-frame store and ordering |
+| `@suite/sync-server` | `services/relay` | Relay CLI, sealed-frame store and ordering, deploy and docs |
 | `@suite/sync` | `packages/sync` | MLS, frames, contacts, friend codes and relay protocol |
 | `@suite/go` | `superapps/go` | Go container and its `src/contract` module contract |
 | `@suite/desk` | `superapps/desk` | Desktop superapp |

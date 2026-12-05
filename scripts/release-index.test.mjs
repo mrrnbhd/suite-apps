@@ -115,9 +115,9 @@ const NOW = new Date("2026-01-15T00:00:00.000Z");
 
 describe("a --build value", () => {
   it("is a program and an argument list, never shell syntax", () => {
-    assert.deepEqual(splitCommandLine("pnpm budget:pack --out dir/a.suiteminiapp"), [
+    assert.deepEqual(splitCommandLine("pnpm budget:miniapp --out dir/a.suiteminiapp"), [
       "pnpm",
-      "budget:pack",
+      "budget:miniapp",
       "--out",
       "dir/a.suiteminiapp",
     ]);

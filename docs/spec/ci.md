@@ -124,12 +124,12 @@ a workflow change runs the workflow linter. It does not build every app.
 same. There is no `main` push workflow re-proving the tree the queue already proved. Affected
 selection is a pull-request optimization, never a release proof.
 
-**C4.5** Before the build, the prelude runs the tracked `dist` check: five packages commit their
-built output, and a tracked module that imports a local file the commit does not carry fails before
-the build can recreate it. The prelude then runs every `packages/*` project that declares a `test`
-script, two suites at a time, so a shared package is proved even when no app row imports it.
-`@suite/ui` is the exception: it is its own gate row, and that row runs its suite. A failing shared
-suite names the package and stops the script checks and the rows, as a failed libraries build does.
+**C4.5** Before the build, the prelude runs the tracked `dist` check: no generated build output is
+committed, and any tracked `dist/` path fails before the build can recreate it. The prelude then runs
+every `packages/*` project that declares a `test` script, two suites at a time, so a shared package is
+proved even when no app row imports it. `@suite/ui` is the exception: it is its own gate row, and
+that row runs its suite. A failing shared suite names the package and stops the script checks and the
+rows, as a failed libraries build does.
 
 ## 5. Gates by channel
 

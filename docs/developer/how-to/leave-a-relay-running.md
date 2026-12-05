@@ -22,8 +22,8 @@ network that you did not put there.
 ## What you need
 
 - A machine on the same network as the devices you want to sync (or reachable over a VPN).
-- The relay itself: a built checkout, or the last `run.suite.sync` ref the signed remote keeps. Neither
-  needs a desktop session; the relay is a foreground process and a supervised unit.
+- The relay itself: a built checkout, or a previously installed `run.suite.sync` ref. Neither needs a
+  desktop session; the relay is a foreground process and a supervised unit.
 
 Both forms run the same code and print the same startup lines. There is no tray, no window and no
 autostart entry to install: the relay is a process you start, and a superapp that owns the relay starts it
@@ -56,16 +56,9 @@ project targets. The `suite-sync` command is a launcher that runs the app's own 
 `ELECTRON_RUN_AS_NODE=1`, because the Flatpak base carries no Node runtime. Everything after the
 command is the ordinary CLI: `serve`, `status`, `--version`.
 
-A contributor can reproduce that last artifact locally:
-
-```sh
-node scripts/flatpak.mjs --app sync
-```
-
-That packages the unpacked build `.artifacts/sync-app/linux-unpacked`, signs the repository summary
-with the store key, publishes it to `~/suite-flatpak/repo` and installs `run.suite.sync` from
-`suite-local`. The manifest is `packaging/flatpak/run.suite.sync.yml`; `--no-build` reuses an unpacked
-tree that already exists. This is a local check of the last build, not a release path.
+The local build path is gone with the retired app: `node scripts/flatpak.mjs --app sync` no longer
+exists, and there is no manifest to reproduce. A ref that is already installed keeps working and keeps
+updating from whatever `origin` it has.
 
 ## 2. Choose an address, honestly
 
@@ -86,10 +79,10 @@ openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes \
 chmod 600 ~/.config/suite-sync/tls/relay-key.pem
 ```
 
-The last app made and kept this pair under its own data directory
-(`$XDG_DATA_HOME/suite-sync`); a checkout can keep it anywhere the relay's account can read, and the
-last Flatpak must keep it inside the sandbox at `~/.var/app/run.suite.sync/data/tls`. Either location
-works as long as a person backs it up with the store.
+The retired app made and kept this pair under its own data directory
+(`$XDG_DATA_HOME/suite-sync`); a checkout can keep it anywhere the relay's account can read, and an
+already-installed ref must keep it inside the sandbox at `~/.var/app/run.suite.sync/data/tls`. Either
+location works as long as a person backs it up with the store.
 
 Start the relay with both files:
 
@@ -249,22 +242,6 @@ The certificate pair belongs on the relay machine too. The pin each app stores i
 SHA-256, so replacing the pair means entering the new fingerprint once on every device.
 
 The relay's store belongs to that machine — back up the store directory, not the laptop.
-
-## Building the last artifact
-
-The monorepo has one Flatpak path, and the relay's last artifact is built by the same script as the
-other apps:
-
-```sh
-node scripts/flatpak.mjs --app sync              # package, sign, publish and install locally
-node scripts/flatpak.mjs --app sync --no-build   # reuse .artifacts/sync-app/linux-unpacked
-```
-
-The manifest packages the unpacked build `package:dir` produced, so the relay inside the app is the
-same code the gate tested. There is no pre-release identity for Sync: a tier would be a second mailbox
-on the same data, so `--channel` is refused. This build is not published any more (#315); the signed
-remote keeps the last ref it already has. The `sync-v<version>` tarball releases are retired and
-remain downloadable history only.
 
 ## Upgrading
 
