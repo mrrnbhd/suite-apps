@@ -4,10 +4,10 @@ Chat's renderer built as a signed miniapp. The layout follows
 [docs/spec/repo-structure.md R2.2](../../../docs/spec/repo-structure.md#2-miniapps) and the
 authoring reference in [Miniapp authoring](../../../docs/developer/reference/miniapp-authoring.md).
 
-This Chat slice has one conversation document, its schema and migration, local
+Chat has one conversation document, its schema and migration, local
 open/save/export/import through the miniapp runtime, pairing with the existing friend code, MLS
-frames over a relay with reconnect and backfill, and a minimal encrypted-at-rest envelope. There is
-no UI beyond the entry, and the full encrypted workspace (#593) is still to come.
+frames over a relay with reconnect and backfill, a minimal encrypted-at-rest envelope, and a
+conversation surface on `@suite/ui`. The full encrypted workspace (#593) is still to come.
 
 - `miniapp.json` is the source manifest. Its `version` tracks the app version in
   `miniapps/chat/package.json`, and its `documents` entry declares the conversation format at
@@ -27,6 +27,9 @@ no UI beyond the entry, and the full encrypted workspace (#593) is still to come
 - `src/sync/` owns pairing, the installation key and the conversation's MLS group over the shared
   `@suite/miniapp-runtime/relay` lifecycle. The relay sees an opaque workspace id, never the
   conversation id, title or a message.
+- `src/renderer/` is the conversation surface: `ChatApp` composes `@suite/ui` primitives, `atoms.tsx`
+  owns the state and commands through `@effect/atom-react`, and `port.ts` is the seam between the
+  atoms and the document runtime. Workbench stories live in `src/renderer/workbench/`.
 - `vite.config.ts` builds into `miniapps/chat/.dev/pack` and copies the source manifest beside the
   entry.
 
