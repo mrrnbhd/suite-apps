@@ -3,7 +3,7 @@ import type { LoroDoc } from "loro-crdt";
 import { addMonths, compareMonths, type MonthKey } from "../dates";
 import { createId } from "../ids";
 import { pickActiveTarget } from "../plan/targets";
-import { type Target, type TargetKind, targetSchema } from "../schema";
+import { decodeSync, type Target, type TargetKind, targetSchema } from "../schema";
 import { ROOTS } from "./constants";
 import { deleteRecord, insertRecord, listRecords } from "./records";
 export type TargetInput = {
@@ -41,7 +41,7 @@ export function setTarget(
       deleteRecord(doc, ROOTS.targets, existing.id);
     } else {
       const previousMonth = addMonths(month, -1);
-      const closed = targetSchema.parse({
+      const closed = decodeSync(targetSchema, {
         ...existing,
         endsOn: previousMonth,
         updatedAt: timestamp,
@@ -49,7 +49,7 @@ export function setTarget(
       insertRecord(doc, ROOTS.targets, targetSchema, closed);
     }
   }
-  const target = targetSchema.parse({
+  const target = decodeSync(targetSchema, {
     id: createId("tgt"),
     categoryId,
     kind: input.kind,
@@ -81,7 +81,7 @@ export function clearTarget(
     doc,
     ROOTS.targets,
     targetSchema,
-    targetSchema.parse({
+    decodeSync(targetSchema, {
       ...existing,
       endsOn: addMonths(month, -1),
       updatedAt: now.toISOString(),

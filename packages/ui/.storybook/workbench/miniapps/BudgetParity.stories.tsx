@@ -9,7 +9,7 @@ import {
   DocumentReplica,
   WorkspaceContext,
 } from "../../../../../miniapps/budget/pack/src/renderer/store/snapshotStore";
-import { useUiStore } from "../../../../../miniapps/budget/pack/src/renderer/store/uiStore";
+import { useUiStore } from "../../../../../miniapps/budget/pack/src/renderer/state/atoms";
 import "../../../../../miniapps/budget/pack/src/renderer/theme/styles.css";
 import type { SuperappFrameParameters } from "../../superappFrame.js";
 import { MiniappDocument } from "./miniappDocument.js";

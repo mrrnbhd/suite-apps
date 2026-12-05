@@ -1,4 +1,5 @@
 import type { LoroDoc } from "loro-crdt";
+import { Schema } from "effect";
 
 import type { DateKey } from "../dates";
 import { createId } from "../ids";
@@ -8,19 +9,19 @@ import {
   reconciliationSchema,
   type Transaction,
   transactionSchema,
+  decodeSync,
 } from "../schema";
 import { requireAccount } from "./accounts";
 import { ROOTS } from "./constants";
 import { deleteRecord, getRecord, insertRecord, listRecords } from "./records";
 import { createTransaction, setReconciledThrough, unlockAccount } from "./transactions";
 
-export class ReconciliationError extends Error {
-  constructor(
-    readonly code: "not-found" | "locked",
-    message: string,
-  ) {
-    super(message);
-    this.name = "ReconciliationError";
+export class ReconciliationError extends Schema.TaggedError<ReconciliationError>()("ReconciliationError", {
+  code: Schema.Literals(["not-found", "locked"]),
+  message: Schema.String,
+}) {
+  constructor(code: "not-found" | "locked", message: string) {
+    super({ code, message });
   }
 }
 
@@ -70,7 +71,7 @@ export function reconcileAccount(
   }
 
   setReconciledThrough(doc, account.id, input.statementDate, now);
-  const reconciliation = reconciliationSchema.parse({
+  const reconciliation = decodeSync(reconciliationSchema, {
     id: createId("recon"),
     accountId: account.id,
     statementDate: input.statementDate,

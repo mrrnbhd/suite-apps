@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "@effect/vitest";
+import { Result } from "effect";
 
 import { addDays, decodeRecords, todayKey } from "../index";
 import { BudgetDocument } from "./BudgetDocument";
@@ -93,12 +94,12 @@ describe("schedule auto-enter", () => {
     };
 
     const decoded = decodeRecords(JSON.stringify(old));
-    expect(decoded.isOk()).toBe(true);
-    if (decoded.isErr()) return;
-    expect(decoded.value.schedules[0]?.autoEnter).toBe(false);
-    expect(decoded.value.scheduleBatches).toEqual([]);
+    expect(Result.isSuccess(decoded)).toBe(true);
+    if (Result.isFailure(decoded)) return;
+    expect(decoded.success.schedules[0]?.autoEnter).toBe(false);
+    expect(decoded.success.scheduleBatches).toEqual([]);
 
-    const doc = BudgetDocument.fromRecords(decoded.value, NOW);
+    const doc = BudgetDocument.fromRecords(decoded.success, NOW);
     expect(doc.listSchedules()[0]?.autoEnter).toBe(false);
     expect(doc.listScheduleBatches()).toEqual([]);
   });

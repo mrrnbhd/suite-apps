@@ -1,3 +1,5 @@
+import { Result } from "effect";
+
 import { parseMoney } from "../money";
 import type { ClearedStatus, Rule, RuleCondition, RuleOperator, TransactionFlag } from "../schema";
 import { rankRules } from "./rank";
@@ -108,13 +110,13 @@ function matchesAmount(
       .map((part) => part.trim())
       .filter((part) => part.length > 0)
       .map((part) => parseMoney(part, context.currency, context.currencyScale));
-    if (values.length > 0 && values.every((parsed) => parsed.isOk())) {
-      const match = values.some((parsed) => parsed.isOk() && parsed.value === amountMinor);
+    if (values.length > 0 && values.every((parsed) => Result.isSuccess(parsed))) {
+      const match = values.some((parsed) => Result.isSuccess(parsed) && parsed.success === amountMinor);
       return condition.op === "oneOf" ? match : !match;
     }
   }
   const parsed = parseMoney(condition.value, context.currency, context.currencyScale);
-  if (parsed.isOk()) return compareNumber(amountMinor, condition.op, parsed.value);
+  if (Result.isSuccess(parsed)) return compareNumber(amountMinor, condition.op, parsed.success);
   return compare(String(amountMinor), condition.op, condition.value);
 }
 

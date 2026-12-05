@@ -1,4 +1,4 @@
-import { err, ok, type Result } from "neverthrow";
+import { Result } from "effect";
 
 import { parseMoney } from "../money";
 import { parseDateCell } from "./csv";
@@ -32,7 +32,7 @@ export function parseQif(
   currency: string,
   scale: number,
   options: QifOptions,
-): Result<ImportBatch, ImportError> {
+): Result.Result<ImportBatch, ImportError> {
   const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/);
   const batch: ImportBatch = { rows: [], errors: [], warnings: [] };
   let active = true;
@@ -63,7 +63,7 @@ export function parseQif(
     const splits: ImportedSplit[] = [];
     for (const split of current.splits) {
       const parsed = parseMoney(split.amount, currency, scale);
-      if (parsed.isErr() || parsed.value === 0) {
+      if (Result.isFailure(parsed) || parsed.success === 0) {
         batch.warnings.push({
           row: recordNumber,
           message: `Skipped a split line "${split.category}" with an unreadable amount`,
@@ -72,7 +72,7 @@ export function parseQif(
       }
       splits.push({
         categoryName: split.category.trim() || null,
-        amountMinor: parsed.value,
+        amountMinor: parsed.success,
         memo: split.memo,
       });
     }
@@ -80,7 +80,7 @@ export function parseQif(
     let amount: number | null = null;
     if (current.amount.length > 0) {
       const parsed = parseMoney(current.amount, currency, scale);
-      if (parsed.isOk()) amount = parsed.value;
+      if (Result.isSuccess(parsed)) amount = parsed.success;
     }
     if (amount === null && splits.length > 0) {
       amount = splits.reduce((sum, split) => sum + split.amountMinor, 0);
@@ -143,11 +143,11 @@ export function parseQif(
   flush();
 
   if (batch.rows.length === 0 && batch.errors.length === 0) {
-    return err(new ImportError("empty", "No QIF transactions were found"));
+    return Result.fail(new ImportError("empty", "No QIF transactions were found"));
   }
   if (batch.rows.length === 0) {
     const first = batch.errors[0];
-    return err(
+    return Result.fail(
       new ImportError(
         "unreadable",
         `No QIF record could be read: record ${first?.row ?? 1}, ` +
@@ -155,7 +155,7 @@ export function parseQif(
       ),
     );
   }
-  return ok(batch);
+  return Result.succeed(batch);
 }
 
 function blankRecord(): QifRecord {

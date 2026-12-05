@@ -1,6 +1,7 @@
 import { formatMoneyPlain, parseMoney } from "../../core/index.js";
 import clsx from "clsx";
 import { useEffect, useRef, useState } from "react";
+import { Result } from "effect";
 
 export type AmountInputProps = {
   valueMinor: number;
@@ -45,17 +46,17 @@ export function AmountInput({
       return;
     }
     const parsed = parseMoney(text, currency, scale);
-    if (parsed.isErr()) {
+    if (Result.isFailure(parsed)) {
       setText(formatMoneyPlain(valueMinor, scale));
-      onError?.(parsed.error.message);
+      onError?.(parsed.failure.message);
       return;
     }
-    if (!allowNegative && parsed.value < 0) {
+    if (!allowNegative && parsed.success < 0) {
       setText(formatMoneyPlain(valueMinor, scale));
       onError?.("Enter a positive amount");
       return;
     }
-    if (parsed.value !== valueMinor) onCommit(parsed.value);
+    if (parsed.success !== valueMinor) onCommit(parsed.success);
   };
 
   return (

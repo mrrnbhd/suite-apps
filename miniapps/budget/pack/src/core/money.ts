@@ -1,14 +1,13 @@
-import { err, ok, type Result } from "neverthrow";
+import { Result, Schema } from "effect";
 
 export type MoneyErrorCode = "empty" | "not-a-number" | "out-of-range";
 
-export class MoneyError extends Error {
-  constructor(
-    readonly code: MoneyErrorCode,
-    message: string,
-  ) {
-    super(message);
-    this.name = "MoneyError";
+export class MoneyError extends Schema.TaggedError<MoneyError>()("MoneyError", {
+  code: Schema.Literals(["empty", "not-a-number", "out-of-range"]),
+  message: Schema.String,
+}) {
+  constructor(code: MoneyErrorCode, message: string) {
+    super({ code, message });
   }
 }
 
@@ -44,9 +43,9 @@ export function parseMoney(
   input: string,
   currency: string,
   scale: number = currencyScale(currency),
-): Result<number, MoneyError> {
+): Result.Result<number, MoneyError> {
   const trimmed = input.trim();
-  if (trimmed.length === 0) return err(new MoneyError("empty", "Enter an amount"));
+  if (trimmed.length === 0) return Result.fail(new MoneyError("empty", "Enter an amount"));
 
   const parenthesised = trimmed.startsWith("(") && trimmed.endsWith(")");
   const cleaned = trimmed.replace(/[^\d.,-]/g, "");
@@ -57,7 +56,7 @@ export function parseMoney(
   // Separators alone (`.`, `,`, `(,)`) are typos, not zero. Without this check the fraction is
   // empty, the integer defaults to `0`, and a malformed import row would quietly post 0.00.
   if (unsigned.length === 0 || unsigned.includes("-") || !/\d/.test(unsigned)) {
-    return err(new MoneyError("not-a-number", `"${input}" is not an amount`));
+    return Result.fail(new MoneyError("not-a-number", `"${input}" is not an amount`));
   }
 
   const lastDot = unsigned.lastIndexOf(".");
@@ -94,7 +93,7 @@ export function parseMoney(
     const groups = unsigned.slice(0, integerEnd).split(thousands);
     const [lead = "", ...rest] = groups;
     if (lead.length < 1 || lead.length > 3 || rest.some((group) => group.length !== 3)) {
-      return err(new MoneyError("not-a-number", `"${input}" is not an amount`));
+      return Result.fail(new MoneyError("not-a-number", `"${input}" is not an amount`));
     }
   }
 
@@ -107,7 +106,7 @@ export function parseMoney(
     decimalPosition >= 0 ? withoutThousands.slice(0, decimalPosition) : withoutThousands;
   const fractionPart = decimalPosition >= 0 ? withoutThousands.slice(decimalPosition + 1) : "";
   if (!/^\d*$/.test(wholePart) || !/^\d*$/.test(fractionPart)) {
-    return err(new MoneyError("not-a-number", `"${input}" is not an amount`));
+    return Result.fail(new MoneyError("not-a-number", `"${input}" is not an amount`));
   }
 
   const padded = fractionPart.padEnd(scale + 1, "0");
@@ -119,11 +118,11 @@ export function parseMoney(
     let minor = BigInt(wholeDigits) * 10n ** BigInt(scale) + BigInt(kept.length > 0 ? kept : "0");
     if (next >= "5") minor += 1n;
     if (minor > BigInt(Number.MAX_SAFE_INTEGER)) {
-      return err(new MoneyError("out-of-range", "That amount is too large"));
+      return Result.fail(new MoneyError("out-of-range", "That amount is too large"));
     }
-    return ok(negative ? -Number(minor) : Number(minor));
+    return Result.succeed(negative ? -Number(minor) : Number(minor));
   } catch {
-    return err(new MoneyError("not-a-number", `"${input}" is not an amount`));
+    return Result.fail(new MoneyError("not-a-number", `"${input}" is not an amount`));
   }
 }
 

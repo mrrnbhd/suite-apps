@@ -1,12 +1,12 @@
 # Suite Budget
 
 **A local-first envelope budget.** Give every dollar a job, import transactions from your bank's CSV,
-and keep the ledger in a file you own. Budget runs as a signed pack inside Suite Desk; it opens
+and keep the ledger in a file you own. Budget runs as a signed miniapp inside Suite Desk; it opens
 without a network and has no account, no server and no telemetry.
 
-Budget is the money app in the Suite family, alongside Canvas, Planner and Help. The pack's source,
+Budget is the money app in the Suite family, alongside Canvas, Planner and Help. The miniapp's source,
 build and version live here; the renderer is under [`pack/src/renderer`](pack/src/renderer), the
-schema and document layer under [`packages/core`](packages/core), and the build notes in
+schema and document layer under [`pack/src/core`](pack/src/core), and the build notes in
 [`pack/README.md`](pack/README.md).
 
 ## What it does
@@ -25,7 +25,7 @@ schema and document layer under [`packages/core`](packages/core), and the build 
 
 ## Your file
 
-Budgets live in the host's document store, scoped to this pack. A `.budget` file is JSON containing
+Budgets live in the superapp's document store, scoped to this miniapp. A `.budget` file is JSON containing
 a base64 Loro snapshot and its format and schema versions; it is readable by anyone who has the
 file, so use OS disk encryption. Import and export go through the host's file picker. Import decodes
 the file and refuses one it cannot read, leaving the source file untouched.
@@ -43,12 +43,12 @@ node scripts/gate.mjs --only budget
 
 Install **Suite Budget** from the Desk catalogue, or open the archive as a `.suiteminiapp` file. The
 readiness evidence, including the headless primary path and what a person still has to check by hand,
-is in [Pack readiness](../../docs/developer/how-to/miniapp-readiness.md). Where Budget stands against the product
+is in [Miniapp readiness](../../docs/developer/how-to/miniapp-readiness.md). Where Budget stands against the product
 promise is in [Status](../../docs/developer/reference/status.md).
 
 ## Security
 
-The pack declares `documents` and `files` and nothing else; the host owns the boundary. Report a
+The miniapp declares `documents` and `files` and nothing else; the host owns the boundary. Report a
 vulnerability privately through the root [SECURITY.md](../../SECURITY.md). Budget makes no network
 calls and does not encrypt the budget file.
 

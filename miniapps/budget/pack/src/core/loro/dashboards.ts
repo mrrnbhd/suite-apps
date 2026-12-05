@@ -8,6 +8,7 @@ import {
   type Widget,
   type WidgetKind,
   widgetSchema,
+  decodeSync,
 } from "../schema";
 import { ROOTS } from "./constants";
 import { deleteRecord, getRecord, insertRecord, listRecords, updateRecord } from "./records";
@@ -37,7 +38,7 @@ export function createWidget(
   now: Date = new Date(),
 ): Widget {
   const siblings = listWidgets(doc, input.dashboardId);
-  const widget = widgetSchema.parse({
+  const widget = decodeSync(widgetSchema, {
     id: createId("widget"),
     dashboardId: input.dashboardId,
     kind: input.kind,
@@ -80,7 +81,7 @@ export function moveWidget(doc: LoroDoc, id: string, direction: -1 | 1): void {
 export function ensureDefaultDashboard(doc: LoroDoc, now: Date = new Date()): Dashboard {
   const existing = listDashboards(doc)[0];
   if (existing) return existing;
-  const dashboard = dashboardSchema.parse({
+  const dashboard = decodeSync(dashboardSchema, {
     id: createId("dash"),
     name: "Overview",
     order: 0,

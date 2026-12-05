@@ -1,4 +1,4 @@
-import { err, ok, type Result } from "neverthrow";
+import { Result, Schema } from "effect";
 
 import type { BudgetDocument } from "../loro/BudgetDocument";
 import { SCHEMA_VERSION } from "../schema";
@@ -21,15 +21,28 @@ export type BudgetFileErrorCode =
   | "unsupported-schema"
   | "bad-snapshot";
 
-export class BudgetFileError extends Error {
-  constructor(
-    readonly code: BudgetFileErrorCode,
-    message: string,
-  ) {
-    super(message);
-    this.name = "BudgetFileError";
+export class BudgetFileError extends Schema.TaggedError<BudgetFileError>()("BudgetFileError", {
+  code: Schema.Literals([
+    "not-json",
+    "wrong-format",
+    "unsupported-version",
+    "unsupported-schema",
+    "bad-snapshot",
+  ]),
+  message: Schema.String,
+}) {
+  constructor(code: BudgetFileErrorCode, message: string) {
+    super({ code, message });
   }
 }
+
+const envelopeSchema = Schema.Struct({
+  format: Schema.Literal(BUDGET_FILE_FORMAT),
+  formatVersion: Schema.Int,
+  schemaVersion: Schema.Int,
+  exportedAt: Schema.String,
+  snapshot: Schema.String,
+});
 
 export function encodeBudgetFile(doc: BudgetDocument, now: Date = new Date()): string {
   const envelope: BudgetFileEnvelope = {
@@ -42,54 +55,42 @@ export function encodeBudgetFile(doc: BudgetDocument, now: Date = new Date()): s
   return `${JSON.stringify(envelope, null, 2)}\n`;
 }
 
-export function decodeBudgetFile(raw: string): Result<Uint8Array, BudgetFileError> {
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(raw);
-  } catch {
-    return err(new BudgetFileError("not-json", "The file is not valid JSON"));
+export function decodeBudgetFile(raw: string): Result.Result<Uint8Array, BudgetFileError> {
+  const parsed = Schema.decodeUnknownResult(Schema.fromJsonString(Schema.Unknown))(raw);
+  if (Result.isFailure(parsed)) {
+    return Result.fail(new BudgetFileError("not-json", "The file is not valid JSON"));
   }
 
-  if (!isEnvelope(parsed)) {
-    return err(new BudgetFileError("wrong-format", "The file is not a Suite Budget export"));
+  const decoded = Schema.decodeUnknownResult(envelopeSchema)(parsed.success);
+  if (Result.isFailure(decoded)) {
+    return Result.fail(new BudgetFileError("wrong-format", "The file is not a Suite Budget export"));
   }
-  if (parsed.formatVersion > BUDGET_FILE_VERSION) {
-    return err(
+  const envelope = decoded.success;
+  if (envelope.formatVersion > BUDGET_FILE_VERSION) {
+    return Result.fail(
       new BudgetFileError(
         "unsupported-version",
         `This budget was written by a newer Suite Budget (file version ` +
-          `${parsed.formatVersion}); this build understands up to ${BUDGET_FILE_VERSION}. ` +
+          `${envelope.formatVersion}); this build understands up to ${BUDGET_FILE_VERSION}. ` +
           "Open it in a newer Suite Budget.",
       ),
     );
   }
-  if (parsed.schemaVersion > SCHEMA_VERSION) {
-    return err(
+  if (envelope.schemaVersion > SCHEMA_VERSION) {
+    return Result.fail(
       new BudgetFileError(
         "unsupported-schema",
-        `This budget uses Suite Budget schema ${parsed.schemaVersion}; this build understands ` +
+        `This budget uses Suite Budget schema ${envelope.schemaVersion}; this build understands ` +
           `up to ${SCHEMA_VERSION}. Open it in a newer Suite Budget.`,
       ),
     );
   }
 
-  try {
-    return ok(fromBase64(parsed.snapshot));
-  } catch {
-    return err(new BudgetFileError("bad-snapshot", "The budget snapshot could not be decoded"));
+  const bytes = fromBase64(envelope.snapshot);
+  if (bytes === null) {
+    return Result.fail(new BudgetFileError("bad-snapshot", "The budget snapshot could not be decoded"));
   }
-}
-
-function isEnvelope(value: unknown): value is BudgetFileEnvelope {
-  if (typeof value !== "object" || value === null) return false;
-  const record = value as Record<string, unknown>;
-  return (
-    record.format === BUDGET_FILE_FORMAT &&
-    typeof record.formatVersion === "number" &&
-    typeof record.schemaVersion === "number" &&
-    typeof record.exportedAt === "string" &&
-    typeof record.snapshot === "string"
-  );
+  return Result.succeed(bytes);
 }
 
 function toBase64(bytes: Uint8Array): string {
@@ -101,7 +102,8 @@ function toBase64(bytes: Uint8Array): string {
   return btoa(binary);
 }
 
-function fromBase64(value: string): Uint8Array {
+function fromBase64(value: string): Uint8Array | null {
+  if (!/^[A-Za-z0-9+/]*={0,2}$/u.test(value) || value.length % 4 !== 0) return null;
   const binary = atob(value);
   const bytes = new Uint8Array(binary.length);
   for (let index = 0; index < binary.length; index += 1) {

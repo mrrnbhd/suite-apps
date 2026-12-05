@@ -1,11 +1,12 @@
 import { addDays, formatMoney, parseMoney, todayKey } from "../../core/index.js";
 import fuzzysort from "fuzzysort";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { Result } from "effect";
 
 import { Modal } from "../components/Modal";
 import { getBridge } from "../platform/bridge";
 import { useReplica, useWorkspaceSnapshot } from "../store/snapshotStore";
-import { useUiStore } from "../store/uiStore";
+import { useUiStore } from "../state/atoms";
 
 type Entry = {
   id: string;
@@ -315,8 +316,8 @@ function parseQuickAdd(
     snapshot.settings.currency,
     snapshot.settings.currencyScale,
   );
-  if (parsed.isErr() || parsed.value === 0) return null;
-  const amount = parsed.value;
+  if (Result.isFailure(parsed) || parsed.success === 0) return null;
+  const amount = parsed.success;
 
   let account = snapshot.accounts.find((candidate) => candidate.onBudget && !candidate.closedAt);
   let categoryId: string | null = null;

@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "@effect/vitest";
 
 import { App } from "./renderer/App";
 import { memoryDocuments, memoryFiles } from "./test/fakeHost";
@@ -8,19 +8,19 @@ import { memoryDocuments, memoryFiles } from "./test/fakeHost";
  * Budget on the phone host.
  *
  * Suite Go installs the same signed archive Desk installs and serves `window.suite` with the two
- * capabilities Budget declares — `documents` and `files` — and nothing else. This mounts the pack
+ * capabilities Budget declares — `documents` and `files` — and nothing else. This mounts the miniapp
  * over that shape and proves the budget opens through the launcher: no relay, no network client
  * and no second host service is needed.
  */
 describe("Budget on the phone host", () => {
   afterEach(() => {
     const global = globalThis as {
-      __suiteBudgetPack?: { dispose(): void };
+      __suiteBudgetMiniapp?: { dispose(): void };
       suite?: unknown;
       suiteBudget?: unknown;
     };
-    global.__suiteBudgetPack?.dispose();
-    delete global.__suiteBudgetPack;
+    global.__suiteBudgetMiniapp?.dispose();
+    delete global.__suiteBudgetMiniapp;
     delete global.suiteBudget;
     delete global.suite;
   });

@@ -52,6 +52,15 @@ export {
   type MasterDetailProps,
 } from "./MasterDetail.js";
 export { Modal, type ModalProps } from "./Modal.js";
+export {
+  DropdownMenu,
+  DropdownMenuCheckItem,
+  type DropdownMenuCheckItemProps,
+  DropdownMenuItem,
+  type DropdownMenuItemProps,
+  type DropdownMenuProps,
+  DropdownMenuSeparator,
+} from "./menu/DropdownMenu.js";
 export { MenuBar, type MenuBarProps } from "./menu/MenuBar.js";
 export {
   focusFirstMenuItem,

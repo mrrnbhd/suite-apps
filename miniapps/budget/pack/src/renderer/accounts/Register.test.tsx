@@ -1,9 +1,9 @@
 import { type BudgetBridge, BudgetDocument } from "../../core/index.js";
 import { fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "@effect/vitest";
 
 import { DocumentReplica, WorkspaceContext } from "../store/snapshotStore";
-import { useUiStore } from "../store/uiStore";
+import { useUiStore } from "../state/atoms";
 import { Register } from "./Register";
 
 const NOW = new Date(2026, 2, 15, 12, 0, 0, 0);

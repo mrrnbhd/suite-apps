@@ -3,7 +3,8 @@ import { Button, Field, TextInput } from "@suite/ui";
 import { useMemo, useState } from "react";
 import { Modal } from "../components/Modal";
 import { useReplica, useWorkspaceSnapshot } from "../store/snapshotStore";
-import { useUiStore } from "../store/uiStore";
+import { useUiStore } from "../state/atoms";
+import { Result } from "effect";
 
 export function MoveMoneyDialog() {
   const open = useUiStore((state) => state.moveMoneyOpen);
@@ -33,7 +34,7 @@ export function MoveMoneyDialog() {
 
   const submit = (): void => {
     const parsed = parseMoney(amount, currency, scale);
-    if (parsed.isErr() || parsed.value <= 0) {
+    if (Result.isFailure(parsed) || parsed.success <= 0) {
       setError("Enter a positive amount");
       return;
     }
@@ -44,14 +45,14 @@ export function MoveMoneyDialog() {
     const result = moveMoney(state, {
       fromCategoryId: from === "rta" ? "rta" : from,
       toCategoryId: to,
-      amountMinor: parsed.value,
+      amountMinor: parsed.success,
     });
-    if (result.isErr()) {
-      setError(result.error);
+    if (Result.isFailure(result)) {
+      setError(result.failure.message);
       return;
     }
-    replica.document.applyAssignments(month, result.value);
-    setNotice(`Moved ${money(parsed.value)}`);
+    replica.document.applyAssignments(month, result.success);
+    setNotice(`Moved ${money(parsed.success)}`);
     setOpen(false);
   };
 

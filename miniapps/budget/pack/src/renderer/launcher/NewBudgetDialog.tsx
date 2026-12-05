@@ -8,6 +8,7 @@ import {
 import { Button, Field, TextInput } from "@suite/ui";
 import { useEffect, useState } from "react";
 import { Modal } from "../components/Modal";
+import { Result } from "effect";
 
 const CURRENCIES = [
   "USD",
@@ -97,8 +98,8 @@ export function NewBudgetDialog({
       return;
     }
     const parsed = parseMoney(startingBalance, currency, scale);
-    if (parsed.isErr()) {
-      setError(parsed.error.message);
+    if (Result.isFailure(parsed)) {
+      setError(parsed.failure.message);
       return;
     }
     onCreate({
@@ -111,7 +112,7 @@ export function NewBudgetDialog({
         name: accountName.trim() || "Checking",
         type: accountType,
         onBudget,
-        startingBalanceMinor: parsed.value,
+        startingBalanceMinor: parsed.success,
       },
     });
   };

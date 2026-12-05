@@ -1,8 +1,9 @@
-import { err, ok, type Result } from "neverthrow";
-import { z } from "zod";
+import { Effect, Result, Schema } from "effect";
 
 import {
   accountSchema,
+  decodeSync,
+  type Mutable,
   type BudgetSnapshot,
   budgetMetaSchema,
   categoryGroupSchema,
@@ -24,29 +25,31 @@ import {
 export const RECORDS_FORMAT = "suite.budget.records";
 export const RECORDS_VERSION = 1;
 
-export const recordsEnvelopeSchema = z.object({
-  format: z.literal(RECORDS_FORMAT),
-  formatVersion: z.number().int().positive(),
-  schemaVersion: z.number().int().positive(),
+export const recordsEnvelopeSchema = Schema.Struct({
+  format: Schema.Literal(RECORDS_FORMAT),
+  formatVersion: Schema.Int.check(Schema.isGreaterThan(0)),
+  schemaVersion: Schema.Int.check(Schema.isGreaterThan(0)),
   exportedAt: timestampSchema,
   meta: budgetMetaSchema,
   settings: settingsSchema,
-  accounts: z.array(accountSchema),
-  categoryGroups: z.array(categoryGroupSchema),
-  categories: z.array(categorySchema),
-  targets: z.array(targetSchema),
-  monthlyBudgets: z.array(monthlyBudgetSchema),
-  transactions: z.array(transactionSchema),
-  payees: z.array(payeeSchema),
-  rules: z.array(ruleSchema),
-  schedules: z.array(scheduleSchema),
-  scheduleBatches: z.array(scheduleBatchSchema).default([]),
-  reconciliations: z.array(reconciliationSchema),
-  dashboards: z.array(dashboardSchema),
-  widgets: z.array(widgetSchema),
+  accounts: Schema.Array(accountSchema),
+  categoryGroups: Schema.Array(categoryGroupSchema),
+  categories: Schema.Array(categorySchema),
+  targets: Schema.Array(targetSchema),
+  monthlyBudgets: Schema.Array(monthlyBudgetSchema),
+  transactions: Schema.Array(transactionSchema),
+  payees: Schema.Array(payeeSchema),
+  rules: Schema.Array(ruleSchema),
+  schedules: Schema.Array(scheduleSchema),
+  scheduleBatches: Schema.Array(scheduleBatchSchema).pipe(
+    Schema.withDecodingDefault(Effect.succeed([])),
+  ),
+  reconciliations: Schema.Array(reconciliationSchema),
+  dashboards: Schema.Array(dashboardSchema),
+  widgets: Schema.Array(widgetSchema),
 });
 
-export type RecordsEnvelope = z.infer<typeof recordsEnvelopeSchema>;
+export type RecordsEnvelope = Mutable<Schema.Schema.Type<typeof recordsEnvelopeSchema>>;
 
 export type RecordsFileErrorCode =
   | "not-json"
@@ -54,14 +57,18 @@ export type RecordsFileErrorCode =
   | "unsupported-version"
   | "invalid-records";
 
-export class RecordsFileError extends Error {
-  constructor(
-    readonly code: RecordsFileErrorCode,
-    message: string,
-    readonly problems: string[] = [],
-  ) {
-    super(message);
-    this.name = "RecordsFileError";
+export class RecordsFileError extends Schema.TaggedError<RecordsFileError>()("RecordsFileError", {
+  code: Schema.Literals([
+    "not-json",
+    "wrong-format",
+    "unsupported-version",
+    "invalid-records",
+  ]),
+  message: Schema.String,
+  problems: Schema.Array(Schema.String),
+}) {
+  constructor(code: RecordsFileErrorCode, message: string, problems: string[] = []) {
+    super({ code, message, problems });
   }
 }
 
@@ -90,27 +97,27 @@ export function encodeRecords(snapshot: BudgetSnapshot, now: Date = new Date()):
   return `${JSON.stringify(envelope, null, 2)}\n`;
 }
 
-export function decodeRecords(raw: string): Result<BudgetSnapshot, RecordsFileError> {
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(raw);
-  } catch {
-    return err(new RecordsFileError("not-json", "The file is not valid JSON"));
-  }
+export function decodeRecords(raw: string): Result.Result<BudgetSnapshot, RecordsFileError> {
+  const parsed = Result.try({
+    try: (): unknown => JSON.parse(raw),
+    catch: () => new RecordsFileError("not-json", "The file is not valid JSON"),
+  });
+  if (Result.isFailure(parsed)) return Result.fail(parsed.failure);
 
+  const value = parsed.success;
   if (
-    typeof parsed !== "object" ||
-    parsed === null ||
-    (parsed as { format?: unknown }).format !== RECORDS_FORMAT
+    typeof value !== "object" ||
+    value === null ||
+    (value as { format?: unknown }).format !== RECORDS_FORMAT
   ) {
-    return err(
+    return Result.fail(
       new RecordsFileError("wrong-format", "The file is not a Suite Budget records export"),
     );
   }
-  if ((parsed as { formatVersion?: number }).formatVersion !== undefined) {
-    const version = (parsed as { formatVersion: number }).formatVersion;
+  if ((value as { formatVersion?: number }).formatVersion !== undefined) {
+    const version = (value as { formatVersion: number }).formatVersion;
     if (version > RECORDS_VERSION) {
-      return err(
+      return Result.fail(
         new RecordsFileError(
           "unsupported-version",
           `Records version ${version} is newer than this build understands`,
@@ -119,44 +126,44 @@ export function decodeRecords(raw: string): Result<BudgetSnapshot, RecordsFileEr
     }
   }
 
-  const result = recordsEnvelopeSchema.safeParse(parsed);
-  if (!result.success) {
-    return err(
+  const result = Schema.decodeUnknownResult(recordsEnvelopeSchema)(value);
+  if (Result.isFailure(result)) {
+    return Result.fail(
       new RecordsFileError(
         "invalid-records",
         "The records file does not match the budget schema",
-        result.error.issues.map((issue) => `${issue.path.join(".")}: ${issue.message}`),
+        result.failure.message.split("\n"),
       ),
     );
   }
 
-  const snapshot = toSnapshot(result.data);
+  const snapshot = toSnapshot(decodeSync(recordsEnvelopeSchema, value));
   const problems = validateReferences(snapshot);
   if (problems.length > 0) {
-    return err(
+    return Result.fail(
       new RecordsFileError("invalid-records", "The records file has broken references", problems),
     );
   }
-  return ok(snapshot);
+  return Result.succeed(snapshot);
 }
 
 function toSnapshot(envelope: RecordsEnvelope): BudgetSnapshot {
   return {
     meta: envelope.meta,
     settings: envelope.settings,
-    accounts: envelope.accounts,
-    categoryGroups: envelope.categoryGroups,
-    categories: envelope.categories,
-    targets: envelope.targets,
-    monthlyBudgets: envelope.monthlyBudgets,
-    transactions: envelope.transactions,
-    payees: envelope.payees,
-    rules: envelope.rules,
-    schedules: envelope.schedules,
-    scheduleBatches: envelope.scheduleBatches,
-    reconciliations: envelope.reconciliations,
-    dashboards: envelope.dashboards,
-    widgets: envelope.widgets,
+    accounts: [...envelope.accounts],
+    categoryGroups: [...envelope.categoryGroups],
+    categories: [...envelope.categories],
+    targets: [...envelope.targets],
+    monthlyBudgets: [...envelope.monthlyBudgets],
+    transactions: [...envelope.transactions],
+    payees: [...envelope.payees],
+    rules: [...envelope.rules],
+    schedules: [...envelope.schedules],
+    scheduleBatches: [...envelope.scheduleBatches],
+    reconciliations: [...envelope.reconciliations],
+    dashboards: [...envelope.dashboards],
+    widgets: [...envelope.widgets],
   };
 }
 

@@ -8,7 +8,7 @@ import { BudgetLauncher } from "./launcher/BudgetLauncher";
 import { NewBudgetDialog } from "./launcher/NewBudgetDialog";
 import { getBridge } from "./platform/bridge";
 import { bootDocument, type DocumentReplica, WorkspaceContext } from "./store/snapshotStore";
-import { useUiStore } from "./store/uiStore";
+import { useUiStore } from "./state/atoms";
 
 export function App() {
   const [openInfo, setOpenInfo] = useState<OpenBudgetInfo | null>(null);
@@ -58,7 +58,7 @@ export function App() {
         } else if (context.kind === "create") {
           useUiStore.getState().setNewBudgetOpen(true);
         }
-        // A launcher launch leaves the library visible: a pack host with no
+        // A launcher launch leaves the library visible: a miniapp host with no
         // window to hand a file to has to offer the first budget itself.
         if (live) setLaunchReady(true);
       })

@@ -13,6 +13,7 @@ tokens and rules are shared; the superapp owns the window chrome.
   Desk and Go import it and keep only their own page geometry and surface treatment.
 - [`tokens.md`](../reference/design-tokens.md) is generated from `@suite/theme`; do not edit it by hand.
 - [Menu bar](./menu-bar.md) explains the shared top bar and when a miniapp takes it over.
+- [`DropdownMenu`](../../../packages/ui/src/menu/DropdownMenu.tsx) is the shared Radix menu wrapper; a miniapp imports it from `@suite/ui` rather than Radix.
 - [Document protection: recovery UX](./encryption-recovery.md) is the screen and copy brief for enabling,
   unlocking and recovering an encrypted workspace. The implementation and review slices load
   `impeccable` before UI work.

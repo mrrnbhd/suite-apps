@@ -1,3 +1,5 @@
+import { Schema } from "effect";
+
 import type { DateKey } from "../dates";
 import type { ClearedStatus } from "../schema";
 
@@ -32,13 +34,12 @@ export type ImportBatch = {
 
 export type ImportFailureCode = "empty" | "no-columns" | "unreadable";
 
-export class ImportError extends Error {
-  constructor(
-    readonly code: ImportFailureCode,
-    message: string,
-  ) {
-    super(message);
-    this.name = "ImportError";
+export class ImportError extends Schema.TaggedError<ImportError>()("ImportError", {
+  code: Schema.Literals(["empty", "no-columns", "unreadable"]),
+  message: Schema.String,
+}) {
+  constructor(code: ImportFailureCode, message: string) {
+    super({ code, message });
   }
 }
 

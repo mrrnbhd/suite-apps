@@ -10,14 +10,14 @@ Versions here are Budget's own, tagged `budget-v<version>`. The rules are in
 
 ### Changed
 
-- **The pack carries the current shared runtime and chrome.** No new Budget feature; the patch keeps the signed archive in step with the shared packages so the catalogue can publish it beside the other packs.
+- **The miniapp carries the current shared runtime and chrome.** No new Budget feature; the patch keeps the signed archive in step with the shared packages so the catalogue can publish it beside the other miniapps.
 
 ## [0.4.6] - 2026-12-03
 
 ### Fixed
 
-- **A fresh Suite Go install opens on the budget library instead of a blank frame.** A pack host
-  mounts Budget with no open budget and no shell window to hand it a file. The pack now draws a
+- **A fresh Suite Go install opens on the budget library instead of a blank frame.** A superapp
+  mounts Budget with no open budget and no shell window to hand it a file. The miniapp now draws a
   library with an empty state and the existing New budget dialog, so the first budget is chosen
   rather than invented. The launcher waits for the launch context, so a document Desk opens still
   goes straight to the register without a library flash; Show budgets now returns to the library
@@ -30,7 +30,7 @@ Versions here are Budget's own, tagged `budget-v<version>`. The rules are in
 ### Changed
 
 - **Budget fits a tablet.** At 768–1199 the rail is the shared shell's drawer instead of a column beside the register, and choosing a view or an account closes it. The register's eight columns tighten at those widths so the table fits the window, and the page no longer scrolls sideways on a small tablet. Desk's widths and the phone's bottom bar are unchanged.
-- **One viewport vocabulary.** Budget asks `@suite/ui` for the layout instead of keeping its own media query, so the pack and the hosts agree on where phone, tablet and desktop begin.
+- **One viewport vocabulary.** Budget asks `@suite/ui` for the layout instead of keeping its own media query, so the miniapp and the superapps agree on where phone, tablet and desktop begin.
 
 ## [0.4.4] - 2026-11-27
 
@@ -50,24 +50,24 @@ Versions here are Budget's own, tagged `budget-v<version>`. The rules are in
 
 ### Changed
 
-- **Budget draws on the shared shell.** The pack uses the same app shell as Planner and Help, and
+- **Budget draws on the shared shell.** The miniapp uses the same app shell as Planner and Help, and
   the same fields and modal as Planner, so the apps look and behave alike.
 
 ## [0.4.2] - 2026-11-24
 
 ### Added
 
-- **Budget declares the phone.** The pack manifest now lists `desktop` and `mobile`, and the build
+- **Budget declares the phone.** The miniapp manifest now lists `desktop` and `mobile`, and the build
   writes a card sidecar beside the signed archive with Budget's own mark, its one-line description
-  and shelf order 3. Suite Go serves the scoped `files` root the pack asks for, so the phone's
+  and shelf order 3. Suite Go serves the scoped `files` root the miniapp asks for, so the phone's
   catalogue shows the card and offers the install.
 
-- **Budget runs as a pack.** Its own renderer is the pack entry: the prelude installs the bridge over
+- **Budget runs as a miniapp.** Its own renderer is the miniapp entry: the prelude installs the bridge over
   the host's `window.suite`, a budget is a Loro snapshot under the host's document envelope, and an
   export re-imports as a working budget. The manifest declares the snapshot format at the core schema
   version, the signed archive carries that declaration, and a change to the version and the manifest
   drift apart only with a failing test. The standalone Electron app's main process is unchanged: the
-  released Flatpak still owns its library, atomic store, backups and recovery, while the pack gets
+  released Flatpak still owns its library, atomic store, backups and recovery, while the miniapp gets
   those from the host, and removing the app's own copy would change how that app behaves.
 
 ### Fixed

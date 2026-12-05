@@ -1,11 +1,12 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "@effect/vitest";
+import { Result, Schema } from "effect";
 
 import { formatMoneyPlain, parseMoney } from "./money";
 
 function parse(value: string, currency = "USD", scale = 2): number {
   const result = parseMoney(value, currency, scale);
-  if (result.isErr()) throw result.error;
-  return result.value;
+  if (Result.isFailure(result)) throw result.failure;
+  return result.success;
 }
 
 describe("parseMoney", () => {
@@ -49,19 +50,19 @@ describe("parseMoney", () => {
   });
 
   it("should reject empty and non-numeric input", () => {
-    expect(parseMoney("", "USD").isErr()).toBe(true);
-    expect(parseMoney("abc", "USD").isErr()).toBe(true);
+    expect(Result.isFailure(parseMoney("", "USD"))).toBe(true);
+    expect(Result.isFailure(parseMoney("abc", "USD"))).toBe(true);
   });
 
   it("should reject separators and signs with no digits instead of reading zero", () => {
     for (const value of [".", ",", ". ", " ,", "-.", "-", "(,)", "($)", "€"]) {
-      expect(parseMoney(value, "USD").isErr()).toBe(true);
+      expect(Result.isFailure(parseMoney(value, "USD"))).toBe(true);
     }
   });
 
   it("should reject a misplaced sign and a broken grouping", () => {
     for (const value of ["12-34", "--5", "1.2.3", "1,23,456", "1..2", "1,2345,678"]) {
-      expect(parseMoney(value, "USD").isErr()).toBe(true);
+      expect(Result.isFailure(parseMoney(value, "USD"))).toBe(true);
     }
   });
 
@@ -79,3 +80,15 @@ describe("parseMoney", () => {
     expect(formatMoneyPlain(-5, 0)).toBe("-5");
   });
 });
+
+it.prop(
+  "round-trips every integer amount through the plain formatter",
+  {
+    minor: Schema.Int.check(Schema.isBetween({ minimum: -1_000_000_000, maximum: 1_000_000_000 })),
+    scale: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 3 })),
+  },
+  ({ minor, scale }) => {
+    const parsed = parseMoney(formatMoneyPlain(minor, scale), "USD", scale);
+    return Result.isSuccess(parsed) && parsed.success === minor;
+  },
+);

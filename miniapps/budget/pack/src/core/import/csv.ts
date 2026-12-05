@@ -1,4 +1,4 @@
-import { err, ok, type Result } from "neverthrow";
+import { Result } from "effect";
 
 import { dateKey, isDateKey } from "../dates";
 import { parseMoney } from "../money";
@@ -39,16 +39,16 @@ export function parseCsv(
   mapping: CsvMapping,
   currency: string,
   scale: number,
-): Result<ImportBatch, ImportError> {
+): Result.Result<ImportBatch, ImportError> {
   const rows = parseCsvRows(text, mapping.delimiter);
   if (rows.length === 0) {
-    return err(new ImportError("empty", "The file is empty"));
+    return Result.fail(new ImportError("empty", "The file is empty"));
   }
   if (
     mapping.amountColumn === null &&
     (mapping.inflowColumn === null || mapping.outflowColumn === null)
   ) {
-    return err(
+    return Result.fail(
       new ImportError(
         "no-columns",
         "Choose an amount column, or both an inflow and an outflow column",
@@ -96,20 +96,20 @@ export function parseCsv(
   }
 
   if (batch.rows.length === 0 && batch.errors.length === 0) {
-    return err(new ImportError("empty", "No rows could be read"));
+    return Result.fail(new ImportError("empty", "No rows could be read"));
   }
   if (batch.rows.length === 0) {
     // A batch with no readable row is not a preview with problems; it is a file this build could
     // not import. Saying so stops the review step from offering an import of zero rows.
     const first = batch.errors[0];
-    return err(
+    return Result.fail(
       new ImportError(
         "unreadable",
         `No row could be read: row ${first?.row ?? 1}, ${first?.message ?? "unknown problem"}`,
       ),
     );
   }
-  return ok(batch);
+  return Result.succeed(batch);
 }
 
 function readAmount(
@@ -120,8 +120,8 @@ function readAmount(
 ): number | null {
   if (mapping.amountColumn !== null) {
     const parsed = parseMoney(cells[mapping.amountColumn] ?? "", currency, scale);
-    if (parsed.isErr()) return null;
-    return mapping.negate ? -parsed.value : parsed.value;
+    if (Result.isFailure(parsed)) return null;
+    return mapping.negate ? -parsed.success : parsed.success;
   }
   const inflow =
     mapping.inflowColumn === null
@@ -131,9 +131,9 @@ function readAmount(
     mapping.outflowColumn === null
       ? null
       : parseMoney(cells[mapping.outflowColumn] ?? "", currency, scale);
-  if ((!inflow || inflow.isErr()) && (!outflow || outflow.isErr())) return null;
-  const inflowMinor = inflow?.isOk() ? Math.abs(inflow.value) : 0;
-  const outflowMinor = outflow?.isOk() ? Math.abs(outflow.value) : 0;
+  if ((!inflow || Result.isFailure(inflow)) && (!outflow || Result.isFailure(outflow))) return null;
+  const inflowMinor = inflow !== null && Result.isSuccess(inflow) ? Math.abs(inflow.success) : 0;
+  const outflowMinor = outflow !== null && Result.isSuccess(outflow) ? Math.abs(outflow.success) : 0;
   const amount = inflowMinor - outflowMinor;
   return mapping.negate ? -amount : amount;
 }

@@ -10,11 +10,11 @@ const ui = fileURLToPath(new URL("../../../packages/ui/src/index.ts", import.met
 const repoRoot = fileURLToPath(new URL("../../../", import.meta.url));
 
 export default defineConfig({
-  // The config lives with the pack, but the command runs from the package so no
+  // The config lives with the miniapp, but the command runs from the package so no
   // `node_modules` appears under `pack/`. Pin the root so each project's
-  // `include` is read from the pack directory, and keep Vitest's cache with the
-  // build output. Budget's core lives in the pack's own `src/core`, so its tests
-  // run with the pack that owns them.
+  // `include` is read from the miniapp directory, and keep Vitest's cache with the
+  // build output. Budget's core lives in the miniapp's own `src/core`, so its tests
+  // run with the miniapp that owns them.
   root: fileURLToPath(new URL(".", import.meta.url)),
   server: { fs: { allow: [repoRoot] } },
   cacheDir: fileURLToPath(new URL("../.dev/vitest", import.meta.url)),
@@ -37,7 +37,7 @@ export default defineConfig({
           },
         },
         test: {
-          name: "budget-pack",
+          name: "budget-miniapp",
           environment: "jsdom",
           include: ["src/**/*.test.{ts,tsx}"],
           exclude: ["src/core/**"],

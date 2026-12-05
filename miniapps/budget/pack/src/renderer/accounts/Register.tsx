@@ -4,7 +4,7 @@ import { CheckCircle2, ChevronRight, Lock, Plus, Search } from "lucide-react";
 import { useState } from "react";
 import { EmptyState } from "../components/EmptyState";
 import { useReplica, useWorkspaceSnapshot } from "../store/snapshotStore";
-import { useUiStore } from "../store/uiStore";
+import { useUiStore } from "../state/atoms";
 
 /**
  * The register's two column sets.

@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "@effect/vitest";
 
-import { applyRules, BudgetDocument, type RuleDraft, ruleSchema } from "../index";
+import { applyRules, BudgetDocument, decodeSync, type RuleDraft, ruleSchema } from "../index";
 
 function rule(input: {
   stage?: "pre" | "default" | "post";
@@ -18,7 +18,7 @@ function rule(input: {
   set?: "setCategory" | "setMemo" | "setFlag" | "setCleared";
   action?: string;
 }) {
-  return ruleSchema.parse({
+  return decodeSync(ruleSchema, {
     id: `rule_${Math.random().toString(36).slice(2)}`,
     stage: input.stage ?? "default",
     conditions: [{ field: input.field, op: input.op, value: input.value }],

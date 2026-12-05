@@ -16,7 +16,8 @@ import { EmptyState } from "../components/EmptyState";
 import { IconButton } from "../components/IconButton";
 import { Modal } from "../components/Modal";
 import { useReplica, useWorkspaceSnapshot } from "../store/snapshotStore";
-import { useUiStore } from "../store/uiStore";
+import { useUiStore } from "../state/atoms";
+import { Result } from "effect";
 
 const FREQUENCIES: { id: ScheduleFrequency; name: string }[] = [
   { id: "weekly", name: "Weekly" },
@@ -234,7 +235,7 @@ function ScheduleDialog({
 
   const save = (): void => {
     const parsed = parseMoney(amount, currency, scale);
-    if (parsed.isErr() || parsed.value === 0) {
+    if (Result.isFailure(parsed) || parsed.success === 0) {
       onError("Enter an amount");
       return;
     }
@@ -242,7 +243,7 @@ function ScheduleDialog({
       onError("Choose an account");
       return;
     }
-    const signed = direction === "outflow" ? -Math.abs(parsed.value) : Math.abs(parsed.value);
+    const signed = direction === "outflow" ? -Math.abs(parsed.success) : Math.abs(parsed.success);
     // Editing the payee or amount must not swallow an occurrence that is already due. Only a
     // changed recurrence earns a new next date; otherwise the stored one stays where it is.
     const recurrenceChanged =

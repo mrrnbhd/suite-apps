@@ -1,6 +1,6 @@
 import { BudgetDocument } from "./core/index.js";
 import { render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "@effect/vitest";
 import { App } from "./renderer/App";
 import { memoryDocuments, memoryFiles } from "./test/fakeHost";
 
@@ -14,12 +14,12 @@ const NOW = new Date("2026-02-03T04:05:06.000Z");
  */
 afterEach(() => {
   const global = globalThis as {
-    __suiteBudgetPack?: { dispose(): void };
+    __suiteBudgetMiniapp?: { dispose(): void };
     suite?: unknown;
     suiteBudget?: unknown;
   };
-  global.__suiteBudgetPack?.dispose();
-  delete global.__suiteBudgetPack;
+  global.__suiteBudgetMiniapp?.dispose();
+  delete global.__suiteBudgetMiniapp;
   delete global.suiteBudget;
   delete global.suite;
 });

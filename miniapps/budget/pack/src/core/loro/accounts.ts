@@ -1,4 +1,5 @@
 import type { LoroDoc } from "loro-crdt";
+import { Schema } from "effect";
 
 import { type DateKey, todayKey } from "../dates";
 import { createId } from "../ids";
@@ -9,6 +10,7 @@ import {
   type LoanTerms,
   READY_TO_ASSIGN,
   transactionSchema,
+  decodeSync,
 } from "../schema";
 import { ROOTS } from "./constants";
 import { deleteRecord, getRecord, insertRecord, listRecords, updateRecord } from "./records";
@@ -34,13 +36,12 @@ const TYPE_ORDER: Record<AccountType, number> = {
   loan: 4,
 };
 
-export class AccountError extends Error {
-  constructor(
-    readonly code: "not-found" | "not-empty" | "immutable" | "duplicate",
-    message: string,
-  ) {
-    super(message);
-    this.name = "AccountError";
+export class AccountError extends Schema.TaggedError<AccountError>()("AccountError", {
+  code: Schema.Literals(["not-found", "not-empty", "immutable", "duplicate"]),
+  message: Schema.String,
+}) {
+  constructor(code: "not-found" | "not-empty" | "immutable" | "duplicate", message: string) {
+    super({ code, message });
   }
 }
 
@@ -68,7 +69,7 @@ export function createAccount(
   now: Date = new Date(),
 ): Account {
   const timestamp = now.toISOString();
-  const account = accountSchema.parse({
+  const account = decodeSync(accountSchema, {
     id: createId("acct"),
     name: input.name.trim(),
     type: input.type,
@@ -88,7 +89,7 @@ export function createAccount(
       doc,
       ROOTS.transactions,
       transactionSchema,
-      transactionSchema.parse({
+      decodeSync(transactionSchema, {
         id: createId("txn"),
         accountId: account.id,
         date: input.startingDate ?? todayKey(now),

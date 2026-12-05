@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "@effect/vitest";
+import { Result } from "effect";
 
 import {
   BudgetDocument,
@@ -112,10 +113,10 @@ describe("CSV export and import", () => {
     const { snapshot } = sample();
     const csv = transactionsToCsv(snapshot);
     const parsed = parseCsv(csv, csvMapping, "USD", 2);
-    if (parsed.isErr()) throw parsed.error;
+    if (Result.isFailure(parsed)) throw parsed.failure;
 
-    expect(parsed.value.errors).toEqual([]);
-    const shop = parsed.value.rows.find((row) => row.payeeName === 'Shop, "Inc"');
+    expect(parsed.success.errors).toEqual([]);
+    const shop = parsed.success.rows.find((row) => row.payeeName === 'Shop, "Inc"');
     expect(shop).toMatchObject({
       date: "2026-01-03",
       amountMinor: -1_234,
@@ -123,7 +124,7 @@ describe("CSV export and import", () => {
       categoryName: "Food",
     });
 
-    const income = parsed.value.rows.find((row) => row.payeeName === "Employer");
+    const income = parsed.success.rows.find((row) => row.payeeName === "Employer");
     expect(income?.amountMinor).toBe(300_000);
     expect(income?.categoryName).toBe(READY_TO_ASSIGN_NAME);
     expect(reservedCategoryId(income?.categoryName ?? null)).toBe(READY_TO_ASSIGN);
@@ -132,12 +133,12 @@ describe("CSV export and import", () => {
   it("should write a split's lines rather than the grouping parent", () => {
     const { snapshot } = sample();
     const parsed = parseCsv(transactionsToCsv(snapshot), csvMapping, "USD", 2);
-    if (parsed.isErr()) throw parsed.error;
+    if (Result.isFailure(parsed)) throw parsed.failure;
 
-    const children = parsed.value.rows.filter((row) => row.payeeName === "Supermarket");
+    const children = parsed.success.rows.filter((row) => row.payeeName === "Supermarket");
     expect(children.map((row) => row.amountMinor).sort((a, b) => a - b)).toEqual([-2_000, -1_000]);
     expect(children.map((row) => row.categoryName).sort()).toEqual(["Food", "Rent"]);
-    expect(parsed.value.rows.some((row) => row.amountMinor === -3_000)).toBe(false);
+    expect(parsed.success.rows.some((row) => row.amountMinor === -3_000)).toBe(false);
   });
 });
 
@@ -146,9 +147,9 @@ describe("QIF export and import", () => {
     const { snapshot } = sample();
     const qif = transactionsToQif(snapshot);
     const parsed = parseQif(qif, "USD", 2, { dateFormat: "us" });
-    if (parsed.isErr()) throw parsed.error;
+    if (Result.isFailure(parsed)) throw parsed.failure;
 
-    const income = parsed.value.rows.find((row) => row.payeeName === "Employer");
+    const income = parsed.success.rows.find((row) => row.payeeName === "Employer");
     expect(income).toMatchObject({
       date: "2026-01-02",
       amountMinor: 300_000,
@@ -156,7 +157,7 @@ describe("QIF export and import", () => {
       externalId: "REF-42",
     });
 
-    const shop = parsed.value.rows.find((row) => row.payeeName === 'Shop, "Inc"');
+    const shop = parsed.success.rows.find((row) => row.payeeName === 'Shop, "Inc"');
     expect(shop).toMatchObject({
       amountMinor: -1_234,
       memo: "Lunch with team",
@@ -164,7 +165,7 @@ describe("QIF export and import", () => {
       categoryName: "Food",
     });
 
-    const split = parsed.value.rows.find((row) => row.payeeName === "Supermarket");
+    const split = parsed.success.rows.find((row) => row.payeeName === "Supermarket");
     expect(split?.amountMinor).toBe(-3_000);
     expect(split?.splits.map((line) => line.amountMinor).sort((a, b) => a - b)).toEqual([
       -2_000, -1_000,
@@ -175,9 +176,9 @@ describe("QIF export and import", () => {
   it("should keep a transfer's direction for whichever register imports it", () => {
     const { snapshot } = sample();
     const parsed = parseQif(transactionsToQif(snapshot), "USD", 2, { dateFormat: "us" });
-    if (parsed.isErr()) throw parsed.error;
+    if (Result.isFailure(parsed)) throw parsed.failure;
 
-    const legs = parsed.value.rows.filter((row) => row.transferAccountName !== null);
+    const legs = parsed.success.rows.filter((row) => row.transferAccountName !== null);
     const checkingLeg = legs.find((row) => row.transferAccountName === "Savings");
     const savingsLeg = legs.find((row) => row.transferAccountName === "Checking");
     if (!checkingLeg || !savingsLeg) throw new Error("export did not write both transfer legs");
@@ -207,8 +208,8 @@ describe("currency scales", () => {
       );
 
       const parsed = parseCsv(transactionsToCsv(doc.getSnapshot()), csvMapping, currency, scale);
-      if (parsed.isErr()) throw parsed.error;
-      expect(parsed.value.rows[0]?.amountMinor).toBe(amount);
+      if (Result.isFailure(parsed)) throw parsed.failure;
+      expect(parsed.success.rows[0]?.amountMinor).toBe(amount);
     }
   });
 });

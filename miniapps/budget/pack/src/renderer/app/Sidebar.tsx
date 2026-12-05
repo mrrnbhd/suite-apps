@@ -1,11 +1,17 @@
-import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { type Account, formatMoney } from "../../core/index.js";
-import { Button, ListView, PrivacyLine } from "@suite/ui";
+import {
+  Button,
+  DropdownMenu,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  ListView,
+  PrivacyLine,
+} from "@suite/ui";
 import { ChevronDown, Download, Plus } from "lucide-react";
 import { useState } from "react";
 import { IconButton } from "../components/IconButton";
 import { useReplica, useWorkspaceSnapshot } from "../store/snapshotStore";
-import { useUiStore, type View } from "../store/uiStore";
+import { useUiStore, type View } from "../state/atoms";
 import { BudgetMark } from "./BudgetMark";
 import { PRIMARY_VIEWS, TOOL_VIEWS } from "./views";
 
@@ -15,7 +21,7 @@ import { PRIMARY_VIEWS, TOOL_VIEWS } from "./views";
  * `AppShell` owns the desktop column and its landmark; this file owns what Budget puts in it: the
  * budget's name, the three everyday views, the accounts, the tools and the export footer. The view
  * lists are the shared `ListView`, so arrow keys, Home/End and Enter work the same way they do in
- * every other pack.
+ * every other miniapp.
  */
 export function Sidebar({
   onCloseBudget,
@@ -186,28 +192,24 @@ export function Sidebar({
       </div>
 
       <div className="space-y-2 border-t border-line p-3">
-        <DropdownMenu.Root>
-          <DropdownMenu.Trigger asChild>
+        <DropdownMenu
+          trigger={
             <Button size="sm" className="w-full">
               <Download size={13} />
               Export
             </Button>
-          </DropdownMenu.Trigger>
-          <DropdownMenu.Portal>
-            <DropdownMenu.Content
-              side="top"
-              align="start"
-              sideOffset={6}
-              className="z-50 min-w-48 rounded-lg border border-line bg-panel p-1 shadow-xl"
-            >
-              <Item onSelect={onExportBudget}>Budget file (.budget)</Item>
-              <DropdownMenu.Separator className="my-1 h-px bg-line" />
-              <Item onSelect={() => onExportRecords("json")}>Records (JSON)</Item>
-              <Item onSelect={() => onExportRecords("csv")}>Transactions (CSV)</Item>
-              <Item onSelect={() => onExportRecords("qif")}>Transactions (QIF)</Item>
-            </DropdownMenu.Content>
-          </DropdownMenu.Portal>
-        </DropdownMenu.Root>
+          }
+          side="top"
+          align="start"
+          sideOffset={6}
+          className="min-w-48"
+        >
+          <DropdownMenuItem label="Budget file (.budget)" onSelect={onExportBudget} />
+          <DropdownMenuSeparator />
+          <DropdownMenuItem label="Records (JSON)" onSelect={() => onExportRecords("json")} />
+          <DropdownMenuItem label="Transactions (CSV)" onSelect={() => onExportRecords("csv")} />
+          <DropdownMenuItem label="Transactions (QIF)" onSelect={() => onExportRecords("qif")} />
+        </DropdownMenu>
         <Button size="sm" className="w-full" onClick={onCloseBudget}>
           All budgets
         </Button>
@@ -217,13 +219,3 @@ export function Sidebar({
   );
 }
 
-function Item({ children, onSelect }: { children: string; onSelect: () => void }) {
-  return (
-    <DropdownMenu.Item
-      onSelect={onSelect}
-      className="cursor-default select-none rounded-md px-2 py-1.5 text-[12px] text-ink outline-none data-[highlighted]:bg-raised"
-    >
-      {children}
-    </DropdownMenu.Item>
-  );
-}

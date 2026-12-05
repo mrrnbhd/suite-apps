@@ -1,6 +1,5 @@
-import * as Select from "@radix-ui/react-select";
 import type { Category, CategoryGroup } from "../../core/index.js";
-import { Check, ChevronDown } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 
 export type CategoryPickerProps = {
   value: string | null;
@@ -17,6 +16,14 @@ export type CategoryPickerProps = {
 const NONE = "__none";
 const RTA = "rta";
 
+/**
+ * A category chooser.
+ *
+ * This is the native select: a listbox of groups and options is exactly what the control
+ * promises, and the platform already gives it keyboard travel and screen-reader labels.
+ * `@suite/ui` has no Select primitive yet, so Budget keeps the native control rather than a
+ * second copy of a custom popup.
+ */
 export function CategoryPicker({
   value,
   onChange,
@@ -29,67 +36,41 @@ export function CategoryPicker({
   id,
 }: CategoryPickerProps) {
   const selected = value ?? (allowEmpty ? NONE : RTA);
-  const label =
-    value === "rta"
-      ? "Ready to Assign"
-      : (categories.find((category) => category.id === value)?.name ?? "Uncategorized");
 
   return (
-    <Select.Root
-      value={selected}
-      onValueChange={(next) => onChange(next === NONE ? null : next)}
-      disabled={disabled}
-    >
-      <Select.Trigger
+    <div className="relative">
+      <select
         id={id}
         aria-label={ariaLabel}
-        className="flex h-8 w-full items-center justify-between gap-2 rounded-md border border-line bg-raised px-2.5 text-left text-[13px] text-ink disabled:opacity-50"
+        value={selected}
+        disabled={disabled}
+        onChange={(event) => {
+          const next = event.target.value;
+          onChange(next === NONE ? null : next);
+        }}
+        className="h-8 w-full appearance-none rounded-md border border-line bg-raised px-2.5 pr-8 text-left text-[13px] text-ink disabled:opacity-50"
       >
-        <Select.Value placeholder="Uncategorized">{label}</Select.Value>
-        <Select.Icon>
-          <ChevronDown size={14} className="text-faint" />
-        </Select.Icon>
-      </Select.Trigger>
-      <Select.Portal>
-        <Select.Content
-          position="popper"
-          sideOffset={4}
-          className="z-[80] max-h-80 min-w-[var(--radix-select-trigger-width)] overflow-hidden rounded-lg border border-line bg-panel shadow-xl"
-        >
-          <Select.Viewport className="scroll max-h-80 overflow-y-auto p-1">
-            {allowEmpty ? <Item value={NONE} label="Uncategorized" /> : null}
-            {includeReadyToAssign ? <Item value={RTA} label="Ready to Assign (income)" /> : null}
-            {groups.map((group) => {
-              const children = categories.filter((category) => category.groupId === group.id);
-              if (children.length === 0) return null;
-              return (
-                <Select.Group key={group.id}>
-                  <Select.Label className="px-2 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-faint">
-                    {group.name}
-                  </Select.Label>
-                  {children.map((category) => (
-                    <Item key={category.id} value={category.id} label={category.name} />
-                  ))}
-                </Select.Group>
-              );
-            })}
-          </Select.Viewport>
-        </Select.Content>
-      </Select.Portal>
-    </Select.Root>
-  );
-}
-
-function Item({ value, label }: { value: string; label: string }) {
-  return (
-    <Select.Item
-      value={value}
-      className="flex cursor-default select-none items-center justify-between rounded-md px-2 py-1.5 text-[13px] text-ink outline-none data-[highlighted]:bg-raised"
-    >
-      <Select.ItemText>{label}</Select.ItemText>
-      <Select.ItemIndicator>
-        <Check size={13} className="text-accent" />
-      </Select.ItemIndicator>
-    </Select.Item>
+        {allowEmpty ? <option value={NONE}>Uncategorized</option> : null}
+        {includeReadyToAssign ? <option value={RTA}>Ready to Assign (income)</option> : null}
+        {groups.map((group) => {
+          const children = categories.filter((category) => category.groupId === group.id);
+          if (children.length === 0) return null;
+          return (
+            <optgroup key={group.id} label={group.name}>
+              {children.map((category) => (
+                <option key={category.id} value={category.id}>
+                  {category.name}
+                </option>
+              ))}
+            </optgroup>
+          );
+        })}
+      </select>
+      <ChevronDown
+        size={14}
+        aria-hidden="true"
+        className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-faint"
+      />
+    </div>
   );
 }

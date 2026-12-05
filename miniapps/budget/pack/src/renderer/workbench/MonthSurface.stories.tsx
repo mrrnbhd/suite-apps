@@ -8,7 +8,7 @@ import { MonthHeader } from "../plan/MonthHeader";
  * A real Budget surface in the workbench theme matrix.
  *
  * The plan header is where a person lands each month: the month, what is ready to assign,
- * and the actions that shape the plan. It reads the pack's aliases and the host's tokens.
+ * and the actions that shape the plan. It reads the miniapp's aliases and the host's tokens.
  */
 const state: MonthState = {
   month: "2026-11",
@@ -48,7 +48,7 @@ type Story = StoryObj<typeof meta>;
 export const Default: Story = {};
 
 // The matrix uses Storybook's globals, not a per-cell wrapper: a host paints the tokens on
-// `:root`, and a pack's `@theme` aliases are computed there. An override below the root does
+// `:root`, and a miniapp's `@theme` aliases are computed there. An override below the root does
 // not reach them.
 export const SuiteLight: Story = { globals: { theme: "suite", mode: "light" } };
 export const SuiteDark: Story = { globals: { theme: "suite", mode: "dark" } };

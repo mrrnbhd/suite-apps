@@ -13,7 +13,7 @@
     {
       "id": "budget",
       "format": "suite.budget.snapshot",
-      "version": 1,
+      "version": 2,
       "name": { "singular": "Budget", "plural": "Budgets" },
       "mode": "multi"
     }

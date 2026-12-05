@@ -1,4 +1,5 @@
 import type { LoroDoc } from "loro-crdt";
+import { Schema } from "effect";
 
 import { createId } from "../ids";
 import {
@@ -9,17 +10,17 @@ import {
   monthlyBudgetSchema,
   targetSchema,
   transactionSchema,
+  decodeSync,
 } from "../schema";
 import { ROOTS } from "./constants";
 import { deleteRecord, getRecord, insertRecord, listRecords, updateRecord } from "./records";
 
-export class CategoryError extends Error {
-  constructor(
-    readonly code: "not-found" | "not-empty",
-    message: string,
-  ) {
-    super(message);
-    this.name = "CategoryError";
+export class CategoryError extends Schema.TaggedError<CategoryError>()("CategoryError", {
+  code: Schema.Literals(["not-found", "not-empty"]),
+  message: Schema.String,
+}) {
+  constructor(code: "not-found" | "not-empty", message: string) {
+    super({ code, message });
   }
 }
 
@@ -49,7 +50,7 @@ export function createCategoryGroup(
   now: Date = new Date(),
 ): CategoryGroup {
   const groups = listCategoryGroups(doc);
-  const group = categoryGroupSchema.parse({
+  const group = decodeSync(categoryGroupSchema, {
     id: createId("grp"),
     name: input.name.trim(),
     order: groups.length,
@@ -83,7 +84,7 @@ export function createCategory(
 ): Category {
   const siblings = listCategories(doc).filter((category) => category.groupId === input.groupId);
   const timestamp = now.toISOString();
-  const category = categorySchema.parse({
+  const category = decodeSync(categorySchema, {
     id: createId("cat"),
     groupId: input.groupId,
     name: input.name.trim(),

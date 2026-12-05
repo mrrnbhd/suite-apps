@@ -1,5 +1,5 @@
+import { Effect, Result, Schema } from "effect";
 import { LoroDoc, UndoManager } from "loro-crdt";
-import { err, ok, type Result } from "neverthrow";
 
 import type { MonthKey } from "../dates";
 import { currencyScale } from "../money";
@@ -12,8 +12,10 @@ import {
   dashboardSchema,
   monthlyBudgetSchema,
   payeeSchema,
+  LEGACY_SCHEMA_VERSION,
   READY_TO_ASSIGN,
   reconciliationSchema,
+  SCHEMA_VERSION,
   ruleSchema,
   type Settings,
   scheduleBatchSchema,
@@ -140,6 +142,13 @@ const initialSettings = (options: CreateBudgetOptions): Partial<Settings> => {
   return settings;
 };
 
+export class BudgetDocumentError extends Schema.TaggedError<BudgetDocumentError>()(
+  "BudgetDocumentError",
+  {
+    message: Schema.String,
+  },
+) {}
+
 export type CreateBudgetOptions = {
   name?: string | undefined;
   currency?: string | undefined;
@@ -149,7 +158,7 @@ export type CreateBudgetOptions = {
 };
 
 /**
- * The only writer of a budget. Every mutation validates through Zod before it commits, and
+ * The only writer of a budget. Every mutation validates through Effect Schema before it commits, and
  * every field is written on its own key so concurrent edits merge instead of clobbering a record.
  */
 export class BudgetDocument {
@@ -173,17 +182,32 @@ export class BudgetDocument {
   }
 
   static fromSnapshot(bytes: Uint8Array): BudgetDocument {
-    const doc = LoroDoc.fromSnapshot(bytes);
-    // A replica must not reuse the peer id baked into the snapshot, or its first edit collides
-    // with the document that produced it.
-    doc.setPeerId(randomPeerId());
-    return new BudgetDocument(doc);
+    return Effect.runSync(BudgetDocument.open(bytes));
+  }
+
+  /** Open a snapshot and migrate it, keeping a refusal in the typed error channel. */
+  static open(bytes: Uint8Array): Effect.Effect<BudgetDocument, BudgetDocumentError> {
+    return Effect.gen(function* () {
+      const doc = yield* Effect.try({
+        try: () => LoroDoc.fromSnapshot(bytes),
+        catch: (cause) =>
+          new BudgetDocumentError({
+            message: cause instanceof Error ? cause.message : String(cause),
+          }),
+      });
+      // A replica must not reuse the peer id baked into the snapshot, or its first edit collides
+      // with the document that produced it.
+      doc.setPeerId(randomPeerId());
+      const migrated = migrateDocument(doc);
+      if (Result.isFailure(migrated)) return yield* migrated.failure;
+      return new BudgetDocument(doc);
+    });
   }
 
   /** Builds a fresh document from a plain records export, preserving ids. */
   static fromRecords(records: BudgetSnapshot, now: Date = new Date()): BudgetDocument {
     const doc = new LoroDoc();
-    writeMeta(doc, records.meta);
+    writeMeta(doc, { ...records.meta, schemaVersion: SCHEMA_VERSION });
     ensureSettings(doc, records.settings);
     for (const account of records.accounts) {
       insertRecord(doc, ROOTS.accounts, accountSchema, account);
@@ -249,12 +273,18 @@ export class BudgetDocument {
     return readBudgetSnapshot(this.#doc);
   }
 
-  validate(): Result<BudgetSnapshot, Error> {
-    try {
-      return ok(this.getSnapshot());
-    } catch (error) {
-      return err(error instanceof Error ? error : new Error(String(error)));
-    }
+  validate(): Result.Result<BudgetSnapshot, BudgetDocumentError> {
+    return Effect.runSync(
+      Effect.result(
+        Effect.try({
+          try: () => this.getSnapshot(),
+          catch: (cause) =>
+            new BudgetDocumentError({
+              message: cause instanceof Error ? cause.message : String(cause),
+            }),
+        }),
+      ),
+    );
   }
 
   undo(): void {
@@ -669,6 +699,33 @@ export class BudgetDocument {
 function initializeMetaAndDashboard(doc: LoroDoc, now: Date, name: string): void {
   initializeMeta(doc, now, name);
   ensureDefaultDashboard(doc, now);
+}
+
+/**
+ * Move a stored snapshot to the schema this build writes.
+ *
+ * Version 1 is a file the previous Budget build wrote; the record shapes are the
+ * same, so the migration only stamps the new version. A file from a newer build
+ * is refused rather than partially read.
+ */
+export function migrateDocument(
+  doc: LoroDoc,
+): Result.Result<void, BudgetDocumentError> {
+  const meta = readMeta(doc);
+  if (meta.schemaVersion === SCHEMA_VERSION) return Result.succeed(undefined);
+  if (meta.schemaVersion !== LEGACY_SCHEMA_VERSION) {
+    return Result.fail(
+      new BudgetDocumentError({
+        message:
+          meta.schemaVersion > SCHEMA_VERSION
+            ? `This budget uses Suite Budget schema ${meta.schemaVersion}; this build understands up to ${SCHEMA_VERSION}.`
+            : `This budget uses an unsupported Suite Budget schema ${meta.schemaVersion}.`,
+      }),
+    );
+  }
+  writeMeta(doc, { ...meta, schemaVersion: SCHEMA_VERSION });
+  doc.commit();
+  return Result.succeed(undefined);
 }
 
 function randomPeerId(): bigint {

@@ -5,16 +5,16 @@ import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
 /**
- * Builds Budget's renderer and the pack prelude into `miniapps/budget/.dev/pack`.
+ * Builds Budget's renderer and the miniapp prelude into `miniapps/budget/.dev/pack`.
  *
  * The renderer under `pack/src/renderer/` is the one source: the Electron shell
  * is retired and this build is the app. Both the renderer and the prelude are
  * entries of one build: Rollup emits
- * `prelude.js` beside Vite's hashed assets, and `scripts/budget-pack.mjs` puts
+ * `prelude.js` beside Vite's hashed assets, and `scripts/budget-miniapp.mjs` puts
  * that script in front of the app script in the generated page.
  *
  * The output and Vite's cache sit outside `pack/` on purpose: `pack/` is source,
- * and `scripts/pack-shape.mjs` fails the gate if a generated directory appears
+ * and the gate's shape check fails if a generated directory appears
  * in it.
  */
 const packRoot = fileURLToPath(new URL(".", import.meta.url));
@@ -25,7 +25,7 @@ export default defineConfig({
   base: "./",
   cacheDir: fileURLToPath(new URL("vite", outputRoot)),
   plugins: [react(), tailwindcss()],
-  // The pack has no static directory of its own; the entry is the only document.
+  // The miniapp has no static directory of its own; the entry is the only document.
   publicDir: false,
   optimizeDeps: {
     // Loro ships a wasm-bindgen entry; pre-bundling it breaks the wasm URL.
@@ -35,7 +35,7 @@ export default defineConfig({
     outDir: fileURLToPath(new URL("pack", outputRoot)),
     emptyOutDir: true,
     target: "es2022",
-    // The pack's CSP allows its own assets and no `data:` script or asset. A
+    // The miniapp's CSP allows its own assets and no `data:` script or asset. A
     // plain file beside the module is what the policy can fetch.
     assetsInlineLimit: 0,
     rollupOptions: {

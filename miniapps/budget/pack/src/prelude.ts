@@ -1,4 +1,4 @@
-import { type BudgetPackHost, createBudgetPack } from "./bridge";
+import { type BudgetSuperapp, createBudgetMiniapp } from "./runtime";
 
 /**
  * Install Budget's bridge as `window.suiteBudget`.
@@ -8,10 +8,10 @@ import { type BudgetPackHost, createBudgetPack } from "./bridge";
  * on its first render. It is deliberately the only side effect: the library in
  * `bridge.ts` is what the tests call.
  */
-const suite = (globalThis as { suite?: BudgetPackHost }).suite;
-const pack = createBudgetPack({ host: suite ?? {} });
+const suite = (globalThis as { suite?: BudgetSuperapp }).suite;
+const miniapp = createBudgetMiniapp({ host: suite ?? {} });
 
-Object.assign(globalThis, { suiteBudget: pack.bridge });
+Object.assign(globalThis, { suiteBudget: miniapp.bridge });
 
 // The host tells a document app which document to open, or that this tab is a
 // create request. Budget keeps the promise for the renderer; the prelude is the
@@ -33,13 +33,13 @@ if (launch !== undefined) Object.assign(globalThis, { __suiteBudgetLaunch: launc
  * A device assertion handle, in the same spirit as the shell's dev globals.
  *
  * It reports the document id, flushes a boundary on demand and exposes the
- * sentences the pack would show. It never exposes the document's contents.
+ * sentences the miniapp would show. It never exposes the document's contents.
  */
 Object.assign(globalThis, {
-  __suiteBudgetPack: {
-    documentId: pack.documentId,
-    flush: pack.flush,
-    notices: pack.notices,
-    dispose: pack.dispose,
+  __suiteBudgetMiniapp: {
+    documentId: miniapp.documentId,
+    flush: miniapp.flush,
+    notices: miniapp.notices,
+    dispose: miniapp.dispose,
   },
 });

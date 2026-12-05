@@ -1,41 +1,57 @@
-import { z } from "zod";
+import { Effect, Schema } from "effect";
 
-export const SCHEMA_VERSION = 1;
+/**
+ * Budget's document format.
+ *
+ * Money is always an integer number of minor units; a currency and its scale
+ * live in `settings` and are passed explicitly everywhere else. Every record is
+ * an Effect `Schema` so an untrusted stored value is decoded once at the
+ * document boundary and the rest of the core works with the parsed type.
+ */
+
+/** The version this build writes. */
+export const SCHEMA_VERSION = 2 as const;
+/** The version the previous build wrote; `migrateBudgetSnapshot` reads it. */
+export const LEGACY_SCHEMA_VERSION = 1 as const;
 
 export const READY_TO_ASSIGN = "rta";
 /** The name an export writes for income. An import maps it back to `READY_TO_ASSIGN`. */
 export const READY_TO_ASSIGN_NAME = "Ready to Assign";
 
-export const timestampSchema = z
-  .string()
-  .refine((value) => !Number.isNaN(Date.parse(value)), { message: "Expected an ISO timestamp" });
+const timestamp = Schema.String.check(
+  Schema.makeFilter((value: string) =>
+    Number.isNaN(Date.parse(value)) ? "Expected an ISO timestamp" : undefined,
+  ),
+);
 
-export const dateKeySchema = z
-  .string()
-  .regex(/^\d{4}-\d{2}-\d{2}$/, { message: "Expected a yyyy-MM-dd date" });
+const dateKey = Schema.String.check(
+  Schema.isPattern(/^\d{4}-\d{2}-\d{2}$/u, { message: "Expected a yyyy-MM-dd date" }),
+);
 
-export const monthKeySchema = z
-  .string()
-  .regex(/^\d{4}-(0[1-9]|1[0-2])$/, { message: "Expected a yyyy-MM month" });
+const monthKey = Schema.String.check(
+  Schema.isPattern(/^\d{4}-(0[1-9]|1[0-2])$/u, { message: "Expected a yyyy-MM month" }),
+);
 
-export const amountMinorSchema = z.number().int();
+const amountMinor = Schema.Int;
 
-export const accountTypeSchema = z.enum(["checking", "savings", "cash", "credit", "loan"]);
+const nonEmpty = Schema.String.check(Schema.isMinLength(1));
 
-export const clearedStatusSchema = z.enum(["uncleared", "cleared", "reconciled"]);
+const accountType = Schema.Literals(["checking", "savings", "cash", "credit", "loan"]);
 
-export const transactionFlagSchema = z.enum(["red", "orange", "yellow", "green", "blue", "purple"]);
+const clearedStatus = Schema.Literals(["uncleared", "cleared", "reconciled"]);
 
-export const targetKindSchema = z.enum([
+const transactionFlag = Schema.Literals(["red", "orange", "yellow", "green", "blue", "purple"]);
+
+const targetKind = Schema.Literals([
   "monthly",
   "needed_for_spending",
   "savings_balance",
   "debt_payoff",
 ]);
 
-export const ruleStageSchema = z.enum(["pre", "default", "post"]);
+const ruleStage = Schema.Literals(["pre", "default", "post"]);
 
-export const ruleFieldSchema = z.enum([
+const ruleField = Schema.Literals([
   "importedPayee",
   "payee",
   "account",
@@ -46,7 +62,7 @@ export const ruleFieldSchema = z.enum([
   "cleared",
 ]);
 
-export const ruleOperatorSchema = z.enum([
+const ruleOperator = Schema.Literals([
   "is",
   "isNot",
   "contains",
@@ -56,7 +72,7 @@ export const ruleOperatorSchema = z.enum([
   "notOneOf",
 ]);
 
-export const ruleActionFieldSchema = z.enum([
+const ruleActionField = Schema.Literals([
   "setPayee",
   "setCategory",
   "setMemo",
@@ -64,9 +80,9 @@ export const ruleActionFieldSchema = z.enum([
   "setCleared",
 ]);
 
-export const scheduleFrequencySchema = z.enum(["daily", "weekly", "monthly", "yearly"]);
+const scheduleFrequency = Schema.Literals(["daily", "weekly", "monthly", "yearly"]);
 
-export const widgetKindSchema = z.enum([
+const widgetKind = Schema.Literals([
   "ready_to_assign",
   "net_worth",
   "spending",
@@ -77,271 +93,285 @@ export const widgetKindSchema = z.enum([
   "text",
 ]);
 
-export const reportRangeSchema = z.enum(["1m", "3m", "6m", "12m", "ytd", "all"]);
+const reportRange = Schema.Literals(["1m", "3m", "6m", "12m", "ytd", "all"]);
 
-export const importSourceSchema = z.enum(["csv", "qif", "json", "budget"]);
+const importSource = Schema.Literals(["csv", "qif", "json", "budget"]);
 
-export const loanTermsSchema = z
-  .object({
-    originalBalanceMinor: amountMinorSchema,
-    interestRateBps: z.number().int().min(0).max(100_000).default(0),
-    minimumPaymentMinor: amountMinorSchema.nullable().default(null),
-  })
-  .nullable()
-  .default(null);
+const withDefault = <S extends Schema.Constraint>(schema: S, value: S["Encoded"]) =>
+  Schema.withDecodingDefault<S>(Effect.succeed(value))(schema);
 
-export const accountSchema = z.object({
-  id: z.string().min(1),
-  name: z.string().min(1),
-  type: accountTypeSchema,
-  onBudget: z.boolean().default(true),
-  note: z.string().default(""),
-  creditLimitMinor: amountMinorSchema.nullable().default(null),
-  loan: loanTermsSchema,
-  closedAt: timestampSchema.nullable().default(null),
-  createdAt: timestampSchema,
-  updatedAt: timestampSchema,
+const loanTerms = withDefault(
+  Schema.NullOr(
+    Schema.Struct({
+      originalBalanceMinor: amountMinor,
+      interestRateBps: withDefault(
+        Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 100_000 })),
+        0,
+      ),
+      minimumPaymentMinor: withDefault(Schema.NullOr(amountMinor), null),
+    }),
+  ),
+  null,
+);
+
+export const accountSchema = Schema.Struct({
+  id: nonEmpty,
+  name: nonEmpty,
+  type: accountType,
+  onBudget: withDefault(Schema.Boolean, true),
+  note: withDefault(Schema.String, ""),
+  creditLimitMinor: withDefault(Schema.NullOr(amountMinor), null),
+  loan: loanTerms,
+  closedAt: withDefault(Schema.NullOr(timestamp), null),
+  createdAt: timestamp,
+  updatedAt: timestamp,
 });
 
-export const categoryGroupSchema = z.object({
-  id: z.string().min(1),
-  name: z.string().min(1),
-  order: z.number().default(0),
-  hidden: z.boolean().default(false),
-  createdAt: timestampSchema,
+export const categoryGroupSchema = Schema.Struct({
+  id: nonEmpty,
+  name: nonEmpty,
+  order: withDefault(Schema.Number, 0),
+  hidden: withDefault(Schema.Boolean, false),
+  createdAt: timestamp,
 });
 
-export const categorySchema = z.object({
-  id: z.string().min(1),
-  groupId: z.string().min(1),
-  name: z.string().min(1),
-  order: z.number().default(0),
-  hidden: z.boolean().default(false),
-  note: z.string().default(""),
-  createdAt: timestampSchema,
-  updatedAt: timestampSchema,
+export const categorySchema = Schema.Struct({
+  id: nonEmpty,
+  groupId: nonEmpty,
+  name: nonEmpty,
+  order: withDefault(Schema.Number, 0),
+  hidden: withDefault(Schema.Boolean, false),
+  note: withDefault(Schema.String, ""),
+  createdAt: timestamp,
+  updatedAt: timestamp,
 });
 
-export const targetSchema = z
-  .object({
-    id: z.string().min(1),
-    categoryId: z.string().min(1),
-    kind: targetKindSchema,
-    amountMinor: z.number().int().positive(),
-    dueMonth: monthKeySchema.nullable().default(null),
-    accountId: z.string().nullable().default(null),
-    startsOn: monthKeySchema,
-    endsOn: monthKeySchema.nullable().default(null),
-    createdAt: timestampSchema,
-    updatedAt: timestampSchema,
-  })
-  .superRefine((target, context) => {
-    if (
-      (target.kind === "needed_for_spending" || target.kind === "savings_balance") &&
-      target.dueMonth === null
-    ) {
-      context.addIssue({
-        code: "custom",
-        path: ["dueMonth"],
-        message: "A dated target needs a due month",
-      });
-    }
-    if (target.kind === "debt_payoff" && target.accountId === null) {
-      context.addIssue({
-        code: "custom",
-        path: ["accountId"],
-        message: "A debt payoff target needs an account",
-      });
-    }
-  });
-
-export const monthlyBudgetSchema = z.object({
-  month: monthKeySchema,
-  categoryId: z.string().min(1),
-  assignedMinor: amountMinorSchema,
-  updatedAt: timestampSchema,
+const targetShape = Schema.Struct({
+  id: nonEmpty,
+  categoryId: nonEmpty,
+  kind: targetKind,
+  amountMinor: Schema.Int.check(Schema.isGreaterThan(0)),
+  dueMonth: withDefault(Schema.NullOr(monthKey), null),
+  accountId: withDefault(Schema.NullOr(Schema.String), null),
+  startsOn: monthKey,
+  endsOn: withDefault(Schema.NullOr(monthKey), null),
+  createdAt: timestamp,
+  updatedAt: timestamp,
 });
 
-export const importedMetaSchema = z
-  .object({
-    source: importSourceSchema,
-    externalId: z.string().nullable().default(null),
-    importedAt: timestampSchema,
-    originalPayee: z.string().default(""),
-  })
-  .nullable()
-  .default(null);
+const targetFilter = Schema.makeFilter((target: Schema.Schema.Type<typeof targetShape>) => {
+  const issues: { path: [string]; issue: string }[] = [];
+  if (
+    (target.kind === "needed_for_spending" || target.kind === "savings_balance") &&
+    target.dueMonth === null
+  ) {
+    issues.push({ path: ["dueMonth"], issue: "A dated target needs a due month" });
+  }
+  if (target.kind === "debt_payoff" && target.accountId === null) {
+    issues.push({ path: ["accountId"], issue: "A debt payoff target needs an account" });
+  }
+  return issues;
+});
 
-export const transactionSchema = z.object({
-  id: z.string().min(1),
-  accountId: z.string().min(1),
-  date: dateKeySchema,
-  payeeId: z.string().nullable().default(null),
-  payeeName: z.string().default(""),
-  categoryId: z.string().nullable().default(null),
-  amountMinor: amountMinorSchema.refine((value) => value !== 0, {
-    message: "A transaction cannot be zero",
-  }),
-  memo: z.string().default(""),
-  cleared: clearedStatusSchema.default("uncleared"),
-  flag: transactionFlagSchema.nullable().default(null),
-  transferId: z.string().nullable().default(null),
-  transferAccountId: z.string().nullable().default(null),
-  parentId: z.string().nullable().default(null),
-  scheduledId: z.string().nullable().default(null),
+export const targetSchema = targetShape.check(targetFilter);
+
+export const monthlyBudgetSchema = Schema.Struct({
+  month: monthKey,
+  categoryId: nonEmpty,
+  assignedMinor: amountMinor,
+  updatedAt: timestamp,
+});
+
+export const importedMetaSchema = withDefault(
+  Schema.NullOr(
+    Schema.Struct({
+      source: importSource,
+      externalId: withDefault(Schema.NullOr(Schema.String), null),
+      importedAt: timestamp,
+      originalPayee: withDefault(Schema.String, ""),
+    }),
+  ),
+  null,
+);
+
+export const transactionSchema = Schema.Struct({
+  id: nonEmpty,
+  accountId: nonEmpty,
+  date: dateKey,
+  payeeId: withDefault(Schema.NullOr(Schema.String), null),
+  payeeName: withDefault(Schema.String, ""),
+  categoryId: withDefault(Schema.NullOr(Schema.String), null),
+  amountMinor: amountMinor.check(
+    Schema.makeFilter((value: number) =>
+      value === 0 ? "A transaction cannot be zero" : undefined,
+    ),
+  ),
+  memo: withDefault(Schema.String, ""),
+  cleared: withDefault(clearedStatus, "uncleared"),
+  flag: withDefault(Schema.NullOr(transactionFlag), null),
+  transferId: withDefault(Schema.NullOr(Schema.String), null),
+  transferAccountId: withDefault(Schema.NullOr(Schema.String), null),
+  parentId: withDefault(Schema.NullOr(Schema.String), null),
+  scheduledId: withDefault(Schema.NullOr(Schema.String), null),
   imported: importedMetaSchema,
-  createdAt: timestampSchema,
-  updatedAt: timestampSchema,
+  createdAt: timestamp,
+  updatedAt: timestamp,
 });
 
-export const payeeSchema = z.object({
-  id: z.string().min(1),
-  name: z.string().min(1),
-  defaultCategoryId: z.string().nullable().default(null),
-  lastCategoryId: z.string().nullable().default(null),
-  learn: z.boolean().default(true),
-  archivedAt: timestampSchema.nullable().default(null),
-  createdAt: timestampSchema,
+export const payeeSchema = Schema.Struct({
+  id: nonEmpty,
+  name: nonEmpty,
+  defaultCategoryId: withDefault(Schema.NullOr(Schema.String), null),
+  lastCategoryId: withDefault(Schema.NullOr(Schema.String), null),
+  learn: withDefault(Schema.Boolean, true),
+  archivedAt: withDefault(Schema.NullOr(timestamp), null),
+  createdAt: timestamp,
 });
 
-export const ruleConditionSchema = z.object({
-  field: ruleFieldSchema,
-  op: ruleOperatorSchema,
-  value: z.string(),
+export const ruleConditionSchema = Schema.Struct({
+  field: ruleField,
+  op: ruleOperator,
+  value: Schema.String,
 });
 
-export const ruleActionSchema = z.object({
-  field: ruleActionFieldSchema,
-  value: z.string(),
+export const ruleActionSchema = Schema.Struct({
+  field: ruleActionField,
+  value: Schema.String,
 });
 
-export const ruleSchema = z.object({
-  id: z.string().min(1),
-  stage: ruleStageSchema.default("default"),
-  enabled: z.boolean().default(true),
-  conditions: z.array(ruleConditionSchema).min(1),
-  actions: z.array(ruleActionSchema).min(1),
-  source: z.enum(["user", "learned"]).default("user"),
-  createdAt: timestampSchema,
-  updatedAt: timestampSchema,
+export const ruleSchema = Schema.Struct({
+  id: nonEmpty,
+  stage: withDefault(ruleStage, "default"),
+  enabled: withDefault(Schema.Boolean, true),
+  conditions: Schema.Array(ruleConditionSchema).check(Schema.isMinLength(1)),
+  actions: Schema.Array(ruleActionSchema).check(Schema.isMinLength(1)),
+  source: withDefault(Schema.Literals(["user", "learned"]), "user"),
+  createdAt: timestamp,
+  updatedAt: timestamp,
 });
 
-export const scheduleSchema = z.object({
-  id: z.string().min(1),
-  accountId: z.string().min(1),
-  payeeId: z.string().nullable().default(null),
-  payeeName: z.string().default(""),
-  categoryId: z.string().nullable().default(null),
-  amountMinor: amountMinorSchema,
-  memo: z.string().default(""),
-  flag: transactionFlagSchema.nullable().default(null),
-  frequency: scheduleFrequencySchema,
-  interval: z.number().int().positive().default(1),
-  anchorDate: dateKeySchema,
-  nextDate: dateKeySchema,
-  endDate: dateKeySchema.nullable().default(null),
-  autoEnter: z.boolean().default(false),
-  createdAt: timestampSchema,
-  updatedAt: timestampSchema,
+export const scheduleSchema = Schema.Struct({
+  id: nonEmpty,
+  accountId: nonEmpty,
+  payeeId: withDefault(Schema.NullOr(Schema.String), null),
+  payeeName: withDefault(Schema.String, ""),
+  categoryId: withDefault(Schema.NullOr(Schema.String), null),
+  amountMinor: amountMinor,
+  memo: withDefault(Schema.String, ""),
+  flag: withDefault(Schema.NullOr(transactionFlag), null),
+  frequency: scheduleFrequency,
+  interval: withDefault(Schema.Int.check(Schema.isGreaterThan(0)), 1),
+  anchorDate: dateKey,
+  nextDate: dateKey,
+  endDate: withDefault(Schema.NullOr(dateKey), null),
+  autoEnter: withDefault(Schema.Boolean, false),
+  createdAt: timestamp,
+  updatedAt: timestamp,
 });
 
 /** One schedule's share of an automatic-entry batch, enough to undo it after a restart. */
-export const scheduleBatchRunSchema = z.object({
-  scheduleId: z.string().min(1),
-  nextDateBefore: dateKeySchema,
-  postedCount: z.number().int().nonnegative(),
+export const scheduleBatchRunSchema = Schema.Struct({
+  scheduleId: nonEmpty,
+  nextDateBefore: dateKey,
+  postedCount: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
 });
 
 /**
  * A document-owned record of what auto-entry posted, so the review notice and its undo
  * survive closing the app. `undoneAt` keeps an undo from being applied twice.
  */
-export const scheduleBatchSchema = z.object({
-  id: z.string().min(1),
-  createdAt: timestampSchema,
-  transactionIds: z.array(z.string().min(1)),
-  totalAmountMinor: amountMinorSchema,
-  runs: z.array(scheduleBatchRunSchema),
-  undoneAt: timestampSchema.nullable().default(null),
+export const scheduleBatchSchema = Schema.Struct({
+  id: nonEmpty,
+  createdAt: timestamp,
+  transactionIds: Schema.Array(nonEmpty),
+  totalAmountMinor: amountMinor,
+  runs: Schema.Array(scheduleBatchRunSchema),
+  undoneAt: withDefault(Schema.NullOr(timestamp), null),
 });
 
-export const reconciliationSchema = z.object({
-  id: z.string().min(1),
-  accountId: z.string().min(1),
-  statementDate: dateKeySchema,
-  statementBalanceMinor: amountMinorSchema,
-  adjustmentTransactionId: z.string().nullable().default(null),
-  createdAt: timestampSchema,
+export const reconciliationSchema = Schema.Struct({
+  id: nonEmpty,
+  accountId: nonEmpty,
+  statementDate: dateKey,
+  statementBalanceMinor: amountMinor,
+  adjustmentTransactionId: withDefault(Schema.NullOr(Schema.String), null),
+  createdAt: timestamp,
 });
 
-export const dashboardSchema = z.object({
-  id: z.string().min(1),
-  name: z.string().min(1),
-  order: z.number().default(0),
-  createdAt: timestampSchema,
+export const dashboardSchema = Schema.Struct({
+  id: nonEmpty,
+  name: nonEmpty,
+  order: withDefault(Schema.Number, 0),
+  createdAt: timestamp,
 });
 
-export const widgetSchema = z.object({
-  id: z.string().min(1),
-  dashboardId: z.string().min(1),
-  kind: widgetKindSchema,
-  order: z.number().default(0),
-  range: reportRangeSchema.default("6m"),
-  accountId: z.string().nullable().default(null),
-  categoryGroupId: z.string().nullable().default(null),
-  text: z.string().default(""),
-  createdAt: timestampSchema,
+export const widgetSchema = Schema.Struct({
+  id: nonEmpty,
+  dashboardId: nonEmpty,
+  kind: widgetKind,
+  order: withDefault(Schema.Number, 0),
+  range: withDefault(reportRange, "6m"),
+  accountId: withDefault(Schema.NullOr(Schema.String), null),
+  categoryGroupId: withDefault(Schema.NullOr(Schema.String), null),
+  text: withDefault(Schema.String, ""),
+  createdAt: timestamp,
 });
 
-export const settingsSchema = z.object({
-  currency: z.string().length(3).default("USD"),
-  currencyScale: z.number().int().min(0).max(3).default(2),
-  firstDayOfWeek: z.number().int().min(0).max(6).default(0),
-  upcomingDays: z.number().int().min(1).max(365).default(30),
-  theme: z.enum(["system", "light", "dark"]).default("system"),
-  privacyAmounts: z.boolean().default(false),
+export const settingsSchema = Schema.Struct({
+  currency: withDefault(Schema.String.check(Schema.isBetweenLength(3, 3)), "USD"),
+  currencyScale: withDefault(Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 3 })), 2),
+  firstDayOfWeek: withDefault(Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 6 })), 0),
+  upcomingDays: withDefault(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 365 })), 30),
+  theme: withDefault(Schema.Literals(["system", "light", "dark"]), "system"),
+  privacyAmounts: withDefault(Schema.Boolean, false),
 });
 
-export const budgetMetaSchema = z.object({
-  budgetId: z.string().min(1),
-  name: z.string().min(1).default("Budget"),
-  schemaVersion: z.number().int().positive(),
-  createdAt: timestampSchema,
+export const budgetMetaSchema = Schema.Struct({
+  budgetId: nonEmpty,
+  name: withDefault(nonEmpty, "Budget"),
+  schemaVersion: Schema.Int.check(Schema.isGreaterThan(0)),
+  createdAt: timestamp,
 });
 
-export type AccountType = z.infer<typeof accountTypeSchema>;
-export type ClearedStatus = z.infer<typeof clearedStatusSchema>;
-export type TransactionFlag = z.infer<typeof transactionFlagSchema>;
-export type TargetKind = z.infer<typeof targetKindSchema>;
-export type RuleStage = z.infer<typeof ruleStageSchema>;
-export type RuleField = z.infer<typeof ruleFieldSchema>;
-export type RuleOperator = z.infer<typeof ruleOperatorSchema>;
-export type RuleActionField = z.infer<typeof ruleActionFieldSchema>;
-export type ScheduleFrequency = z.infer<typeof scheduleFrequencySchema>;
-export type WidgetKind = z.infer<typeof widgetKindSchema>;
-export type ReportRange = z.infer<typeof reportRangeSchema>;
-export type ImportSource = z.infer<typeof importSourceSchema>;
+export type Mutable<T> = T extends readonly (infer U)[]
+  ? Mutable<U>[]
+  : T extends object
+    ? { -readonly [K in keyof T]: Mutable<T[K]> }
+    : T;
 
-export type LoanTerms = z.infer<typeof loanTermsSchema>;
-export type Account = z.infer<typeof accountSchema>;
-export type CategoryGroup = z.infer<typeof categoryGroupSchema>;
-export type Category = z.infer<typeof categorySchema>;
-export type Target = z.infer<typeof targetSchema>;
-export type MonthlyBudget = z.infer<typeof monthlyBudgetSchema>;
-export type ImportedMeta = z.infer<typeof importedMetaSchema>;
-export type Transaction = z.infer<typeof transactionSchema>;
-export type Payee = z.infer<typeof payeeSchema>;
-export type RuleCondition = z.infer<typeof ruleConditionSchema>;
-export type RuleAction = z.infer<typeof ruleActionSchema>;
-export type Rule = z.infer<typeof ruleSchema>;
-export type Schedule = z.infer<typeof scheduleSchema>;
-export type ScheduleBatchRun = z.infer<typeof scheduleBatchRunSchema>;
-export type ScheduleBatch = z.infer<typeof scheduleBatchSchema>;
-export type Reconciliation = z.infer<typeof reconciliationSchema>;
-export type Dashboard = z.infer<typeof dashboardSchema>;
-export type Widget = z.infer<typeof widgetSchema>;
-export type Settings = z.infer<typeof settingsSchema>;
-export type BudgetMeta = z.infer<typeof budgetMetaSchema>;
+export type AccountType = Schema.Schema.Type<typeof accountType>;
+export type ClearedStatus = Schema.Schema.Type<typeof clearedStatus>;
+export type TransactionFlag = Schema.Schema.Type<typeof transactionFlag>;
+export type TargetKind = Schema.Schema.Type<typeof targetKind>;
+export type RuleStage = Schema.Schema.Type<typeof ruleStage>;
+export type RuleField = Schema.Schema.Type<typeof ruleField>;
+export type RuleOperator = Schema.Schema.Type<typeof ruleOperator>;
+export type RuleActionField = Schema.Schema.Type<typeof ruleActionField>;
+export type ScheduleFrequency = Schema.Schema.Type<typeof scheduleFrequency>;
+export type WidgetKind = Schema.Schema.Type<typeof widgetKind>;
+export type ReportRange = Schema.Schema.Type<typeof reportRange>;
+export type ImportSource = Schema.Schema.Type<typeof importSource>;
+
+export type LoanTerms = Mutable<Schema.Schema.Type<typeof loanTerms>>;
+export type Account = Mutable<Schema.Schema.Type<typeof accountSchema>>;
+export type CategoryGroup = Mutable<Schema.Schema.Type<typeof categoryGroupSchema>>;
+export type Category = Mutable<Schema.Schema.Type<typeof categorySchema>>;
+export type Target = Mutable<Schema.Schema.Type<typeof targetSchema>>;
+export type MonthlyBudget = Mutable<Schema.Schema.Type<typeof monthlyBudgetSchema>>;
+export type ImportedMeta = Mutable<Schema.Schema.Type<typeof importedMetaSchema>>;
+export type Transaction = Mutable<Schema.Schema.Type<typeof transactionSchema>>;
+export type Payee = Mutable<Schema.Schema.Type<typeof payeeSchema>>;
+export type RuleCondition = Mutable<Schema.Schema.Type<typeof ruleConditionSchema>>;
+export type RuleAction = Mutable<Schema.Schema.Type<typeof ruleActionSchema>>;
+export type Rule = Mutable<Schema.Schema.Type<typeof ruleSchema>>;
+export type Schedule = Mutable<Schema.Schema.Type<typeof scheduleSchema>>;
+export type ScheduleBatchRun = Mutable<Schema.Schema.Type<typeof scheduleBatchRunSchema>>;
+export type ScheduleBatch = Mutable<Schema.Schema.Type<typeof scheduleBatchSchema>>;
+export type Reconciliation = Mutable<Schema.Schema.Type<typeof reconciliationSchema>>;
+export type Dashboard = Mutable<Schema.Schema.Type<typeof dashboardSchema>>;
+export type Widget = Mutable<Schema.Schema.Type<typeof widgetSchema>>;
+export type Settings = Mutable<Schema.Schema.Type<typeof settingsSchema>>;
+export type BudgetMeta = Mutable<Schema.Schema.Type<typeof budgetMetaSchema>>;
 
 export type BudgetSnapshot = {
   meta: BudgetMeta;
@@ -360,3 +390,31 @@ export type BudgetSnapshot = {
   dashboards: Dashboard[];
   widgets: Widget[];
 };
+
+export const timestampSchema = timestamp;
+export const dateKeySchema = dateKey;
+export const monthKeySchema = monthKey;
+export const amountMinorSchema = amountMinor;
+export const accountTypeSchema = accountType;
+export const clearedStatusSchema = clearedStatus;
+export const transactionFlagSchema = transactionFlag;
+export const targetKindSchema = targetKind;
+export const ruleStageSchema = ruleStage;
+export const ruleFieldSchema = ruleField;
+export const ruleOperatorSchema = ruleOperator;
+export const ruleActionFieldSchema = ruleActionField;
+export const scheduleFrequencySchema = scheduleFrequency;
+export const widgetKindSchema = widgetKind;
+export const reportRangeSchema = reportRange;
+export const importSourceSchema = importSource;
+export const loanTermsSchema = loanTerms;
+
+/** Decode a stored record synchronously, for the Loro writer's own invariants. */
+export function decodeSync<S extends Schema.Constraint>(
+  schema: S,
+  value: unknown,
+): Mutable<Schema.Schema.Type<S>> {
+  return Schema.decodeUnknownSync(
+    schema as unknown as Schema.ConstraintDecoder<unknown>,
+  )(value) as Mutable<Schema.Schema.Type<S>>;
+}

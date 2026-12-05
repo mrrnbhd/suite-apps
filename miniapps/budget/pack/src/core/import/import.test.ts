@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "@effect/vitest";
+import { Result, Schema } from "effect";
 
 import {
   type CsvMapping,
@@ -32,17 +33,17 @@ describe("parseCsv", () => {
 01/05/2026,"Shop, Inc",Lunch,"-12.34",Food
 01/06/2026,Employer,Salary,"2,000.00",`;
     const result = parseCsv(text, mapping, "USD", 2);
-    if (result.isErr()) throw result.error;
-    expect(result.value.errors).toHaveLength(0);
-    expect(result.value.rows).toHaveLength(2);
-    expect(result.value.rows[0]).toMatchObject({
+    if (Result.isFailure(result)) throw result.failure;
+    expect(result.success.errors).toHaveLength(0);
+    expect(result.success.rows).toHaveLength(2);
+    expect(result.success.rows[0]).toMatchObject({
       date: "2026-01-05",
       amountMinor: -1234,
       payeeName: "Shop, Inc",
       categoryName: "Food",
     });
-    expect(result.value.rows[1]?.amountMinor).toBe(200_000);
-    expect(result.value.rows[1]?.categoryName).toBeNull();
+    expect(result.success.rows[1]?.amountMinor).toBe(200_000);
+    expect(result.success.rows[1]?.categoryName).toBeNull();
   });
 
   it("should read separate inflow and outflow columns", () => {
@@ -63,9 +64,9 @@ describe("parseCsv", () => {
       "USD",
       2,
     );
-    if (result.isErr()) throw result.error;
-    expect(result.value.rows[0]?.amountMinor).toBe(200_000);
-    expect(result.value.rows[1]?.amountMinor).toBe(-1234);
+    if (Result.isFailure(result)) throw result.failure;
+    expect(result.success.rows[0]?.amountMinor).toBe(200_000);
+    expect(result.success.rows[1]?.amountMinor).toBe(-1234);
   });
 
   it("should report a bad row without dropping the good ones", () => {
@@ -73,9 +74,9 @@ describe("parseCsv", () => {
 01/05/2026,Shop,,nope,Food
 01/06/2026,Market,,"-5.00",Food`;
     const result = parseCsv(text, mapping, "USD", 2);
-    if (result.isErr()) throw result.error;
-    expect(result.value.errors).toHaveLength(1);
-    expect(result.value.rows).toHaveLength(1);
+    if (Result.isFailure(result)) throw result.failure;
+    expect(result.success.errors).toHaveLength(1);
+    expect(result.success.rows).toHaveLength(1);
   });
 
   it("should skip leading rows before the header", () => {
@@ -83,9 +84,9 @@ describe("parseCsv", () => {
 Date,Payee,Memo,Amount,Category
 01/05/2026,Shop,,-12.34,Food`;
     const result = parseCsv(text, { ...mapping, skipRows: 1 }, "USD", 2);
-    if (result.isErr()) throw result.error;
-    expect(result.value.rows).toHaveLength(1);
-    expect(result.value.rows[0]?.payeeName).toBe("Shop");
+    if (Result.isFailure(result)) throw result.failure;
+    expect(result.success.rows).toHaveLength(1);
+    expect(result.success.rows[0]?.payeeName).toBe("Shop");
   });
 });
 
@@ -117,17 +118,17 @@ L[Savings]
 ^
 `;
     const result = parseQif(text, "USD", 2, { dateFormat: "us" });
-    if (result.isErr()) throw result.error;
-    expect(result.value.rows).toHaveLength(3);
-    expect(result.value.rows[0]).toMatchObject({
+    if (Result.isFailure(result)) throw result.failure;
+    expect(result.success.rows).toHaveLength(3);
+    expect(result.success.rows[0]).toMatchObject({
       date: "2026-01-05",
       amountMinor: -1234,
       categoryName: "Food",
       cleared: "cleared",
     });
-    expect(result.value.rows[1]?.splits).toHaveLength(2);
-    expect(result.value.rows[1]?.splits[0]?.amountMinor).toBe(-6000);
-    expect(result.value.rows[2]).toMatchObject({
+    expect(result.success.rows[1]?.splits).toHaveLength(2);
+    expect(result.success.rows[1]?.splits[0]?.amountMinor).toBe(-6000);
+    expect(result.success.rows[2]).toMatchObject({
       categoryName: null,
       transferAccountName: "Savings",
     });
@@ -136,9 +137,9 @@ L[Savings]
 
 describe("import edges", () => {
   it("should report an empty file instead of an empty batch", () => {
-    expect(parseCsv("", mapping, "USD", 2).isErr()).toBe(true);
-    expect(parseCsv("Date,Payee,Memo,Amount,Category\n", mapping, "USD", 2).isErr()).toBe(true);
-    expect(parseQif("", "USD", 2, { dateFormat: "us" }).isErr()).toBe(true);
+    expect(Result.isFailure(parseCsv("", mapping, "USD", 2))).toBe(true);
+    expect(Result.isFailure(parseCsv("Date,Payee,Memo,Amount,Category\n", mapping, "USD", 2))).toBe(true);
+    expect(Result.isFailure(parseQif("", "USD", 2, { dateFormat: "us" }))).toBe(true);
   });
 
   it("should name the first bad row when no row can be read", () => {
@@ -147,10 +148,10 @@ not-a-date,Shop,,.,Food
 01/06/2026,Market,,nope,Food`;
     const result = parseCsv(text, mapping, "USD", 2);
 
-    expect(result.isErr()).toBe(true);
-    if (result.isOk()) return;
-    expect(result.error.code).toBe("unreadable");
-    expect(result.error.message).toContain("row 2");
+    expect(Result.isFailure(result)).toBe(true);
+    if (Result.isSuccess(result)) return;
+    expect(result.failure.code).toBe("unreadable");
+    expect(result.failure.message).toContain("row 2");
   });
 
   it("should keep a separator-only amount out of the money", () => {
@@ -158,21 +159,21 @@ not-a-date,Shop,,.,Food
 01/05/2026,Shop,,.,Food
 01/06/2026,Market,,"-5.00",Food`;
     const result = parseCsv(text, mapping, "USD", 2);
-    if (result.isErr()) throw result.error;
+    if (Result.isFailure(result)) throw result.failure;
 
-    expect(result.value.errors).toHaveLength(1);
-    expect(result.value.errors[0]?.row).toBe(2);
-    expect(result.value.rows.map((row) => row.amountMinor)).toEqual([-500]);
+    expect(result.success.errors).toHaveLength(1);
+    expect(result.success.errors[0]?.row).toBe(2);
+    expect(result.success.rows.map((row) => row.amountMinor)).toEqual([-500]);
   });
 
   it("should read a BOM, CRLF and a quoted line break", () => {
     const text =
       '\uFEFFDate,Payee,Memo,Amount,Category\r\n01/05/2026,Shop,"Line one\nLine two",-12.34,Food\r\n';
     const result = parseCsv(text, mapping, "USD", 2);
-    if (result.isErr()) throw result.error;
+    if (Result.isFailure(result)) throw result.failure;
 
-    expect(result.value.rows).toHaveLength(1);
-    expect(result.value.rows[0]).toMatchObject({
+    expect(result.success.rows).toHaveLength(1);
+    expect(result.success.rows[0]).toMatchObject({
       payeeName: "Shop",
       memo: "Line one\nLine two",
       amountMinor: -1234,
@@ -306,4 +307,45 @@ describe("dedupe", () => {
     );
     expect(candidates).toEqual([{ transactionId: "txn_1", score: 1, reasons: ["same import id"] }]);
   });
+});
+
+describe("dedupe properties", () => {
+  it.prop(
+    "is idempotent and names each candidate once",
+    {
+      payee: Schema.String,
+      amount: Schema.Int.check(
+        Schema.isBetween({ minimum: -1_000_000, maximum: 1_000_000 }),
+      ),
+    },
+    ({ payee, amount }) => {
+      const existing = [
+        {
+          id: "txn_1",
+          accountId: "acct_1",
+          date: "2026-01-05",
+          payeeName: payee,
+          amountMinor: amount,
+          parentId: null,
+        },
+      ];
+      const row: ImportRow = {
+        date: "2026-01-06",
+        amountMinor: amount,
+        payeeName: payee,
+        memo: "",
+        categoryName: null,
+        cleared: "uncleared",
+        externalId: null,
+        transferAccountName: null,
+        splits: [],
+      };
+      const first = findDuplicateCandidates(existing as never, row, "acct_1");
+      const second = findDuplicateCandidates(existing as never, row, "acct_1");
+      return (
+        JSON.stringify(first) === JSON.stringify(second) &&
+        new Set(first.map((candidate) => candidate.transactionId)).size === first.length
+      );
+    },
+  );
 });

@@ -1,6 +1,6 @@
 import { BarChart3, CalendarClock, LayoutGrid, ListFilter, Tags, Wallet } from "lucide-react";
 
-import type { View } from "../store/uiStore";
+import type { View } from "../state/atoms";
 
 /**
  * The one registry of Budget's surfaces.

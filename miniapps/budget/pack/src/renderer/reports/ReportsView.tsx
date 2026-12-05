@@ -1,4 +1,3 @@
-import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import {
   ageOfMoney,
   budgetVsActual,
@@ -14,12 +13,12 @@ import {
   type Widget,
   type WidgetKind,
 } from "../../core/index.js";
-import { Button } from "@suite/ui";
+import { Button, DropdownMenu, DropdownMenuItem } from "@suite/ui";
 import { ArrowDown, ArrowUp, Plus, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { BarChart, BarList, LineChart, moneyFormatter, monthLabels, Stat } from "../charts/Charts";
 import { useReplica, useWorkspaceSnapshot } from "../store/snapshotStore";
-import { useUiStore } from "../store/uiStore";
+import { useUiStore } from "../state/atoms";
 
 type ReportKind =
   | "dashboard"
@@ -359,44 +358,37 @@ function DashboardGrid() {
     <div>
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <h2 className="text-[13px] font-semibold text-ink">{dashboard.name}</h2>
-        <DropdownMenu.Root>
-          <DropdownMenu.Trigger asChild>
+        <DropdownMenu
+          trigger={
             <Button size="sm" className="ml-auto">
               <Plus size={13} />
               Add widget
             </Button>
-          </DropdownMenu.Trigger>
-          <DropdownMenu.Portal>
-            <DropdownMenu.Content
-              align="end"
-              sideOffset={4}
-              className="z-50 min-w-44 rounded-lg border border-line bg-panel p-1 shadow-xl"
-            >
-              {(
-                [
-                  "ready_to_assign",
-                  "net_worth",
-                  "spending",
-                  "income_expense",
-                  "cash_flow",
-                  "budget_vs_actual",
-                  "age_of_money",
-                  "text",
-                ] as WidgetKind[]
-              ).map((kind) => (
-                <DropdownMenu.Item
-                  key={kind}
-                  onSelect={() =>
-                    replica.document.createWidget({ dashboardId: dashboard.id, kind })
-                  }
-                  className="cursor-default select-none rounded-md px-2 py-1.5 text-[12px] text-ink outline-none data-[highlighted]:bg-raised"
-                >
-                  {kind.replaceAll("_", " ")}
-                </DropdownMenu.Item>
-              ))}
-            </DropdownMenu.Content>
-          </DropdownMenu.Portal>
-        </DropdownMenu.Root>
+          }
+          align="end"
+          sideOffset={4}
+        >
+          {(
+            [
+              "ready_to_assign",
+              "net_worth",
+              "spending",
+              "income_expense",
+              "cash_flow",
+              "budget_vs_actual",
+              "age_of_money",
+              "text",
+            ] as WidgetKind[]
+          ).map((kind) => (
+            <DropdownMenuItem
+              key={kind}
+              label={kind.replaceAll("_", " ")}
+              onSelect={() =>
+                replica.document.createWidget({ dashboardId: dashboard.id, kind })
+              }
+            />
+          ))}
+        </DropdownMenu>
       </div>
 
       <div className="grid gap-3 md:grid-cols-2">

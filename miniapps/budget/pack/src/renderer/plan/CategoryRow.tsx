@@ -1,17 +1,17 @@
-import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import {
   type Category,
   type CategoryMonthState,
   formatMoney,
   type MonthKey,
 } from "../../core/index.js";
+import { DropdownMenu, DropdownMenuItem, DropdownMenuSeparator } from "@suite/ui";
 import { MoreHorizontal, Target } from "lucide-react";
 
 import { AmountInput } from "../components/AmountInput";
 import { IconButton } from "../components/IconButton";
 import { Progress } from "../components/Progress";
 import { useReplica } from "../store/snapshotStore";
-import { useUiStore } from "../store/uiStore";
+import { useUiStore } from "../state/atoms";
 
 export function CategoryRow({
   entry,
@@ -59,8 +59,8 @@ export function CategoryRow({
     >
       <div className="col-span-2 flex min-w-0 items-center gap-2 py-1.5 md:col-span-1 md:py-1">
         <span className="truncate text-ink">{entry.category.name}</span>
-        <DropdownMenu.Root>
-          <DropdownMenu.Trigger asChild>
+        <DropdownMenu
+          trigger={
             <button
               type="button"
               aria-label={`Actions for ${entry.category.name}`}
@@ -68,27 +68,26 @@ export function CategoryRow({
             >
               <MoreHorizontal size={14} />
             </button>
-          </DropdownMenu.Trigger>
-          <DropdownMenu.Portal>
-            <DropdownMenu.Content
-              sideOffset={4}
-              className="z-50 min-w-44 rounded-lg border border-line bg-panel p-1 shadow-xl"
-            >
-              <Item onSelect={() => onEditTarget(entry.category.id)}>
-                {target ? "Edit target" : "Set a target"}
-              </Item>
-              <Item onSelect={onMoveMoney}>Move money</Item>
-              <Item onSelect={() => onRename(entry.category)}>Rename</Item>
-              <Item onSelect={() => onHide(entry.category)}>
-                {entry.category.hidden ? "Show" : "Hide"}
-              </Item>
-              <DropdownMenu.Separator className="my-1 h-px bg-line" />
-              <Item danger onSelect={() => onDelete(entry.category)}>
-                Delete
-              </Item>
-            </DropdownMenu.Content>
-          </DropdownMenu.Portal>
-        </DropdownMenu.Root>
+          }
+          sideOffset={4}
+        >
+          <DropdownMenuItem
+            label={target ? "Edit target" : "Set a target"}
+            onSelect={() => onEditTarget(entry.category.id)}
+          />
+          <DropdownMenuItem label="Move money" onSelect={onMoveMoney} />
+          <DropdownMenuItem label="Rename" onSelect={() => onRename(entry.category)} />
+          <DropdownMenuItem
+            label={entry.category.hidden ? "Show" : "Hide"}
+            onSelect={() => onHide(entry.category)}
+          />
+          <DropdownMenuSeparator />
+          <DropdownMenuItem
+            label="Delete"
+            danger
+            onSelect={() => onDelete(entry.category)}
+          />
+        </DropdownMenu>
       </div>
 
       <div className="px-0 py-0.5 md:px-2 md:py-0">
@@ -174,23 +173,3 @@ function targetLabel(target: NonNullable<CategoryMonthState["target"]>): string 
   return `Due ${target.target.dueMonth ?? ""}`;
 }
 
-function Item({
-  children,
-  danger = false,
-  onSelect,
-}: {
-  children: string;
-  danger?: boolean;
-  onSelect: () => void;
-}) {
-  return (
-    <DropdownMenu.Item
-      onSelect={onSelect}
-      className={`cursor-default select-none rounded-md px-2 py-1.5 text-[12px] outline-none data-[highlighted]:bg-raised ${
-        danger ? "text-danger" : "text-ink"
-      }`}
-    >
-      {children}
-    </DropdownMenu.Item>
-  );
-}
