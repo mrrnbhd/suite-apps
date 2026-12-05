@@ -54,6 +54,7 @@ These run on every change and block a merge.
 | --- | --- | --- | --- |
 | Types | Zero type errors, one root base config | `pnpm typecheck` | every edit |
 | Lint | Zero errors in the gated projects, one root Biome config | `pnpm lint` | every edit |
+| Lint (changed files) | No new finding in any changed or new source file against `scripts/lib/lintDebt.json`; a new file starts at zero | `pnpm lint:changed` | every edit, CI |
 | Architecture | The #630 package direction; no app imports another app; no Node/Electron in the miniapp runtime bridge or `@suite/ui` | `pnpm check:architecture` | every edit |
 | Test layout | Tests live beside the code they prove; no `test/` or `__tests__/` test files | `pnpm check:test-layout` | every edit |
 | Tests | Every suite passes | `pnpm test` | task end, CI |
@@ -62,28 +63,30 @@ These run on every change and block a merge.
 | Security (dependencies) | Nothing high or critical from the registry | `pnpm check:security` | CI |
 | Proven build | The gate builds and runs the affected rows | `pnpm check` | CI, task end |
 
-`pnpm check:fast` is the edit-loop subset: lint, types, architecture, floor,
-test layout and docs. `pnpm check:changed` is the pull-request shape: the same
-fast checks, then the affected rows' `check:full`. `pnpm check` is the full
-workspace gate. CI calls these names; a person runs the same commands.
+`pnpm check:fast` is the edit-loop subset: lint, changed-file lint, types,
+architecture, floor, test layout and docs. `pnpm check:changed` is the
+pull-request shape: the same fast checks, then the affected rows' `check:full`.
+`pnpm check` is the full workspace gate. CI calls these names; a person runs the
+same commands.
 
 ## Ratcheted (slow checks, recorded baseline)
 
-The #630 bar holds these numbers. They are not blocking on the first Foundation
-slice because no baseline exists yet; each one has an owner and an expiry, and
-the direction is up, never down.
+The #630 bar holds these numbers. The first baseline was captured on
+`@suite/sync`, a small shared package with a fast suite. Each one has an owner
+and an expiry, and the direction is up, never down.
 
 | Dimension | Rule | Checked by | Baseline | Owner | Expires |
 | --- | --- | --- | --- | --- | --- |
-| Changed-line coverage | ≥ 80% | `pnpm test --coverage` | not yet captured | `@suite/miniapp` | 2027-06-01 |
-| Mutation score | ≥ 60% on changed files | `pnpm check:mutation` | not yet captured | `@suite/miniapp` | 2027-06-01 |
+| Changed-line coverage | ≥ 80% | `pnpm --filter @suite/sync run test --coverage` | 89.09% lines, 87.51% statements, 83.4% branches on `@suite/sync` (project coverage; the changed-line intersection is still pending) | D | 2027-01-15 |
+| Mutation score | ≥ 60% on changed files | `pnpm check:mutation` | 59.28% on `@suite/sync` (below the 60% target; D raises it or records why not) | D | 2027-01-15 |
 | Accessibility | Zero critical or serious axe violations | `pnpm --filter @suite/ui run test:stories` | existing suite green; lint debt below | `@suite/ui` | 2027-06-01 |
 | Bundle budget | Recorded per desktop and mobile artifact; must not grow | `pnpm build` plus the release size check | recorded in the release page | `@suite/desk` | 2027-06-01 |
 
 `pnpm test --coverage` runs each project's own suite with coverage enabled.
 `pnpm check:mutation` runs Stryker on the changed shared-package files only,
-using `stryker.config.json` and the root `vitest.config.mts`. A whole-tree
-mutation run is not a gate; it is the nightly job when one exists.
+using `stryker.config.json` and `vitest.mutation.config.mts`. A whole-tree
+mutation run is not a gate; it is the nightly job when one exists. The recorded
+sync baseline took seven minutes, so a changed-file run is the affordable gate.
 
 ## Architecture debt
 
@@ -96,18 +99,31 @@ listed in `scripts/lib/architectureDebt.mjs`; an expired edge fails the check.
 | `@suite/ui` → `@suite/miniapp-runtime` | Chrome components import runtime types; the component kit moves them behind the contract. | `@suite/ui` | 2027-06-01 |
 | `@suite/desk` → `@suite/sync-server` | Desk supervises the embedded relay until relay supervision moves into `@suite/superapp-runtime`. | `@suite/desk` | 2027-06-01 |
 
-## Lint and test debt outside the blocking set
+## Lint debt: what blocks and what ratchets
 
-`pnpm lint` covers the projects that had a lint step in the old gate:
-`@suite/miniapp`, `@suite/miniapp-runtime`, `@suite/superapp-runtime`,
-`@suite/sync`, `@suite/desk`, `@suite/go` and `@suite/sync-server`. `@suite/ui`
-and the miniapps have pre-existing Biome findings (mostly accessibility and
-exhaustive-dependencies) and no lint step before this slice.
+Three commands, deliberately separate:
 
-`pnpm lint:all` is the honest sweep over every workspace source. It is not
-blocking until those findings are fixed or each is recorded with an owner. The
-ratchet is: the count from `pnpm lint:all` must not grow, and a file that leaves
-the debt list cannot rejoining it.
+1. `pnpm lint` is the blocking baseline on the projects that had a lint step in
+   the old gate: `@suite/miniapp`, `@suite/miniapp-runtime`,
+   `@suite/superapp-runtime`, `@suite/sync`, `@suite/desk`, `@suite/go` and
+   `@suite/sync-server`. It must stay at zero errors.
+2. `pnpm lint:changed` is the diff gate. It lints every changed or new `.ts`,
+   `.tsx`, `.mts`, `.cts`, `.js`, `.jsx`, `.mjs` or `.cjs` file under
+   `packages/`, `superapps/`, `miniapps/`, `services/` or `scripts/`, including
+   new Chat files. A new file has no recorded findings, so any finding fails; an
+   existing file may keep the findings in `scripts/lib/lintDebt.json` but may
+   not add one. Git renames are skipped: the Foundation rename moved unchanged
+   content, and those files stay in the recorded debt.
+3. `pnpm lint:all` is the whole-tree ratchet. It records **683 errors and 52
+   warnings** in `scripts/lib/lintDebt.json` (per file, rule and severity) and
+   fails if that total or any per-file count grows. Run
+   `node scripts/lint-all.mjs --write` only after fixing findings, never to hide
+   a new one.
+
+The recorded findings are mostly accessibility and exhaustive-dependencies in
+`@suite/ui` and the miniapps, plus formatter/organisational drift in scripts.
+They are debt, not a pass: `lint:changed` stops the next change from adding to
+it, and `lint:all` reports the number on every run.
 
 ## Toolchain
 
@@ -116,7 +132,9 @@ the debt list cannot rejoining it.
 - One root `biome.json`. Package configs are gone; the root config scopes the
   source globs and keeps the CSS and Playwright overrides.
 - One Vitest entry, `vitest.config.mts`, plus the root `test` runner. Tests are
-  `*.test.{ts,tsx}` beside the code; `test/` holds fixtures and harnesses.
+  `*.test.{ts,tsx}` beside the code; `test/` holds fixtures and harnesses. The
+  mutation runner uses `vitest.mutation.config.mts`, scoped to the shared
+  packages Stryker mutates, because the app projects are not mutation targets.
 - Effect 4.2.0 and `@effect/vitest` 4.2.0 are pinned exactly at the root.
   Read `node_modules/effect/AGENTS.md` before writing Effect code.
 - `effect/ui` is not installed or imported in this slice. The UI stays React on
@@ -128,5 +146,5 @@ the debt list cannot rejoining it.
 
 | ID | Rule | Path | Reason | Owner | Expires |
 | --- | --- | --- | --- | --- | --- |
-| E1 | `pnpm lint` scope | `@suite/ui`, `miniapps/*` | Pre-existing Biome findings with no lint step in the old gate; `pnpm lint:all` records the sweep. | Foundation | 2027-06-01 |
+| E1 | Lint scope | `@suite/ui`, `miniapps/*` | Pre-existing findings are recorded in `scripts/lib/lintDebt.json` (683 errors, 52 warnings). `pnpm lint` still blocks on the seven legacy-gated projects; `pnpm lint:changed` blocks any new finding in a changed or new file; `pnpm lint:all` fails if either total grows. | Foundation | 2027-06-01 |
 | E2 | Floor | `scripts/lib/floorDebt.json` | The existing `async`, `catch`, `throw` and Zod debt from the pre-Effect tree, recorded per file and ratcheted. | Foundation | 2027-06-01 |

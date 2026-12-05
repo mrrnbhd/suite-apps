@@ -13,8 +13,8 @@
     "!**/*.d.ts"
   ],
   "vitest": {
-    "configFile": "vitest.config.mts",
-    "related": false
+    "configFile": "vitest.mutation.config.mts",
+    "related": true
   },
   "thresholds": {
     "high": 80,

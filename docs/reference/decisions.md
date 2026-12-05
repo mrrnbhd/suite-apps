@@ -12,6 +12,8 @@ states the rationale, and [Status](../operate/status.md) records what exists.
 
 - One pnpm workspace. The root lockfile is the only one installed.
 - Shared packages are `workspace:*`. Never reintroduce a git-tag pin or a `link:` path.
+- One root toolchain and one written quality bar; the enforced commands and recorded debt live in
+  [CONSTRAINTS.md](../../CONSTRAINTS.md).
 - Each app owns its gate. The root gate builds shared packages once, then runs each app's gate in
   dependency order.
 - The gate is local and CI runs the same command. `--fresh` proves a commit, not the working tree. A

@@ -20,6 +20,7 @@ const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 
 const steps = [
   ["lint", ["run", "lint"]],
+  ["lint changed", ["run", "lint:changed"]],
   ["typecheck", ["run", "typecheck"]],
   ["architecture", ["run", "check:architecture"]],
   ["floor", ["run", "check:floor"]],
