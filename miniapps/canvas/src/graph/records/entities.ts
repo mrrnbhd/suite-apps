@@ -1,3 +1,4 @@
+import { decode, parse } from "../schemaSupport.js";
 import { isContainer, type LoroMap, type Value } from "loro-crdt";
 import { type DrawingElement, type DrawingVersion, drawingElementSchema } from "../drawings.js";
 import { CONNECTORS_FIELD } from "../loro/constants.js";
@@ -82,7 +83,7 @@ export function connectorsFromMap(fields: LoroMap): Connector[] {
 
 export function optionFromMap(id: string, fields: LoroMap): SelectOption {
   const color = readString(fields, "color");
-  return selectOptionSchema.parse({
+  return decode(selectOptionSchema, {
     id,
     label: readString(fields, "label") ?? id,
     order: readNumber(fields, "order") ?? Number.MAX_SAFE_INTEGER,
@@ -107,22 +108,22 @@ export function fieldFromMap(id: string, fields: LoroMap): FieldDefinition {
     for (const subId of subFieldsMap.keys()) {
       const sub = subFieldsMap.get(subId);
       if (!isMap(sub)) continue;
-      const parsed = subFieldSchema.safeParse({
+      const parsed = parse(subFieldSchema, {
         id: subId,
         name: readString(sub, "name") ?? "Field",
         kind: readString(sub, "kind") ?? "text",
         order: readNumber(sub, "order") ?? Number.MAX_SAFE_INTEGER,
       });
-      if (parsed.success) subFields.push(parsed.data);
+      if (parsed !== undefined) subFields.push(parsed);
     }
   }
   subFields.sort((a, b) => a.order - b.order || a.id.localeCompare(b.id));
 
-  const itemKind = listItemKindSchema.safeParse(fields.get("itemKind"));
-  const rating = ratingPresentationSchema.safeParse(fields.get("rating"));
+  const itemKind = parse(listItemKindSchema, fields.get("itemKind"));
+  const rating = parse(ratingPresentationSchema, fields.get("rating"));
   const display = readString(fields, "display");
   const readOnly = readBoolean(fields, "readOnly");
-  return fieldDefinitionSchema.parse({
+  return decode(fieldDefinitionSchema, {
     id,
     name: readString(fields, "name") ?? "Field",
     kind: readString(fields, "kind") ?? "text",
@@ -132,8 +133,8 @@ export function fieldFromMap(id: string, fields: LoroMap): FieldDefinition {
     ...(display ? { display } : {}),
     ...(readOnly === true ? { readOnly } : {}),
     ...(subFields.length > 0 ? { subFields } : {}),
-    ...(itemKind.success ? { itemKind: itemKind.data } : {}),
-    ...(rating.success ? { rating: rating.data } : {}),
+    ...(itemKind === undefined ? {} : { itemKind }),
+    ...(rating === undefined ? {} : { rating }),
   });
 }
 
@@ -158,7 +159,7 @@ export function cardTypeFromMap(id: string, fields: LoroMap): CardType {
   const templateCardIds = readTemplateIds(fields);
   const templateCardId = templateCardIds[0];
   const style = readSurfaceStyleValue(fields.get("style"));
-  return cardTypeSchema.parse({
+  return decode(cardTypeSchema, {
     id,
     name: readString(fields, "name") ?? "Type",
     glyph: readString(fields, "glyph") ?? "\u25c7",
@@ -206,7 +207,7 @@ function readTemplateIds(fields: LoroMap): string[] {
 
 export function tagFromMap(id: string, fields: LoroMap): Tag {
   const color = readString(fields, "color");
-  return tagSchema.parse({
+  return decode(tagSchema, {
     id,
     name: readString(fields, "name") ?? id,
     createdAt: readNumber(fields, "createdAt") ?? 0,
@@ -219,7 +220,7 @@ export function sectionFromMap(id: string, fields: LoroMap): Section {
   const icon = readString(fields, "icon");
   const style = readSurfaceStyle(fields);
   const shrinkToFit = readBoolean(fields, "shrinkToFit");
-  return sectionSchema.parse({
+  return decode(sectionSchema, {
     id,
     boardId: readString(fields, "boardId") ?? "",
     title: readString(fields, "title") ?? "",
@@ -243,7 +244,7 @@ export function placementFromMap(key: string, fields: LoroMap): Placement {
   const [boardId, cardId] = key.split("/");
   const width = readNumber(fields, "width");
   const height = readNumber(fields, "height");
-  return placementSchema.parse({
+  return decode(placementSchema, {
     boardId: readString(fields, "boardId") ?? boardId ?? "",
     cardId: readString(fields, "cardId") ?? cardId ?? "",
     x: readNumber(fields, "x") ?? 0,
@@ -263,16 +264,16 @@ export function edgeFromMap(id: string, fields: LoroMap): GraphEdge {
   const style = readSurfaceStyle(fields);
   const bends = readBends(fields);
   const layer = fields.get("layer");
-  const sourceKind = edgeEndpointKindSchema.safeParse(readString(fields, "sourceKind"));
-  const targetKind = edgeEndpointKindSchema.safeParse(readString(fields, "targetKind"));
+  const sourceKind = parse(edgeEndpointKindSchema, readString(fields, "sourceKind"));
+  const targetKind = parse(edgeEndpointKindSchema, readString(fields, "targetKind"));
   return normalizeEdge(
-    graphEdgeSchema.parse({
+    decode(graphEdgeSchema, {
       id,
       boardId: readString(fields, "boardId") ?? "",
       source: readString(fields, "source") ?? "",
       target: readString(fields, "target") ?? "",
-      ...(sourceKind.success ? { sourceKind: sourceKind.data } : {}),
-      ...(targetKind.success ? { targetKind: targetKind.data } : {}),
+      ...(sourceKind === undefined ? {} : { sourceKind }),
+      ...(targetKind === undefined ? {} : { targetKind }),
       ...(sourceConnector ? { sourceConnector } : {}),
       ...(targetConnector ? { targetConnector } : {}),
       kind: readString(fields, "kind") ?? "references",
@@ -303,7 +304,7 @@ export function drawingElementFromMap(id: string, fields: LoroMap): DrawingEleme
     if (value === undefined || isContainer(value)) continue;
     raw[key] = value;
   }
-  return drawingElementSchema.parse(raw);
+  return decode(drawingElementSchema, raw);
 }
 
 /** Writes only the element's own fields; the key already carries its id. */

@@ -19,6 +19,7 @@ import {
 } from "./constants.js";
 import type { DocContext } from "./context.js";
 import type { CreateFieldInput, CreateTypeInput } from "./model.js";
+import { decode } from "../schemaSupport.js";
 
 /**
  * Owns card types: their CRUD, the fields and select options a type declares, the
@@ -109,7 +110,7 @@ export function cardTypesMethods(ctx: DocContext) {
 
     createTypeInternal(input: CreateTypeInput, commit: boolean): CardType {
       const now = Date.now();
-      const type = cardTypeSchema.parse({
+      const type = decode(cardTypeSchema, {
         id: input.id ?? crypto.randomUUID(),
         name: input.name.trim() || "Type",
         glyph: input.glyph ?? "\u25c7",
@@ -180,7 +181,7 @@ export function cardTypesMethods(ctx: DocContext) {
         if (patch.style === null) {
           if (fields.get("style") !== undefined) fields.delete("style");
         } else {
-          const parsed = surfaceStyleSchema.parse(patch.style);
+          const parsed = decode(surfaceStyleSchema, patch.style);
           if (isEmptyStyle(parsed)) fields.delete("style");
           else fields.set("style", parsed);
         }

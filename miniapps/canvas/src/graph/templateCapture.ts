@@ -13,6 +13,7 @@ import {
   type WorkspaceTemplate,
   workspaceTemplateSchema,
 } from "./workspaceTemplate.js";
+import { decode } from "./schemaSupport.js";
 
 /**
  * Turning a workspace back into a template.
@@ -274,7 +275,7 @@ export async function captureWorkspaceTemplate(
 
   // Parsed on the way out, so a capture that produced something unreadable says
   // so here instead of failing when someone applies it.
-  return workspaceTemplateSchema.parse({
+  return decode(workspaceTemplateSchema, {
     id: options.id ?? "captured",
     name: options.name ?? "Captured template",
     description: options.description ?? "Captured from a workspace",

@@ -1,5 +1,7 @@
-import { z } from "zod";
+import { Schema } from "effect";
+
 import type { RichTextSnapshot, RichTextTextSnapshot } from "../../merge.js";
+import { accepts } from "../../schemaSupport.js";
 import { targetSchema } from "../../target.js";
 import { tourStepAdvanceSchema, tourStepViewportSchema } from "../../tutorial.js";
 
@@ -190,15 +192,15 @@ function validateAttachmentAttribute(key: string, value: string | number | boole
  */
 function validateTourStepAttribute(key: string, value: unknown): string | null {
   if (key === "targets") {
-    const parsed = z.array(targetSchema).min(1).safeParse(value);
-    return parsed.success ? null : "is not a non-empty list of targets";
+    return accepts(Schema.Array(targetSchema).check(Schema.isMinLength(1)), value)
+      ? null
+      : "is not a non-empty list of targets";
   }
   if (key === "viewport") {
-    const parsed = tourStepViewportSchema.safeParse(value);
-    return parsed.success ? null : "is not a camera";
+    return accepts(tourStepViewportSchema, value) ? null : "is not a camera";
   }
   if (key === "advance") {
-    return tourStepAdvanceSchema.safeParse(value).success ? null : "is not an advance mode";
+    return accepts(tourStepAdvanceSchema, value) ? null : "is not an advance mode";
   }
   return null;
 }

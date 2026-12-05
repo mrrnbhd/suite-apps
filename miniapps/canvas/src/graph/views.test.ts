@@ -1,5 +1,6 @@
 import { LoroMap, LoroText } from "loro-crdt";
 import { describe, expect, it } from "vitest";
+import { accepts, decode } from "./schemaSupport.js";
 import { WorkspaceDocument } from "./loro/WorkspaceDocument.js";
 import { buildSearchText } from "./search.js";
 import {
@@ -408,8 +409,8 @@ describe("savedViewSchema kind", () => {
   it("should read a view with no kind, or a legacy lens, as a collection", () => {
     // A lens stopped being a kind: projecting is a verb any view can take, so what is left to read is
     // how the result is *shown*, and the old default was a selection with no data surface.
-    const bare = savedViewSchema.parse(view({ text: "grading" }));
-    const lens = savedViewSchema.parse({ ...view({ text: "grading" }), kind: "lens" });
+    const bare = decode(savedViewSchema, view({ text: "grading" }));
+    const lens = decode(savedViewSchema, { ...view({ text: "grading" }), kind: "lens" });
 
     expect(bare.kind).toBeUndefined();
     expect(viewKindOf(bare)).toBe("collection");
@@ -418,47 +419,47 @@ describe("savedViewSchema kind", () => {
 
   it("should round-trip every kind", () => {
     for (const kind of viewKinds) {
-      const saved = savedViewSchema.parse({ ...view({}), kind });
+      const saved = decode(savedViewSchema, { ...view({}), kind });
 
       expect(saved.kind).toBe(kind);
-      expect(savedViewSchema.parse(saved)).toEqual(saved);
+      expect(decode(savedViewSchema, saved)).toEqual(saved);
     }
   });
 
   it("should keep a lens board and viewport", () => {
     const lens = { boardId: "board", viewport: { x: 12.5, y: -40, zoom: 1.25 } };
-    const saved = savedViewSchema.parse({ ...view({}), kind: "lens", lens });
+    const saved = decode(savedViewSchema, { ...view({}), kind: "lens", lens });
 
-    expect(savedViewSchema.parse(saved)).toEqual(saved);
+    expect(decode(savedViewSchema, saved)).toEqual(saved);
     expect(saved.lens?.boardId).toBe("board");
     expect(saved.lens?.viewport).toEqual({ x: 12.5, y: -40, zoom: 1.25 });
   });
 
   it("should keep a collection mode", () => {
-    const saved = savedViewSchema.parse({
+    const saved = decode(savedViewSchema, {
       ...view({}),
       kind: "collection",
       collection: { mode: "grid" },
     });
 
     expect(saved.collection?.mode).toBe("grid");
-    expect(savedViewSchema.parse(saved)).toEqual(saved);
+    expect(decode(savedViewSchema, saved)).toEqual(saved);
   });
 
   it("should reject a mode, a layout or a kind outside the enum", () => {
-    expect(savedViewSchema.safeParse({ ...view({}), collection: { mode: "kanban" } }).success).toBe(
+    expect(accepts(savedViewSchema, { ...view({}), collection: { mode: "kanban" } })).toBe(
       false,
     );
-    expect(savedViewSchema.safeParse({ ...view({}), render: { layout: "graph-3d" } }).success).toBe(
+    expect(accepts(savedViewSchema, { ...view({}), render: { layout: "graph-3d" } })).toBe(
       false,
     );
-    expect(savedViewSchema.safeParse({ ...view({}), kind: "table" }).success).toBe(false);
+    expect(accepts(savedViewSchema, { ...view({}), kind: "table" })).toBe(false);
   });
 
   it("should not let a kind change what a query selects", () => {
     const { workspace } = fixture();
-    const bare = savedViewSchema.parse(view({ text: "grading" }));
-    const lensed = savedViewSchema.parse({
+    const bare = decode(savedViewSchema, view({ text: "grading" }));
+    const lensed = decode(savedViewSchema, {
       ...view({ text: "grading" }),
       kind: "lens",
       lens: { boardId: "board", viewport: { x: 240, y: 120, zoom: 0.8 } },
@@ -476,7 +477,7 @@ describe("savedViewSchema kind", () => {
 describe("a view's context", () => {
   it("should be the query's result plus the cards pinned by hand, query order first", () => {
     const { workspace, boardId } = fixture();
-    const pinned = savedViewSchema.parse({
+    const pinned = decode(savedViewSchema, {
       ...view({ typeIds: ["character"] }),
       context: { cardIds: ["c4"] },
     });
@@ -488,7 +489,7 @@ describe("a view's context", () => {
 
   it("should not double-count a pinned card the query already selected", () => {
     const { workspace, boardId } = fixture();
-    const saved = savedViewSchema.parse({
+    const saved = decode(savedViewSchema, {
       ...view({ typeIds: ["character"] }),
       context: { cardIds: ["c1"] },
     });
@@ -500,7 +501,7 @@ describe("a view's context", () => {
     const { workspace, boardId } = fixture();
     workspace.trashCard("c4");
     workspace.doc.commit({ origin: "test" });
-    const saved = savedViewSchema.parse({
+    const saved = decode(savedViewSchema, {
       ...view({}),
       context: { cardIds: ["c4", "never-existed"] },
     });
@@ -512,7 +513,7 @@ describe("a view's context", () => {
 
   it("should say which boards the context sits on, and what is only in the inbox", () => {
     const { workspace, boardId, archiveId } = fixture();
-    const saved = savedViewSchema.parse({
+    const saved = decode(savedViewSchema, {
       ...view({}),
       context: { cardIds: ["c4"] },
     });
@@ -528,14 +529,14 @@ describe("a view's context", () => {
     workspace.placeCard(archiveId, "c1", { x: 10, y: 10 });
     workspace.doc.commit({ origin: "test" });
 
-    const result = resolveContext(workspace, savedViewSchema.parse(view({})), { boardId });
+    const result = resolveContext(workspace, decode(savedViewSchema, view({})), { boardId });
     expect(result.byBoard.get(boardId)).toBe(2);
     expect(result.byBoard.get(archiveId)).toBe(2);
   });
 
   it("should read a view with no context as a query only", () => {
     const { workspace, boardId } = fixture();
-    const result = resolveContext(workspace, savedViewSchema.parse(view({})), { boardId });
+    const result = resolveContext(workspace, decode(savedViewSchema, view({})), { boardId });
     expect(result.pinned).toEqual([]);
     expect(result.missingPins).toEqual([]);
   });
@@ -543,18 +544,18 @@ describe("a view's context", () => {
 
 describe("savedViewSchema presentation", () => {
   it("should accept a lens with no camera, because a lens is a selection", () => {
-    const saved = savedViewSchema.parse({ ...view({}), kind: "lens", lens: {} });
+    const saved = decode(savedViewSchema, { ...view({}), kind: "lens", lens: {} });
     expect(saved.lens?.boardId).toBeUndefined();
     expect(saved.lens?.viewport).toBeUndefined();
   });
 
   it("should still read a legacy lens camera so old views keep loading", () => {
     const legacy = { boardId: "board", viewport: { x: 0, y: 0, zoom: 1 } };
-    expect(savedViewSchema.parse({ ...view({}), lens: legacy }).lens).toEqual(legacy);
+    expect(decode(savedViewSchema, { ...view({}), lens: legacy }).lens).toEqual(legacy);
   });
 
   it("should accept a chart with a measure and a grouping", () => {
-    const saved = savedViewSchema.parse({
+    const saved = decode(savedViewSchema, {
       ...view({}),
       kind: "render",
       render: { layout: "bar", measure: { of: "sum", fieldId: "score" }, groupBy: "type" },
@@ -565,7 +566,7 @@ describe("savedViewSchema presentation", () => {
   });
 
   it("should accept a chart grouped by one field", () => {
-    const saved = savedViewSchema.parse({
+    const saved = decode(savedViewSchema, {
       ...view({}),
       render: { layout: "line", groupBy: { field: "status" } },
     });
@@ -574,8 +575,7 @@ describe("savedViewSchema presentation", () => {
 
   it("should reject a measure that names no field", () => {
     expect(
-      savedViewSchema.safeParse({ ...view({}), render: { layout: "bar", measure: { of: "sum" } } })
-        .success,
+      accepts(savedViewSchema, { ...view({}), render: { layout: "bar", measure: { of: "sum" } } }),
     ).toBe(false);
   });
 });

@@ -1,5 +1,6 @@
-import { z } from "zod";
-import { entityIdSchema } from "./schema.js";
+import { Schema } from "effect";
+
+import { nonEmpty } from "./schemaSupport.js";
 
 /**
  * What a target can name. Deliberately not `edgeEndpointKinds`: a `link` target
@@ -16,7 +17,7 @@ import { entityIdSchema } from "./schema.js";
  */
 export const targetKinds = ["card", "board", "section", "link", "ui"] as const;
 
-export const targetKindSchema = z.enum(targetKinds);
+export const targetKindSchema = Schema.Literals(targetKinds);
 
 /**
  * The one primitive every surface uses to mean "this thing" (ADR-0044):
@@ -24,12 +25,12 @@ export const targetKindSchema = z.enum(targetKinds);
  * state — published on presence or held in a store — and never written to the
  * document.
  */
-export const targetSchema = z.object({
+export const targetSchema = Schema.Struct({
   kind: targetKindSchema,
-  id: entityIdSchema,
+  id: nonEmpty,
 });
 
-export type Target = z.infer<typeof targetSchema>;
+export type Target = typeof targetSchema.Type;
 
 /** Stable identity of a target, usable as a map key or a test id. */
 export function targetKey(target: Target): string {

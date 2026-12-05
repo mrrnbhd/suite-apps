@@ -1,6 +1,7 @@
 import { DEFAULT_PALETTE, type PaletteSwatch, paletteSwatchSchema } from "../style.js";
 import { cleanWorkspaceName, DEFAULT_WORKSPACE_NAME, STRUCT_ORIGIN } from "./constants.js";
 import type { DocContext } from "./context.js";
+import { decode, parse } from "../schemaSupport.js";
 
 /**
  * Owns the workspace's own meta: name, seeding, and the home and new-tab board. These
@@ -65,8 +66,8 @@ export function workspaceMethods(ctx: DocContext) {
       if (!Array.isArray(stored)) return [...DEFAULT_PALETTE];
       const palette: PaletteSwatch[] = [];
       for (const entry of stored) {
-        const parsed = paletteSwatchSchema.safeParse(entry);
-        if (parsed.success) palette.push(parsed.data);
+        const parsed = parse(paletteSwatchSchema, entry);
+        if (parsed !== undefined) palette.push(parsed);
       }
       return palette.length > 0 ? palette : [...DEFAULT_PALETTE];
     },
@@ -80,7 +81,7 @@ export function workspaceMethods(ctx: DocContext) {
       }
       ctx.meta.set(
         "palette",
-        palette.map((entry) => paletteSwatchSchema.parse(entry)),
+        palette.map((entry) => decode(paletteSwatchSchema, entry)),
       );
       ctx.commit(`${STRUCT_ORIGIN}set-palette`);
     },

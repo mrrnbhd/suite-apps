@@ -1,4 +1,6 @@
-import { z } from "zod";
+import { Result, Schema } from "effect";
+
+import { decodeResult, finite, nonEmpty, withDefault } from "../graph/schemaSupport.js";
 
 /**
  * Owns JSON Canvas (`.canvas`), the format Obsidian writes and jsoncanvas.org
@@ -12,45 +14,45 @@ import { z } from "zod";
 export const canvasNodeTypes = ["text", "file", "link", "group"] as const;
 export const canvasSides = ["top", "right", "bottom", "left"] as const;
 
-export const canvasNodeSchema = z.object({
-  id: z.string().min(1),
-  type: z.enum(canvasNodeTypes),
-  x: z.number().finite(),
-  y: z.number().finite(),
-  width: z.number().positive(),
-  height: z.number().positive(),
+export const canvasNodeSchema = Schema.Struct({
+  id: nonEmpty,
+  type: Schema.Literals(canvasNodeTypes),
+  x: finite,
+  y: finite,
+  width: finite.check(Schema.isGreaterThan(0)),
+  height: finite.check(Schema.isGreaterThan(0)),
   /** Obsidian's preset ("1".."6") or a hex colour. */
-  color: z.string().min(1).optional(),
+  color: Schema.optional(nonEmpty),
   /** The Markdown a `text` node holds. */
-  text: z.string().optional(),
+  text: Schema.optional(Schema.String),
   /** The vault path a `file` node points at. */
-  file: z.string().optional(),
+  file: Schema.optional(Schema.String),
   /** A heading or block inside that file, when the node links into it. */
-  subpath: z.string().optional(),
+  subpath: Schema.optional(Schema.String),
   /** The address a `link` node opens. */
-  url: z.string().optional(),
+  url: Schema.optional(Schema.String),
   /** A group's title. */
-  label: z.string().optional(),
+  label: Schema.optional(Schema.String),
 });
 
-export const canvasEdgeSchema = z.object({
-  id: z.string().min(1),
-  fromNode: z.string().min(1),
-  toNode: z.string().min(1),
-  fromSide: z.enum(canvasSides).optional(),
-  toSide: z.enum(canvasSides).optional(),
-  color: z.string().min(1).optional(),
-  label: z.string().optional(),
+export const canvasEdgeSchema = Schema.Struct({
+  id: nonEmpty,
+  fromNode: nonEmpty,
+  toNode: nonEmpty,
+  fromSide: Schema.optional(Schema.Literals(canvasSides)),
+  toSide: Schema.optional(Schema.Literals(canvasSides)),
+  color: Schema.optional(nonEmpty),
+  label: Schema.optional(Schema.String),
 });
 
-export const canvasFileSchema = z.object({
-  nodes: z.array(canvasNodeSchema).default([]),
-  edges: z.array(canvasEdgeSchema).default([]),
+export const canvasFileSchema = Schema.Struct({
+  nodes: withDefault(Schema.Array(canvasNodeSchema), []),
+  edges: withDefault(Schema.Array(canvasEdgeSchema), []),
 });
 
-export type CanvasNode = z.infer<typeof canvasNodeSchema>;
-export type CanvasEdge = z.infer<typeof canvasEdgeSchema>;
-export type CanvasFile = z.infer<typeof canvasFileSchema>;
+export type CanvasNode = Schema.Schema.Type<typeof canvasNodeSchema>;
+export type CanvasEdge = Schema.Schema.Type<typeof canvasEdgeSchema>;
+export type CanvasFile = Schema.Schema.Type<typeof canvasFileSchema>;
 
 export type CanvasParseResult = { ok: true; canvas: CanvasFile } | { ok: false; reason: string };
 
@@ -65,11 +67,19 @@ export function parseCanvas(text: string): CanvasParseResult {
       reason: `The canvas is not valid JSON (${error instanceof Error ? error.message : String(error)}).`,
     };
   }
-  const parsed = canvasFileSchema.safeParse(json);
-  if (!parsed.success) {
-    const first = parsed.error.issues[0];
-    const where = first?.path.join(".") ?? "the file";
-    return { ok: false, reason: `The canvas does not match JSON Canvas 1.0 at ${where}.` };
+  const parsed = decodeResult(canvasFileSchema, json);
+  if (Result.isFailure(parsed)) {
+    // Effect names the failing path in the message; the first `at [...]` is the
+    // deepest one, which is the field a person can look at.
+    const where = /at \[([^\]]*)\]/u.exec(parsed.failure.message)?.[1] ?? "";
+    const named = where.replaceAll('"', "").replaceAll(",", ".");
+    return {
+      ok: false,
+      reason:
+        named.length === 0
+          ? "The canvas does not match JSON Canvas 1.0."
+          : `The canvas does not match JSON Canvas 1.0 at ${named}.`,
+    };
   }
-  return { ok: true, canvas: parsed.data };
+  return { ok: true, canvas: parsed.success };
 }

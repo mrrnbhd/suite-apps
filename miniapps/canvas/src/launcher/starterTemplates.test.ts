@@ -1,4 +1,5 @@
 import { STARTER_TEMPLATES, type WorkspaceTemplate, workspaceTemplateSchema } from "../graph/index.js";
+import { decode } from "../graph/schemaSupport.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   CHOSEN_TEMPLATE_KEY,
@@ -47,7 +48,7 @@ function recordingFetch(body: unknown) {
 }
 
 function authored(id: string): WorkspaceTemplate {
-  return workspaceTemplateSchema.parse({
+  return decode(workspaceTemplateSchema, {
     id,
     name: `Authored ${id}`,
     description: "Written by a test",

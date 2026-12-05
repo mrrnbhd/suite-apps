@@ -1,4 +1,6 @@
-import { z } from "zod";
+import { Schema } from "effect";
+
+import { accepts } from "./schemaSupport.js";
 
 /**
  * An icon, stored as a reference rather than as a picture.
@@ -13,19 +15,19 @@ import { z } from "zod";
  * bundled sets cover the common case offline, and anything else arrives through
  * the picker's "Add more icon sets", cached on the device.
  */
-export const iconRefSchema = z
-  .string()
-  .min(3)
-  .max(64)
+export const iconRefSchema = Schema.String.check(
+  Schema.isMinLength(3),
+  Schema.isMaxLength(64),
   // A prefix and a name, one colon, no spaces: an unqualified name would be a
   // guess about which set the author meant.
-  .regex(/^[a-z0-9-]+:[a-z0-9][a-z0-9-]*$/i);
+  Schema.isPattern(/^[a-z0-9-]+:[a-z0-9][a-z0-9-]*$/iu),
+);
 
-export type IconRef = z.infer<typeof iconRefSchema>;
+export type IconRef = typeof iconRefSchema.Type;
 
 /** Whether a stored value is a usable icon reference. */
 export function isIconRef(value: unknown): value is IconRef {
-  return typeof value === "string" && iconRefSchema.safeParse(value).success;
+  return accepts(iconRefSchema, value);
 }
 
 /** The set an icon belongs to, or null when the value is not a reference. */

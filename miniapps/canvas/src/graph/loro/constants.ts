@@ -19,6 +19,37 @@ export const PORTAL_BOARD_FIELD_ID = "portal-board";
  */
 export const SCHEMA_VERSION = 6;
 
+/**
+ * The schema versions this build can open, oldest first.
+ *
+ * A version here is a shape the document understands. Every record is decoded
+ * with a schema whose optional fields carry defaults, so an older document loads
+ * without a rewrite: a version that only added a field needs no entry below.
+ *
+ * A shipped version that is missing from this list is refused rather than opened
+ * and overwritten, which is the failure the version number exists to prevent.
+ * The list is read at the envelope boundary (`workspaceFile.ts`) and the
+ * document boundary (`WorkspaceDocument`) so neither can accept a version the
+ * other would refuse.
+ */
+export const SUPPORTED_SCHEMA_VERSIONS = [1, 2, 3, 4, 5, 6] as const;
+
+/**
+ * The repairs that make an older record readable, keyed by the version that
+ * introduced the change. There is deliberately no rewrite step: schema 6 removed
+ * a value rather than a field, and the reader that normalises it is the repair
+ * (`readParts`), which is what keeps a highlight a highlight after the upgrade.
+ */
+export const SCHEMA_REPAIRS = {
+  /** 6 removed the `own-card` part target; it reads back as `body`. */
+  6: "own-card-became-body",
+} as const satisfies Readonly<Record<number, string>>;
+
+/** Whether this build can open a document written at `version`. */
+export function isSupportedSchemaVersion(version: number): boolean {
+  return (SUPPORTED_SCHEMA_VERSIONS as readonly number[]).includes(version);
+}
+
 /** Shown for a workspace that has never been named and has no board to borrow from. */
 export const DEFAULT_WORKSPACE_NAME = "Untitled workspace";
 

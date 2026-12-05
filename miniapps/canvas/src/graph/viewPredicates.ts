@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { Schema } from "effect";
 
 import {
   type Card,
@@ -10,6 +10,7 @@ import {
   type PropertyValue,
   type Section,
 } from "./schema.js";
+import { nonEmpty, type Parsed } from "./schemaSupport.js";
 import { searchTerms } from "./search.js";
 import { sectionForCard, sectionLineage } from "./sections.js";
 
@@ -47,63 +48,63 @@ export type RelationDirection = (typeof relationDirections)[number];
 export const textScopes = ["title", "body", "both"] as const;
 export type TextScope = (typeof textScopes)[number];
 
-export const propertyOpSchema = z.enum(propertyOps);
-export const presenceKindSchema = z.enum(presenceKinds);
-export const relationDirectionSchema = z.enum(relationDirections);
-export const textScopeSchema = z.enum(textScopes);
+export const propertyOpSchema = Schema.Literals(propertyOps);
+export const presenceKindSchema = Schema.Literals(presenceKinds);
+export const relationDirectionSchema = Schema.Literals(relationDirections);
+export const textScopeSchema = Schema.Literals(textScopes);
 
 /** A value is a scalar, a list of ids, or a `[low, high]` pair for `between`. */
-const predicateValueSchema = z.union([
-  z.string(),
-  z.number(),
-  z.boolean(),
-  z.array(z.union([z.string(), z.number()])),
+const predicateValueSchema = Schema.Union([
+  Schema.String,
+  Schema.Finite,
+  Schema.Boolean,
+  Schema.Array(Schema.Union([Schema.String, Schema.Finite])),
 ]);
 
-export const viewPredicateSchema = z.discriminatedUnion("p", [
-  z.object({ p: z.literal("type"), ids: z.array(entityIdSchema) }),
-  z.object({ p: z.literal("tag"), ids: z.array(entityIdSchema) }),
-  z.object({
-    p: z.literal("section"),
-    ids: z.array(entityIdSchema),
+export const viewPredicateSchema = Schema.Union([
+  Schema.Struct({ p: Schema.Literal("type"), ids: Schema.Array(entityIdSchema) }),
+  Schema.Struct({ p: Schema.Literal("tag"), ids: Schema.Array(entityIdSchema) }),
+  Schema.Struct({
+    p: Schema.Literal("section"),
+    ids: Schema.Array(entityIdSchema),
     /** Include the section's descendants; the library facet default. */
-    subtree: z.boolean().optional(),
+    subtree: Schema.optional(Schema.Boolean),
   }),
-  z.object({
-    p: z.literal("property"),
+  Schema.Struct({
+    p: Schema.Literal("property"),
     fieldId: entityIdSchema,
     op: propertyOpSchema,
     /** Interpretation depends on the field kind; see `propertyMatches`. */
-    value: predicateValueSchema.optional(),
+    value: Schema.optional(predicateValueSchema),
   }),
-  z.object({
-    p: z.literal("text"),
-    terms: z.string().min(1),
-    scope: textScopeSchema.optional(),
+  Schema.Struct({
+    p: Schema.Literal("text"),
+    terms: nonEmpty,
+    scope: Schema.optional(textScopeSchema),
   }),
-  z.object({
-    p: z.literal("presence"),
+  Schema.Struct({
+    p: Schema.Literal("presence"),
     of: presenceKindSchema,
     /** Required for `property`; ignored otherwise. */
-    fieldId: entityIdSchema.optional(),
+    fieldId: Schema.optional(entityIdSchema),
   }),
-  z.object({
-    p: z.literal("relation"),
+  Schema.Struct({
+    p: Schema.Literal("relation"),
     dir: relationDirectionSchema,
     cardId: entityIdSchema,
   }),
 ]);
 
-export type ViewPredicate = z.infer<typeof viewPredicateSchema>;
+export type ViewPredicate = Parsed<typeof viewPredicateSchema>;
 
-export const viewPredicateGroupSchema = z.object({
+export const viewPredicateGroupSchema = Schema.Struct({
   /** OR over these; empty or absent means "no constraint from this side". */
-  any: z.array(viewPredicateSchema).optional(),
+  any: Schema.optional(Schema.Array(viewPredicateSchema)),
   /** Vetoes the card when any of these match. */
-  not: z.array(viewPredicateSchema).optional(),
+  not: Schema.optional(Schema.Array(viewPredicateSchema)),
 });
 
-export type ViewPredicateGroup = z.infer<typeof viewPredicateGroupSchema>;
+export type ViewPredicateGroup = Parsed<typeof viewPredicateGroupSchema>;
 
 /* ------------------------------------------------------------- evaluation */
 

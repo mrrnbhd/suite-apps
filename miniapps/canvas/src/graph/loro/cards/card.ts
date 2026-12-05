@@ -29,6 +29,7 @@ import type {
   CreatePortalCardInput,
   DuplicateCardOptions,
 } from "../model.js";
+import { decode } from "../../schemaSupport.js";
 
 /**
  * Owns the card record itself: create, read, duplicate, move, trash and the type, tag and
@@ -60,7 +61,7 @@ export function cardMethods(ctx: DocContext) {
 
     /** Full write. Prefer the field-level operations below for concurrent edits. */
     setCard(card: Card): void {
-      const parsed = cardSchema.parse(normalizeCard(card));
+      const parsed = decode(cardSchema, normalizeCard(card));
       ctx.api.cards.applyCard(parsed);
       ctx.commit(`${STRUCT_ORIGIN}set-card`);
     },
@@ -135,7 +136,7 @@ export function cardMethods(ctx: DocContext) {
           : input.templateId === undefined
             ? ctx.api.cards.liveTemplateCard(typeId)
             : ctx.api.cards.liveTemplateCards(typeId).find((card) => card.id === input.templateId);
-      const card = cardSchema.parse({
+      const card = decode(cardSchema, {
         id: input.id ?? crypto.randomUUID(),
         createdAt: now,
         updatedAt: now,
@@ -277,7 +278,7 @@ export function cardMethods(ctx: DocContext) {
       const now = Date.now();
       // `cardSchema.parse` rebuilds every array and record, so the copy shares no
       // mutable structure with the source.
-      const card = cardSchema.parse({
+      const card = decode(cardSchema, {
         ...source,
         id: crypto.randomUUID(),
         createdAt: now,

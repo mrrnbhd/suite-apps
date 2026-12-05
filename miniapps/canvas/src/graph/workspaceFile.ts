@@ -1,8 +1,20 @@
+import { Result, Schema } from "effect";
 import { LoroDoc } from "loro-crdt";
-import { err, ok, Result } from "neverthrow";
-import { z } from "zod";
+
 import { documentAttachments } from "./cardAttachments.js";
-import { SCHEMA_VERSION, WorkspaceDocument } from "./loro/WorkspaceDocument.js";
+import {
+  isSupportedSchemaVersion,
+  SCHEMA_VERSION,
+  SUPPORTED_SCHEMA_VERSIONS,
+  WorkspaceDocument,
+} from "./loro/WorkspaceDocument.js";
+import {
+  decodeResult,
+  nonEmpty,
+  positiveInt,
+  type Parsed,
+  withDefault,
+} from "./schemaSupport.js";
 
 /**
  * The envelope a `.canvas` file uses. The document itself is opaque to readers.
@@ -31,11 +43,11 @@ export const WORKSPACE_FILE_EXTENSION = "canvas";
 /** The extension `.suite` reserved for a bundle, and the one legacy files use. */
 export const BUNDLE_FILE_EXTENSION = "suite";
 
-export const workspaceFileManifestSchema = z.object({
-  boards: z.number().int().nonnegative(),
-  cards: z.number().int().nonnegative(),
-  types: z.number().int().nonnegative(),
-  tags: z.number().int().nonnegative(),
+export const workspaceFileManifestSchema = Schema.Struct({
+  boards: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
+  cards: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
+  types: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
+  tags: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
 });
 
 /**
@@ -43,36 +55,36 @@ export const workspaceFileManifestSchema = z.object({
  * document carries the same id, so import can put the bytes back where the card
  * looks for them.
  */
-export const workspaceFileAttachmentSchema = z.object({
-  mime: z.string().min(1),
+export const workspaceFileAttachmentSchema = Schema.Struct({
+  mime: nonEmpty,
   /** Alt text, as the node carries it; may be empty when the node had none. */
-  name: z.string(),
-  width: z.number().int().nonnegative().nullable(),
-  height: z.number().int().nonnegative().nullable(),
+  name: Schema.String,
+  width: Schema.NullOr(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))),
+  height: Schema.NullOr(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))),
   /** Base64 of the exact bytes, so a round trip is byte-for-byte. */
-  data: z.string().min(1),
+  data: nonEmpty,
 });
 
-export const workspaceFileSchema = z.object({
+export const workspaceFileSchema = Schema.Struct({
   // A v3 writer emits `suite.canvas`; a v1 or v2 file says `suite.workspace`.
   // Accepting both here is what makes the rename a rename rather than a break.
-  kind: z.union([z.literal(WORKSPACE_FILE_KIND), z.literal(LEGACY_WORKSPACE_FILE_KIND)]),
-  version: z.number().int().positive(),
-  schemaVersion: z.number().int().positive(),
-  exportedAt: z.string().min(1),
-  workspaceId: z.string().min(1),
+  kind: Schema.Union([Schema.Literal(WORKSPACE_FILE_KIND), Schema.Literal(LEGACY_WORKSPACE_FILE_KIND)]),
+  version: positiveInt,
+  schemaVersion: positiveInt,
+  exportedAt: nonEmpty,
+  workspaceId: nonEmpty,
   /** Base64 of `doc.export({ mode: "snapshot" })`. */
-  document: z.string().min(1),
+  document: nonEmpty,
   manifest: workspaceFileManifestSchema,
   /** Absent in a v1 file, which was written before images were embedded. */
-  attachments: z.record(z.string(), workspaceFileAttachmentSchema).default({}),
+  attachments: withDefault(Schema.Record(Schema.String, workspaceFileAttachmentSchema), {}),
 });
 
-export type WorkspaceFileManifest = z.infer<typeof workspaceFileManifestSchema>;
-export type WorkspaceFileAttachment = z.infer<typeof workspaceFileAttachmentSchema>;
+export type WorkspaceFileManifest = Parsed<typeof workspaceFileManifestSchema>;
+export type WorkspaceFileAttachment = Parsed<typeof workspaceFileAttachmentSchema>;
 /** The envelope's `attachments` section, keyed by the node's id. */
 export type WorkspaceFileAttachments = Record<string, WorkspaceFileAttachment>;
-export type WorkspaceFile = z.infer<typeof workspaceFileSchema>;
+export type WorkspaceFile = Parsed<typeof workspaceFileSchema>;
 
 /** One attachment's bytes, ready to embed. */
 export interface WorkspaceFileAttachmentInput {
@@ -278,7 +290,25 @@ function incompatibility(file: WorkspaceFile): WorkspaceFileError | null {
       message: `This backup uses schema ${file.schemaVersion}; this build supports ${SCHEMA_VERSION}.`,
     };
   }
+  if (!isSupportedSchemaVersion(file.schemaVersion)) {
+    return {
+      kind: "newer-schema",
+      message: `This backup uses schema ${file.schemaVersion}; this build can read ${SUPPORTED_SCHEMA_VERSIONS.join(", ")}.`,
+    };
+  }
   return null;
+}
+
+/** Base64 of arbitrary bytes, decoded; `undefined` when the value is not base64. */
+function tryBase64ToBytes(value: string): Uint8Array | undefined {
+  const result = Result.try({
+    try: () => base64ToBytes(value),
+    catch: (): WorkspaceFileError => ({
+      kind: "corrupt",
+      message: "This Suite backup is corrupt and could not be read.",
+    }),
+  });
+  return Result.isSuccess(result) ? result.success : undefined;
 }
 
 /**
@@ -292,32 +322,41 @@ function incompatibility(file: WorkspaceFile): WorkspaceFileError | null {
  */
 export function tryParseWorkspaceFile(
   input: unknown,
-): Result<ParsedWorkspaceFile, WorkspaceFileError> {
-  const parsed = workspaceFileSchema.safeParse(input);
-  if (!parsed.success) {
-    return err({
+): Result.Result<ParsedWorkspaceFile, WorkspaceFileError> {
+  const parsed = decodeResult(workspaceFileSchema, input);
+  if (Result.isFailure(parsed)) {
+    return Result.fail({
       kind: "not-a-backup",
       message: "This is not a Suite workspace backup. Choose a file exported from Suite.",
     });
   }
-  const problem = incompatibility(parsed.data);
-  if (problem) return err(problem);
+  const file = parsed.success;
+  const problem = incompatibility(file);
+  if (problem) return Result.fail(problem);
+
+  const snapshot = tryBase64ToBytes(file.document);
+  if (snapshot === undefined) {
+    return Result.fail({
+      kind: "corrupt",
+      message: "This Suite backup is corrupt and could not be read.",
+    });
+  }
 
   const doc = new LoroDoc();
-  const imported = Result.fromThrowable(
-    () => doc.import(base64ToBytes(parsed.data.document)),
-    (): WorkspaceFileError => ({
+  const imported = Result.try({
+    try: () => doc.import(snapshot),
+    catch: (): WorkspaceFileError => ({
       kind: "corrupt",
       message: "This Suite backup is corrupt and could not be read.",
     }),
-  )();
-  if (imported.isErr()) return err(imported.error);
+  });
+  if (Result.isFailure(imported)) return Result.fail(imported.failure);
 
   const attachments: WorkspaceFileAttachmentBytes[] = [];
   const unreadable = new Set<string>();
-  for (const [id, entry] of Object.entries(parsed.data.attachments)) {
-    const bytes = Result.fromThrowable(() => base64ToBytes(entry.data))();
-    if (bytes.isErr()) {
+  for (const [id, entry] of Object.entries(file.attachments)) {
+    const bytes = tryBase64ToBytes(entry.data);
+    if (bytes === undefined) {
       // Recorded, not dropped: the caller can name the card that will show a
       // placeholder, while the document itself still imports.
       unreadable.add(id);
@@ -329,7 +368,7 @@ export function tryParseWorkspaceFile(
       name: entry.name,
       width: entry.width,
       height: entry.height,
-      bytes: bytes.value,
+      bytes,
     });
   }
 
@@ -349,20 +388,21 @@ export function tryParseWorkspaceFile(
     });
   }
 
-  return ok({ file: parsed.data, workspace: restoredWorkspace, attachments, damaged });
+  return Result.succeed({ file, workspace: restoredWorkspace, attachments, damaged });
 }
 
 /** Reads the JSON a backup file holds, or why it is not JSON. */
 export function tryReadWorkspaceFile(
   text: string,
-): Result<ParsedWorkspaceFile, WorkspaceFileError> {
-  return Result.fromThrowable(
-    () => JSON.parse(text) as unknown,
-    (): WorkspaceFileError => ({
+): Result.Result<ParsedWorkspaceFile, WorkspaceFileError> {
+  const json = Result.try({
+    try: () => JSON.parse(text) as unknown,
+    catch: (): WorkspaceFileError => ({
       kind: "invalid-json",
       message: "This file is not valid JSON, so it is not a Suite backup.",
     }),
-  )().andThen(tryParseWorkspaceFile);
+  });
+  return Result.isFailure(json) ? Result.fail(json.failure) : tryParseWorkspaceFile(json.success);
 }
 
 /**
@@ -432,7 +472,9 @@ export function migrateWorkspaceFile(
   };
 }
 
-function unwrapFile(result: Result<ParsedWorkspaceFile, WorkspaceFileError>): ParsedWorkspaceFile {
-  if (result.isErr()) throw new Error(result.error.message);
-  return result.value;
+function unwrapFile(
+  result: Result.Result<ParsedWorkspaceFile, WorkspaceFileError>,
+): ParsedWorkspaceFile {
+  if (Result.isFailure(result)) throw new Error(result.failure.message);
+  return result.success;
 }

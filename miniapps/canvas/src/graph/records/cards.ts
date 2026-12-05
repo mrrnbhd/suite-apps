@@ -12,6 +12,7 @@ import {
 import { connectorFromMap } from "./entities.js";
 import { readStoredValue } from "./propertyValues.js";
 import { isMap, readIdSet, readNumber, readString, readSurfaceStyle } from "./values.js";
+import { decode } from "../schemaSupport.js";
 
 /**
  * Owns card records: the schema mapper and the normaliser every card read goes through,
@@ -79,7 +80,7 @@ export function cardFromMap(id: string, fields: LoroMap): Card {
   const icon = readString(fields, "icon")?.trim();
   const iconHidden = fields.get("iconHidden");
 
-  return cardSchema.parse({
+  return decode(cardSchema, {
     id,
     createdAt: readNumber(fields, "createdAt") ?? 0,
     updatedAt: readNumber(fields, "updatedAt") ?? 0,

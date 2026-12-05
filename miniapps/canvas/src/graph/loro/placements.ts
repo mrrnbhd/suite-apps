@@ -16,6 +16,7 @@ import type { Card, Placement } from "../schema.js";
 import { MIN_RANK_GAP, PORTAL_BOARD_FIELD_ID, placementKey, STRUCT_ORIGIN } from "./constants.js";
 import type { DocContext } from "./context.js";
 import { type LayerAction, type PlacementMoveInput, placementMoveSchema } from "./model.js";
+import { parse } from "../schemaSupport.js";
 
 /**
  * Owns placements: which card sits where on which board, its size, its stacking order,
@@ -224,18 +225,15 @@ export function placementsMethods(ctx: DocContext) {
     movePlacements(boardId: string, moves: PlacementMoveInput[]): void {
       let changed = false;
       for (const move of moves) {
-        const parsed = placementMoveSchema.safeParse(move);
-        if (!parsed.success) continue;
-        const fields = ctx.placements.get(placementKey(boardId, parsed.data.cardId));
+        const parsed = parse(placementMoveSchema, move);
+        if (parsed === undefined) continue;
+        const fields = ctx.placements.get(placementKey(boardId, parsed.cardId));
         if (!isMap(fields)) continue;
-        if (
-          readNumber(fields, "x") === parsed.data.x &&
-          readNumber(fields, "y") === parsed.data.y
-        ) {
+        if (readNumber(fields, "x") === parsed.x && readNumber(fields, "y") === parsed.y) {
           continue;
         }
-        fields.set("x", parsed.data.x);
-        fields.set("y", parsed.data.y);
+        fields.set("x", parsed.x);
+        fields.set("y", parsed.y);
         changed = true;
       }
       if (changed) ctx.commit(`${STRUCT_ORIGIN}move-cards`);

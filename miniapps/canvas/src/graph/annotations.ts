@@ -1,5 +1,7 @@
-import { z } from "zod";
+import { Schema } from "effect";
+
 import { entityIdSchema } from "./schema.js";
+import { fraction, nonNegativeInt, type Parsed } from "./schemaSupport.js";
 
 /**
  * Annotations: a highlight in a source, and the palette that colours it.
@@ -27,11 +29,11 @@ export const ANNOTATION_MAX_NOTE_LENGTH = 2000;
 export const ANNOTATION_QUOTE_MAX_LENGTH = 4000;
 
 /** A rectangle in a page's own coordinates, 0..1, so it survives a zoom. */
-export const anchorRectSchema = z.object({
-  x: z.number().min(0).max(1),
-  y: z.number().min(0).max(1),
-  width: z.number().min(0).max(1),
-  height: z.number().min(0).max(1),
+export const anchorRectSchema = Schema.Struct({
+  x: fraction,
+  y: fraction,
+  width: fraction,
+  height: fraction,
 });
 
 /**
@@ -46,13 +48,16 @@ export const anchorRectSchema = z.object({
  * "chapter unknown" and tolerates it, which is the whole repair — the same choice schema 6 made for a stored
  * `own-card` target. There is deliberately no migration script for either.
  */
-export const annotationAnchorSchema = z.discriminatedUnion("kind", [
-  z.object({
-    kind: z.literal("quote"),
-    locator: z.string().min(1),
-    quote: z.string().min(1).max(ANNOTATION_QUOTE_MAX_LENGTH),
-    prefix: z.string().max(200),
-    suffix: z.string().max(200),
+export const annotationAnchorSchema = Schema.Union([
+  Schema.Struct({
+    kind: Schema.Literal("quote"),
+    locator: Schema.String.check(Schema.isMinLength(1)),
+    quote: Schema.String.check(
+      Schema.isMinLength(1),
+      Schema.isMaxLength(ANNOTATION_QUOTE_MAX_LENGTH),
+    ),
+    prefix: Schema.String.check(Schema.isMaxLength(200)),
+    suffix: Schema.String.check(Schema.isMaxLength(200)),
     /**
      * Where on the column the reader dragged, when they marked an area rather than a run of words.
      *
@@ -63,19 +68,21 @@ export const annotationAnchorSchema = z.discriminatedUnion("kind", [
      * Fractions of the chapter's column, not pixels, for the same reason a page anchor's rectangles are: the reader's
      * width is theirs to change.
      */
-    rects: z.array(anchorRectSchema).max(64).optional(),
+    rects: Schema.optional(
+      Schema.Array(anchorRectSchema).check(Schema.isMaxLength(64)),
+    ),
   }),
-  z.object({
-    kind: z.literal("page"),
-    locator: z.string().min(1),
-    page: z.number().int().nonnegative(),
-    rects: z.array(anchorRectSchema).max(64),
+  Schema.Struct({
+    kind: Schema.Literal("page"),
+    locator: Schema.String.check(Schema.isMinLength(1)),
+    page: nonNegativeInt,
+    rects: Schema.Array(anchorRectSchema).check(Schema.isMaxLength(64)),
   }),
-  z.object({
-    kind: z.literal("time"),
-    locator: z.string().min(1),
-    startMs: z.number().nonnegative(),
-    endMs: z.number().nonnegative(),
+  Schema.Struct({
+    kind: Schema.Literal("time"),
+    locator: Schema.String.check(Schema.isMinLength(1)),
+    startMs: Schema.Finite.check(Schema.isGreaterThanOrEqualTo(0)),
+    endMs: Schema.Finite.check(Schema.isGreaterThanOrEqualTo(0)),
   }),
 ]);
 
@@ -91,10 +98,13 @@ export const annotationAnchorSchema = z.discriminatedUnion("kind", [
  * number of cards is a promotion nobody can undo in one gesture. The reader normalises a stored `own-card` to `body`,
  * which is where those words already are: the passage is the card's first block.
  */
-export const annotationPartTargetSchema = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("title") }),
-  z.object({ kind: z.literal("body") }),
-  z.object({ kind: z.literal("field"), name: z.string().min(1).max(60) }),
+export const annotationPartTargetSchema = Schema.Union([
+  Schema.Struct({ kind: Schema.Literal("title") }),
+  Schema.Struct({ kind: Schema.Literal("body") }),
+  Schema.Struct({
+    kind: Schema.Literal("field"),
+    name: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(60)),
+  }),
 ]);
 
 /**
@@ -105,20 +115,20 @@ export const annotationPartTargetSchema = z.discriminatedUnion("kind", [
  * inside its own paragraph. A part inherits the annotation's own resolution — if the highlight still finds its words,
  * its parts still find theirs.
  */
-export const annotationPartSchema = z.object({
+export const annotationPartSchema = Schema.Struct({
   id: entityIdSchema,
-  start: z.number().int().nonnegative(),
-  end: z.number().int().nonnegative(),
+  start: nonNegativeInt,
+  end: nonNegativeInt,
   target: annotationPartTargetSchema,
 });
 
 /** The user who created the highlight, for attribution in collaborative reading. */
-export const annotationAuthorSchema = z.object({
-  name: z.string().min(1).max(100),
-  color: z.string().max(40).optional(),
+export const annotationAuthorSchema = Schema.Struct({
+  name: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(100)),
+  color: Schema.optional(Schema.String.check(Schema.isMaxLength(40))),
 });
 
-export type AnnotationAuthor = z.infer<typeof annotationAuthorSchema>;
+export type AnnotationAuthor = typeof annotationAuthorSchema.Type;
 
 /**
  * One highlight.
@@ -127,17 +137,18 @@ export type AnnotationAuthor = z.infer<typeof annotationAuthorSchema>;
  * a canvas region has none of them. There is deliberately no `medium` field — `anchor.kind` already carries it,
  * and a second copy of a derivable fact is the thing that goes stale.
  */
-export const annotationSchema = z
-  .object({
+const annotationShape = Schema.Struct({
     id: entityIdSchema,
     /** The card whose body holds the source: a book, a PDF, a video. */
     sourceCardId: entityIdSchema,
     /** An `AnnotationStyle`, which is shared across media because a colour is a colour. */
     styleId: entityIdSchema,
     anchor: annotationAnchorSchema,
-    excerpt: z.string().max(ANNOTATION_QUOTE_MAX_LENGTH).optional(),
+    excerpt: Schema.optional(
+      Schema.String.check(Schema.isMaxLength(ANNOTATION_QUOTE_MAX_LENGTH)),
+    ),
     /** The card it was promoted into, once it has one. A highlight has no card until it earns one. */
-    cardId: entityIdSchema.optional(),
+    cardId: Schema.optional(entityIdSchema),
     /**
      * What the reader thought, on the mark itself.
      *
@@ -148,9 +159,11 @@ export const annotationSchema = z
      *
      * Additive: absent is a highlight nobody has written on, which is most of them.
      */
-    note: z.string().max(ANNOTATION_MAX_NOTE_LENGTH).optional(),
+    note: Schema.optional(
+      Schema.String.check(Schema.isMaxLength(ANNOTATION_MAX_NOTE_LENGTH)),
+    ),
     /** The collaborator who made the highlight, when attribution is known. */
-    author: annotationAuthorSchema.optional(),
+    author: Schema.optional(annotationAuthorSchema),
     /**
      * The workspace's tags, so a mark can join a collection the reader already keeps.
      *
@@ -158,35 +171,47 @@ export const annotationSchema = z
      * is a claim" and "this is from the chapter on retrieval" are different questions about the same sentence. Stored by
      * id and read through the workspace, so renaming a tag renames it here too.
      */
-    tagIds: z.array(entityIdSchema).max(24).optional(),
+    tagIds: Schema.optional(
+      Schema.Array(entityIdSchema).check(Schema.isMaxLength(24)),
+    ),
     /**
      * The ranges a reader broke this highlight into, and where each one goes.
      *
      * Absent means "the whole quote is the passage", which is the ordinary case: a part exists because somebody
      * decided the concept was not at the start of the sentence.
      */
-    parts: z.array(annotationPartSchema).max(24).optional(),
-    createdAt: z.number().int().nonnegative(),
-  })
-  .superRefine((annotation, ctx) => {
-    const parts = annotation.parts ?? [];
-    if (parts.length === 0) return;
-    if (annotation.anchor.kind !== "quote") {
-      // Only a quote has characters to index. A page's rectangles and a span of time have their own shape, and a part
-      // of either would need a different idea rather than a silently ignored field.
-      ctx.addIssue({ code: "custom", message: "Only a quote can be broken into parts" });
-      return;
+    parts: Schema.optional(
+      Schema.Array(annotationPartSchema).check(Schema.isMaxLength(24)),
+    ),
+    createdAt: nonNegativeInt,
+});
+
+/** A highlight's invariants, checked once on the decoded value. */
+function annotationPartsFilter(
+  annotation: Schema.Schema.Type<typeof annotationShape>,
+): ReadonlyArray<{ path: ReadonlyArray<PropertyKey>; issue: string }> {
+  const issues: Array<{ path: ReadonlyArray<PropertyKey>; issue: string }> = [];
+  const parts = annotation.parts ?? [];
+  if (parts.length === 0) return issues;
+  if (annotation.anchor.kind !== "quote") {
+    // Only a quote has characters to index. A page's rectangles and a span of time have their own shape, and a part
+    // of either would need a different idea rather than a silently ignored field.
+    issues.push({ path: [], issue: "Only a quote can be broken into parts" });
+    return issues;
+  }
+  const length = annotation.anchor.quote.length;
+  for (const part of parts) {
+    if (part.end <= part.start) {
+      issues.push({ path: [], issue: `Part ${part.id} ends before it starts` });
     }
-    const length = annotation.anchor.quote.length;
-    for (const part of parts) {
-      if (part.end <= part.start) {
-        ctx.addIssue({ code: "custom", message: `Part ${part.id} ends before it starts` });
-      }
-      if (part.end > length) {
-        ctx.addIssue({ code: "custom", message: `Part ${part.id} runs past the end of its quote` });
-      }
+    if (part.end > length) {
+      issues.push({ path: [], issue: `Part ${part.id} runs past the end of its quote` });
     }
-  });
+  }
+  return issues;
+}
+
+export const annotationSchema = annotationShape.check(Schema.makeFilter(annotationPartsFilter));
 
 /**
  * A colour a reader can highlight with.
@@ -195,15 +220,15 @@ export const annotationSchema = z
  * point one at a template without a release. `templateTypeId` is the RemNote-shaped hook — "green highlights
  * become Claim cards" — expressed as the templates the graph already has rather than as behaviour on a type.
  */
-export const annotationStyleSchema = z.object({
+export const annotationStyleSchema = Schema.Struct({
   id: entityIdSchema,
-  name: z.string().min(1).max(60),
+  name: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(60)),
   /** A CSS colour, because the reader paints it on a card, a page and a timeline alike. */
-  color: z.string().min(1).max(40),
+  color: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(40)),
   /** The card type a promoted highlight instantiates. Absent means the workspace's default type. */
-  templateTypeId: entityIdSchema.optional(),
+  templateTypeId: Schema.optional(entityIdSchema),
   /** Paint order in the palette, smallest first. */
-  order: z.number().int().nonnegative(),
+  order: nonNegativeInt,
   /**
    * The destinations this style expects a highlight to be broken into.
    *
@@ -211,13 +236,15 @@ export const annotationStyleSchema = z.object({
    * writes once, and a new green highlight starts with those parts empty and named. The highlight stays the truth,
    * because the words a part covers are the reader's choice every time.
    */
-  recipe: z.array(annotationPartTargetSchema).max(12).optional(),
+  recipe: Schema.optional(
+    Schema.Array(annotationPartTargetSchema).check(Schema.isMaxLength(12)),
+  ),
 });
 
-export type AnchorRect = z.infer<typeof anchorRectSchema>;
-export type AnnotationAnchor = z.infer<typeof annotationAnchorSchema>;
-export type Annotation = z.infer<typeof annotationSchema>;
-export type AnnotationStyle = z.infer<typeof annotationStyleSchema>;
+export type AnchorRect = Parsed<typeof anchorRectSchema>;
+export type AnnotationAnchor = Parsed<typeof annotationAnchorSchema>;
+export type Annotation = Parsed<typeof annotationSchema>;
+export type AnnotationStyle = Parsed<typeof annotationStyleSchema>;
 export type AnchorKind = AnnotationAnchor["kind"];
 
 /**
@@ -263,8 +290,8 @@ export function annotationsWithin(
   return { kept, withheld: annotations.length - kept.length };
 }
 
-export type AnnotationPart = z.infer<typeof annotationPartSchema>;
-export type AnnotationPartTarget = z.infer<typeof annotationPartTargetSchema>;
+export type AnnotationPart = Parsed<typeof annotationPartSchema>;
+export type AnnotationPartTarget = Parsed<typeof annotationPartTargetSchema>;
 
 /**
  * The words a part covers, or null when the annotation cannot say.

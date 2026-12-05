@@ -1,5 +1,7 @@
-import { z } from "zod";
+import { Schema } from "effect";
+
 import { entityIdSchema } from "./schema.js";
+import { decode, nonEmpty, type Parsed } from "./schemaSupport.js";
 
 /**
  * Scene state for a whiteboard card (Excalidraw).
@@ -40,43 +42,48 @@ function isPlainRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+const elementShape = Schema.Struct({
+  id: entityIdSchema,
+  type: nonEmpty,
+  x: Schema.Finite,
+  y: Schema.Finite,
+  width: Schema.Finite,
+  height: Schema.Finite,
+  /** Tombstone set by a delete; a purge removes it with the element. */
+  deletedAt: Schema.optional(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))),
+});
+
 /**
  * One Excalidraw element. The shape is deliberately permissive: the fields the
  * graph reasons about (identity, type and the bounding box) are required and
  * typed, every other Excalidraw field travels through untouched as long as it
  * is JSON the CRDT can store.
  */
-export const drawingElementSchema = z
-  .object({
-    id: entityIdSchema,
-    type: z.string().min(1),
-    x: z.number().finite(),
-    y: z.number().finite(),
-    width: z.number().finite(),
-    height: z.number().finite(),
-    /** Tombstone set by a delete; a purge removes it with the element. */
-    deletedAt: z.number().int().nonnegative().optional(),
-  })
-  .passthrough()
-  .superRefine((element, ctx) => {
+export const drawingElementSchema = Schema.StructWithRest(elementShape, [
+  Schema.Record(Schema.String, Schema.Unknown),
+]).check(
+  Schema.makeFilter((element: Schema.Schema.Type<typeof elementShape> & { [key: string]: unknown }) => {
+    const issues: { path: ReadonlyArray<PropertyKey>; issue: string }[] = [];
     for (const [key, value] of Object.entries(element)) {
       if (key === "id") continue;
       if (value === undefined) {
         // Absent optional fields are omitted by callers; an explicit
         // `undefined` is not storable and would be dropped on write.
-        ctx.addIssue({ code: "custom", path: [key], message: `${key} is not a JSON value` });
+        issues.push({ path: [key], issue: `${key} is not a JSON value` });
         continue;
       }
       const problem = jsonValueProblem(value);
-      if (problem) ctx.addIssue({ code: "custom", path: [key], message: `${key} ${problem}` });
+      if (problem) issues.push({ path: [key], issue: `${key} ${problem}` });
     }
-  });
+    return issues;
+  }),
+);
 
 /** The scene version: Excalidraw's own version, or a counter we keep. */
-export const drawingVersionSchema = z.union([z.string().min(1), z.number().finite()]);
+export const drawingVersionSchema = Schema.Union([nonEmpty, Schema.Finite]);
 
-export type DrawingElement = z.infer<typeof drawingElementSchema>;
-export type DrawingVersion = z.infer<typeof drawingVersionSchema>;
+export type DrawingElement = Parsed<typeof drawingElementSchema>;
+export type DrawingVersion = typeof drawingVersionSchema.Type;
 
 /** One card's scene, in the shape readers consume. */
 export interface Drawing {
@@ -87,6 +94,11 @@ export interface Drawing {
   order: string[];
   version: DrawingVersion;
   updatedAt: number;
+}
+
+/** A decoded element a reader keeps: the writer's own invariant, not input. */
+export function parseDrawingElement(value: unknown): DrawingElement {
+  return decode(drawingElementSchema, value);
 }
 
 /** The version a write leaves behind: counters advance, imported strings stay. */

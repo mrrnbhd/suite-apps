@@ -8,6 +8,7 @@ import {
   targetSchema,
   tourStepAdvanceModes,
 } from "../graph/index.js";
+import { parse } from "../graph/schemaSupport.js";
 import { mergeAttributes, Node, ReactNodeViewRenderer } from "@tiptap/react";
 import { TourStepView } from "./TourStepView";
 
@@ -24,8 +25,8 @@ function parseTargetsAttribute(value: string | null): Target[] {
     const parsed: unknown = JSON.parse(value);
     if (!Array.isArray(parsed)) return [];
     return parsed.flatMap((entry) => {
-      const target = targetSchema.safeParse(entry);
-      return target.success ? [target.data] : [];
+      const target = parse(targetSchema, entry);
+      return target === undefined ? [] : [target];
     });
   } catch {
     return [];

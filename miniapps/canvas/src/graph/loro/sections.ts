@@ -13,6 +13,7 @@ import type { SurfaceStyle } from "../style.js";
 import { CONNECTORS_FIELD, placementKey, STRUCT_ORIGIN } from "./constants.js";
 import type { DocContext } from "./context.js";
 import type { CreateSectionInput } from "./model.js";
+import { decode } from "../schemaSupport.js";
 
 /**
  * Owns sections: geometry, membership, paint, tags and the connectors that draw a
@@ -52,7 +53,7 @@ export function sectionsMethods(ctx: DocContext) {
       }
       const now = Date.now();
       const existing = ctx.api.sections.listSections(input.boardId);
-      const section = sectionSchema.parse({
+      const section = decode(sectionSchema, {
         id: input.id ?? crypto.randomUUID(),
         boardId: input.boardId,
         title: input.title ?? "",

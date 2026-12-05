@@ -17,6 +17,7 @@ import { isMap, isMovableList, readNumber } from "../records/values.js";
 import { entityIdSchema } from "../schema.js";
 import { STRUCT_ORIGIN } from "./constants.js";
 import type { DocContext } from "./context.js";
+import { decode } from "../schemaSupport.js";
 
 /**
  * Owns whiteboard drawings: one scene per card, its elements, their version and
@@ -92,8 +93,8 @@ export function drawingsMethods(ctx: DocContext) {
       elements: readonly DrawingElement[],
       order?: readonly string[],
     ): Drawing {
-      const id = entityIdSchema.parse(cardId);
-      const parsed = elements.map((element) => drawingElementSchema.parse(element));
+      const id = decode(entityIdSchema, cardId);
+      const parsed = elements.map((element) => decode(drawingElementSchema, element));
       const seen = new Set<string>();
       for (const element of parsed) {
         if (element.deletedAt !== undefined) {
@@ -135,8 +136,8 @@ export function drawingsMethods(ctx: DocContext) {
       elements: readonly DrawingElement[],
       order?: readonly string[],
     ): Drawing | null {
-      const id = entityIdSchema.parse(cardId);
-      const parsed = elements.map((element) => drawingElementSchema.parse(element));
+      const id = decode(entityIdSchema, cardId);
+      const parsed = elements.map((element) => decode(drawingElementSchema, element));
       const seen = new Set<string>();
       for (const element of parsed) {
         if (element.deletedAt !== undefined) {
@@ -228,8 +229,8 @@ export function drawingsMethods(ctx: DocContext) {
      * order, or appended when it no longer does.
      */
     upsertDrawingElement(cardId: string, element: DrawingElement): DrawingElement {
-      const id = entityIdSchema.parse(cardId);
-      const parsed = drawingElementSchema.parse(element);
+      const id = decode(entityIdSchema, cardId);
+      const parsed = decode(drawingElementSchema, element);
       if (parsed.deletedAt !== undefined) {
         throw new Error("Use removeDrawingElement to tombstone a drawing element");
       }
@@ -272,8 +273,8 @@ export function drawingsMethods(ctx: DocContext) {
 
     /** Tombstones an element and takes it out of the paint order. */
     removeDrawingElement(cardId: string, elementId: string): void {
-      const id = entityIdSchema.parse(cardId);
-      const targetId = entityIdSchema.parse(elementId);
+      const id = decode(entityIdSchema, cardId);
+      const targetId = decode(entityIdSchema, elementId);
       const fields = ctx.api.drawings.drawingEntry(id);
       if (!fields) return;
       const elements = fields.get("elements");
@@ -294,8 +295,8 @@ export function drawingsMethods(ctx: DocContext) {
 
     /** Removes a tombstone for good; a live element is removed outright. */
     purgeDrawingElement(cardId: string, elementId: string): void {
-      const id = entityIdSchema.parse(cardId);
-      const targetId = entityIdSchema.parse(elementId);
+      const id = decode(entityIdSchema, cardId);
+      const targetId = decode(entityIdSchema, elementId);
       const fields = ctx.api.drawings.drawingEntry(id);
       if (!fields) return;
 
@@ -332,7 +333,7 @@ export function drawingsMethods(ctx: DocContext) {
      * Loro move operations, so concurrent reorders converge instead of forking.
      */
     setDrawingOrder(cardId: string, order: readonly string[]): void {
-      const id = entityIdSchema.parse(cardId);
+      const id = decode(entityIdSchema, cardId);
       const fields = ctx.api.drawings.drawingEntry(id);
       if (!fields) return;
       const list = fields.get("order");
@@ -368,7 +369,7 @@ export function drawingsMethods(ctx: DocContext) {
 
     /** Drops a card's whole scene; the card itself is untouched. */
     clearDrawing(cardId: string): void {
-      const id = entityIdSchema.parse(cardId);
+      const id = decode(entityIdSchema, cardId);
       if (ctx.drawings.get(id) === undefined) return;
       ctx.drawings.delete(id);
       ctx.commit(`${STRUCT_ORIGIN}clear-drawing`);

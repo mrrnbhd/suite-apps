@@ -10,6 +10,7 @@ import {
 import { STRUCT_ORIGIN } from "./constants.js";
 import type { DocContext } from "./context.js";
 import type { CreateViewInput } from "./model.js";
+import { decode, parse } from "../schemaSupport.js";
 
 /**
  * Owns saved views: the named queries kept beside the boards they read, and the
@@ -40,7 +41,7 @@ export function viewsMethods(ctx: DocContext) {
       if (!isMap(fields)) return undefined;
       const query = fields.get("query");
       const text = isMap(query) ? readString(query, "text") : undefined;
-      const parsed = savedViewSchema.safeParse({
+      const parsed = parse(savedViewSchema, {
         id,
         name: readString(fields, "name") ?? "",
         position: readNumber(fields, "position") ?? 0,
@@ -75,9 +76,9 @@ export function viewsMethods(ctx: DocContext) {
       });
       // A hand-edited or corrupt view is skipped, not thrown on: the rest of the
       // document still opens.
-      if (!parsed.success) return undefined;
-      ctx.viewCache.set(id, parsed.data);
-      return parsed.data;
+      if (parsed === undefined) return undefined;
+      ctx.viewCache.set(id, parsed);
+      return parsed;
     },
 
     /** Saved views in menu order: position, then id so every client agrees. */
@@ -100,7 +101,7 @@ export function viewsMethods(ctx: DocContext) {
       if (ctx.viewsMap.get(id) !== undefined) throw new Error(`View already exists: ${id}`);
       const existing = ctx.api.views.listViews();
       const last = existing.at(-1);
-      const view = savedViewSchema.parse({
+      const view = decode(savedViewSchema, {
         id,
         name,
         position: input.position ?? (last ? last.position + 1 : 0),
@@ -149,7 +150,7 @@ export function viewsMethods(ctx: DocContext) {
       // The patch is validated as the query it would produce, so a bad enum is refused before any key is
       // written. Writing first and validating later is how a document ends up holding a scope no reader
       // can interpret.
-      viewQuerySchema.parse({ ...current.query, ...patch });
+      decode(viewQuerySchema, { ...current.query, ...patch });
       const query = fields.ensureMergeableMap("query");
       if (patch.text !== undefined) {
         if (patch.text.length === 0) query.delete("text");
@@ -245,7 +246,7 @@ export function viewsMethods(ctx: DocContext) {
     patchViewCollection(id: string, collection: ViewCollection): SavedView | undefined {
       const fields = ctx.viewsMap.get(id);
       if (!isMap(fields)) return undefined;
-      fields.set("collection", viewCollectionSchema.parse(collection));
+      fields.set("collection", decode(viewCollectionSchema, collection));
       ctx.commit(`${STRUCT_ORIGIN}view-collection`);
       return ctx.api.views.getView(id);
     },
@@ -254,7 +255,7 @@ export function viewsMethods(ctx: DocContext) {
     patchViewRender(id: string, render: ViewRender): SavedView | undefined {
       const fields = ctx.viewsMap.get(id);
       if (!isMap(fields)) return undefined;
-      fields.set("render", viewRenderSchema.parse(render));
+      fields.set("render", decode(viewRenderSchema, render));
       ctx.commit(`${STRUCT_ORIGIN}view-render`);
       return ctx.api.views.getView(id);
     },
