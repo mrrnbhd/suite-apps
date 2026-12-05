@@ -2,8 +2,8 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://suite.run/spec/superapp/0.1/catalogue.schema.json",
   "title": "Suite catalogue index",
-  "description": "The signed catalogue index a host verifies before it lists a pack (S12.2). Version 2 adds the ring, the contract version, the host floor and the manifest signature to each entry (S12.9). `@suite/pack` parses this shape and reads a version 1 index as contract 1.",
-  "$comment": "Capabilities resolve to the pack manifest's closed vocabulary in manifest.schema.json, so a new capability is added once. `entries` order is id, then version, then publisher; the canonical bytes sort it that way.",
+  "description": "The signed catalogue index a superapp verifies before it lists a miniapp (S12.2). Version 2 adds the ring, the contract version, the superapp floor and the manifest signature to each entry (S12.9). `@suite/miniapp` parses this shape and reads a version 1 index as contract 1.",
+  "$comment": "Capabilities resolve to the miniapp manifest's closed vocabulary in manifest.schema.json, so a new capability is added once. `entries` order is id, then version, then publisher; the canonical bytes sort it that way.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -51,7 +51,7 @@
       "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,9})?(?:Z|[+-]\\d{2}:\\d{2})$"
     },
     "archive": {
-      "description": "Where the `.suitepack` is and what it hashes to. The only place a v2 entry carries these facts.",
+      "description": "Where the `.suiteminiapp` is and what it hashes to. The only place a v2 entry carries these facts.",
       "type": "object",
       "additionalProperties": false,
       "required": ["url", "size", "sha256"],
@@ -66,7 +66,7 @@
       }
     },
     "entry": {
-      "description": "One signed pack version. `version`, `ring`, `contractVersion` and `minHost` equal the manifest's effective values: an absent `ring` is `stable`, and a manifest that carries `minimumHostVersion` matches a `minHost` entry (S12.9).",
+      "description": "One signed miniapp version. `version`, `ring`, `contractVersion` and `minHost` equal the manifest's effective values: an absent `ring` is `stable`, and a manifest that carries `minimumHostVersion` matches a `minHost` entry (S12.9).",
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -89,22 +89,22 @@
           "pattern": "^\\d+\\.\\d+\\.\\d+(?:-[0-9A-Za-z.-]+)?(?:\\+[0-9A-Za-z.-]+)?$"
         },
         "ring": {
-          "description": "The pack's own stability, copied from the manifest. Absent in the manifest means `stable`. A ring is not a host channel.",
+          "description": "The miniapp's own stability, copied from the manifest. Absent in the manifest means `stable`. A ring is not a superapp channel.",
           "enum": ["stable", "preview"]
         },
         "contractVersion": {
-          "description": "The pack contract the manifest declares. Required: the manifest requires it, so a generated entry always carries it, and an entry without it is refused. An index written before S12.9 (version 1) has no such field and is read as contract 1.",
+          "description": "The miniapp contract the manifest declares. Required: the manifest requires it, so a generated entry always carries it, and an entry without it is refused. An index written before S12.9 (version 1) has no such field and is read as contract 1.",
           "type": "integer",
           "minimum": 1
         },
         "minHost": {
-          "description": "The host floor, copied from the manifest's effective floor. Omitted when the manifest declares none.",
+          "description": "The superapp floor, copied from the manifest's effective floor. Omitted when the manifest declares none.",
           "type": "integer",
           "minimum": 1
         },
         "archive": { "$ref": "#/$defs/archive" },
         "signature": {
-          "description": "The pack manifest's Ed25519 signature, standard base64, so the host can compare the entry with the manifest it unpacked (S12.7).",
+          "description": "The miniapp manifest's Ed25519 signature, standard base64, so the superapp can compare the entry with the manifest it unpacked (S12.7).",
           "type": "string",
           "pattern": "^[A-Za-z0-9+/]{86}==$"
         },
@@ -115,7 +115,7 @@
           "items": { "$ref": "manifest.schema.json#/$defs/capability" }
         },
         "platforms": {
-          "description": "The host kinds the manifest declared, so a row can judge platform fit before download.",
+          "description": "The superapp kinds the manifest declared, so a row can judge platform fit before download.",
           "type": "array",
           "minItems": 1,
           "uniqueItems": true,

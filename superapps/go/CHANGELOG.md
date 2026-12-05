@@ -5,7 +5,7 @@ What changed, in a person's words rather than commits.
 Versions here are Suite Go's own. Its version lives in [`app.config.json`](app.config.json), the copy
 the Android build reads; `package.json` and Gradle repeat it because the build needs all three. A
 release is tagged `go-v<version>`; the APK itself is attached to the rolling Suite release. The rules
-are in [Version ownership](../../docs/operate/release.md#version-ownership).
+are in [Version ownership](../../docs/developer/how-to/release.md#version-ownership).
 
 ## [Unreleased]
 

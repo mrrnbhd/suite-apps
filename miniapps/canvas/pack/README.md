@@ -2,7 +2,7 @@
 
 Canvas's renderer built as a signed desktop pack. The layout is the convention in
 [docs/spec/repo-structure.md R2.2](../../../docs/spec/repo-structure.md#2-packs), and the authoring
-steps live in [the pack authoring reference](../../../docs/build-a-pack/authoring.md).
+steps live in [the pack authoring reference](../../../docs/developer/reference/miniapp-authoring.md).
 
 - `manifest.json` is the source manifest; its version tracks `miniapps/canvas/package.json`, and its
   `documents` entry declares the `.canvas` workspace format at `SCHEMA_VERSION` from `miniapps/canvas/src/graph`.

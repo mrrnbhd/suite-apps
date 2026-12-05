@@ -353,11 +353,11 @@ await writeFile(
   "utf8",
 );
 
-const SECTION_ORDER = ["start", "design", "build-a-pack", "host", "operate", "reference"];
+const SECTION_ORDER = ["handbook", "developer", "spec"];
 
 function sectionTitle(name) {
-  if (name === "build-a-pack") return "Build a pack";
-  if (name === "start") return "Get started";
+  if (name === "developer") return "Developer";
+  if (name === "spec") return "Specification";
   return name.charAt(0).toUpperCase() + name.slice(1);
 }
 

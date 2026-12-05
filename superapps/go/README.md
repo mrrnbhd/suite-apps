@@ -6,7 +6,7 @@ document, and stays out of its way.
 > **v0: the shell, tabs and an install path.** Scratch is the reference module that proves the
 > contract in a development build. A signed pack installs from the catalogue or a file, opens in its
 > own tab, and appears on Home through the same declaration path.
-> [Planner's state](../../docs/host/go/planner.md) is where the first real domain stands.
+> [Planner's state](../../docs/developer/reference/go/planner.md) is where the first real domain stands.
 
 ## Why one app
 
@@ -34,7 +34,7 @@ module, hand it a document handle, and nothing else.
 | `@suite/go` contract | Module declarations, capability routing, capture intents, host services, teardown isolation, the per-pack identity derivation and its sign guard                                                                                                                                                                                                                                                                                   |
 | Shell                | Open-app tabs that persist and restore, Home with a suite mark and the verified catalogue's shadow shelf, a first-run wizard on a fresh profile or after Reset, Settings → Apps and Backup, a capture bar, pinned apps and recents; honest empty states                                                                                                                                                                            |
 | Domain modules       | Scratch proves mount, document handoff, capture and teardown in development builds; no built-in domain ships in a release build                                                                                                                                                                                                                                                                                                    |
-| Packs                | A signed pack installs from a file; **Browse apps** lists, installs, updates, reinstalls and removes from the operator-signed catalogue; a pack declaring `files` gets its own scoped store and the platform picker/share sheet; `identity.pack` is derived per `(publisher, pack)`; consent is remembered per version and capability; [Planner's state](../../docs/host/go/planner.md) records where the first real domain stands |
+| Packs                | A signed pack installs from a file; **Browse apps** lists, installs, updates, reinstalls and removes from the operator-signed catalogue; a pack declaring `files` gets its own scoped store and the platform picker/share sheet; `identity.pack` is derived per `(publisher, pack)`; consent is remembered per version and capability; [Planner's state](../../docs/developer/reference/go/planner.md) records where the first real domain stands |
 | Document bridge      | Document bytes cross the pack frame as `Uint8Array` (structured clone and a bounded transfer), not base64; file payloads keep their own format                                                                                                                                                                                                                                                                                     |
 | Android              | Debug APK installs and launches on a physical device over USB; the adaptive launcher icon keeps the suite mark inside the safe zone                                                                                                                                                                                                                                                                                                |
 | iOS                  | Parked: wired by convention but built nowhere, so there is no simulator artifact until the build returns                                                                                                                                                                                                                                                                                                                           |
@@ -137,7 +137,7 @@ so that URL always names the newest stable build; `suite-go-<version>.apk` remai
 
 `pnpm android:install` stays the dev loop: it builds a debug APK signed by this machine's debug
 keystore. That is a different signature from the release key, so installing a debug build over a
-release build means uninstalling one of them first. [Android notes](../../docs/operate/android.md) cover
+release build means uninstalling one of them first. [Android notes](../../docs/developer/how-to/android.md) cover
 the channels, the `versionCode` rule, the keystore and the device.
 
 ## Packages
@@ -147,8 +147,8 @@ the channels, the `versionCode` rule, the keystore and the device.
 | `superapps/go/src/contract` | Module declarations, routing, host interfaces, teardown                          | Any domain schema, any I/O, any React at runtime |
 | `src`                       | The shell: home, capture resolution, document store, Settings and the host theme | What any document means                          |
 
-See [the contract](../../docs/host/go/contract.md) for what a module may do, and
-[adding a domain](../../docs/build-a-pack/add-a-domain.md) for how little the container needs to change.
+See [the contract](../../docs/developer/reference/go/contract.md) for what a module may do, and
+[adding a domain](../../docs/developer/how-to/add-a-miniapp.md) for how little the container needs to change.
 
 ---
 

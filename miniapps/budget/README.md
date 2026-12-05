@@ -43,8 +43,8 @@ node scripts/gate.mjs --only budget
 
 Install **Suite Budget** from the Desk catalogue, or open the archive as a `.suitepack` file. The
 readiness evidence, including the headless primary path and what a person still has to check by hand,
-is in [Pack readiness](../../docs/build-a-pack/readiness.md). Where Budget stands against the product
-promise is in [Status](../../docs/operate/status.md).
+is in [Pack readiness](../../docs/developer/how-to/miniapp-readiness.md). Where Budget stands against the product
+promise is in [Status](../../docs/developer/reference/status.md).
 
 ## Security
 

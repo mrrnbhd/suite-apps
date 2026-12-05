@@ -21,13 +21,13 @@ const docsIndex = {
   pages: [
     { path: "docs/README.md", slug: "", audience: "developer" },
     {
-      path: "docs/build-a-pack/authoring.md",
-      slug: "build-a-pack/authoring",
+      path: "docs/developer/developer/reference/miniapp-authoring.md",
+      slug: "developer/reference/miniapp-authoring",
       audience: "developer",
     },
     {
-      path: "docs/start/install.md",
-      slug: "start/install",
+      path: "docs/handbook/install.md",
+      slug: "handbook/install",
       audience: "user",
     },
   ],
@@ -89,18 +89,20 @@ describe("Help's bundled handbook", () => {
   it("keeps both sections over one generated tree", () => {
     expect(sources.developer.getPageTree().children.length).toBeGreaterThan(0);
 
-    const developer = sources.developer.getPage(["build-a-pack", "authoring"]);
-    expect(developer?.data.title).toBe("Pack authoring");
+    const developer = sources.developer.getPage(["developer", "reference", "miniapp-authoring"]);
+    expect(developer?.data.title).toBe("Miniapp authoring");
     expect(developer?.data.body).toBeTruthy();
 
-    const user = sources.user.getPage(["start", "install"]);
+    const user = sources.user.getPage(["handbook", "install"]);
     expect(user?.data.title).toBe("Install, update and remove apps");
   });
 
   it("renders a developer page with the way back to the handbook", async () => {
-    renderAt("#/developer/build-a-pack/authoring");
+    renderAt("#/developer/developer/reference/miniapp-authoring");
 
-    expect(await screen.findByRole("heading", { name: "Pack authoring", level: 1 })).toBeTruthy();
+    expect(
+      await screen.findByRole("heading", { name: "Miniapp authoring", level: 1 }),
+    ).toBeTruthy();
     // The reader's own navigator is present, so this is the reader and not the explorer's pane.
     expect(screen.getByRole("navigation", { name: "Handbook contents" })).toBeTruthy();
 
@@ -117,19 +119,25 @@ describe("Help's bundled handbook", () => {
   });
 
   it("takes an old handbook link to the section the page now belongs to", async () => {
-    renderAt("#/handbook/build-a-pack/authoring");
+    renderAt("#/handbook/developer/reference/miniapp-authoring");
 
-    await waitFor(() => expect(window.location.hash).toBe("#/developer/build-a-pack/authoring"));
-    expect(await screen.findByRole("heading", { name: "Pack authoring", level: 1 })).toBeTruthy();
+    await waitFor(() =>
+      expect(window.location.hash).toBe("#/developer/developer/reference/miniapp-authoring"),
+    );
+    expect(
+      await screen.findByRole("heading", { name: "Miniapp authoring", level: 1 }),
+    ).toBeTruthy();
   });
 });
 
 describe("the handbook's navigator across widths", () => {
   it("gives a tablet the shared drawer and closes it when a page is chosen", async () => {
     stubViewport(834);
-    renderAt("#/developer/build-a-pack/authoring");
+    renderAt("#/developer/developer/reference/miniapp-authoring");
 
-    expect(await screen.findByRole("heading", { name: "Pack authoring", level: 1 })).toBeTruthy();
+    expect(
+      await screen.findByRole("heading", { name: "Miniapp authoring", level: 1 }),
+    ).toBeTruthy();
     expect(screen.queryByRole("navigation", { name: "Handbook contents" })).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "Open handbook contents" }));
@@ -137,7 +145,7 @@ describe("the handbook's navigator across widths", () => {
     const drawer = await screen.findByRole("dialog", { name: "Handbook contents" });
     expect(within(drawer).getByRole("textbox", { name: "Search the handbook" })).toBeTruthy();
 
-    fireEvent.click(within(drawer).getByRole("link", { name: "Pack authoring" }));
+    fireEvent.click(within(drawer).getByRole("link", { name: "Miniapp authoring" }));
 
     await waitFor(() =>
       expect(screen.queryByRole("dialog", { name: "Handbook contents" })).toBeNull(),
@@ -146,9 +154,11 @@ describe("the handbook's navigator across widths", () => {
 
   it("keeps Help's own drawer at phone width", async () => {
     stubViewport(390);
-    renderAt("#/developer/build-a-pack/authoring");
+    renderAt("#/developer/developer/reference/miniapp-authoring");
 
-    expect(await screen.findByRole("heading", { name: "Pack authoring", level: 1 })).toBeTruthy();
+    expect(
+      await screen.findByRole("heading", { name: "Miniapp authoring", level: 1 }),
+    ).toBeTruthy();
     expect(screen.queryByRole("navigation", { name: "Handbook contents" })).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "Toggle handbook navigator" }));

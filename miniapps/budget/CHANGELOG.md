@@ -4,7 +4,7 @@ Written for people, not commits: what you can do now that you could not before, 
 underneath enough to matter.
 
 Versions here are Budget's own, tagged `budget-v<version>`. The rules are in
-[Version ownership](../../docs/operate/release.md#version-ownership).
+[Version ownership](../../docs/developer/how-to/release.md#version-ownership).
 
 ## [0.4.7] - 2026-12-04
 

@@ -3,7 +3,7 @@
 Planner's renderer built as a signed desktop pack. The Electron shell is retired, so the pack is the
 app and `miniapps/planner/package.json` owns the shipped version. The layout is the convention in
 [docs/spec/repo-structure.md R2.2](../../../docs/spec/repo-structure.md#2-packs), and the authoring
-steps live in [the pack authoring reference](../../../docs/build-a-pack/authoring.md).
+steps live in [the pack authoring reference](../../../docs/developer/reference/miniapp-authoring.md).
 
 - `manifest.json` is the source manifest; its version tracks the app's `package.json`, and its
   `documents` entry declares the workspace at `SCHEMA_VERSION` from `miniapps/planner/pack/src/core` with the

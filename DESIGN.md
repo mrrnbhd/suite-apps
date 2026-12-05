@@ -15,8 +15,8 @@ should feel closer to a well-kept desk than to a dashboard: layered surfaces, a 
 hairline, short motion and enough room for the work.
 
 The design system is one renderer used by Suite Desk (Electron), Suite Go
-(Capacitor/Android) and the Storybook workbench. A host paints the token layers; a pack
-composes the shared components; the host owns the window chrome. A component never
+(Capacitor/Android) and the Storybook workbench. A superapp paints the token layers; a miniapp
+composes the shared components; the superapp owns the window chrome. A component never
 knows which container it is in.
 
 **Key characteristics:**
@@ -41,7 +41,7 @@ preset supplies the value.
 | Paint | `canvas`, `surface`, `surface-sunk`, `surface-strong`, `accent`, `accent-strong`, `danger`, `success`, `warning` | Backgrounds. Every paint has a companion ink. |
 | Mark | `ink`, `ink-muted`, `ink-faint`, `hairline`, `border-strong`, `focus`, `on-accent`, `on-danger`, `on-success`, `on-warning` | Text, lines and focus. Never painted as a background. |
 | Hue | `hue-slate`, `hue-blue`, `hue-green`, `hue-amber`, `hue-rose`, `hue-violet` | Section, card and tag identity. Named by hue, not meaning. |
-| Chart | `chart-1` … `chart-5` | One chart vocabulary for every pack. |
+| Chart | `chart-1` … `chart-5` | One chart vocabulary for every miniapp. |
 
 Paint and ink travel together: `PAINT_INK` maps `accent` to `on-accent`, `danger` to
 `on-danger`, and so on. A filled surface always uses its paired ink; a background
@@ -62,14 +62,14 @@ may be quieter; `border-strong` is a boundary that carries meaning and must meet
 **The One Accent Rule.** One accent, used for the primary action and the current
 selection. If everything is accented, nothing is.
 
-**The No Local Palette Rule.** A pack may publish fallbacks for a document with no host
-sheet, but it may not invent a second role vocabulary. The host's `!important` theme
-sheet is the contract that keeps a pack from winning the cascade.
+**The No Local Palette Rule.** A miniapp may publish fallbacks for a document with no superapp
+sheet, but it may not invent a second role vocabulary. The superapp's `!important` theme
+sheet is the contract that keeps a miniapp from winning the cascade.
 
 ## Typography
 
 **Display / body / label:** the system uses one UI sans stack with a monospace face for
-commands and metadata. The exact family is supplied by the host; components use the
+commands and metadata. The exact family is supplied by the superapp; components use the
 published type steps.
 
 ### Hierarchy
@@ -97,17 +97,17 @@ title or below.
 ## Layout
 
 - **Breakpoints:** phone `< 768`, tablet `768–1199`, desktop `>= 1200`.
-- **Frame:** a pack draws its content inside `AppShell`; the host owns the window chrome
+- **Frame:** a miniapp draws its content inside `AppShell`; the superapp owns the window chrome
   and the cross-app `MenuBar`. `MasterDetail` replaces the list with the record at phone
   and keeps both at tablet and desktop.
 - **Density:** `compact`, `cozy` (default) and `comfortable`. Density changes control
   height, padding and gaps, never font size.
 - **Legibility:** `default` and `tablet`. The tablet axis raises type and lifts controls
   to the 44px/40px touch floor. It is additive and off by default.
-- **Container, not just viewport:** a pack can live in a split pane. Components should
+- **Container, not just viewport:** a miniapp can live in a split pane. Components should
   respond to their container where the layout allows it, not only to the window.
-- **Host chrome:** `@suite/ui/chrome` is host-only. A pack imports `@suite/ui`; it never
-  draws a tab strip, launcher or host dialog.
+- **Superapp chrome:** `@suite/ui/chrome` is superapp-only. A miniapp imports `@suite/ui`; it never
+  draws a tab strip, launcher or superapp dialog.
 
 ## Elevation & Depth
 
@@ -130,7 +130,7 @@ No third shadow. No glow. No gradient text.
 | `--radius-lg` | 8px | Panels, menus |
 | `--radius-xl` | 12px | Dialogs and large surfaces |
 
-Corners are quiet and consistent. A pack does not introduce a new radius step for one
+Corners are quiet and consistent. A miniapp does not introduce a new radius step for one
 screen.
 
 ## Components
@@ -138,30 +138,30 @@ screen.
 ### Tiers
 
 1. **Shared primitive** — `@suite/ui`. Takes nodes, data and callbacks; no store, route,
-   document or host service. Story, axe, play where it interacts, screenshot.
-2. **Pack component** — a public reusable component with a prop API inside a pack. Story
-   required; it composes shared primitives and pack domain logic.
-3. **Pack-internal part** — a one-off view fragment. Not a component contract; it must
+   document or superapp service. Story, axe, play where it interacts, screenshot.
+2. **Miniapp component** — a public reusable component with a prop API inside a miniapp. Story
+   required; it composes shared primitives and miniapp domain logic.
+3. **Miniapp-internal part** — a one-off view fragment. Not a component contract; it must
    still use tokens and primitives.
-4. **Host chrome** — `@suite/ui/chrome`. Imported only by Desk and Go, never by a pack.
-   Presentational, with a story under the host-chrome root.
+4. **Superapp chrome** — `@suite/ui/chrome`. Imported only by Desk and Go, never by a miniapp.
+   Presentational, with a story under the superapp-chrome root.
 
 ### Story contract
 
 - `Components/<Name>` for shared primitives.
 - `Workbench/<...>` for foundations, patterns and the catalog.
-- `Chrome/<Name>` for host chrome from `@suite/ui/chrome`; the root is the layer.
-- `Packs/<pack>/<Name>` for pack components.
-- Tags: `pack:`, `layer:` and `status:`. `status:ready` means axe green, play where it
+- `Chrome/<Name>` for superapp chrome from `@suite/ui/chrome`; the root is the layer.
+- `Miniapps/<miniapp>/<Name>` for miniapp components.
+- Tags: `miniapp:`, `layer:` and `status:`. `status:ready` means axe green, play where it
   interacts, a screenshot and a keyboard note. `status:deprecated` names its replacement.
 - Every story is an axe test. A visual state with no interaction still needs a story.
 
 ### Named rules
 
 **The No App Knowledge Rule.** A shared primitive never reads a store, route, document
-or host service. Domain components stay in their pack.
+or superapp service. Domain components stay in their miniapp.
 
-**The Pack-Safe Entry Rule.** A pack imports `@suite/ui`; Desk and Go import
+**The Miniapp-Safe Entry Rule.** A miniapp imports `@suite/ui`; Desk and Go import
 `@suite/ui/chrome`. The subpath is the boundary, and the boundary test enforces it.
 
 ## Do's and Don'ts
@@ -182,6 +182,6 @@ or host service. Domain components stay in their pack.
 - **Don't** hardcode a hex, `bg-black`, `rounded-2xl`, `shadow-lg` or `duration-200`.
 - **Don't** invent a sixth type size or a second radius step for one screen.
 - **Don't** paint a background without its paired ink.
-- **Don't** let a pack draw host chrome or read a host store.
+- **Don't** let a miniapp draw superapp chrome or read a superapp store.
 - **Don't** use color alone to carry state.
-- **Don't** claim a workbench story proves a host window; the proof run is the host.
+- **Don't** claim a workbench story proves a superapp window; the proof run is the superapp.

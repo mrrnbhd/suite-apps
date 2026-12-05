@@ -73,7 +73,7 @@ The pack manifest, canonical bytes and pinned key are shared with Suite Go: one 
 installs on either host. Go defaults `independent` when the shared manifest omits it, as it already
 defaults `isolation`. The hosts differ by transport (this contextBridge preload; Go's
 `suite.frame.v1` frame) and by the capabilities they serve (`relay` is desktop-only), not by the
-format. [Status](../../docs/operate/status.md) records what each host serves.
+format. [Status](../../docs/developer/reference/status.md) records what each host serves.
 
 ## Install as a Flatpak
 
@@ -171,7 +171,7 @@ app. It stays **unsigned**: the checksum proves the bytes are the ones the relea
 who built them, and SmartScreen may still warn. The request carries no account, no token, no install
 id and no telemetry; the only network is the release list and, when a newer build exists, the
 checksum and installer downloads. The feed design is recorded in
-[the decisions](../../docs/reference/decisions.md#windows-slop-updates-itself-unsigned-2026-12-04).
+[the decisions](../../docs/developer/reference/decisions.md#windows-slop-updates-itself-unsigned-2026-12-04).
 
 ## Installing, updating and removing a pack
 

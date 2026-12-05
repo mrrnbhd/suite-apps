@@ -1,12 +1,12 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://suite.run/spec/superapp/0.1/manifest.schema.json",
-  "title": "Suite pack manifest",
-  "description": "The signed manifest a Suite host verifies before running a pack. Every field except signature is covered by the canonical bytes. Unknown top-level fields are refused.",
+  "title": "Suite miniapp manifest",
+  "description": "The signed manifest a Suite superapp verifies before running a miniapp. Every field except signature is covered by the canonical bytes. Unknown top-level fields are refused.",
   "type": "object",
   "additionalProperties": false,
   "not": {
-    "description": "`minHost` and `minimumHostVersion` are the same host floor in two spellings (S3.11). A manifest carries one or the other, never both.",
+    "description": "`minHost` and `minimumHostVersion` are the same superapp floor in two spellings (S3.11). A manifest carries one or the other, never both.",
     "required": ["minHost", "minimumHostVersion"]
   },
   "required": [
@@ -31,7 +31,7 @@
       "pattern": "^\\d+\\.\\d+\\.\\d+(?:-[0-9A-Za-z.-]+)?(?:\\+[0-9A-Za-z.-]+)?$"
     },
     "ring": {
-      "description": "The pack's own stability. Absent means stable. Not a host channel: slop and nightly belong to the host build and are refused here.",
+      "description": "The miniapp's own stability. Absent means stable. Not a superapp channel: slop and nightly belong to the superapp build and are refused here.",
       "$comment": "A closed vocabulary, unlike `platforms`. The value is signed as part of the version and cannot be changed without a new signature (S12.10); promoting a preview to stable is a new version.",
       "enum": ["stable", "preview"]
     },
@@ -41,7 +41,7 @@
     },
     "contractVersion": { "type": "integer", "minimum": 1 },
     "minHost": {
-      "description": "The lowest host version that can run this pack. Absent means no floor.",
+      "description": "The lowest superapp version that can run this miniapp. Absent means no floor.",
       "$comment": "`minimumHostVersion` is the same fact in the spelling a manifest signed before S3.11 carries. A manifest MUST NOT carry both; see the S3.11 clause.",
       "type": "integer",
       "minimum": 1
@@ -102,8 +102,8 @@
       }
     },
     "platforms": {
-      "description": "Host kinds this pack is meant to run on. A value is an opaque host kind, not a build target.",
-      "$comment": "Open vocabulary by deliberate exception to strict enum parsing (S3.5). A pack may name `desktop`, `mobile`, `tv`, `tablet`, `foldable`, `xr` or a kind added later. An unknown value MUST parse: the host matches only kinds it declares and reports every other value as not available on that host. Rejecting the manifest would make the pack uninstallable everywhere, which is the wrong failure. Do not replace this with an enum; adding a host kind is a schema addition plus a host declaration, not a new matching mechanism.",
+      "description": "Superapp kinds this miniapp is meant to run on. A value is an opaque superapp kind, not a build target.",
+      "$comment": "Open vocabulary by deliberate exception to strict enum parsing (S3.5). A miniapp may name `desktop`, `mobile`, `tv`, `tablet`, `foldable`, `xr` or a kind added later. An unknown value MUST parse: the superapp matches only kinds it declares and reports every other value as not available on that superapp. Rejecting the manifest would make the miniapp uninstallable everywhere, which is the wrong failure. Do not replace this with an enum; adding a superapp kind is a schema addition plus a superapp declaration, not a new matching mechanism.",
       "type": "array",
       "minItems": 1,
       "uniqueItems": true,
@@ -232,7 +232,7 @@
       }
     },
     "provider": {
-      "description": "One provider the pack answers Command Surface calls through. A provider the manifest does not list is refused, not called.",
+      "description": "One provider the miniapp answers Command Surface calls through. A provider the manifest does not list is refused, not called.",
       "type": "object",
       "additionalProperties": false,
       "required": ["kind", "entry"],

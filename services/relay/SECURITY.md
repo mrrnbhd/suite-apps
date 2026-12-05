@@ -30,7 +30,7 @@ are in the root [security policy](../../SECURITY.md); this page owns what the re
   signs at first share.
 
 The accepted metadata, retention window and remaining risks are in
-[the threat model](../../docs/host/sync/threat-model.md) for the full list and the accepted risks.
+[the threat model](../../docs/developer/reference/sync/threat-model.md) for the full list and the accepted risks.
 
 ## Reporting a vulnerability
 

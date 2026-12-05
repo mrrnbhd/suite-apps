@@ -2,7 +2,7 @@
 
 Help's renderer, handbook and generated code index built as a signed desktop pack. The layout is
 the convention in [docs/spec/repo-structure.md R2.2](../../../docs/spec/repo-structure.md#2-packs),
-and the authoring steps live in [the pack authoring reference](../../../docs/build-a-pack/authoring.md).
+and the authoring steps live in [the pack authoring reference](../../../docs/developer/reference/miniapp-authoring.md).
 
 - `manifest.json` is the source manifest; its version tracks `miniapps/help/package.json`. Its
   `capabilities` list is empty **by decision**: Help reads only the index and pages inside its own

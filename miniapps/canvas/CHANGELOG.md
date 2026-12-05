@@ -2,7 +2,7 @@
 
 Versions here are Canvas's own. Releases up to `0.1.8` are the historical `v0.1.x` tags; from `0.1.9`
 a release is tagged `canvas-v<version>`. See
-[Version ownership](../../docs/operate/release.md#version-ownership).
+[Version ownership](../../docs/developer/how-to/release.md#version-ownership).
 
 ## [Unreleased]
 
@@ -592,9 +592,9 @@ release adds is everything somebody outside the project needs in order to trust 
   a tooling tree the application never calls), and the Caddy image upgrades its Alpine packages over
   a CRITICAL brotli decoder overflow. Six HIGH findings remain inside the Caddy binary, which no
   change here can reach; they are named in
-  [docs/operate/release.md](../../docs/operate/release.md).
+  [docs/developer/how-to/release.md](../../docs/developer/how-to/release.md).
 - `pnpm security:history` scans the whole commit history for credentials, and
-  [docs/operate/release.md](../../docs/operate/release.md) records the result of the scan that preceded this
+  [docs/developer/how-to/release.md](../../docs/developer/how-to/release.md) records the result of the scan that preceded this
   release.
 - A billing profile is checked against Stripe before the deployment switches to it, and a saved
   secret is decrypted into the boot environment rather than handed over as ciphertext.

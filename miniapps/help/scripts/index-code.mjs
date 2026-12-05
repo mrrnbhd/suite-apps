@@ -73,15 +73,7 @@ const SKIP_DIRS = new Set([
   "target",
   "public",
 ]);
-const ROOTS = [
-  "superapps",
-  "miniapps",
-  "services",
-  "packages",
-  "scripts",
-  "packaging",
-  ".github",
-];
+const ROOTS = ["superapps", "miniapps", "services", "packages", "scripts", "packaging", ".github"];
 const ROOT_FILES = [
   "package.json",
   "pnpm-workspace.yaml",

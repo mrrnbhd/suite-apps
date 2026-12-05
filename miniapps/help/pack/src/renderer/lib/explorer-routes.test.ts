@@ -73,20 +73,24 @@ describe("readExplorerUrl", () => {
 describe("docsPageUrl", () => {
   const docs = [
     { path: "docs/README.md", slug: "", audience: "developer" as const },
-    { path: "docs/operate/keys.md", slug: "operate/keys", audience: "developer" as const },
     {
-      path: "docs/start/install.md",
-      slug: "start/install",
+      path: "docs/developer/how-to/manage-signing-keys.md",
+      slug: "developer/how-to/manage-signing-keys",
+      audience: "developer" as const,
+    },
+    {
+      path: "docs/handbook/install.md",
+      slug: "handbook/install",
       audience: "user" as const,
     },
   ];
 
   it("opens each page in the section its frontmatter names", () => {
     expect(docsPageUrl(docs, "docs/README.md")).toBe("/developer");
-    expect(docsPageUrl(docs, "docs/operate/keys.md")).toBe("/developer/operate/keys");
-    expect(docsPageUrl(docs, "docs/start/install.md")).toBe(
-      "/handbook/start/install",
+    expect(docsPageUrl(docs, "docs/developer/how-to/manage-signing-keys.md")).toBe(
+      "/developer/developer/how-to/manage-signing-keys",
     );
+    expect(docsPageUrl(docs, "docs/handbook/install.md")).toBe("/handbook/handbook/install");
   });
 
   it("does not invent a route for a page outside the index", () => {

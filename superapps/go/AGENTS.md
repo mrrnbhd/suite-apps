@@ -5,8 +5,8 @@ suite, and a host for the full applications behind a narrow contract. Capacitor,
 strict, Loro CRDT documents, Tailwind-free hand-rolled CSS until the theme system lands. This file is
 the entry point for AI agents and the short version for humans.
 
-Read [docs/host/go/contract.md](../../docs/host/go/contract.md) before touching the module contract, and
-[docs/build-a-pack/add-a-domain.md](../../docs/build-a-pack/add-a-domain.md) before adding a surface to the shell.
+Read [docs/host/go/contract.md](../../docs/developer/reference/go/contract.md) before touching the module contract, and
+[docs/developer/how-to/add-a-miniapp.md](../../docs/developer/how-to/add-a-miniapp.md) before adding a surface to the shell.
 
 ## The two rules
 
@@ -59,7 +59,7 @@ pnpm --dir ../.. planner:pack   # the one signed Planner artifact, from the repo
 There is no Go-only Planner build. `miniapps/planner` builds the renderer and its bridge once, and
 Suite Desk and Suite Go install the same signed archive; the Go shell supplies `window.suite` from
 the frame transport before the pack's first script.
-[docs/host/go/planner.md](../../docs/host/go/planner.md) states what the pack owns and which
+[docs/host/go/planner.md](../../docs/developer/reference/go/planner.md) states what the pack owns and which
 boundaries it writes at.
 
 ## Verify
@@ -76,7 +76,7 @@ to `uiautomator`, and screenshot diffing guesses. Ask the app what it holds.
 Accessibility is verified with `pnpm android:ax`, which reads Chromium's own tree. Do **not** judge a
 WebView by `uiautomator dump`: it drops the accessible name of a text field, and it reports an empty tree
 when no accessibility service is bound — both of which read as defects that are not there. See
-[docs/design/accessibility/mobile.md](../../docs/design/accessibility/mobile.md).
+[docs/developer/reference/accessibility/mobile.md](../../docs/developer/reference/accessibility/mobile.md).
 
 ## Conventions
 

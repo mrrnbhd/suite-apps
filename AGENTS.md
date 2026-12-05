@@ -18,20 +18,20 @@ than the working tree. The root scripts a person and CI share are
 `pnpm check:fast` (edit loop), `pnpm check:changed` (affected rows) and
 `pnpm check` (full gate). Use `mise exec --` so the Node and pnpm versions pinned
 in `package.json` resolve.
-Every app's row is now its own pack; no row runs a shell. The gate runs a row's
+Every app's row runs its own checks; no row runs a shell. The gate runs a row's
 e2e suite after the repository checks pass, under `xvfb-run` when there is no
 display; no row marks one today, so `--no-e2e` changes nothing until the first
-host suite.
+e2e suite.
 Desktop Proof of Changes (`@proof` specs, `scripts/proof-of-changes.mjs`, and
 artifact paths) is documented in
-[docs/operate/proof.md](docs/operate/proof.md).
+[Proof of Changes](./docs/developer/how-to/proof-of-changes.md).
 
 CI is the independent proof: the merge queue runs the affected rows and proves
 the exact SHA, `main` on push runs the prelude only to confirm the trunk SHA
 resolves, and the nightly keeps the full gate. A full `--fresh` run stays
 available by dispatch. The old `vm` remote, its
 `scripts/ci/` hook and the `suite-dev` gate are retired; `suite-dev` remains only the LAN Flatpak test
-host.
+machine.
 
 ## Publishing and archives
 
@@ -45,7 +45,7 @@ host.
 - `suite-planner`, `suite-budget` and `suite-sync` are still active repositories. Desktop apps now
   ship as Flatpaks from the signed OSTree remote. `suite-sync` is retired as a shipped app (#315): the
   signed remote keeps its last published ref, and the relay is still the server's separate trust
-  boundary, becoming a host capability.
+  boundary, becoming a superapp capability.
 - Archiving a repository **keeps its release assets downloadable**; it only
   stops new releases. There are no per-app `latest-linux.yml` feeds to preserve:
   the Flatpak remote is the update path. The `sync-v<version>` relay tarballs are
@@ -73,7 +73,7 @@ to `main` is only an explicit owner checkpoint.
 - A repository-root script must name its own packages. Bare `pnpm -r` now means
   every workspace project and recurses through every app. `typecheck` and
   `build` are already scoped; keep them that way.
-- `@suite/desktop` is the shared Electron policy package. The host is the only
+- `@suite/desktop` is the shared Electron policy package. The superapp is the only
   Electron app left.
 - One root toolchain: `tsconfig.base.json`, `biome.json` and the Vitest entry at
   the repository root. A package override is only for a real platform or build
@@ -98,7 +98,7 @@ These still hold, from the old workspace skill:
 - Keep the renderer sandboxed (`contextIsolation`, `sandbox`, no
   `nodeIntegration`).
 - Conventional commits. A decision that changes the shape updates the owning app's
-  `docs/reference/decisions.md`, or [docs/reference/decisions.md](docs/reference/decisions.md)
+  `docs/developer/reference/decisions.md`, or [Decisions](./docs/developer/reference/decisions.md)
   when it spans apps.
 
 ## Skill routing and precedence
@@ -118,7 +118,7 @@ not run Claude Code or Codex hook manifests, so keep enforceable checks in the g
    Read [CONSTRAINTS.md](CONSTRAINTS.md) before writing code; it is the written bar.
    Do not weaken it to make a change pass. Never weaken a check to pass.
 4. **UI and design:** defer to `impeccable`, [`DESIGN.md`](DESIGN.md) and the
-   [Storybook workbench](docs/design/storybook-workbench.md).
+   [Storybook workbench](./docs/developer/how-to/storybook-workbench.md).
 5. **Orchestration:** Orca owns worktrees and multi-agent coordination. Never delete an Orca-managed
    worktree by hand.
 6. **CI, git and security:** use `ci-cd-and-automation`, `git-workflow-and-versioning`,
@@ -141,31 +141,30 @@ that package and its source are the authority over any remembered API.
 ## Design work
 
 - Before any UI work, load the `impeccable` skill and read [`DESIGN.md`](DESIGN.md).
-  [`docs/design/README.md`](docs/design/README.md) is the map.
-- Read the [Storybook workbench](docs/design/storybook-workbench.md) and query the Storybook MCP
+  [Design](./docs/developer/explanation/design-system.md) is the map.
+- Read the [Storybook workbench](./docs/developer/how-to/storybook-workbench.md) and query the Storybook MCP
   (`docs-list`, `docs-show`) before guessing a component prop. The workbench is
   `packages/ui/.storybook` on `http://localhost:6007`.
 - Build from `@suite/ui` and `@suite/theme` tokens. A local palette, raw px font size,
   radius or shadow is a bug, not a style choice.
 - A component is done with a story, an axe-green render, a `play` test where it
-  interacts, and a local screenshot. Packs import `@suite/ui`; only Desk and Go import
+  interacts, and a local screenshot. Miniapps import `@suite/ui`; only Desk and Go import
   `@suite/ui/chrome`.
 - Run `mise exec -- pnpm --filter @suite/ui check` and
   `mise exec -- node scripts/docs-check.mjs` for a design change.
 
 ## Documentation
 
-- Cross-app docs live in `docs/` in six sections: `start/`, `design/`, `build-a-pack/`, `host/`,
-  `operate/` and `reference/`. Module narratives are in `docs/modules/`, tours in `docs/tours/`, and
-  the normative contract in `docs/spec/`. Each app keeps its `docs/` beside its code under
-  `superapps/`, `miniapps/` or `services/`.
+- Cross-app docs live in `docs/` in three sections: `handbook/` for a person using Suite,
+  `developer/` for a person changing it, and `spec/` for the normative contract. Each app keeps its
+  `docs/` beside its code under `superapps/`, `miniapps/` or `services/`.
 - State a fact once. Fix the page that holds it and link from the rest. Never restate a version;
   link to `package.json` or the changelog.
 - Docs describe the repository as it is. A layout change is a decision in
-  `docs/reference/decisions.md` before a page instructs it.
-- Run `node scripts/docs-check.mjs` with any docs change. For the explorer's authored layer, run
-  `pnpm docs:index:check`; `pnpm docs:coverage` reports the remaining gaps without failing. Canvas
-  also runs its own `docs:check`, `docs:symbols` and `shape`.
+  `docs/developer/reference/decisions.md` before a page instructs it.
+- Run `node scripts/docs-check.mjs` with any docs change. Run `pnpm docs:index:check` when a page
+  or a code path moves; `pnpm docs:coverage` reports the remaining explorer gaps without failing.
+  Canvas also runs its own `docs:check`, `docs:symbols` and `shape`.
 
 If a change needs another app edited to work, stop and coordinate; changing a
 sibling to make one app pass is not the fix.

@@ -13,9 +13,9 @@ matrix and the repository hygiene, and publishes nothing; its proved `.dev/gate-
 for the exact SHA, does not run a gate or an e2e suite, and holds the only protected environment and
 signing keys. `main` on push is no longer a separate workflow; the merge queue is the trunk proof and
 the nightly is the scheduled one. Start's Playwright suite left with Start (#314), so no app row
-marks an e2e suite today; the gate keeps the hook for the first host suite. Slop remains a
+marks an e2e suite today; the gate keeps the hook for the first superapp suite. Slop remains a
 publication, not a check: a dispatch of `release.yml` with `channel: slop` publishes a
-merge-queue-proven commit and runs no gate, e2e, clean install, SBOM, attestation or pack index
+merge-queue-proven commit and runs no gate, e2e, clean install, SBOM, attestation or miniapp index
 (delivery D3.1). The `main` ruleset requires the `ci` check and a merge queue (HEADGREEN grouping,
 merge commits), and `ci.yml` triggers on `merge_group`. The VM gate is retired; GitHub Actions is
 the full proof. The Windows/macOS/iOS matrix is live, and the iOS row is a simulator test build. The
@@ -69,7 +69,7 @@ aggregator.
 
 **C2.3** `main` is protected: no direct pushes, the `ci` check, and no force push. One approving
 review is required where a second reviewer exists; a single-owner repository records the substitute
-in [decisions.md](../reference/decisions.md#reviews-and-release-keys) rather than pretending someone
+in [decisions.md](../developer/reference/decisions.md#reviews-and-release-keys) rather than pretending someone
 else reviewed the change. A direct push is an explicit owner checkpoint, not the normal path.
 
 **C2.4** A pull request from a fork runs fast checks only. E2E, packaging and device jobs need a
@@ -101,7 +101,7 @@ affected” note; it is not a skipped required check.
 
 **C3.2** An `e2e` job exists only while a pipeline row marks an e2e suite. It runs on a pull request
 when the affected set reaches that row, and on the merge queue. No row marks one after Start's
-retirement (#314); the flag is the seam for the first host suite.
+retirement (#314); the flag is the seam for the first superapp suite.
 
 **C3.3** Packaging jobs build artifacts but never publish. Publication is a separate job with an
 environment and a key.
@@ -206,7 +206,7 @@ environment. No long-lived AWS key is stored.
 is restricted to `main` and release tags and holds no reviewer, because the nightly publication must
 run unattended; the reviewer sits on `approval`, which gates `preview` and `stable`. A single-owner
 repository records that split in
-[decisions.md](../reference/decisions.md#reviews-and-release-keys). A pull request cannot reach
+[decisions.md](../developer/reference/decisions.md#reviews-and-release-keys). A pull request cannot reach
 either environment.
 
 **C9.4** Actions and reusable workflows are pinned by full commit SHA or a workflow dependency lockfile.

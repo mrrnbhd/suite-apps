@@ -125,7 +125,7 @@ so.
 **P5.1** A Tier 1 platform with no install test is not Tier 1. A Tier 2 platform with no launch test
 is not Tier 2.
 
-**P5.2** Accessibility, reduced motion and keyboard paths are host properties, not per-platform
+**P5.2** Accessibility, reduced motion and keyboard paths are superapp properties, not per-platform
 afterthoughts. A platform that cannot meet them is Tier 3 until it can.
 
 ## 6. Upgrade cadence
