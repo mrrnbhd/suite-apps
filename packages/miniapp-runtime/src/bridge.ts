@@ -139,7 +139,9 @@ export function safeFileName(
   options: { readonly dots?: boolean | undefined } = {},
 ): string {
   const pattern = options.dots === false ? /[^\w-]+/gu : /[^\w.-]+/gu;
-  const cleaned = name.replace(pattern, "-").replace(/^-+|-+$/gu, "");
+  // Two anchored passes rather than one alternation: on a long run of dashes the
+  // alternation backtracks quadratically, and the file name comes from a miniapp.
+  const cleaned = name.replace(pattern, "-").replace(/^-+/u, "").replace(/-+$/u, "");
   return cleaned.length > 0 ? cleaned : fallback;
 }
 
