@@ -139,7 +139,15 @@ export function safeFileName(
   options: { readonly dots?: boolean | undefined } = {},
 ): string {
   const pattern = options.dots === false ? /[^\w-]+/gu : /[^\w.-]+/gu;
-  const cleaned = name.replace(pattern, "-").replace(/^-+|-+$/gu, "");
+  // Collapse the punctuation, then trim dashes with indexes. `/^-+|-+$/` (and
+  // even `/-+$/`) backtracks quadratically on a long run of dashes that does not
+  // reach the end, and the name comes from a miniapp.
+  const dashed = name.replace(pattern, "-");
+  let start = 0;
+  let end = dashed.length;
+  while (start < end && dashed[start] === "-") start += 1;
+  while (end > start && dashed[end - 1] === "-") end -= 1;
+  const cleaned = dashed.slice(start, end);
   return cleaned.length > 0 ? cleaned : fallback;
 }
 

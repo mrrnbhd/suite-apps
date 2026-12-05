@@ -173,15 +173,21 @@ describe("the sync capability", () => {
     const appKey = await newKey();
     const superapp = fakeSuperapp([device]);
     const opened: string[] = [];
+    let settle: () => void = () => {};
+    const openedReply = new Promise<void>((resolve) => {
+      settle = resolve;
+    });
     superapp.capability.onFrame((frame) => {
-      void open(appKey, frame).then((text) => opened.push(text));
+      void open(appKey, frame).then((text) => {
+        opened.push(text);
+        settle();
+      });
     });
 
     await superapp.capability.send(await seal(appKey, documentText));
     superapp.deliver(await seal(appKey, replyText));
     // The reply is opened by the app, not by the superapp that moved it.
-    await Promise.resolve();
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    await openedReply;
 
     expect(superapp.received).toHaveLength(1);
     expect(await open(appKey, superapp.received[0] as SuiteSyncFrame)).toBe(documentText);
