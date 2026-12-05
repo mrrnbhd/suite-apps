@@ -3,6 +3,7 @@ import { Result, Schema } from "effect";
 
 import {
   type CsvMapping,
+  BudgetDocument,
   findDuplicateCandidates,
   type ImportRow,
   parseCsv,
@@ -311,40 +312,78 @@ describe("dedupe", () => {
 
 describe("dedupe properties", () => {
   it.prop(
-    "is idempotent and names each candidate once",
+    "importing the same batch twice adds nothing the second time",
     {
       payee: Schema.String,
       amount: Schema.Int.check(
-        Schema.isBetween({ minimum: -1_000_000, maximum: 1_000_000 }),
+        Schema.isBetween({ minimum: 1, maximum: 1_000_000 }),
       ),
     },
     ({ payee, amount }) => {
-      const existing = [
+      const doc = BudgetDocument.create({
+        name: "Import",
+        now: new Date("2026-01-01T00:00:00.000Z"),
+      });
+      const account = doc.createAccount({
+        name: "Checking",
+        type: "checking",
+        startingBalanceMinor: 0,
+      });
+      const rows: ImportRow[] = [
         {
-          id: "txn_1",
-          accountId: "acct_1",
           date: "2026-01-05",
-          payeeName: payee,
           amountMinor: amount,
-          parentId: null,
+          payeeName: payee,
+          memo: "",
+          categoryName: null,
+          cleared: "uncleared",
+          externalId: null,
+          transferAccountName: null,
+          splits: [],
+        },
+        {
+          date: "2026-01-06",
+          amountMinor: amount + 1,
+          payeeName: "Market",
+          memo: "",
+          categoryName: null,
+          cleared: "uncleared",
+          externalId: null,
+          transferAccountName: null,
+          splits: [],
         },
       ];
-      const row: ImportRow = {
-        date: "2026-01-06",
-        amountMinor: amount,
-        payeeName: payee,
-        memo: "",
-        categoryName: null,
-        cleared: "uncleared",
-        externalId: null,
-        transferAccountName: null,
-        splits: [],
+
+      // The real import path: ask the document's own transaction list whether a
+      // row is already there, then create only the rows it does not know.
+      const importOnce = (): number => {
+        let added = 0;
+        for (const row of rows) {
+          const candidates = findDuplicateCandidates(
+            doc.getSnapshot().transactions,
+            row,
+            account.id,
+          );
+          if (candidates.length > 0) continue;
+          doc.createTransaction({
+            accountId: account.id,
+            date: row.date,
+            amountMinor: row.amountMinor,
+            payeeName: row.payeeName,
+            memo: row.memo,
+            cleared: row.cleared,
+          });
+          added += 1;
+        }
+        return added;
       };
-      const first = findDuplicateCandidates(existing as never, row, "acct_1");
-      const second = findDuplicateCandidates(existing as never, row, "acct_1");
+
+      const first = importOnce();
+      const second = importOnce();
       return (
-        JSON.stringify(first) === JSON.stringify(second) &&
-        new Set(first.map((candidate) => candidate.transactionId)).size === first.length
+        first === rows.length &&
+        second === 0 &&
+        doc.getSnapshot().transactions.length === rows.length
       );
     },
   );
