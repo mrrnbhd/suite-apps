@@ -25,6 +25,7 @@ import {
   canonicalManifestBytes as canonicalMiniappManifestBytes,
   type MiniappManifestCore as SharedMiniappManifestCore,
 } from "@suite/miniapp";
+import { parseWith } from "@suite/miniapp/contracts";
 import { type SuiteWidget, suiteWidgetsSchema } from "@suite/miniapp/contracts/widgets";
 import { isSuiteGoModuleId } from "./module.js";
 
@@ -477,13 +478,13 @@ export function parseMiniappManifest(value: unknown): MiniappParse {
   // second shape. Empty is the ordinary case and is left out of the canonical bytes.
   const widgets: SuiteWidget[] = [];
   if (raw.widgets !== undefined) {
-    const parsed = suiteWidgetsSchema.safeParse(raw.widgets);
-    if (!parsed.success) {
-      for (const issue of parsed.error.issues) {
-        fail(`widgets.${issue.path.map(String).join(".")}`, issue.message);
+    const parsed = parseWith(suiteWidgetsSchema, raw.widgets);
+    if (!parsed.ok) {
+      for (const issue of parsed.issues) {
+        fail(`widgets.${issue.path}`, issue.message);
       }
     } else {
-      widgets.push(...parsed.data);
+      widgets.push(...parsed.value);
     }
   }
 

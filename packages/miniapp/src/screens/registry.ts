@@ -1,5 +1,6 @@
 import {
   type ContractIssue,
+  parses,
   parseWidgetCapture,
   type SuiteWidget,
   type SuiteWidgetCapture,
@@ -74,7 +75,7 @@ export function resolveWidgets(
   appId: string,
   widgets: readonly SuiteWidget[],
 ): readonly ResolvedWidget[] {
-  if (!suiteAppIdSchema.safeParse(appId).success) return [];
+  if (!parses(suiteAppIdSchema, appId)) return [];
   return widgets.map((widget) => ({
     registryId: widgetRegistryId(appId, widget.id),
     appId,
@@ -221,5 +222,5 @@ export function isWidgetRegistryId(value: string): boolean {
 
 /** Whether a string is a setting field id. */
 export function isWidgetSettingId(value: string): boolean {
-  return suiteWidgetIdSchema.safeParse(value).success;
+  return parses(suiteWidgetIdSchema, value);
 }

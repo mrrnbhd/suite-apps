@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "@effect/vitest";
 import {
   SUITE_INDEX_PUBLIC_KEY,
   SUITE_INDEX_PUBLIC_KEY_FINGERPRINT,

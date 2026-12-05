@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "@effect/vitest";
 
 import { defineMiniapp, MINIAPP_CONTRACT_VERSION, type MiniappSource } from "./index.js";
 

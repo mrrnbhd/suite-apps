@@ -1,10 +1,11 @@
-import { z } from "zod";
+import { Effect, Schema } from "effect";
 import { canonicalJsonValue, compareCodeUnits, findDuplicateJsonKey } from "./canonical.js";
 import { MINIAPP_CAPABILITIES, type MiniappCapability } from "./capabilities.js";
 import {
   miniappCommandContributionSchema,
   miniappProviderContributionSchema,
 } from "./contracts/commands.js";
+import { parseWith, strictSchema } from "./contracts/parse.js";
 import { type SuiteWidget, suiteWidgetsSchema } from "./contracts/widgets.js";
 import type { MiniappContributions } from "./contributions.js";
 import { isSafeMiniappPlatform, type MiniappPlatform } from "./platforms.js";
@@ -282,48 +283,53 @@ export type MiniappParse =
   | { readonly ok: true; readonly value: MiniappManifest }
   | { readonly ok: false; readonly issues: readonly MiniappIssue[] };
 
-const fileSchema = z
-  .object({
-    path: z.string().refine(isSafeMiniappPath, "a relative path inside the miniapp"),
-    sha256: z.string().regex(SHA256_HEX),
-    bytes: z.number().int().nonnegative(),
-  })
-  .strict();
+const fileSchema = Schema.Struct({
+  path: Schema.String.check(
+    Schema.makeFilter((value) =>
+      isSafeMiniappPath(value) ? undefined : "a relative path inside the miniapp",
+    ),
+  ),
+  sha256: Schema.String.check(Schema.isPattern(SHA256_HEX)),
+  bytes: Schema.Natural,
+});
 
 const commandSchema = miniappCommandContributionSchema;
 
 const providerSchema = miniappProviderContributionSchema;
 
-const menuSchema = z
-  .object({
-    menu: z.string().regex(MENU_ID),
-    command: z.string().regex(COMMAND_ID),
-    label: z.string().min(1).max(80).optional(),
-    group: z.string().min(1).max(40).optional(),
-    when: z.string().min(1).max(200).optional(),
-  })
-  .strict();
+const menuSchema = Schema.Struct({
+  menu: Schema.String.check(Schema.isPattern(MENU_ID)),
+  command: Schema.String.check(Schema.isPattern(COMMAND_ID)),
+  label: Schema.optional(Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(80))),
+  group: Schema.optional(Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(40))),
+  when: Schema.optional(Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(200))),
+});
 
-const contributionsSchema = z
-  .object({
-    commands: z.array(commandSchema).max(200).optional(),
-    providers: z.array(providerSchema).max(16).optional(),
-    menus: z.array(menuSchema).max(500).optional(),
-    fileExtensions: z.array(z.string().regex(FILE_EXTENSION)).max(32).optional(),
-    deepLinks: z.array(z.string().regex(DEEP_LINK)).max(32).optional(),
-  })
-  .strict();
+const contributionsSchema = Schema.Struct({
+  commands: Schema.optional(Schema.Array(commandSchema).check(Schema.isMaxLength(200))),
+  providers: Schema.optional(Schema.Array(providerSchema).check(Schema.isMaxLength(16))),
+  menus: Schema.optional(Schema.Array(menuSchema).check(Schema.isMaxLength(500))),
+  fileExtensions: Schema.optional(
+    Schema.Array(Schema.String.check(Schema.isPattern(FILE_EXTENSION))).check(
+      Schema.isMaxLength(32),
+    ),
+  ),
+  deepLinks: Schema.optional(
+    Schema.Array(Schema.String.check(Schema.isPattern(DEEP_LINK))).check(Schema.isMaxLength(32)),
+  ),
+});
 
 function unique<T>(items: readonly T[]): boolean {
   return new Set(items).size === items.length;
 }
 
-const publisherSchema = z
-  .object({
-    key: z.string().min(32),
-    id: z.string().min(1).max(64).optional(),
-  })
-  .strict();
+const uniqueFilter = <T>(message: string) =>
+  Schema.makeFilter((items: readonly T[]) => (unique(items) ? undefined : message));
+
+const publisherSchema = Schema.Struct({
+  key: Schema.String.check(Schema.isMinLength(32)),
+  id: Schema.optional(Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(64))),
+});
 
 /**
  * The noun a superapp shows for one of a miniapp's documents.
@@ -336,96 +342,107 @@ const publisherSchema = z
  * manifest that is installed, and a parse that silently rewrites a value makes those two differ.
  */
 const NO_EDGE_SPACE = /^\S(?:.*\S)?$/u;
-const documentNameSchema = z
-  .object({
-    singular: z.string().min(1).max(40).regex(NO_EDGE_SPACE, "no leading or trailing whitespace"),
-    plural: z.string().min(1).max(40).regex(NO_EDGE_SPACE, "no leading or trailing whitespace"),
-  })
-  .strict();
+const documentNameSchema = Schema.Struct({
+  singular: Schema.String.check(
+    Schema.isMinLength(1),
+    Schema.isMaxLength(40),
+    Schema.isPattern(NO_EDGE_SPACE, { message: "no leading or trailing whitespace" }),
+  ),
+  plural: Schema.String.check(
+    Schema.isMinLength(1),
+    Schema.isMaxLength(40),
+    Schema.isPattern(NO_EDGE_SPACE, { message: "no leading or trailing whitespace" }),
+  ),
+});
 
 /** One declared document. A superapp validates this shape before it looks for an entry. */
-export const miniappDocumentSchema = z
-  .object({
-    id: z.string().regex(MINIAPP_ID),
-    format: z.string().min(1),
-    version: z.number().int().positive(),
-    name: documentNameSchema.optional(),
-    mode: z.enum(["single", "multi"]).optional(),
-    migrations: z
-      .array(
-        z
-          .object({
-            from: z.number().int().positive(),
-            to: z.number().int().positive(),
-            entry: z.string().min(1),
-          })
-          .strict(),
-      )
-      .optional(),
-    projection: z.string().min(1).optional(),
-    criticalFields: z.array(z.string().min(1)).optional(),
-  })
-  .strict();
+export const miniappDocumentSchema = strictSchema(
+  Schema.Struct({
+    id: Schema.String.check(Schema.isPattern(MINIAPP_ID)),
+    format: Schema.String.check(Schema.isMinLength(1)),
+    version: Schema.Int.check(Schema.isGreaterThan(0)),
+    name: Schema.optional(documentNameSchema),
+    mode: Schema.optional(Schema.Literals(["single", "multi"])),
+    migrations: Schema.optional(
+      Schema.Array(
+        Schema.Struct({
+          from: Schema.Int.check(Schema.isGreaterThan(0)),
+          to: Schema.Int.check(Schema.isGreaterThan(0)),
+          entry: Schema.String.check(Schema.isMinLength(1)),
+        }),
+      ),
+    ),
+    projection: Schema.optional(Schema.String.check(Schema.isMinLength(1))),
+    criticalFields: Schema.optional(Schema.Array(Schema.String.check(Schema.isMinLength(1)))),
+  }),
+);
 
-const blobSchema = z
-  .object({
-    store: z.string().regex(MINIAPP_ID),
-    class: z.enum(["asset", "derived", "cache"]),
-  })
-  .strict();
+const blobSchema = Schema.Struct({
+  store: Schema.String.check(Schema.isPattern(MINIAPP_ID)),
+  class: Schema.Literals(["asset", "derived", "cache"]),
+});
 
-const uniqueIds = z.array(z.string().min(1)).refine(unique, "duplicate item");
+const uniqueIds = Schema.Array(Schema.String.check(Schema.isMinLength(1))).check(
+  uniqueFilter("duplicate item"),
+);
 
-const syncSchema = z
-  .object({
-    documents: uniqueIds.optional(),
-    blobs: uniqueIds.optional(),
-  })
-  .strict();
+const syncSchema = Schema.Struct({
+  documents: Schema.optional(uniqueIds),
+  blobs: Schema.optional(uniqueIds),
+});
 
-const networkSchema = z
-  .object({
-    allow: z
-      .array(z.string().regex(NETWORK_ORIGIN))
-      .min(1)
-      .max(64)
-      .refine(unique, "duplicate item"),
-  })
-  .strict();
+const networkSchema = Schema.Struct({
+  allow: Schema.Array(Schema.String.check(Schema.isPattern(NETWORK_ORIGIN)))
+    .check(Schema.isMinLength(1), Schema.isMaxLength(64))
+    .check(uniqueFilter("duplicate item")),
+});
 
 // Deliberately a string, not an enum: see `platforms.ts` and the schema's
 // `$comment`. A miniapp may name a kind this superapp has never heard of.
-const platformsSchema = z
-  .array(z.string().refine(isSafeMiniappPlatform, "a lower-case superapp kind"))
-  .min(1)
-  .refine(unique, "duplicate item");
+const platformsSchema = Schema.Array(
+  Schema.String.check(
+    Schema.makeFilter((value) =>
+      isSafeMiniappPlatform(value) ? undefined : "a lower-case superapp kind",
+    ),
+  ),
+)
+  .check(Schema.isMinLength(1))
+  .check(uniqueFilter("duplicate item"));
 
-const inputSchema = z
-  .array(z.enum(["pointer", "touch", "keyboard"]))
-  .min(1)
-  .refine(unique, "duplicate item");
+const inputSchema = Schema.Array(Schema.Literals(["pointer", "touch", "keyboard"]))
+  .check(Schema.isMinLength(1))
+  .check(uniqueFilter("duplicate item"));
 
-const localesSchema = z.array(z.string().regex(LOCALE)).refine(unique, "duplicate item");
+const localesSchema = Schema.Array(Schema.String.check(Schema.isPattern(LOCALE))).check(
+  uniqueFilter("duplicate item"),
+);
 
 /**
  * The ring is a closed vocabulary, so an unknown value is a refusal (S3.11).
  * The message names the two values, the rejected value and the reason a channel
  * name is not one: `JSON.stringify` is what a manifest author can search for.
  */
-const ringSchema = z
-  .custom<MiniappRing>((value) => typeof value === "string" && isMiniappRing(value), {
-    error: (issue) =>
-      `a miniapp ring: "stable" or "preview"; ${describeRejected(issue.input)} is not one (a channel is a superapp property, never a miniapp ring)`,
-  })
-  .optional();
+const ringSchema = Schema.optional(
+  Schema.Opaque<MiniappRing>()(
+    Schema.Unknown.check(
+      Schema.makeFilter((value) =>
+        typeof value === "string" && isMiniappRing(value)
+          ? undefined
+          : `a miniapp ring: "stable" or "preview"; ${describeRejected(value)} is not one (a channel is a superapp property, never a miniapp ring)`,
+      ),
+    ),
+  ),
+);
 
 /** A superapp version is a whole number from 1, under either spelling of the field. */
-const superappFloorSchema = z.custom<number>(
-  (value) => typeof value === "number" && Number.isInteger(value) && value >= 1,
-  {
-    error: (issue) =>
-      `a whole superapp version of 1 or more; ${describeRejected(issue.input)} is not one`,
-  },
+const superappFloorSchema = Schema.Opaque<number>()(
+  Schema.Unknown.check(
+    Schema.makeFilter((value) =>
+      typeof value === "number" && Number.isInteger(value) && value >= 1
+        ? undefined
+        : `a whole superapp version of 1 or more; ${describeRejected(value)} is not one`,
+    ),
+  ),
 );
 
 /** The rejected value as a manifest author wrote it, for a refusal sentence. */
@@ -438,243 +455,214 @@ function describeRejected(value: unknown): string {
   }
 }
 
-const widgetDataSchema = z
-  .object({
-    scope: z.enum(["projection", "scoped", "full"]),
-    read: z.array(z.string().min(1)).optional(),
-    write: z.array(z.string().min(1)).optional(),
-  })
-  .strict();
+const widgetDataSchema = Schema.Struct({
+  scope: Schema.Literals(["projection", "scoped", "full"]),
+  read: Schema.optional(Schema.Array(Schema.String.check(Schema.isMinLength(1)))),
+  write: Schema.optional(Schema.Array(Schema.String.check(Schema.isMinLength(1)))),
+});
 
-const widgetDescriptorSchema = z
-  .object({
-    id: z.string().regex(MINIAPP_ID),
-    title: z.string().min(1).max(60),
-    size: z.enum(["1x1", "2x1", "full"]),
-    capabilities: z.array(z.enum(["capture"])),
-    action: z.record(z.string(), z.unknown()),
-    settings: z.array(z.record(z.string(), z.unknown())).optional(),
-    data: widgetDataSchema.optional(),
-  })
-  .strict();
+const widgetDescriptorSchema = Schema.Struct({
+  id: Schema.String.check(Schema.isPattern(MINIAPP_ID)),
+  title: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(60)),
+  size: Schema.Literals(["1x1", "2x1", "full"]),
+  capabilities: Schema.Array(Schema.Literal("capture")),
+  action: Schema.Record(Schema.String, Schema.Unknown),
+  settings: Schema.optional(Schema.Array(Schema.Record(Schema.String, Schema.Unknown))),
+  data: Schema.optional(widgetDataSchema),
+});
 
-const codeWidgetSchema = widgetDescriptorSchema
-  .extend({
-    entry: z.string().refine(isSafeHtmlPath, "a relative HTML path inside the miniapp"),
-    sha256: z.string().regex(SHA256_HEX),
-    fallback: widgetDescriptorSchema,
-  })
-  .strict();
+const codeWidgetSchema = Schema.Struct({
+  id: Schema.String.check(Schema.isPattern(MINIAPP_ID)),
+  title: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(60)),
+  size: Schema.Literals(["1x1", "2x1", "full"]),
+  capabilities: Schema.Array(Schema.Literal("capture")),
+  action: Schema.Record(Schema.String, Schema.Unknown),
+  settings: Schema.optional(Schema.Array(Schema.Record(Schema.String, Schema.Unknown))),
+  data: Schema.optional(widgetDataSchema),
+  entry: Schema.String.check(
+    Schema.makeFilter((value) =>
+      isSafeHtmlPath(value) ? undefined : "a relative HTML path inside the miniapp",
+    ),
+  ),
+  sha256: Schema.String.check(Schema.isPattern(SHA256_HEX)),
+  fallback: widgetDescriptorSchema,
+});
 
-const componentSchema = z
-  .object({
-    kind: z.enum(["map", "video", "camera", "model3d", "ar.surface"]),
-    fallback: z.enum(["web", "none"]),
-  })
-  .strict();
+const componentSchema = Schema.Struct({
+  kind: Schema.Literals(["map", "video", "camera", "model3d", "ar.surface"]),
+  fallback: Schema.Literals(["web", "none"]),
+});
 
-const subpackageSchema = z
-  .object({
-    id: z.string().regex(MINIAPP_ID),
-    entry: z.string().refine(isSafeHtmlPath, "a relative HTML path inside the miniapp"),
-  })
-  .strict();
+const subpackageSchema = Schema.Struct({
+  id: Schema.String.check(Schema.isPattern(MINIAPP_ID)),
+  entry: Schema.String.check(
+    Schema.makeFilter((value) =>
+      isSafeHtmlPath(value) ? undefined : "a relative HTML path inside the miniapp",
+    ),
+  ),
+});
 
-const addonSchema = z
-  .object({
-    id: z.string().regex(MINIAPP_ID),
-    version: z.string().regex(SEMVER),
-    sha256: z.string().regex(SHA256_HEX),
-  })
-  .strict();
+const addonSchema = Schema.Struct({
+  id: Schema.String.check(Schema.isPattern(MINIAPP_ID)),
+  version: Schema.String.check(Schema.isPattern(SEMVER)),
+  sha256: Schema.String.check(Schema.isPattern(SHA256_HEX)),
+});
 
-const exportSchema = z
-  .object({
-    entry: z.string().min(1),
-  })
-  .strict();
+const exportSchema = Schema.Struct({
+  entry: Schema.String.check(Schema.isMinLength(1)),
+});
 
-function manifestSchema(requireSignature: boolean) {
-  return z
-    .object({
-      format: z.literal(MINIAPP_FORMAT),
-      id: z.string().regex(MINIAPP_ID),
-      name: z.string().min(1).max(64),
-      description: z.string().min(1).max(200).optional(),
-      version: z.string().regex(SEMVER),
-      ring: ringSchema,
-      entry: z.string().refine(isSafeMiniappPath, "a relative path inside the miniapp"),
-      contractVersion: z.number().int().positive(),
-      minSuperapp: superappFloorSchema.optional(),
-      minimumSuperappVersion: superappFloorSchema.optional(),
-      publisher: publisherSchema.optional(),
-      capabilities: z.array(z.enum(MINIAPP_CAPABILITIES)).default([]),
-      optionalCapabilities: z.array(z.enum(MINIAPP_CAPABILITIES)).optional(),
-      documents: z.array(miniappDocumentSchema).max(64).optional(),
-      blobs: z.array(blobSchema).max(64).optional(),
-      sync: syncSchema.optional(),
-      network: networkSchema.optional(),
-      platforms: platformsSchema.optional(),
-      input: inputSchema.optional(),
-      defaultLocale: z.string().regex(LOCALE).optional(),
-      locales: localesSchema.optional(),
-      contributions: contributionsSchema.optional(),
-      widgets: suiteWidgetsSchema.optional(),
-      codeWidgets: z.array(codeWidgetSchema).max(64).optional(),
-      components: z.array(componentSchema).max(16).optional(),
-      subpackages: z.array(subpackageSchema).max(64).optional(),
-      addons: z.array(addonSchema).max(64).optional(),
-      export: exportSchema.optional(),
-      license: z.string().min(1).max(64).optional(),
-      source: z
-        .string()
-        .regex(/^https:\/\//u)
-        .optional(),
-      deprecated: z.boolean().optional(),
-      replacement: z.string().min(1).max(64).optional(),
-      sunset: z.string().regex(ISO_DATE).optional(),
-      files: z.array(fileSchema).min(1).max(2048),
-      signature: requireSignature ? z.string().min(1) : z.string().min(1).optional(),
-    })
-    .strict()
-    .superRefine((value, context) => {
-      // Two spellings of one fact would sign the same floor twice and leave a
-      // reader to choose; a manifest carries exactly one (S3.11).
-      if (value.minSuperapp !== undefined && value.minimumSuperappVersion !== undefined) {
-        context.addIssue({
-          code: "custom",
-          path: ["minSuperapp"],
-          message: `minSuperapp (${value.minSuperapp}) and minimumSuperappVersion (${value.minimumSuperappVersion}) are the same superapp floor; carry one spelling, not both`,
-        });
-      }
+const manifestSchema = Schema.Struct({
+  format: Schema.Literal(MINIAPP_FORMAT),
+  id: Schema.String.check(Schema.isPattern(MINIAPP_ID)),
+  name: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(64)),
+  description: Schema.optional(Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(200))),
+  version: Schema.String.check(Schema.isPattern(SEMVER)),
+  ring: ringSchema,
+  entry: Schema.String.check(
+    Schema.makeFilter((value) =>
+      isSafeMiniappPath(value) ? undefined : "a relative path inside the miniapp",
+    ),
+  ),
+  contractVersion: Schema.Int.check(Schema.isGreaterThan(0)),
+  minSuperapp: Schema.optional(superappFloorSchema),
+  minimumSuperappVersion: Schema.optional(superappFloorSchema),
+  publisher: Schema.optional(publisherSchema),
+  capabilities: Schema.Array(Schema.Literals(MINIAPP_CAPABILITIES)).pipe(
+    Schema.withDecodingDefault(Effect.succeed([])),
+  ),
+  optionalCapabilities: Schema.optional(Schema.Array(Schema.Literals(MINIAPP_CAPABILITIES))),
+  documents: Schema.optional(Schema.Array(miniappDocumentSchema).check(Schema.isMaxLength(64))),
+  blobs: Schema.optional(Schema.Array(blobSchema).check(Schema.isMaxLength(64))),
+  sync: Schema.optional(syncSchema),
+  network: Schema.optional(networkSchema),
+  platforms: Schema.optional(platformsSchema),
+  input: Schema.optional(inputSchema),
+  defaultLocale: Schema.optional(Schema.String.check(Schema.isPattern(LOCALE))),
+  locales: Schema.optional(localesSchema),
+  contributions: Schema.optional(contributionsSchema),
+  widgets: Schema.optional(suiteWidgetsSchema),
+  codeWidgets: Schema.optional(Schema.Array(codeWidgetSchema).check(Schema.isMaxLength(64))),
+  components: Schema.optional(Schema.Array(componentSchema).check(Schema.isMaxLength(16))),
+  subpackages: Schema.optional(Schema.Array(subpackageSchema).check(Schema.isMaxLength(64))),
+  addons: Schema.optional(Schema.Array(addonSchema).check(Schema.isMaxLength(64))),
+  export: Schema.optional(exportSchema),
+  license: Schema.optional(Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(64))),
+  source: Schema.optional(Schema.String.check(Schema.isPattern(/^https:\/\//u))),
+  deprecated: Schema.optional(Schema.Boolean),
+  replacement: Schema.optional(Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(64))),
+  sunset: Schema.optional(Schema.String.check(Schema.isPattern(ISO_DATE))),
+  files: Schema.Array(fileSchema).check(Schema.isMinLength(1), Schema.isMaxLength(2048)),
+  signature: Schema.String.check(Schema.isMinLength(1)),
+}).check(
+  Schema.makeFilter((value) => {
+    const issues: Array<{ readonly path: ReadonlyArray<PropertyKey>; readonly issue: string }> = [];
 
-      const files = new Set<string>();
-      value.files.forEach((file, index) => {
-        if (files.has(file.path)) {
-          context.addIssue({
-            code: "custom",
-            path: ["files", index, "path"],
-            message: `duplicate path ${file.path}`,
-          });
-        }
-        files.add(file.path);
+    // Two spellings of one fact would sign the same floor twice and leave a
+    // reader to choose; a manifest carries exactly one (S3.11).
+    if (value.minSuperapp !== undefined && value.minimumSuperappVersion !== undefined) {
+      issues.push({
+        path: ["minSuperapp"],
+        issue: `minSuperapp (${value.minSuperapp}) and minimumSuperappVersion (${value.minimumSuperappVersion}) are the same superapp floor; carry one spelling, not both`,
       });
-      if (!files.has(value.entry)) {
-        context.addIssue({
-          code: "custom",
-          path: ["entry"],
-          message: "must name a file the manifest lists",
-        });
+    }
+
+    const files = new Set<string>();
+    value.files.forEach((file, index) => {
+      if (files.has(file.path)) {
+        issues.push({ path: ["files", index, "path"], issue: `duplicate path ${file.path}` });
       }
-      if (!value.entry.toLowerCase().endsWith(".html")) {
-        context.addIssue({
-          code: "custom",
-          path: ["entry"],
-          message: "a miniapp entry is an HTML document",
-        });
-      }
-
-      const capabilities = new Set<string>();
-      value.capabilities.forEach((capability, index) => {
-        if (capabilities.has(capability)) {
-          context.addIssue({
-            code: "custom",
-            path: ["capabilities", index],
-            message: `duplicate ${capability}`,
-          });
-        }
-        capabilities.add(capability);
-      });
-
-      if (value.contributions !== undefined) {
-        const commands = new Set<string>();
-        const providers = new Set<string>();
-        value.contributions.providers?.forEach((provider, index) => {
-          const key = `${provider.kind}\u0000${provider.entry}`;
-          if (providers.has(key)) {
-            context.addIssue({
-              code: "custom",
-              path: ["contributions", "providers", index, "entry"],
-              message: `duplicate ${provider.kind} provider ${provider.entry}`,
-            });
-          }
-          providers.add(key);
-        });
-
-        value.contributions.commands?.forEach((command, index) => {
-          if (commands.has(command.id)) {
-            context.addIssue({
-              code: "custom",
-              path: ["contributions", "commands", index, "id"],
-              message: `duplicate command ${command.id}`,
-            });
-          }
-          commands.add(command.id);
-
-          // A provider entry is a call target, so it must be one the manifest
-          // already declared. An explicit `provider` naming nothing is refused
-          // here rather than called and failing later.
-          if (
-            command.provider !== undefined &&
-            !providers.has(`commands\u0000${command.provider}`)
-          ) {
-            context.addIssue({
-              code: "custom",
-              path: ["contributions", "commands", index, "provider"],
-              message: `provider ${command.provider} is not declared in contributions.providers`,
-            });
-          }
-
-          if (command.icon !== undefined && !files.has(command.icon)) {
-            context.addIssue({
-              code: "custom",
-              path: ["contributions", "commands", index, "icon"],
-              message: `icon ${command.icon} is not a file the manifest lists`,
-            });
-          }
-        });
-
-        uniqueStrings(
-          value.contributions.fileExtensions,
-          ["contributions", "fileExtensions"],
-          context,
-        );
-        uniqueStrings(value.contributions.deepLinks, ["contributions", "deepLinks"], context);
-      }
+      files.add(file.path);
     });
-}
+    if (!files.has(value.entry)) {
+      issues.push({ path: ["entry"], issue: "must name a file the manifest lists" });
+    }
+    if (!value.entry.toLowerCase().endsWith(".html")) {
+      issues.push({ path: ["entry"], issue: "a miniapp entry is an HTML document" });
+    }
+
+    const capabilities = new Set<string>();
+    value.capabilities.forEach((capability, index) => {
+      if (capabilities.has(capability)) {
+        issues.push({ path: ["capabilities", index], issue: `duplicate ${capability}` });
+      }
+      capabilities.add(capability);
+    });
+
+    if (value.contributions !== undefined) {
+      const commands = new Set<string>();
+      const providers = new Set<string>();
+      value.contributions.providers?.forEach((provider, index) => {
+        const key = `${provider.kind}\u0000${provider.entry}`;
+        if (providers.has(key)) {
+          issues.push({
+            path: ["contributions", "providers", index, "entry"],
+            issue: `duplicate ${provider.kind} provider ${provider.entry}`,
+          });
+        }
+        providers.add(key);
+      });
+
+      value.contributions.commands?.forEach((command, index) => {
+        if (commands.has(command.id)) {
+          issues.push({
+            path: ["contributions", "commands", index, "id"],
+            issue: `duplicate command ${command.id}`,
+          });
+        }
+        commands.add(command.id);
+
+        // A provider entry is a call target, so it must be one the manifest
+        // already declared. An explicit `provider` naming nothing is refused
+        // here rather than called and failing later.
+        if (command.provider !== undefined && !providers.has(`commands\u0000${command.provider}`)) {
+          issues.push({
+            path: ["contributions", "commands", index, "provider"],
+            issue: `provider ${command.provider} is not declared in contributions.providers`,
+          });
+        }
+
+        if (command.icon !== undefined && !files.has(command.icon)) {
+          issues.push({
+            path: ["contributions", "commands", index, "icon"],
+            issue: `icon ${command.icon} is not a file the manifest lists`,
+          });
+        }
+      });
+
+      uniqueStrings(
+        value.contributions.fileExtensions,
+        ["contributions", "fileExtensions"],
+        issues,
+      );
+      uniqueStrings(value.contributions.deepLinks, ["contributions", "deepLinks"], issues);
+    }
+
+    return issues;
+  }),
+);
+
+export const miniappManifestSchema = strictSchema(manifestSchema);
 
 function uniqueStrings(
   values: readonly string[] | undefined,
-  path: (string | number)[],
-  context: z.RefinementCtx,
+  path: ReadonlyArray<string | number>,
+  issues: Array<{ readonly path: ReadonlyArray<PropertyKey>; readonly issue: string }>,
 ): void {
   if (values === undefined) return;
   const seen = new Set<string>();
   values.forEach((value, index) => {
     if (seen.has(value)) {
-      context.addIssue({
-        code: "custom",
-        path: [...path, index],
-        message: `duplicate ${value}`,
-      });
+      issues.push({ path: [...path, index], issue: `duplicate ${value}` });
     }
     seen.add(value);
   });
 }
 
 export function parseMiniappManifest(value: unknown): MiniappParse {
-  const parsed = manifestSchema(true).safeParse(value);
-  if (!parsed.success) {
-    return {
-      ok: false,
-      issues: parsed.error.issues.map((issue) => ({
-        path: issue.path.map(String).join("."),
-        message: issue.message,
-      })),
-    };
-  }
-  return { ok: true, value: parsed.data as MiniappManifest };
+  const parsed = parseWith(manifestSchema, value);
+  if (!parsed.ok) return { ok: false, issues: parsed.issues };
+  return { ok: true, value: parsed.value as MiniappManifest };
 }
 
 /**

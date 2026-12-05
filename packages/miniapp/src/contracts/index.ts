@@ -130,7 +130,11 @@ export {
   type ContractIssue,
   type ContractParse,
   describeIssues,
+  INVALID_RECORD_KEY,
+  parses,
   parseWith,
+  strictRecord,
+  strictSchema,
 } from "./parse.js";
 export {
   joinPath,

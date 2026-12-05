@@ -1,5 +1,5 @@
-import { z } from "zod";
-import { type ContractParse, parseWith } from "./parse.js";
+import { Schema } from "effect";
+import { type ContractParse, parseWith, strictSchema } from "./parse.js";
 import type { SuitePathOptions } from "./paths.js";
 import { joinPath, suitePaths } from "./paths.js";
 
@@ -21,25 +21,37 @@ export const SUITE_HUB_FORMAT = "suite.hub";
 /** The file's name inside the hub's data directory. */
 export const SUITE_HUB_FILE = "hub.json";
 
-export const suiteHubScopeSchema = z.enum(["loopback", "network"]);
+export const suiteHubScopeSchema = Schema.Literals(["loopback", "network"]);
 
-export type SuiteHubScope = z.infer<typeof suiteHubScopeSchema>;
+export type SuiteHubScope = typeof suiteHubScopeSchema.Type;
 
-export const suiteHubSchema = z
-  .object({
-    format: z.literal(SUITE_HUB_FORMAT),
-    running: z.boolean(),
+const ISO_DATETIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/u;
+
+const isoDateTimeSchema = Schema.String.check(
+  Schema.makeFilter(
+    (value) =>
+      ISO_DATETIME.test(value) && Number.isFinite(Date.parse(value))
+        ? undefined
+        : "expected an ISO 8601 UTC timestamp",
+    { expected: "an ISO 8601 UTC timestamp" },
+  ),
+);
+
+export const suiteHubSchema = strictSchema(
+  Schema.Struct({
+    format: Schema.Literal(SUITE_HUB_FORMAT),
+    running: Schema.Boolean,
     scope: suiteHubScopeSchema,
-    port: z.number().int().positive(),
+    port: Schema.Int.check(Schema.isGreaterThan(0)),
     /** The `ws://` address another device would be given, or null while the hub is stopped. */
-    address: z.string().min(1).nullable(),
+    address: Schema.NullOr(Schema.String.check(Schema.isMinLength(1))),
     /** When the hub last started, so a reader can tell a restart from a long life. */
-    startedAt: z.iso.datetime().nullable(),
-    updatedAt: z.iso.datetime(),
-  })
-  .strict();
+    startedAt: Schema.NullOr(isoDateTimeSchema),
+    updatedAt: isoDateTimeSchema,
+  }),
+);
 
-export type SuiteHub = z.infer<typeof suiteHubSchema>;
+export type SuiteHub = typeof suiteHubSchema.Type;
 
 /** Parse a hub report read from disk without throwing; a bad file is a "no answer". */
 export function parseHubState(value: unknown): ContractParse<SuiteHub> {

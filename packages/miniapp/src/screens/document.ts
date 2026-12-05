@@ -1,5 +1,6 @@
 import { LoroDoc, type LoroMap } from "loro-crdt";
 import {
+  parses,
   type SuiteWidgetSize,
   splitWidgetRegistryId,
   suiteWidgetIdSchema,
@@ -309,7 +310,7 @@ export class ScreenDocument {
    */
   add(widget: NewScreenWidget, placement?: ScreenPlacement): boolean {
     const placed = { ...widget, ...this.#freePlacement(widget) };
-    if (!suiteScreenWidgetSchema.safeParse(placed).success) return false;
+    if (!parses(suiteScreenWidgetSchema, placed)) return false;
     if (this.#hasRegistryId(placed.registryId)) return false;
 
     const ids = this.#order();
@@ -328,7 +329,7 @@ export class ScreenDocument {
    */
   addRow(row: NewScreenRow, placement?: ScreenPlacement): boolean {
     const placed = { ...row, ...this.#freePlacement(row) };
-    if (!suiteScreenRowSchema.safeParse(placed).success) return false;
+    if (!parses(suiteScreenRowSchema, placed)) return false;
     if (placed.items.some((item) => this.#hasRegistryId(item.registryId))) return false;
 
     const ids = this.#order();
@@ -451,7 +452,7 @@ export class ScreenDocument {
 
   /** Place an instance at one size class. A row child's width is its weight. */
   resize(registryId: string, size: SuiteWidgetSize): boolean {
-    if (!suiteWidgetSizeSchema.safeParse(size).success) return false;
+    if (!parses(suiteWidgetSizeSchema, size)) return false;
     const entry = this.#placement(registryId);
     if (entry === undefined) return false;
     entry.set("size", size);
@@ -480,7 +481,7 @@ export class ScreenDocument {
 
   /** Set one instance setting. The descriptor's validation belongs to the registry. */
   setSetting(registryId: string, fieldId: string, value: string): boolean {
-    if (!suiteWidgetIdSchema.safeParse(fieldId).success) return false;
+    if (!parses(suiteWidgetIdSchema, fieldId)) return false;
     if (value.length > MAX_SETTING_LENGTH) return false;
     const entry = this.#widget(registryId);
     if (entry === undefined) return false;
@@ -492,7 +493,7 @@ export class ScreenDocument {
 
   /** Clear one instance setting; clears the settings map when it was the last one. */
   clearSetting(registryId: string, fieldId: string): boolean {
-    if (!suiteWidgetIdSchema.safeParse(fieldId).success) return false;
+    if (!parses(suiteWidgetIdSchema, fieldId)) return false;
     const entry = this.#widget(registryId);
     if (entry === undefined) return false;
     if (entry.get(SETTINGS) === undefined) return false;

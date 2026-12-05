@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "@effect/vitest";
 import { appEntryLink, manifestFitsHub, parseAppManifest } from "./appManifest.js";
 import { CONTRACT_VERSION } from "./contractVersion.js";
 import { describeIssues } from "./parse.js";

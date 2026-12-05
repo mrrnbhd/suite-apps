@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "@effect/vitest";
 import { DESK_SUPERAPP, GO_SUPERAPP, hostsOfKind, platformFit } from "./platforms.js";
 
 describe("platform fit", () => {

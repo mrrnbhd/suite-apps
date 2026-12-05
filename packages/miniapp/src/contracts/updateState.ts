@@ -1,6 +1,6 @@
-import { z } from "zod";
+import { Effect, Schema } from "effect";
 import { suiteReleaseChannelSchema, suiteSemverSchema } from "./appManifest.js";
-import { type ContractParse, parseWith } from "./parse.js";
+import { type ContractParse, parseWith, strictSchema } from "./parse.js";
 
 /**
  * `suite.update-state` — what an app says about its own updating.
@@ -19,20 +19,36 @@ export const SUITE_UPDATE_STATE_FORMAT = "suite.update-state";
 /** The file's name inside an app's data directory. */
 export const SUITE_UPDATE_STATE_FILE = "update-state.json";
 
-export const suiteUpdateStateSchema = z
-  .object({
-    format: z.literal(SUITE_UPDATE_STATE_FORMAT),
+const ISO_DATETIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/u;
+
+const isoDateTimeSchema = Schema.String.check(
+  Schema.makeFilter(
+    (value) =>
+      ISO_DATETIME.test(value) && Number.isFinite(Date.parse(value))
+        ? undefined
+        : "expected an ISO 8601 UTC timestamp",
+    { expected: "an ISO 8601 UTC timestamp" },
+  ),
+);
+
+export const suiteUpdateStateSchema = strictSchema(
+  Schema.Struct({
+    format: Schema.Literal(SUITE_UPDATE_STATE_FORMAT),
     /** The version this installation is running. */
     version: suiteSemverSchema,
     /** What the feed last offered, or null when the app is current. */
-    available: suiteSemverSchema.nullable().default(null),
+    available: Schema.NullOr(suiteSemverSchema).pipe(
+      Schema.withDecodingDefault(Effect.succeed(null)),
+    ),
     /** When the app last asked its feed. Null until it has asked once. */
-    checkedAt: z.iso.datetime().nullable().default(null),
-    channel: suiteReleaseChannelSchema.default("stable"),
-  })
-  .strict();
+    checkedAt: Schema.NullOr(isoDateTimeSchema).pipe(
+      Schema.withDecodingDefault(Effect.succeed(null)),
+    ),
+    channel: suiteReleaseChannelSchema.pipe(Schema.withDecodingDefault(Effect.succeed("stable"))),
+  }),
+);
 
-export type SuiteUpdateState = z.infer<typeof suiteUpdateStateSchema>;
+export type SuiteUpdateState = typeof suiteUpdateStateSchema.Type;
 
 /** Parse a report read from disk without throwing; a bad file is a "no answer". */
 export function parseUpdateState(value: unknown): ContractParse<SuiteUpdateState> {

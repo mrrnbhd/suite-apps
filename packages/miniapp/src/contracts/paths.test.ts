@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "@effect/vitest";
 import { joinPath, suiteApplicationsRoot, suitePaths } from "./paths.js";
 
 const home = "/home/me";

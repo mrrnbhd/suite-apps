@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "@effect/vitest";
 import { parseUpdateState, SUITE_UPDATE_STATE_FILE, updateAvailable } from "./updateState.js";
 
 function state(version: string, available: string | null) {

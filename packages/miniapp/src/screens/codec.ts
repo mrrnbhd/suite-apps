@@ -1,4 +1,5 @@
-import { z } from "zod";
+import { Schema } from "effect";
+import { parseWith } from "../contracts/parse.js";
 import { ScreenDocument } from "./document.js";
 import {
   type Screen,
@@ -41,18 +42,16 @@ export const SCREEN_FILE_MAX_BYTES = 4 * 1024 * 1024;
 const MAGIC_BYTES = new TextEncoder().encode(SCREEN_FILE_MAGIC);
 const PREFIX_BYTES = MAGIC_BYTES.byteLength + 2 + 4;
 
-const suiteScreenFileHeaderSchema = z
-  .object({
-    format: z.literal(SUITE_SCREEN_FORMAT),
-    version: z.number().int().min(1),
-    id: suiteScreenIdSchema,
-    name: suiteScreenNameSchema,
-    home: z.boolean(),
-    payloadLength: z.number().int().min(0),
-  })
-  .strict();
+const suiteScreenFileHeaderSchema = Schema.Struct({
+  format: Schema.Literal(SUITE_SCREEN_FORMAT),
+  version: Schema.Int.check(Schema.isGreaterThanOrEqualTo(1)),
+  id: suiteScreenIdSchema,
+  name: suiteScreenNameSchema,
+  home: Schema.Boolean,
+  payloadLength: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
+});
 
-export type ScreenFileHeader = z.infer<typeof suiteScreenFileHeaderSchema>;
+export type ScreenFileHeader = typeof suiteScreenFileHeaderSchema.Type;
 
 export type ScreenFileParse =
   | {
@@ -167,17 +166,17 @@ function readHeader(bytes: Uint8Array): ScreenRefusal | ScreenFileHeader {
     return screenCorruption("This screen file's header is not readable text.");
   }
 
-  const parsed = suiteScreenFileHeaderSchema.safeParse(raw);
-  if (!parsed.success) {
+  const parsed = parseWith(suiteScreenFileHeaderSchema, raw);
+  if (!parsed.ok) {
     return screenCorruption("This screen file's header does not name a Suite screen.");
   }
-  if (parsed.data.version > SUITE_SCREEN_VERSION) return newerScreen(parsed.data.version);
-  if (parsed.data.payloadLength !== bytes.byteLength - payloadOffset) {
+  if (parsed.value.version > SUITE_SCREEN_VERSION) return newerScreen(parsed.value.version);
+  if (parsed.value.payloadLength !== bytes.byteLength - payloadOffset) {
     return screenCorruption(
       "This screen file's header does not match its bytes, so it cannot be imported.",
     );
   }
-  return parsed.data;
+  return parsed.value;
 }
 
 function isScreenRefusal(value: unknown): value is ScreenRefusal {

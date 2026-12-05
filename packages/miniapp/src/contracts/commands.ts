@@ -1,4 +1,5 @@
-import { z } from "zod";
+import { Schema } from "effect";
+import { parseWith, strictRecord, strictSchema } from "./parse.js";
 
 /**
  * The Command Surface vocabulary (S5.2, S11.3, #224).
@@ -41,6 +42,14 @@ export function isProviderEntry(value: string): boolean {
   return value.length <= 96 && PROVIDER_ENTRY.test(value);
 }
 
+function boundedString(minimum: number, maximum: number) {
+  return Schema.String.check(Schema.isMinLength(minimum), Schema.isMaxLength(maximum));
+}
+
+function check(predicate: (value: string) => boolean, message: string) {
+  return Schema.makeFilter((value: string) => (predicate(value) ? undefined : message));
+}
+
 /**
  * One provider a miniapp contributes.
  *
@@ -57,18 +66,21 @@ export interface MiniappProviderContribution {
   readonly scopes?: readonly string[];
 }
 
-export const miniappProviderContributionSchema = z
-  .object({
-    kind: z.enum(COMMAND_PROVIDER_KINDS),
-    entry: z.string().refine(isProviderEntry, "a miniapp-side entry name, not a path"),
-    scopes: z
-      .array(z.string().refine(isScopeId, "a lower kebab-case scope id"))
-      .min(1)
-      .max(32)
-      .refine((items) => new Set(items).size === items.length, "duplicate scope")
-      .optional(),
-  })
-  .strict();
+export const miniappProviderContributionSchema = strictSchema(
+  Schema.Struct({
+    kind: Schema.Literals(COMMAND_PROVIDER_KINDS),
+    entry: Schema.String.check(check(isProviderEntry, "a miniapp-side entry name, not a path")),
+    scopes: Schema.optional(
+      Schema.Array(Schema.String.check(check(isScopeId, "a lower kebab-case scope id")))
+        .check(Schema.isMinLength(1), Schema.isMaxLength(32))
+        .check(
+          Schema.makeFilter((items) =>
+            new Set(items).size === items.length ? undefined : "duplicate scope",
+          ),
+        ),
+    ),
+  }),
+);
 
 /**
  * The command half of `contributions.commands`.
@@ -93,32 +105,33 @@ export interface MiniappCommandContribution {
   readonly keybinding?: string;
 }
 
-export const miniappCommandContributionSchema = z
-  .object({
-    id: z.string().refine(isCommandId, "a dotted lower kebab-case command id"),
-    title: z.string().min(1).max(80),
-    subtitle: z.string().min(1).max(120).optional(),
-    keywords: z
-      .array(
-        z
-          .string()
-          .min(1)
-          .max(40)
-          .regex(/^[a-z0-9][a-z0-9 -]*$/u),
+export const miniappCommandContributionSchema = strictSchema(
+  Schema.Struct({
+    id: Schema.String.check(check(isCommandId, "a dotted lower kebab-case command id")),
+    title: boundedString(1, 80),
+    subtitle: Schema.optional(boundedString(1, 120)),
+    keywords: Schema.optional(
+      Schema.Array(
+        Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(40)).check(
+          Schema.isPattern(/^[a-z0-9][a-z0-9 -]*$/u),
+        ),
       )
-      .max(12)
-      .refine((items) => new Set(items).size === items.length, "duplicate keyword")
-      .optional(),
-    icon: z.string().min(1).max(512).optional(),
-    scope: z.string().refine(isScopeId, "a scope id").optional(),
-    provider: z
-      .string()
-      .refine(isProviderEntry, "a miniapp-side entry name, not a path")
-      .optional(),
-    category: z.string().min(1).max(40).optional(),
-    keybinding: z.string().min(1).max(80).optional(),
-  })
-  .strict();
+        .check(Schema.isMaxLength(12))
+        .check(
+          Schema.makeFilter((items) =>
+            new Set(items).size === items.length ? undefined : "duplicate keyword",
+          ),
+        ),
+    ),
+    icon: Schema.optional(boundedString(1, 512)),
+    scope: Schema.optional(Schema.String.check(check(isScopeId, "a scope id"))),
+    provider: Schema.optional(
+      Schema.String.check(check(isProviderEntry, "a miniapp-side entry name, not a path")),
+    ),
+    category: Schema.optional(boundedString(1, 40)),
+    keybinding: Schema.optional(boundedString(1, 80)),
+  }),
+);
 
 /** What the superapp sends for one command invocation. */
 export interface CommandInvocation {
@@ -214,92 +227,79 @@ export interface CommandProviderResponse {
   readonly results?: readonly CommandSearchResult[];
 }
 
-const displayText = (max: number) => z.string().min(1).max(max);
-const stringRecord = z
-  .record(z.string().max(64), z.string().max(2_000))
-  .refine((record) => Object.keys(record).length <= 64, "at most 64 arguments");
+const displayText = (max: number) => boundedString(1, max);
+const stringRecord = strictRecord(
+  Schema.String.check(Schema.isMaxLength(64)),
+  Schema.String.check(Schema.isMaxLength(2_000)),
+).check(
+  Schema.makeFilter((record) =>
+    Object.keys(record).length <= 64 ? undefined : "at most 64 arguments",
+  ),
+);
 
-const commandProviderRequestSchema = z.discriminatedUnion("kind", [
-  z
-    .object({
-      kind: z.literal("commands"),
-      commandId: z.string().refine(isCommandId, "a command id"),
-      scope: z.string().refine(isScopeId, "a scope id"),
-      arguments: stringRecord,
-    })
-    .strict(),
-  z
-    .object({
-      kind: z.literal("search"),
-      query: z.string().max(200),
-      scope: z.string().refine(isScopeId, "a scope id"),
-      limit: z.number().int().min(1).max(50).optional(),
-    })
-    .strict(),
-  z.object({ kind: z.literal("scopes"), call: z.literal("scopes") }).strict(),
-  z
-    .object({
-      kind: z.literal("scopes"),
-      call: z.literal("items"),
-      scopeId: z.string().refine(isScopeId, "a scope id"),
-      limit: z.number().int().min(1).max(50).optional(),
-    })
-    .strict(),
-  z
-    .object({
-      kind: z.literal("scopes"),
-      call: z.literal("capture"),
-      scopeId: z.string().refine(isScopeId, "a scope id"),
-      values: stringRecord,
-    })
-    .strict(),
-  z
-    .object({
-      kind: z.literal("scopes"),
-      call: z.literal("open"),
-      scopeId: z.string().refine(isScopeId, "a scope id"),
-      itemId: z.string().max(128).optional(),
-    })
-    .strict(),
+const commandProviderRequestSchema = Schema.Union([
+  Schema.Struct({
+    kind: Schema.Literal("commands"),
+    commandId: Schema.String.check(check(isCommandId, "a command id")),
+    scope: Schema.String.check(check(isScopeId, "a scope id")),
+    arguments: stringRecord,
+  }),
+  Schema.Struct({
+    kind: Schema.Literal("search"),
+    query: Schema.String.check(Schema.isMaxLength(200)),
+    scope: Schema.String.check(check(isScopeId, "a scope id")),
+    limit: Schema.optional(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 50 }))),
+  }),
+  Schema.Struct({ kind: Schema.Literal("scopes"), call: Schema.Literal("scopes") }),
+  Schema.Struct({
+    kind: Schema.Literal("scopes"),
+    call: Schema.Literal("items"),
+    scopeId: Schema.String.check(check(isScopeId, "a scope id")),
+    limit: Schema.optional(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 50 }))),
+  }),
+  Schema.Struct({
+    kind: Schema.Literal("scopes"),
+    call: Schema.Literal("capture"),
+    scopeId: Schema.String.check(check(isScopeId, "a scope id")),
+    values: stringRecord,
+  }),
+  Schema.Struct({
+    kind: Schema.Literal("scopes"),
+    call: Schema.Literal("open"),
+    scopeId: Schema.String.check(check(isScopeId, "a scope id")),
+    itemId: Schema.optional(Schema.String.check(Schema.isMaxLength(128))),
+  }),
 ]);
 
-const commandScopeSchema = z
-  .object({
-    id: z.string().refine(isScopeId, "a scope id"),
-    title: displayText(80),
-    subtitle: displayText(120).optional(),
-  })
-  .strict();
+const commandScopeSchema = Schema.Struct({
+  id: Schema.String.check(check(isScopeId, "a scope id")),
+  title: displayText(80),
+  subtitle: Schema.optional(displayText(120)),
+});
 
-const commandScopeItemSchema = z
-  .object({
-    id: z.string().min(1).max(128),
-    title: displayText(120),
-    subtitle: displayText(160).optional(),
-    detail: displayText(200).optional(),
-    done: z.boolean().optional(),
-  })
-  .strict();
+const commandScopeItemSchema = Schema.Struct({
+  id: boundedString(1, 128),
+  title: displayText(120),
+  subtitle: Schema.optional(displayText(160)),
+  detail: Schema.optional(displayText(200)),
+  done: Schema.optional(Schema.Boolean),
+});
 
-const commandSearchResultSchema = z
-  .object({
-    id: z.string().min(1).max(128),
-    title: displayText(120),
-    subtitle: displayText(160).optional(),
-    open: z.string().min(1).max(2_048),
-  })
-  .strict();
+const commandSearchResultSchema = Schema.Struct({
+  id: boundedString(1, 128),
+  title: displayText(120),
+  subtitle: Schema.optional(displayText(160)),
+  open: boundedString(1, 2_048),
+});
 
-const commandProviderResponseSchema = z
-  .object({
-    ok: z.boolean(),
-    message: displayText(300).optional(),
-    open: z.string().min(1).max(2_048).optional(),
-    scopes: z.array(commandScopeSchema).max(50).optional(),
-    items: z.array(commandScopeItemSchema).max(50).optional(),
-    results: z.array(commandSearchResultSchema).max(50).optional(),
-  })
-  .strict();
+const commandProviderResponseSchema = Schema.Struct({
+  ok: Schema.Boolean,
+  message: Schema.optional(displayText(300)),
+  open: Schema.optional(boundedString(1, 2_048)),
+  scopes: Schema.optional(Schema.Array(commandScopeSchema).check(Schema.isMaxLength(50))),
+  items: Schema.optional(Schema.Array(commandScopeItemSchema).check(Schema.isMaxLength(50))),
+  results: Schema.optional(Schema.Array(commandSearchResultSchema).check(Schema.isMaxLength(50))),
+});
 
 export type CommandParse<T> =
   | { readonly ok: true; readonly value: T }
@@ -312,26 +312,26 @@ export type CommandProviderRequestParse = CommandParse<CommandProviderRequest>;
 
 /** Refuse a provider request before it crosses the channel, not after a miniapp sees it. */
 export function parseCommandProviderRequest(value: unknown): CommandProviderRequestParse {
-  const parsed = commandProviderRequestSchema.safeParse(value);
-  if (!parsed.success) {
+  const parsed = parseWith(commandProviderRequestSchema, value);
+  if (!parsed.ok) {
     return {
       ok: false,
-      message: parsed.error.issues[0]?.message ?? "invalid provider request",
+      message: parsed.issues[0]?.message ?? "invalid provider request",
     };
   }
-  return { ok: true, value: parsed.data as CommandProviderRequest };
+  return { ok: true, value: parsed.value as CommandProviderRequest };
 }
 
 /** Refuse a malformed provider answer rather than painting it. */
 export function parseCommandProviderResponse(value: unknown): CommandProviderParse {
-  const parsed = commandProviderResponseSchema.safeParse(value);
-  if (!parsed.success) {
+  const parsed = parseWith(commandProviderResponseSchema, value);
+  if (!parsed.ok) {
     return {
       ok: false,
-      message: parsed.error.issues[0]?.message ?? "invalid provider answer",
+      message: parsed.issues[0]?.message ?? "invalid provider answer",
     };
   }
-  return { ok: true, value: parsed.data as CommandProviderResponse };
+  return { ok: true, value: parsed.value as CommandProviderResponse };
 }
 
 /**

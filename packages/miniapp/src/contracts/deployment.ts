@@ -1,6 +1,6 @@
-import { z } from "zod";
+import { Effect, Schema } from "effect";
 import { suiteAppIdSchema } from "./appManifest.js";
-import { type ContractParse, parseWith } from "./parse.js";
+import { type ContractParse, parseWith, strictRecord, strictSchema } from "./parse.js";
 
 /**
  * `suite.deployment` — what a control plane says it is.
@@ -20,20 +20,39 @@ import { type ContractParse, parseWith } from "./parse.js";
 export const SUITE_DEPLOYMENT_FORMAT = "suite.deployment";
 export const SUITE_DEPLOYMENT_FORMAT_VERSION = 1;
 
-const webSocketUrlSchema = z
-  .url()
-  .refine(
-    (value) => value.startsWith("wss://") || value.startsWith("ws://"),
-    "a relay URL is ws:// or wss://",
-  );
+const urlSchema = Schema.String.check(
+  Schema.makeFilter((value) => (URL.canParse(value) ? undefined : "expected a URL"), {
+    expected: "a URL",
+  }),
+);
 
-export const suiteDeploymentAuthSchema = z
-  .object({
-    issuer: z.url(),
-    jwks: z.url(),
-    clientId: z.string().min(1),
-  })
-  .strict();
+const ISO_DATETIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/u;
+
+const isoDateTimeSchema = Schema.String.check(
+  Schema.makeFilter(
+    (value) =>
+      ISO_DATETIME.test(value) && Number.isFinite(Date.parse(value))
+        ? undefined
+        : "expected an ISO 8601 UTC timestamp",
+    { expected: "an ISO 8601 UTC timestamp" },
+  ),
+);
+
+const webSocketUrlSchema = urlSchema.check(
+  Schema.makeFilter((value) =>
+    value.startsWith("wss://") || value.startsWith("ws://")
+      ? undefined
+      : "a relay URL is ws:// or wss://",
+  ),
+);
+
+export const suiteDeploymentAuthSchema = strictSchema(
+  Schema.Struct({
+    issuer: urlSchema,
+    jwks: urlSchema,
+    clientId: Schema.String.check(Schema.isMinLength(1)),
+  }),
+);
 
 /**
  * Deployment capabilities. `billing` says the operator runs a paid plan at all;
@@ -41,32 +60,34 @@ export const suiteDeploymentAuthSchema = z
  * one. Neither is a licence: a self-hosted control plane still mints and checks
  * entitlements, it just does not sell them.
  */
-export const suiteDeploymentFeaturesSchema = z
-  .object({
-    billing: z.boolean().default(false),
-    bundles: z.boolean().default(false),
-    selfSuperapp: z.boolean().default(false),
-  })
-  .strict();
+export const suiteDeploymentFeaturesSchema = strictSchema(
+  Schema.Struct({
+    billing: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
+    bundles: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
+    selfSuperapp: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
+  }),
+);
 
-export const suiteDeploymentSchema = z
-  .object({
-    format: z.literal(SUITE_DEPLOYMENT_FORMAT),
-    formatVersion: z.literal(SUITE_DEPLOYMENT_FORMAT_VERSION),
-    mode: z.enum(["hosted", "self-hosted"]),
-    controlPlane: z.url(),
+export const suiteDeploymentSchema = strictSchema(
+  Schema.Struct({
+    format: Schema.Literal(SUITE_DEPLOYMENT_FORMAT),
+    formatVersion: Schema.Literal(SUITE_DEPLOYMENT_FORMAT_VERSION),
+    mode: Schema.Literals(["hosted", "self-hosted"]),
+    controlPlane: urlSchema,
     auth: suiteDeploymentAuthSchema,
     /** Keyed by app id, so a fourth app needs no contract change. */
-    relays: z.record(suiteAppIdSchema, webSocketUrlSchema).default({}),
+    relays: strictRecord(suiteAppIdSchema, webSocketUrlSchema).pipe(
+      Schema.withDecodingDefault(Effect.succeed({})),
+    ),
     features: suiteDeploymentFeaturesSchema,
-    catalog: z.url().optional(),
-    issuedAt: z.iso.datetime(),
+    catalog: Schema.optional(urlSchema),
+    issuedAt: isoDateTimeSchema,
     /** Ed25519 over the document minus this field; the app pins the operator key. */
-    signature: z.string().min(1).optional(),
-  })
-  .strict();
+    signature: Schema.optional(Schema.String.check(Schema.isMinLength(1))),
+  }),
+);
 
-export type SuiteDeployment = z.infer<typeof suiteDeploymentSchema>;
+export type SuiteDeployment = typeof suiteDeploymentSchema.Type;
 export type SuiteDeploymentFeature = keyof SuiteDeployment["features"];
 
 /** Parse a fetched deployment document without throwing. */
