@@ -64,12 +64,18 @@ export interface ChatSyncService {
   ): Effect.Effect<string, ChatSyncError | ChatInviteError>;
   join(link: string, fingerprint?: string): Effect.Effect<SyncStatus, ChatSyncError | ChatInviteError>;
   publish(update: Uint8Array): Effect.Effect<void, ChatSyncError>;
+  resume(): Effect.Effect<void, ChatSyncError>;
   status(): SyncStatus;
   members(): readonly RelayMember[];
   gap(): ChatGap | null;
+  /** The relay this service last used, for the configuration surface. */
+  relayAddress(): string | null;
+  /** The certificate pin it is using, when the relay is `wss://`. */
+  relayFingerprint(): string | null;
   onUpdate(handler: (update: Uint8Array) => void): void;
   onStatus(handler: (status: SyncStatus) => void): void;
   onGap(handler: (gap: ChatGap) => void): void;
+  onMembers(handler: () => void): void;
   dispose(): Promise<void>;
 }
 
@@ -107,6 +113,7 @@ export function createChatSync(
     let updateHandler: ((update: Uint8Array) => void) | null = null;
     let gapHandler: ((gap: ChatGap) => void) | null = null;
     let statusHandler: ((status: SyncStatus) => void) | null = null;
+    let membersHandler: (() => void) | null = null;
 
     const socket = createGapObservingFactory({
       base: options.webSocket,
@@ -133,6 +140,7 @@ export function createChatSync(
 
     lifecycle.onUpdate((update) => updateHandler?.(update));
     lifecycle.onStatus((status) => statusHandler?.(status));
+    lifecycle.onMembers(() => membersHandler?.());
 
     const ownCode = deriveFriendCode(identity.publicKey);
 
@@ -259,11 +267,22 @@ export function createChatSync(
         });
       },
 
+      resume() {
+        return Effect.tryPromise({
+          try: () => lifecycle.resume().then(() => undefined),
+          catch: failure,
+        });
+      },
+
       status: () => lifecycle.status(),
 
       members: () => lifecycle.members(),
 
       gap: () => gap,
+
+      relayAddress: () => lifecycle.hostUrl(),
+
+      relayFingerprint: () => lifecycle.relayFingerprint(),
 
       onUpdate(handler) {
         updateHandler = handler;
@@ -275,6 +294,10 @@ export function createChatSync(
 
       onGap(handler) {
         gapHandler = handler;
+      },
+
+      onMembers(handler) {
+        membersHandler = handler;
       },
 
       dispose: () => lifecycle.disconnect(),

@@ -6,6 +6,9 @@ import { useChatAtoms } from "./atoms.js";
 import { Composer } from "./components/Composer.js";
 import { ConnectionNotice, ConnectionState } from "./components/ConnectionState.js";
 import { ConversationList } from "./components/ConversationList.js";
+import { FilesDialog } from "./components/FilesDialog.js";
+import { PairingDialog } from "./components/PairingDialog.js";
+import { RelayDialog } from "./components/RelayDialog.js";
 import { Thread } from "./components/Thread.js";
 import { selectedConversation } from "./model.js";
 
@@ -27,11 +30,22 @@ export function ChatApp() {
   const setDraft = useAtomSet(atoms.setDraft);
   const send = useAtomSet(atoms.send);
   const retry = useAtomSet(atoms.retry);
+  const openDialog = useAtomSet(atoms.openDialog);
+  const applyPatch = useAtomSet(atoms.applyPatch);
   const conversation = selectedConversation(state);
 
   useEffect(() => {
-    if (state.phase === "loading") load(undefined);
-  }, [load, state.phase]);
+    load(undefined);
+  }, [load]);
+
+  useEffect(
+    () =>
+      atoms.port.watch((patch) => {
+        applyPatch(patch);
+        if (patch.reload === true) load(undefined);
+      }),
+    [applyPatch, atoms.port, load],
+  );
 
   const master = (
     <ConversationList
@@ -72,7 +86,20 @@ export function ChatApp() {
   return (
     <AppShell
       title="Chat"
-      actions={<ConnectionState connection={state.connection} gap={state.gap} />}
+      actions={
+        <div className="flex items-center gap-1">
+          <Button size="sm" variant="ghost" onClick={() => openDialog("pairing")}>
+            Pair
+          </Button>
+          <Button size="sm" variant="ghost" onClick={() => openDialog("relay")}>
+            Relay
+          </Button>
+          <Button size="sm" variant="ghost" onClick={() => openDialog("files")}>
+            Files
+          </Button>
+          <ConnectionState connection={state.connection} gap={state.gap} />
+        </div>
+      }
     >
       {state.phase === "loading" ? (
         <Loading />
@@ -97,6 +124,9 @@ export function ChatApp() {
           />
         </>
       )}
+      <PairingDialog />
+      <RelayDialog />
+      <FilesDialog />
     </AppShell>
   );
 }

@@ -1,5 +1,5 @@
 import { RegistryProvider } from "@effect/atom-react";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
@@ -7,6 +7,7 @@ import { ChatAtomsProvider } from "./atoms.js";
 import { ChatApp } from "./ChatApp.js";
 import type { ChatConversation } from "./model.js";
 import { createMemoryChatPort } from "./port.js";
+import { deriveFriendCode, formatFriendCode } from "@suite/sync";
 
 const conversation: ChatConversation = {
   id: "c1",
@@ -90,4 +91,52 @@ describe("the Chat surface", () => {
     renderApp({ connection: "gap", gap: { missingFrom: 4, oldestIndex: 9 } });
     expect(screen.getByRole("alert")).toHaveTextContent("Frames from position 4 are missing");
   });
+  it("shows the friend code and QR and adds a contact from a code", async () => {
+    const user = userEvent.setup();
+    const key = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=";
+    const code = deriveFriendCode(key);
+    renderApp({ pairing: { friendCode: code, friendLink: "suite://friend?c=demo" } });
+    await user.click(screen.getByRole("button", { name: "Pair" }));
+    expect(
+      await screen.findByRole("heading", { name: "Pair another device" }),
+    ).toBeInTheDocument();
+    expect(screen.getByTestId("friend-code")).toHaveTextContent(formatFriendCode(code));
+    await user.type(screen.getByRole("textbox", { name: "Friend code or link" }), code);
+    await user.type(screen.getByRole("textbox", { name: "Name" }), "Ada");
+    await user.click(screen.getByRole("button", { name: "Add" }));
+    const contacts = await screen.findByRole("list", { name: "Contacts" });
+    expect(within(contacts).getByText("Ada")).toBeInTheDocument();
+  });
+
+  it("names a refused invitation and keeps the next action on screen", async () => {
+    const user = userEvent.setup();
+    renderApp({ joinRefusal: "That invitation has expired. Ask for a fresh one." });
+    await user.click(screen.getByRole("button", { name: "Pair" }));
+    await user.type(
+      screen.getByRole("textbox", { name: "Invitation link" }),
+      "suite://join?h=ws%3A%2F%2F127.0.0.1%3A8787%2Fsync&w=demo&i=demo",
+    );
+    await user.click(screen.getByRole("button", { name: "Join" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("That invitation has expired");
+    expect(screen.getByRole("button", { name: "Make an invitation" })).toBeInTheDocument();
+  });
+
+  it("says Chat is local only until a relay is connected", async () => {
+    const user = userEvent.setup();
+    renderApp({ relay: { configured: false } });
+    await user.click(screen.getByRole("button", { name: "Relay" }));
+    expect(await screen.findByText(/Local only/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Connect" })).toBeInTheDocument();
+  });
+
+  it("exports and imports through the file controls", async () => {
+    const user = userEvent.setup();
+    renderApp();
+    await user.click(screen.getByRole("button", { name: "Files" }));
+    await user.click(screen.getByRole("button", { name: /Export conversation/ }));
+    expect(await screen.findByText(/Exported as plaintext/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /Import conversation/ }));
+    expect(await screen.findByText(/Imported as a new conversation/)).toBeInTheDocument();
+  });
+
 });

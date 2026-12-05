@@ -24,7 +24,7 @@ export const chatMiniapp = defineMiniapp({
   contractVersion: MINIAPP_CONTRACT_VERSION,
   ring: "preview",
   minSuperapp: 1,
-  capabilities: ["documents", "relay", "commands"],
+  capabilities: ["documents", "files", "relay", "commands"],
   platforms: ["desktop"],
   documents: [
     {

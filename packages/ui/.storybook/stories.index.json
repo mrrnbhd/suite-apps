@@ -4042,6 +4042,34 @@
       ]
     },
     {
+      "id": "miniapps-chat-chat--files",
+      "title": "Miniapps/Chat/Chat",
+      "root": "Miniapps",
+      "name": "Files",
+      "importPath": "../../miniapps/chat/pack/src/renderer/workbench/Chat.stories.tsx",
+      "module": "miniapps/chat/pack/src/renderer/workbench/Chat.stories.tsx",
+      "tags": [
+        "miniapp:chat",
+        "layer:surface",
+        "status:ready",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "miniapps-chat-chat--files-import-refused",
+      "title": "Miniapps/Chat/Chat",
+      "root": "Miniapps",
+      "name": "Files Import Refused",
+      "importPath": "../../miniapps/chat/pack/src/renderer/workbench/Chat.stories.tsx",
+      "module": "miniapps/chat/pack/src/renderer/workbench/Chat.stories.tsx",
+      "tags": [
+        "miniapp:chat",
+        "layer:surface",
+        "status:ready",
+        "play-fn"
+      ]
+    },
+    {
       "id": "miniapps-chat-chat--gap",
       "title": "Miniapps/Chat/Chat",
       "root": "Miniapps",
@@ -4091,6 +4119,48 @@
         "miniapp:chat",
         "layer:surface",
         "status:ready"
+      ]
+    },
+    {
+      "id": "miniapps-chat-chat--pairing",
+      "title": "Miniapps/Chat/Chat",
+      "root": "Miniapps",
+      "name": "Pairing",
+      "importPath": "../../miniapps/chat/pack/src/renderer/workbench/Chat.stories.tsx",
+      "module": "miniapps/chat/pack/src/renderer/workbench/Chat.stories.tsx",
+      "tags": [
+        "miniapp:chat",
+        "layer:surface",
+        "status:ready",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "miniapps-chat-chat--pairing-invite-refused",
+      "title": "Miniapps/Chat/Chat",
+      "root": "Miniapps",
+      "name": "Pairing Invite Refused",
+      "importPath": "../../miniapps/chat/pack/src/renderer/workbench/Chat.stories.tsx",
+      "module": "miniapps/chat/pack/src/renderer/workbench/Chat.stories.tsx",
+      "tags": [
+        "miniapp:chat",
+        "layer:surface",
+        "status:ready",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "miniapps-chat-chat--relay",
+      "title": "Miniapps/Chat/Chat",
+      "root": "Miniapps",
+      "name": "Relay",
+      "importPath": "../../miniapps/chat/pack/src/renderer/workbench/Chat.stories.tsx",
+      "module": "miniapps/chat/pack/src/renderer/workbench/Chat.stories.tsx",
+      "tags": [
+        "miniapp:chat",
+        "layer:surface",
+        "status:ready",
+        "play-fn"
       ]
     },
     {

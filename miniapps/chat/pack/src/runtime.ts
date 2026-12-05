@@ -165,12 +165,26 @@ export function importConversation(
   return Effect.gen(function* () {
     const decoded = new TextDecoder().decode(bytes);
     const snapshot = yield* parseConversationText(decoded);
-    const document = yield* ChatDocument.fromConversation(snapshot);
+    // A new conversation gets a new identity, even when the file came from this
+    // device. Two documents with one meta id would confuse the sync apply path.
+    const document = yield* ChatDocument.fromConversation({
+      ...snapshot,
+      meta: { ...snapshot.meta, id: documentId },
+    });
     yield* Effect.tryPromise({
       try: () => documents.create(documentId),
       catch: (cause) => new ChatDocumentError({ message: describeCause(cause) }),
     });
-    yield* saveBytes(documents, documentId, document.snapshot(), atRest);
+    yield* saveBytes(documents, documentId, document.snapshot(), atRest).pipe(
+      Effect.tapError(() =>
+        Effect.ignore(
+          Effect.tryPromise({
+            try: () => documents.remove(documentId),
+            catch: () => new ChatDocumentError({ message: "the empty import was not removed" }),
+          }),
+        ),
+      ),
+    );
     return createSession(documents, documentId, document, atRest);
   });
 }

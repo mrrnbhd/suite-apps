@@ -15,18 +15,43 @@ entry in `miniapps/chat`.
 
 Install **Suite Chat** from the superapp catalogue, or open its `.suiteminiapp` file directly. The archive
 is signed, so the superapp refuses one whose files or signature do not match the manifest. Chat asks for
-`documents`, `relay` and `commands`. It does not ask for `files` or notifications, and it runs on Desk only
-for now. Suite Go serves neither relay nor commands.
+`documents`, `files`, `relay` and `commands`. It does not ask for notifications, and it runs on Desk only
+for now. Suite Go serves neither relay nor commands. The `files` grant is Chat's own scoped folder and the person-consented file picker. The identity
+private key, contacts, workspace id and sync position live in that folder, never in browser storage;
+export and import use the picker.
 
 ## Pair
 
-Pairing uses the same friend code, friend link and invitation as the rest of Suite. Add the other person's
-code in the superapp's contacts surface first, then open their invitation. Chat does not have an account and
-does not search a directory. A conversation is one document and one grant: the people who hold it can read
-it, and there is no separate group key to manage in this slice.
+Pairing uses the same friend code, friend link and invitation as the rest of Suite. Chat does not have an
+account and does not search a directory. A conversation is one document and one grant: the people who hold
+it can read it, and there is no separate group key to manage in this slice.
 
-An invitation expires and works once. If somebody sends a fresh one, add the new invitation rather than
-reusing the old link.
+Open **Pair** from the Chat header. The surface shows this device's friend code, a copyable link and a QR
+that carries the same link. Add the other person before opening their invitation:
+
+1. On the device that already has the conversation, open **Pair** and copy the code, link or QR.
+2. On the other device, open **Pair**, type or scan that code in **Friend code or link**, give the person a
+   name and choose **Add**.
+3. On the first device, connect a relay in **Relay** first. Then open **Pair**, choose **Make an
+   invitation**, and send the one-use link it shows.
+4. On the other device, paste the link into **Join with an invitation** and choose **Join**.
+
+The invitation is shown while it waits. When the other device appears and the conversation arrives, Chat
+closes the wait and adds the conversation to the list. An invitation expires after a day and works once. A
+refused or expired link says what happened; ask for a fresh invitation rather than reusing the old one.
+
+If you already know the person's code, you can add it before either device has a relay. The optional link
+and QR carry the public key, so a scan completes the contact in one step.
+
+## Relay
+
+**Relay** sets the one address this installation uses. A relay on this machine may use a `ws://` address;
+anything else needs `wss://` and the certificate fingerprint the relay prints at startup. The surface shows
+the same honest state as the pill: **Offline**, **Connecting**, **Synced** or **Sync gap**. **Disconnect**
+returns Chat to local only and keeps every document on this device.
+
+Chat runs with no relay configured. The surface says **Local only**; the conversation list, thread,
+composer, export and import all keep working. Nothing is queued at a service you did not choose.
 
 ## Offline use
 
@@ -58,13 +83,26 @@ already made cannot be recalled. The UI says so when a device is removed.
 
 ## Export and import
 
-Export writes the conversation as `suite.chat.conversation` JSON. Import opens that file as a new
-conversation on this device. Export is plaintext: it leaves the encrypted workspace boundary, so store it
-where you would store any other readable copy.
+Open **Files** from the Chat header. **Export conversation…** writes the open conversation as
+`suite.chat.conversation` JSON to a destination you choose. **Import conversation…** opens one of those
+files as a new conversation on this device.
 
-At rest, a conversation can be written in the minimal encrypted envelope v2 when a workspace key is
-supplied. The full encrypted workspace in [#593](https://github.com/mrrnbhd/suite-apps/issues/593),
-including passphrase and recovery wraps, unlock and migration, is not part of this slice.
+Export is plaintext: it leaves this device's own store, so store it where you would store any other
+readable copy. This build does not encrypt the conversation at rest; the `files` grant holds the
+conversation and the sync identity as plaintext in the superapp's scoped store.
+
+The export carries the conversation, not the installation's workspace id or identity key. Importing on
+another device is a local copy under that device's own workspace, not a pairing. Importing on the same
+device gives the copy a new conversation id, so the list never holds two conversations with one id.
+Import reads and checks the whole file before it creates anything. A refused file explains the reason,
+usually a newer schema, a damaged document, an id already present or one that is not a Chat
+conversation, and leaves the open conversation untouched.
+
+The minimal encrypted envelope v2 exists in `src/atRest.ts`, but this build does not supply a workspace
+key. The conversation document, the identity private key, contacts and the workspace id are therefore
+plaintext in the superapp's scoped store. The full encrypted workspace in
+[#593](https://github.com/mrrnbhd/suite-apps/issues/593), including passphrase and recovery wraps,
+unlock and migration, is not part of this slice.
 
 ## Limits
 

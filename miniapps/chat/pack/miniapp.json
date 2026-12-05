@@ -7,7 +7,7 @@
   "contractVersion": 1,
   "ring": "preview",
   "minSuperapp": 1,
-  "capabilities": ["documents", "relay", "commands"],
+  "capabilities": ["documents", "files", "relay", "commands"],
   "platforms": ["desktop"],
   "documents": [
     {

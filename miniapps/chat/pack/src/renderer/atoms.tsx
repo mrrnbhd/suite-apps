@@ -1,10 +1,11 @@
 import { createContext, useContext, useMemo, type ReactNode } from "react";
 import { Effect } from "effect";
 import { Atom } from "effect/reactivity";
+import type { NewContact } from "@suite/sync";
 
-import type { ChatConversation, ChatMessage, ChatState } from "./model.js";
+import type { ChatConversation, ChatDialog, ChatMessage, ChatState } from "./model.js";
 import { pendingId, selectedConversation } from "./model.js";
-import { ChatFailure, createUnavailableChatPort, type ChatPort } from "./port.js";
+import { ChatFailure, createUnavailableChatPort, type ChatPatch, type ChatPort } from "./port.js";
 
 /**
  * Chat's small state machine, one atom graph.
@@ -37,6 +38,17 @@ function replaceMessage(
   };
 }
 
+function mergePatch(state: ChatState, patch: ChatPatch): ChatState {
+  return {
+    ...state,
+    ...(patch.pairing === undefined ? {} : { pairing: patch.pairing }),
+    ...(patch.relay === undefined ? {} : { relay: patch.relay }),
+    ...(patch.files === undefined ? {} : { files: patch.files }),
+    ...(patch.connection === undefined ? {} : { connection: patch.connection }),
+    ...(patch.gap === undefined ? {} : { gap: patch.gap }),
+  };
+}
+
 export function createChatAtoms(port: ChatPort) {
   const state = Atom.make(port.initial());
 
@@ -59,7 +71,12 @@ export function createChatAtoms(port: ChatPort) {
       const current = get(state);
       get.set(state, { ...current, phase: "loading", error: null });
       const next = yield* port.load();
-      get.set(state, next);
+      const selectedId =
+        current.selectedId !== null &&
+        next.conversations.some((conversation) => conversation.id === current.selectedId)
+          ? current.selectedId
+          : next.selectedId;
+      get.set(state, { ...next, selectedId, dialog: current.dialog });
     }).pipe(
       Effect.catchTag("ChatFailure", (error: ChatFailure) =>
         Effect.sync(() => {
@@ -198,7 +215,127 @@ export function createChatAtoms(port: ChatPort) {
     ),
   );
 
-  return { state, load, select, close, setDraft, send, retry, markRead } as const;
+  const applyPatch = Atom.fnSync((patch: ChatPatch, get) => {
+    get.set(state, mergePatch(get(state), patch));
+  });
+
+  const openDialog = Atom.fnSync((dialog: ChatDialog, get) => {
+    get.set(state, { ...get(state), dialog });
+  });
+
+  const closeDialog = Atom.fnSync((_: void, get) => {
+    get.set(state, { ...get(state), dialog: null });
+  });
+
+  function command<A>(
+    work: (argument: A, current: ChatState) => Effect.Effect<ChatPatch, ChatFailure>,
+  ) {
+    return Atom.fn((argument: A, get) =>
+      work(argument, get(state)).pipe(
+        Effect.map((patch) => get.set(state, mergePatch(get(state), patch))),
+        Effect.catchTag("ChatFailure", (error: ChatFailure) =>
+          Effect.sync(() => {
+            const current = get(state);
+            get.set(state, {
+              ...current,
+              pairing: { ...current.pairing, error: error.message },
+              relay: { ...current.relay, error: error.message },
+              files: { ...current.files, error: error.message },
+            });
+          }),
+        ),
+      ),
+    );
+  }
+
+  const refreshPairing = command<void>(() => port.pairing());
+
+  const addContact = Atom.fn((input: NewContact, get) =>
+    port.addContact(input).pipe(
+      Effect.map((patch) => get.set(state, mergePatch(get(state), patch))),
+      Effect.catchTag("ChatFailure", (error: ChatFailure) =>
+        Effect.sync(() => {
+          const current = get(state);
+          get.set(state, {
+            ...current,
+            pairing: { ...current.pairing, error: error.message },
+          });
+        }),
+      ),
+    ),
+  );
+
+  const createInvite = command<void>(() => port.createInvite());
+
+  const joinInvite = command<string>((link) => port.joinInvite(link));
+
+  const cancelJoin = command<void>(() => port.cancelJoin());
+
+  const refreshRelay = command<void>(() => port.relayConfig());
+
+  const connectRelay = Atom.fn((input: { address: string; pin: string }, get) =>
+    port.connectRelay(input.address, input.pin).pipe(
+      Effect.map((patch) => get.set(state, mergePatch(get(state), patch))),
+      Effect.catchTag("ChatFailure", (error: ChatFailure) =>
+        Effect.sync(() => {
+          const current = get(state);
+          get.set(state, {
+            ...current,
+            relay: { ...current.relay, error: error.message },
+          });
+        }),
+      ),
+    ),
+  );
+
+  const disconnectRelay = command<void>(() => port.disconnectRelay());
+
+  const exportConversation = command<string>((conversationId) =>
+    port.exportConversation(conversationId),
+  );
+
+  const importConversation = Atom.fn((_: void, get) =>
+    port.importConversation().pipe(
+      Effect.map((patch) => {
+        get.set(state, mergePatch(get(state), patch));
+        if (patch.reload === true) get.set(load, undefined);
+      }),
+      Effect.catchTag("ChatFailure", (error: ChatFailure) =>
+        Effect.sync(() => {
+          const current = get(state);
+          get.set(state, {
+            ...current,
+            files: { ...current.files, error: error.message },
+          });
+        }),
+      ),
+    ),
+  );
+
+  return {
+    state,
+    load,
+    select,
+    close,
+    setDraft,
+    send,
+    retry,
+    markRead,
+    applyPatch,
+    openDialog,
+    closeDialog,
+    refreshPairing,
+    addContact,
+    createInvite,
+    joinInvite,
+    cancelJoin,
+    refreshRelay,
+    connectRelay,
+    disconnectRelay,
+    exportConversation,
+    importConversation,
+    port,
+  } as const;
 }
 
 export type ChatAtomsValue = ReturnType<typeof createChatAtoms>;

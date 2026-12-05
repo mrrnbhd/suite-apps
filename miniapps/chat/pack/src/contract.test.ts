@@ -20,7 +20,7 @@ describe("Chat's contract declaration", () => {
   });
 
   it("declares the three commands the first surface needs", () => {
-    expect(chatMiniapp.capabilities).toEqual(["documents", "relay", "commands"]);
+    expect(chatMiniapp.capabilities).toEqual(["documents", "files", "relay", "commands"]);
     expect(chatMiniapp.contributions?.commands?.map((command) => command.id)).toEqual([
       CHAT_COMMANDS.newConversation,
       CHAT_COMMANDS.sendMessage,
@@ -29,7 +29,11 @@ describe("Chat's contract declaration", () => {
   });
 
   it("declares no capability outside this slice", () => {
-    expect(chatMiniapp.capabilities).not.toContain("files");
     expect(chatMiniapp.capabilities).not.toContain("notifications");
+    expect(chatMiniapp.capabilities).not.toContain("network");
+  });
+
+  it("declares the scoped files its sync stores need", () => {
+    expect(chatMiniapp.capabilities).toContain("files");
   });
 });

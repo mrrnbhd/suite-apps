@@ -40,6 +40,52 @@ export interface ChatFailedSend {
   readonly body: string;
 }
 
+/** One person this installation knows, as the pairing surface lists them. */
+export interface ChatContactView {
+  readonly code: string;
+  readonly name: string;
+  readonly deviceId?: string | undefined;
+  readonly publicKey?: string | undefined;
+}
+
+/** The friend code, the people it has met, and the invitation in flight. */
+export interface ChatPairingState {
+  readonly friendCode: string;
+  readonly friendLink: string;
+  readonly contacts: readonly ChatContactView[];
+  /** The invitation this device made, so it can be copied again while it waits. */
+  readonly invitation: string | null;
+  /** An invitation was made and the other device has not appeared yet. */
+  readonly invitationPending: boolean;
+  /** This device spent an invitation and is waiting for the conversation to arrive. */
+  readonly joinPending: boolean;
+  /** How many devices the relay has listed in this workspace. */
+  readonly peerCount: number;
+  /** What went wrong, in the protocol's or the host's own sentence. */
+  readonly error: string | null;
+  /** What went right, or what the person should do next. */
+  readonly message: string | null;
+}
+
+/** The relay this installation chose, and the last thing it said. */
+export interface ChatRelayConfigState {
+  readonly address: string;
+  readonly pin: string;
+  readonly configured: boolean;
+  readonly error: string | null;
+  readonly message: string | null;
+}
+
+/** The state of the one export or import errand. */
+export interface ChatFilesState {
+  readonly message: string | null;
+  readonly error: string | null;
+  readonly lastExportName: string | null;
+}
+
+/** Which of the three utility surfaces is open. A view choice, not document data. */
+export type ChatDialog = "pairing" | "relay" | "files" | null;
+
 /** Everything the surface renders. It lives in an atom, never in React state. */
 export interface ChatState {
   readonly phase: ChatPhase;
@@ -51,7 +97,37 @@ export interface ChatState {
   readonly draft: string;
   readonly sending: boolean;
   readonly failedSend: ChatFailedSend | null;
+  readonly pairing: ChatPairingState;
+  readonly relay: ChatRelayConfigState;
+  readonly files: ChatFilesState;
+  readonly dialog: ChatDialog;
 }
+
+export const emptyPairing = (): ChatPairingState => ({
+  friendCode: "",
+  friendLink: "",
+  contacts: [],
+  invitation: null,
+  invitationPending: false,
+  joinPending: false,
+  peerCount: 0,
+  error: null,
+  message: null,
+});
+
+export const emptyRelay = (): ChatRelayConfigState => ({
+  address: "",
+  pin: "",
+  configured: false,
+  error: null,
+  message: null,
+});
+
+export const emptyFiles = (): ChatFilesState => ({
+  message: null,
+  error: null,
+  lastExportName: null,
+});
 
 export interface MessageGroup {
   readonly key: string;

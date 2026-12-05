@@ -7,7 +7,8 @@ authoring reference in [Miniapp authoring](../../../docs/developer/reference/min
 Chat has one conversation document, its schema and migration, local
 open/save/export/import through the miniapp runtime, pairing with the existing friend code, MLS
 frames over a relay with reconnect and backfill, a minimal encrypted-at-rest envelope, and a
-conversation surface on `@suite/ui`. The full encrypted workspace (#593) is still to come.
+conversation surface on `@suite/ui` with pairing, relay configuration and file controls. The full
+encrypted workspace (#593) is still to come.
 
 - `miniapp.json` is the source manifest. Its `version` tracks the app version in
   `miniapps/chat/package.json`, and its `documents` entry declares the conversation format at
@@ -22,14 +23,21 @@ conversation surface on `@suite/ui`. The full encrypted workspace (#593) is stil
   `DocumentReplica` and the superapp document service.
 - `src/readState.ts` keeps per-device read state in the superapp's key-value store, never in the
   shared document.
-- `src/atRest.ts` wraps a document snapshot in the minimal v2 envelope from `@suite/sync`; the
-  superapp stores ciphertext, and export stays plaintext JSON.
+- `src/atRest.ts` wraps a document snapshot in the minimal v2 envelope from `@suite/sync` when a
+  caller supplies a workspace key. This slice does not wire that key, so the superapp currently stores
+  the plaintext Loro snapshot and export stays plaintext JSON.
 - `src/sync/` owns pairing, the installation key and the conversation's MLS group over the shared
-  `@suite/miniapp-runtime/relay` lifecycle. The relay sees an opaque workspace id, never the
-  conversation id, title or a message.
+  `@suite/miniapp-runtime/relay` lifecycle. `control.ts` keeps the workspace id and turns the runtime
+  into the friend code, invitation, join and relay doors the surface calls; `files.ts` puts the shared
+  stores in the miniapp's scoped files; `transport.ts` adapts the host's opaque relay socket. The relay
+  sees an opaque workspace id, never the conversation id, title or a message. The `files` grant also
+  carries the installation's private identity key, contacts and workspace id, and the person-consented
+  picker that export/import use. They are plaintext in the miniapp's own store in this build.
 - `src/renderer/` is the conversation surface: `ChatApp` composes `@suite/ui` primitives, `atoms.tsx`
   owns the state and commands through `@effect/atom-react`, and `port.ts` is the seam between the
-  atoms and the document runtime. Workbench stories live in `src/renderer/workbench/`.
+  atoms and the document runtime. `PairingDialog`, `RelayDialog` and `FilesDialog` are the three
+  utility surfaces; `FriendQr` draws the matrix `@suite/sync` owns. Workbench stories live in
+  `src/renderer/workbench/`.
 - `vite.config.ts` builds into `miniapps/chat/.dev/pack` and copies the source manifest beside the
   entry.
 
