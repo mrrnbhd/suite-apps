@@ -48,7 +48,7 @@ export function CategoryPicker({
           const next = event.target.value;
           onChange(next === NONE ? null : next);
         }}
-        className="h-8 w-full appearance-none rounded-md border border-line bg-raised px-2.5 pr-8 text-left text-[13px] text-ink disabled:opacity-50"
+        className="h-8 w-full appearance-none rounded-md border border-line bg-raised px-2.5 pr-8 text-left text-[length:var(--text-body,13px)] text-ink disabled:opacity-50"
       >
         {allowEmpty ? <option value={NONE}>Uncategorized</option> : null}
         {includeReadyToAssign ? <option value={RTA}>Ready to Assign (income)</option> : null}

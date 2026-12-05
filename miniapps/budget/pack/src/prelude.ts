@@ -6,7 +6,7 @@ import { type BudgetSuperapp, createBudgetMiniapp } from "./runtime";
  * The container supplies `window.suite` (documents, files, info and lifecycle).
  * This module runs before the app's own entry so the renderer finds the bridge
  * on its first render. It is deliberately the only side effect: the library in
- * `bridge.ts` is what the tests call.
+ * `runtime.ts` is what the tests call.
  */
 const suite = (globalThis as { suite?: BudgetSuperapp }).suite;
 const miniapp = createBudgetMiniapp({ host: suite ?? {} });

@@ -25,8 +25,9 @@ one.
 ## Your file
 
 The superapp stores the document and owns the lock, the atomic write and the backup. Budget owns
-the document's schema and its version. The current schema is version 2; an older version 1 file
-opens through a migration when you open it, not when you copy it.
+the document's schema and its version. The schema is defined in
+[`schema.ts`](../../../miniapps/budget/pack/src/core/schema.ts); an older schema opens through a
+migration when you open it, not when you copy it.
 
 The file is not encrypted. Anyone who has the file can read it, so use disk encryption if the
 machine is shared. Export a copy before you change machines or uninstall the superapp.
@@ -48,8 +49,8 @@ you decide whether to skip it.
 ## What stays local
 
 Everything. Budget has no account, no server, no telemetry and no network client. The document,
-the exports and the import source stay on the device until you move them. A superapp can show the
-file in a folder, but Budget itself never learns a path.
+the exports and the import source stay on the device until you move them. Budget itself never
+learns a path.
 
 ## What Budget refuses to do
 

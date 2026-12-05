@@ -6,6 +6,14 @@ underneath enough to matter.
 Versions here are Budget's own, tagged `budget-v<version>`. The rules are in
 [Version ownership](../../docs/developer/how-to/release.md#version-ownership).
 
+## [Unreleased]
+
+### Changed
+
+- **A `.budget` written by this build is refused by the still-published Flatpak.** The miniapp
+  writes document schema 2 and the last `run.suite.budget` Flatpak understands schema 1, so export
+  a copy from the Flatpak before opening a new file there.
+
 ## [0.4.7] - 2026-12-04
 
 ### Changed
