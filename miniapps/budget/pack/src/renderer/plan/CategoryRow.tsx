@@ -59,7 +59,7 @@ export function CategoryRow({
     >
       <div className="col-span-2 flex min-w-0 items-center gap-2 py-1.5 md:col-span-1 md:py-1">
         <span className="truncate text-ink">{entry.category.name}</span>
-        <DropdownMenu.Root>
+        <DropdownMenu.Root modal={false}>
           <DropdownMenu.Trigger asChild>
             <button
               type="button"

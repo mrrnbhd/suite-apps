@@ -82,7 +82,7 @@ export function CategoryGroup({
         >
           {money(group.availableMinor)}
         </span>
-        <DropdownMenu.Root>
+        <DropdownMenu.Root modal={false}>
           <DropdownMenu.Trigger asChild>
             <button
               type="button"

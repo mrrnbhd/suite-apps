@@ -54,7 +54,7 @@ export function MonthHeader({
           Today
         </Button>
         <div className="flex flex-wrap items-center gap-2 md:ml-auto">
-          <DropdownMenu.Root>
+          <DropdownMenu.Root modal={false}>
             <DropdownMenu.Trigger asChild>
               <Button size="sm">
                 <SlidersHorizontal size={13} />

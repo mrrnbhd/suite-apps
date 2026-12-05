@@ -18,7 +18,7 @@ export function ViewMenu() {
   const ActiveIcon = active.icon;
 
   return (
-    <DropdownMenu.Root>
+    <DropdownMenu.Root modal={false}>
       <DropdownMenu.Trigger asChild>
         <button
           type="button"

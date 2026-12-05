@@ -186,7 +186,7 @@ export function Sidebar({
       </div>
 
       <div className="space-y-2 border-t border-line p-3">
-        <DropdownMenu.Root>
+        <DropdownMenu.Root modal={false}>
           <DropdownMenu.Trigger asChild>
             <Button size="sm" className="w-full">
               <Download size={13} />

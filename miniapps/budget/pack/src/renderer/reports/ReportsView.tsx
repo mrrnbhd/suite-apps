@@ -359,7 +359,7 @@ function DashboardGrid() {
     <div>
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <h2 className="text-[13px] font-semibold text-ink">{dashboard.name}</h2>
-        <DropdownMenu.Root>
+        <DropdownMenu.Root modal={false}>
           <DropdownMenu.Trigger asChild>
             <Button size="sm" className="ml-auto">
               <Plus size={13} />
