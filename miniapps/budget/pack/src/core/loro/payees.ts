@@ -1,18 +1,18 @@
 import type { LoroDoc } from "loro-crdt";
+import { Schema } from "effect";
 
 import { createId } from "../ids";
-import { type Payee, payeeSchema, transactionSchema } from "../schema";
+import { decodeSync, type Payee, payeeSchema, transactionSchema } from "../schema";
 import { ROOTS } from "./constants";
 import { deleteRecord, getRecord, insertRecord, listRecords, updateRecord } from "./records";
 import { listRules, updateRule, upsertLearnedPayeeRule } from "./rules";
 
-export class PayeeError extends Error {
-  constructor(
-    readonly code: "not-found" | "in-use" | "duplicate",
-    message: string,
-  ) {
-    super(message);
-    this.name = "PayeeError";
+export class PayeeError extends Schema.TaggedError<PayeeError>()("PayeeError", {
+  code: Schema.Literals(["not-found", "in-use", "duplicate"]),
+  message: Schema.String,
+}) {
+  constructor(code: "not-found" | "in-use" | "duplicate", message: string) {
+    super({ code, message });
   }
 }
 
@@ -46,7 +46,7 @@ export function createPayee(
   input: { name: string; defaultCategoryId?: string | null },
   now: Date = new Date(),
 ): Payee {
-  const payee = payeeSchema.parse({
+  const payee = decodeSync(payeeSchema, {
     id: createId("payee"),
     name: input.name.trim(),
     defaultCategoryId: input.defaultCategoryId ?? null,

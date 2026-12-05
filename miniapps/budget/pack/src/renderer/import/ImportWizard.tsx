@@ -19,6 +19,7 @@ import { Modal } from "../components/Modal";
 import { getBridge } from "../platform/bridge";
 import { useReplica, useWorkspaceSnapshot } from "../store/snapshotStore";
 import { useUiStore } from "../store/uiStore";
+import { Result } from "effect";
 
 type Step = "choose" | "map" | "review";
 
@@ -95,8 +96,8 @@ export function ImportWizard() {
     snapshot.settings.currencyScale,
   ]);
 
-  const batch: ImportBatch | null = rows?.isOk() ? rows.value : null;
-  const readError = rows?.isErr() ? rows.error.message : null;
+  const batch: ImportBatch | null = (rows !== null && Result.isSuccess(rows)) ? rows.success : null;
+  const readError = (rows !== null && Result.isFailure(rows)) ? rows.failure.message : null;
   const duplicateRows = useMemo(() => {
     if (!batch || !accountId) return new Map<number, string>();
     const result = new Map<number, string>();

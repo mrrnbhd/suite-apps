@@ -1,4 +1,4 @@
-import { err, ok, type Result } from "neverthrow";
+import { Result, Schema } from "effect";
 
 import { addMonths, type MonthKey } from "../dates";
 import type { BudgetSnapshot } from "../schema";
@@ -10,6 +10,10 @@ export type AutoAssignResult = {
   totalMinor: number;
   shortfallMinor: number;
 };
+
+export class MoveMoneyError extends Schema.TaggedError<MoveMoneyError>()("MoveMoneyError", {
+  message: Schema.String,
+}) {}
 
 export type MoneyMove = {
   fromCategoryId: string | "rta";
@@ -121,31 +125,31 @@ export function coverOverspending(state: MonthState, readyToAssignMinor: number)
   return { deltas, totalMinor: total, shortfallMinor: shortfall };
 }
 
-export function moveMoney(state: MonthState, move: MoneyMove): Result<Map<string, number>, string> {
+export function moveMoney(state: MonthState, move: MoneyMove): Result.Result<Map<string, number>, MoveMoneyError> {
   if (!Number.isInteger(move.amountMinor) || move.amountMinor <= 0) {
-    return err("Move a positive amount");
+    return Result.fail(new MoveMoneyError({ message: "Move a positive amount" }));
   }
-  if (move.fromCategoryId === move.toCategoryId) return err("Pick two different envelopes");
+  if (move.fromCategoryId === move.toCategoryId) return Result.fail(new MoveMoneyError({ message: "Pick two different envelopes" }));
   const destination = state.groups
     .flatMap((group) => group.categories)
     .find((entry) => entry.category.id === move.toCategoryId);
-  if (!destination) return err("The destination category does not exist");
+  if (!destination) return Result.fail(new MoveMoneyError({ message: "The destination category does not exist" }));
 
   const deltas = new Map<string, number>();
   if (move.fromCategoryId === "rta") {
     if (state.readyToAssignMinor < move.amountMinor) {
-      return err("Ready to Assign does not have that much");
+      return Result.fail(new MoveMoneyError({ message: "Ready to Assign does not have that much" }));
     }
   } else {
     const source = state.groups
       .flatMap((group) => group.categories)
       .find((entry) => entry.category.id === move.fromCategoryId);
-    if (!source) return err("The source category does not exist");
+    if (!source) return Result.fail(new MoveMoneyError({ message: "The source category does not exist" }));
     if (source.availableMinor < move.amountMinor) {
-      return err("That envelope does not have that much available");
+      return Result.fail(new MoveMoneyError({ message: "That envelope does not have that much available" }));
     }
     deltas.set(move.fromCategoryId, -move.amountMinor);
   }
   deltas.set(move.toCategoryId, move.amountMinor);
-  return ok(deltas);
+  return Result.succeed(deltas);
 }

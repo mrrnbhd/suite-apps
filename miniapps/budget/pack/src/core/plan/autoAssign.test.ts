@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "@effect/vitest";
+import { Result } from "effect";
 
 import { BudgetDocument, monthState, moveMoney } from "../index";
 
@@ -42,9 +43,9 @@ describe("moveMoney", () => {
       toCategoryId: food.id,
       amountMinor: 10_000,
     });
-    expect(result.isOk()).toBe(true);
-    if (result.isErr()) return;
-    doc.applyAssignments("2026-01", result.value, NOW);
+    expect(Result.isSuccess(result)).toBe(true);
+    if (Result.isFailure(result)) return;
+    doc.applyAssignments("2026-01", result.success, NOW);
 
     const after = monthState(doc.getSnapshot(), "2026-01");
     expect(available(doc, food.id)).toBe(40_000);
@@ -62,10 +63,10 @@ describe("moveMoney", () => {
       toCategoryId: rent.id,
       amountMinor: 5_000,
     });
-    expect(result.isOk()).toBe(true);
-    if (result.isErr()) return;
-    expect([...result.value.values()].reduce((sum, delta) => sum + delta, 0)).toBe(0);
-    doc.applyAssignments("2026-01", result.value, NOW);
+    expect(Result.isSuccess(result)).toBe(true);
+    if (Result.isFailure(result)) return;
+    expect([...result.success.values()].reduce((sum, delta) => sum + delta, 0)).toBe(0);
+    doc.applyAssignments("2026-01", result.success, NOW);
 
     expect(available(doc, food.id)).toBe(25_000);
     expect(available(doc, rent.id)).toBe(25_000);
@@ -80,33 +81,33 @@ describe("moveMoney", () => {
 
     for (const amountMinor of [0, -100, 10.5]) {
       expect(
-        moveMoney(state, {
+        Result.isFailure(moveMoney(state, {
           fromCategoryId: food.id,
           toCategoryId: rent.id,
           amountMinor,
-        }).isErr(),
+        })),
       ).toBe(true);
     }
     expect(
-      moveMoney(state, {
+      Result.isFailure(moveMoney(state, {
         fromCategoryId: food.id,
         toCategoryId: food.id,
         amountMinor: 100,
-      }).isErr(),
+      })),
     ).toBe(true);
     expect(
-      moveMoney(state, {
+      Result.isFailure(moveMoney(state, {
         fromCategoryId: food.id,
         toCategoryId: rent.id,
         amountMinor: 30_001,
-      }).isErr(),
+      })),
     ).toBe(true);
     expect(
-      moveMoney(state, {
+      Result.isFailure(moveMoney(state, {
         fromCategoryId: "rta",
         toCategoryId: rent.id,
         amountMinor: state.readyToAssignMinor + 1,
-      }).isErr(),
+      })),
     ).toBe(true);
   });
 });

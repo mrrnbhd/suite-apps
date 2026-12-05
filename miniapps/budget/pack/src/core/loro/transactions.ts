@@ -1,4 +1,5 @@
 import type { LoroDoc } from "loro-crdt";
+import { Schema } from "effect";
 
 import type { DateKey } from "../dates";
 import { createId } from "../ids";
@@ -10,6 +11,7 @@ import {
   type Transaction,
   type TransactionFlag,
   transactionSchema,
+  decodeSync,
 } from "../schema";
 import { ROOTS } from "./constants";
 import { ensurePayeeByName, getPayee, rememberCategoryForPayee } from "./payees";
@@ -61,20 +63,12 @@ export type NewSplitInput = {
   splits: SplitInput[];
 };
 
-export class TransactionError extends Error {
-  constructor(
-    readonly code:
-      | "not-found"
-      | "split-parent"
-      | "split-child"
-      | "transfer"
-      | "reconciled"
-      | "split-total"
-      | "zero",
-    message: string,
-  ) {
-    super(message);
-    this.name = "TransactionError";
+export class TransactionError extends Schema.TaggedError<TransactionError>()("TransactionError", {
+  code: Schema.Literals(["not-found", "split-parent", "split-child", "transfer", "reconciled", "split-total", "zero"]),
+  message: Schema.String,
+}) {
+  constructor(code: "not-found" | "split-parent" | "split-child" | "transfer" | "reconciled" | "split-total" | "zero", message: string) {
+    super({ code, message });
   }
 }
 
@@ -112,7 +106,7 @@ export function createTransaction(
     payeeId = ensurePayeeByName(doc, payeeName, now).id;
   }
 
-  const transaction = transactionSchema.parse({
+  const transaction = decodeSync(transactionSchema, {
     id: createId("txn"),
     accountId: input.accountId,
     date: input.date,
@@ -267,7 +261,7 @@ export function createTransfer(
 
   const transferId = createId("transfer");
   const timestamp = now.toISOString();
-  const from = transactionSchema.parse({
+  const from = decodeSync(transactionSchema, {
     id: createId("txn"),
     accountId: input.fromAccount.id,
     date: input.date,
@@ -281,7 +275,7 @@ export function createTransfer(
     createdAt: timestamp,
     updatedAt: timestamp,
   });
-  const to = transactionSchema.parse({
+  const to = decodeSync(transactionSchema, {
     id: createId("txn"),
     accountId: input.toAccount.id,
     date: input.date,
@@ -324,7 +318,7 @@ export function createSplit(
     payeeId = ensurePayeeByName(doc, payeeName, now).id;
   }
 
-  const parent = transactionSchema.parse({
+  const parent = decodeSync(transactionSchema, {
     id: createId("txn"),
     accountId: input.accountId,
     date: input.date,
@@ -342,7 +336,7 @@ export function createSplit(
   insertRecord(doc, ROOTS.transactions, transactionSchema, parent);
 
   for (const split of input.splits) {
-    const child = transactionSchema.parse({
+    const child = decodeSync(transactionSchema, {
       id: createId("txn"),
       accountId: input.accountId,
       date: input.date,
@@ -391,7 +385,7 @@ export function replaceSplits(
   }
   const timestamp = now.toISOString();
   for (const split of splits) {
-    const child = transactionSchema.parse({
+    const child = decodeSync(transactionSchema, {
       id: createId("txn"),
       accountId: parent.accountId,
       date: parent.date,

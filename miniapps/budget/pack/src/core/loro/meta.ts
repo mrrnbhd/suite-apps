@@ -1,7 +1,7 @@
 import type { LoroDoc, LoroMap } from "loro-crdt";
 
 import { createId } from "../ids";
-import { type BudgetMeta, budgetMetaSchema, SCHEMA_VERSION } from "../schema";
+import { decodeSync, type BudgetMeta, budgetMetaSchema, SCHEMA_VERSION } from "../schema";
 import { ROOTS } from "./constants";
 
 export function initializeMeta(
@@ -11,7 +11,7 @@ export function initializeMeta(
 ): BudgetMeta {
   const map = doc.getMap(ROOTS.meta);
   if (map.get("budgetId") !== undefined) return readMeta(doc);
-  const meta = budgetMetaSchema.parse({
+  const meta = decodeSync(budgetMetaSchema, {
     budgetId: createId("budget"),
     name,
     schemaVersion: SCHEMA_VERSION,
@@ -26,7 +26,7 @@ export function initializeMeta(
 
 export function readMeta(doc: LoroDoc): BudgetMeta {
   const map: LoroMap = doc.getMap(ROOTS.meta);
-  return budgetMetaSchema.parse(map.toJSON());
+  return decodeSync(budgetMetaSchema, map.toJSON());
 }
 
 export function writeMeta(doc: LoroDoc, meta: BudgetMeta): void {

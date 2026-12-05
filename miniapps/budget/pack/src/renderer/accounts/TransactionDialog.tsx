@@ -14,6 +14,7 @@ import { IconButton } from "../components/IconButton";
 import { Modal } from "../components/Modal";
 import { useReplica, useWorkspaceSnapshot } from "../store/snapshotStore";
 import { useUiStore } from "../store/uiStore";
+import { Result } from "effect";
 
 type SplitRow = {
   key: string;
@@ -136,8 +137,8 @@ export function TransactionDialog() {
 
   const splitTotal = splitRows.reduce((total, row) => {
     const parsed = parseMoney(row.amount || "0", currency, scale);
-    if (parsed.isErr()) return total;
-    return total + (row.direction === "outflow" ? -Math.abs(parsed.value) : Math.abs(parsed.value));
+    if (Result.isFailure(parsed)) return total;
+    return total + (row.direction === "outflow" ? -Math.abs(parsed.success) : Math.abs(parsed.success));
   }, 0);
 
   const save = (): void => {
@@ -161,12 +162,12 @@ export function TransactionDialog() {
         }
         const splits = splitRows.map((row) => {
           const parsed = parseMoney(row.amount || "0", currency, scale);
-          if (parsed.isErr()) throw new Error(`Split amount: ${parsed.error.message}`);
-          if (parsed.value === 0) throw new Error("A split line cannot be zero");
+          if (Result.isFailure(parsed)) throw new Error(`Split amount: ${parsed.failure.message}`);
+          if (parsed.success === 0) throw new Error("A split line cannot be zero");
           return {
             categoryId: row.categoryId,
             amountMinor:
-              row.direction === "outflow" ? -Math.abs(parsed.value) : Math.abs(parsed.value),
+              row.direction === "outflow" ? -Math.abs(parsed.success) : Math.abs(parsed.success),
             memo: row.memo,
           };
         });
@@ -195,11 +196,11 @@ export function TransactionDialog() {
       }
 
       const parsed = parseMoney(amount, currency, scale);
-      if (parsed.isErr() || parsed.value === 0) {
+      if (Result.isFailure(parsed) || parsed.success === 0) {
         setError("Enter an amount");
         return;
       }
-      const signed = direction === "outflow" ? -Math.abs(parsed.value) : Math.abs(parsed.value);
+      const signed = direction === "outflow" ? -Math.abs(parsed.success) : Math.abs(parsed.success);
 
       if (isTransfer) {
         if (!transferAccountId) {
@@ -223,7 +224,7 @@ export function TransactionDialog() {
             fromAccount: account,
             toAccount: targetAccount,
             date,
-            amountMinor: Math.abs(parsed.value),
+            amountMinor: Math.abs(parsed.success),
             categoryId: transferNeedsCategory ? categoryId : null,
             memo,
             cleared,

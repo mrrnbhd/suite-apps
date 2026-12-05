@@ -4,7 +4,7 @@ import {
   decodeBudgetFile,
   encodeRecords,
 } from "./core/index.js";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "@effect/vitest";
 import { type BudgetPack, type BudgetPackHost, createBudgetPack } from "./bridge";
 import {
   type MemoryDocuments,
@@ -13,6 +13,7 @@ import {
   memoryFiles,
   textOf,
 } from "./test/fakeHost";
+import { Result } from "effect";
 
 const baseInput: CreateBudgetInput = {
   name: "Household",
@@ -276,7 +277,7 @@ describe("external files", () => {
     const written = files.saved.at(-1);
     expect(written).toBeDefined();
     expect(written?.closed).toBe(true);
-    expect(decodeBudgetFile(textOf(written?.bytes as Uint8Array)).isOk()).toBe(true);
+    expect(Result.isSuccess(decodeBudgetFile(textOf(written?.bytes as Uint8Array)))).toBe(true);
 
     files.openQueue.push(written?.bytes as Uint8Array);
     const imported = await pack.bridge.importBudget();

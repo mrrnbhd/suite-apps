@@ -1,12 +1,17 @@
+import type { Schema } from "effect";
 import { LoroMap } from "loro-crdt";
-import type { ZodType } from "zod";
+
+import { decodeSync, type Mutable } from "../schema";
 
 export function asMap(value: unknown): LoroMap | undefined {
   return value instanceof LoroMap ? value : undefined;
 }
 
-export function readRecord<T>(schema: ZodType<T>, map: LoroMap): T {
-  return schema.parse(map.toJSON());
+export function readRecord<S extends Schema.Constraint>(
+  schema: S,
+  map: LoroMap,
+): Mutable<Schema.Schema.Type<S>> {
+  return decodeSync(schema, map.toJSON());
 }
 
 export function writeFields(map: LoroMap, record: object, keys: readonly string[]): void {

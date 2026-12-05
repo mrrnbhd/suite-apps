@@ -7,6 +7,7 @@ import {
   type RuleCondition,
   type RuleStage,
   ruleSchema,
+  decodeSync,
 } from "../schema";
 import { ROOTS } from "./constants";
 import { deleteRecord, insertRecord, listRecords, updateRecord } from "./records";
@@ -30,7 +31,7 @@ export function listRules(doc: LoroDoc): Rule[] {
 
 export function createRule(doc: LoroDoc, input: NewRuleInput, now: Date = new Date()): Rule {
   const timestamp = now.toISOString();
-  const rule = ruleSchema.parse({
+  const rule = decodeSync(ruleSchema, {
     id: createId("rule"),
     stage: input.stage ?? "default",
     enabled: true,

@@ -1,4 +1,5 @@
 import type { LoroDoc } from "loro-crdt";
+import { Schema } from "effect";
 
 import { addDays, type DateKey, todayKey } from "../dates";
 import { createId } from "../ids";
@@ -10,6 +11,7 @@ import {
   scheduleBatchSchema,
   scheduleSchema,
   type TransactionFlag,
+  decodeSync,
 } from "../schema";
 import { ROOTS } from "./constants";
 import { deleteRecord, getRecord, insertRecord, listRecords, updateRecord } from "./records";
@@ -46,13 +48,12 @@ export type ScheduleAutoEnterResult = {
   skippedZero: number;
 };
 
-export class ScheduleError extends Error {
-  constructor(
-    readonly code: "not-found" | "ended" | "reconciled",
-    message: string,
-  ) {
-    super(message);
-    this.name = "ScheduleError";
+export class ScheduleError extends Schema.TaggedError<ScheduleError>()("ScheduleError", {
+  code: Schema.Literals(["not-found", "ended", "reconciled"]),
+  message: Schema.String,
+}) {
+  constructor(code: "not-found" | "ended" | "reconciled", message: string) {
+    super({ code, message });
   }
 }
 
@@ -84,7 +85,7 @@ export function createSchedule(
     nextDate = nextOccurrence(nextDate, input.frequency, interval, anchorDate);
   }
   const timestamp = now.toISOString();
-  const schedule = scheduleSchema.parse({
+  const schedule = decodeSync(scheduleSchema, {
     id: createId("sched"),
     accountId: input.accountId,
     payeeId: input.payeeId ?? null,
@@ -258,7 +259,7 @@ export function autoEnterSchedules(
     };
   }
 
-  const batch = scheduleBatchSchema.parse({
+  const batch = decodeSync(scheduleBatchSchema, {
     id: createId("batch"),
     createdAt: now.toISOString(),
     transactionIds,

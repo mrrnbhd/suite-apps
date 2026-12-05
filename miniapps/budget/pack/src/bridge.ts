@@ -1,3 +1,4 @@
+import { Result } from "effect";
 import type { DocumentSummary } from "@suite/miniapp-runtime";
 import {
   type MiniappBridgeSuperapp,
@@ -169,7 +170,7 @@ export function createBudgetPack(options: BudgetPackOptions): BudgetPack {
     }
     const doc = BudgetDocument.fromSnapshot(record.bytes);
     const validation = doc.validate();
-    if (validation.isErr()) {
+    if (Result.isFailure(validation)) {
       throw new Error("That budget could not be read: the document failed validation.");
     }
     return doc;
@@ -224,7 +225,7 @@ export function createBudgetPack(options: BudgetPackOptions): BudgetPack {
         const record = await service.open(summary.id);
         if (record === null || record.bytes.byteLength === 0) continue;
         const doc = BudgetDocument.fromSnapshot(record.bytes);
-        if (doc.validate().isErr()) {
+        if (Result.isFailure(doc.validate())) {
           runtime.notice(`${summary.name} could not be read and was left out of the library.`);
           continue;
         }
@@ -392,29 +393,29 @@ export function createBudgetPack(options: BudgetPackOptions): BudgetPack {
 
   function documentFromImport(raw: string, now: Date): BudgetDocument {
     const budget = decodeBudgetFile(raw);
-    if (budget.isOk()) {
-      const doc = BudgetDocument.fromSnapshot(budget.value);
+    if (Result.isSuccess(budget)) {
+      const doc = BudgetDocument.fromSnapshot(budget.success);
       const validation = doc.validate();
-      if (validation.isErr()) {
+      if (Result.isFailure(validation)) {
         throw new Error("That budget file failed validation.");
       }
       return doc;
     }
 
-    if (budget.error.code === "unsupported-version" || budget.error.code === "unsupported-schema") {
-      throw new Error(budget.error.message);
+    if (budget.failure.code === "unsupported-version" || budget.failure.code === "unsupported-schema") {
+      throw new Error(budget.failure.message);
     }
 
     const records = decodeRecords(raw);
-    if (records.isOk()) {
-      const doc = BudgetDocument.fromRecords(records.value, now);
+    if (Result.isSuccess(records)) {
+      const doc = BudgetDocument.fromRecords(records.success, now);
       const validation = doc.validate();
-      if (validation.isErr()) throw new Error("That records file failed validation.");
+      if (Result.isFailure(validation)) throw new Error("That records file failed validation.");
       return doc;
     }
 
     throw new Error(
-      `That file is not a Suite Budget file (${budget.error.code}; ${records.error.code}).`,
+      `That file is not a Suite Budget file (${budget.failure.code}; ${records.failure.code}).`,
     );
   }
 

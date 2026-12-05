@@ -1,7 +1,7 @@
 import type { LoroDoc } from "loro-crdt";
 
 import type { MonthKey } from "../dates";
-import { type MonthlyBudget, monthlyBudgetSchema } from "../schema";
+import { decodeSync, type MonthlyBudget, monthlyBudgetSchema } from "../schema";
 import { ROOTS } from "./constants";
 import { deleteRecord, getByKey, listRecords, putRecord } from "./records";
 
@@ -47,7 +47,7 @@ export function setAssigned(
     ROOTS.monthlyBudgets,
     keyOf(month, categoryId),
     monthlyBudgetSchema,
-    monthlyBudgetSchema.parse({
+    decodeSync(monthlyBudgetSchema, {
       month,
       categoryId,
       assignedMinor: amountMinor,

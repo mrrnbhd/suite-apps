@@ -17,6 +17,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Modal } from "../components/Modal";
 import { useReplica, useWorkspaceSnapshot } from "../store/snapshotStore";
 import { useUiStore } from "../store/uiStore";
+import { Result } from "effect";
 
 const KINDS: { id: TargetKind; name: string; hint: string }[] = [
   { id: "monthly", name: "Every month", hint: "Assign the same amount each month" },
@@ -88,7 +89,7 @@ export function TargetDialog() {
 
   const save = (): void => {
     const parsed = parseMoney(amount, snapshot.settings.currency, snapshot.settings.currencyScale);
-    if (parsed.isErr() || parsed.value <= 0) {
+    if (Result.isFailure(parsed) || parsed.success <= 0) {
       setError("Enter a positive amount");
       return;
     }
@@ -105,7 +106,7 @@ export function TargetDialog() {
         category.id,
         {
           kind,
-          amountMinor: parsed.value,
+          amountMinor: parsed.success,
           dueMonth: kind === "monthly" ? null : dueMonth,
           accountId: kind === "debt_payoff" ? accountId : null,
         },

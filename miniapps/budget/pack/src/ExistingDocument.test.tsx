@@ -1,6 +1,6 @@
 import { BudgetDocument } from "./core/index.js";
 import { render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "@effect/vitest";
 import { App } from "./renderer/App";
 import { memoryDocuments, memoryFiles } from "./test/fakeHost";
 

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Modal } from "../components/Modal";
 import { useReplica, useWorkspaceSnapshot } from "../store/snapshotStore";
 import { useUiStore } from "../store/uiStore";
+import { Result } from "effect";
 
 const TYPES: { id: AccountType; name: string }[] = [
   { id: "checking", name: "Checking" },
@@ -62,16 +63,16 @@ export function AccountDialog() {
         snapshot.settings.currency,
         snapshot.settings.currencyScale,
       );
-      if (parsed.isErr()) {
-        setError(parsed.error.message);
+      if (Result.isFailure(parsed)) {
+        setError(parsed.failure.message);
         return;
       }
       const limit =
         creditLimit.trim().length > 0
           ? parseMoney(creditLimit, snapshot.settings.currency, snapshot.settings.currencyScale)
           : null;
-      if (limit?.isErr()) {
-        setError(limit.error.message);
+      if ((limit !== null && Result.isFailure(limit))) {
+        setError(limit.failure.message);
         return;
       }
       try {
@@ -80,8 +81,8 @@ export function AccountDialog() {
           type,
           onBudget,
           note,
-          creditLimitMinor: limit?.isOk() ? limit.value : null,
-          startingBalanceMinor: parsed.value,
+          creditLimitMinor: (limit !== null && Result.isSuccess(limit)) ? limit.success : null,
+          startingBalanceMinor: parsed.success,
         });
         setAccountDialog(false);
         selectAccount(created.id);
@@ -96,15 +97,15 @@ export function AccountDialog() {
       creditLimit.trim().length > 0
         ? parseMoney(creditLimit, snapshot.settings.currency, snapshot.settings.currencyScale)
         : null;
-    if (limit?.isErr()) {
-      setError(limit.error.message);
+    if ((limit !== null && Result.isFailure(limit))) {
+      setError(limit.failure.message);
       return;
     }
     try {
       replica.document.updateAccount(account.id, {
         name: name.trim() || account.name,
         note,
-        creditLimitMinor: limit?.isOk() ? limit.value : null,
+        creditLimitMinor: (limit !== null && Result.isSuccess(limit)) ? limit.success : null,
       });
       setAccountDialog(false);
       setNotice("Account updated");

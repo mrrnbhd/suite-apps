@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Modal } from "../components/Modal";
 import { useReplica, useWorkspaceSnapshot } from "../store/snapshotStore";
 import { useUiStore } from "../store/uiStore";
+import { Result } from "effect";
 
 export function ReconcileDialog() {
   const open = useUiStore((state) => state.reconcileOpen);
@@ -43,22 +44,22 @@ export function ReconcileDialog() {
   const money = (value: number) => formatMoney(value, currency, undefined, scale);
   const cleared = replica.document.clearedBalance(account.id, date || todayKey());
   const parsed = parseMoney(balance || "0", currency, scale);
-  const statement = parsed.isOk() ? parsed.value : 0;
+  const statement = Result.isSuccess(parsed) ? parsed.success : 0;
   const difference = statement - cleared;
   const reconciliations = replica.document
     .listReconciliations()
     .filter((record) => record.accountId === account.id);
 
   const submit = (): void => {
-    if (parsed.isErr()) {
-      setError(parsed.error.message);
+    if (Result.isFailure(parsed)) {
+      setError(parsed.failure.message);
       return;
     }
     try {
       const result = replica.document.reconcileAccount({
         accountId: account.id,
         statementDate: date,
-        statementBalanceMinor: parsed.value,
+        statementBalanceMinor: parsed.success,
       });
       setNotice(
         result.adjustment
@@ -112,7 +113,7 @@ export function ReconcileDialog() {
           </div>
           <div>
             <p className="text-[10px] uppercase tracking-wider text-faint">Statement</p>
-            <p className="tnum mt-1 text-ink">{parsed.isOk() ? money(statement) : "—"}</p>
+            <p className="tnum mt-1 text-ink">{Result.isSuccess(parsed) ? money(statement) : "—"}</p>
           </div>
           <div>
             <p className="text-[10px] uppercase tracking-wider text-faint">Difference</p>
