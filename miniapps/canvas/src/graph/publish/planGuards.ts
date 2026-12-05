@@ -1,4 +1,4 @@
-import { sumBy } from "remeda";
+import { Array as Arr } from "effect";
 import { WorkspaceDocument } from "../loro/WorkspaceDocument.js";
 import { utf8ByteLength } from "../publishValidation.js";
 import type { Card, FieldDefinition } from "../schema.js";
@@ -51,7 +51,7 @@ export function draftBytes(
   cardIds: readonly string[],
   boardId: string | null,
 ): number {
-  const cards = sumBy(cardIds, (cardId) => snapshotBytes(snapshotCard(draft, cardId)));
+  const cards = Arr.reduce(cardIds, 0, (sum, cardId) => sum + snapshotBytes(snapshotCard(draft, cardId)));
   if (!boardId) return cards;
   let bytes = cards;
   bytes += snapshotBytes(draft.listBoardPlacements(boardId).map(placementSnapshot));

@@ -1,4 +1,5 @@
 import { exportPortable, WorkspaceDocument } from "../graph/index.js";
+import { Result } from "effect";
 import { describe, expect, it } from "vitest";
 import type { ImportReport } from "./report.js";
 import { readFixtureVault } from "./test/fixtures.js";
@@ -37,8 +38,8 @@ function imported(): {
     files: readFixtureVault(),
     homeBoardName: "Fixture vault",
   });
-  if (result.isErr()) throw new Error(result.error.message);
-  return { workspace, fields, report: result.value };
+  if (Result.isFailure(result)) throw new Error(result.failure.message);
+  return { workspace, fields, report: result.success };
 }
 
 function cardId(workspace: WorkspaceDocument, title: string): string {
@@ -186,7 +187,7 @@ describe("importObsidianVault", () => {
   it("is one change, so a single undo takes the whole import back", () => {
     const { workspace } = projectWorkspace();
     const result = importObsidianVault(workspace, { files: readFixtureVault() });
-    expect(result.isOk()).toBe(true);
+    expect(Result.isSuccess(result)).toBe(true);
     const boards = workspace.listBoards().length;
     workspace.undo();
     expect(workspace.listBoards().length).toBeLessThan(boards);
@@ -203,8 +204,8 @@ describe("importObsidianVault", () => {
   it("refuses a folder with no files instead of reporting an empty import", () => {
     const { workspace } = projectWorkspace();
     const result = importObsidianVault(workspace, { files: [] });
-    expect(result.isErr()).toBe(true);
-    expect(result._unsafeUnwrapErr().kind).toBe("no-files");
+    expect(Result.isFailure(result)).toBe(true);
+    expect(Result.isFailure(result) ? result.failure.kind : "").toBe("no-files");
   });
 });
 
@@ -218,12 +219,12 @@ describe("files it cannot read", () => {
         { path: "Notes/thing.bin", text: "\u0000" },
       ],
     });
-    expect(result.isOk()).toBe(true);
-    if (result.isErr()) return;
-    const paths = result.value.skipped.map((entry) => entry.path);
+    expect(Result.isSuccess(result)).toBe(true);
+    if (Result.isFailure(result)) return;
+    const paths = result.success.skipped.map((entry) => entry.path);
     expect(paths).toContain(".obsidian/app.json");
     expect(paths).toContain("Notes/thing.bin");
-    expect(result.value.files.skipped).toBe(2);
+    expect(result.success.files.skipped).toBe(2);
     expect(workspace.listCards()).toHaveLength(1);
   });
 
@@ -235,9 +236,9 @@ describe("files it cannot read", () => {
         { path: "Fine.md", text: "# Fine\n\nBody" },
       ],
     });
-    expect(result.isOk()).toBe(true);
-    if (result.isErr()) return;
-    expect(result.value.skipped[0]?.path).toBe("Broken.canvas");
+    expect(Result.isSuccess(result)).toBe(true);
+    if (Result.isFailure(result)) return;
+    expect(result.success.skipped[0]?.path).toBe("Broken.canvas");
     expect(workspace.listCards()).toHaveLength(1);
   });
 });

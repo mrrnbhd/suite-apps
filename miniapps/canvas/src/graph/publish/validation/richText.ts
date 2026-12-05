@@ -1,4 +1,4 @@
-import { Schema } from "effect";
+import { Result, Schema } from "effect";
 
 import type { RichTextSnapshot, RichTextTextSnapshot } from "../../merge.js";
 import { accepts } from "../../schemaSupport.js";
@@ -53,12 +53,17 @@ function isAllowedLink(href: string): boolean {
     if (character.charCodeAt(0) <= 0x20) return false;
   }
   if (!/^(?:https?|mailto):/i.test(href)) return false;
-  try {
-    new URL(href);
-    return true;
-  } catch {
-    return false;
-  }
+  return acceptsUrl(href);
+}
+
+/** Whether the platform parser reads a string as a URL. */
+function acceptsUrl(href: string): boolean {
+  return Result.isSuccess(
+    Result.try({
+      try: () => new URL(href),
+      catch: () => null,
+    }),
+  );
 }
 
 function validateMarks(attributes: unknown, path: string): string | null {
@@ -140,12 +145,7 @@ function validateImageAttribute(key: string, value: string | number | boolean): 
       return "uses the file: scheme; only http and https image links are allowed";
     }
     if (!/^https?:\/\//iu.test(value)) return "is not an http or https URL";
-    try {
-      new URL(value);
-      return null;
-    } catch {
-      return "is not a valid URL";
-    }
+    return acceptsUrl(value) ? null : "is not a valid URL";
   }
   if (key === "alt") {
     if (typeof value !== "string") return "is not text";

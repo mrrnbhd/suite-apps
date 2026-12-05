@@ -1,3 +1,5 @@
+import { Result } from "effect";
+
 import { WorkspaceDocument } from "../graph/index.js";
 import {
   collectVaultFiles,
@@ -157,14 +159,14 @@ export function importVaultIntoNewWorkspace(args: {
     files: [...args.files],
     ...(name ? { homeBoardName: name } : {}),
   });
-  if (result.isErr()) {
+  if (Result.isFailure(result)) {
     return {
       document,
-      outcome: { ok: false, message: "Nothing was imported.", detail: result.error.message },
+      outcome: { ok: false, message: "Nothing was imported.", detail: result.failure.message },
     };
   }
 
-  const report = result.value;
+  const report = result.success;
   const boardId = report.boards[0]?.id;
   const detail = lossDetail(report, []);
   return {
@@ -231,14 +233,14 @@ export async function importVaultIntoWorkspace(args: VaultImportArgs): Promise<V
       files: collected.files,
       ...(args.homeBoardName ? { homeBoardName: args.homeBoardName } : {}),
     });
-    if (result.isErr()) {
-      return { ok: false, message: "Nothing was imported.", detail: result.error.message };
+    if (Result.isFailure(result)) {
+      return { ok: false, message: "Nothing was imported.", detail: result.failure.message };
     }
 
     // The panel and the editor read this copy next, so the import has to be in
     // the store before the toast says it landed.
     await persistence.compact();
-    const report = result.value;
+    const report = result.success;
     const detail = lossDetail(report, collected.skipped);
     const boardId = report.boards[0]?.id;
     return {

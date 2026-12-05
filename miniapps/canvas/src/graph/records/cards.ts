@@ -1,5 +1,5 @@
 import type { LoroMap } from "loro-crdt";
-import { unique } from "remeda";
+import { Array as Arr } from "effect";
 import { defaultConnectors } from "../connectors.js";
 import { CONNECTORS_FIELD } from "../loro/constants.js";
 import {
@@ -21,7 +21,7 @@ import { decode } from "../schemaSupport.js";
 
 /** Backfills fields added after a document was created. */
 export function normalizeCard(card: Card): Card {
-  const typeIds = unique(card.typeIds.length > 0 ? card.typeIds : [DEFAULT_TYPE_ID]);
+  const typeIds = Arr.dedupe(card.typeIds.length > 0 ? card.typeIds : [DEFAULT_TYPE_ID]);
   const primaryTypeId = typeIds.includes(card.primaryTypeId) ? card.primaryTypeId : typeIds[0];
   return {
     ...card,
@@ -29,7 +29,7 @@ export function normalizeCard(card: Card): Card {
       ? [primaryTypeId, ...typeIds.filter((id) => id !== primaryTypeId)]
       : typeIds,
     primaryTypeId: primaryTypeId ?? DEFAULT_TYPE_ID,
-    tags: unique(card.tags),
+    tags: Arr.dedupe(card.tags),
     connectors:
       Array.isArray(card.connectors) && card.connectors.length > 0
         ? card.connectors

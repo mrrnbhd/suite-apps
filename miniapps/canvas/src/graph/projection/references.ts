@@ -1,5 +1,5 @@
 import { type LoroDoc, LoroMap, LoroText } from "loro-crdt";
-import { flatMap, fromEntries } from "remeda";
+import { Array as Arr, Record as Rec } from "effect";
 import { WorkspaceDocument } from "../loro/WorkspaceDocument.js";
 import { mentionTargets, outgoingReferences, type ReferenceIndex } from "../references.js";
 import type { Card } from "../schema.js";
@@ -118,8 +118,8 @@ export function collectReferences(
     }
   }
 
-  const fieldKinds = fromEntries(
-    flatMap(types, (type) => type.fields.map((field) => [field.id, field.kind] as const)),
+  const fieldKinds = Rec.fromEntries(
+    Arr.flatMap(types, (type) => type.fields.map((field) => [field.id, field.kind] as const)),
   );
   const propertyOut = new Map<string, string[]>();
   const propertyIn = new Map<string, string[]>();

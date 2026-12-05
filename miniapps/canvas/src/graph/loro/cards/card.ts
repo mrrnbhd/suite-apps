@@ -1,5 +1,5 @@
 import type { LoroMap } from "loro-crdt";
-import { unique } from "remeda";
+import { Array as Arr } from "effect";
 import { defaultConnectors } from "../../connectors.js";
 import { cardFromMap, normalizeCard } from "../../records/cards.js";
 import { copyContainerTree } from "../../records/containers.js";
@@ -496,7 +496,7 @@ export function cardMethods(ctx: DocContext) {
     },
 
     setCardTypes(cardId: string, typeIds: string[], primaryTypeId?: string): void {
-      const merged = unique(typeIds);
+      const merged = Arr.dedupe(typeIds);
       if (merged.length === 0) {
         throw new Error("A card needs at least one type");
       }

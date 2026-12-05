@@ -1,5 +1,5 @@
 import type { WorkspaceDocument } from "../graph/index.js";
-import { err, ok, type Result } from "neverthrow";
+import { Result } from "effect";
 import { boardForPath, prepareBoards } from "./boards.js";
 import { importCanvas } from "./canvases.js";
 import type { LinkResolver } from "./convert.js";
@@ -44,10 +44,10 @@ function propertyCardResolver(
 export function importObsidianVault(
   workspace: WorkspaceDocument,
   options: ImportObsidianOptions,
-): Result<ImportReport, ImportFailure> {
+): Result.Result<ImportReport, ImportFailure> {
   const files = options.files;
   if (files.length === 0) {
-    return err({ kind: "no-files", message: "The dropped folder holds no files." });
+    return Result.fail({ kind: "no-files", message: "The dropped folder holds no files." });
   }
 
   const report = newImportReport();
@@ -62,8 +62,9 @@ export function importObsidianVault(
     return tag.id;
   };
 
-  try {
-    workspace.batch(IMPORT_ORIGIN, () => {
+  const imported = Result.try({
+    try: () =>
+      workspace.batch(IMPORT_ORIGIN, () => {
       const notes: VaultFile[] = [];
       const canvases: VaultFile[] = [];
       for (const file of [...files].sort((a, b) =>
@@ -179,13 +180,13 @@ export function importObsidianVault(
         if (result) report.records.cards += result.cardIds.length;
         report.records.sections += result?.sectionIds.length ?? 0;
       }
-    });
-  } catch (error) {
-    return err({
-      kind: "write-failed",
+      }),
+    catch: (error: unknown) => ({
+      kind: "write-failed" as const,
       message: `The workspace refused a write during the import (${error instanceof Error ? error.message : String(error)}).`,
-    });
-  }
+    }),
+  });
+  if (Result.isFailure(imported)) return Result.fail(imported.failure);
 
   // A board with nothing on it is a folder whose notes all failed; say so rather
   // than leaving a reader to wonder why the board is empty.
@@ -194,5 +195,5 @@ export function importObsidianVault(
       report.notes.push(`The board "${board.name}" has no cards.`);
     }
   }
-  return ok(report);
+  return Result.succeed(report);
 }

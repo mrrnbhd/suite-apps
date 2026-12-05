@@ -1,4 +1,4 @@
-import { fromEntries } from "remeda";
+import { Record as Rec } from "effect";
 import { isMap } from "../../records/values.js";
 import { mentionTargets, sameTargets } from "../../references.js";
 import { INDEX_ORIGIN } from "../constants.js";
@@ -27,7 +27,7 @@ export function referencesMethods(ctx: DocContext) {
 
     /** The derived index in the shape the snapshot consumes. */
     listReferences(): Record<string, string[]> {
-      return fromEntries(
+      return Rec.fromEntries(
         [...ctx.references.keys()]
           .map((cardId) => [cardId, ctx.api.cards.referencesFor(cardId)] as const)
           .filter(([, targets]) => targets.length > 0),
