@@ -186,6 +186,17 @@ describe("workspace reading", () => {
     assert.equal(result.e2e, false);
   });
 
+  it("runs every marked e2e suite when the change is global", () => {
+    const projects = readProjects(ROOT);
+    const result = computeAffected({
+      paths: ["scripts/gate.mjs"],
+      projects,
+      rows: PIPELINE,
+    });
+    assert.equal(result.e2e, true);
+    assert.ok(result.rows.some((row) => row.repo === "desk"));
+  });
+
   it("runs e2e only for a row that marks one", () => {
     const result = computeAffected({
       paths: ["superapps/desk/src/main.ts"],
