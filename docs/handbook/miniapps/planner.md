@@ -7,9 +7,9 @@ audience: user
 Planner is a day planner. Capture a task in a line, put it on a day, and keep the plan within the
 hours you actually have. A workspace is one document with tasks, days, notes and a capacity setting.
 
-- **Document:** `workspace.planner`, with one rolling backup beside it.
-- **Capture:** a single line with a date, project or estimate becomes a task.
-- **Sync:** a second device joins through the relay with a single-use invitation.
+A workspace is `workspace.planner`, with one rolling backup beside it. A capture line with a date,
+project or estimate becomes a task. A second device joins through the relay with a single-use
+invitation.
 
 ## Get started
 

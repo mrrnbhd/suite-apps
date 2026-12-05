@@ -7,11 +7,10 @@ audience: user
 Budget is an envelope budget. Money is recorded in whole minor units, never a floating-point
 amount. A budget holds accounts, monthly budgets, transactions, rules and reports.
 
-- **Document:** a `.budget` file. The miniapp keeps it in the superapp's document store; export a
-  `.budget` file for a copy that another machine can import.
-- **No network:** Budget has no bank sync, no network client and no analytics. Every number comes
-  from what you enter or import.
-- **Export:** CSV, QIF, native JSON or another `.budget`.
+A budget is one `.budget` file in the superapp's document store; export a `.budget` file for a copy
+that another machine can import. Budget has no bank sync, no network client and no analytics, so
+every number comes from what you enter or import. Export writes CSV, QIF, native JSON or another
+`.budget` file.
 
 ## Get started
 

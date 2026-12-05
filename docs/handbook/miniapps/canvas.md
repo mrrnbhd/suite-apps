@@ -8,9 +8,9 @@ Canvas is a visual thinking space. A workspace holds cards and boards: a card ca
 image or a link, and the same card can sit on more than one board. Editing it on one board changes it
 everywhere, because the boards are views of one workspace.
 
-- **Document:** one `.canvas` file. Images used in cards travel inside it.
-- **Reader:** a saved web page or EPUB opens as a read-only document.
-- **Export:** a readable JSON or Markdown copy, or an exact backup that restores byte-for-byte.
+A workspace is one `.canvas` file, and images used in cards travel inside it. A saved web page or
+EPUB opens as a read-only document. Export writes a readable JSON or Markdown copy; an exact backup
+restores byte-for-byte.
 
 ## Get started
 

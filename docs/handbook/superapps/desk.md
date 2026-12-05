@@ -26,13 +26,14 @@ side and keep separate data.
 
 ## What you see
 
-- **Home** opens first and lists installed miniapps, their widgets and the catalogue.
-- **Tabs** keep one miniapp per tab. Restarting Desk restores them.
-- **Settings → Miniapps** installs, updates, reinstalls and removes a signed miniapp. The record
-  beside each entry names the publisher, key fingerprint, version, capabilities and any refusal.
-- **Settings → Backup** writes one encrypted `.suitebackup` file and restores it.
-- **Command Surface** is one input with Capture, Command and Search modes. It reaches only a miniapp
-  that declares commands and that you allowed.
+Home opens first and lists installed miniapps, their widgets and the catalogue. Tabs keep one
+miniapp each, and restarting Desk restores them.
+
+Settings → Miniapps installs, updates, reinstalls and removes a signed miniapp; the record beside
+each entry names the publisher, key fingerprint, version, capabilities and any refusal. Settings →
+Backup writes one encrypted `.suitebackup` file and restores it. The Command Surface is one input
+with Capture, Command and Search modes, and it reaches only a miniapp that declares commands and
+that you allowed.
 
 The [Desk README](../../../superapps/desk/README.md) owns the boundary, the data paths and the
 development commands. [Desktop surface](../../developer/reference/desk-surface.md) records the
