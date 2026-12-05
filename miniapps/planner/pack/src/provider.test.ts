@@ -1,5 +1,5 @@
 import { SCHEMA_VERSION, WorkspaceDocument } from "./core/index.js";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "@effect/vitest";
 import {
   captureTask,
   handlePlannerCommand,
@@ -104,6 +104,67 @@ describe("Planner's Command Surface provider", () => {
     );
     expect(unknown.ok).toBe(false);
     expect(unknown.message).toContain("does not answer");
+  });
+
+  it("completes, moves and schedules a task through the command channel", () => {
+    const doc = documentWithInboxTask("Buy milk");
+    const task = doc.listTasks()[0];
+    if (task === undefined) throw new Error("expected an inbox task");
+
+    const completed = handlePlannerCommand(
+      doc,
+      {
+        kind: "commands",
+        commandId: "planner.complete-task",
+        scope: "global",
+        arguments: { taskId: task.id },
+      },
+      { now: () => now },
+    );
+    expect(completed.ok).toBe(true);
+    expect(doc.getTask(task.id)?.status).toBe("done");
+
+    const moved = handlePlannerCommand(
+      doc,
+      {
+        kind: "commands",
+        commandId: "planner.move-task",
+        scope: "global",
+        arguments: { taskId: task.id, date: "2026-11-25" },
+      },
+      { now: () => now },
+    );
+    expect(moved.ok).toBe(true);
+    expect(doc.getTask(task.id)?.scheduledFor).toBe("2026-11-25");
+
+    const scheduled = handlePlannerCommand(
+      doc,
+      {
+        kind: "commands",
+        commandId: "planner.schedule-task",
+        scope: "global",
+        arguments: { taskId: task.id, date: "tomorrow" },
+      },
+      { now: () => now },
+    );
+    expect(scheduled.ok).toBe(true);
+    expect(doc.getTask(task.id)?.scheduledFor).toBe("2026-11-25");
+  });
+
+  it("refuses a complete, move or schedule without its argument", () => {
+    const doc = documentWithInboxTask();
+    for (const commandId of [
+      "planner.complete-task",
+      "planner.move-task",
+      "planner.schedule-task",
+    ]) {
+      const response = handlePlannerCommand(
+        doc,
+        { kind: "commands", commandId, scope: "global", arguments: {} },
+        { now: () => now },
+      );
+      expect(response.ok).toBe(false);
+    }
   });
 
   it("lists today and inbox rows with ids and display metadata only", () => {

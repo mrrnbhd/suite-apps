@@ -1,5 +1,5 @@
 import { WorkspaceDocument } from "./core/index.js";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "@effect/vitest";
 import { projectReminders, reminderLink, taskIdFromLaunch } from "./projection";
 
 const NOW = new Date("2026-11-24T09:00:00.000Z");
