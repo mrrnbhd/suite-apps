@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "@effect/vitest";
 
 import type { DayRecord, Task } from "../schema";
 import { weekPlan } from "./weekPlan";
