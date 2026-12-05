@@ -102,7 +102,7 @@ superapp and the way in; the apps are miniapps now, and their last Flatpaks rema
 ## Sources
 
 The comparison above reads the [W3C MiniApp Standardization White
-Paper](https://www.w3.org/TR/miniapp-white-paper/) (§2.1.1 for the logic and view layers, §2.1.6 for
+Paper](https://www.w3.org/TR/mini-app-white-paper/) (§2.1.1 for the logic and view layers, §2.1.6 for
 single-instance multi-entry, §6.1–6.4 for security and privacy), and WeChat's own framework,
 operating-mechanism and update pages for packaging, lifecycle and updates. The identity section reads
 two compared sources: Antler Browser's [Local First Auth
