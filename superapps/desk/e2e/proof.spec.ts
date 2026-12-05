@@ -103,11 +103,13 @@ test("opens Home, visits Settings and creates a Screen document", {
     await test.step("Open the empty Home Screen", async () => {
       await expect(page.locator("#screen-name")).toHaveText("Home");
       await expect(page.locator(".home-empty")).toBeVisible();
+      const empty = page.locator(".home-empty");
       await expect(
-        page.getByText("Add an app from the catalogue, or install a signed file."),
+        empty.getByText("Add an app from the catalogue, or install a signed file."),
       ).toBeVisible();
-      await expect(page.getByRole("button", { name: "Install from a file…" })).toBeVisible();
-      await expect(page.getByRole("button", { name: "Add apps" })).toBeVisible();
+      // The shelf also offers this action, so scope to the empty state.
+      await expect(empty.getByRole("button", { name: "Install from a file…" })).toBeVisible();
+      await expect(empty.getByRole("button", { name: "Add apps" })).toBeVisible();
       await captureProofScreenshot(page, proofDir, "01-home-screen.png", testInfo);
     });
 
