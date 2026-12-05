@@ -159,10 +159,15 @@ export function decodeRecords(raw: string): Result.Result<BudgetSnapshot, Record
   return Result.succeed(snapshot);
 }
 
+/** A parsed JSON object, without narrowing the caller's `unknown` twice. */
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
 /** The highest schema version the envelope or its meta claims, before decoding can drop fields. */
 function claimedSchemaVersion(value: unknown): number | null {
-  if (typeof value !== "object" || value === null) return null;
-  const envelope = value as { schemaVersion?: unknown; meta?: unknown };
+  if (!isRecord(value)) return null;
+  const envelope = value;
   const versions: number[] = [];
   if (typeof envelope.schemaVersion === "number") versions.push(envelope.schemaVersion);
   if (typeof envelope.meta === "object" && envelope.meta !== null) {
