@@ -14,7 +14,9 @@ each app:
 | `superapps/desk` | `superapps/desk/AGENTS.md` and `README.md` | `node scripts/gate.mjs --only desk` |
 
 The full gate is `node scripts/gate.mjs`; `--fresh` proves the commit rather
-than the working tree. Use `mise exec --` so the Node and pnpm versions pinned
+than the working tree. The root scripts a person and CI share are
+`pnpm check:fast` (edit loop), `pnpm check:changed` (affected rows) and
+`pnpm check` (full gate). Use `mise exec --` so the Node and pnpm versions pinned
 in `package.json` resolve.
 Every app's row is now its own pack; no row runs a shell. The gate runs a row's
 e2e suite after the repository checks pass, under `xvfb-run` when there is no
@@ -73,8 +75,13 @@ to `main` is only an explicit owner checkpoint.
   `build` are already scoped; keep them that way.
 - `@suite/desktop` is the shared Electron policy package. The host is the only
   Electron app left.
-- Biome and Vitest versions are per-repo on purpose. Do not hoist a newer one
-  without running the owning app's gate.
+- One root toolchain: `tsconfig.base.json`, `biome.json` and the Vitest entry at
+  the repository root. A package override is only for a real platform or build
+  need (React `jsx`, DOM vs Node `lib`, a build output). Do not add a package
+  Biome config or a second Vitest pattern.
+- Effect 4.2.0 and `@effect/vitest` 4.2.0 are pinned exactly at the root and move
+  together. Do not add a second FP utility library.
+- No Nx, Turborepo or remote cache. pnpm's workspace graph is the scheduler.
 
 ## Product constraints
 
@@ -108,8 +115,8 @@ not run Claude Code or Codex hook manifests, so keep enforceable checks in the g
    `Context.Service`/`Layer`, `@effect/vitest`, `production.md` and `code-review.md`. Do not mix
    Effect 3 and Effect 4.
 3. **Requirements and quality bar:** use `interview-me` before a non-trivial feature.
-   `CONSTRAINTS.md` is the written bar once `constraint-driven-development` creates it; until then
-   `docs/spec/standards.md` and the gate are the current bar. Never weaken a check to pass.
+   Read [CONSTRAINTS.md](CONSTRAINTS.md) before writing code; it is the written bar.
+   Do not weaken it to make a change pass. Never weaken a check to pass.
 4. **UI and design:** defer to `impeccable`, [`DESIGN.md`](DESIGN.md) and the
    [Storybook workbench](docs/design/storybook-workbench.md).
 5. **Orchestration:** Orca owns worktrees and multi-agent coordination. Never delete an Orca-managed
@@ -120,6 +127,16 @@ not run Claude Code or Codex hook manifests, so keep enforceable checks in the g
 7. **Docs and prose:** use `writing-diataxis-documentation` for structure and `humanize` for the
    prose pass (`--profile=docs`; `--profile=commit` for commits). Do not let a prose pass rewrite
    `CONSTRAINTS.md`, `PRODUCT.md`, `DESIGN.md` or the spec.
+
+## Learning more about Effect
+
+This repository uses the Effect TypeScript library (4.x, pinned exactly).
+
+Before writing any Effect code, first read `node_modules/effect/AGENTS.md`
+**completely**, and follow the links in the file when required. If you need to
+learn more about a particular Effect API or concept that the guide does not
+cover, search the source in `node_modules/effect/src`. Once Effect is installed,
+that package and its source are the authority over any remembered API.
 
 ## Design work
 

@@ -26,7 +26,7 @@ export default defineConfig({
     projects: [
       {
         test: {
-          name: "core",
+          name: "planner-core",
           environment: "node",
           include: ["src/core/**/*.test.ts"],
         },
@@ -42,7 +42,7 @@ export default defineConfig({
           ],
         },
         test: {
-          name: "pack",
+          name: "planner-pack",
           environment: "jsdom",
           include: ["src/**/*.test.{ts,tsx}"],
           exclude: ["src/core/**"],

@@ -1,24 +1,27 @@
 {
-  "$schema": "https://biomejs.dev/schemas/2.6.4/schema.json",
+  "$schema": "https://biomejs.dev/schemas/2.6.6/schema.json",
   "vcs": {
     "enabled": true,
     "clientKind": "git",
-    "useIgnoreFile": false,
-    "root": "../.."
+    "useIgnoreFile": true
   },
   "files": {
     "ignoreUnknown": true,
     "includes": [
-      "**",
-      "!**/dist",
-      "!**/node_modules",
-      "!**/release",
-      "!**/coverage",
-      "!**/*.tsbuildinfo",
-      "!**/*.log",
-      "!**/.DS_Store",
-      "!**/test-results",
-      "!**/playwright-report"
+      "packages/*/src/**",
+      "packages/*/scripts/**",
+      "packages/*/.storybook/**",
+      "superapps/*/src/**",
+      "superapps/*/scripts/**",
+      "superapps/*/e2e/**",
+      "miniapps/*/src/**",
+      "miniapps/*/pack/src/**",
+      "miniapps/*/scripts/**",
+      "services/**/src/**",
+      "services/**/scripts/**",
+      "scripts/**",
+      "*.mjs",
+      "*.ts"
     ]
   },
   "formatter": {
@@ -54,7 +57,7 @@
   },
   "overrides": [
     {
-      "includes": ["packs/**"],
+      "includes": ["superapps/desk/packs/**"],
       "linter": {
         "rules": {
           "correctness": {

@@ -23,14 +23,14 @@ export default defineConfig({
     projects: [
       {
         test: {
-          name: "host",
+          name: "relay-host",
           environment: "node",
           include: ["packages/host/src/**/*.test.ts"],
         },
       },
       {
         test: {
-          name: "server",
+          name: "relay-server",
           environment: "node",
           include: ["src/**/*.test.ts"],
         },
@@ -40,7 +40,7 @@ export default defineConfig({
         // pure. Its wiring lives in `main.ts`, which needs a display and is exercised by a
         // packaged run instead.
         test: {
-          name: "app",
+          name: "relay-app",
           environment: "node",
           include: ["app/src/**/*.test.ts"],
         },

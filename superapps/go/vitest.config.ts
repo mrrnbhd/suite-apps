@@ -16,14 +16,14 @@ export default defineConfig({
     projects: [
       {
         test: {
-          name: "contract",
+          name: "go-contract",
           environment: "node",
           include: ["src/contract/**/*.test.ts"],
         },
       },
       {
         test: {
-          name: "app",
+          name: "go-app",
           environment: "node",
           include: ["src/**/*.test.ts", "src/**/*.test.tsx"],
           exclude: ["src/contract/**"],

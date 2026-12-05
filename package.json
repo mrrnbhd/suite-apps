@@ -11,6 +11,18 @@
   "scripts": {
     "check": "node scripts/gate.mjs",
     "check:all": "node scripts/gate.mjs",
+    "check:fast": "node scripts/check-fast.mjs",
+    "check:changed": "node scripts/check-changed.mjs",
+    "check:architecture": "node scripts/architecture.mjs",
+    "check:floor": "node scripts/floor-guard.mjs",
+    "check:test-layout": "node scripts/tests-beside-code.mjs",
+    "check:security": "pnpm audit --audit-level high",
+    "check:mutation": "node scripts/mutation.mjs",
+    "typecheck": "node scripts/tasks.mjs typecheck",
+    "lint": "biome check packages/miniapp packages/miniapp-runtime packages/superapp-runtime packages/sync superapps/desk superapps/go services/relay",
+    "lint:all": "biome check packages superapps miniapps services scripts",
+    "test": "node scripts/tasks.mjs test",
+    "docs": "node scripts/docs-check.mjs && node --test scripts/spec.test.mjs scripts/spec-golden.test.mjs",
     "gate:fresh": "node scripts/gate.mjs --fresh",
     "docs:check": "node scripts/docs-check.mjs",
     "proof": "node scripts/proof-of-changes.mjs",
@@ -39,10 +51,19 @@
     "prepare": "husky"
   },
   "devDependencies": {
+    "@biomejs/biome": "2.6.6",
     "@commitlint/cli": "^21.2.4",
     "@commitlint/config-conventional": "^21.2.4",
+    "@effect/vitest": "4.2.0",
+    "@stryker-mutator/core": "10.1.1",
+    "@stryker-mutator/vitest-runner": "10.1.1",
     "@suite/miniapp": "workspace:*",
     "@suite/superapp-runtime": "workspace:*",
-    "husky": "^9.1.7"
+    "@vitest/coverage-v8": "5.1.0",
+    "effect": "4.2.0",
+    "husky": "^9.1.7",
+    "typescript": "5.9.3",
+    "vite": "8.3.8",
+    "vitest": "5.1.0"
   }
 }

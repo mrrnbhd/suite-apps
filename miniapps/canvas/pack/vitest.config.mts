@@ -49,7 +49,7 @@ export default defineConfig({
         // Canvas's document layer. The shell row used to run these; the pack owns them now.
         extends: true,
         test: {
-          name: "graph",
+          name: "canvas-graph",
           environment: "node",
           include: ["../src/graph/**/*.test.ts"],
         },
@@ -58,7 +58,7 @@ export default defineConfig({
         // The Obsidian importer reads a vault into the same graph, so it runs beside it.
         extends: true,
         test: {
-          name: "import-obsidian",
+          name: "canvas-import-obsidian",
           environment: "node",
           include: ["../src/import-obsidian/**/*.test.ts"],
         },
@@ -66,7 +66,7 @@ export default defineConfig({
       {
         extends: true,
         test: {
-          name: "pack",
+          name: "canvas-pack",
           environment: "jsdom",
           include: ["src/**/*.test.{ts,tsx}", "../src/**/*.test.{ts,tsx}"],
           exclude: ["../src/graph/**", "../src/import-obsidian/**"],

@@ -95,8 +95,10 @@ jobs:
       - name: Spec check (when the spec is present)
         if: hashFiles('scripts/spec.test.mjs') != ''
         run: node --test scripts/spec.test.mjs
-      - name: Docs links
-        run: pnpm docs:check
+      - name: Fast gate
+        # The same command a person runs after an edit: lint, types, the
+        # architecture boundary, the floor, the test layout and docs links.
+        run: pnpm check:fast
       - name: Docs index
         run: pnpm docs:index
       - name: Docs index check
