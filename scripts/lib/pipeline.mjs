@@ -27,7 +27,9 @@ export const PIPELINE = [
   { repo: "canvas", package: "@suite/canvas", dir: "miniapps/canvas" },
   // Planner's shell is retired: the signed miniapp is the app and the only build.
   { repo: "planner", package: "@suite/planner", dir: "miniapps/planner" },
-  // Budget's shell is retired: the signed miniapp is the app and the only build.
+  // Budget's shell is retired: the signed miniapp is the app and the only build. It has
+  // no browser e2e path of its own; the workbench stories in @suite/ui render every
+  // screen under axe, and the pack render test drives open, edit, export and re-import.
   { repo: "budget", package: "@suite/budget", dir: "miniapps/budget" },
   { repo: "go", package: "@suite/go", dir: "superapps/go" },
 ];
