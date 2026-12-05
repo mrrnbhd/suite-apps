@@ -1,7 +1,14 @@
 import { mkdir, mkdtemp, readdir, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { _electron as electron, expect, type Page, type TestInfo, test } from "@playwright/test";
+import {
+  type ElectronApplication,
+  _electron as electron,
+  expect,
+  type Page,
+  type TestInfo,
+  test,
+} from "@playwright/test";
 
 function isHeadless(): boolean {
   return (
@@ -55,6 +62,16 @@ async function captureProofScreenshot(
   await testInfo.attach(filename.replace(/\.png$/u, ""), {
     path: shot,
     contentType: "image/png",
+  });
+}
+
+/** Desk renders the tab picker in its own overlay window, not in the chrome. */
+async function overlayWindow(app: ElectronApplication): Promise<Page> {
+  const existing = app.windows().find((window) => window.url().includes("/overlay.html"));
+  if (existing !== undefined) return existing;
+  return app.waitForEvent("window", {
+    predicate: (window) => window.url().includes("/overlay.html"),
+    timeout: 20_000,
   });
 }
 
@@ -115,7 +132,8 @@ test("opens Home, visits Settings and creates a Screen document", {
 
     await test.step("Open Settings from the picker and change Home", async () => {
       await page.getByRole("button", { name: "New tab" }).click();
-      await page.getByRole("option", { name: /^Settings/u }).click();
+      const picker = await overlayWindow(app);
+      await picker.getByRole("option", { name: /^Settings/u }).click();
       await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
 
       await page.locator('#settings-nav button[data-section="home"]').click();
@@ -129,7 +147,8 @@ test("opens Home, visits Settings and creates a Screen document", {
     await test.step("Create and open a Focus Screen document", async () => {
       // The picker's New screen asks the Screens manager for the name field.
       await page.getByRole("button", { name: "New tab" }).click();
-      await page.getByRole("option", { name: /^New screen/u }).click();
+      const picker = await overlayWindow(app);
+      await picker.getByRole("option", { name: /^New screen/u }).click();
       await page.getByLabel("New Screen name").fill("Focus");
       await page.getByRole("button", { name: "Create Screen" }).click();
 
