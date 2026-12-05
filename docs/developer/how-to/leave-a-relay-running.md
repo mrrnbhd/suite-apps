@@ -95,7 +95,7 @@ Start the relay with both files:
 
 ```sh
 suite-sync serve \
-  --superapp 0.0.0.0 --port 8787 --trust-all --trust-all-remote \
+  --host 0.0.0.0 --port 8787 --trust-all --trust-all-remote \
   --tls-cert ~/.config/suite-sync/tls/relay-cert.pem \
   --tls-key ~/.config/suite-sync/tls/relay-key.pem
 ```
@@ -125,11 +125,11 @@ that is a different decision, the CLI refuses it until you say so:
 
 ```sh
 # refused: --trust-all on an address other machines can reach
-# suite-sync serve --superapp 0.0.0.0 --trust-all
+# suite-sync serve --host 0.0.0.0 --trust-all
 
 # accepted, and the status line says what it now is
 suite-sync serve \
-  --superapp 0.0.0.0 --trust-all --trust-all-remote \
+  --host 0.0.0.0 --trust-all --trust-all-remote \
   --tls-cert ~/.config/suite-sync/tls/relay-cert.pem \
   --tls-key ~/.config/suite-sync/tls/relay-key.pem
 ```
@@ -160,7 +160,7 @@ serves loopback with the store in the app's data directory, and a relay other de
 acknowledgement, the reachable address and the pair from step 2:
 
 ```sh
-SUITE_SYNC_ARGS=--trust-all-remote --superapp 0.0.0.0 \
+SUITE_SYNC_ARGS=--trust-all-remote --host 0.0.0.0 \
   --tls-cert /home/you/.var/app/run.suite.sync/data/tls/relay-cert.pem \
   --tls-key /home/you/.var/app/run.suite.sync/data/tls/relay-key.pem
 ```

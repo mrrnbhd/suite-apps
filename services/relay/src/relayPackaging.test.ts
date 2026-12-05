@@ -48,7 +48,7 @@ describe("relay packaging", () => {
   it("every `serve` line in the how-to is a command this CLI accepts", () => {
     // The page wraps long commands with a trailing backslash. Join those lines
     // before splitting flags, or the parser sees the backslash as an argument.
-    const lines = read("../../docs/operate/relay.md")
+    const lines = read("../../docs/developer/how-to/leave-a-relay-running.md")
       .split("\n")
       .map((line) => withoutComment(line.trim()));
     const commands: string[] = [];

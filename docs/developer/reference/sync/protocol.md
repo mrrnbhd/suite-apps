@@ -212,7 +212,7 @@ The transport is a WebSocket at `/sync` with a `/health` HTTP route.
   written down.
 - `error` codes: `protocol-version`, `not-joined`, `malformed`, `unknown`. A refused frame, role,
   invite or removal is answered with `refused` and its reason.
-- The relay binds to `127.0.0.1` by default; `--superapp` is explicit. Loopback may serve `ws://`. Any
+- The relay binds to `127.0.0.1` by default; `--host` is explicit. Loopback may serve `ws://`. Any
   address other machines can reach serves `wss://` with `--tls-cert` and `--tls-key`; the relay
   refuses a plaintext bind there unless `--allow-plaintext` makes that exposure explicit. TLS is
   transport-only: the certificate is self-signed, so clients pin its SHA-256 fingerprint rather than

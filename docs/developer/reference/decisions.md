@@ -655,7 +655,7 @@ watches, not a module inside the superapp process.
 
 Implemented on 2026-11-25 in `superapps/desk` and `services/relay`:
 
-- `services/relay/src/child.ts` is the relay entry. It takes `--store` (and optionally `--superapp` and
+- `services/relay/src/child.ts` is the relay entry. It takes `--store` (and optionally `--host` and
   `--port`), starts the same relay `serve` starts, and writes one JSON readiness line. `stop` closes
   the listener, console and store before it reports `stopped`; the relay refuses a document, file,
   workspace or data-root argument by name.

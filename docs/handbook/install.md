@@ -71,7 +71,7 @@ runs it, a person runs the headless CLI from a checkout or from the last `run.su
 signed remote keeps. There is no new build and no tray app:
 
 ```sh
-node services/relay/dist/cli.js serve --superapp 127.0.0.1 --port 8787 --trust-all
+node services/relay/dist/cli.js serve --host 127.0.0.1 --port 8787 --trust-all
 ```
 
 The relay remains a separate trust boundary: it stores sealed frames, never a document.
