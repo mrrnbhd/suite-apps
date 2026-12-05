@@ -16,5 +16,8 @@
       "name": { "singular": "Canvas", "plural": "Canvases" },
       "mode": "multi"
     }
-  ]
+  ],
+  "sync": {
+    "documents": ["canvas"]
+  }
 }
