@@ -26,7 +26,9 @@ export const PIPELINE = [
   { repo: "help", package: "@suite/help", dir: "miniapps/help" },
   // Canvas's shell is retired: the signed miniapp is the app and the only build.
   { repo: "canvas", package: "@suite/canvas", dir: "miniapps/canvas" },
-  // Planner's shell is retired: the signed miniapp is the app and the only build.
+  // Planner's shell is retired: the signed miniapp is the app and the only build. Its surface has
+  // no browser path of its own: the pack is exercised by its own jsdom suite and by the workbench
+  // stories under axe in `@suite/ui`, so this row runs no e2e suite rather than a second copy.
   { repo: "planner", package: "@suite/planner", dir: "miniapps/planner" },
   // Budget's shell is retired: the signed miniapp is the app and the only build. It has
   // no browser e2e path of its own; the workbench stories in @suite/ui render every
