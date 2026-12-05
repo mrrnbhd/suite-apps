@@ -3533,6 +3533,183 @@
       ]
     },
     {
+      "id": "miniapps-budget-screens--accounts",
+      "title": "Miniapps/Budget/Screens",
+      "root": "Miniapps",
+      "name": "Accounts",
+      "importPath": "../../miniapps/budget/pack/src/renderer/workbench/Budget.stories.tsx",
+      "module": "miniapps/budget/pack/src/renderer/workbench/Budget.stories.tsx",
+      "tags": [
+        "miniapp:budget",
+        "layer:surface",
+        "status:ready"
+      ]
+    },
+    {
+      "id": "miniapps-budget-screens--export",
+      "title": "Miniapps/Budget/Screens",
+      "root": "Miniapps",
+      "name": "Export",
+      "importPath": "../../miniapps/budget/pack/src/renderer/workbench/Budget.stories.tsx",
+      "module": "miniapps/budget/pack/src/renderer/workbench/Budget.stories.tsx",
+      "tags": [
+        "miniapp:budget",
+        "layer:surface",
+        "status:ready",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "miniapps-budget-screens--import",
+      "title": "Miniapps/Budget/Screens",
+      "root": "Miniapps",
+      "name": "Import",
+      "importPath": "../../miniapps/budget/pack/src/renderer/workbench/Budget.stories.tsx",
+      "module": "miniapps/budget/pack/src/renderer/workbench/Budget.stories.tsx",
+      "tags": [
+        "miniapp:budget",
+        "layer:surface",
+        "status:ready",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "miniapps-budget-screens--library",
+      "title": "Miniapps/Budget/Screens",
+      "root": "Miniapps",
+      "name": "Library",
+      "importPath": "../../miniapps/budget/pack/src/renderer/workbench/Budget.stories.tsx",
+      "module": "miniapps/budget/pack/src/renderer/workbench/Budget.stories.tsx",
+      "tags": [
+        "miniapp:budget",
+        "layer:surface",
+        "status:ready",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "miniapps-budget-screens--library-empty",
+      "title": "Miniapps/Budget/Screens",
+      "root": "Miniapps",
+      "name": "Library Empty",
+      "importPath": "../../miniapps/budget/pack/src/renderer/workbench/Budget.stories.tsx",
+      "module": "miniapps/budget/pack/src/renderer/workbench/Budget.stories.tsx",
+      "tags": [
+        "miniapp:budget",
+        "layer:surface",
+        "status:ready"
+      ]
+    },
+    {
+      "id": "miniapps-budget-screens--library-error",
+      "title": "Miniapps/Budget/Screens",
+      "root": "Miniapps",
+      "name": "Library Error",
+      "importPath": "../../miniapps/budget/pack/src/renderer/workbench/Budget.stories.tsx",
+      "module": "miniapps/budget/pack/src/renderer/workbench/Budget.stories.tsx",
+      "tags": [
+        "miniapp:budget",
+        "layer:surface",
+        "status:ready"
+      ]
+    },
+    {
+      "id": "miniapps-budget-screens--library-loading",
+      "title": "Miniapps/Budget/Screens",
+      "root": "Miniapps",
+      "name": "Library Loading",
+      "importPath": "../../miniapps/budget/pack/src/renderer/workbench/Budget.stories.tsx",
+      "module": "miniapps/budget/pack/src/renderer/workbench/Budget.stories.tsx",
+      "tags": [
+        "miniapp:budget",
+        "layer:surface",
+        "status:ready"
+      ]
+    },
+    {
+      "id": "miniapps-budget-screens--month",
+      "title": "Miniapps/Budget/Screens",
+      "root": "Miniapps",
+      "name": "Month",
+      "importPath": "../../miniapps/budget/pack/src/renderer/workbench/Budget.stories.tsx",
+      "module": "miniapps/budget/pack/src/renderer/workbench/Budget.stories.tsx",
+      "tags": [
+        "miniapp:budget",
+        "layer:surface",
+        "status:ready",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "miniapps-budget-screens--payees",
+      "title": "Miniapps/Budget/Screens",
+      "root": "Miniapps",
+      "name": "Payees",
+      "importPath": "../../miniapps/budget/pack/src/renderer/workbench/Budget.stories.tsx",
+      "module": "miniapps/budget/pack/src/renderer/workbench/Budget.stories.tsx",
+      "tags": [
+        "miniapp:budget",
+        "layer:surface",
+        "status:ready",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "miniapps-budget-screens--reports",
+      "title": "Miniapps/Budget/Screens",
+      "root": "Miniapps",
+      "name": "Reports",
+      "importPath": "../../miniapps/budget/pack/src/renderer/workbench/Budget.stories.tsx",
+      "module": "miniapps/budget/pack/src/renderer/workbench/Budget.stories.tsx",
+      "tags": [
+        "miniapp:budget",
+        "layer:surface",
+        "status:ready"
+      ]
+    },
+    {
+      "id": "miniapps-budget-screens--rules",
+      "title": "Miniapps/Budget/Screens",
+      "root": "Miniapps",
+      "name": "Rules",
+      "importPath": "../../miniapps/budget/pack/src/renderer/workbench/Budget.stories.tsx",
+      "module": "miniapps/budget/pack/src/renderer/workbench/Budget.stories.tsx",
+      "tags": [
+        "miniapp:budget",
+        "layer:surface",
+        "status:ready",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "miniapps-budget-screens--schedules",
+      "title": "Miniapps/Budget/Screens",
+      "root": "Miniapps",
+      "name": "Schedules",
+      "importPath": "../../miniapps/budget/pack/src/renderer/workbench/Budget.stories.tsx",
+      "module": "miniapps/budget/pack/src/renderer/workbench/Budget.stories.tsx",
+      "tags": [
+        "miniapp:budget",
+        "layer:surface",
+        "status:ready",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "miniapps-budget-screens--transaction-entry",
+      "title": "Miniapps/Budget/Screens",
+      "root": "Miniapps",
+      "name": "Transaction Entry",
+      "importPath": "../../miniapps/budget/pack/src/renderer/workbench/Budget.stories.tsx",
+      "module": "miniapps/budget/pack/src/renderer/workbench/Budget.stories.tsx",
+      "tags": [
+        "miniapp:budget",
+        "layer:surface",
+        "status:ready",
+        "play-fn"
+      ]
+    },
+    {
       "id": "miniapps-canvas-board-miniature--catppuccin-dark",
       "title": "Miniapps/Canvas/Board miniature",
       "root": "Miniapps",
