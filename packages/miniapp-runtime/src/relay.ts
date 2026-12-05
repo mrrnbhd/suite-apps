@@ -21,6 +21,10 @@ export {
   type SyncLifecycleOptions,
   type SyncStatus,
 } from "./core.js";
+export {
+  createHostRelaySocketFactory,
+  type HostRelaySocketOptions,
+} from "./hostRelaySocket.js";
 export type { ContactsStore } from "./stores/contacts.js";
 export type { CursorStore } from "./stores/cursor.js";
 export { createSyncStoresFor, type SyncStores } from "./stores/factory.js";

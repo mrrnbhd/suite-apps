@@ -7,7 +7,7 @@ import {
   memoryFiles,
   memoryRecents,
 } from "./test/fakeHost";
-import { memoryScopedFiles } from "./sync/testFiles";
+import { memoryScopedFiles } from "./test/scopedFiles";
 
 const now = new Date("2026-11-24T09:00:00.000Z");
 
