@@ -172,6 +172,17 @@ describe("workspace reading", () => {
       result.rows.map((row) => row.repo),
       ["desk"],
     );
+    // Desk marks an e2e suite, so its change pulls the browser proof in.
+    assert.equal(result.e2e, true);
+  });
+
+  it("leaves e2e off for a row that does not mark one", () => {
+    const projects = readProjects(ROOT);
+    const result = computeAffected({
+      paths: ["miniapps/chat/pack/src/schema.ts"],
+      projects,
+      rows: PIPELINE,
+    });
     assert.equal(result.e2e, false);
   });
 
