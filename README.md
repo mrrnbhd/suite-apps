@@ -46,7 +46,7 @@ and `--check-readme` fails when either drifts.
 
 | Channel | Suite Desk (Linux) | Suite Desk (Windows) | Suite Go | Page |
 | --- | --- | --- | --- | --- |
-| `stable` | `flatpak install --user suite run.suite.desk` | [Suite-Desk-Setup.exe](https://github.com/mrrnbhd/suite-apps/releases/latest) | [`suite-go.apk`](https://github.com/mrrnbhd/suite-apps/releases/latest/download/suite-go.apk) | [`suite-<date>`](https://github.com/mrrnbhd/suite-apps/releases/latest) |
+| `stable` | `flatpak install --user suite run.suite.desk` | [Suite-Desk-Setup.exe](https://github.com/mrrnbhd/suite-apps/releases/latest/download/Suite-Desk-Setup.exe) | [`suite-go.apk`](https://github.com/mrrnbhd/suite-apps/releases/latest/download/suite-go.apk) | [`suite-<date>`](https://github.com/mrrnbhd/suite-apps/releases/latest) |
 
 ### Pre-Release
 
