@@ -33,8 +33,14 @@ overrides:
   # electron-builder, Storybook's docgen plugin and Stryker, never by a shipped
   # bundle. Each selector names the vulnerable range only, so a package that
   # needs an older API line keeps it.
-  "glob@>=9.0.0 <=14.0.1": 14.0.6
-  "minimatch@>=7.0.0 <11.0.1": 11.0.9
+  #
+  # glob 7.2.3 (via @electron/asar 3 and temp→rimraf 2) is the final 7.x
+  # release and has no fixed 7.x line. The only fix is glob 14, whose
+  # promise-only API breaks both consumers, so that line stays. Dependabot
+  # cannot open a PR for it, and its alert is dismissed as a build-only risk
+  # rather than attempted through a version bump.
+  "glob@>=9.0.0 <=14.0.5": 14.0.6
+  "minimatch@>=7.0.0 <11.0.10": 11.0.10
   # tar is reached by electron-builder, @capacitor/cli and node-gyp. The 7.x
   # line has HIGH extraction advisories whose first fixed release is 8.0.2;
   # every consumer still declares ^7.5, so pin the fixed line explicitly.
