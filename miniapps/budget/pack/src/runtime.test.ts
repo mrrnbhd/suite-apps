@@ -4,6 +4,9 @@ import {
   decodeBudgetFile,
   encodeRecords,
 } from "./core/index.js";
+import { existsSync, readFileSync } from "node:fs";
+import { gunzipSync } from "node:zlib";
+import { join } from "node:path";
 import { afterEach, describe, expect, it } from "@effect/vitest";
 import { type BudgetMiniapp, type BudgetSuperapp, createBudgetMiniapp } from "./runtime";
 import {
@@ -24,6 +27,18 @@ const baseInput: CreateBudgetInput = {
 function fixedClock(): Date {
   return new Date("2026-02-03T04:05:06.000Z");
 }
+
+const versionOneFile = (() => {
+  for (const base of [
+    process.cwd(),
+    join(process.cwd(), "pack"),
+    join(process.cwd(), "miniapps/budget/pack"),
+  ]) {
+    const path = join(base, "src/core/loro/fixtures/current-v1.budget.gz");
+    if (existsSync(path)) return gunzipSync(readFileSync(path)).toString("utf8");
+  }
+  throw new Error("the version 1 fixture is missing");
+})();
 
 function setup(host: Partial<BudgetSuperapp> = {}): {
   miniapp: BudgetMiniapp;
@@ -186,6 +201,24 @@ describe("the budget library", () => {
     expect(entries.map((entry) => entry.id)).toEqual([good.entry.id]);
     expect(miniapp.notices().join(" ")).toMatch(/left out of the library/u);
   });
+
+  it("migrates a stored version 1 snapshot and saves the current schema", async () => {
+    const { miniapp, documents } = setup();
+    active = miniapp;
+
+    const decoded = decodeBudgetFile(versionOneFile);
+    if (Result.isFailure(decoded)) throw decoded.failure;
+    documents.files.set("v1.budget", decoded.success);
+
+    const opened = await miniapp.bridge.openBudget("v1.budget");
+    expect(opened.entry.name).toBe("Household");
+
+    const stored = documents.files.get("v1.budget");
+    expect(stored).toBeDefined();
+    const snapshot = BudgetDocument.fromSnapshot(stored as Uint8Array).getSnapshot();
+    expect(snapshot.meta.schemaVersion).toBe(2);
+    expect(snapshot.meta.name).toBe("Household");
+  });
 });
 
 describe("snapshots and durability", () => {
@@ -321,6 +354,19 @@ describe("external files", () => {
     expect(source.canceled).toBe(false);
     expect(source.name).toBe("picker-input");
     expect(source.text).toContain("Date,Amount");
+  });
+
+  it("refuses a records import from a newer schema with its own sentence", async () => {
+    const { miniapp, files } = setup();
+    active = miniapp;
+    const created = await miniapp.bridge.createBudget(baseInput);
+    const snapshot = BudgetDocument.fromSnapshot(await miniapp.bridge.loadSnapshot()).getSnapshot();
+    const envelope = JSON.parse(encodeRecords(snapshot)) as { schemaVersion: number };
+    envelope.schemaVersion = 99;
+
+    files.openQueue.push(new TextEncoder().encode(JSON.stringify(envelope)));
+    await expect(miniapp.bridge.importBudget()).rejects.toThrow(/schema 99/u);
+    expect(miniapp.documentId()).toBe(created.entry.id);
   });
 
   it("writes JSON, CSV and QIF records through pickSave", async () => {

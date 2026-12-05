@@ -6,7 +6,7 @@ import { Result } from "effect";
 
 import { decodeBudgetFile } from "../file/budgetFile";
 import { decodeRecords } from "../file/recordsFile";
-import { BudgetDocument } from "./BudgetDocument";
+import { BudgetDocument, BudgetDocumentError } from "./BudgetDocument";
 
 const budgetFile = gunzipSync(
   readFileSync(new URL("./fixtures/current-v1.budget.gz", import.meta.url)),
@@ -57,5 +57,49 @@ describe("the version 1 migration", () => {
     expect(snapshot.meta.name).toBe("Household");
     expect(snapshot.accounts).toHaveLength(2);
     expect(snapshot.transactions.length).toBeGreaterThan(0);
+  });
+
+  it("refuses a records export whose envelope names a newer schema", () => {
+    const envelope = JSON.parse(recordsFile) as Record<string, unknown>;
+    envelope.schemaVersion = 99;
+
+    const decoded = decodeRecords(JSON.stringify(envelope));
+    if (Result.isSuccess(decoded)) throw new Error("a newer schema was accepted");
+    expect(decoded.failure.code).toBe("unsupported-version");
+    expect(decoded.failure.message).toContain("schema 99");
+    expect(decoded.failure.message).toContain("newer Suite Budget");
+  });
+
+  it("refuses a records export whose meta names a newer schema", () => {
+    const envelope = JSON.parse(recordsFile) as {
+      meta: Record<string, unknown>;
+      schemaVersion: number;
+    };
+    envelope.schemaVersion = 1;
+    envelope.meta.schemaVersion = 99;
+
+    const decoded = decodeRecords(JSON.stringify(envelope));
+    if (Result.isSuccess(decoded)) throw new Error("a newer meta schema was accepted");
+    expect(decoded.failure.code).toBe("unsupported-version");
+    expect(decoded.failure.message).toContain("schema 99");
+  });
+
+  it("reports an unparsable records meta instead of throwing", () => {
+    const envelope = JSON.parse(recordsFile) as {
+      meta: Record<string, unknown>;
+      schemaVersion: number;
+    };
+    envelope.meta.schemaVersion = "two";
+
+    const decoded = decodeRecords(JSON.stringify(envelope));
+    if (Result.isSuccess(decoded)) throw new Error("an unparsable meta was accepted");
+    expect(decoded.failure.code).toBe("invalid-records");
+  });
+
+  it("reports a corrupt migration meta as a BudgetDocumentError", () => {
+    const doc = BudgetDocument.create({ name: "Corrupt" });
+    doc.loro.getMap("meta").set("schemaVersion", "one");
+
+    expect(() => BudgetDocument.fromSnapshot(doc.snapshot())).toThrow(BudgetDocumentError);
   });
 });
