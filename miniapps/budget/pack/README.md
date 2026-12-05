@@ -14,7 +14,7 @@ Budget's renderer and document layer as one signed miniapp. The layout follows
 - `src/renderer/` is Budget's one renderer source: styles, tests and test setup.
   The Electron shell is retired; the miniapp is the app and its version lives in
   `miniapps/budget/package.json`.
-- `src/` also holds the prelude and the bridge, with their tests. The runtime module is
+- `src/` also holds the prelude and the runtime, with their tests. The runtime module is
   the adapter over `@suite/miniapp-runtime`'s shared save, boundary, picker and
   notice runtime: it keeps Budget's library entries, snapshot policy and file
   codec. `src/Render.test.tsx` mounts the renderer over the prelude and opens,

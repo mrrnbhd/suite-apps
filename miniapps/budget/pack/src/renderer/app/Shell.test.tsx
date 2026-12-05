@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { afterEach, beforeEach, describe, expect, it, vi } from "@effect/vitest";
 
 import { DocumentReplica, WorkspaceContext } from "../store/snapshotStore";
-import { useUiStore } from "../state/atoms";
+import { UiAtomsProvider, useUiStore } from "../state/atoms";
 import { Shell } from "./Shell";
 
 /**
@@ -69,13 +69,15 @@ describe("Budget's phone navigation", () => {
   function renderShell() {
     replica = setup();
     render(
-      <WorkspaceContext.Provider value={replica}>
-        <Shell
-          onCloseBudget={() => undefined}
-          onExportBudget={() => undefined}
-          onExportRecords={() => undefined}
-        />
-      </WorkspaceContext.Provider>,
+      <UiAtomsProvider>
+        <WorkspaceContext.Provider value={replica}>
+          <Shell
+            onCloseBudget={() => undefined}
+            onExportBudget={() => undefined}
+            onExportRecords={() => undefined}
+          />
+        </WorkspaceContext.Provider>
+      </UiAtomsProvider>,
     );
     return replica;
   }

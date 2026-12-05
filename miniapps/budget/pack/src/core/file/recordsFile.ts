@@ -6,6 +6,7 @@ import {
   type Mutable,
   type BudgetSnapshot,
   budgetMetaSchema,
+  SCHEMA_VERSION,
   categoryGroupSchema,
   categorySchema,
   dashboardSchema,
@@ -126,6 +127,17 @@ export function decodeRecords(raw: string): Result.Result<BudgetSnapshot, Record
     }
   }
 
+  const claimedSchema = claimedSchemaVersion(value);
+  if (claimedSchema !== null && claimedSchema > SCHEMA_VERSION) {
+    return Result.fail(
+      new RecordsFileError(
+        "unsupported-version",
+        `This budget uses Suite Budget schema ${claimedSchema}; this build understands up to ` +
+          `${SCHEMA_VERSION}. Open it in a newer Suite Budget.`,
+      ),
+    );
+  }
+
   const result = Schema.decodeUnknownResult(recordsEnvelopeSchema)(value);
   if (Result.isFailure(result)) {
     return Result.fail(
@@ -145,6 +157,24 @@ export function decodeRecords(raw: string): Result.Result<BudgetSnapshot, Record
     );
   }
   return Result.succeed(snapshot);
+}
+
+/** A parsed JSON object. `Object.prototype.toString` avoids the `typeof null` trap. */
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return Object.prototype.toString.call(value) === "[object Object]";
+}
+
+/** The highest schema version the envelope or its meta claims, before decoding can drop fields. */
+function claimedSchemaVersion(value: unknown): number | null {
+  if (!isRecord(value)) return null;
+  const envelope = value;
+  const versions: number[] = [];
+  if (typeof envelope.schemaVersion === "number") versions.push(envelope.schemaVersion);
+  if (typeof envelope.meta === "object" && envelope.meta !== null) {
+    const meta = envelope.meta as { schemaVersion?: unknown };
+    if (typeof meta.schemaVersion === "number") versions.push(meta.schemaVersion);
+  }
+  return versions.length === 0 ? null : Math.max(...versions);
 }
 
 function toSnapshot(envelope: RecordsEnvelope): BudgetSnapshot {

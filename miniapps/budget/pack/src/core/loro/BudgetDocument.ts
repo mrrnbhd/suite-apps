@@ -198,7 +198,13 @@ export class BudgetDocument {
       // A replica must not reuse the peer id baked into the snapshot, or its first edit collides
       // with the document that produced it.
       doc.setPeerId(randomPeerId());
-      const migrated = migrateDocument(doc);
+      const migrated = yield* Effect.try({
+        try: () => migrateDocument(doc),
+        catch: (cause) =>
+          new BudgetDocumentError({
+            message: cause instanceof Error ? cause.message : String(cause),
+          }),
+      });
       if (Result.isFailure(migrated)) return yield* migrated.failure;
       return new BudgetDocument(doc);
     });

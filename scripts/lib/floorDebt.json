@@ -891,10 +891,6 @@
       "miniapps/budget/pack/src/runtime.ts": 21
     },
     "zod": {
-      "miniapps/budget/pack/src/core/file/recordsFile.ts": 1,
-      "miniapps/budget/pack/src/core/loro/helpers.ts": 1,
-      "miniapps/budget/pack/src/core/loro/records.ts": 1,
-      "miniapps/budget/pack/src/core/schema.ts": 1,
       "miniapps/canvas/src/graph/annotations.ts": 1,
       "miniapps/canvas/src/graph/behaviours.ts": 1,
       "miniapps/canvas/src/graph/drawings.ts": 1,
@@ -942,7 +938,6 @@
       "superapps/desk/src/spaces.ts": 1
     },
     "zod-dependency": {
-      "miniapps/budget/package.json": 1,
       "miniapps/canvas/package.json": 1,
       "miniapps/planner/package.json": 1,
       "packages/miniapp/package.json": 1,

@@ -1,6 +1,6 @@
 import { RegistryContext, useAtomSet, useAtomValue } from "@effect/atom-react";
 import { Atom } from "effect/reactivity";
-import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import type { ReactNode } from "react";
 
 import { type MonthKey, monthKeyOfDate } from "../../core/index.js";
@@ -196,16 +196,11 @@ function useUiStoreHook<T>(selector: (state: UiState) => T): T {
 /**
  * Test and bootstrap access to the same atom graph.
  *
- * `RegistryContext`'s default registry is what hooks use when no provider wraps them, so
- * these helpers read and write the same state a bare render sees. A story or app that adds
- * `RegistryProvider` gets a fresh registry and should use its atoms directly.
+ * The provider and the getters share one module-scope registry, so a bare render
+ * and `useUiStore.getState()` always address the same state. A story or app that
+ * adds its own `RegistryProvider` gets that registry for its hooks.
  */
-// `RegistryContext` ships a standalone registry as its default value, and that is the
-// registry atom hooks use when no provider wraps them. Keeping the same instance here lets
-// the bootstrap helpers and `useUiStore.getState()` address the graph a bare render sees.
-const defaultRegistry = (
-  RegistryContext as unknown as { readonly _currentValue: AtomRegistry.AtomRegistry }
-)._currentValue;
+const defaultRegistry = AtomRegistry.make();
 
 function actionsFromRegistry(): Omit<UiState, keyof UiValues> {
   const set = <A,>(atom: Atom.Writable<unknown, A>, value: A): void => {

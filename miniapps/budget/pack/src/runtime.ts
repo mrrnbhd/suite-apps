@@ -402,10 +402,6 @@ export function createBudgetMiniapp(options: BudgetMiniappOptions): BudgetMiniap
       return doc;
     }
 
-    if (budget.failure.code === "unsupported-version" || budget.failure.code === "unsupported-schema") {
-      throw new Error(budget.failure.message);
-    }
-
     const records = decodeRecords(raw);
     if (Result.isSuccess(records)) {
       const doc = BudgetDocument.fromRecords(records.success, now);
@@ -414,9 +410,14 @@ export function createBudgetMiniapp(options: BudgetMiniappOptions): BudgetMiniap
       return doc;
     }
 
-    throw new Error(
-      `That file is not a Suite Budget file (${budget.failure.code}; ${records.failure.code}).`,
-    );
+    const refusal =
+      budget.failure.code === "unsupported-version" ||
+      budget.failure.code === "unsupported-schema"
+        ? budget.failure.message
+        : records.failure.code === "unsupported-version"
+          ? records.failure.message
+          : `That file is not a Suite Budget file (${budget.failure.code}; ${records.failure.code}).`;
+    throw new Error(refusal);
   }
 
   async function freshDocumentId(doc: BudgetDocument): Promise<string> {

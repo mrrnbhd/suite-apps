@@ -9,7 +9,10 @@ import {
   DocumentReplica,
   WorkspaceContext,
 } from "../../../../../miniapps/budget/pack/src/renderer/store/snapshotStore";
-import { useUiStore } from "../../../../../miniapps/budget/pack/src/renderer/state/atoms";
+import {
+  UiAtomsProvider,
+  useUiStore,
+} from "../../../../../miniapps/budget/pack/src/renderer/state/atoms";
 import "../../../../../miniapps/budget/pack/src/renderer/theme/styles.css";
 import type { SuperappFrameParameters } from "../../superappFrame.js";
 import { MiniappDocument } from "./miniappDocument.js";
@@ -79,11 +82,13 @@ function BudgetPlan({ document }: { document: BudgetDocument }) {
   }, [replica]);
 
   return (
-    <WorkspaceContext.Provider value={replica}>
-      <div className="mx-auto h-[680px] w-full max-w-[960px] overflow-y-auto rounded-lg border border-[var(--hairline)] bg-[var(--canvas)]">
-        <PlanView />
-      </div>
-    </WorkspaceContext.Provider>
+    <UiAtomsProvider>
+      <WorkspaceContext.Provider value={replica}>
+        <div className="mx-auto h-[680px] w-full max-w-[960px] overflow-y-auto rounded-lg border border-[var(--hairline)] bg-[var(--canvas)]">
+          <PlanView />
+        </div>
+      </WorkspaceContext.Provider>
+    </UiAtomsProvider>
   );
 }
 
