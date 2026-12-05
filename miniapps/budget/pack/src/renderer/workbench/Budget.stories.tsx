@@ -67,15 +67,13 @@ function LibrarySurface({
       stubBridge({ listBudgets: () => new Promise(() => undefined) });
     } else if (entries === "error") {
       stubBridge({
-        listBudgets: async () => {
-          throw new Error("The document service did not answer.");
-        },
+        listBudgets: () => Promise.reject(new Error("The document service did not answer.")),
       });
     } else if (entries === "empty") {
-      stubBridge({ listBudgets: async () => [] });
+      stubBridge({ listBudgets: () => Promise.resolve([]) });
     } else {
       stubBridge({
-        listBudgets: async () => [
+        listBudgets: () => Promise.resolve([
           {
             id: "household.budget",
             name: "Household",
@@ -92,7 +90,7 @@ function LibrarySurface({
             createdAt: "2026-02-01T12:00:00.000Z",
             lastOpenedAt: "2026-03-01T09:00:00.000Z",
           },
-        ],
+        ]),
       });
     }
   }, [entries]);
@@ -120,9 +118,9 @@ type Story = StoryObj<typeof meta>;
 
 export const Library: Story = {
   render: () => <LibrarySurface entries="ready" />,
-  play: async ({ canvasElement }) => {
+  play: ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(await canvas.findByRole("button", { name: /Household/ }));
+    return canvas.findByRole("button", { name: /Household/ }).then((button) => userEvent.click(button));
   },
 };
 
@@ -140,10 +138,11 @@ export const Month: Story = {
       {() => <PlanView />}
     </BudgetSurface>
   ),
-  play: async ({ canvasElement }) => {
+  play: ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(canvas.getByRole("button", { name: "Everyday" }));
-    await expect(canvas.queryByLabelText("Assigned to Food")).not.toBeInTheDocument();
+    return userEvent.click(canvas.getByRole("button", { name: "Everyday" })).then(() => {
+      expect(canvas.queryByLabelText("Assigned to Food")).not.toBeInTheDocument();
+    });
   },
 };
 
@@ -161,9 +160,8 @@ export const TransactionEntry: Story = {
       {() => <TransactionDialog />}
     </BudgetSurface>
   ),
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(within(document.body).getByRole("dialog", { name: "New transaction" })).toBeInTheDocument();
+  play: () => {
+    expect(within(document.body).getByRole("dialog", { name: "New transaction" })).toBeInTheDocument();
   },
 };
 
@@ -173,9 +171,10 @@ export const Import: Story = {
       {() => <ImportWizard />}
     </BudgetSurface>
   ),
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(within(document.body).getByRole("dialog", { name: "Import transactions" })).toBeInTheDocument();
+  play: () => {
+    expect(
+      within(document.body).getByRole("dialog", { name: "Import transactions" }),
+    ).toBeInTheDocument();
   },
 };
 
@@ -193,10 +192,11 @@ export const Export: Story = {
       )}
     </BudgetSurface>
   ),
-  play: async ({ canvasElement }) => {
+  play: ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(canvas.getByRole("button", { name: "Export" }));
-    await expect(within(document.body).getByText("Records (JSON)")).toBeInTheDocument();
+    return userEvent.click(canvas.getByRole("button", { name: "Export" })).then(() => {
+      expect(within(document.body).getByText("Records (JSON)")).toBeInTheDocument();
+    });
   },
 };
 
@@ -214,10 +214,11 @@ export const Rules: Story = {
       {() => <RulesView />}
     </BudgetSurface>
   ),
-  play: async ({ canvasElement }) => {
+  play: ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(canvas.getByRole("button", { name: "Add rule" }));
-    await expect(within(document.body).getByRole("dialog", { name: "Add rule" })).toBeInTheDocument();
+    return userEvent.click(canvas.getByRole("button", { name: "Add rule" })).then(() => {
+      expect(within(document.body).getByRole("dialog", { name: "Add rule" })).toBeInTheDocument();
+    });
   },
 };
 
@@ -227,10 +228,13 @@ export const Schedules: Story = {
       {() => <SchedulesView />}
     </BudgetSurface>
   ),
-  play: async ({ canvasElement }) => {
+  play: ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(canvas.getByRole("button", { name: "Add schedule" }));
-    await expect(within(document.body).getByRole("dialog", { name: "Add schedule" })).toBeInTheDocument();
+    return userEvent.click(canvas.getByRole("button", { name: "Add schedule" })).then(() => {
+      expect(
+        within(document.body).getByRole("dialog", { name: "Add schedule" }),
+      ).toBeInTheDocument();
+    });
   },
 };
 
@@ -240,9 +244,10 @@ export const Payees: Story = {
       {() => <PayeesView />}
     </BudgetSurface>
   ),
-  play: async ({ canvasElement }) => {
+  play: ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(canvas.getByRole("button", { name: "Add payee" }));
-    await expect(within(document.body).getByRole("dialog", { name: "Add payee" })).toBeInTheDocument();
+    return userEvent.click(canvas.getByRole("button", { name: "Add payee" })).then(() => {
+      expect(within(document.body).getByRole("dialog", { name: "Add payee" })).toBeInTheDocument();
+    });
   },
 };

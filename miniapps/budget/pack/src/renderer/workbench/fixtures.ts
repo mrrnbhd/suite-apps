@@ -207,10 +207,10 @@ export function createFixture(): BudgetFixture {
 
 export function stubBridge(overrides: Partial<BudgetBridge> = {}): void {
   const bridge = {
-    commit: async () => undefined,
-    exportBudget: async () => ({ canceled: true }),
-    exportRecords: async () => ({ canceled: true }),
-    listBudgets: async () => [],
+    commit: () => Promise.resolve(undefined),
+    exportBudget: () => Promise.resolve({ canceled: true }),
+    exportRecords: () => Promise.resolve({ canceled: true }),
+    listBudgets: () => Promise.resolve([]),
     ...overrides,
   } as unknown as BudgetBridge;
   Object.assign(globalThis, { suiteBudget: bridge });
