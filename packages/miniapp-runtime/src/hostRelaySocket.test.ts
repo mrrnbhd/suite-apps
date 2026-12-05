@@ -115,3 +115,73 @@ describe("the superapp relay as a WebSocket", () => {
     expect(failure.message).toMatch(/relay capability/u);
   });
 });
+
+describe("the adapter before the host answers", () => {
+  it("queues sends until the host has opened the connection", async () => {
+    const sent: Uint8Array[] = [];
+    const waiting: { resolve?: (connection: RelayConnection) => void } = {};
+    const relay: RelayService = {
+      connect(): Promise<RelayConnection> {
+        return new Promise((resolve) => {
+          waiting.resolve = resolve;
+        });
+      },
+    };
+    const socket = createHostRelaySocketFactory({ relay, fingerprint: null })(
+      "ws://127.0.0.1:8787/sync",
+    );
+    socket.send("sent before open");
+    expect(sent).toHaveLength(0);
+
+    waiting.resolve?.({
+      async send(frame) {
+        sent.push(new Uint8Array(frame));
+      },
+      onFrame() {
+        return () => undefined;
+      },
+      onClose() {
+        return () => undefined;
+      },
+      async close() {
+        return;
+      },
+    });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(sent).toHaveLength(1);
+    expect(new TextDecoder().decode(sent[0])).toBe("sent before open");
+  });
+
+  it("closes a connection the caller abandoned before it opened", async () => {
+    let closed = false;
+    const waiting: { resolve?: (connection: RelayConnection) => void } = {};
+    const relay: RelayService = {
+      connect(): Promise<RelayConnection> {
+        return new Promise((resolve) => {
+          waiting.resolve = resolve;
+        });
+      },
+    };
+    const socket = createHostRelaySocketFactory({ relay, fingerprint: null })(
+      "ws://127.0.0.1:8787/sync",
+    );
+    socket.close();
+    waiting.resolve?.({
+      async send() {
+        return;
+      },
+      onFrame() {
+        return () => undefined;
+      },
+      onClose() {
+        return () => undefined;
+      },
+      async close() {
+        closed = true;
+      },
+    });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(closed).toBe(true);
+  });
+});

@@ -114,6 +114,51 @@ describe("Planner's pack sync", () => {
     expect(store.files.has("sync/contacts.json")).toBe(true);
   });
 
+  it("turns sync off, forgets a contact and adopts a changed workspace", async () => {
+    const relay = fakeRelay();
+    const { service, store } = setup({ relay: relay.relay });
+    running.push(service);
+    await service.info();
+    expect((await service.enable("ws://127.0.0.1:8787/sync")).status.state).not.toBe("refused");
+
+    const disabled = await service.disable();
+    expect(disabled.status).toEqual({ state: "off" });
+
+    const code = deriveFriendCode(SOME_KEY);
+    await service.addContact({ code, name: "Ada" });
+    const removed = await service.removeContact(code);
+    expect(removed.contacts).toEqual([]);
+
+    await service.workspaceChanged();
+    expect((await service.info()).status).toEqual({ state: "off" });
+    expect(store.files.has("sync/identity.json")).toBe(true);
+  });
+
+  it("refuses an address that is not a relay and a publish with no workspace", async () => {
+    const { service } = setup({ relay: fakeRelay().relay });
+    running.push(service);
+    expect((await service.enable("https://relay.example")).status.state).toBe("refused");
+    expect(() => service.publish(new Uint8Array([1]))).not.toThrow();
+    expect((await service.info()).status).toEqual({ state: "off" });
+  });
+
+  it("reports a host without a files root instead of crashing", async () => {
+    const service = createPlannerSync({
+      host: { relay: fakeRelay().relay },
+      workspace: async () => "workspace_1",
+      onDocumentUpdate: () => undefined,
+      onDocumentSnapshot: () => null,
+      now: () => now,
+    });
+    running.push(service);
+    const refused = await service.enable("ws://127.0.0.1:8787/sync");
+    expect(refused.status.state).toBe("refused");
+    if (refused.status.state === "refused") {
+      expect(refused.status.reason).toMatch(/files root/u);
+    }
+    expect((await service.info()).status).toEqual({ state: "off" });
+  });
+
   it("seals a document update before the host sees it", async () => {
     const relay = fakeRelay();
     const { service, setSnapshot } = setup({ relay: relay.relay });
