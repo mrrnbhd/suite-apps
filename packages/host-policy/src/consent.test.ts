@@ -4,7 +4,7 @@ import { describeConsentRecord, describeConsentTiers, memoryConsentHarness } fro
 /**
  * The policy's own gate: the rules against a store that is only a map.
  *
- * The same suite runs in `hosts/desk` and `hosts/go` against their real
+ * The same suite runs in `superapps/desk` and `superapps/go` against their real
  * adapters, which is where a platform bug would show.
  */
 describeConsentTiers();

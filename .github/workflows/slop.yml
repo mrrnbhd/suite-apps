@@ -32,8 +32,8 @@ on:
     branches: [main]
     # Code only: a docs-only push has no build to publish.
     paths:
-      - "hosts/**"
-      - "packs/**"
+      - "superapps/**"
+      - "miniapps/**"
       - "services/**"
       - "packages/**"
       - "scripts/**"
@@ -143,7 +143,7 @@ jobs:
         run: pnpm --filter @suite/desk build:all
       - name: Package the slop installer
         if: steps.check.outputs.published != 'true'
-        run: node hosts/desk/scripts/package-windows.mjs --channel slop --revision $env:REVISION
+        run: node superapps/desk/scripts/package-windows.mjs --channel slop --revision $env:REVISION
       # P5.1 proves the installer starts the app. This step proves the parts a
       # Windows runner can check without a person: the published catalogue index
       # fetches and verifies, a signed pack installs 0.1.0 then 0.2.0 and the
@@ -151,7 +151,7 @@ jobs:
       # build by revision and verifies a downloaded installer's .sha256.
       - name: Pack catalogue and update-feed smoke
         if: steps.check.outputs.published != 'true'
-        run: node hosts/desk/scripts/windows-smoke.mjs
+        run: node superapps/desk/scripts/windows-smoke.mjs
       # P5.1, the same smoke release.yml runs: install silently, start the
       # installed binary and prove it is still running after ten seconds.
       - name: Install and launch smoke
@@ -160,7 +160,7 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
-          $installer = Get-ChildItem "hosts/desk/release" -Filter *Setup*.exe | Select-Object -First 1
+          $installer = Get-ChildItem "superapps/desk/release" -Filter *Setup*.exe | Select-Object -First 1
           if (-not $installer) { throw "no NSIS installer was packaged" }
           $dest = Join-Path $env:RUNNER_TEMP "installed-slop"
           if (Test-Path $dest) { Remove-Item $dest -Recurse -Force }
@@ -186,8 +186,8 @@ jobs:
         with:
           name: suite-desk-windows-slop
           path: |
-            hosts/desk/release/*Setup*.exe
-            hosts/desk/release/*Setup*.exe.sha256
+            superapps/desk/release/*Setup*.exe
+            superapps/desk/release/*Setup*.exe.sha256
           retention-days: 7
           if-no-files-found: error
 
@@ -439,7 +439,7 @@ jobs:
           SUITE_GO_KEY_PASSWORD: ${{ secrets.SUITE_GO_KEY_PASSWORD }}
         run: |
           set -euo pipefail
-          apk="$(find hosts/go/.dev/release -maxdepth 1 \
+          apk="$(find superapps/go/.dev/release -maxdepth 1 \
             -name "suite-go-slop-*-${REVISION}.apk" -print -quit)"
           if [ -z "${apk}" ]; then
             echo "the APK build named no suite-go-slop-*-${REVISION}.apk" >&2

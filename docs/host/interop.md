@@ -5,7 +5,7 @@ audience: developer
 # Cross-app interop: fragments, not calls
 
 This page describes how one pack could hand something to another without either pack naming
-the other. It is a proposal addressed to the host contract in `hosts/desk` and `@suite/pack`;
+the other. It is a proposal addressed to the host contract in `superapps/desk` and `@suite/pack`;
 the work that implements it is a separate decision.
 
 ## Five mechanisms, no interchange
@@ -16,9 +16,9 @@ declare an endpoint the host may call:
 | Mechanism                 | Declared in                                                                | Kinds today                    |
 | ------------------------- | -------------------------------------------------------------------------- | ------------------------------ |
 | `contributions.commands`  | [`contributions.ts`](../../packages/pack/src/contributions.ts)       | commands                       |
-| `contributions.providers` | the same file, [`commandBroker.ts`](../../hosts/desk/src/commandBroker.ts)            | `commands`, `search`, `scopes` |
-| `documents[].projection`  | the manifest, [`reminderProjections.ts`](../../hosts/desk/src/reminderProjections.ts) | projection                     |
-| `manifest.export`         | the manifest, [`exportBundle.ts`](../../hosts/desk/src/exportBundle.ts)               | export                         |
+| `contributions.providers` | the same file, [`commandBroker.ts`](../../superapps/desk/src/commandBroker.ts)            | `commands`, `search`, `scopes` |
+| `documents[].projection`  | the manifest, [`reminderProjections.ts`](../../superapps/desk/src/reminderProjections.ts) | projection                     |
+| `manifest.export`         | the manifest, [`exportBundle.ts`](../../superapps/desk/src/exportBundle.ts)               | export                         |
 | `SuiteGoModule.accepts`   | [Go's contract](go/contract.md)                    | `text`, `url`, `file`          |
 
 Every one of them answers a host question about the pack's own data. None of them carries a payload
@@ -26,7 +26,7 @@ from one pack to another, and there is no surface that turns "this is a task" in
 pack owns tasks".
 
 Two declarations are already shaped for that job and are simply unresolved: `fileExtensions` and
-`deepLinks` in `PackContributions` are parsed at [`packs.ts:145`](../../hosts/desk/src/packs.ts) and routed
+`deepLinks` in `PackContributions` are parsed at [`packs.ts:145`](../../superapps/desk/src/packs.ts) and routed
 nowhere, and `format: "suite.planner"` names a document format that no host surface can resolve to an
 owner. Extension routing to the operating system is deliberately dropped
 ([#314](../reference/decisions.md)); the missing piece is the in-host router, not the
@@ -71,7 +71,7 @@ One envelope is the only thing that crosses between packs:
 | --------------- | ------------------------------------------------------------------------------------------------------------ |
 | `format`        | Always `suite.fragment`; the envelope is not negotiable                                                      |
 | `mediaType`     | What the fragment is, such as `application/vnd.suite.task+json`; this is what the host routes on             |
-| `formatVersion` | Additive versioning, as in [`workspaceFile.ts`](../../packages/planner-core/src/file/workspaceFile.ts) |
+| `formatVersion` | Additive versioning, as in [`workspaceFile.ts`](../../miniapps/planner/pack/src/core/file/workspaceFile.ts) |
 | `fragmentId`    | Stable identity so a receiver can dedupe a thing sent twice                                                  |
 | `provenance`    | Display text such as `from Canvas, Board 3`; it has no resolvable reference                                  |
 | `body`          | The pack's own bytes, which the host never parses                                                            |
@@ -80,7 +80,7 @@ One envelope is the only thing that crosses between packs:
 tells the person where the thing came from and gives the receiver nothing it can dereference. A
 document id, a path, a handle or an authority token in `body` or `provenance` would turn a handoff
 into a coupling, so neither carries one. The host bounds the envelope the way it bounds a document
-([`documents.ts`](../../hosts/desk/src/documents.ts) caps a payload at 64 MiB).
+([`documents.ts`](../../superapps/desk/src/documents.ts) caps a payload at 64 MiB).
 
 ## Resolution has three answers
 
@@ -92,7 +92,7 @@ A media type resolves to an owner, and the third answer is not an error:
 | `no-capable-module` | Nothing accepts it                | A sentence naming the type |
 | `ambiguous`         | More than one accepts it          | A chooser                  |
 
-Go already implements this in [`registry.ts:121`](../../hosts/go/packages/go/src/registry.ts), and its
+Go already implements this in [`registry.ts:121`](../../superapps/go/src/contract/registry.ts), and its
 comment on line 38 records why `ambiguous` is a failure rather than a first-in-wins: "silently
 preferring the first registered module is how a share to the wrong domain becomes a bug nobody can
 reproduce". The same rule belongs in the host.
@@ -101,7 +101,7 @@ reproduce". The same rule belongs in the host.
 
 A document id is not a capability. `documents.open(id)` returns bytes, because the document bridge
 carries an id plus bytes and nothing else. Where a pack must reach a thing the person chose, the
-pattern is already written in [`preload/pack.cjs`](../../hosts/desk/src/preload/pack.cjs): `files.pickOpen`
+pattern is already written in [`preload/pack.cjs`](../../superapps/desk/src/preload/pack.cjs): `files.pickOpen`
 returns a token kept in a `WeakMap`, so "the pack can call, but it cannot read the token out, copy it,
 or mint a handle of its own" (line 33). Any future shared document (S11.4) takes that shape rather
 than an id lookup.
@@ -140,7 +140,7 @@ The version that fits is a rule editor, not a runtime. A rule is a declaration t
 
 - **Triggers** are the reserved `triggers` kind. A pack raises one at save time with a fragment it
   authored, and the host also knows document lifecycle from
-  [`documents.ts`](../../hosts/desk/src/documents.ts) and [`library.ts`](../../hosts/desk/src/library.ts) without parsing
+  [`documents.ts`](../../superapps/desk/src/documents.ts) and [`library.ts`](../../superapps/desk/src/library.ts) without parsing
   anything.
 - **Conditions** are evaluated over the fragment and declared metadata.
 - **Actions** are the same endpoint registry above, so a rule needs no privilege an ordinary pack

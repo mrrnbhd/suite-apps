@@ -32,7 +32,7 @@ export const DEFAULT_EXPIRES_DAYS = 30;
 
 export { indexUrl };
 
-/** The archive URL base the entries use: the same remote, under `packs/`. */
+/** The archive URL base the entries use: the same remote, under `miniapps/`. */
 export function packUrlBase(base = DEFAULT_PUBLIC_URL) {
   return `${normalizeRemoteUrl(base)}${PACKS_PREFIX}`;
 }

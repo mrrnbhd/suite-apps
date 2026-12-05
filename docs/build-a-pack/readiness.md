@@ -21,11 +21,11 @@ run wrote; `--json` prints the structured result. The command writes
 ## What one run proves
 
 1. **The signed artifact.** The app's own builder writes
-   `packs/<app>/.dev/<id>-<version>.suitepack` and its `.sha256` sidecar. The command reads the
+   `miniapps/<app>/.dev/<id>-<version>.suitepack` and its `.sha256` sidecar. The command reads the
    archive, checks the sidecar digest, verifies the Ed25519 signature against
    `SUITE_PACK_PUBLIC_KEY`, verifies every payload hash, and checks the entry's launch metadata: a
    CSP that names `default-src 'self'` and `connect-src 'self'`, and a module script.
-2. **Installability.** It installs the archive through `hosts/desk/src/installedPacks.ts` into a
+2. **Installability.** It installs the archive through `superapps/desk/src/installedPacks.ts` into a
    temporary Desk data root, checks `<root>/<id>/<version>/`, the installed manifest, every file hash,
    the installed capabilities and contributions, then removes the version and scans the root again.
 3. **The primary path.** It runs the pack's own suite that mounts the pack the way the host does:
@@ -65,13 +65,13 @@ carries its whole payload, not only an entry page.
 
 | Fact | Evidence |
 | --- | --- |
-| Artifact | `packs/budget/.dev/budget-<version>.suitepack`, built by `pnpm budget:pack`; version from [its manifest](../../packs/budget/pack/manifest.json) |
+| Artifact | `miniapps/budget/.dev/budget-<version>.suitepack`, built by `pnpm budget:pack`; version from [its manifest](../../miniapps/budget/pack/manifest.json) |
 | Signature | `SUITE_PACK_PUBLIC_KEY`, `.sha256` sidecar and every payload hash |
 | Launch metadata | The entry has a CSP naming `default-src 'self'` and `connect-src 'self'` and a module script; this is not a rendered window |
 | Install/remove | Desk's verified path; installed tree, manifest and hashes checked; removal leaves no version and a clean scan |
-| Primary path | [`packs/budget/pack/src/PackRender.test.tsx`](../../packs/budget/pack/src/PackRender.test.tsx): a budget opens through the launcher, an edit is flushed, the export is a `.budget` file and the re-import carries the edit |
+| Primary path | [`miniapps/budget/pack/src/PackRender.test.tsx`](../../miniapps/budget/pack/src/PackRender.test.tsx): a budget opens through the launcher, an edit is flushed, the export is a `.budget` file and the re-import carries the edit |
 | Export/import | The pack writes the host picker's `.budget` file and re-imports it as a second document |
-| Phone smoke | [`packs/budget/pack/src/renderer/app/Shell.test.tsx`](../../packs/budget/pack/src/renderer/app/Shell.test.tsx): the phone bar changes views and opens the tools sheet |
+| Phone smoke | [`miniapps/budget/pack/src/renderer/app/Shell.test.tsx`](../../miniapps/budget/pack/src/renderer/app/Shell.test.tsx): the phone bar changes views and opens the tools sheet |
 | Intentionally absent | No network or sync; `reveal` is a notice; no commands, notifications or recents capability |
 | #358 still owns | Install the release archive into a real Desk root, launch it, create and assign a category, enter a transaction, export and re-import it, and do the 44px/TalkBack pass on a phone |
 
@@ -79,13 +79,13 @@ carries its whole payload, not only an entry page.
 
 | Fact | Evidence |
 | --- | --- |
-| Artifact | `packs/planner/.dev/planner-<version>.suitepack`, built by `pnpm planner:pack`; version from [its manifest](../../packs/planner/pack/manifest.json) |
+| Artifact | `miniapps/planner/.dev/planner-<version>.suitepack`, built by `pnpm planner:pack`; version from [its manifest](../../miniapps/planner/pack/manifest.json) |
 | Signature | `SUITE_PACK_PUBLIC_KEY`, `.sha256` sidecar and every payload hash |
 | Launch metadata | The entry has a CSP naming `default-src 'self'` and `connect-src 'self'` and a module script; this is not a rendered window |
 | Install/remove | Desk's verified path; the installed view carries the optional `relay` and `commands` capabilities and the command/scope providers |
-| Primary path | [`packs/planner/pack/src/PackRender.test.tsx`](../../packs/planner/pack/src/PackRender.test.tsx): the pack boots from the host, writes a task and a day page, then re-imports its own export |
+| Primary path | [`miniapps/planner/pack/src/PackRender.test.tsx`](../../miniapps/planner/pack/src/PackRender.test.tsx): the pack boots from the host, writes a task and a day page, then re-imports its own export |
 | Export/import | The pack writes a `.planner` workspace file and re-imports the same content |
-| Phone smoke | `Shell`, `DayView`, `InboxView`, `TaskDetail` and `WeekView` tests under [`packs/planner/pack/src/renderer/`](../../packs/planner/pack/src/renderer/): drawer, thumb targets and controls that stay visible at phone width |
+| Phone smoke | `Shell`, `DayView`, `InboxView`, `TaskDetail` and `WeekView` tests under [`miniapps/planner/pack/src/renderer/`](../../miniapps/planner/pack/src/renderer/): drawer, thumb targets and controls that stay visible at phone width |
 | Intentionally absent | No bundled relay server: sync runs in the pack over the host's relay, with keys, contacts and cursors in the pack's own files, and a host without relay reports it refused. `relay` and `commands` are optional, so a host without them still installs |
 | #358 still owns | Install the release archive, launch it, capture and edit a task, open the Command Surface, export and re-import, accept or deny a reminder, and do the 44px/TalkBack pass |
 
@@ -93,11 +93,11 @@ carries its whole payload, not only an entry page.
 
 | Fact | Evidence |
 | --- | --- |
-| Artifact | `packs/canvas/.dev/canvas-<version>.suitepack`, built by `pnpm canvas:pack`; version from [its manifest](../../packs/canvas/pack/manifest.json) |
+| Artifact | `miniapps/canvas/.dev/canvas-<version>.suitepack`, built by `pnpm canvas:pack`; version from [its manifest](../../miniapps/canvas/pack/manifest.json) |
 | Signature | `SUITE_PACK_PUBLIC_KEY`, `.sha256` sidecar and every payload hash |
 | Launch metadata | The entry has a CSP naming `default-src 'self'` and `connect-src 'self'` and a module script; this is not a rendered window |
 | Install/remove | Desk's verified path; the installed view keeps the optional `relay` capability |
-| Primary path | [`packs/canvas/pack/src/PackRender.test.tsx`](../../packs/canvas/pack/src/PackRender.test.tsx): a board opens from the host envelope, an edit reaches the document, the `.canvas` export re-imports with the same card |
+| Primary path | [`miniapps/canvas/pack/src/PackRender.test.tsx`](../../miniapps/canvas/pack/src/PackRender.test.tsx): a board opens from the host envelope, an edit reaches the document, the `.canvas` export re-imports with the same card |
 | Export/import | The whole canvas export envelope, images included, crosses the host unchanged |
 | Phone smoke | No automated phone test; the mobile layout is CSS-only and needs the #358 pass |
 | Intentionally absent | No bundled relay server: collaboration runs in the pack over the host's relay, and a host without relay shows the local-only state. `relay` is optional; there is no automated phone-layout test |
@@ -107,13 +107,13 @@ carries its whole payload, not only an entry page.
 
 | Fact | Evidence |
 | --- | --- |
-| Artifact | `packs/help/.dev/help-<version>.suitepack`, built by `pnpm help:pack`; version from [its manifest](../../packs/help/pack/manifest.json) |
+| Artifact | `miniapps/help/.dev/help-<version>.suitepack`, built by `pnpm help:pack`; version from [its manifest](../../miniapps/help/pack/manifest.json) |
 | Signature | `SUITE_PACK_PUBLIC_KEY`, `.sha256` sidecar and every payload hash |
 | Launch metadata | The entry has a CSP naming `default-src 'self'` and `connect-src 'self'` and a module script; this is not a rendered window |
 | Install/remove | Desk's verified path; the archive carries the generated index and compiled handbook pages |
-| Primary path | [`PackExplorer.test.tsx`](../../packs/help/pack/src/PackExplorer.test.tsx) and [`Handbook.test.tsx`](../../packs/help/pack/src/Handbook.test.tsx): the explorer renders from the bundled data, searches the handbook and renders an article |
+| Primary path | [`PackExplorer.test.tsx`](../../miniapps/help/pack/src/PackExplorer.test.tsx) and [`Handbook.test.tsx`](../../miniapps/help/pack/src/Handbook.test.tsx): the explorer renders from the bundled data, searches the handbook and renders an article |
 | Export/import | Not applicable: Help is read-only and has no document or export path |
-| Phone smoke | [`PhoneLayout.test.tsx`](../../packs/help/pack/src/PhoneLayout.test.tsx): the navigator opens as a drawer at phone width and closes without leaving the document |
+| Phone smoke | [`PhoneLayout.test.tsx`](../../miniapps/help/pack/src/PhoneLayout.test.tsx): the navigator opens as a drawer at phone width and closes without leaving the document |
 | Intentionally absent | No capabilities, no document, no editing and no network |
 | #358 still owns | Install the release archive, launch it, search a symbol, cross to the handbook and read a page offline, then do the drawer/TalkBack pass on a phone |
 

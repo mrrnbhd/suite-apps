@@ -8,7 +8,7 @@ This page records where Planner stands inside Suite Go: the one build both hosts
 pack owns its document and its layout, and what remains before it ships.
 
 Planner is the first real domain pack, and it is also the proof that one artifact is enough. The
-renderer and its bridge are built once from `packs/planner`; Suite Desk and Suite Go install the same
+renderer and its bridge are built once from `miniapps/planner`; Suite Desk and Suite Go install the same
 signed `.suitepack`. There is no second, Go-only build of Planner, and no Planner code in this
 checkout.
 
@@ -16,10 +16,10 @@ checkout.
 
 ```sh
 mise exec -- pnpm planner:pack            # renderer + bridge prelude + signed artifact
-mise exec -- pnpm --filter @suite/planner-pack build   # prove the renderer still builds
+mise exec -- pnpm --filter @suite/planner build   # prove the renderer still builds
 ```
 
-`packs/planner/pack/vite.config.ts` writes `packs/planner/.dev/pack`; `scripts/planner-pack.mjs`
+`miniapps/planner/pack/vite.config.ts` writes `miniapps/planner/.dev/pack`; `scripts/planner-pack.mjs`
 signs that directory. The pack's `index.html` loads one module, `src/main.ts`, which installs
 `window.suitePlanner` from the host's `window.suite` before it imports the renderer.
 
@@ -31,7 +31,7 @@ verified entry itself is not edited, so its digest and its Content-Security-Poli
 
 ## The renderer builds as a web bundle
 
-The renderer is built directly from `packs/planner/pack/src/renderer`. It is a plain Vite app — no
+The renderer is built directly from `miniapps/planner/pack/src/renderer`. It is a plain Vite app — no
 Node builtins, no Electron import, and its only machine access is `window.suitePlanner` inside
 `bootDocument()`.
 
@@ -44,11 +44,11 @@ Two settings are needed and are worth remembering:
 ## The first document
 
 `bootDocument()` calls `bridge.loadSnapshot()`. `fromSnapshot` expects a **schema-initialised**
-snapshot — meta and settings written by `WorkspaceDocument.create()` in `@suite/planner-core`. An
+snapshot — meta and settings written by `WorkspaceDocument.create()` in `miniapps/planner/pack/src/core`. An
 empty or raw `new LoroDoc()` snapshot is not enough, and a bridge that hands one over produces an app
 that throws on first open.
 
-`packages/planner-core/src/ports.ts` declares `loadSnapshot(): Promise<Uint8Array | null>`, and
+`miniapps/planner/pack/src/core/ports.ts` declares `loadSnapshot(): Promise<Uint8Array | null>`, and
 `bootDocument()` calls `WorkspaceDocument.create()` when it receives `null`. So:
 
 1. No `.planner` seed is committed anywhere. The container carries no domain artifact, so nothing goes
@@ -100,7 +100,7 @@ mise exec -- pnpm android:install # the shell; install the pack from the catalog
 
 The public half of the signing key is `SUITE_PACK_PUBLIC_KEY` in
 `packages/pack/src/pinnedKey.ts`, the one pin every host imports; `PACK_PUBLIC_KEY` in
-`hosts/go/src/host/packs.ts` only re-exports it. A rotation edits that shared pin and rebuilds every
+`superapps/go/src/host/packs.ts` only re-exports it. A rotation edits that shared pin and rebuilds every
 pack — editing the re-export would reintroduce a second trust source. `pnpm keys status` says whether
 the key on this machine agrees with the pin — a pack signed by any other key is refused on the device
 as `untrusted`. [Manage signing keys](../../operate/keys.md) records where the private half
@@ -109,7 +109,7 @@ lives and how the next rotation works.
 ## Reminders
 
 The renderer owns the schedule, because the renderer owns the schema: it derives the pending
-reminders with `pendingReminders` in `@suite/planner-core` and hands them to the bridge through
+reminders with `pendingReminders` in `miniapps/planner/pack/src/core` and hands them to the bridge through
 `syncReminders`.
 
 On both hosts, the pack's bridge asks the host's `notifications` service — the `notifications`
@@ -128,5 +128,5 @@ Import and export go through the host's `files` service. A picked file is a hand
 pack never reads out; `importFile` copies it into the pack's own root, and a save handle writes into
 the app's documents on Go or the destination the person chose on Desk. Neither side learns an
 absolute path. The pack declares `documents`, `files`, `recents` and `notifications` in
-`packs/planner/pack/manifest.json`, which both hosts read; `relay` and `commands` are optional, so
+`miniapps/planner/pack/manifest.json`, which both hosts read; `relay` and `commands` are optional, so
 the same artifact installs on Go where they do not exist.

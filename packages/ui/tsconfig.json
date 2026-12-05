@@ -6,7 +6,7 @@
     "lib": ["ES2023", "DOM", "DOM.Iterable"],
     "types": ["node", "vite/client"],
     "paths": {
-      "@/*": ["../../packs/help/pack/src/renderer/*"]
+      "@/*": ["../../miniapps/help/pack/src/renderer/*"]
     }
   },
   "include": [

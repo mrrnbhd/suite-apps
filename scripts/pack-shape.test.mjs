@@ -24,15 +24,15 @@ function workspace({ pack = true, manifest = {}, packageJson = {} } = {}) {
   roots.push(root);
 
   write(
-    join(root, "packs", "budget", "package.json"),
+    join(root, "miniapps", "budget", "package.json"),
     json({
-      name: "@suite/budget-pack",
+      name: "@suite/budget",
       version: "0.4.1",
       ...(pack ? { suite: { pack: true } } : {}),
       ...packageJson,
     }),
   );
-  const packDir = join(root, "packs", "budget", "pack");
+  const packDir = join(root, "miniapps", "budget", "pack");
   write(
     join(packDir, "manifest.json"),
     json({
@@ -74,13 +74,13 @@ describe("the pack shape check", () => {
     const result = check(root);
     assert.deepEqual(result.problems, []);
     assert.equal(result.ok, true);
-    assert.deepEqual(result.packs, [{ app: "budget", dir: join("packs", "budget", "pack") }]);
+    assert.deepEqual(result.packs, [{ app: "budget", dir: join("miniapps", "budget", "pack") }]);
   });
 
   it("refuses a missing required file or directory", () => {
     const { root } = workspace();
-    rmSync(join(root, "packs", "budget", "pack", "README.md"));
-    rmSync(join(root, "packs", "budget", "pack", "src"), { recursive: true, force: true });
+    rmSync(join(root, "miniapps", "budget", "pack", "README.md"));
+    rmSync(join(root, "miniapps", "budget", "pack", "src"), { recursive: true, force: true });
 
     const result = check(root);
     assert.equal(result.ok, false);

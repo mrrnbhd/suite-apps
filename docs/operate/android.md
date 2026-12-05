@@ -28,7 +28,7 @@ trace.
 ## Installing it without root
 
 Everything can live under `~/Android`, which the user owns, so Gradle can write the components it
-fetches and no `sudo` is involved. `hosts/go/scripts/preflight.mjs` already looks in `~/Android/Sdk`, and it
+fetches and no `sudo` is involved. `superapps/go/scripts/preflight.mjs` already looks in `~/Android/Sdk`, and it
 finds a JDK at `~/Android/jdk-21` or `~/Android/jdk-17` without any variable; `SUITE_GO_JAVA_HOME`
 names one that lives somewhere else.
 
@@ -141,14 +141,14 @@ keys](keys.md) covers backup and rotation.
 | `nightly` | `run.suite.nightly.go` | `<version>-nightly` | Suite Go (nightly) | base × 10+2 |
 | `preview` | `run.suite.preview.go` | `<version>-preview` | Suite Go (preview) | base × 10+3 |
 
-`<version>` is the `version` in [`app.config.json`](../../hosts/go/app.config.json); this table names the
+`<version>` is the `version` in [`app.config.json`](../../superapps/go/app.config.json); this table names the
 suffix each channel adds rather than repeating the number.
 
 Every channel is a package id with its own data tree, so stable, slop, nightly and preview install and
 update side by side. Slop keeps `run.suite.slop.go`; nightly and preview moved from that shared id, so
 an install made before the change reinstalls once under the new id. No app data is migrated.
 
-`base` is `versionCode` in `hosts/go/app.config.json`. The digit is fixed per channel, so a release
+`base` is `versionCode` in `superapps/go/app.config.json`. The digit is fixed per channel, so a release
 that bumps the base always increases the code within that channel. Each id has its own sequence: a
 promotion installs a second app rather than updating a shared pre-release id. Stable and the
 pre-release ids never collide, so their sequences are independent.

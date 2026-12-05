@@ -10,7 +10,7 @@ pack READMEs link, not a second copy of the clause. The manifest itself is
 [S3.5–S3.7](../spec/superapp.md#3-pack-format-canonical-bytes-and-manifest) and
 [manifest.schema.json](../spec/manifest.schema.json).
 
-A pack is its own workspace package at `packs/<app>` (`@suite/<app>-pack`); its `package.json`
+A pack is its own workspace package at `miniapps/<app>` (`@suite/<app>`); its `package.json`
 declares `"suite": { "pack": true }` and its source lives in `pack/`. The package owns the build toolchain, so nothing is installed or built inside `pack/`; the
 build writes to a generated directory outside it.
 
@@ -56,24 +56,24 @@ Each pack is its own workspace package and owns the commands; there is no shared
 point. Budget, Planner, Canvas and Help are the worked examples:
 
 ```sh
-mise exec -- pnpm --filter @suite/budget-pack run test
-mise exec -- pnpm --filter @suite/budget-pack run typecheck
+mise exec -- pnpm --filter @suite/budget run test
+mise exec -- pnpm --filter @suite/budget run typecheck
 mise exec -- pnpm budget:pack
 
-mise exec -- pnpm --filter @suite/planner-pack run test
-mise exec -- pnpm --filter @suite/planner-pack run typecheck
+mise exec -- pnpm --filter @suite/planner run test
+mise exec -- pnpm --filter @suite/planner run typecheck
 mise exec -- pnpm planner:pack
 
-mise exec -- pnpm --filter @suite/canvas-pack run test
-mise exec -- pnpm --filter @suite/canvas-pack run typecheck
+mise exec -- pnpm --filter @suite/canvas run test
+mise exec -- pnpm --filter @suite/canvas run typecheck
 mise exec -- pnpm canvas:pack
 
-mise exec -- pnpm --filter @suite/help-pack run test
-mise exec -- pnpm --filter @suite/help-pack run typecheck
+mise exec -- pnpm --filter @suite/help run test
+mise exec -- pnpm --filter @suite/help run typecheck
 mise exec -- pnpm help:pack
 ```
 
-All four build to `packs/<app>/.dev/pack` and sign the archive from there. The output path is the
+All four build to `miniapps/<app>/.dev/pack` and sign the archive from there. The output path is the
 app's, under a generated directory the root `.gitignore` already covers; never point it back into
 `pack/`. A build also writes `<id>-<version>.card.json` beside `<id>-<version>.suitepack` for the
 catalogue's shadow tiles; [Channels](../operate/channels.md#packs-and-cards) states that

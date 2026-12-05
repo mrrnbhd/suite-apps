@@ -16,10 +16,10 @@ import { hasPackMark, PACK_MARK_ARTWORK, PackMark } from "./PackMark.js";
 const repo = join(process.cwd(), "..", "..");
 
 const OFFICIAL_ICONS: Readonly<Record<string, string>> = {
-  canvas: join(repo, "packs", "canvas", "assets", "icon.svg"),
-  planner: join(repo, "packs", "planner", "assets", "icon.svg"),
-  budget: join(repo, "packs", "budget", "assets", "icon.svg"),
-  help: join(repo, "packs", "help", "assets", "icon.svg"),
+  canvas: join(repo, "miniapps", "canvas", "assets", "icon.svg"),
+  planner: join(repo, "miniapps", "planner", "assets", "icon.svg"),
+  budget: join(repo, "miniapps", "budget", "assets", "icon.svg"),
+  help: join(repo, "miniapps", "help", "assets", "icon.svg"),
 };
 
 function drawnPaths(path: string): readonly string[] {

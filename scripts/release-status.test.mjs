@@ -690,8 +690,8 @@ describe("the opt-in second publication", () => {
 
   it("names another tag date, never today's published one by default", () => {
     const files = {
-      "hosts/start/package.json": '{"version":"0.5.1"}',
-      "hosts/start/CHANGELOG.md": "## [0.5.1] - 2026-11-21\n",
+      "superapps/start/package.json": '{"version":"0.5.1"}',
+      "superapps/start/CHANGELOG.md": "## [0.5.1] - 2026-11-21\n",
     };
     const load = (path) => files[path] ?? "";
     assert.equal(
@@ -1006,7 +1006,7 @@ describe("rerendering a published page", () => {
     assert.match(body, /## Latest Release/u);
     assert.ok(body.includes("this page (`suite-2026.11.24`)"));
     assert.ok(body.includes("[`suite-preview-2026.11.24`]"));
-    assert.ok(body.includes("| [Suite Desk](https://github.com/mrrnbhd/suite-apps/blob/main/hosts/desk/CHANGELOG.md) | stable | alpha | 0.2.0 |"));
+    assert.ok(body.includes("| [Suite Desk](https://github.com/mrrnbhd/suite-apps/blob/main/superapps/desk/CHANGELOG.md) | stable | alpha | 0.2.0 |"));
     assert.ok(body.includes("suite-go-0.1.0.apk"));
   });
 
@@ -1114,15 +1114,15 @@ describe("sections and the Suite Go APK", () => {
       APPS.filter((app) => app.section === "mobile").map((app) => app.id),
       ["go"],
     );
-    assert.equal(go.packageJson, "hosts/go/package.json");
-    assert.equal(go.changelog, "hosts/go/CHANGELOG.md");
+    assert.equal(go.packageJson, "superapps/go/package.json");
+    assert.equal(go.changelog, "superapps/go/CHANGELOG.md");
     assert.equal(go.kind, "apk");
   });
 
   it("carries the host as Suite Desk, first in the desktop table", () => {
     assert.equal(desk.name, "Suite Desk");
-    assert.equal(desk.packageJson, "hosts/desk/package.json");
-    assert.equal(desk.changelog, "hosts/desk/CHANGELOG.md");
+    assert.equal(desk.packageJson, "superapps/desk/package.json");
+    assert.equal(desk.changelog, "superapps/desk/CHANGELOG.md");
     assert.equal(desk.kind, "flatpak");
     assert.equal(desk.section, "desktop");
     assert.equal(desk.flatpakId, "run.suite.desk");
@@ -1235,10 +1235,10 @@ describe("sections and the Suite Go APK", () => {
 
   it("names the aggregate tag from the newest changelog date", () => {
     const files = {
-      "hosts/desk/package.json": '{"version":"0.2.0"}',
-      "hosts/desk/CHANGELOG.md": "## [0.2.0] - 2026-11-21\n",
-      "hosts/go/package.json": '{"version":"0.1.0"}',
-      "hosts/go/CHANGELOG.md": "## [0.1.0] - 2026-11-18\n",
+      "superapps/desk/package.json": '{"version":"0.2.0"}',
+      "superapps/desk/CHANGELOG.md": "## [0.2.0] - 2026-11-21\n",
+      "superapps/go/package.json": '{"version":"0.1.0"}',
+      "superapps/go/CHANGELOG.md": "## [0.1.0] - 2026-11-18\n",
     };
     assert.equal(
       currentAggregateTag({ load: (path) => files[path] ?? "", env: {} }),
@@ -1646,7 +1646,7 @@ describe("channel releases", () => {
 
   it("keeps the canonical logo identical to the Desk icon it was taken from", () => {
     const canonical = readFileSync(join(ROOT, LOGO_PATH));
-    const deskIcon = readFileSync(join(ROOT, "hosts/desk/build/icons/512x512.png"));
+    const deskIcon = readFileSync(join(ROOT, "superapps/desk/build/icons/512x512.png"));
     assert.deepEqual(canonical, deskIcon);
   });
 
@@ -1764,7 +1764,7 @@ describe("the Artifacts section", () => {  const flatpakCommit = "c".repeat(64);
       {
         kind: "apk",
         id: "run.suite.nightly.go",
-        file: "hosts/go/.dev/release/suite-go-nightly-0.1.0.apk",
+        file: "superapps/go/.dev/release/suite-go-nightly-0.1.0.apk",
         sha256: apkSha,
         size: 2048,
       },
@@ -2403,7 +2403,7 @@ describe("the slop workflow builds and attaches the slop Windows installer", () 
     assert.ok(start >= 0 && end > start, "slop.yml has a windows job before publish");
     const job = workflow.slice(start, end);
     assert.match(job, /if: needs\.targets\.outputs\.desk == 'true'/u);
-    assert.match(job, /node hosts\/desk\/scripts\/package-windows\.mjs --channel slop/u);
+    assert.match(job, /node superapps\/desk\/scripts\/package-windows\.mjs --channel slop/u);
     assert.match(job, /"\/S", "\/D=\$dest"/u);
     assert.match(job, /Start-Sleep -Seconds 10/u);
     assert.match(job, /\.Hash\.ToLower\(\)/u);

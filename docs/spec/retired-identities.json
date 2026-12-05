@@ -4,7 +4,7 @@
     {
       "name": "apps/shell",
       "pattern": "\\bapps/shell\\b",
-      "why": "the desktop app lives at hosts/desk; the old directory is history",
+      "why": "the desktop app lives at superapps/desk; the old directory is history",
       "allowed": {
         "docs/reference/decisions.md": "Tier 1 names the old directory as history (#335)"
       }
@@ -24,9 +24,9 @@
       "allowed": {
         "docs/reference/decisions.md": "the Tier 1 and Tier 2 history names the old id",
         "docs/spec/delivery.md": "the delivery contract records the no-migration rule",
-        "hosts/desk/CHANGELOG.md": "historical changelog entries",
-        "hosts/desk/README.md": "the explicit no-migration note",
-        "hosts/desk/electron-builder.yml": "the packaging comment records the no-migration rule",
+        "superapps/desk/CHANGELOG.md": "historical changelog entries",
+        "superapps/desk/README.md": "the explicit no-migration note",
+        "superapps/desk/electron-builder.yml": "the packaging comment records the no-migration rule",
         "scripts/lib/deskChannel.mjs": "the channel helper's comment records the no-migration rule",
         "docs/operate/channels.md": "the fresh-start note explains that the old id does not update"
       }
@@ -40,10 +40,10 @@
         "docs/modules/config-scripts.mdx": "module note: the relay tarball is retired history",
         "docs/reference/decisions.md": "release history: the tarball stays downloadable",
         "docs/tours/release-sign-and-publish.mdx": "tour: the tarball releases are retired history",
-        "hosts/go/CHANGELOG.md": "historical changelog: Go's old tag convention",
-        "packs/budget/CHANGELOG.md": "historical changelog: Budget's old tag convention",
-        "packs/canvas/CHANGELOG.md": "historical changelog: Canvas's old tag convention",
-        "packs/planner/CHANGELOG.md": "historical changelog: Planner's old tag convention",
+        "superapps/go/CHANGELOG.md": "historical changelog: Go's old tag convention",
+        "miniapps/budget/CHANGELOG.md": "historical changelog: Budget's old tag convention",
+        "miniapps/canvas/CHANGELOG.md": "historical changelog: Canvas's old tag convention",
+        "miniapps/planner/CHANGELOG.md": "historical changelog: Planner's old tag convention",
         "scripts/delivery-signals.test.mjs": "test fixtures for parsing the retired tag forms",
         "scripts/release.mjs": "the retirement note for the relay tarball",
         "services/relay/CHANGELOG.md": "historical changelog: the relay's old tag convention",

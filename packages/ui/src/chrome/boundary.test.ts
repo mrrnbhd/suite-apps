@@ -23,15 +23,15 @@ function sourceFiles(directory: string): string[] {
   });
 }
 
-/** Find `packs/` by walking up, so the guard does not depend on the caller's cwd. */
+/** Find `miniapps/` by walking up, so the guard does not depend on the caller's cwd. */
 function packsDirectory(): string {
   let directory = dirname(fileURLToPath(import.meta.url));
   for (let step = 0; step < 8; step += 1) {
-    const candidate = join(directory, "packs");
+    const candidate = join(directory, "miniapps");
     if (existsSync(candidate)) return candidate;
     directory = dirname(directory);
   }
-  throw new Error("packs/ was not found above the ui package");
+  throw new Error("miniapps/ was not found above the ui package");
 }
 
 const CHROME_SUBPATH = /["']@suite\/ui\/chrome["']/u;
@@ -58,7 +58,7 @@ describe("the pack surface", () => {
 
     for (const file of sourceFiles(root)) {
       for (const violation of violationsIn(readFileSync(file, "utf8"))) {
-        violations.push(`${file.replace(`${root}/`, "packs/")}: ${violation}`);
+        violations.push(`${file.replace(`${root}/`, "miniapps/")}: ${violation}`);
       }
     }
 

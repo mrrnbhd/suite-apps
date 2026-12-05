@@ -12,14 +12,14 @@ the pipeline is [ci.md](ci.md); the delivery contract is [delivery.md](delivery.
 **R1.1** One pnpm workspace. The root lockfile is the only lockfile. Shared packages are
 `workspace:*`; no git-tag pins, no `link:` paths, no second package manager.
 
-**R1.2** One tree with three roots. `hosts/<host>` is a host and owns its shell, tests and docs.
-`packs/<app>` is a pack workspace package (`@suite/<app>-pack`) whose `pack/` holds the source; the
-renderer and private packages live beside it. `services/relay` is the relay. A shared package lives
-under root `packages/` only when two or more apps consume it; an app's private packages stay under
-`hosts/<host>/packages/` or `packs/<app>/packages/`. Cross-app documentation is `docs/` and the
-Flatpak manifests are `packaging/`. Every frozen shell has retired.
+**R1.2** One tree with three roots. `superapps/<host>` is a host and owns its shell, tests and docs.
+`miniapps/<app>` is a pack workspace package (`@suite/<app>`) whose `pack/` holds the source; the
+renderer and private code live in the app's `src/`. `services/relay` is the relay. A shared package
+lives under root `packages/` only when two or more apps consume it; an app has no nested `packages/`.
+Cross-app documentation is `docs/` and the Flatpak manifests are `packaging/`. Every frozen shell has
+retired.
 
-**R1.3** The desktop host is `hosts/desk` (`@suite/desk`), and it is the way in: it reads a verified
+**R1.3** The desktop host is `superapps/desk` (`@suite/desk`), and it is the way in: it reads a verified
 index, installs packs and opens them. It is the only desktop install path. The legacy Start hub was
 retired in [#314](https://github.com/mrrnbhd/suite-apps/issues/314); its catalogue and Home moved
 here, and a frozen Flatpak keeps its documented `flatpak install` line. Go is the mobile host. The
@@ -33,10 +33,10 @@ its developer docs move into the pack or `docs/`.
 
 **R2.1** One pack format for desktop and mobile. `@suite/pack` owns the manifest, canonical bytes,
 signature, capabilities and host fit. `@suite/pack-host` owns the archive reader/writer and scoped
-store. Go verifies the same canonical bytes and capability vocabulary; `hosts/go/packages/go/src/pack.ts`
+store. Go verifies the same canonical bytes and capability vocabulary; `superapps/go/src/contract/pack.ts`
 keeps only the Go-specific manifest fields and checks. This closes #202.
 
-**R2.2** A pack is a workspace package. `packs/<app>` is `@suite/<app>-pack`; its `package.json`
+**R2.2** A pack is a workspace package. `miniapps/<app>` is `@suite/<app>`; its `package.json`
 declares `"suite": { "pack": true }`, owns the pack's build toolchain, and its `pack/` directory
 holds the source. `pack/` MUST contain `manifest.json` (the source manifest, whose `version` equals
 the app version), `src/` with the pack entry and its prelude, one `vite.config.ts` build config, at
@@ -44,7 +44,7 @@ least one `*.test.*` run by the package's `test` script, and a `README.md` that 
 [the pack authoring reference](../build-a-pack/authoring.md). The source-only rules apply to
 `pack/`: no `node_modules/`, `dist/` or other generated directory may live under it, and the build
 writes its artifact to a generated output directory outside it. The package's installed tree is
-`packs/<app>/node_modules/`, which pnpm creates and git ignores. Extra files are permitted.
+`miniapps/<app>/node_modules/`, which pnpm creates and git ignores. Extra files are permitted.
 `node scripts/pack-shape.mjs` enforces this minimum in the gate; the authoring reference explains
 each item.
 
@@ -58,7 +58,7 @@ not a silent skip. [manifest.schema.json](manifest.schema.json) is the field lis
 capability vocabulary; a checker reads it rather than repeating it.
 
 **R2.5** All four apps are pack-owned, and their last Flatpak artifacts stay published. Canvas,
-Planner, Budget and Help ship as `packs/canvas`, `packs/planner`, `packs/budget` and `packs/help` with
+Planner, Budget and Help ship as `miniapps/canvas`, `miniapps/planner`, `miniapps/budget` and `miniapps/help` with
 their shells and Flatpak lanes retired and their last artifacts still published. The pack owns the
 renderer, the document layer and the docs generator; there is no remaining shell. A retired app is not
 deleted for agreeing with the bar: its last artifact stays installable, and the shell retires only
@@ -115,7 +115,7 @@ merge queue; it is the last check.
 
 ## 6. Migration
 
-**R6.1** The tree move is the one recorded exception to a staged migration. `hosts/`, `packs/`,
+**R6.1** The tree move is the one recorded exception to a staged migration. `superapps/`, `miniapps/`,
 `legacy/` and `services/` landed in one mechanical pull request
 ([#429](https://github.com/mrrnbhd/suite-apps/pull/429)) rather than app by app, because two path
 conventions alive for weeks cost more than one reviewed diff. It changed paths only — no behaviour,
@@ -127,7 +127,7 @@ silently stop running.
 
 1. **Unify the contract.** `@suite/pack` becomes the one parser; Go imports it; both hosts accept the
    same manifest. Add fixtures and host-fit tests.
-2. **Standardize pack source.** Every packable app gets `packs/<app>/pack/` with the same shape. Move
+2. **Standardize pack source.** Every packable app gets `miniapps/<app>/pack/` with the same shape. Move
    Budget and Planner first; they already have a pack directory.
 3. **Port one legacy app.** Budget is the first witness: signed pack, documents, export/import,
    launch in a window, install/update/remove. Do not port the next app until the first passes.
@@ -140,7 +140,7 @@ silently stop running.
 
 - No second package manager, build system or lockfile.
 - No app-private package under root `packages/` unless a second app consumes it.
-- No pack source outside `packs/<app>/pack/` and no hand-edited built manifest.
+- No pack source outside `miniapps/<app>/pack/` and no hand-edited built manifest.
 - No second widget descriptor or a Go-only manifest.
 - No long-lived feature or channel branches; channels are artifacts.
 - No generated file committed as if it were authored.

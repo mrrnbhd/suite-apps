@@ -387,7 +387,7 @@ an editor's temporary file — are outside the host's reach and are not recalled
 deserves its own confirmation, threat model and migration; it is a later clause. A person who wants a
 plaintext copy uses export and is told what that copy is.
 
-**Go** has no document envelope today: `hosts/go/src/host/documents.ts` stores a pack's bytes directly
+**Go** has no document envelope today: `superapps/go/src/host/documents.ts` stores a pack's bytes directly
 in IndexedDB. Enabling on Go therefore introduces the envelope and wraps each legacy record's bytes in
 v2. Its stored `title` is host metadata outside the payload and MUST NOT remain in the clear in an
 encrypted workspace; the picker shows the document name until a pack reports a title, and the title
@@ -559,7 +559,7 @@ vector.
 
 1. **Codec.** One shared module owns prefix, header, canonical form, wraps, kit encoding and the
    vectors; pure bytes in and out, with injectable randomness. It is the only place the format lives.
-2. **Desk store.** `hosts/desk/src/documents.ts` reads and writes v2, implements the session key,
+2. **Desk store.** `superapps/desk/src/documents.ts` reads and writes v2, implements the session key,
    lock state, refusal classes and the encrypted `.bak`/quarantine rule. v1 keeps reading.
 3. **Desk surface.** Enable, passphrase confirmation, kit save, unlock, lock, idle, the excluded-path
    sentence and the "what is lost" copy.

@@ -128,7 +128,7 @@ async function build() {
     // A pack slice is the only pack code the workbench reads. Keep the glob narrow so Canvas's
     // existing story set is not pulled into the single instance by accident.
     ...(await filesUnder(
-      join(repo, "packs"),
+      join(repo, "miniapps"),
       (path) => isStoryFile(path) && path.split(/[\\/]/).includes("workbench"),
     )),
   ].sort();

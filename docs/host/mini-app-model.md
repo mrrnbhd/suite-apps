@@ -88,11 +88,11 @@ reasons.
 
 ## The desktop host
 
-`hosts/desk` applies the same model on the desktop with one Electron host: a tab per pack, a custom
+`superapps/desk` applies the same model on the desktop with one Electron host: a tab per pack, a custom
 protocol origin per pack, a session partition per pack, and a scoped document API. It is the desktop
 host and the way in; the apps are packs now, and their last Flatpaks remain installable.
 [Decisions](../reference/decisions.md#desktop-host) records the direction, and
-[the host's README](../../hosts/desk/README.md) states what works.
+[the host's README](../../superapps/desk/README.md) states what works.
 
 ## Reading
 

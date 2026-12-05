@@ -563,5 +563,5 @@ or a contact: those belong to each app's main process.
 - The behaviour described above is covered by `services/relay/packages/protocol/src/group.test.ts`,
   `services/relay/packages/protocol/src/genesis.test.ts`, `services/relay/packages/host/src/blindRoom.test.ts`,
   `services/relay/packages/host/src/server.test.ts` and
-  `packs/canvas/pack/src/sync/service.test.ts`.
+  `miniapps/canvas/pack/src/sync/service.test.ts`.
 - `mise exec -- pnpm --filter @suite/sync-server test` — 146 tests, run against this tree.

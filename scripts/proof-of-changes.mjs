@@ -34,7 +34,7 @@ const DEFAULT_OUT_DIR = join(ROOT, ".dev", "proof");
 
 const DESKTOP_TARGETS = {
   desk: {
-    dir: "hosts/desk",
+    dir: "superapps/desk",
     playwrightArgs: ["exec", "playwright", "test", "--grep", "@proof"],
     buildCommands: [["pnpm", ["--filter", "@suite/desk", "run", "build:all"]]],
   },
@@ -183,10 +183,6 @@ function buildLibraries() {
     [
       "--filter",
       "./packages/*",
-      "--filter",
-      "./hosts/*/packages/*",
-      "--filter",
-      "./packs/*/packages/*",
       "--filter",
       "./services/*/packages/*",
       "--workspace-concurrency=2",

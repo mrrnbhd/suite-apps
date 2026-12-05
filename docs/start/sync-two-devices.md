@@ -29,7 +29,7 @@ two Canvas clients to it. It proves the transport; it is not the shipped securit
 4. Press **Join** on the second device. A known contact connects without a second certificate
    question; an unknown code is refused with the code to add, so add it and press Join again. The
    friend code and contact list are described in
-   [Canvas's Sync status](../../packs/canvas/handbook/chrome/sync-status.md).
+   [Canvas's Sync status](../../miniapps/canvas/handbook/chrome/sync-status.md).
 5. Edit a card in one; watch it arrive in the other.
 
 The shape of that run, from sharing a workspace to admitting a second device, is in

@@ -5,8 +5,8 @@
  *   pnpm help:pack [--key <base64>] [--out <file.suitepack>] [--version <semver>]
  *   pnpm help:pack --check-repro
  *
- * `packs/help/pack/vite.config.ts` builds Help's renderer, the compiled handbook pages and the
- * generated `public/data` index into `packs/help/.dev/pack`, which is the pack's build output, not
+ * `miniapps/help/pack/vite.config.ts` builds Help's renderer, the compiled handbook pages and the
+ * generated `public/data` index into `miniapps/help/.dev/pack`, which is the pack's build output, not
  * its source. This script runs Help's generators first, writes the generated manifest there and
  * hands the directory to `bundlePack`.
  *
@@ -29,7 +29,7 @@ import { writePackCard } from "./lib/packCard.mjs";
 import { bundlePack, platformsSummary, publicKeyOfSigningKey } from "./pack.mjs";
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
-const PACK_ROOT = join(ROOT, "packs", "help");
+const PACK_ROOT = join(ROOT, "miniapps", "help");
 const PACK_DIR = join(PACK_ROOT, "pack");
 const DIST = join(PACK_ROOT, ".dev", "pack");
 const SOURCE_MANIFEST = join(PACK_DIR, "manifest.json");
@@ -226,7 +226,7 @@ function usage() {
 
   --key          Ed25519 private key, base64 PKCS#8 or a bare seed; default
                  $${KEYS.pack.env}, then the pack key in the Suite keys directory
-  --out          archive to write; default packs/help/.dev/help-<version>.suitepack
+  --out          archive to write; default miniapps/help/.dev/help-<version>.suitepack
   --version      pack version to record; default the version in manifest.json
   --contract     override the manifest's contractVersion
   --min-host     minimum host version to record
@@ -234,7 +234,7 @@ function usage() {
                  payload path and SHA-256; needs no signing key
 
 Builds the explorer index, the handbook pages and the renderer into
-packs/help/.dev/pack, then signs the directory with the pinned pack key. A key
+miniapps/help/.dev/pack, then signs the directory with the pinned pack key. A key
 whose public half is not ${KEYS.pack.pinName} is refused before anything is
 signed.
 `;

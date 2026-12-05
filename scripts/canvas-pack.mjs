@@ -4,8 +4,8 @@
  *
  *   pnpm canvas:pack [--key <base64>] [--out <file.suitepack>] [--version <semver>]
  *
- * `packs/canvas/pack/vite.config.ts` builds the renderer and its bridge into
- * `packs/canvas/.dev/pack`, which is the pack's build output, not its source.
+ * `miniapps/canvas/pack/vite.config.ts` builds the renderer and its bridge into
+ * `miniapps/canvas/.dev/pack`, which is the pack's build output, not its source.
  * This script writes the generated manifest there and hands the directory to
  * `bundlePack`. The entry is one module — the prelude installs `window.suiteDesktop`
  * before it imports the renderer — so no script injection step is needed.
@@ -25,7 +25,7 @@ import { bundlePack, platformsSummary, publicKeyOfSigningKey } from "./pack.mjs"
 import { frameAncestorsValues } from "./pack-shape.mjs";
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
-const PACK_ROOT = join(ROOT, "packs", "canvas");
+const PACK_ROOT = join(ROOT, "miniapps", "canvas");
 const PACK_DIR = join(PACK_ROOT, "pack");
 const DIST = join(PACK_ROOT, ".dev", "pack");
 const SOURCE_MANIFEST = join(PACK_DIR, "manifest.json");
@@ -123,12 +123,12 @@ function usage() {
 
   --key       Ed25519 private key, base64 PKCS#8 or a bare seed; default
               $${KEYS.pack.env}, then the pack key in the Suite keys directory
-  --out       archive to write; default packs/canvas/.dev/canvas-<version>.suitepack
+  --out       archive to write; default miniapps/canvas/.dev/canvas-<version>.suitepack
   --version   pack version to record; default the version in manifest.json
   --contract  override the manifest's contractVersion
   --min-host  minimum host version to record
 
-Builds the renderer and its bridge into packs/canvas/.dev/pack, then signs the
+Builds the renderer and its bridge into miniapps/canvas/.dev/pack, then signs the
 directory with the pinned pack key. A key whose public half is not
 ${KEYS.pack.pinName} is refused before anything is signed.
 `;
@@ -172,8 +172,6 @@ async function main(argv) {
     [
       "--filter",
       "./packages/*",
-      "--filter",
-      "./packs/*/packages/*",
       "--workspace-concurrency=2",
       "run",
       "build",

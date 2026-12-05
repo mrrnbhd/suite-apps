@@ -4,9 +4,9 @@ audience: user
 
 # Install, update and remove apps
 
-Suite Desk is the desktop host and the way in. [Install the host](../../hosts/desk/README.md#install-as-a-flatpak)
+Suite Desk is the desktop host and the way in. [Install the host](../../superapps/desk/README.md#install-as-a-flatpak)
 once, then install, update, remove and reinstall packs from its catalogue. A `.suitepack` file still
-installs on its own. [The host's README](../../hosts/desk/README.md#installing-updating-and-removing-a-pack)
+installs on its own. [The host's README](../../superapps/desk/README.md#installing-updating-and-removing-a-pack)
 owns that lifecycle, and neither the host nor an app edits a document.
 
 Canvas, Planner, Budget and Help have retired their shells and their packs are the install paths:

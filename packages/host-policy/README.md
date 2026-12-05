@@ -2,7 +2,7 @@
 
 The pure host policy Suite Desk and Suite Go share, with each host keeping its own platform
 adapters. Two concerns today: the consent record (S4.2, S4.3), moved from
-`hosts/desk/src/consent.ts` and `hosts/go/src/host/consent.ts`, and the encrypted backup container
+`superapps/desk/src/consent.ts` and `superapps/go/src/host/consent.ts`, and the encrypted backup container
 (S14.1, S14.5, S14.6).
 
 ## What it owns
@@ -104,10 +104,10 @@ device key.
 
 ## Consumers
 
-| Host       | Consent adapter                                                      | Backup adapter                                                         |
-| ---------- | -------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| Suite Desk | `hosts/desk/src/consent.ts` — JSON file under the trust root         | `hosts/desk/src/backup.ts` — node filesystem                           |
-| Suite Go   | `hosts/go/src/host/consent.ts` — `KeyValueStore` under the shell key | `hosts/go/src/host/backup.ts` — Capacitor + IndexedDB + `localStorage` |
+| Host       | Consent adapter                                                          | Backup adapter                                                             |
+| ---------- | ------------------------------------------------------------------------ | -------------------------------------------------------------------------- |
+| Suite Desk | `superapps/desk/src/consent.ts` — JSON file under the trust root         | `superapps/desk/src/backup.ts` — node filesystem                           |
+| Suite Go   | `superapps/go/src/host/consent.ts` — `KeyValueStore` under the shell key | `superapps/go/src/host/backup.ts` — Capacitor + IndexedDB + `localStorage` |
 
 Both consent adapter modules re-export the policy, so a host call site still imports the record from
 its own module. Both backup modules import the shared codec and classifier from
@@ -120,7 +120,7 @@ The consent rules live once, in `src/testing.ts`, and run against every adapter:
 ```sh
 mise exec -- pnpm --filter @suite/host-policy test
 mise exec -- pnpm --filter @suite/desk test
-mise exec -- pnpm --filter @suite/go-app test
+mise exec -- pnpm --filter @suite/go test
 ```
 
 The package's own run uses a map. Desk's and Go's test files import the suite through

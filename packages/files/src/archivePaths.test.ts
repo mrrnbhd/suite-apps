@@ -4,8 +4,8 @@ import { archivePathProblem, isSafeArchivePath } from "./archivePaths.js";
 describe("archivePathProblem", () => {
   it.each([
     "manifest.json",
-    "packs/canvas/workspace.canvas",
-    "packs/budget/household.budget",
+    "miniapps/canvas/workspace.canvas",
+    "miniapps/budget/household.budget",
     "README.txt",
     "a-1/b_2/c.3",
   ])("accepts %s", (entry) => {
@@ -50,7 +50,7 @@ describe("archivePathProblem", () => {
 
 describe("isSafeArchivePath", () => {
   it("is the predicate form", () => {
-    expect(isSafeArchivePath("packs/canvas/workspace.canvas")).toBe(true);
+    expect(isSafeArchivePath("miniapps/canvas/workspace.canvas")).toBe(true);
     expect(isSafeArchivePath("../workspace.canvas")).toBe(false);
   });
 });

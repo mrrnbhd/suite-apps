@@ -534,7 +534,7 @@ by a build machine's debug keystore. There is no Play Store listing.
 | `preview` | `suite-go-preview-<version>.apk` | `run.suite.preview.go` |
 
 Every asset has a `.sha256` beside it. Stable also uploads the same bytes as `suite-go.apk`, the
-stable name [Suite Go's README](../../hosts/go/README.md#install-the-apk) links through
+stable name [Suite Go's README](../../superapps/go/README.md#install-the-apk) links through
 `releases/latest`; the versioned asset stays the published name. A pre-release has no stable alias, so a
 channel download cannot be mistaken for the stable one. A slop asset also names the commit, because
 each slop page is one build: a second merge on the same day must not overwrite the first.
@@ -544,7 +544,7 @@ install and update side by side. Nightly and preview moved from the shared `run.
 an install made before the change reinstalls once under the new id; no app data is migrated. The
 channel is in the display and version name, so a person can tell the installed build apart.
 
-`versionCode` is derived from the one number in `hosts/go/app.config.json`; the rule and the identity
+`versionCode` is derived from the one number in `superapps/go/app.config.json`; the rule and the identity
 table live in [Android](android.md#the-four-channels).
 
 ```sh
@@ -627,9 +627,9 @@ The card is one JSON object, format `suite.pack.card`, version `1`:
 | `shelf` | The suite Home order: Canvas 1, Planner 2, Budget 3, Help 4. |
 | `icon` | A base64 `data:image/svg+xml` or `data:image/png` URI. |
 
-Every card uses the app's own artwork at `packs/<app>/assets/icon.svg`
-([Canvas](../../packs/canvas/assets/icon.svg), [Planner](../../packs/planner/assets/icon.svg),
-[Budget](../../packs/budget/assets/icon.svg), [Help](../../packs/help/assets/icon.svg)). The build places each drawing on one
+Every card uses the app's own artwork at `miniapps/<app>/assets/icon.svg`
+([Canvas](../../miniapps/canvas/assets/icon.svg), [Planner](../../miniapps/planner/assets/icon.svg),
+[Budget](../../miniapps/budget/assets/icon.svg), [Help](../../miniapps/help/assets/icon.svg)). The build places each drawing on one
 suite tile — the same size, radius and near-black background for all four — so a glyph written
 `fill="#fff"` reads on a light page. Help paints an opaque square of its own; the tile replaces that
 square rather than nesting one background inside another, and the app's file is left untouched.

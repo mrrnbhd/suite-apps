@@ -406,7 +406,7 @@ describe("backup codec", () => {
 
   it("names the exclusion rule for the host adapters", () => {
     expect(classifyBackupPath("documents/suite/planner/notes")).toBe("document");
-    expect(classifyBackupPath("documents/suite/packs/notes")).toBe("document");
+    expect(classifyBackupPath("documents/suite/miniapps/notes")).toBe("document");
     expect(classifyBackupPath("documents/suite/cache/notes")).toBe("document");
     expect(classifyBackupPath("files/suite/canvas/a.png")).toBe("pack-file");
     expect(classifyBackupPath("pack-files/suite/canvas/a.png")).toBe("pack-file");
@@ -414,7 +414,7 @@ describe("backup codec", () => {
     expect(classifyBackupPath("theme.json")).toBe("state");
     expect(classifyBackupPath("trust/publishers.json")).toBe("state");
     expect(classifyBackupPath("cache/blob")).toBeNull();
-    expect(classifyBackupPath("packs/suite/planner/1.0.0/index.html")).toBeNull();
+    expect(classifyBackupPath("miniapps/suite/planner/1.0.0/index.html")).toBeNull();
     expect(classifyBackupPath("catalogue/pack.suitepack")).toBeNull();
     expect(classifyBackupPath("relay/frames.jsonl")).toBeNull();
     expect(classifyBackupPath("documents/suite/planner/.dev/note")).toBeNull();

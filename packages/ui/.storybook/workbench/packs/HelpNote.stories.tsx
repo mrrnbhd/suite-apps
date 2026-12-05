@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
-import "../../../../../packs/help/pack/src/renderer/styles.css";
-import { Note } from "../../../../../packs/help/pack/src/renderer/explorer/note";
+import "../../../../../miniapps/help/pack/src/renderer/styles.css";
+import { Note } from "../../../../../miniapps/help/pack/src/renderer/explorer/note";
 
 /**
  * Help's handbook note in the workbench theme matrix.

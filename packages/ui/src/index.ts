@@ -19,7 +19,7 @@
  *    both: the colour roles from `cssVariables(preset, mode)` and the type, density, radius,
  *    shadow and motion layers from `scaleVariables(density, legibility)`. `legibility` is
  *    optional and defaults to `"default"`, which publishes nothing; `"tablet"` is the additive
- *    axis that raises type and control sizes. `themeCss()` in `hosts/desk` writes both before
+ *    axis that raises type and control sizes. `themeCss()` in `superapps/desk` writes both before
  *    first paint, so a pack reads `var(--token)` and imports nothing. `@suite/ui` falls back to
  *    the values that shipped when a document has no host sheet.
  *

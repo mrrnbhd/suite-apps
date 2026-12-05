@@ -1,13 +1,13 @@
-/// <reference path="../../../../../packs/budget/pack/src/renderer/platform/window.d.ts" />
+/// <reference path="../../../../../miniapps/budget/pack/src/renderer/platform/window.d.ts" />
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, within } from "storybook/test";
-import { BudgetDocument } from "@suite/budget-core";
+import { BudgetDocument } from "../../../../../miniapps/budget/pack/src/core/index.js";
 import { createMemoryPackHost, memoryDocuments } from "@suite/pack-runtime/testing";
 import { useEffect, useMemo } from "react";
-import { PlanView } from "../../../../../packs/budget/pack/src/renderer/plan/PlanView";
-import { DocumentReplica, WorkspaceContext } from "../../../../../packs/budget/pack/src/renderer/store/snapshotStore";
-import { useUiStore } from "../../../../../packs/budget/pack/src/renderer/store/uiStore";
-import "../../../../../packs/budget/pack/src/renderer/theme/styles.css";
+import { PlanView } from "../../../../../miniapps/budget/pack/src/renderer/plan/PlanView";
+import { DocumentReplica, WorkspaceContext } from "../../../../../miniapps/budget/pack/src/renderer/store/snapshotStore";
+import { useUiStore } from "../../../../../miniapps/budget/pack/src/renderer/store/uiStore";
+import "../../../../../miniapps/budget/pack/src/renderer/theme/styles.css";
 import type { HostFrameParameters } from "../../hostFrame.js";
 import { PackDocument } from "./packDocument.js";
 

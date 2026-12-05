@@ -106,7 +106,7 @@ export const CHANNELS_BLOCK_END = "<!-- END generated:channels -->";
  * The one brand asset, and where the pages that cannot use a relative path read it.
  *
  * The tree has no separate brand mark yet, so the canonical file is the icon
- * Suite Desk ships (`hosts/desk/build/icons/512x512.png`, copied to
+ * Suite Desk ships (`superapps/desk/build/icons/512x512.png`, copied to
  * `docs/assets/suite-icon.png`). The README renders it from `docs/assets`; a
  * GitHub release body is not in the tree, so it reads the same bytes from the
  * `main` branch over HTTPS.
@@ -577,8 +577,8 @@ export const APPS = [
   {
     id: "desk",
     name: "Suite Desk",
-    packageJson: "hosts/desk/package.json",
-    changelog: "hosts/desk/CHANGELOG.md",
+    packageJson: "superapps/desk/package.json",
+    changelog: "superapps/desk/CHANGELOG.md",
     kind: "flatpak",
     section: "desktop",
     flatpakId: "run.suite.desk",
@@ -588,8 +588,8 @@ export const APPS = [
   {
     id: "desk-windows",
     name: "Suite Desk (Windows)",
-    packageJson: "hosts/desk/package.json",
-    changelog: "hosts/desk/CHANGELOG.md",
+    packageJson: "superapps/desk/package.json",
+    changelog: "superapps/desk/CHANGELOG.md",
     kind: "windows",
     section: "desktop",
     flatpakId: null,
@@ -599,8 +599,8 @@ export const APPS = [
   {
     id: "go",
     name: "Suite Go",
-    packageJson: "hosts/go/package.json",
-    changelog: "hosts/go/CHANGELOG.md",
+    packageJson: "superapps/go/package.json",
+    changelog: "superapps/go/CHANGELOG.md",
     kind: "apk",
     section: "mobile",
     flatpakId: null,
@@ -952,7 +952,7 @@ export const WINDOWS_INSTALLER_CHANNELS = ["stable", "nightly", "preview", "slop
  * Stable is `Suite-Desk-Setup-0.7.0.exe`. A pre-release names its channel the
  * same way the APK does, so a nightly installer cannot replace a stable one:
  * `Suite-Desk-Nightly-Setup-0.7.0-nightly.exe`. The identity comes from
- * `hosts/desk/scripts/package-windows.mjs`; the two names are asserted against
+ * `superapps/desk/scripts/package-windows.mjs`; the two names are asserted against
  * each other in the script tests.
  */
 export function windowsInstallerName(version, channel = "stable") {

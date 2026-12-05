@@ -7,7 +7,7 @@ audience: developer
 This page states what a domain module may do, what the Go container guarantees, and the two
 rules that keep the container from becoming the monolith it exists to avoid.
 
-`@suite/go` lives in `packages/go`. It is pure types and pure functions: no I/O, no React at runtime,
+`@suite/go` lives in `superapps/go/src/contract`. It is pure types and pure functions: no I/O, no React at runtime,
 no dependency on any domain.
 
 ## One declaration, one mount
@@ -74,7 +74,7 @@ calls `WorkspaceDocument.create()` and writes its own schema-initialised snapsho
 `new LoroDoc()` snapshot is not enough.
 
 The alternative is worse for the boundary: a seed `.planner` fixture makes the container carry a
-domain artifact that goes stale on every schema change, and importing `@suite/planner-core` to call
+domain artifact that goes stale on every schema change, and importing `miniapps/planner/pack/src/core` to call
 `create()` would make the container learn a domain. Returning `null` keeps creation where it
 belongs, in the pack. On Go, `DocumentStore.create()` returns an empty `Uint8Array`, so an empty
 payload is exactly the `null` case; the desktop bridge always opens a file and never needs it.
@@ -107,7 +107,7 @@ half plus a host-mediated sign call; the derived secret stays in the host. The s
 `pack-data` and refuses a relay frame, a role record and a membership change (S4.7). The derivation
 is shared with the desktop host, so one identity works on both.
 
-A pack that declares a capability does not get it for free. `hosts/go/src/host/consent.ts` keeps one
+A pack that declares a capability does not get it for free. `superapps/go/src/host/consent.ts` keeps one
 record keyed by `(publisher, pack, version, capability)`, at the spec's tier: install, first use,
 every use or a thirty-day token. A remembered denial is an entry, not a missing row, and is shown in
 Settings → Apps. An update with a new capability has no answer and pauses on a fresh question. A pack
@@ -196,5 +196,5 @@ module into a leak across the whole app. The report names what was disposed and 
 ## The two rules, as tests
 
 - _Never read a document_: `DocumentStore` has no member that returns anything but bytes and metadata.
-- _Never learn a domain_: `packages/go` contains no domain name. If a change needs one, it belongs in
+- _Never learn a domain_: `superapps/go/src/contract` contains no domain name. If a change needs one, it belongs in
   that domain's module instead.

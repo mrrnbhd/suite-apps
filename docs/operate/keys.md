@@ -48,7 +48,7 @@ the same escape hatches — `SUITE_GO_KEYSTORE` and `SUITE_GO_KEYSTORE_PASSWORD`
 `SUITE_GO_KEY_ALIAS` overrides the `suite-go` alias. The catalogue operator key is a release
 secret, read from `SUITE_INDEX_KEY` in the release environment rather than from this directory.
 
-The pack key used to live in `hosts/go/.dev/`, which is the scratch directory the build replaces. A
+The pack key used to live in `superapps/go/.dev/`, which is the scratch directory the build replaces. A
 cleanup took the only copy, and the pin was left with no key able to satisfy it. Nothing durable
 belongs in a generated directory, and no script here looks for one there.
 

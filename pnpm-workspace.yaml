@@ -1,9 +1,6 @@
 packages:
-  - "hosts/*"
-  - "hosts/*/packages/*"
-  - "packs/*"
-  - "packs/*/packages/*"
-  - "packs/*/packages/*"
+  - "superapps/*"
+  - "miniapps/*"
   - "services/*"
   - "services/*/*"
   - "services/*/packages/*"

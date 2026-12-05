@@ -17,19 +17,19 @@ Each desktop row in `scripts/lib/pipeline.mjs` (`desktop: true`) has one `proof.
 
 | App | Spec | What it proves |
 | --- | --- | --- |
-| `desk` | `hosts/desk/e2e/proof.spec.ts` | Finishes the first run, opens the empty Home, creates a `Focus` Screen document, and switches to it |
+| `desk` | `superapps/desk/e2e/proof.spec.ts` | Finishes the first run, opens the empty Home, creates a `Focus` Screen document, and switches to it |
 
 Canvas, Planner, Budget and Help are retired from this matrix: their Electron shells are gone, so no
 `@proof` scenario can run. Canvas's 49 shell e2e specs were deleted with the shell; its headless
 primary path
-([`packs/canvas/pack/src/PackRender.test.tsx`](../../packs/canvas/pack/src/PackRender.test.tsx))
+([`miniapps/canvas/pack/src/PackRender.test.tsx`](../../miniapps/canvas/pack/src/PackRender.test.tsx))
 opens, edits, saves, exports and re-imports a canvas. Planner's headless primary path
-([`packs/planner/pack/src/PackRender.test.tsx`](../../packs/planner/pack/src/PackRender.test.tsx))
+([`miniapps/planner/pack/src/PackRender.test.tsx`](../../miniapps/planner/pack/src/PackRender.test.tsx))
 opens, edits, saves, exports and re-imports a planner; Budget's
-([`packs/budget/pack/src/PackRender.test.tsx`](../../packs/budget/pack/src/PackRender.test.tsx))
+([`miniapps/budget/pack/src/PackRender.test.tsx`](../../miniapps/budget/pack/src/PackRender.test.tsx))
 does the same for a budget; Help's
-([`PackExplorer.test.tsx`](../../packs/help/pack/src/PackExplorer.test.tsx) and
-[`Handbook.test.tsx`](../../packs/help/pack/src/Handbook.test.tsx)) renders the explorer, searches the
+([`PackExplorer.test.tsx`](../../miniapps/help/pack/src/PackExplorer.test.tsx) and
+[`Handbook.test.tsx`](../../miniapps/help/pack/src/Handbook.test.tsx)) renders the explorer, searches the
 handbook and renders an article. A person's window pass remains #358. The loss is the screenshots and
 trace from a real Electron run, not the primary path.
 

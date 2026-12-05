@@ -20,7 +20,7 @@
  *   plus the `suite-go.apk` alias. A pre-release is `suite-go-<channel>-<version>.apk` with no
  *   stable alias, so a pre-release download can never be mistaken for the stable one.
  *
- * `versionCode` is derived from the one number in `hosts/go/app.config.json`:
+ * `versionCode` is derived from the one number in `superapps/go/app.config.json`:
  *
  *   versionCode = base × 10 + channel digit      stable 0, slop 1, nightly 2, preview 3
  *
@@ -67,7 +67,7 @@ import {
 } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { resolveJdk, resolveSdkRoot } from "../hosts/go/scripts/preflight.mjs";
+import { resolveJdk, resolveSdkRoot } from "../superapps/go/scripts/preflight.mjs";
 import {
   ANDROID_KEYSTORE_ENV,
   ANDROID_RELEASE_CERT_SHA256,
@@ -89,7 +89,7 @@ import {
 } from "./release-status.mjs";
 
 export const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
-export const APP_DIR = join(ROOT, "hosts", "go");
+export const APP_DIR = join(ROOT, "superapps", "go");
 export const ANDROID_DIR = join(APP_DIR, "android");
 
 /** Where the named, checksummed artifact waits. Ignored by git. */
@@ -103,7 +103,7 @@ export const GO_APK_ALIAS = "suite-go.apk";
  *
  * This table is the source the build verifies against: after Gradle runs, `aapt` reports the
  * package id and versionCode of the APK, and a mismatch is a refusal rather than a mislabelled
- * upload. `hosts/go/android/app/build.gradle` declares the same ids and digits because Gradle needs
+ * upload. `superapps/go/android/app/build.gradle` declares the same ids and digits because Gradle needs
  * them at configuration time. Each id is distinct, so the versionCode check compares a channel's
  * code only with the codes already published for that same package id.
  */
@@ -394,7 +394,7 @@ export function versionCodeVerdict({ channel, packageId, versionCode, manifests 
       message:
         `refusing the ${channel} build: versionCode ${versionCode} is lower than ${highest}, ` +
         `the highest code already published for ${packageId}.\n` +
-        "A lower code never ships. Raise versionCode in hosts/go/app.config.json until the new " +
+        "A lower code never ships. Raise versionCode in superapps/go/app.config.json until the new " +
         "code is at least the published one for this package id; an uninstall on one phone " +
         "cannot make the release sequence legal.",
     };
@@ -562,7 +562,7 @@ export function gradleApkPath(channel) {
 /**
  * The SDK and JDK Gradle needs, or the reasons they are missing.
  *
- * `hosts/go/scripts/preflight.mjs` already owns these lookups, including the
+ * `superapps/go/scripts/preflight.mjs` already owns these lookups, including the
  * `SUITE_GO_JAVA_HOME` escape hatch and the unpacked JDK under `~/Android`.
  * Asking it here keeps a hand-run release and `pnpm android:install` on the
  * same toolchain, and a missing one becomes a sentence rather than a Gradle
@@ -597,8 +597,8 @@ export function resolveToolchain() {
 
   if (!existsSync(join(ANDROID_DIR, "gradlew"))) {
     problems.push(
-      "hosts/go/android is missing: generate it once with " +
-        "`pnpm --filter @suite/go-app exec cap add android`",
+      "superapps/go/android is missing: generate it once with " +
+        "`pnpm --filter @suite/go exec cap add android`",
     );
   }
 
@@ -825,13 +825,13 @@ function assertVersionCodeCanShip({ config, channel }) {
  * to resolve import "@suite/pack"` (#448). The Desk path already does the same
  * inside `flatpak.mjs`; this is the Go half of that symmetry.
  *
- * `@suite/go-app^...` is the app's dependencies without the app itself, so the
+ * `@suite/go^...` is the app's dependencies without the app itself, so the
  * app is still built once, after its packages.
  */
 export function goBuildCommands() {
   return [
-    ["pnpm", ["--filter", "@suite/go-app^...", "run", "build"]],
-    ["pnpm", ["--filter", "@suite/go-app", "build"]],
+    ["pnpm", ["--filter", "@suite/go^...", "run", "build"]],
+    ["pnpm", ["--filter", "@suite/go", "build"]],
   ];
 }
 
@@ -851,7 +851,7 @@ function build({ config, channel, revision, env, buildTools }) {
   const gradleApk = gradleApkPath(channel);
 
   for (const [name, args] of goBuildCommands()) command(name, args);
-  command("pnpm", ["--filter", "@suite/go-app", "exec", "cap", "sync", "android"], {
+  command("pnpm", ["--filter", "@suite/go", "exec", "cap", "sync", "android"], {
     cwd: APP_DIR,
     env,
   });
@@ -1282,7 +1282,7 @@ async function main(argv) {
   const packageVersion = JSON.parse(readFileSync(join(APP_DIR, "package.json"), "utf8")).version;
   if (packageVersion !== config.version) {
     throw new Error(
-      `hosts/go/package.json says ${packageVersion} but app.config.json says ${config.version}. ` +
+      `superapps/go/package.json says ${packageVersion} but app.config.json says ${config.version}. ` +
         "The APK name follows app.config.json, so the two have to agree before a release.",
     );
   }
@@ -1294,7 +1294,7 @@ async function main(argv) {
     process.stderr.write(`${RED}Cannot build the Suite Go APK.${RESET}\n`);
     for (const entry of toolchain.problems) process.stderr.write(`  - ${entry}\n`);
     process.stderr.write(
-      `\n${DIM}pnpm --filter @suite/go-app run doctor names the same gaps and the command for each.${RESET}\n`,
+      `\n${DIM}pnpm --filter @suite/go run doctor names the same gaps and the command for each.${RESET}\n`,
     );
     process.exitCode = 1;
     return;

@@ -2,18 +2,18 @@
   "version": 1,
   "modules": [
     {
-      "id": "packs/planner/pack/src/renderer",
+      "id": "miniapps/planner/pack/src/renderer",
       "title": "Planner renderer",
-      "parentId": "packs/planner"
+      "parentId": "miniapps/planner"
     },
     {
-      "id": "packs/budget/pack/src/renderer",
+      "id": "miniapps/budget/pack/src/renderer",
       "title": "Budget renderer",
-      "parentId": "packs/budget"
+      "parentId": "miniapps/budget"
     }
   ],
   "assign": {
-    "packs/planner/pack/src/renderer": "packs/planner/pack/src/renderer",
-    "packs/budget/pack/src/renderer": "packs/budget/pack/src/renderer"
+    "miniapps/planner/pack/src/renderer": "miniapps/planner/pack/src/renderer",
+    "miniapps/budget/pack/src/renderer": "miniapps/budget/pack/src/renderer"
   }
 }

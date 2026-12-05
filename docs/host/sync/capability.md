@@ -116,8 +116,8 @@ The two desktop apps reach this contract from where each one now lives:
 
 | App     | Adapter                                                |
 | ------- | ------------------------------------------------------ |
-| Planner | `packs/planner/pack/src/sync/service.ts`               |
-| Canvas  | `packs/canvas/pack/src/sync/adapter.ts`                |
+| Planner | `miniapps/planner/pack/src/sync/service.ts`               |
+| Canvas  | `miniapps/canvas/pack/src/sync/adapter.ts`                |
 
 Canvas's pack bridge is both ends of the boundary — it owns the document and seals the frames — so
 `send` carries the app's payload and the service seals it before the relay sees it. Planner's pack

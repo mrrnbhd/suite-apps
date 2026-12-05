@@ -4,8 +4,8 @@
  *
  *   pnpm budget:pack [--key <base64>] [--out <file.suitepack>] [--version <semver>]
  *
- * `packs/budget/pack/vite.config.ts` builds the renderer and the prelude into
- * `packs/budget/.dev/pack`, which is the pack's build output, not its source.
+ * `miniapps/budget/pack/vite.config.ts` builds the renderer and the prelude into
+ * `miniapps/budget/.dev/pack`, which is the pack's build output, not its source.
  * This script writes the generated manifest there, puts the prelude script in
  * front of the app script, and hands the directory to `bundlePack`.
  *
@@ -23,7 +23,7 @@ import { writePackCard } from "./lib/packCard.mjs";
 import { bundlePack, platformsSummary, publicKeyOfSigningKey } from "./pack.mjs";
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
-const PACK_ROOT = join(ROOT, "packs", "budget");
+const PACK_ROOT = join(ROOT, "miniapps", "budget");
 const PACK_DIR = join(PACK_ROOT, "pack");
 const DIST = join(PACK_ROOT, ".dev", "pack");
 const SOURCE_MANIFEST = join(PACK_DIR, "manifest.json");
@@ -115,12 +115,12 @@ function usage() {
 
   --key       Ed25519 private key, base64 PKCS#8 or a bare seed; default
               $${KEYS.pack.env}, then the pack key in the Suite keys directory
-  --out       archive to write; default packs/budget/.dev/budget-<version>.suitepack
+  --out       archive to write; default miniapps/budget/.dev/budget-<version>.suitepack
   --version   pack version to record; default the version in manifest.json
   --contract  override the manifest's contractVersion
   --min-host  minimum host version to record
 
-Builds the renderer and prelude into packs/budget/.dev/pack, then signs the
+Builds the renderer and prelude into miniapps/budget/.dev/pack, then signs the
 directory with the pinned pack key. A key whose public half is not
 ${KEYS.pack.pinName} is refused before anything is signed.
 `;

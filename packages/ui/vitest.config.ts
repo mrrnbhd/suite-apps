@@ -21,7 +21,7 @@ export default defineConfig({
   resolve: {
     alias: {
       "@suite/theme": path.join(root, "../theme/src/index.ts"),
-      "@": path.join(root, "../../packs/help/pack/src/renderer"),
+      "@": path.join(root, "../../miniapps/help/pack/src/renderer"),
     },
   },
   optimizeDeps: {

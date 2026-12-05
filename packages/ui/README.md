@@ -67,7 +67,7 @@ React 19 is a peer dependency. `@radix-ui/react-dialog` is the package's only ru
 | Type, density, legibility, radius, shadow, motion | `--text-*`, `--control-*`, `--radius-*`, `--shadow-*`, `--duration-*` | `scaleVariables(density, legibility)` |
 
 `@suite/theme` publishes both records, and the host publishes them together. `themeCss()` in
-`hosts/desk` writes the colour roles and `scaleVariables(DEFAULT_DENSITY)` into one `:root` sheet,
+`superapps/desk` writes the colour roles and `scaleVariables(DEFAULT_DENSITY)` into one `:root` sheet,
 inserted before the first paint (the host lane that closed this gap is #445). A pack reads
 `var(--token)` from that document and imports neither `@suite/theme` nor a stylesheet; a theme
 change moves both layers together.
@@ -211,7 +211,7 @@ mise exec -- pnpm --filter @suite/ui storybook
   tabs. `Workbench/Patterns/New tab` and `Workbench/Foundations/Content` are the first pattern and
   content pages.
 - `Workbench/Theme matrix` links the four pack surfaces across every preset and mode; the pack
-  stories live in `packs/*/workbench` and import the pack's own stylesheet. Help's story lives in
+  stories live in `miniapps/*/workbench` and import the pack's own stylesheet. Help's story lives in
   `.storybook/workbench/packs` because the frozen Help app typechecks the pack renderer without
   Storybook types; moving it would add Storybook to that pack's typecheck.
 - The Storybook MCP server is at `http://localhost:6007/mcp` while Storybook runs. It serves

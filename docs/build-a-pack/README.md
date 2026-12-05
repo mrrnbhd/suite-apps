@@ -16,8 +16,8 @@ The same pack runs in Suite Desk and Suite Go; the host supplies the window, fil
 | [On mobile](on-mobile.md) | What a pack needs to run in Suite Go |
 
 The normative contract is [the superapp and pack specification](../spec/README.md). The pack source
-entries are [Budget](../../packs/budget/pack/README.md), [Canvas](../../packs/canvas/pack/README.md),
-[Help](../../packs/help/pack/README.md) and [Planner](../../packs/planner/pack/README.md).
+entries are [Budget](../../miniapps/budget/pack/README.md), [Canvas](../../miniapps/canvas/pack/README.md),
+[Help](../../miniapps/help/pack/README.md) and [Planner](../../miniapps/planner/pack/README.md).
 
 A pack imports `@suite/ui`, never `@suite/ui/chrome`, and never reads a host store. The design
 rules are in [`DESIGN.md`](../../DESIGN.md); the workbench procedure is

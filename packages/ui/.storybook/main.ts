@@ -14,8 +14,8 @@ const config: StorybookConfig = {
     "./workbench/**/*.mdx",
     // The pack slice is deliberately narrow: one workbench surface per pack, not the 48
     // stories Canvas already keeps in its own Storybook.
-    "../../../packs/*/pack/src/renderer/workbench/*.stories.@(ts|tsx)",
-    "../../../packs/canvas/src/workbench/*.stories.@(ts|tsx)",
+    "../../../miniapps/*/pack/src/renderer/workbench/*.stories.@(ts|tsx)",
+    "../../../miniapps/canvas/src/workbench/*.stories.@(ts|tsx)",
   ],
   addons: [
     "@storybook/addon-docs",
@@ -59,7 +59,7 @@ const config: StorybookConfig = {
         "@suite/theme": fileURLToPath(new URL("../../theme/src/index.ts", import.meta.url)),
         // Help's renderer imports through its own `@/*` alias. The workbench
         // mounts Help's explorer directly, so it has to resolve the same tree.
-        "@": fileURLToPath(new URL("../../../packs/help/pack/src/renderer", import.meta.url)),
+        "@": fileURLToPath(new URL("../../../miniapps/help/pack/src/renderer", import.meta.url)),
       },
     };
     return viteConfig;

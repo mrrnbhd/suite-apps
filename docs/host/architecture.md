@@ -25,8 +25,8 @@ window, but the module owns the document.
 Every app follows the same rule, under different names:
 
 - One Loro CRDT document per workspace.
-- Every write is validated by a Zod schema in the app's document package (`@suite/graph`,
-  `@suite/planner-core`, `@suite/budget-core`).
+- Every write is validated by a Zod schema in the app's document package (`miniapps/canvas/src/graph`,
+  `miniapps/planner/pack/src/core`, `miniapps/budget/pack/src/core`).
 - UI state may live in Zustand or React state. Document truth never does.
 - Components never touch Loro directly; they call a typed accessor or mutation on the document
   object.
@@ -68,7 +68,7 @@ and a server a person runs on a device they control. It never defines an app sch
 
 Desktop Suite is the host plus signed packs, with the retired apps' last Flatpaks still installable
 beside them. It is
-not one application that mounts domain code. [`hosts/desk`](../../hosts/desk/README.md) is one
+not one application that mounts domain code. [`superapps/desk`](../../superapps/desk/README.md) is one
 Electron app with a `WebContentsView` per pack, each in its own custom-protocol origin and session
 partition, rendering a signed pack instead of launching a separate process. It owns the catalogue,
 Home and the Screens manager; Flatpak owns the host's own deployment, and the retired apps' last
@@ -141,8 +141,8 @@ Only code used by more than one app belongs in a shared package:
 | `@suite/pack-host` | Desktop host | Scoped pack file store, locks, backups and the archive reader |
 | `@suite/host-policy` | Host | Consent tiers, the consent record and its legacy migration, behind injected ports |
 
-Everything else is app-private, even when it is a separate package: `@suite/graph` is Canvas's,
-`@suite/planner-core` is Planner's, `@suite/budget-core` is Budget's, `@suite/budget-pack` is
+Everything else is app-private, even when it is a separate package: `miniapps/canvas/src/graph` is Canvas's,
+`miniapps/planner/pack/src/core` is Planner's, `miniapps/budget/pack/src/core` is Budget's, `@suite/budget` is
 Budget's desktop pack, `@suite/go` is the mobile contract, and `@suite/sync`/`@suite/host` belong to
 the sync app.
 

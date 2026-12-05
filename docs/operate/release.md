@@ -298,7 +298,7 @@ A release build is signed by the key at `~/.config/suite/keys/suite-go-release.j
 verifies the APK's certificate against the pinned fingerprint before it uploads anything. `pnpm
 android:key status` answers the same question by hand. The debug keystore is the dev loop only: it
 is a different signer, so it cannot update a release install.
-[Suite Go's README](../../hosts/go/README.md#install-the-apk) states the install path, and [Android
+[Suite Go's README](../../superapps/go/README.md#install-the-apk) states the install path, and [Android
 notes](../operate/android.md#release-signing-and-channels) own the channels, the
 `versionCode` rule and the keystore.
 
@@ -312,7 +312,7 @@ mise exec -- node scripts/android-release.mjs --upload "$APK" --channel slop \
 
 The upload path never runs Gradle and never reads the keystore. It checks the APK's certificate
 against the pinned release certificate, reads the package id and version name from `aapt`, and
-stages the same bytes under the asset name, writing the checksum into `hosts/go/.dev/release`. The
+stages the same bytes under the asset name, writing the checksum into `superapps/go/.dev/release`. The
 package id names the channel — `run.suite.nightly.go` is nightly — so `--channel` is optional and is
 checked against both the package id and the version name suffix when passed. Without `--publish` the
 command verifies the APK and prints the upload only, like the build path.
@@ -343,7 +343,7 @@ its channel root with no migration. On Linux, and in a checkout, the name stays 
 Build it on Windows (or the Windows runner) after the shared libraries:
 
 ```sh
-node hosts/desk/scripts/package-windows.mjs --channel stable
+node superapps/desk/scripts/package-windows.mjs --channel stable
 ```
 
 `.github/workflows/release.yml` runs the same command in its `windows` job for every stable, nightly
@@ -454,13 +454,13 @@ into the artifact.
 
 | What | Where the version lives |
 | --- | --- |
-| Suite Desk | `hosts/desk/package.json` |
-| Planner | `packs/planner/package.json` |
-| Budget | `packs/budget/package.json` |
-| Help | `packs/help/package.json` |
-| Canvas | `packs/canvas/package.json` |
+| Suite Desk | `superapps/desk/package.json` |
+| Planner | `miniapps/planner/package.json` |
+| Budget | `miniapps/budget/package.json` |
+| Help | `miniapps/help/package.json` |
+| Canvas | `miniapps/canvas/package.json` |
 | The relay (`suite-sync`) | `services/relay/package.json` |
-| Suite Go | `hosts/go/app.config.json` |
+| Suite Go | `superapps/go/app.config.json` |
 | A shared package (`@suite/*`) | `packages/<name>/package.json`; consumed as `workspace:*` |
 | The Flatpak appdata | `packaging/flatpak/run.suite.<app>.metainfo.xml`; the newest `<release>` must match the owner, or `scripts/flatpak.mjs` refuses |
 

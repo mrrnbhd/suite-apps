@@ -5,13 +5,13 @@ each app:
 
 | Before editing | Read | Gate |
 | --- | --- | --- |
-| `packs/canvas` | `packs/canvas/pack/README.md` | `node scripts/gate.mjs --only canvas` |
-| `packs/planner` | `packs/planner/pack/README.md` | `node scripts/gate.mjs --only planner` |
-| `packs/budget` | `packs/budget/README.md` and `packs/budget/pack/README.md` | `node scripts/gate.mjs --only budget` |
-| `packs/help` | `packs/help/pack/README.md` | `node scripts/gate.mjs --only help` |
-| `hosts/go` | `hosts/go/AGENTS.md` | `node scripts/gate.mjs --only go` |
+| `miniapps/canvas` | `miniapps/canvas/pack/README.md` | `node scripts/gate.mjs --only canvas` |
+| `miniapps/planner` | `miniapps/planner/pack/README.md` | `node scripts/gate.mjs --only planner` |
+| `miniapps/budget` | `miniapps/budget/README.md` and `miniapps/budget/pack/README.md` | `node scripts/gate.mjs --only budget` |
+| `miniapps/help` | `miniapps/help/pack/README.md` | `node scripts/gate.mjs --only help` |
+| `superapps/go` | `superapps/go/AGENTS.md` | `node scripts/gate.mjs --only go` |
 | `services/relay` | `services/relay/README.md` and `docs/` | `node scripts/gate.mjs --only sync` |
-| `hosts/desk` | `hosts/desk/AGENTS.md` and `README.md` | `node scripts/gate.mjs --only desk` |
+| `superapps/desk` | `superapps/desk/AGENTS.md` and `README.md` | `node scripts/gate.mjs --only desk` |
 
 The full gate is `node scripts/gate.mjs`; `--fresh` proves the commit rather
 than the working tree. Use `mise exec --` so the Node and pnpm versions pinned
@@ -141,7 +141,7 @@ not run Claude Code or Codex hook manifests, so keep enforceable checks in the g
 - Cross-app docs live in `docs/` in six sections: `start/`, `design/`, `build-a-pack/`, `host/`,
   `operate/` and `reference/`. Module narratives are in `docs/modules/`, tours in `docs/tours/`, and
   the normative contract in `docs/spec/`. Each app keeps its `docs/` beside its code under
-  `hosts/`, `packs/` or `services/`.
+  `superapps/`, `miniapps/` or `services/`.
 - State a fact once. Fix the page that holds it and link from the rest. Never restate a version;
   link to `package.json` or the changelog.
 - Docs describe the repository as it is. A layout change is a decision in

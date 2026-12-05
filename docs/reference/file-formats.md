@@ -213,7 +213,7 @@ file was v1 and v2; the app still accepts it). The envelope carries:
 - attachments, each as base64 with MIME type, name and dimensions, so an image travels inside the
   file rather than beside it.
 
-The document is opaque to the app; only `@suite/graph` may interpret it. Canvas also exports
+The document is opaque to the app; only `miniapps/canvas/src/graph` may interpret it. Canvas also exports
 readable JSON and Markdown, and can write an exact backup that restores byte-for-byte.
 
 ## `.planner`

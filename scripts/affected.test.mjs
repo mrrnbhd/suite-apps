@@ -29,21 +29,15 @@ const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 const PROJECTS = [
   { name: "@suite/ui", dir: "packages/ui", dependencies: [] },
   { name: "@suite/contracts", dir: "packages/contracts", dependencies: [] },
-  { name: "@suite/planner-core", dir: "packages/planner-core", dependencies: [] },
-  { name: "@suite/canvas-pack", dir: "packs/canvas", dependencies: ["@suite/ui", "@suite/contracts"] },
-  { name: "@suite/desk", dir: "hosts/desk", dependencies: ["@suite/ui"] },
-  { name: "@suite/budget-pack", dir: "packs/budget", dependencies: ["@suite/ui"] },
-  {
-    name: "@suite/budget-core",
-    dir: "packs/budget/packages/core",
-    dependencies: ["@suite/contracts"],
-  },
+  { name: "@suite/canvas", dir: "miniapps/canvas", dependencies: ["@suite/ui", "@suite/contracts"] },
+  { name: "@suite/desk", dir: "superapps/desk", dependencies: ["@suite/ui"] },
+  { name: "@suite/budget", dir: "miniapps/budget", dependencies: ["@suite/ui"] },
 ];
 
 const ROWS = [
   { repo: "desk", package: "@suite/desk" },
-  { repo: "canvas", package: "@suite/canvas-pack" },
-  { repo: "budget", package: "@suite/budget-pack" },
+  { repo: "canvas", package: "@suite/canvas" },
+  { repo: "budget", package: "@suite/budget" },
 ];
 
 function affected(paths) {
@@ -56,7 +50,7 @@ function repos(result) {
 
 describe("affected selection", () => {
   it("selects the app that owns the file and nobody else", () => {
-    const result = affected(["packs/canvas/src/board.tsx"]);
+    const result = affected(["miniapps/canvas/src/board.tsx"]);
     assert.deepEqual(repos(result), ["canvas"]);
     assert.equal(result.docsOnly, false);
     assert.equal(result.global, false);
@@ -71,13 +65,12 @@ describe("affected selection", () => {
 
   it("includes a dependent reached through another dependent", () => {
     const closure = dependentClosure(PROJECTS, ["@suite/contracts"]);
-    assert.ok(closure.has("@suite/canvas-pack"));
-    assert.ok(closure.has("@suite/budget-core"));
-    assert.ok(!closure.has("@suite/budget-pack"), "Budget's pack does not consume contracts in this graph");
+    assert.ok(closure.has("@suite/canvas"));
+    assert.ok(!closure.has("@suite/budget"), "Budget's pack does not consume contracts in this graph");
   });
 
   it("sends a docs-only change to no app row", () => {
-    const result = affected(["docs/operate/status.md", "hosts/desk/docs/reference/foo.md"]);
+    const result = affected(["docs/operate/status.md", "superapps/desk/docs/reference/foo.md"]);
     assert.deepEqual(repos(result), []);
     assert.equal(result.docsOnly, true);
     assert.equal(result.spec, false);
@@ -105,35 +98,35 @@ describe("affected selection", () => {
 
   it("flags a workflow change for the actionlint step", () => {
     assert.equal(affected([".github/workflows/ci.yml"]).workflows, true);
-    assert.equal(affected(["hosts/desk/src/main.ts"]).workflows, false);
+    assert.equal(affected(["superapps/desk/src/main.ts"]).workflows, false);
     assert.equal(affected(["docs/operate/status.md"]).workflows, false);
   });
 
-  it("runs nothing for a private package with no workspace dependent", () => {
-    const result = affected(["packages/planner-core/src/a.ts"]);
-    assert.deepEqual(repos(result), []);
+  it("maps a folded private package to its owning app", () => {
+    const result = affected(["miniapps/budget/pack/src/core/a.ts"]);
+    assert.deepEqual(repos(result), ["budget"]);
     assert.equal(result.global, false);
   });
 
   it("uses the longest matching project directory", () => {
     assert.equal(
-      projectFor("packs/budget/packages/core/src/a.ts", PROJECTS).name,
-      "@suite/budget-core",
+      projectFor("miniapps/canvas/src/graph/a.ts", PROJECTS).name,
+      "@suite/canvas",
     );
-    assert.equal(projectFor("packs/budget/src/a.ts", PROJECTS).name, "@suite/budget-pack");
+    assert.equal(projectFor("miniapps/budget/src/a.ts", PROJECTS).name, "@suite/budget");
   });
 
   it("maps pack source to its own gate row", () => {
-    const result = affected(["packs/budget/pack/src/bridge.ts"]);
+    const result = affected(["miniapps/budget/pack/src/bridge.ts"]);
     assert.deepEqual(repos(result), ["budget"]);
     assert.equal(result.global, false);
   });
 
   it("classifies paths", () => {
     assert.equal(isDocPath("docs/modules/canvas.mdx"), true);
-    assert.equal(isDocPath("hosts/desk/docs/index.md"), true);
+    assert.equal(isDocPath("superapps/desk/docs/index.md"), true);
     assert.equal(isDocPath("RELEASES.md"), true);
-    assert.equal(isDocPath("packs/canvas/src/index.ts"), false);
+    assert.equal(isDocPath("miniapps/canvas/src/index.ts"), false);
     assert.equal(isSpecPath("docs/spec/fixtures.json"), true);
     assert.equal(isSpecPath("scripts/spec.test.mjs"), true);
     assert.equal(isSpecPath("docs/operate/status.md"), false);
@@ -143,15 +136,17 @@ describe("affected selection", () => {
 describe("workspace reading", () => {
   it("reads the real workspace patterns", () => {
     const patterns = workspacePatterns(ROOT);
-    assert.ok(patterns.includes("hosts/*"), "hosts/* is declared");
-    assert.ok(patterns.includes("packs/*"), "packs/* is declared");
+    assert.ok(patterns.includes("superapps/*"), "superapps/* is declared");
+    assert.ok(patterns.includes("miniapps/*"), "miniapps/* is declared");
     assert.ok(patterns.includes("packages/*"), "packages/* is declared");
+    assert.ok(!patterns.includes("miniapps/*/packages/*"), "no miniapp keeps a nested package");
+    assert.ok(!patterns.includes("superapps/*/packages/*"), "no superapp keeps a nested package");
   });
 
   it("expands a pattern to project directories", () => {
-    const dirs = expandPattern(ROOT, "hosts/*");
-    assert.ok(dirs.includes("hosts/desk"));
-    assert.ok(dirs.includes("hosts/go"));
+    const dirs = expandPattern(ROOT, "superapps/*");
+    assert.ok(dirs.includes("superapps/desk"));
+    assert.ok(dirs.includes("superapps/go"));
   });
 
   it("keeps every gate row in the workspace graph", () => {
@@ -172,7 +167,7 @@ describe("workspace reading", () => {
   it("maps a real app file to its gate row", () => {
     const projects = readProjects(ROOT);
     const result = computeAffected({
-      paths: ["hosts/desk/src/main.ts"],
+      paths: ["superapps/desk/src/main.ts"],
       projects,
       rows: PIPELINE,
     });
@@ -185,7 +180,7 @@ describe("workspace reading", () => {
 
   it("runs e2e only for a row that marks one", () => {
     const result = computeAffected({
-      paths: ["hosts/desk/src/main.ts"],
+      paths: ["superapps/desk/src/main.ts"],
       projects: PROJECTS,
       rows: [{ repo: "desk", package: "@suite/desk", e2e: true }],
     });
@@ -211,14 +206,14 @@ describe("workspace reading", () => {
   it("selects only the affected desktop app for proofRows", () => {
     const projects = readProjects(ROOT);
     const canvasOnly = computeAffected({
-      paths: ["packs/canvas/src/main.tsx"],
+      paths: ["miniapps/canvas/src/main.tsx"],
       projects,
       rows: PIPELINE,
     });
     assert.deepEqual(canvasOnly.proofRows, []);
 
     const deskOnly = computeAffected({
-      paths: ["hosts/desk/src/main.ts"],
+      paths: ["superapps/desk/src/main.ts"],
       projects,
       rows: PIPELINE,
     });
@@ -228,7 +223,7 @@ describe("workspace reading", () => {
     );
 
     const goOnly = computeAffected({
-      paths: ["hosts/go/src/App.tsx"],
+      paths: ["superapps/go/src/App.tsx"],
       projects,
       rows: PIPELINE,
     });

@@ -1,0 +1,40 @@
+{
+  "extends": "../../../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": [
+      "ES2023",
+      "DOM",
+      "DOM.Iterable"
+    ],
+    "jsx": "react-jsx",
+    "types": [
+      "node",
+      "vite/client"
+    ],
+    "paths": {
+      "@suite/pack-runtime": [
+        "../../../packages/pack-runtime/src/index.ts"
+      ],
+      "@suite/sync": [
+        "../../../services/relay/packages/protocol/src/index.ts"
+      ],
+      "@suite/sync-desktop/relay": [
+        "../../../packages/sync-desktop/src/relay.ts"
+      ],
+      "@suite/ui": [
+        "../../../packages/ui/src/index.ts"
+      ]
+    }
+  },
+  "include": [
+    "src/**/*.ts",
+    "src/**/*.tsx",
+    "../src/**/*.ts",
+    "../src/**/*.tsx",
+    "*.config.ts",
+    "*.config.mts"
+  ],
+  "exclude": [
+    "../src/graph/bench/**"
+  ]
+}

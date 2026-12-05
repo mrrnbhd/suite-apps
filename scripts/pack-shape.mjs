@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Enforce the packed-app shape in `packs/<app>/pack/`.
+ * Enforce the packed-app shape in `miniapps/<app>/pack/`.
  *
  * The convention lives in docs/spec/repo-structure.md R2.2 and the authoring
  * reference it links. This script is the enforcement: it runs in the gate's
@@ -305,7 +305,7 @@ export function checkPackShape({
   root = ROOT,
   schemaPath = join(root, "docs", "spec", "manifest.schema.json"),
 } = {}) {
-  const packsDir = join(root, "packs");
+  const packsDir = join(root, "miniapps");
   const schema = readJson(schemaPath);
   const packs = [];
   const skipped = [];

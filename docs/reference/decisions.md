@@ -24,7 +24,7 @@ states the rationale, and [Status](../operate/status.md) records what exists.
   and the workbench import it; a host keeps only its page geometry and its own surface treatment.
   A host that redefines a chrome component's rule is the drift this replaced.
 - Suite Help is the documentation reader and it ships as a signed pack. Its renderer, docs generator
-  and version live in `packs/help`; the Electron shell is retired and the last `run.suite.help`
+  and version live in `miniapps/help`; the Electron shell is retired and the last `run.suite.help`
   Flatpak stays published. It indexes every file and declaration, renders the handbook from `docs/`,
   and keeps module notes in `docs/modules/` and tours in `docs/tours/`. It is Vite + React Router +
   Fumadocs headless, served from `suite-pack://<container>.help/index.html` with hash routing; the
@@ -102,13 +102,13 @@ Recorded 2026-11-25.
 - **A scoped host build still builds its dependencies.** The first Go-only push after #448 failed
   with `Rolldown failed to resolve import "@suite/pack"`: the Go APK step had been leaning on the
   Desk Flatpak step to produce the workspace packages' `dist/`. `android-release.mjs` now builds
-  `@suite/go-app^...` before the app, the same way `flatpak.mjs` already built the libraries for the
+  `@suite/go^...` before the app, the same way `flatpak.mjs` already built the libraries for the
   Desk path. Fixed forward under #422; #448 was not reverted.
 
 ## Layout
 
-- The repository has three roots. `hosts/<host>` is a host (`desk`, `go`), `packs/<app>` is a pack
-  workspace package (`@suite/<app>-pack`) whose `pack/` holds the source and whose renderer and
+- The repository has three roots. `superapps/<host>` is a host (`desk`, `go`), `miniapps/<app>` is a pack
+  workspace package (`@suite/<app>`) whose `pack/` holds the source and whose renderer and
   private packages live beside it, and `services/relay` is the relay. Shared packages live at the
   root `packages/`, cross-app pages in `docs/`, and the Flatpak manifests in `packaging/`. Every
   frozen shell has retired.
@@ -122,12 +122,12 @@ Recorded 2026-11-25.
 - The top bar is a host–app contract: the host keeps `mark` and `controls`, and the active app takes
   over the middle. [Menu bar](../design/menu-bar.md) names the seven zones.
 
-### The repository moved to hosts/, packs/, legacy/ and services/ (#408, #429)
+### The repository moved to superapps/, miniapps/, legacy/ and services/ (#408, #429)
 
 Recorded 2026-11-25.
 
 - **The move is one mechanical pull request, not a rename with rewrites.** It landed as #429:
-  `apps/desk` → `hosts/desk`, `apps/go` → `hosts/go`, `apps/<app>/pack` → `packs/<app>/pack`, the
+  `apps/desk` → `superapps/desk`, `apps/go` → `superapps/go`, `apps/<app>/pack` → `miniapps/<app>/pack`, the
   rest of Canvas, Planner, Budget and Help → `legacy/<app>`, and `apps/sync` → `services/relay`.
   Package names, gate rows and commands did not change.
 - **Why one PR.** A staged move keeps two path conventions alive for weeks, and every page, script
@@ -144,13 +144,13 @@ Recorded 2026-11-25.
 Recorded 2026-11-25.
 
 - **The pack owns the source.** The explorer, handbook reader, theme and renderer entry moved from
-  `legacy/help/src/renderer` to `packs/help/pack/src/renderer`. The pack entry and the desktop shell
+  `legacy/help/src/renderer` to `miniapps/help/pack/src/renderer`. The pack entry and the desktop shell
   both compile that one copy; only the router differs.
 - **The generator moved with it.** `index-code.mjs`, `sync-docs.mjs` and their link helper now live
-  in `packs/help/scripts`. The pack runs them directly, and the shell's `index` and `sync` commands
+  in `miniapps/help/scripts`. The pack runs them directly, and the shell's `index` and `sync` commands
   call the same scripts.
-- **Generated output belongs to the pack.** The code index writes `packs/help/public/data`, and the
-  handbook mirror writes `packs/help/.generated/docs`; both are ignored and outside `pack/`, so the
+- **Generated output belongs to the pack.** The code index writes `miniapps/help/public/data`, and the
+  handbook mirror writes `miniapps/help/.generated/docs`; both are ignored and outside `pack/`, so the
   pack-shape rule still holds.
 - **Why.** A pack that reads its source, scripts and generated files from the frozen shell keeps the
   old inversion one layer above `node_modules`. Moving the files makes the pack's build honest
@@ -158,7 +158,7 @@ Recorded 2026-11-25.
 
 ## Desktop host
 
-- **One desktop host.** `hosts/desk` (`@suite/desk`) is the desktop host. It is one Electron app
+- **One desktop host.** `superapps/desk` (`@suite/desk`) is the desktop host. It is one Electron app
   that opens signed, sandboxed packs as tabs, and it owns the catalogue, Home, the Screens manager,
   routing and pack updates. Start is gone (#314); the frozen Flatpaks remain installable with their
   documented `flatpak install` lines. The host is alpha, and the pack bar below is still how a pack
@@ -228,7 +228,7 @@ Recorded 2026-11-25.
   The pair reads as two places — the desk and the go — rather than two technologies.
 - **Tier 1 (#335) changed the words, labels and mark.** The identity stayed `@suite/shell`,
   `apps/shell` and `run.suite.shell`, so an existing install updated in place.
-- **Tier 2 retires the shell identity.** The package is `@suite/desk`, the directory is `hosts/desk`,
+- **Tier 2 retires the shell identity.** The package is `@suite/desk`, the directory is `superapps/desk`,
   and the Flatpak ids are `run.suite.desk`, `run.suite.slop.desk`, `run.suite.nightly.desk` and
   `run.suite.preview.desk`. The environment is `SUITE_DESK_*`, the host declaration is `DESK_HOST`,
   the gate row is `desk`, and release artifacts are `suite-desk-*`.
@@ -240,8 +240,8 @@ Recorded 2026-11-25.
   republished.
 - The platform kind stays `desktop`. "Shell" remains an implementation word for the Electron chrome
   (`ShellWindow`, `ShellTab`), a POSIX shell or a shell command, never a product or install identity.
-- Both hosts carry the mark Start used: `hosts/desk/build/icon.png` and its sized set under
-  `hosts/desk/build/icons/` are Start's own artwork, recovered from the commit before Start's
+- Both hosts carry the mark Start used: `superapps/desk/build/icon.png` and its sized set under
+  `superapps/desk/build/icons/` are Start's own artwork, recovered from the commit before Start's
   retirement (#314), and Go's launcher icons are generated from the same bytes. The name differs
   between the hosts; the logo does not.
 - **The in-app brand wears that same mark.** `SuiteMark` draws Start's own monogram on the icon's
@@ -266,7 +266,7 @@ Recorded 2026-11-25.
 - A pack that declares no `export` entry is exported for its assets anyway, with `packExport: null`
   and no document entries. S6.8 says a pack declares one; refusing the whole export over a manifest
   omission would strand a person's assets, so the bundle records the omission instead. The choice is
-  tested in `hosts/desk/src/exportBundle.test.ts`.
+  tested in `superapps/desk/src/exportBundle.test.ts`.
 
 ## Backup
 
@@ -426,7 +426,7 @@ codec, the hosts and the device pass exist.
   another publisher starts a new identity. A host gives a pack the public half and signs only the
   pack's own data; a pack key must not sign relay frames, relay role records or membership
   changes. The host's derivation and signing guard are in
-  [hosts/desk/src/packIdentityKey.ts](../../hosts/desk/src/packIdentityKey.ts) and
+  [superapps/desk/src/packIdentityKey.ts](../../superapps/desk/src/packIdentityKey.ts) and
   [its decisions](../host/decisions.md#pack-identity-and-keys). Both hosts
   derive the key over the same tuple and label, but each keeps its own device key and there is no
   portable or recoverable identity yet (S2.8), so a pack sees a different public key per device;
@@ -458,14 +458,14 @@ codec, the hosts and the device pass exist.
 
 Recorded 2026-11-25.
 
-- **`packs/<app>` is a workspace package, `@suite/<app>-pack`.** Its `package.json` declares
+- **`miniapps/<app>` is a workspace package, `@suite/<app>`.** Its `package.json` declares
   `"suite": { "pack": true }` and owns the pack's Vite and Vitest toolchain. pnpm installs it like
   any other workspace package, so there is still one dependency graph and one lockfile.
 - **This departs from R2.2's earlier wording, "a pack is source, not a workspace package".** The
   source-only rule now applies to `pack/`, not to the package: `pack/` holds the manifest, `src/`,
   one Vite config, the tests and the README, and no `node_modules/` or output. The installed tree is
-  `packs/<app>/node_modules/`, which pnpm creates and git ignores; the build output is
-  `packs/<app>/.dev/pack`. [repo-structure.md R2.2](../spec/repo-structure.md#2-packs) carries the
+  `miniapps/<app>/node_modules/`, which pnpm creates and git ignores; the build output is
+  `miniapps/<app>/.dev/pack`. [repo-structure.md R2.2](../spec/repo-structure.md#2-packs) carries the
   amended rule.
 - **Why.** `pack/` had to reach Vite, Vitest and TypeScript through the legacy shell's installed
   tree; linking it at install time was a second, invisible dependency graph that could disagree with
@@ -473,7 +473,7 @@ Recorded 2026-11-25.
   `pack/` free of generated files.
 - **The app version lives with the owner.** While a shell exists the source manifest's `version`
   equals the shell's `package.json`; once the shell retires, the pack package owns the version and
-  `pack-shape.mjs` reads `packs/<app>/package.json`.
+  `pack-shape.mjs` reads `miniapps/<app>/package.json`.
 
 ### Shipping packs
 
@@ -533,8 +533,8 @@ The spec keeps its two normative papers; neither of these adds a clause.
 
 - **The derivation is already ours.** Antler derives a per-origin Ed25519 key from a user-held root key
   with HKDF-SHA256 and a domain-separated label, with the origin in the `info` field. That is the shape
-  `identity.pack` already uses (`suite/pack-identity/v1`, `hosts/desk/src/packIdentityKey.ts`,
-  `hosts/go/packages/go/src/identity.ts`) with `(publisher id, pack id)` where Antler puts the origin.
+  `identity.pack` already uses (`suite/pack-identity/v1`, `superapps/desk/src/packIdentityKey.ts`,
+  `superapps/go/src/contract/identity.ts`) with `(publisher id, pack id)` where Antler puts the origin.
   It is the construction the absent portable key (S2.8) should take: one root seed, one derived key per
   scope, and a deterministic result that survives export and import.
 - **Publish vectors before trusting the derivation.** S3.4 requires a golden vector for a pack manifest
@@ -581,8 +581,8 @@ default surface. The pieces that were still Start's moved or were dropped delibe
 | Discover, install, update and remove legacy Flatpaks; update Start itself | Dropped. Flatpak owns a deployment; a retired app's last artifact stays installable, and the host has one `flatpak install` line with `flatpak update --user` as the update path. The host is not a package manager. |
 | Pack install, update, reinstall and remove in the catalogue | Already the host catalogue; unchanged by the removal. |
 | Cards, categories, icons, pre-release tiers and update states | The host's pack tiles and catalogue own the pack shape. Start's pre-release card tiers and its own update row were about Flatpak branches and a self-updating hub; both are dropped with that surface. |
-| Home composition and the inline widget edit | Already in `hosts/desk/src/home.ts`; the Start copy was deleted. |
-| The Screens manager (list, create, rename, duplicate, delete, set Home) | Moved to the host: `hosts/desk/src/screens.ts` owns the set and `screens.json`, the window exposes it, and the chrome draws the manager. The manager's rules and tests moved with it. |
+| Home composition and the inline widget edit | Already in `superapps/desk/src/home.ts`; the Start copy was deleted. |
+| The Screens manager (list, create, rename, duplicate, delete, set Home) | Moved to the host: `superapps/desk/src/screens.ts` owns the set and `screens.json`, the window exposes it, and the chrome draws the manager. The manager's rules and tests moved with it. |
 | The `start.recents` widget and the document index | Dropped. Start's cross-app list was fed by scanning `~/Documents`; the host never opens a document path and a pack owns its own recents. Shipping a host list would require the documents-folder service the host does not have. |
 | The Sync tab's deployment states | Dropped. It showed whether the `run.suite.sync` Flatpak was installed; no host surface manages a Flatpak. The relay's delivery and tray are #315; see [Retiring the Sync tray app](#retiring-the-sync-tray-app-315). |
 | The Suite Help card | The host catalogue and Home; Help is a pack source, not a card Start owns. |
@@ -593,8 +593,8 @@ default surface. The pieces that were still Start's moved or were dropped delibe
 
 Start's own suite went with it. The rules the host now owns moved to the host's tests: the Screen-set
 tests (last Screen, Home replacement, rename, duplicate, persistence) are in
-`hosts/desk/src/screens.test.ts`, and `suite://` parsing already lives in
-`hosts/desk/src/deepLink.test.ts`. The Flatpak card, store-channel, package-backend, folder-record,
+`superapps/desk/src/screens.test.ts`, and `suite://` parsing already lives in
+`superapps/desk/src/deepLink.test.ts`. The Flatpak card, store-channel, package-backend, folder-record,
 CLI and renderer tests for Start's removed surfaces were deleted with those surfaces.
 
 A person's Start data directory (`~/.config/suite/start`: `installs.json`, `screens/`,
@@ -657,15 +657,15 @@ watches, not a module inside the host process.
   relay reads the choice it is started with and reports status back. The relay keeps its existing
   store shape.
 
-Implemented on 2026-11-25 in `hosts/desk` and `services/relay`:
+Implemented on 2026-11-25 in `superapps/desk` and `services/relay`:
 
 - `services/relay/src/child.ts` is the relay entry. It takes `--store` (and optionally `--host` and
   `--port`), starts the same relay `serve` starts, and writes one JSON readiness line. `stop` closes
   the listener, console and store before it reports `stopped`; the relay refuses a document, file,
   workspace or data-root argument by name.
-- `hosts/desk/src/relaySupervisor.ts` starts that entry as a `worker_threads` thread with only its
+- `superapps/desk/src/relaySupervisor.ts` starts that entry as a `worker_threads` thread with only its
   store and a whitelisted environment, waits for readiness, applies a bounded restart policy, and
-  stops it before the host exits. `hosts/desk/src/relayAdapter.ts` is the pack-facing service: one
+  stops it before the host exits. `superapps/desk/src/relayAdapter.ts` is the pack-facing service: one
   pinned socket to this host's relay, opaque frames and a tab-scoped token. The host never parses a
   frame.
 - The relay is a thread rather than a spawned process (changed 2026-11-26). The packed host's
@@ -736,7 +736,7 @@ deliberately. It stays in [Ideas](../operate/ideas.md), not in this contract.
   and runtime data root carry the channel, so the installers, shortcuts and Electron profiles sit
   side by side. Stable keeps `%APPDATA%\Suite Desk`; a pre-release names itself for its channel and
   opens `%APPDATA%\Suite Desk <Channel>` (#609).
-- `hosts/desk/scripts/package-windows.mjs` builds it on the Windows runner. The release job
+- `superapps/desk/scripts/package-windows.mjs` builds it on the Windows runner. The release job
   silent-installs it, launches the installed app for ten seconds, writes the checksum, attests the
   bytes and uploads them for the publish job, which attaches them to the draft before publication
   and records the digest in `release-manifest.json`.
@@ -1008,12 +1008,12 @@ second grammar.
   cross-app signal (S12.4). **Recency is stored, and only in the host session.** It is a local,
   clearable list of command ids owned by the host; it is not written to a profile, not keyed to an
   app, never transmitted and gone when the host exits. The surface offers a Clear recents action, and
-  `CommandRecency` in `hosts/desk/src/commandSurface.ts` is the whole store.
+  `CommandRecency` in `superapps/desk/src/commandSurface.ts` is the whole store.
 - **Invocation.** The host sends `{commandId, scope, arguments}` over a **separate scoped `commands`
   channel**, not the document/file bridge. The pack validates the arguments and answers
   `{ok, message, open?}`; the host parses `open` as a `suite://` link before opening it. No document
   bytes cross the channel, and a pack may declare `commands` without `documents`. The host side is
-  `hosts/desk/src/commandInvocation.ts`, the pack side is `commands.provide(entry, handler)` in
+  `superapps/desk/src/commandInvocation.ts`, the pack side is `commands.provide(entry, handler)` in
   `packages/pack-runtime/src/services.ts`, and the sender decides the pack as it does for documents
   and files.
 - **Search.** A search provider returns opaque result ids plus display metadata for a query and a
@@ -1046,15 +1046,15 @@ Implemented on 2026-11-25, end to end:
   entry, refuses an undeclared provider and an icon that is not a listed file, and keeps provider and
   scope order in canonical bytes. `docs/spec/manifest.schema.json`, `docs/spec/fixtures.json` and
   `packages/pack/src/manifest.test.ts` agree.
-- **Host surface.** `hosts/desk/src/commandSurface.ts` discovers the host's own commands and installed
+- **Host surface.** `superapps/desk/src/commandSurface.ts` discovers the host's own commands and installed
   packs' commands, ranks them, and keeps the session recency and the display-row cache.
-  `hosts/desk/src/commandBroker.ts` owns consent and invocation. The chrome overlay in
-  `hosts/desk/src/renderer/` has Capture, Command and Search modes, an app/scope switcher, keyboard
+  `superapps/desk/src/commandBroker.ts` owns consent and invocation. The chrome overlay in
+  `superapps/desk/src/renderer/` has Capture, Command and Search modes, an app/scope switcher, keyboard
   selection and a Clear recents action. An unknown app or scope is drawn as a named placeholder.
-- **Invocation.** `hosts/desk/src/commandInvocation.ts` is the separate scoped channel. The pack
+- **Invocation.** `superapps/desk/src/commandInvocation.ts` is the separate scoped channel. The pack
   preload binds a provider with `commands.provide`; the host refuses a capability-less, denied,
   undeclared, closed or malformed call with a sentence.
-- **Planner provider.** `packs/planner/pack/src/provider.ts` binds `commands` and `scopes`. Quick task
+- **Planner provider.** `miniapps/planner/pack/src/provider.ts` binds `commands` and `scopes`. Quick task
   captures through Planner's own `parseCapture` and document layer; `today` and `inbox` return row
   metadata; `open` returns `suite://planner/...`; the manifest declares the three commands and the two
   providers. A closed pack leaves cached rows with an age and "Open app to refresh".

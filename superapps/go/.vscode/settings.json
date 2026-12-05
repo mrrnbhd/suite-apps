@@ -1,0 +1,15 @@
+{
+  "editor.formatOnSave": false,
+  "files.exclude": {
+    "**/superapps/go/android/.gradle": true,
+    "**/superapps/go/android/build": true,
+    "**/superapps/go/android/app/build": true,
+    "**/superapps/go/dist": true
+  },
+  "search.exclude": {
+    "**/superapps/go/android/build": true,
+    "**/superapps/go/dist": true,
+    "**/pnpm-lock.yaml": true
+  },
+  "typescript.tsdk": "node_modules/typescript/lib"
+}

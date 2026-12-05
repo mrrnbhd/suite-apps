@@ -19,7 +19,7 @@ domain.
 | [Suite Go](go/surface.md) | The Android surface brief |
 | [Sync](sync/README.md) | The relay protocol, sessions and threat model |
 
-The app entry points are [Suite Desk's README](../../hosts/desk/README.md),
-[Suite Go's README](../../hosts/go/README.md) and [the relay's README](../../services/relay/README.md).
+The app entry points are [Suite Desk's README](../../superapps/desk/README.md),
+[Suite Go's README](../../superapps/go/README.md) and [the relay's README](../../services/relay/README.md).
 
 Host chrome is `@suite/ui/chrome`; a pack imports `@suite/ui` and never the subpath.

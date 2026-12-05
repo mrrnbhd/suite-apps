@@ -1,13 +1,13 @@
-/// <reference path="../../../../../packs/planner/pack/src/renderer/platform/window.d.ts" />
+/// <reference path="../../../../../miniapps/planner/pack/src/renderer/platform/window.d.ts" />
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, within } from "storybook/test";
-import { WorkspaceDocument } from "@suite/planner-core";
+import { WorkspaceDocument } from "../../../../../miniapps/planner/pack/src/core/index.js";
 import { createMemoryPackHost, memoryDocuments } from "@suite/pack-runtime/testing";
 import { useEffect, useMemo } from "react";
-import { DayView } from "../../../../../packs/planner/pack/src/renderer/day/DayView";
-import { DocumentReplica, WorkspaceContext } from "../../../../../packs/planner/pack/src/renderer/store/snapshotStore";
-import { useUiStore } from "../../../../../packs/planner/pack/src/renderer/store/uiStore";
-import "../../../../../packs/planner/pack/src/renderer/theme/styles.css";
+import { DayView } from "../../../../../miniapps/planner/pack/src/renderer/day/DayView";
+import { DocumentReplica, WorkspaceContext } from "../../../../../miniapps/planner/pack/src/renderer/store/snapshotStore";
+import { useUiStore } from "../../../../../miniapps/planner/pack/src/renderer/store/uiStore";
+import "../../../../../miniapps/planner/pack/src/renderer/theme/styles.css";
 import type { HostFrameParameters } from "../../hostFrame.js";
 import { PackDocument } from "./packDocument.js";
 

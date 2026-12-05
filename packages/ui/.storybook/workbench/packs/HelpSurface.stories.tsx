@@ -3,15 +3,15 @@ import { expect, userEvent, within } from "storybook/test";
 import { useViewport } from "@suite/ui";
 import { useState } from "react";
 
-import "../../../../../packs/help/pack/src/renderer/styles.css";
-import { ExplorerSidebar } from "../../../../../packs/help/pack/src/renderer/explorer/sidebar";
-import { Note } from "../../../../../packs/help/pack/src/renderer/explorer/note";
+import "../../../../../miniapps/help/pack/src/renderer/styles.css";
+import { ExplorerSidebar } from "../../../../../miniapps/help/pack/src/renderer/explorer/sidebar";
+import { Note } from "../../../../../miniapps/help/pack/src/renderer/explorer/note";
 import type {
   FolderNode,
   ModuleSummary,
   SearchEntry,
   View,
-} from "../../../../../packs/help/pack/src/renderer/lib/explorer-types";
+} from "../../../../../miniapps/help/pack/src/renderer/lib/explorer-types";
 
 /**
  * Help's explorer sidebar and handbook note, mounted from the pack's own components.
@@ -62,7 +62,7 @@ selection, Home and End jump to the ends, and Enter activates the row.
 
 The pattern exists so a list on a phone and a list on the desktop behave the same way.`,
   },
-  "packs/help/pack/src/renderer/explorer/explorer.tsx": {
+  "miniapps/help/pack/src/renderer/explorer/explorer.tsx": {
     title: "explorer.tsx",
     summary: "The pack route that places the sidebar beside the detail pane.",
     body: `## The explorer route
@@ -137,20 +137,20 @@ const tree: FolderNode = {
     },
     {
       type: "folder",
-      name: "packs",
-      path: "packs",
+      name: "miniapps",
+      path: "miniapps",
       children: [
         {
           type: "folder",
           name: "help",
-          path: "packs/help",
+          path: "miniapps/help",
           children: [
             {
               type: "file",
               name: "explorer.tsx",
-              id: "packs/help/pack/src/renderer/explorer/explorer.tsx",
-              path: "packs/help/pack/src/renderer/explorer/explorer.tsx",
-              moduleId: "packs/help",
+              id: "miniapps/help/pack/src/renderer/explorer/explorer.tsx",
+              path: "miniapps/help/pack/src/renderer/explorer/explorer.tsx",
+              moduleId: "miniapps/help",
               symbols: [],
             },
           ],
@@ -176,11 +176,11 @@ const search: SearchEntry[] = [
     path: "packages/ui/src/ListView.tsx",
   },
   {
-    id: "packs/help/pack/src/renderer/explorer/explorer.tsx",
+    id: "miniapps/help/pack/src/renderer/explorer/explorer.tsx",
     label: "explorer.tsx",
     kind: "file",
-    moduleId: "packs/help",
-    path: "packs/help/pack/src/renderer/explorer/explorer.tsx",
+    moduleId: "miniapps/help",
+    path: "miniapps/help/pack/src/renderer/explorer/explorer.tsx",
   },
   {
     id: "packages/ui/src/Button.tsx",
@@ -209,7 +209,7 @@ const modules: ModuleSummary[] = [
   },
 ];
 
-const EXPANDED = new Set(["", "packages", "packages/ui", "packs", "packs/help"]);
+const EXPANDED = new Set(["", "packages", "packages/ui", "miniapps", "miniapps/help"]);
 
 function HelpSurface() {
   const compact = useViewport() === "phone";

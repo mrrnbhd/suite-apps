@@ -43,7 +43,7 @@ export function indexSignatureUrl(base = DEFAULT_PUBLIC_URL) {
   return `${normalizeRemoteUrl(base)}${INDEX_SIGNATURE_FILE}`;
 }
 
-/** One archive URL, under the Flatpak remote's own `packs/` directory. */
+/** One archive URL, under the Flatpak remote's own `miniapps/` directory. */
 export function packArchiveUrl(fileName, base = DEFAULT_PUBLIC_URL) {
   return `${normalizeRemoteUrl(base)}${PACKS_PREFIX}${encodeURIComponent(fileName)}`;
 }

@@ -51,20 +51,20 @@ const TAG_SCAN_FILES = [
   "packages/pack/src/signature.test.ts",
   "packages/pack/src/trust.test.ts",
   "packages/pack-host/src/archive.test.ts",
-  "hosts/desk/src/documentMigrations.test.ts",
-  "hosts/desk/src/consent.test.ts",
-  "hosts/desk/src/recents.test.ts",
-  "hosts/desk/src/reminders.test.ts",
-  "hosts/desk/src/blobs.test.ts",
-  "hosts/desk/src/exportBundle.test.ts",
-  "hosts/desk/src/installedPacks.test.ts",
-  "hosts/desk/src/packs.test.ts",
-  "hosts/desk/src/packIdentity.test.ts",
-  "hosts/desk/src/packIdentityKey.test.ts",
-  "hosts/desk/src/packRevocation.test.ts",
-  "hosts/desk/src/publisherRotation.test.ts",
-  "hosts/desk/src/publisherTrust.test.ts",
-  "hosts/go/packages/go/src/pack.test.ts",
+  "superapps/desk/src/documentMigrations.test.ts",
+  "superapps/desk/src/consent.test.ts",
+  "superapps/desk/src/recents.test.ts",
+  "superapps/desk/src/reminders.test.ts",
+  "superapps/desk/src/blobs.test.ts",
+  "superapps/desk/src/exportBundle.test.ts",
+  "superapps/desk/src/installedPacks.test.ts",
+  "superapps/desk/src/packs.test.ts",
+  "superapps/desk/src/packIdentity.test.ts",
+  "superapps/desk/src/packIdentityKey.test.ts",
+  "superapps/desk/src/packRevocation.test.ts",
+  "superapps/desk/src/publisherRotation.test.ts",
+  "superapps/desk/src/publisherTrust.test.ts",
+  "superapps/go/src/contract/pack.test.ts",
 ];
 
 function resolveRef(ref, root) {
@@ -274,7 +274,7 @@ function findFileNamed(name) {
         }
       }
     };
-    for (const base of ["scripts", "packages", "hosts", "packs", "services", "docs"]) {
+    for (const base of ["scripts", "packages", "superapps", "miniapps", "services", "docs"]) {
       walk(base);
     }
   }
@@ -286,7 +286,7 @@ function resolvesCitation(citation) {
   const token = citation.replace(/[.,;:]+$/u, "");
   if (token.startsWith("@suite/")) {
     const name = token.slice("@suite/".length);
-    return ["packages", "hosts", "packs", "services"].some((base) =>
+    return ["packages", "superapps", "miniapps", "services"].some((base) =>
       existsSync(join(ROOT, base, name)),
     );
   }

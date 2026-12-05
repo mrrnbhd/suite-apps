@@ -47,7 +47,7 @@ export default {
     },
     {
       kind: "node",
-      target: { kind: "symbol", id: "packs/canvas/src/App.tsx#App", level: "file" },
+      target: { kind: "symbol", id: "miniapps/canvas/src/App.tsx#App", level: "file" },
       note: "The renderer boots without reading the document format; the bridge supplies it.",
     },
     {
@@ -57,7 +57,7 @@ export default {
     },
     {
       kind: "node",
-      target: { kind: "module", id: "packs/canvas/packages/graph" },
+      target: { kind: "module", id: "miniapps/canvas/src/graph" },
       note: "The document layer is a separate package, so a component never reaches Loro.",
     },
     {

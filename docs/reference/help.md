@@ -33,7 +33,7 @@ inverts with the tile in a light theme; the packaged icon is the same artwork.
 ## Commands
 
 ```sh
-mise exec -- pnpm docs:index        # build packs/help/public/data
+mise exec -- pnpm docs:index        # build miniapps/help/public/data
 mise exec -- pnpm docs:index:check  # validate notes, tours and generated data
 mise exec -- pnpm docs:coverage     # authored vs generated prose
 mise exec -- pnpm docs:explain <node-id>
@@ -43,8 +43,8 @@ mise exec -- pnpm docs:clean        # remove .dev, .generated and public/data
 mise exec -- pnpm help:pack         # build and sign the pack
 ```
 
-The renderer, the docs generator and the pack build live in [packs/help](../../packs/help); its
-[pack README](../../packs/help/pack/README.md) records the archive and the reproducibility check.
+The renderer, the docs generator and the pack build live in [miniapps/help](../../miniapps/help); its
+[pack README](../../miniapps/help/pack/README.md) records the archive and the reproducibility check.
 
 ## Packaging
 

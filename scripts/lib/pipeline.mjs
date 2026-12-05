@@ -16,14 +16,14 @@ export const PIPELINE = [
   { repo: "ui", package: "@suite/ui", dir: "packages/ui" },
   { repo: "sync", package: "@suite/sync-server", dir: "services/relay" },
   // The host. It depends on the shared Electron policy and theme, not on any app.
-  { repo: "desk", package: "@suite/desk", dir: "hosts/desk", desktop: true },
+  { repo: "desk", package: "@suite/desk", dir: "superapps/desk", desktop: true },
   // Help's shell is retired: the signed pack is the app and the only build.
-  { repo: "help", package: "@suite/help-pack", dir: "packs/help" },
+  { repo: "help", package: "@suite/help", dir: "miniapps/help" },
   // Canvas's shell is retired: the signed pack is the app and the only build.
-  { repo: "canvas", package: "@suite/canvas-pack", dir: "packs/canvas" },
+  { repo: "canvas", package: "@suite/canvas", dir: "miniapps/canvas" },
   // Planner's shell is retired: the signed pack is the app and the only build.
-  { repo: "planner", package: "@suite/planner-pack", dir: "packs/planner" },
+  { repo: "planner", package: "@suite/planner", dir: "miniapps/planner" },
   // Budget's shell is retired: the signed pack is the app and the only build.
-  { repo: "budget", package: "@suite/budget-pack", dir: "packs/budget" },
-  { repo: "go", package: "@suite/go-app", dir: "hosts/go" },
+  { repo: "budget", package: "@suite/budget", dir: "miniapps/budget" },
+  { repo: "go", package: "@suite/go", dir: "superapps/go" },
 ];

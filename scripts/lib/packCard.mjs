@@ -111,10 +111,10 @@ export function iconFromSvgFile(path) {
  * Every published pack ships the artwork a person already sees on its card.
  * These are the official files, kept with the pack that owns the app.
  */
-const CANVAS_ICON = fileURLToPath(new URL("../../packs/canvas/assets/icon.svg", import.meta.url));
-const PLANNER_ICON = fileURLToPath(new URL("../../packs/planner/assets/icon.svg", import.meta.url));
-const BUDGET_ICON = fileURLToPath(new URL("../../packs/budget/assets/icon.svg", import.meta.url));
-const HELP_ICON = fileURLToPath(new URL("../../packs/help/assets/icon.svg", import.meta.url));
+const CANVAS_ICON = fileURLToPath(new URL("../../miniapps/canvas/assets/icon.svg", import.meta.url));
+const PLANNER_ICON = fileURLToPath(new URL("../../miniapps/planner/assets/icon.svg", import.meta.url));
+const BUDGET_ICON = fileURLToPath(new URL("../../miniapps/budget/assets/icon.svg", import.meta.url));
+const HELP_ICON = fileURLToPath(new URL("../../miniapps/help/assets/icon.svg", import.meta.url));
 
 /** The shelf order and artwork each published card carries. */
 export const PACK_CARD_META = {

@@ -17,7 +17,7 @@
  *      signature against `SUITE_PACK_PUBLIC_KEY`, every file hash, and the
  *      entry's launch metadata (a CSP that seals the network plus a module
  *      script).
- *   3. A real install through `hosts/desk/src/installedPacks.ts`, the host's
+ *   3. A real install through `superapps/desk/src/installedPacks.ts`, the host's
  *      verified path, into a temporary data root; the installed tree and
  *      manifest are checked, then the version is removed and the root is read
  *      again.
@@ -67,10 +67,10 @@ export const READINESS_PACKS = [
   {
     app: "budget",
     name: "Budget",
-    package: "@suite/budget-pack",
+    package: "@suite/budget",
     buildScript: "budget:pack",
-    sourceManifest: "packs/budget/pack/manifest.json",
-    devDir: "packs/budget/.dev",
+    sourceManifest: "miniapps/budget/pack/manifest.json",
+    devDir: "miniapps/budget/.dev",
     primary: ["src/PackRender.test.tsx"],
     phone: ["src/renderer/app/Shell.test.tsx"],
     needsContent: false,
@@ -78,10 +78,10 @@ export const READINESS_PACKS = [
   {
     app: "planner",
     name: "Planner",
-    package: "@suite/planner-pack",
+    package: "@suite/planner",
     buildScript: "planner:pack",
-    sourceManifest: "packs/planner/pack/manifest.json",
-    devDir: "packs/planner/.dev",
+    sourceManifest: "miniapps/planner/pack/manifest.json",
+    devDir: "miniapps/planner/.dev",
     primary: ["src/PackRender.test.tsx"],
     phone: [
       "src/renderer/app/Shell.test.tsx",
@@ -95,10 +95,10 @@ export const READINESS_PACKS = [
   {
     app: "canvas",
     name: "Canvas",
-    package: "@suite/canvas-pack",
+    package: "@suite/canvas",
     buildScript: "canvas:pack",
-    sourceManifest: "packs/canvas/pack/manifest.json",
-    devDir: "packs/canvas/.dev",
+    sourceManifest: "miniapps/canvas/pack/manifest.json",
+    devDir: "miniapps/canvas/.dev",
     primary: ["src/PackRender.test.tsx"],
     phone: [],
     phoneAbsent: "no automated phone test; CSS-only, needs the #358 pass",
@@ -107,10 +107,10 @@ export const READINESS_PACKS = [
   {
     app: "help",
     name: "Help",
-    package: "@suite/help-pack",
+    package: "@suite/help",
     buildScript: "help:pack",
-    sourceManifest: "packs/help/pack/manifest.json",
-    devDir: "packs/help/.dev",
+    sourceManifest: "miniapps/help/pack/manifest.json",
+    devDir: "miniapps/help/.dev",
     primary: ["src/PackExplorer.test.tsx", "src/Handbook.test.tsx"],
     phone: ["src/PhoneLayout.test.tsx"],
     needsContent: true,
@@ -371,8 +371,8 @@ function compileHost() {
 /** Install, read the installed tree, remove, and read the root again. */
 async function installAndRemove(app, verified) {
   const { manifest } = verified;
-  const installedPacksUrl = pathToFileURL(join(ROOT, "hosts", "desk", "dist", "installedPacks.js"));
-  const packsUrl = pathToFileURL(join(ROOT, "hosts", "desk", "dist", "packs.js"));
+  const installedPacksUrl = pathToFileURL(join(ROOT, "superapps", "desk", "dist", "installedPacks.js"));
+  const packsUrl = pathToFileURL(join(ROOT, "superapps", "desk", "dist", "packs.js"));
   const [{ installPackArchive, loadInstalledPacks, uninstallPackVersion }, { HOST_CAPABILITIES }] =
     await Promise.all([import(installedPacksUrl.href), import(packsUrl.href)]);
 
@@ -701,7 +701,7 @@ async function main(argv) {
       );
       return 1;
     }
-  } else if (!existsSync(join(ROOT, "hosts", "desk", "dist", "installedPacks.js"))) {
+  } else if (!existsSync(join(ROOT, "superapps", "desk", "dist", "installedPacks.js"))) {
     process.stderr.write(
       "pack-readiness: the host modules are not built; run once without --no-build\n",
     );

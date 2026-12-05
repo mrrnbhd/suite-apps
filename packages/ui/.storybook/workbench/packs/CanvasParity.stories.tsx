@@ -5,12 +5,12 @@ import {
   readWorkspaceFile,
   type WorkspaceFileManifest,
   WorkspaceDocument,
-} from "@suite/graph";
+} from "../../../../../miniapps/canvas/src/graph/index.js";
 import { createMemoryPackHost, memoryDocuments } from "@suite/pack-runtime/testing";
 import { useState } from "react";
-import { PortalCard } from "../../../../../packs/canvas/src/canvas/PortalCard";
-import { boardMiniature } from "../../../../../packs/canvas/src/canvas/portalMiniature";
-import "../../../../../packs/canvas/src/styles/global.css";
+import { PortalCard } from "../../../../../miniapps/canvas/src/canvas/PortalCard";
+import { boardMiniature } from "../../../../../miniapps/canvas/src/canvas/portalMiniature";
+import "../../../../../miniapps/canvas/src/styles/global.css";
 import "./canvasHostChrome.css";
 import type { HostFrameParameters } from "../../hostFrame.js";
 import { PackDocument } from "./packDocument.js";

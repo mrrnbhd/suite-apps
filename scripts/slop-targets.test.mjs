@@ -23,14 +23,14 @@ const PROJECTS = [
   { name: "@suite/ui", dir: "packages/ui", dependencies: ["@suite/theme"] },
   { name: "@suite/contracts", dir: "packages/contracts", dependencies: [] },
   { name: "@suite/pack", dir: "packages/pack", dependencies: ["@suite/contracts"] },
-  { name: "@suite/desk", dir: "hosts/desk", dependencies: ["@suite/ui", "@suite/pack"] },
-  { name: "@suite/go-app", dir: "hosts/go", dependencies: ["@suite/ui"] },
-  { name: "@suite/canvas-pack", dir: "packs/canvas", dependencies: ["@suite/ui"] },
+  { name: "@suite/desk", dir: "superapps/desk", dependencies: ["@suite/ui", "@suite/pack"] },
+  { name: "@suite/go", dir: "superapps/go", dependencies: ["@suite/ui"] },
+  { name: "@suite/canvas", dir: "miniapps/canvas", dependencies: ["@suite/ui"] },
 ];
 
 const TARGETS = [
   { key: "desk", package: "@suite/desk" },
-  { key: "go", package: "@suite/go-app" },
+  { key: "go", package: "@suite/go" },
 ];
 
 function selected(paths) {
@@ -39,7 +39,7 @@ function selected(paths) {
 
 describe("slop host scoping", () => {
   it("builds only Desk for a Desk source change", () => {
-    assert.deepEqual(selected(["hosts/desk/src/main.ts"]), {
+    assert.deepEqual(selected(["superapps/desk/src/main.ts"]), {
       desk: true,
       go: false,
       shared: false,
@@ -50,7 +50,7 @@ describe("slop host scoping", () => {
   });
 
   it("builds only Go for a Go source change", () => {
-    const result = selected(["hosts/go/src/App.tsx"]);
+    const result = selected(["superapps/go/src/App.tsx"]);
     assert.equal(result.desk, false);
     assert.equal(result.go, true);
     assert.equal(result.any, true);
@@ -100,7 +100,7 @@ describe("slop host scoping", () => {
   });
 
   it("publishes nothing for an app neither host depends on", () => {
-    const result = selected(["packs/canvas/src/board.tsx"]);
+    const result = selected(["miniapps/canvas/src/board.tsx"]);
     assert.equal(result.any, false);
   });
 
@@ -108,7 +108,7 @@ describe("slop host scoping", () => {
     assert.equal(classifySlopPath("README.md", PROJECTS).kind, "ignore");
     assert.equal(classifySlopPath(".gitignore", PROJECTS).kind, "ignore");
     assert.equal(classifySlopPath("scripts/flatpak.mjs", PROJECTS).kind, "shared");
-    assert.equal(classifySlopPath("hosts/desk/src/a.ts", PROJECTS).kind, "project");
+    assert.equal(classifySlopPath("superapps/desk/src/a.ts", PROJECTS).kind, "project");
   });
 
   it("names the host rows from the pipeline", () => {
@@ -137,7 +137,7 @@ describe("slop targets in this repository", () => {
 
   it("scopes a real Desk change to Desk only", () => {
     const result = computeSlopTargets({
-      paths: ["hosts/desk/src/packs.ts"],
+      paths: ["superapps/desk/src/packs.ts"],
       projects: readProjects(ROOT),
       targets: slopTargets(PIPELINE),
     });

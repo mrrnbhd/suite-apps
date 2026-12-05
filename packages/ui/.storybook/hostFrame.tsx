@@ -192,7 +192,7 @@ function DeskFrame({
  * things Go's header carries — the back control to the launcher, the open
  * module's name, and the trailing host controls. Its leading control and its
  * two trailing controls are shared `IconButton`s; no markup from
- * `hosts/go/src/shell/ModuleHeader.tsx` is copied here.
+ * `superapps/go/src/shell/ModuleHeader.tsx` is copied here.
  */
 function GoFrame({
   frame,

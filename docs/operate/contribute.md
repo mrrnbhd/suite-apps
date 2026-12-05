@@ -9,10 +9,10 @@ and it names the gate that app expects.
 
 | If you change | Read first |
 | --- | --- |
-| Canvas | `packs/canvas/pack/README.md` |
-| Planner | `packs/planner/pack/README.md` |
-| Budget | `packs/budget/README.md` |
-| Go | `hosts/go/AGENTS.md` |
+| Canvas | `miniapps/canvas/pack/README.md` |
+| Planner | `miniapps/planner/pack/README.md` |
+| Budget | `miniapps/budget/README.md` |
+| Go | `superapps/go/AGENTS.md` |
 | Sync | `services/relay/README.md` and `docs/` |
 | Docs only | [docs/README.md](../README.md) |
 

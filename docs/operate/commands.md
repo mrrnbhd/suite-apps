@@ -23,8 +23,8 @@ mise exec -- node scripts/gate.mjs --no-e2e        # skip a row marked with an e
 mise exec -- node scripts/affected.mjs --base origin/main  # rows a diff selects
 ```
 
-The gate checks the tracked `dist` output, builds the workspace libraries (`packages/*`,
-`hosts/*/packages/*` and `services/*/packages/*`) once, runs every shared package suite two at a time
+The gate checks the tracked `dist` output, builds the workspace libraries (`packages/*` and
+`services/*/packages/*`) once, runs every shared package suite two at a time
 (`packages/*` with a `test` script; `@suite/ui` runs in its own row), runs the root scripts' `node --test`
 checks (pack, affected, channel, release and spec), then runs each app's own `check:full` in dependency
 order. It writes `.dev/gate-status.json`. `--fresh` exports `HEAD` with `git archive`, installs from the
@@ -50,8 +50,8 @@ systemd-run --user --scope -p MemoryHigh=10G -p MemoryMax=15G \
 
 ## Per-app checks
 
-Each app owns its gate. Read `hosts/<app>/AGENTS.md` or
-`packs/<app>/README.md` before changing code; the README repeats the short version.
+Each app owns its gate. Read `superapps/<app>/AGENTS.md` or
+`miniapps/<app>/README.md` before changing code; the README repeats the short version.
 
 | App | Command |
 | --- | --- |
@@ -65,8 +65,8 @@ Each app owns its gate. Read `hosts/<app>/AGENTS.md` or
 Canvas's pack checks its handbook source before the gate passes:
 
 ```sh
-pnpm --filter @suite/canvas-pack handbook        # rewrite articles.generated.ts
-pnpm --filter @suite/canvas-pack handbook:check  # fail when it is stale
+pnpm --filter @suite/canvas handbook        # rewrite articles.generated.ts
+pnpm --filter @suite/canvas handbook:check  # fail when it is stale
 ```
 
 The per-app gates do not run Playwright. The root gate would run a row's e2e suite after the checks,
@@ -122,14 +122,14 @@ mise exec -- pnpm canvas:pack [--key <base64>] [--out <file.suitepack>] [--versi
 ```
 
 `scripts/budget-pack.mjs` builds Budget's own renderer and its prelude into
-`packs/budget/.dev/pack`, puts the prelude in front of the app script, and signs the directory with
+`miniapps/budget/.dev/pack`, puts the prelude in front of the app script, and signs the directory with
 the pinned key. `scripts/planner-pack.mjs` builds Planner's renderer and its bridge into
-`packs/planner/.dev/pack` and signs that directory; its entry is one module, so it needs no script
-injection. `scripts/canvas-pack.mjs` builds Canvas's renderer and bridge into `packs/canvas/.dev/pack`
+`miniapps/planner/.dev/pack` and signs that directory; its entry is one module, so it needs no script
+injection. `scripts/canvas-pack.mjs` builds Canvas's renderer and bridge into `miniapps/canvas/.dev/pack`
 and signs that directory the same way, with Excalidraw's fonts beside the assets. All three signed
 manifests carry the source manifest's `documents` declaration, so the host stamps the schema version
-the app's core writes. The default outputs are `packs/budget/.dev/budget-<version>.suitepack`,
-`packs/planner/.dev/planner-<version>.suitepack` and `packs/canvas/.dev/canvas-<version>.suitepack`.
+the app's core writes. The default outputs are `miniapps/budget/.dev/budget-<version>.suitepack`,
+`miniapps/planner/.dev/planner-<version>.suitepack` and `miniapps/canvas/.dev/canvas-<version>.suitepack`.
 The gate runs each signed round-trip with an ephemeral key, so a clean checkout with no owner key
 still proves the build and verification path.
 
@@ -147,10 +147,10 @@ release](release.md#release-suite-desk-the-host).
 The Windows installer is a Windows build, not a cross-build:
 
 ```sh
-mise exec -- node hosts/desk/scripts/package-windows.mjs --channel stable
+mise exec -- node superapps/desk/scripts/package-windows.mjs --channel stable
 ```
 
-It writes `Suite-Desk-Setup-<version>.exe` under `hosts/desk/release`; a pre-release adds its
+It writes `Suite-Desk-Setup-<version>.exe` under `superapps/desk/release`; a pre-release adds its
 channel to the identity and the file name. The release workflow runs it on the Windows runner and
 attaches the installer to the draft; stable also attaches the same bytes as `Suite-Desk-Setup.exe`
 with `Suite-Desk-Setup.exe.sha256`, the version-free alias the release table links through
@@ -190,11 +190,11 @@ phrases. It is not part of the gate yet; run it with any documentation change.
 
 Suite Help is the shipped documentation app: one Vite + React renderer, built as a signed pack and
 opened by Suite Desk or Suite Go. Its Electron shell is retired. The renderer lives in
-`packs/help/pack/src/renderer`; it shows Browser, Modules and Tours over the code index, and renders
+`miniapps/help/pack/src/renderer`; it shows Browser, Modules and Tours over the code index, and renders
 the `docs/` pages as the **Handbook**. It is offline; the pack catalogue owns updates.
 
 ```sh
-mise exec -- pnpm docs:index     # index every file and declaration into packs/help/public/data
+mise exec -- pnpm docs:index     # index every file and declaration into miniapps/help/public/data
 mise exec -- pnpm docs:index:check # resolve notes, tours and generated data
 mise exec -- pnpm docs:coverage  # report authored vs generated prose; never fails on a gap
 mise exec -- pnpm docs:explain <node-id> # scaffold one note section in its module MDX
@@ -203,13 +203,13 @@ mise exec -- pnpm docs:build     # generate and build the pack renderer
 mise exec -- pnpm docs:clean     # remove .dev, .generated and public/data
 ```
 
-`docs:index` runs `packs/help/scripts/index-code.mjs`: every file and declaration becomes a node,
+`docs:index` runs `miniapps/help/scripts/index-code.mjs`: every file and declaration becomes a node,
 modules are package roots plus `src/` children, and config files become `config:*` modules. It writes
-`packs/help/public/data/` and is not committed. `docs:index:check` resolves every note heading, tour
+`miniapps/help/public/data/` and is not committed. `docs:index:check` resolves every note heading, tour
 step and composed-tour target and compares the generated files with the ones on disk; it exits
 nonzero on an unknown ID or stale data. It also checks that prose tours have an intro and that
 interludes and overlays have content. `docs:dev` and `docs:build` also run
-`packs/help/scripts/sync-docs.mjs`, which mirrors `docs/` into `packs/help/.generated/docs/` with the
+`miniapps/help/scripts/sync-docs.mjs`, which mirrors `docs/` into `miniapps/help/.generated/docs/` with the
 frontmatter and sidebar Fumadocs expects, and writes the offline handbook search index.
 `docs:coverage` reports how many modules and tours a person has reviewed (`reviewed: human`) against
 the generated prose, file and symbol counts, and the largest modules with no prose.

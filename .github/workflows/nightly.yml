@@ -196,9 +196,9 @@ jobs:
       - name: Build the debug APK
         run: |
           pnpm --filter "./packages/*" run build
-          pnpm --filter @suite/go-app build
-          pnpm --filter @suite/go-app exec cap sync android
-          cd hosts/go/android
+          pnpm --filter @suite/go build
+          pnpm --filter @suite/go exec cap sync android
+          cd superapps/go/android
           ./gradlew assembleStableDebug
           cp app/build/outputs/apk/stable/debug/app-stable-debug.apk \
             "$GITHUB_WORKSPACE/suite-go-debug.apk"

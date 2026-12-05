@@ -21,12 +21,12 @@ describe("the pack readiness command", () => {
   it("reads the archive line a pack builder prints", () => {
     const text = [
       "✓ built in 413ms",
-      "/repo/packs/budget/.dev/budget-0.4.2.suitepack  6 files  5013939 bytes  id=budget v0.4.2",
-      "/repo/packs/budget/.dev/budget-0.4.2.suitepack.sha256  9477e84e8ee399ae3c1aa19888f65f242e80c2efa2ec4e345c91aaf273c16e93",
+      "/repo/miniapps/budget/.dev/budget-0.4.2.suitepack  6 files  5013939 bytes  id=budget v0.4.2",
+      "/repo/miniapps/budget/.dev/budget-0.4.2.suitepack.sha256  9477e84e8ee399ae3c1aa19888f65f242e80c2efa2ec4e345c91aaf273c16e93",
       "packs for: desktop, mobile",
     ].join("\n");
     assert.deepEqual(parseBuildOutput(text), {
-      archivePath: "/repo/packs/budget/.dev/budget-0.4.2.suitepack",
+      archivePath: "/repo/miniapps/budget/.dev/budget-0.4.2.suitepack",
       fileCount: 6,
       totalBytes: 5013939,
       id: "budget",
@@ -44,7 +44,7 @@ describe("the pack readiness command", () => {
     assert.ok(budget);
     assert.equal(
       archivePathFor(budget, "1.2.3", "/repo"),
-      "/repo/packs/budget/.dev/budget-1.2.3.suitepack",
+      "/repo/miniapps/budget/.dev/budget-1.2.3.suitepack",
     );
   });
 
@@ -124,12 +124,12 @@ describe("the pack readiness command", () => {
       success: true,
       testResults: [
         {
-          name: "/repo/packs/budget/pack/src/PackRender.test.tsx",
+          name: "/repo/miniapps/budget/pack/src/PackRender.test.tsx",
           status: "passed",
           assertionResults: [{ status: "passed" }, { status: "passed" }],
         },
         {
-          name: "/repo/packs/budget/pack/src/renderer/app/Shell.test.tsx",
+          name: "/repo/miniapps/budget/pack/src/renderer/app/Shell.test.tsx",
           status: "passed",
           assertionResults: [{ status: "passed" }],
         },
@@ -152,7 +152,7 @@ describe("the pack readiness command", () => {
         success: false,
         testResults: [
           {
-            name: "/repo/packs/budget/pack/src/PackRender.test.tsx",
+            name: "/repo/miniapps/budget/pack/src/PackRender.test.tsx",
             status: "failed",
             assertionResults: [{ status: "failed" }],
           },

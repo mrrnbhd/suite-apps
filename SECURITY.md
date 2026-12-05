@@ -48,11 +48,11 @@ This page owns the reporting channel and the supported state. The threat models 
 
 | Surface | Owner |
 | --- | --- |
-| Desktop host: pack isolation, files, network, install | [hosts/desk/SECURITY.md](hosts/desk/SECURITY.md) |
+| Desktop host: pack isolation, files, network, install | [superapps/desk/SECURITY.md](superapps/desk/SECURITY.md) |
 | Relay: ciphertext, membership, transport, accepted risk | [services/relay/SECURITY.md](services/relay/SECURITY.md) |
 
-Go keeps its app-specific facts in [hosts/go/SECURITY.md](hosts/go/SECURITY.md). Canvas, Budget,
-Help and Planner ship as packs, so the [desktop host](hosts/desk/SECURITY.md) owns their boundary.
+Go keeps its app-specific facts in [superapps/go/SECURITY.md](superapps/go/SECURITY.md). Canvas, Budget,
+Help and Planner ship as packs, so the [desktop host](superapps/desk/SECURITY.md) owns their boundary.
 
 ## Out of scope
 

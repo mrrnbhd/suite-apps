@@ -33,8 +33,8 @@ const docs = join(root, "docs");
 const SECTIONS = ["start", "design", "build-a-pack", "host", "operate", "reference"];
 const APPS = [
   "services/relay",
-  "hosts/desk",
-  "hosts/go",
+  "superapps/desk",
+  "superapps/go",
 ];
 /**
  * Frozen apps whose `docs/` are leaving the repository. Their README stays in
@@ -52,7 +52,7 @@ const ROOT_PAGES = [
   "CODE_OF_CONDUCT.md",
   "PRODUCT.md",
   "DESIGN.md",
-  "hosts/desk/README.md",
+  "superapps/desk/README.md",
   ...APPS.map((app) => `${app}/README.md`),
 ];
 /** The pages that ship as the product map. */
