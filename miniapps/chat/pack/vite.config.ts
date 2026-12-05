@@ -1,15 +1,13 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
+import tailwindcss from "@tailwindcss/vite";
+import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
 /**
- * Chat's renderer build.
- *
- * The source lives in `pack/`, so the output and Vite's cache sit under the
- * app's generated `.dev/` directory. The source manifest is copied beside the
- * built entry; `scripts/miniapp.mjs` reads it there, strips it from the payload,
- * and writes the generated file hashes and signature.
+ * Chat's renderer build. The source lives in `pack/`; the output and Vite's cache sit
+ * under the app's generated `.dev/` directory so no build output lands in source.
  */
 const packRoot = fileURLToPath(new URL(".", import.meta.url));
 const outputRoot = new URL("../.dev/", import.meta.url);
@@ -19,6 +17,7 @@ export default defineConfig({
   base: "./",
   cacheDir: fileURLToPath(new URL("vite", outputRoot)),
   publicDir: false,
+  optimizeDeps: { exclude: ["loro-crdt"] },
   build: {
     outDir: fileURLToPath(new URL("pack", outputRoot)),
     emptyOutDir: true,
@@ -29,6 +28,8 @@ export default defineConfig({
     },
   },
   plugins: [
+    react(),
+    tailwindcss(),
     {
       name: "suite-chat-manifest",
       generateBundle() {

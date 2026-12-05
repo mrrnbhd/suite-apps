@@ -40,11 +40,19 @@
       ],
       "@suite/sync/*": [
         "../../../packages/sync/src/*"
+      ],
+      "@suite/ui": [
+        "../../../packages/ui/src/index.ts"
+      ],
+      "@suite/theme": [
+        "../../../packages/theme/src/index.ts"
       ]
-    }
+    },
+    "jsx": "react-jsx"
   },
   "include": [
     "src/**/*.ts",
+    "src/**/*.tsx",
     "*.config.ts",
     "*.config.mts"
   ]
