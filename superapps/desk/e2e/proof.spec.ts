@@ -98,15 +98,15 @@ test("opens Home, visits Settings and creates a Screen document", {
       await expect(page.locator("#screen-name")).toHaveText("Home");
       await expect(page.locator(".home-empty")).toBeVisible();
       await expect(
-        page.getByText("No apps are installed yet. Add one, then make a document or add a widget."),
+        page.getByText("Add an app from the catalogue, or install a signed file."),
       ).toBeVisible();
       await expect(page.getByRole("button", { name: "Install from a file…" })).toBeVisible();
-      await expect(page.getByRole("button", { name: "Choose an app" })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Add apps" })).toBeVisible();
       await captureProofScreenshot(page, proofDir, "01-home-screen.png", testInfo);
     });
 
     await test.step("Open Settings from the picker and change Home", async () => {
-      await page.getByRole("button", { name: "Choose an app" }).click();
+      await page.getByRole("button", { name: "New tab" }).click();
       await page.getByRole("option", { name: /^Settings/u }).click();
       await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
 
@@ -119,7 +119,9 @@ test("opens Home, visits Settings and creates a Screen document", {
     });
 
     await test.step("Create and open a Focus Screen document", async () => {
-      await page.getByRole("button", { name: "Screens", exact: true }).click();
+      // The picker's New screen asks the Screens manager for the name field.
+      await page.getByRole("button", { name: "New tab" }).click();
+      await page.getByRole("option", { name: /^New screen/u }).click();
       await page.getByLabel("New Screen name").fill("Focus");
       await page.getByRole("button", { name: "Create Screen" }).click();
 
