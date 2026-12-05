@@ -1,24 +1,6 @@
 export { decodeBase64, decodeBase64Url, encodeBase64, encodeBase64Url } from "./base64.js";
 export { canonicalJson } from "./canonical.js";
 export {
-  ENVELOPE_HEADER_LIMIT,
-  ENVELOPE_MAGIC,
-  ENVELOPE_PAYLOAD_LIMIT,
-  ENVELOPE_PREFIX_BYTES,
-  ENVELOPE_TAG_BYTES,
-  ENVELOPE_VERSION,
-  type EnvelopeErrorCode,
-  EnvelopeError,
-  envelopeKeyId,
-  type EnvelopeHeader,
-  isEncryptedEnvelope,
-  type OpenEnvelopeInput,
-  openEnvelope,
-  payloadChecksum,
-  type SealEnvelopeInput,
-  sealEnvelope,
-} from "./envelope.js";
-export {
   addContact,
   type ContactsFile,
   contactForCode,
@@ -31,6 +13,24 @@ export {
   type SyncContact,
   syncContactSchema,
 } from "./contacts.js";
+export {
+  ENVELOPE_HEADER_LIMIT,
+  ENVELOPE_MAGIC,
+  ENVELOPE_PAYLOAD_LIMIT,
+  ENVELOPE_PREFIX_BYTES,
+  ENVELOPE_TAG_BYTES,
+  ENVELOPE_VERSION,
+  EnvelopeError,
+  type EnvelopeErrorCode,
+  type EnvelopeHeader,
+  envelopeKeyId,
+  isEncryptedEnvelope,
+  type OpenEnvelopeInput,
+  openEnvelope,
+  payloadChecksum,
+  type SealEnvelopeInput,
+  sealEnvelope,
+} from "./envelope.js";
 export { formatFingerprint, normaliseFingerprint } from "./fingerprint.js";
 export {
   type Frame,
