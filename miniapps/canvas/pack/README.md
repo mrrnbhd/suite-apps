@@ -7,7 +7,10 @@ steps live in [the pack authoring reference](../../../docs/developer/reference/m
 - `manifest.json` is the source manifest; its version tracks `miniapps/canvas/package.json`, and its
   `documents` entry declares the `.canvas` workspace format at `SCHEMA_VERSION` from `miniapps/canvas/src/graph`.
 - `../src/` is Canvas's renderer, its styles, its tests and its test setup. It is the one copy: the
-  retired Electron shell built the same source through its own entry.
+  retired Electron shell built the same source through its own entry. Its document and domain
+  layer (`../src/graph/`) is Effect `Schema`: every stored record is decoded once at the
+  boundary, and the envelope's format, schema version and the version chain this build can read
+  live in `../src/graph/workspaceFile.ts` and `../src/graph/loro/constants.ts`.
 - `src/prelude.ts` installs `window.suiteDesktop` over the host's `window.suite`; `src/main.ts`
   imports it before the renderer. The renderer's desktop path already owns the document through that
   bridge, so the pack reuses it rather than teaching the app a second storage mode. The same signed
@@ -21,14 +24,15 @@ steps live in [the pack authoring reference](../../../docs/developer/reference/m
 - `src/bridge.ts` is the adapter: the host document envelope carries a `.canvas` envelope unchanged,
   and the pack owns the schema, snapshot writes at a durability boundary, and export/import through
   the host's file picker. The debounce, boundary flush, picker handle lifecycle, notices and
-  disposal come from `@suite/pack-runtime`'s shared bridge; this file keeps Canvas's envelope, its
+  disposal come from `@suite/miniapp-runtime`'s shared bridge; this file keeps Canvas's envelope, its
   attachment store and its remembered titles. It also uses the host's file-and-library surface:
   reveal the open document where the host keeps it, read the host's recent list, notice a document
   that changed while the pack was closed and while it is open, and copy a person-chosen folder into
   the pack's own root.
 - `src/sync/` is the pack's sync, over the host's opaque-frame `relay` service. It reuses
-  `@suite/sync-desktop/relay` for the group, cursor, frame queue and reconnect policy, and the
-  existing Canvas sync dialog and title pill for the interface. Keys, contacts, relay pins and the
+  `@suite/sync` for the protocol and `@suite/miniapp-runtime/relay` for the group, cursor, frame
+  queue and reconnect policy, and the existing Canvas sync dialog and title pill for the interface.
+  `src/sync/architecture.test.ts` pins that split and refuses a `node:` import in the pack. Keys, contacts, relay pins and the
   recovery-kit answer live in the pack's own `files` root under `sync/`; none of them is in
   `localStorage` or the host. `src/sync/adapter.ts` implements the same doors the Electron preload
   exposed, so the renderer keeps one sync UI. `service.test.ts` and `adapter.test.ts` cover the
