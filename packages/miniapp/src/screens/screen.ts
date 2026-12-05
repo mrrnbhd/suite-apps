@@ -5,6 +5,8 @@ import {
   parseWith,
   type SuiteWidgetSize,
   splitWidgetRegistryId,
+  strictRecord,
+  strictSchema,
   suiteWidgetIdSchema,
   suiteWidgetSizeSchema,
 } from "../contracts/index.js";
@@ -288,7 +290,7 @@ export const suiteScreenNameSchema = Schema.String.check(
  * value is always a string: the descriptor says whether it is text, a day or a number,
  * and the app parses it when a capture arrives.
  */
-export const suiteScreenSettingsSchema = Schema.Record(
+export const suiteScreenSettingsSchema = strictRecord(
   suiteWidgetIdSchema,
   Schema.String.check(Schema.isMaxLength(500)),
 );
@@ -300,12 +302,14 @@ export const suiteScreenRegistryIdSchema = Schema.String.check(
   ),
 );
 
-export const suiteScreenWidgetSchema = Schema.Struct({
-  registryId: suiteScreenRegistryIdSchema,
-  size: suiteWidgetSizeSchema,
-  ...placementFields,
-  settings: Schema.optional(suiteScreenSettingsSchema),
-});
+export const suiteScreenWidgetSchema = strictSchema(
+  Schema.Struct({
+    registryId: suiteScreenRegistryIdSchema,
+    size: suiteWidgetSizeSchema,
+    ...placementFields,
+    settings: Schema.optional(suiteScreenSettingsSchema),
+  }),
+);
 
 export type SuiteScreenWidget = typeof suiteScreenWidgetSchema.Type;
 
@@ -327,26 +331,35 @@ export type ScreenRowLayout = (typeof SCREEN_ROW_LAYOUTS)[number];
  * thirds and one third. It is not pixels and not a grid column, so the same Screen
  * lays out on a desktop and a phone without a second model.
  */
-export const suiteScreenRowItemSchema = Schema.Struct({
-  registryId: suiteScreenRegistryIdSchema,
-  weight: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 12 })),
-  settings: Schema.optional(suiteScreenSettingsSchema),
-});
+export const suiteScreenRowItemSchema = strictSchema(
+  Schema.Struct({
+    registryId: suiteScreenRegistryIdSchema,
+    weight: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 12 })),
+    settings: Schema.optional(suiteScreenSettingsSchema),
+  }),
+);
 
 export type SuiteScreenRowItem = typeof suiteScreenRowItemSchema.Type;
 
 /** A row groups widgets one level deep. A row cannot contain a row or a Screen. */
-export const suiteScreenRowSchema = Schema.Struct({
-  kind: Schema.Literal("row"),
-  size: suiteWidgetSizeSchema,
-  ...placementFields,
-  layout: suiteScreenRowLayoutSchema.pipe(Schema.withDecodingDefault(Effect.succeed("row"))),
-  items: Schema.Array(suiteScreenRowItemSchema).check(Schema.isMinLength(2), Schema.isMaxLength(8)),
-});
+export const suiteScreenRowSchema = strictSchema(
+  Schema.Struct({
+    kind: Schema.Literal("row"),
+    size: suiteWidgetSizeSchema,
+    ...placementFields,
+    layout: suiteScreenRowLayoutSchema.pipe(Schema.withDecodingDefault(Effect.succeed("row"))),
+    items: Schema.Array(suiteScreenRowItemSchema).check(
+      Schema.isMinLength(2),
+      Schema.isMaxLength(8),
+    ),
+  }),
+);
 
 export type SuiteScreenRow = typeof suiteScreenRowSchema.Type;
 
-export const suiteScreenEntrySchema = Schema.Union([suiteScreenWidgetSchema, suiteScreenRowSchema]);
+export const suiteScreenEntrySchema = strictSchema(
+  Schema.Union([suiteScreenWidgetSchema, suiteScreenRowSchema]),
+);
 
 export type ScreenEntry = typeof suiteScreenEntrySchema.Type;
 
@@ -370,52 +383,55 @@ export function screenEntryRegistryIds(entry: ScreenEntry): readonly string[] {
  * `entry`, `html`, `script`, `path`, `document` or `data` is refused, so a Screen cannot
  * grow into a page builder or a second copy of app data.
  */
-export const suiteScreenSchema = Schema.Struct({
-  format: Schema.Literal(SUITE_SCREEN_FORMAT),
-  version: Schema.Literal(SUITE_SCREEN_VERSION),
-  id: suiteScreenIdSchema,
-  name: suiteScreenNameSchema,
-  widgets: Schema.Array(suiteScreenEntrySchema).check(Schema.isMaxLength(MAX_SCREEN_PLACEMENTS)),
-}).check(
-  Schema.makeFilter((screen) => {
-    const issues: Array<{ readonly path: ReadonlyArray<PropertyKey>; readonly issue: string }> = [];
-    const seen = new Set<string>();
-    let placements = 0;
+export const suiteScreenSchema = strictSchema(
+  Schema.Struct({
+    format: Schema.Literal(SUITE_SCREEN_FORMAT),
+    version: Schema.Literal(SUITE_SCREEN_VERSION),
+    id: suiteScreenIdSchema,
+    name: suiteScreenNameSchema,
+    widgets: Schema.Array(suiteScreenEntrySchema).check(Schema.isMaxLength(MAX_SCREEN_PLACEMENTS)),
+  }).check(
+    Schema.makeFilter((screen) => {
+      const issues: Array<{ readonly path: ReadonlyArray<PropertyKey>; readonly issue: string }> =
+        [];
+      const seen = new Set<string>();
+      let placements = 0;
 
-    screen.widgets.forEach((entry, index) => {
-      const cells = sizeCells(entry.size);
-      if (entry.x + cells.w > SCREEN_GRID_COLUMNS) {
+      screen.widgets.forEach((entry, index) => {
+        const cells = sizeCells(entry.size);
+        if (entry.x + cells.w > SCREEN_GRID_COLUMNS) {
+          issues.push({
+            path: ["widgets", index, "x"],
+            issue: `a ${entry.size} tile does not fit at column ${entry.x}`,
+          });
+        }
+
+        const items = isScreenRow(entry) ? entry.items : [entry];
+        placements += items.length;
+
+        items.forEach((item, itemIndex) => {
+          if (seen.has(item.registryId)) {
+            issues.push({
+              path: isScreenRow(entry)
+                ? ["widgets", index, "items", itemIndex, "registryId"]
+                : ["widgets", index, "registryId"],
+              issue: `duplicate ${item.registryId}`,
+            });
+            return;
+          }
+          seen.add(item.registryId);
+        });
+      });
+
+      if (placements > MAX_SCREEN_PLACEMENTS) {
         issues.push({
-          path: ["widgets", index, "x"],
-          issue: `a ${entry.size} tile does not fit at column ${entry.x}`,
+          path: ["widgets"],
+          issue: `a Screen places at most ${MAX_SCREEN_PLACEMENTS} widgets`,
         });
       }
-
-      const items = isScreenRow(entry) ? entry.items : [entry];
-      placements += items.length;
-
-      items.forEach((item, itemIndex) => {
-        if (seen.has(item.registryId)) {
-          issues.push({
-            path: isScreenRow(entry)
-              ? ["widgets", index, "items", itemIndex, "registryId"]
-              : ["widgets", index, "registryId"],
-            issue: `duplicate ${item.registryId}`,
-          });
-          return;
-        }
-        seen.add(item.registryId);
-      });
-    });
-
-    if (placements > MAX_SCREEN_PLACEMENTS) {
-      issues.push({
-        path: ["widgets"],
-        issue: `a Screen places at most ${MAX_SCREEN_PLACEMENTS} widgets`,
-      });
-    }
-    return issues;
-  }),
+      return issues;
+    }),
+  ),
 );
 
 export type Screen = typeof suiteScreenSchema.Type;

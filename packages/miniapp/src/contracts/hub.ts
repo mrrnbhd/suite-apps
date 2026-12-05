@@ -1,5 +1,5 @@
 import { Schema } from "effect";
-import { type ContractParse, parseWith } from "./parse.js";
+import { type ContractParse, parseWith, strictSchema } from "./parse.js";
 import type { SuitePathOptions } from "./paths.js";
 import { joinPath, suitePaths } from "./paths.js";
 
@@ -37,17 +37,19 @@ const isoDateTimeSchema = Schema.String.check(
   ),
 );
 
-export const suiteHubSchema = Schema.Struct({
-  format: Schema.Literal(SUITE_HUB_FORMAT),
-  running: Schema.Boolean,
-  scope: suiteHubScopeSchema,
-  port: Schema.Int.check(Schema.isGreaterThan(0)),
-  /** The `ws://` address another device would be given, or null while the hub is stopped. */
-  address: Schema.NullOr(Schema.String.check(Schema.isMinLength(1))),
-  /** When the hub last started, so a reader can tell a restart from a long life. */
-  startedAt: Schema.NullOr(isoDateTimeSchema),
-  updatedAt: isoDateTimeSchema,
-});
+export const suiteHubSchema = strictSchema(
+  Schema.Struct({
+    format: Schema.Literal(SUITE_HUB_FORMAT),
+    running: Schema.Boolean,
+    scope: suiteHubScopeSchema,
+    port: Schema.Int.check(Schema.isGreaterThan(0)),
+    /** The `ws://` address another device would be given, or null while the hub is stopped. */
+    address: Schema.NullOr(Schema.String.check(Schema.isMinLength(1))),
+    /** When the hub last started, so a reader can tell a restart from a long life. */
+    startedAt: Schema.NullOr(isoDateTimeSchema),
+    updatedAt: isoDateTimeSchema,
+  }),
+);
 
 export type SuiteHub = typeof suiteHubSchema.Type;
 

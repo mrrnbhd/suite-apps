@@ -1,6 +1,6 @@
 import { Effect, Schema } from "effect";
 import { suiteAppIdSchema } from "./appManifest.js";
-import { type ContractParse, parseWith } from "./parse.js";
+import { type ContractParse, parseWith, strictRecord, strictSchema } from "./parse.js";
 
 /**
  * `suite.deployment` — what a control plane says it is.
@@ -46,11 +46,13 @@ const webSocketUrlSchema = urlSchema.check(
   ),
 );
 
-export const suiteDeploymentAuthSchema = Schema.Struct({
-  issuer: urlSchema,
-  jwks: urlSchema,
-  clientId: Schema.String.check(Schema.isMinLength(1)),
-});
+export const suiteDeploymentAuthSchema = strictSchema(
+  Schema.Struct({
+    issuer: urlSchema,
+    jwks: urlSchema,
+    clientId: Schema.String.check(Schema.isMinLength(1)),
+  }),
+);
 
 /**
  * Deployment capabilities. `billing` says the operator runs a paid plan at all;
@@ -58,28 +60,32 @@ export const suiteDeploymentAuthSchema = Schema.Struct({
  * one. Neither is a licence: a self-hosted control plane still mints and checks
  * entitlements, it just does not sell them.
  */
-export const suiteDeploymentFeaturesSchema = Schema.Struct({
-  billing: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
-  bundles: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
-  selfSuperapp: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
-});
+export const suiteDeploymentFeaturesSchema = strictSchema(
+  Schema.Struct({
+    billing: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
+    bundles: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
+    selfSuperapp: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
+  }),
+);
 
-export const suiteDeploymentSchema = Schema.Struct({
-  format: Schema.Literal(SUITE_DEPLOYMENT_FORMAT),
-  formatVersion: Schema.Literal(SUITE_DEPLOYMENT_FORMAT_VERSION),
-  mode: Schema.Literals(["hosted", "self-hosted"]),
-  controlPlane: urlSchema,
-  auth: suiteDeploymentAuthSchema,
-  /** Keyed by app id, so a fourth app needs no contract change. */
-  relays: Schema.Record(suiteAppIdSchema, webSocketUrlSchema).pipe(
-    Schema.withDecodingDefault(Effect.succeed({})),
-  ),
-  features: suiteDeploymentFeaturesSchema,
-  catalog: Schema.optional(urlSchema),
-  issuedAt: isoDateTimeSchema,
-  /** Ed25519 over the document minus this field; the app pins the operator key. */
-  signature: Schema.optional(Schema.String.check(Schema.isMinLength(1))),
-});
+export const suiteDeploymentSchema = strictSchema(
+  Schema.Struct({
+    format: Schema.Literal(SUITE_DEPLOYMENT_FORMAT),
+    formatVersion: Schema.Literal(SUITE_DEPLOYMENT_FORMAT_VERSION),
+    mode: Schema.Literals(["hosted", "self-hosted"]),
+    controlPlane: urlSchema,
+    auth: suiteDeploymentAuthSchema,
+    /** Keyed by app id, so a fourth app needs no contract change. */
+    relays: strictRecord(suiteAppIdSchema, webSocketUrlSchema).pipe(
+      Schema.withDecodingDefault(Effect.succeed({})),
+    ),
+    features: suiteDeploymentFeaturesSchema,
+    catalog: Schema.optional(urlSchema),
+    issuedAt: isoDateTimeSchema,
+    /** Ed25519 over the document minus this field; the app pins the operator key. */
+    signature: Schema.optional(Schema.String.check(Schema.isMinLength(1))),
+  }),
+);
 
 export type SuiteDeployment = typeof suiteDeploymentSchema.Type;
 export type SuiteDeploymentFeature = keyof SuiteDeployment["features"];

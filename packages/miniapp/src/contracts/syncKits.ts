@@ -1,5 +1,5 @@
 import { Effect, Schema } from "effect";
-import { type ContractParse, parseWith } from "./parse.js";
+import { type ContractParse, parseWith, strictSchema } from "./parse.js";
 import type { SuitePathOptions } from "./paths.js";
 import { joinPath, suitePaths } from "./paths.js";
 
@@ -35,24 +35,28 @@ const isoDateTimeSchema = Schema.String.check(
   ),
 );
 
-export const syncKitReportSchema = Schema.Struct({
-  workspaceId: Schema.String.check(Schema.isMinLength(1)),
-  deviceId: Schema.String.check(Schema.isMinLength(1)),
-  /** What this device did about its recovery file for that workspace. */
-  state: syncKitStateSchema,
-  /** True when the file was written with a passphrase, which is worth saying. */
-  sealed: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
-  at: isoDateTimeSchema,
-});
+export const syncKitReportSchema = strictSchema(
+  Schema.Struct({
+    workspaceId: Schema.String.check(Schema.isMinLength(1)),
+    deviceId: Schema.String.check(Schema.isMinLength(1)),
+    /** What this device did about its recovery file for that workspace. */
+    state: syncKitStateSchema,
+    /** True when the file was written with a passphrase, which is worth saying. */
+    sealed: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
+    at: isoDateTimeSchema,
+  }),
+);
 
 export type SyncKitReport = typeof syncKitReportSchema.Type;
 
-export const suiteSyncKitsSchema = Schema.Struct({
-  format: Schema.Literal(SUITE_SYNC_KITS_FORMAT),
-  updatedAt: isoDateTimeSchema,
-  /** One row per device and workspace this app knows about. */
-  kits: Schema.Array(syncKitReportSchema),
-});
+export const suiteSyncKitsSchema = strictSchema(
+  Schema.Struct({
+    format: Schema.Literal(SUITE_SYNC_KITS_FORMAT),
+    updatedAt: isoDateTimeSchema,
+    /** One row per device and workspace this app knows about. */
+    kits: Schema.Array(syncKitReportSchema),
+  }),
+);
 
 export type SuiteSyncKits = typeof suiteSyncKitsSchema.Type;
 

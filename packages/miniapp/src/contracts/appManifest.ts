@@ -1,6 +1,6 @@
 import { Effect, Schema } from "effect";
 import { CONTRACT_VERSION, isContractCompatible } from "./contractVersion.js";
-import { type ContractParse, parseWith } from "./parse.js";
+import { type ContractParse, parseWith, strictSchema } from "./parse.js";
 import { suiteWidgetsSchema } from "./widgets.js";
 
 /**
@@ -49,11 +49,13 @@ const urlSchema = Schema.String.check(
   }),
 );
 
-export const suiteAppUpdateSchema = Schema.Struct({
-  /** Where the app's own updater reads its release feed. */
-  feed: urlSchema,
-  channel: suiteReleaseChannelSchema.pipe(Schema.withDecodingDefault(Effect.succeed("stable"))),
-});
+export const suiteAppUpdateSchema = strictSchema(
+  Schema.Struct({
+    /** Where the app's own updater reads its release feed. */
+    feed: urlSchema,
+    channel: suiteReleaseChannelSchema.pipe(Schema.withDecodingDefault(Effect.succeed("stable"))),
+  }),
+);
 
 const fileExtensionSchema = Schema.String.check(
   Schema.isPattern(/^[a-z0-9]{1,16}$/u, {
@@ -79,53 +81,56 @@ function duplicateIssues(
   return [];
 }
 
-export const suiteAppManifestSchema = Schema.Struct({
-  format: Schema.Literal(SUITE_APP_MANIFEST_FORMAT),
-  id: suiteAppIdSchema,
-  name: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(64)),
-  version: suiteSemverSchema,
-  /** The contract this build of the app was written against. */
-  contractVersion: suiteSemverSchema.pipe(
-    Schema.withDecodingDefault(Effect.succeed(CONTRACT_VERSION)),
-  ),
-  deepLinkPrefix: Schema.String.check(
-    Schema.makeFilter(
-      (value) =>
-        value.startsWith(SUITE_PROTOCOL_PREFIX)
-          ? undefined
-          : `must start with ${SUITE_PROTOCOL_PREFIX}`,
-      { expected: `a string starting with ${SUITE_PROTOCOL_PREFIX}` },
+export const suiteAppManifestSchema = strictSchema(
+  Schema.Struct({
+    format: Schema.Literal(SUITE_APP_MANIFEST_FORMAT),
+    id: suiteAppIdSchema,
+    name: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(64)),
+    version: suiteSemverSchema,
+    /** The contract this build of the app was written against. */
+    contractVersion: suiteSemverSchema.pipe(
+      Schema.withDecodingDefault(Effect.succeed(CONTRACT_VERSION)),
     ),
+    deepLinkPrefix: Schema.String.check(
+      Schema.makeFilter(
+        (value) =>
+          value.startsWith(SUITE_PROTOCOL_PREFIX)
+            ? undefined
+            : `must start with ${SUITE_PROTOCOL_PREFIX}`,
+        { expected: `a string starting with ${SUITE_PROTOCOL_PREFIX}` },
+      ),
+    ),
+    fileExtensions: Schema.Array(fileExtensionSchema)
+      .check(Schema.isMaxLength(16))
+      .pipe(Schema.withDecodingDefault(Effect.succeed([]))),
+    protocols: Schema.Array(protocolSchema)
+      .check(Schema.isMaxLength(8))
+      .pipe(Schema.withDecodingDefault(Effect.succeed([]))),
+    minHubVersion: Schema.optional(suiteSemverSchema),
+    update: Schema.optional(suiteAppUpdateSchema),
+    capabilities: Schema.Array(suiteCapabilitySchema)
+      .check(Schema.isMaxLength(16))
+      .pipe(Schema.withDecodingDefault(Effect.succeed([]))),
+    /**
+     * The superapp surfaces this app offers. Absent means none, which is what every
+     * manifest written before widgets said — the default is how those apps stay
+     * unchanged rather than gaining an empty field they never declared.
+     */
+    widgets: suiteWidgetsSchema.pipe(Schema.withDecodingDefault(Effect.succeed([]))),
+  }).check(
+    Schema.makeFilter((manifest) => {
+      const expected = `${SUITE_PROTOCOL_PREFIX}${manifest.id}/`;
+      const issues: Array<{ readonly path: ReadonlyArray<PropertyKey>; readonly issue: string }> =
+        [];
+      if (manifest.deepLinkPrefix !== expected) {
+        issues.push({ path: ["deepLinkPrefix"], issue: `must be ${expected}` });
+      }
+      issues.push(...duplicateIssues(manifest.fileExtensions, "fileExtensions"));
+      issues.push(...duplicateIssues(manifest.protocols, "protocols"));
+      issues.push(...duplicateIssues(manifest.capabilities, "capabilities"));
+      return issues;
+    }),
   ),
-  fileExtensions: Schema.Array(fileExtensionSchema)
-    .check(Schema.isMaxLength(16))
-    .pipe(Schema.withDecodingDefault(Effect.succeed([]))),
-  protocols: Schema.Array(protocolSchema)
-    .check(Schema.isMaxLength(8))
-    .pipe(Schema.withDecodingDefault(Effect.succeed([]))),
-  minHubVersion: Schema.optional(suiteSemverSchema),
-  update: Schema.optional(suiteAppUpdateSchema),
-  capabilities: Schema.Array(suiteCapabilitySchema)
-    .check(Schema.isMaxLength(16))
-    .pipe(Schema.withDecodingDefault(Effect.succeed([]))),
-  /**
-   * The superapp surfaces this app offers. Absent means none, which is what every
-   * manifest written before widgets said — the default is how those apps stay
-   * unchanged rather than gaining an empty field they never declared.
-   */
-  widgets: suiteWidgetsSchema.pipe(Schema.withDecodingDefault(Effect.succeed([]))),
-}).check(
-  Schema.makeFilter((manifest) => {
-    const expected = `${SUITE_PROTOCOL_PREFIX}${manifest.id}/`;
-    const issues: Array<{ readonly path: ReadonlyArray<PropertyKey>; readonly issue: string }> = [];
-    if (manifest.deepLinkPrefix !== expected) {
-      issues.push({ path: ["deepLinkPrefix"], issue: `must be ${expected}` });
-    }
-    issues.push(...duplicateIssues(manifest.fileExtensions, "fileExtensions"));
-    issues.push(...duplicateIssues(manifest.protocols, "protocols"));
-    issues.push(...duplicateIssues(manifest.capabilities, "capabilities"));
-    return issues;
-  }),
 );
 
 export type SuiteAppManifest = typeof suiteAppManifestSchema.Type;

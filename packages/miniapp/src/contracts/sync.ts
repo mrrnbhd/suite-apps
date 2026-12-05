@@ -1,4 +1,5 @@
 import { Schema } from "effect";
+import { strictSchema } from "./parse.js";
 
 /**
  * `suite.sync` — the capability a superapp provides to an app or miniapp.
@@ -36,24 +37,26 @@ export const SUITE_SYNC_STATUSES = [
  * contains. `waiting` means a join was asked for and the welcome has not arrived; `removed`
  * means an owner decided this device is out, which is not a failure to retry.
  */
-export const suiteSyncStatusSchema = Schema.Union([
-  Schema.Struct({ state: Schema.Literal("off") }),
-  Schema.Struct({ state: Schema.Literal("connecting") }),
-  Schema.Struct({
-    state: Schema.Literal("syncing"),
-    count: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
-  }),
-  Schema.Struct({
-    state: Schema.Literal("asleep"),
-    reason: Schema.String.check(Schema.isMinLength(1)),
-  }),
-  Schema.Struct({
-    state: Schema.Literal("refused"),
-    reason: Schema.String.check(Schema.isMinLength(1)),
-  }),
-  Schema.Struct({ state: Schema.Literal("waiting") }),
-  Schema.Struct({ state: Schema.Literal("removed") }),
-]);
+export const suiteSyncStatusSchema = strictSchema(
+  Schema.Union([
+    Schema.Struct({ state: Schema.Literal("off") }),
+    Schema.Struct({ state: Schema.Literal("connecting") }),
+    Schema.Struct({
+      state: Schema.Literal("syncing"),
+      count: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
+    }),
+    Schema.Struct({
+      state: Schema.Literal("asleep"),
+      reason: Schema.String.check(Schema.isMinLength(1)),
+    }),
+    Schema.Struct({
+      state: Schema.Literal("refused"),
+      reason: Schema.String.check(Schema.isMinLength(1)),
+    }),
+    Schema.Struct({ state: Schema.Literal("waiting") }),
+    Schema.Struct({ state: Schema.Literal("removed") }),
+  ]),
+);
 
 export type SuiteSyncStatus = typeof suiteSyncStatusSchema.Type;
 
@@ -74,11 +77,13 @@ export type SuiteSyncInviteRole = typeof suiteSyncInviteRoleSchema.Type;
  * role are the only parts a person sees, because "which device may write" is a question a hex
  * string cannot answer.
  */
-export const suiteSyncMemberSchema = Schema.Struct({
-  deviceId: Schema.String.check(Schema.isMinLength(1)),
-  name: Schema.String.check(Schema.isMinLength(1)),
-  role: suiteSyncRoleSchema,
-});
+export const suiteSyncMemberSchema = strictSchema(
+  Schema.Struct({
+    deviceId: Schema.String.check(Schema.isMinLength(1)),
+    name: Schema.String.check(Schema.isMinLength(1)),
+    role: suiteSyncRoleSchema,
+  }),
+);
 
 export type SuiteSyncMember = typeof suiteSyncMemberSchema.Type;
 
@@ -98,10 +103,12 @@ export type SuiteSyncMembershipChange = typeof suiteSyncMembershipChangeSchema.T
  * The whole roster travels with the notice rather than a delta. It is small, it is already
  * public, and a consumer that missed one notice is still correct after the next one.
  */
-export const suiteSyncMembershipNoticeSchema = Schema.Struct({
-  change: suiteSyncMembershipChangeSchema,
-  members: Schema.Array(suiteSyncMemberSchema),
-});
+export const suiteSyncMembershipNoticeSchema = strictSchema(
+  Schema.Struct({
+    change: suiteSyncMembershipChangeSchema,
+    members: Schema.Array(suiteSyncMemberSchema),
+  }),
+);
 
 export type SuiteSyncMembershipNotice = typeof suiteSyncMembershipNoticeSchema.Type;
 
@@ -149,11 +156,13 @@ export const suiteSyncErrorCodeSchema = Schema.Literals([
 
 export type SuiteSyncErrorCode = typeof suiteSyncErrorCodeSchema.Type;
 
-export const suiteSyncErrorSchema = Schema.Struct({
-  code: suiteSyncErrorCodeSchema,
-  operation: suiteSyncOperationSchema,
-  message: Schema.String.check(Schema.isMinLength(1)),
-});
+export const suiteSyncErrorSchema = strictSchema(
+  Schema.Struct({
+    code: suiteSyncErrorCodeSchema,
+    operation: suiteSyncOperationSchema,
+    message: Schema.String.check(Schema.isMinLength(1)),
+  }),
+);
 
 export type SuiteSyncError = typeof suiteSyncErrorSchema.Type;
 

@@ -5,7 +5,7 @@ import {
   miniappCommandContributionSchema,
   miniappProviderContributionSchema,
 } from "./contracts/commands.js";
-import { parseWith } from "./contracts/parse.js";
+import { parseWith, strictSchema } from "./contracts/parse.js";
 import { type SuiteWidget, suiteWidgetsSchema } from "./contracts/widgets.js";
 import type { MiniappContributions } from "./contributions.js";
 import { isSafeMiniappPlatform, type MiniappPlatform } from "./platforms.js";
@@ -356,24 +356,26 @@ const documentNameSchema = Schema.Struct({
 });
 
 /** One declared document. A superapp validates this shape before it looks for an entry. */
-export const miniappDocumentSchema = Schema.Struct({
-  id: Schema.String.check(Schema.isPattern(MINIAPP_ID)),
-  format: Schema.String.check(Schema.isMinLength(1)),
-  version: Schema.Int.check(Schema.isGreaterThan(0)),
-  name: Schema.optional(documentNameSchema),
-  mode: Schema.optional(Schema.Literals(["single", "multi"])),
-  migrations: Schema.optional(
-    Schema.Array(
-      Schema.Struct({
-        from: Schema.Int.check(Schema.isGreaterThan(0)),
-        to: Schema.Int.check(Schema.isGreaterThan(0)),
-        entry: Schema.String.check(Schema.isMinLength(1)),
-      }),
+export const miniappDocumentSchema = strictSchema(
+  Schema.Struct({
+    id: Schema.String.check(Schema.isPattern(MINIAPP_ID)),
+    format: Schema.String.check(Schema.isMinLength(1)),
+    version: Schema.Int.check(Schema.isGreaterThan(0)),
+    name: Schema.optional(documentNameSchema),
+    mode: Schema.optional(Schema.Literals(["single", "multi"])),
+    migrations: Schema.optional(
+      Schema.Array(
+        Schema.Struct({
+          from: Schema.Int.check(Schema.isGreaterThan(0)),
+          to: Schema.Int.check(Schema.isGreaterThan(0)),
+          entry: Schema.String.check(Schema.isMinLength(1)),
+        }),
+      ),
     ),
-  ),
-  projection: Schema.optional(Schema.String.check(Schema.isMinLength(1))),
-  criticalFields: Schema.optional(Schema.Array(Schema.String.check(Schema.isMinLength(1)))),
-});
+    projection: Schema.optional(Schema.String.check(Schema.isMinLength(1))),
+    criticalFields: Schema.optional(Schema.Array(Schema.String.check(Schema.isMinLength(1)))),
+  }),
+);
 
 const blobSchema = Schema.Struct({
   store: Schema.String.check(Schema.isPattern(MINIAPP_ID)),
@@ -640,7 +642,7 @@ const manifestSchema = Schema.Struct({
   }),
 );
 
-export const miniappManifestSchema = manifestSchema;
+export const miniappManifestSchema = strictSchema(manifestSchema);
 
 function uniqueStrings(
   values: readonly string[] | undefined,

@@ -1,5 +1,5 @@
 import { Schema } from "effect";
-import { parseWith } from "./parse.js";
+import { parseWith, strictRecord, strictSchema } from "./parse.js";
 
 /**
  * The Command Surface vocabulary (S5.2, S11.3, #224).
@@ -66,19 +66,21 @@ export interface MiniappProviderContribution {
   readonly scopes?: readonly string[];
 }
 
-export const miniappProviderContributionSchema = Schema.Struct({
-  kind: Schema.Literals(COMMAND_PROVIDER_KINDS),
-  entry: Schema.String.check(check(isProviderEntry, "a miniapp-side entry name, not a path")),
-  scopes: Schema.optional(
-    Schema.Array(Schema.String.check(check(isScopeId, "a lower kebab-case scope id")))
-      .check(Schema.isMinLength(1), Schema.isMaxLength(32))
-      .check(
-        Schema.makeFilter((items) =>
-          new Set(items).size === items.length ? undefined : "duplicate scope",
+export const miniappProviderContributionSchema = strictSchema(
+  Schema.Struct({
+    kind: Schema.Literals(COMMAND_PROVIDER_KINDS),
+    entry: Schema.String.check(check(isProviderEntry, "a miniapp-side entry name, not a path")),
+    scopes: Schema.optional(
+      Schema.Array(Schema.String.check(check(isScopeId, "a lower kebab-case scope id")))
+        .check(Schema.isMinLength(1), Schema.isMaxLength(32))
+        .check(
+          Schema.makeFilter((items) =>
+            new Set(items).size === items.length ? undefined : "duplicate scope",
+          ),
         ),
-      ),
-  ),
-});
+    ),
+  }),
+);
 
 /**
  * The command half of `contributions.commands`.
@@ -103,31 +105,33 @@ export interface MiniappCommandContribution {
   readonly keybinding?: string;
 }
 
-export const miniappCommandContributionSchema = Schema.Struct({
-  id: Schema.String.check(check(isCommandId, "a dotted lower kebab-case command id")),
-  title: boundedString(1, 80),
-  subtitle: Schema.optional(boundedString(1, 120)),
-  keywords: Schema.optional(
-    Schema.Array(
-      Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(40)).check(
-        Schema.isPattern(/^[a-z0-9][a-z0-9 -]*$/u),
-      ),
-    )
-      .check(Schema.isMaxLength(12))
-      .check(
-        Schema.makeFilter((items) =>
-          new Set(items).size === items.length ? undefined : "duplicate keyword",
+export const miniappCommandContributionSchema = strictSchema(
+  Schema.Struct({
+    id: Schema.String.check(check(isCommandId, "a dotted lower kebab-case command id")),
+    title: boundedString(1, 80),
+    subtitle: Schema.optional(boundedString(1, 120)),
+    keywords: Schema.optional(
+      Schema.Array(
+        Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(40)).check(
+          Schema.isPattern(/^[a-z0-9][a-z0-9 -]*$/u),
         ),
-      ),
-  ),
-  icon: Schema.optional(boundedString(1, 512)),
-  scope: Schema.optional(Schema.String.check(check(isScopeId, "a scope id"))),
-  provider: Schema.optional(
-    Schema.String.check(check(isProviderEntry, "a miniapp-side entry name, not a path")),
-  ),
-  category: Schema.optional(boundedString(1, 40)),
-  keybinding: Schema.optional(boundedString(1, 80)),
-});
+      )
+        .check(Schema.isMaxLength(12))
+        .check(
+          Schema.makeFilter((items) =>
+            new Set(items).size === items.length ? undefined : "duplicate keyword",
+          ),
+        ),
+    ),
+    icon: Schema.optional(boundedString(1, 512)),
+    scope: Schema.optional(Schema.String.check(check(isScopeId, "a scope id"))),
+    provider: Schema.optional(
+      Schema.String.check(check(isProviderEntry, "a miniapp-side entry name, not a path")),
+    ),
+    category: Schema.optional(boundedString(1, 40)),
+    keybinding: Schema.optional(boundedString(1, 80)),
+  }),
+);
 
 /** What the superapp sends for one command invocation. */
 export interface CommandInvocation {
@@ -224,7 +228,7 @@ export interface CommandProviderResponse {
 }
 
 const displayText = (max: number) => boundedString(1, max);
-const stringRecord = Schema.Record(
+const stringRecord = strictRecord(
   Schema.String.check(Schema.isMaxLength(64)),
   Schema.String.check(Schema.isMaxLength(2_000)),
 ).check(

@@ -1,5 +1,11 @@
 import { Effect, Schema } from "effect";
-import { type ContractIssue, type ContractParse, parseWith } from "./parse.js";
+import {
+  type ContractIssue,
+  type ContractParse,
+  parseWith,
+  strictRecord,
+  strictSchema,
+} from "./parse.js";
 
 /**
  * Widgets — a superapp surface that shows one thing an app declares.
@@ -64,19 +70,21 @@ export type SuiteWidgetFieldType = (typeof SUITE_WIDGET_FIELD_TYPES)[number];
 const uint = (minimum: number, maximum: number) =>
   Schema.Int.check(Schema.isBetween({ minimum, maximum }));
 
-export const suiteWidgetFieldSchema = Schema.Struct({
-  /** The key this field's value carries in the capture. */
-  id: suiteWidgetIdSchema,
-  label: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(64)),
-  type: suiteWidgetFieldTypeSchema,
-  required: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
-  /** A ceiling the superapp enforces while typing. Text fields only: a day and a number have one. */
-  maxLength: Schema.optional(uint(1, 500)),
-}).check(
-  Schema.makeFilter((field) =>
-    field.maxLength !== undefined && field.type !== "text"
-      ? { path: ["maxLength"], issue: "only a text field has a length ceiling" }
-      : undefined,
+export const suiteWidgetFieldSchema = strictSchema(
+  Schema.Struct({
+    /** The key this field's value carries in the capture. */
+    id: suiteWidgetIdSchema,
+    label: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(64)),
+    type: suiteWidgetFieldTypeSchema,
+    required: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
+    /** A ceiling the superapp enforces while typing. Text fields only: a day and a number have one. */
+    maxLength: Schema.optional(uint(1, 500)),
+  }).check(
+    Schema.makeFilter((field) =>
+      field.maxLength !== undefined && field.type !== "text"
+        ? { path: ["maxLength"], issue: "only a text field has a length ceiling" }
+        : undefined,
+    ),
   ),
 );
 
@@ -90,27 +98,29 @@ export type SuiteWidgetField = typeof suiteWidgetFieldSchema.Type;
  * deliberately the same three field types as a capture field, with one addition: a
  * `default` the superapp applies when the Screen has no value saved yet.
  */
-export const suiteWidgetSettingSchema = Schema.Struct({
-  /** The key this setting carries on the Screen and in a capture. */
-  id: suiteWidgetIdSchema,
-  label: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(64)),
-  type: suiteWidgetFieldTypeSchema,
-  /** The value a Screen gets when it has not saved one. A string, like every instance value. */
-  default: Schema.optional(Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(500))),
-  required: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
-  /** A ceiling the superapp enforces while typing. Text settings only. */
-  maxLength: Schema.optional(uint(1, 500)),
-}).check(
-  Schema.makeFilter((setting) => {
-    if (setting.maxLength !== undefined && setting.type !== "text") {
-      return { path: ["maxLength"], issue: "only a text setting has a length ceiling" };
-    }
-    if (setting.default !== undefined) {
-      const problem = widgetSettingValueProblem(setting, setting.default);
-      if (problem !== null) return { path: ["default"], issue: problem };
-    }
-    return undefined;
-  }),
+export const suiteWidgetSettingSchema = strictSchema(
+  Schema.Struct({
+    /** The key this setting carries on the Screen and in a capture. */
+    id: suiteWidgetIdSchema,
+    label: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(64)),
+    type: suiteWidgetFieldTypeSchema,
+    /** The value a Screen gets when it has not saved one. A string, like every instance value. */
+    default: Schema.optional(Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(500))),
+    required: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
+    /** A ceiling the superapp enforces while typing. Text settings only. */
+    maxLength: Schema.optional(uint(1, 500)),
+  }).check(
+    Schema.makeFilter((setting) => {
+      if (setting.maxLength !== undefined && setting.type !== "text") {
+        return { path: ["maxLength"], issue: "only a text setting has a length ceiling" };
+      }
+      if (setting.default !== undefined) {
+        const problem = widgetSettingValueProblem(setting, setting.default);
+        if (problem !== null) return { path: ["default"], issue: problem };
+      }
+      return undefined;
+    }),
+  ),
 );
 
 export type SuiteWidgetSetting = typeof suiteWidgetSettingSchema.Type;
@@ -182,25 +192,31 @@ export function widgetSettingValueProblem(
  * cannot style, script or lay it out; what it can do is say which values it needs and
  * what to call the button that sends them.
  */
-export const suiteWidgetCaptureActionSchema = Schema.Struct({
-  kind: Schema.Literal("capture"),
-  submitLabel: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(32)).pipe(
-    Schema.withDecodingDefault(Effect.succeed("Save")),
+export const suiteWidgetCaptureActionSchema = strictSchema(
+  Schema.Struct({
+    kind: Schema.Literal("capture"),
+    submitLabel: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(32)).pipe(
+      Schema.withDecodingDefault(Effect.succeed("Save")),
+    ),
+    fields: Schema.Array(suiteWidgetFieldSchema).check(
+      Schema.isMinLength(1),
+      Schema.isMaxLength(8),
+    ),
+  }).check(
+    Schema.makeFilter((action) => {
+      const issues: Array<{ readonly path: ReadonlyArray<PropertyKey>; readonly issue: string }> =
+        [];
+      const seen = new Set<string>();
+      action.fields.forEach((field, index) => {
+        if (seen.has(field.id)) {
+          issues.push({ path: ["fields", index, "id"], issue: `duplicate field ${field.id}` });
+          return;
+        }
+        seen.add(field.id);
+      });
+      return issues;
+    }),
   ),
-  fields: Schema.Array(suiteWidgetFieldSchema).check(Schema.isMinLength(1), Schema.isMaxLength(8)),
-}).check(
-  Schema.makeFilter((action) => {
-    const issues: Array<{ readonly path: ReadonlyArray<PropertyKey>; readonly issue: string }> = [];
-    const seen = new Set<string>();
-    action.fields.forEach((field, index) => {
-      if (seen.has(field.id)) {
-        issues.push({ path: ["fields", index, "id"], issue: `duplicate field ${field.id}` });
-        return;
-      }
-      seen.add(field.id);
-    });
-    return issues;
-  }),
 );
 
 export type SuiteWidgetCaptureAction = typeof suiteWidgetCaptureActionSchema.Type;
@@ -212,27 +228,29 @@ export type SuiteWidgetCaptureAction = typeof suiteWidgetCaptureActionSchema.Typ
  * is "this build does not know that action", not "this field is missing". Adding `open`
  * or `status` later is a new member, and an older superapp refuses it at parse time.
  */
-export const suiteWidgetActionSchema = Schema.Union([suiteWidgetCaptureActionSchema]);
+export const suiteWidgetActionSchema = strictSchema(Schema.Union([suiteWidgetCaptureActionSchema]));
 
 export type SuiteWidgetAction = typeof suiteWidgetActionSchema.Type;
 
-export const suiteWidgetSchema = Schema.Struct({
-  id: suiteWidgetIdSchema,
-  title: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(64)),
-  /** The size the app would like. The layout may place it at any class the superapp allows. */
-  size: suiteWidgetSizeSchema,
-  capabilities: Schema.Array(suiteWidgetCapabilitySchema).check(Schema.isMaxLength(8)),
-  action: suiteWidgetActionSchema,
-  /** How one placement is configured. Absent means the widget declares no settings. */
-  settings: Schema.optional(suiteWidgetSettingsSchema),
-}).check(
-  Schema.makeFilter((widget) =>
-    !widget.capabilities.includes(widget.action.kind)
-      ? {
-          path: ["capabilities"],
-          issue: `the ${widget.action.kind} action needs the ${widget.action.kind} capability`,
-        }
-      : undefined,
+export const suiteWidgetSchema = strictSchema(
+  Schema.Struct({
+    id: suiteWidgetIdSchema,
+    title: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(64)),
+    /** The size the app would like. The layout may place it at any class the superapp allows. */
+    size: suiteWidgetSizeSchema,
+    capabilities: Schema.Array(suiteWidgetCapabilitySchema).check(Schema.isMaxLength(8)),
+    action: suiteWidgetActionSchema,
+    /** How one placement is configured. Absent means the widget declares no settings. */
+    settings: Schema.optional(suiteWidgetSettingsSchema),
+  }).check(
+    Schema.makeFilter((widget) =>
+      !widget.capabilities.includes(widget.action.kind)
+        ? {
+            path: ["capabilities"],
+            issue: `the ${widget.action.kind} action needs the ${widget.action.kind} capability`,
+          }
+        : undefined,
+    ),
   ),
 );
 
@@ -291,14 +309,16 @@ export function splitWidgetRegistryId(
  * parses. The app named in the request is the one that owns the widget; the superapp never
  * sends a document.
  */
-export const suiteWidgetCaptureSchema = Schema.Struct({
-  widget: suiteWidgetIdSchema,
-  action: Schema.Literal("capture"),
-  values: Schema.Record(suiteWidgetIdSchema, Schema.String.check(Schema.isMaxLength(500))),
-  settings: Schema.Record(suiteWidgetIdSchema, Schema.String.check(Schema.isMaxLength(500))).pipe(
-    Schema.withDecodingDefault(Effect.succeed({})),
-  ),
-});
+export const suiteWidgetCaptureSchema = strictSchema(
+  Schema.Struct({
+    widget: suiteWidgetIdSchema,
+    action: Schema.Literal("capture"),
+    values: strictRecord(suiteWidgetIdSchema, Schema.String.check(Schema.isMaxLength(500))),
+    settings: strictRecord(suiteWidgetIdSchema, Schema.String.check(Schema.isMaxLength(500))).pipe(
+      Schema.withDecodingDefault(Effect.succeed({})),
+    ),
+  }),
+);
 
 export type SuiteWidgetCapture = typeof suiteWidgetCaptureSchema.Type;
 
@@ -309,17 +329,19 @@ export type SuiteWidgetCapture = typeof suiteWidgetCaptureSchema.Type;
  * sentence and the person decides. `open` is a `suite://` link the superapp parses before
  * opening, so the app cannot hand over a different scheme and have it launched.
  */
-export const suiteWidgetCaptureResultSchema = Schema.Union([
-  Schema.Struct({
-    ok: Schema.Literal(true),
-    message: Schema.optional(Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(200))),
-    open: Schema.optional(Schema.String.check(Schema.isMaxLength(2048))),
-  }),
-  Schema.Struct({
-    ok: Schema.Literal(false),
-    message: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(200)),
-  }),
-]);
+export const suiteWidgetCaptureResultSchema = strictSchema(
+  Schema.Union([
+    Schema.Struct({
+      ok: Schema.Literal(true),
+      message: Schema.optional(Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(200))),
+      open: Schema.optional(Schema.String.check(Schema.isMaxLength(2048))),
+    }),
+    Schema.Struct({
+      ok: Schema.Literal(false),
+      message: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(200)),
+    }),
+  ]),
+);
 
 export type SuiteWidgetCaptureResult = typeof suiteWidgetCaptureResultSchema.Type;
 

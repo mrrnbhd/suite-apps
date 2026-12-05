@@ -1,6 +1,6 @@
 import { Effect, Schema } from "effect";
 import { suiteReleaseChannelSchema, suiteSemverSchema } from "./appManifest.js";
-import { type ContractParse, parseWith } from "./parse.js";
+import { type ContractParse, parseWith, strictSchema } from "./parse.js";
 
 /**
  * `suite.update-state` — what an app says about its own updating.
@@ -31,20 +31,22 @@ const isoDateTimeSchema = Schema.String.check(
   ),
 );
 
-export const suiteUpdateStateSchema = Schema.Struct({
-  format: Schema.Literal(SUITE_UPDATE_STATE_FORMAT),
-  /** The version this installation is running. */
-  version: suiteSemverSchema,
-  /** What the feed last offered, or null when the app is current. */
-  available: Schema.NullOr(suiteSemverSchema).pipe(
-    Schema.withDecodingDefault(Effect.succeed(null)),
-  ),
-  /** When the app last asked its feed. Null until it has asked once. */
-  checkedAt: Schema.NullOr(isoDateTimeSchema).pipe(
-    Schema.withDecodingDefault(Effect.succeed(null)),
-  ),
-  channel: suiteReleaseChannelSchema.pipe(Schema.withDecodingDefault(Effect.succeed("stable"))),
-});
+export const suiteUpdateStateSchema = strictSchema(
+  Schema.Struct({
+    format: Schema.Literal(SUITE_UPDATE_STATE_FORMAT),
+    /** The version this installation is running. */
+    version: suiteSemverSchema,
+    /** What the feed last offered, or null when the app is current. */
+    available: Schema.NullOr(suiteSemverSchema).pipe(
+      Schema.withDecodingDefault(Effect.succeed(null)),
+    ),
+    /** When the app last asked its feed. Null until it has asked once. */
+    checkedAt: Schema.NullOr(isoDateTimeSchema).pipe(
+      Schema.withDecodingDefault(Effect.succeed(null)),
+    ),
+    channel: suiteReleaseChannelSchema.pipe(Schema.withDecodingDefault(Effect.succeed("stable"))),
+  }),
+);
 
 export type SuiteUpdateState = typeof suiteUpdateStateSchema.Type;
 
