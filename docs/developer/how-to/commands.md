@@ -70,8 +70,8 @@ pnpm --filter @suite/canvas handbook        # rewrite articles.generated.ts
 pnpm --filter @suite/canvas handbook:check  # fail when it is stale
 ```
 
-The per-app gates do not run Playwright. The root gate would run a row's e2e suite after the checks,
-under `xvfb-run` when there is no display; `--no-e2e` skips it. No row marks one after Start's
+The per-app gates do not run Playwright. The root gate runs a row's e2e suite after the checks,
+under `xvfb-run` when there is no display; `--no-e2e` skips it. Desk marks the `@proof` suite.
 retirement. Other Playwright suites run when the owner asks for a run or names a milestone.
 
 ## Signing keys

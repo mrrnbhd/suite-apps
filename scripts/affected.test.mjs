@@ -186,6 +186,17 @@ describe("workspace reading", () => {
     assert.equal(result.e2e, false);
   });
 
+  it("pulls e2e in when a shared package reaches a marked row", () => {
+    const projects = readProjects(ROOT);
+    const result = computeAffected({
+      paths: ["packages/theme/src/index.ts"],
+      projects,
+      rows: PIPELINE,
+    });
+    assert.ok(result.rows.some((row) => row.repo === "desk"));
+    assert.equal(result.e2e, true);
+  });
+
   it("runs every marked e2e suite when the change is global", () => {
     const projects = readProjects(ROOT);
     const result = computeAffected({

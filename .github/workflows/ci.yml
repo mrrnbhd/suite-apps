@@ -201,10 +201,9 @@ jobs:
 
   e2e:
     name: e2e (${{ matrix.repo }})
-    # The seam for the first superapp suite: no pipeline row marks e2e today, so
-    # this job is skipped and costs nothing. When a row does, the affected map
-    # selects it and the row's own Playwright suite runs through the gate, the
-    # same command a person runs (C3.2).
+    # Desk marks the one e2e suite, so a change that reaches it runs the real
+    # Electron proof through the gate, the same command a person runs (C3.2).
+    # The apps job above passes --no-e2e so the unit run is not proved twice.
     needs: detect
     if: >-
       needs.detect.result == 'success' &&
@@ -234,10 +233,27 @@ jobs:
           cache: pnpm
       - name: Install
         run: pnpm install --frozen-lockfile
-      - name: Xvfb
-        run: sudo apt-get update && sudo apt-get install -y xvfb
+      - name: Electron libraries and Xvfb
+        # This is the one job that launches the real Electron binary. Chromium's
+        # shared libraries are not on the runner image, and the suite needs a
+        # display or it exits before the first click.
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb libnss3 libatk-bridge2.0-0 libgtk-3-0 \
+            libgbm1 libasound2t64 || sudo apt-get install -y xvfb libnss3 \
+            libatk-bridge2.0-0 libgtk-3-0 libgbm1 libasound2
       - name: Gate and e2e ${{ matrix.repo }}
         run: node scripts/gate.mjs --only "${{ matrix.repo }}"
+      - name: Proof artifacts
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: e2e-${{ matrix.repo }}
+          path: |
+            superapps/${{ matrix.repo }}/.dev/proof
+            superapps/${{ matrix.repo }}/test-results
+          if-no-files-found: ignore
+          retention-days: 7
 
   dependency-review:
     name: dependency-review

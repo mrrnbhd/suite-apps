@@ -81,17 +81,16 @@ mise exec -- node scripts/gate.mjs --fresh
 
 Use it when uncommitted files could be hiding a dependency, or when you are about to publish.
 
-`--no-e2e` skips any row marked with a Playwright suite for a quick loop. No row marks one after
-Start's retirement, so it is currently the same run with the hook left in place.
+`--no-e2e` skips any row marked with a Playwright suite for a quick loop. Desk marks the `@proof`
+suite, so on Desk's row `--no-e2e` skips one real Electron run.
 
 `--only <repo>` writes a status that names that repository. It is a loop, not a suite proof:
 The Flatpak publisher and `release-status.mjs` refuse a publish on it, so run the full gate before a
 release.
 
-A row that marks an e2e suite would launch the real Electron app, so the gate runs it under
-`xvfb-run` whenever that is installed — including on a desktop session, where it would otherwise open
-a burst of windows over whatever the person is doing. No row marks one today, so the e2e lines stay
-out of the report.
+A row that marks an e2e suite launches the real Electron app, so the gate runs it under `xvfb-run`
+whenever that is installed. Desk marks one, so install Xvfb or the gate reports the run as skipped
+rather than passed.
 
 ## Flaky tests
 

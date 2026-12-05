@@ -12,8 +12,8 @@ matrix and the repository hygiene, and publishes nothing; its proved `.dev/gate-
 `gate-proof` artifact. `.github/workflows/release.yml` is publication only: it consumes that artifact
 for the exact SHA, does not run a gate or an e2e suite, and holds the only protected environment and
 signing keys. `main` on push is no longer a separate workflow; the merge queue is the trunk proof and
-the nightly is the scheduled one. Start's Playwright suite left with Start (#314), so no app row
-marks an e2e suite today; the gate keeps the hook for the first superapp suite. Slop remains a
+the nightly is the scheduled one. Start's Playwright suite left with Start (#314). Desk's row now marks the `@proof` suite, so the gate
+runs one real Electron proof; a miniapp row stays out until its suite runs behind the same seam. Slop remains a
 publication, not a check: a dispatch of `release.yml` with `channel: slop` publishes a
 merge-queue-proven commit and runs no gate, e2e, clean install, SBOM, attestation or miniapp index
 (delivery D3.1). The `main` ruleset requires the `ci` check and a merge queue (HEADGREEN grouping,
