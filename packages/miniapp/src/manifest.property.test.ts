@@ -24,6 +24,9 @@ const manifestArbitrary = fc
     entry: "index.html",
     contractVersion: 1,
     capabilities: value.capabilities,
+    contributions: {
+      fileExtensions: value.fileExtensions.map((extension) => `.${extension}`),
+    },
     files: [{ path: "index.html", sha256: "a".repeat(64), bytes: 12 }],
     signature: "c2lnbmF0dXJl",
   }));
