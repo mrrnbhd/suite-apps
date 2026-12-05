@@ -35,6 +35,10 @@ export class ChatSaveError extends Schema.TaggedError<ChatSaveError>()("ChatSave
   message: Schema.String,
 }) {}
 
+export class ChatAtRestError extends Schema.TaggedError<ChatAtRestError>()("ChatAtRestError", {
+  message: Schema.String,
+}) {}
+
 export class ChatReadStateError extends Schema.TaggedError<ChatReadStateError>()(
   "ChatReadStateError",
   {
