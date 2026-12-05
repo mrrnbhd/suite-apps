@@ -196,9 +196,11 @@ function useUiStoreHook<T>(selector: (state: UiState) => T): T {
 /**
  * Test and bootstrap access to the same atom graph.
  *
- * The provider and the getters share one module-scope registry, so a bare render
- * and `useUiStore.getState()` always address the same state. A story or app that
- * adds its own `RegistryProvider` gets that registry for its hooks.
+ * `UiAtomsProvider` supplies this module's registry, so the getters and every
+ * component under the provider address the same state. A bare render is not under
+ * that provider: `@effect/atom-react` falls back to its own standalone registry,
+ * so `useUiStore.setState` cannot reach it. Wrap a test or story in
+ * `UiAtomsProvider` whenever it seeds state.
  */
 const defaultRegistry = AtomRegistry.make();
 
@@ -244,7 +246,7 @@ export const useUiStore: UiStore = Object.assign(useUiStoreHook, {
   },
 });
 
-/** A provider for the app and for stories; tests may rely on the default registry. */
+/** A provider for the app, for stories, and for any test that seeds or reads state. */
 export function UiAtomsProvider({ children }: { readonly children: ReactNode }) {
   return <RegistryContext.Provider value={defaultRegistry}>{children}</RegistryContext.Provider>;
 }

@@ -3,7 +3,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "@effect/vitest";
 
 import { DocumentReplica, WorkspaceContext } from "../store/snapshotStore";
-import { useUiStore } from "../state/atoms";
+import { UiAtomsProvider, useUiStore } from "../state/atoms";
 import { Register } from "./Register";
 
 const NOW = new Date(2026, 2, 15, 12, 0, 0, 0);
@@ -70,9 +70,11 @@ describe("register row", () => {
     replica = fixture.replica;
 
     render(
-      <WorkspaceContext.Provider value={fixture.replica}>
-        <Register account={fixture.account} />
-      </WorkspaceContext.Provider>,
+      <UiAtomsProvider>
+        <WorkspaceContext.Provider value={fixture.replica}>
+          <Register account={fixture.account} />
+        </WorkspaceContext.Provider>
+      </UiAtomsProvider>,
     );
 
     fireEvent.keyDown(screen.getByTitle("Mark cleared"), { key: "Enter" });
@@ -87,9 +89,11 @@ describe("register row", () => {
     replica = fixture.replica;
 
     render(
-      <WorkspaceContext.Provider value={fixture.replica}>
-        <Register account={fixture.account} />
-      </WorkspaceContext.Provider>,
+      <UiAtomsProvider>
+        <WorkspaceContext.Provider value={fixture.replica}>
+          <Register account={fixture.account} />
+        </WorkspaceContext.Provider>
+      </UiAtomsProvider>,
     );
 
     const row = screen.getByText("Market").closest<HTMLElement>('[role="button"]');
@@ -106,9 +110,11 @@ describe("register row", () => {
     replica = fixture.replica;
 
     render(
-      <WorkspaceContext.Provider value={fixture.replica}>
-        <Register account={fixture.account} />
-      </WorkspaceContext.Provider>,
+      <UiAtomsProvider>
+        <WorkspaceContext.Provider value={fixture.replica}>
+          <Register account={fixture.account} />
+        </WorkspaceContext.Provider>
+      </UiAtomsProvider>,
     );
 
     const toggle = screen.getByTitle("Mark cleared");
@@ -135,9 +141,11 @@ describe("register row", () => {
     );
 
     render(
-      <WorkspaceContext.Provider value={fixture.replica}>
-        <Register account={fixture.account} />
-      </WorkspaceContext.Provider>,
+      <UiAtomsProvider>
+        <WorkspaceContext.Provider value={fixture.replica}>
+          <Register account={fixture.account} />
+        </WorkspaceContext.Provider>
+      </UiAtomsProvider>,
     );
 
     const market = screen.getByRole("button", { name: /^Cleared: Market on/ });
@@ -152,9 +160,11 @@ describe("register row", () => {
     replica = fixture.replica;
 
     render(
-      <WorkspaceContext.Provider value={fixture.replica}>
-        <Register account={fixture.account} />
-      </WorkspaceContext.Provider>,
+      <UiAtomsProvider>
+        <WorkspaceContext.Provider value={fixture.replica}>
+          <Register account={fixture.account} />
+        </WorkspaceContext.Provider>
+      </UiAtomsProvider>,
     );
 
     const toggle = screen.getByTitle("Mark cleared");
@@ -170,9 +180,11 @@ describe("register row", () => {
     replica = fixture.replica;
 
     render(
-      <WorkspaceContext.Provider value={fixture.replica}>
-        <Register account={fixture.account} />
-      </WorkspaceContext.Provider>,
+      <UiAtomsProvider>
+        <WorkspaceContext.Provider value={fixture.replica}>
+          <Register account={fixture.account} />
+        </WorkspaceContext.Provider>
+      </UiAtomsProvider>,
     );
 
     // The four-column header is hidden below `md`; the card carries its own labels.
@@ -187,9 +199,11 @@ describe("register row", () => {
     replica = fixture.replica;
 
     render(
-      <WorkspaceContext.Provider value={fixture.replica}>
-        <Register account={fixture.account} />
-      </WorkspaceContext.Provider>,
+      <UiAtomsProvider>
+        <WorkspaceContext.Provider value={fixture.replica}>
+          <Register account={fixture.account} />
+        </WorkspaceContext.Provider>
+      </UiAtomsProvider>,
     );
 
     const header = screen.getByText("Outflow").parentElement;
@@ -220,9 +234,11 @@ describe("register row", () => {
     );
 
     render(
-      <WorkspaceContext.Provider value={fixture.replica}>
-        <Register account={fixture.account} />
-      </WorkspaceContext.Provider>,
+      <UiAtomsProvider>
+        <WorkspaceContext.Provider value={fixture.replica}>
+          <Register account={fixture.account} />
+        </WorkspaceContext.Provider>
+      </UiAtomsProvider>,
     );
 
     const expand = screen.getByRole("button", { name: "Expand split" });

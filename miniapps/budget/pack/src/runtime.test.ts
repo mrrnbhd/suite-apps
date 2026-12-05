@@ -4,9 +4,10 @@ import {
   decodeBudgetFile,
   encodeRecords,
 } from "./core/index.js";
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { gunzipSync } from "node:zlib";
-import { join } from "node:path";
 import { afterEach, describe, expect, it } from "@effect/vitest";
 import { type BudgetMiniapp, type BudgetSuperapp, createBudgetMiniapp } from "./runtime";
 import {
@@ -28,17 +29,11 @@ function fixedClock(): Date {
   return new Date("2026-02-03T04:05:06.000Z");
 }
 
-const versionOneFile = (() => {
-  for (const base of [
-    process.cwd(),
-    join(process.cwd(), "pack"),
-    join(process.cwd(), "miniapps/budget/pack"),
-  ]) {
-    const path = join(base, "src/core/loro/fixtures/current-v1.budget.gz");
-    if (existsSync(path)) return gunzipSync(readFileSync(path)).toString("utf8");
-  }
-  throw new Error("the version 1 fixture is missing");
-})();
+const versionOneFile = gunzipSync(
+  readFileSync(
+    join(dirname(fileURLToPath(import.meta.url)), "core/loro/fixtures/current-v1.budget.gz"),
+  ),
+).toString("utf8");
 
 function setup(host: Partial<BudgetSuperapp> = {}): {
   miniapp: BudgetMiniapp;

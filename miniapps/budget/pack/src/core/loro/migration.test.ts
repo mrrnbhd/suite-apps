@@ -1,4 +1,6 @@
 import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { gunzipSync } from "node:zlib";
 
 import { describe, expect, it } from "@effect/vitest";
@@ -8,12 +10,13 @@ import { decodeBudgetFile } from "../file/budgetFile";
 import { decodeRecords } from "../file/recordsFile";
 import { BudgetDocument, BudgetDocumentError } from "./BudgetDocument";
 
-const budgetFile = gunzipSync(
-  readFileSync(new URL("./fixtures/current-v1.budget.gz", import.meta.url)),
-).toString("utf8");
-const recordsFile = gunzipSync(
-  readFileSync(new URL("./fixtures/current-v1.records.json.gz", import.meta.url)),
-).toString("utf8");
+const fixtures = join(dirname(fileURLToPath(import.meta.url)), "fixtures");
+const budgetFile = gunzipSync(readFileSync(join(fixtures, "current-v1.budget.gz"))).toString(
+  "utf8",
+);
+const recordsFile = gunzipSync(readFileSync(join(fixtures, "current-v1.records.json.gz"))).toString(
+  "utf8",
+);
 
 describe("the version 1 migration", () => {
   it("opens a real budget file the previous build exported", () => {
@@ -57,6 +60,19 @@ describe("the version 1 migration", () => {
     expect(snapshot.meta.name).toBe("Household");
     expect(snapshot.accounts).toHaveLength(2);
     expect(snapshot.transactions.length).toBeGreaterThan(0);
+  });
+
+  it("refuses a records snapshot that claims a newer schema", () => {
+    const decoded = decodeRecords(recordsFile);
+    if (Result.isFailure(decoded)) throw decoded.failure;
+    const newer = {
+      ...decoded.success,
+      meta: { ...decoded.success.meta, schemaVersion: 99 },
+    };
+
+    // A caller that skips `decodeRecords` must not get the original silent relabel.
+    expect(() => BudgetDocument.fromRecords(newer)).toThrow(BudgetDocumentError);
+    expect(() => BudgetDocument.fromRecords(newer)).toThrow(/schema 99/u);
   });
 
   it("refuses a records export whose envelope names a newer schema", () => {

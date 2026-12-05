@@ -210,10 +210,27 @@ export class BudgetDocument {
     });
   }
 
-  /** Builds a fresh document from a plain records export, preserving ids. */
+  /**
+   * Builds a fresh document from a plain records export, preserving ids.
+   *
+   * `decodeRecords` refuses a newer schema before it can get here, but this method is
+   * exported: a caller that skips the decode is refused too, rather than having the
+   * version silently relabelled. A version 1 snapshot still stamps forward.
+   */
   static fromRecords(records: BudgetSnapshot, now: Date = new Date()): BudgetDocument {
+    const schemaVersion = Result.getOrThrow(
+      records.meta.schemaVersion <= SCHEMA_VERSION
+        ? Result.succeed(SCHEMA_VERSION)
+        : Result.fail(
+            new BudgetDocumentError({
+              message:
+                `This budget uses Suite Budget schema ${records.meta.schemaVersion}; this ` +
+                `build understands up to ${SCHEMA_VERSION}.`,
+            }),
+          ),
+    );
     const doc = new LoroDoc();
-    writeMeta(doc, { ...records.meta, schemaVersion: SCHEMA_VERSION });
+    writeMeta(doc, { ...records.meta, schemaVersion });
     ensureSettings(doc, records.settings);
     for (const account of records.accounts) {
       insertRecord(doc, ROOTS.accounts, accountSchema, account);
