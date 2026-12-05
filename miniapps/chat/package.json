@@ -16,8 +16,11 @@
     "check:full": "pnpm check"
   },
   "dependencies": {
+    "@noble/ed25519": "^3.2.0",
+    "@noble/hashes": "^2.4.0",
     "@suite/miniapp": "workspace:*",
     "@suite/miniapp-runtime": "workspace:*",
+    "@suite/sync": "workspace:*",
     "effect": "4.2.0",
     "loro-crdt": "^1.17.1"
   },

@@ -1,18 +1,51 @@
 {
   "extends": "../../../tsconfig.base.json",
   "compilerOptions": {
-    "lib": ["ES2023", "DOM", "DOM.Iterable"],
-    "types": ["node", "vite/client"],
+    "lib": [
+      "ES2023",
+      "DOM",
+      "DOM.Iterable"
+    ],
+    "types": [
+      "node",
+      "vite/client"
+    ],
     "paths": {
       "@suite/miniapp/contracts/menu-bar": [
         "../../../packages/miniapp/src/contracts/menuBar.ts"
       ],
-      "@suite/miniapp/contracts/*": ["../../../packages/miniapp/src/contracts/*"],
-      "@suite/miniapp": ["../../../packages/miniapp/src/index.ts"],
-      "@suite/miniapp/*": ["../../../packages/miniapp/src/*"],
-      "@suite/miniapp-runtime": ["../../../packages/miniapp-runtime/src/index.ts"],
-      "@suite/miniapp-runtime/*": ["../../../packages/miniapp-runtime/src/*"]
+      "@suite/miniapp/contracts/*": [
+        "../../../packages/miniapp/src/contracts/*"
+      ],
+      "@suite/miniapp": [
+        "../../../packages/miniapp/src/index.ts"
+      ],
+      "@suite/miniapp/*": [
+        "../../../packages/miniapp/src/*"
+      ],
+      "@suite/miniapp-runtime": [
+        "../../../packages/miniapp-runtime/src/index.ts"
+      ],
+      "@suite/miniapp-runtime/*": [
+        "../../../packages/miniapp-runtime/src/*"
+      ],
+      "@suite/miniapp-runtime/relay": [
+        "../../../packages/miniapp-runtime/src/relay.ts"
+      ],
+      "@suite/miniapp-runtime/testing": [
+        "../../../packages/miniapp-runtime/src/testing/index.ts"
+      ],
+      "@suite/sync": [
+        "../../../packages/sync/src/index.ts"
+      ],
+      "@suite/sync/*": [
+        "../../../packages/sync/src/*"
+      ]
     }
   },
-  "include": ["src/**/*.ts", "*.config.ts", "*.config.mts"]
+  "include": [
+    "src/**/*.ts",
+    "*.config.ts",
+    "*.config.mts"
+  ]
 }
