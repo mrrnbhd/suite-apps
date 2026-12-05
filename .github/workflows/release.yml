@@ -189,7 +189,7 @@ jobs:
               process.exit(1);
             }
             if (status.e2e !== true) {
-              console.warn("the nightly proof ran no e2e suite; no pipeline row marks one today");
+              console.warn("the nightly proof ran no e2e suite; Desk marks one, so check the row passed");
             }
             console.log(`gate proof: ${status.commit} fresh=${status.fresh} e2e=${status.e2e}`);
           '
@@ -599,10 +599,10 @@ jobs:
           SUITE_MINIAPP_KEY: ${{ secrets.SUITE_MINIAPP_KEY }}
         run: |
           set -euo pipefail
-          budget_version="$(node -p 'require("./miniapps/budget/pack/manifest.json").version')"
-          planner_version="$(node -p 'require("./miniapps/planner/pack/manifest.json").version')"
-          canvas_version="$(node -p 'require("./miniapps/canvas/pack/manifest.json").version')"
-          help_version="$(node -p 'require("./miniapps/help/pack/manifest.json").version')"
+          budget_version="$(node -p 'require("./miniapps/budget/pack/miniapp.json").version')"
+          planner_version="$(node -p 'require("./miniapps/planner/pack/miniapp.json").version')"
+          canvas_version="$(node -p 'require("./miniapps/canvas/pack/miniapp.json").version')"
+          help_version="$(node -p 'require("./miniapps/help/pack/miniapp.json").version')"
           node scripts/release-index.mjs \
             --build "pnpm budget:miniapp --out .dev/release/miniapps/budget-${budget_version}.suiteminiapp" \
             --build "pnpm planner:miniapp --out .dev/release/miniapps/planner-${planner_version}.suiteminiapp" \
