@@ -1,3 +1,4 @@
+import { toSyncWorkspaceId as syncWorkspaceId } from "./service";
 import type { RelayConnection, RelayService } from "@suite/miniapp-runtime";
 import { deriveFriendCode } from "@suite/sync";
 import { afterEach, describe, expect, it, vi } from "@effect/vitest";
@@ -180,6 +181,48 @@ describe("Planner's pack sync", () => {
     // The host carries opaque bytes: not the task title, not a snapshot field.
     expect(wire.some((text) => text.includes("A secret task title"))).toBe(false);
     expect(wire.some((text) => text.includes("scheduledFor"))).toBe(false);
+  });
+});
+
+describe("a workspace switch during a build", () => {
+  it("installs the workspace that was asked for, not the one that finished first", async () => {
+    let requested = "workspace_old";
+    let release = (): void => undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const store = memoryScopedFiles();
+    const service = createPlannerSync({
+      host: {
+        files: store.service as unknown as FilesService,
+        relay: fakeRelay().relay,
+        // The device name is asked for part-way through a build, which is where the
+        // switch lands: the old build is paused while the person opens a new workspace.
+        info: async () => {
+          await gate;
+          return { platform: "linux" };
+        },
+      },
+      workspace: async () => requested,
+      onDocumentUpdate: () => undefined,
+      onDocumentSnapshot: () => null,
+      now: () => now,
+    });
+    running.push(service);
+
+    const first = service.info();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    // The person switches workspace while that build is still in flight.
+    requested = "workspace_new";
+    const second = service.info();
+    release();
+
+    const before = await first;
+    const after = await second;
+
+    expect(before.workspaceId).toBe(syncWorkspaceId("workspace_old"));
+    expect(after.workspaceId).toBe(syncWorkspaceId("workspace_new"));
   });
 });
 

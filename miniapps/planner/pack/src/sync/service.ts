@@ -108,7 +108,7 @@ interface Runtime {
   contacts: readonly SyncContact[];
 }
 
-function toSyncWorkspaceId(plannerWorkspaceId: string): string {
+export function toSyncWorkspaceId(plannerWorkspaceId: string): string {
   return bytesToHex(sha256(new TextEncoder().encode(`suite-planner/workspace\n${plannerWorkspaceId}`)));
 }
 
@@ -175,6 +175,18 @@ export function createPlannerSync(options: PlannerSyncOptions): PlannerSync {
   let runtime: Runtime | null = null;
   let opening: Promise<Runtime> | null = null;
   let gap: PlannerGap | null = null;
+  /**
+   * Bumped whenever the open workspace is replaced or the service is disposed.
+   *
+   * A build that started before the bump must not install itself: it belongs to a
+   * workspace (or a session) that no longer exists. Without this a build finishing
+   * after `workspaceChanged()` would overwrite the new runtime with its lifecycle,
+   * and `publish()` would seal the new document's updates against the old group.
+   */
+  let buildGeneration = 0;
+  let disposed = false;
+  /** How many switches one call follows before it stops rather than looping. */
+  const MAX_WORKSPACE_SWITCHES = 4;
 
   const run = <A, E>(effect: Effect.Effect<A, E>): Promise<A> => Effect.runPromise(effect);
 
@@ -289,6 +301,17 @@ export function createPlannerSync(options: PlannerSyncOptions): PlannerSync {
     });
   }
 
+  /**
+   * Build the runtime for the workspace that is open now.
+   *
+   * A build is asynchronous (it reads the identity, the group and the contacts), and
+   * the person can open another workspace while it runs. Two things therefore have to
+   * be true when it finishes: it only installs if the workspace it built is still the
+   * one that was asked for, and a build that lost the race is closed rather than left
+   * to reconnect and publish. A generation counter covers the case a workspace id
+   * alone cannot: `workspaceChanged()` may leave the id the same (a reload), and a
+   * build that started before it must still not install over the new runtime.
+   */
   function ensure(): Effect.Effect<Runtime, PlannerSyncError> {
     return Effect.gen(function* () {
       const plannerWorkspaceId = yield* Effect.tryPromise({
@@ -298,16 +321,40 @@ export function createPlannerSync(options: PlannerSyncOptions): PlannerSync {
       if (plannerWorkspaceId === null) {
         return yield* new PlannerSyncError({ message: "No workspace is open." });
       }
+      return yield* ensureWorkspace(plannerWorkspaceId, 0);
+    });
+  }
+
+  function ensureWorkspace(
+    plannerWorkspaceId: string,
+    attempt: number,
+  ): Effect.Effect<Runtime, PlannerSyncError> {
+    return Effect.gen(function* () {
+      if (disposed || attempt > MAX_WORKSPACE_SWITCHES) {
+        return yield* new PlannerSyncError({
+          message: disposed
+            ? "Sync has been closed."
+            : "The open workspace kept changing, so sync did not start. Try again.",
+        });
+      }
       const current = runtime;
       if (current !== null && current.plannerWorkspaceId === plannerWorkspaceId) return current;
       if (opening === null) {
         const previous = current;
+        const generation = buildGeneration;
         runtime = null;
         gap = null;
         opening = Effect.runPromise(
           Effect.gen(function* () {
             if (previous !== null) yield* closeRuntime(previous);
             const built = yield* buildRuntime(plannerWorkspaceId);
+            // A switch or a dispose during the build owns the outcome now. The build
+            // still resolves, so the caller can compare ids, but it is never installed
+            // and its lifecycle is closed before it can reconnect or publish.
+            if (buildGeneration !== generation || disposed) {
+              yield* closeRuntime(built);
+              return built;
+            }
             runtime = built;
             return built;
           }),
@@ -317,7 +364,14 @@ export function createPlannerSync(options: PlannerSyncOptions): PlannerSync {
       }
       const pending = opening;
       if (pending === null) return yield* new PlannerSyncError({ message: "No workspace is open." });
-      return yield* Effect.tryPromise({ try: () => pending, catch: failure });
+      const built = yield* Effect.tryPromise({ try: () => pending, catch: failure });
+      if (built.plannerWorkspaceId === plannerWorkspaceId && runtime === built) return built;
+
+      // A build for another workspace finished first. Drop it before building the one
+      // that was asked for, so two builds cannot race to assign `runtime`.
+      if (runtime === built) runtime = null;
+      yield* closeRuntime(built);
+      return yield* ensureWorkspace(plannerWorkspaceId, attempt + 1);
     });
   }
 
@@ -565,6 +619,7 @@ export function createPlannerSync(options: PlannerSyncOptions): PlannerSync {
       return run(
         Effect.gen(function* () {
           const previous = runtime;
+          buildGeneration += 1;
           runtime = null;
           gap = null;
           if (previous !== null) yield* closeRuntime(previous);
@@ -576,6 +631,8 @@ export function createPlannerSync(options: PlannerSyncOptions): PlannerSync {
       return run(
         Effect.gen(function* () {
           const previous = runtime;
+          disposed = true;
+          buildGeneration += 1;
           runtime = null;
           opening = null;
           gap = null;
