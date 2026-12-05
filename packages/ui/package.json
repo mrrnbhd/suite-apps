@@ -26,7 +26,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "build-storybook": "pnpm index:stories && storybook build",
-    "check": "pnpm build && pnpm typecheck && pnpm test && pnpm test:stories && pnpm index:stories:check && pnpm build-storybook",
+    "check": "pnpm lint && pnpm build && pnpm typecheck && pnpm test && pnpm test:stories && pnpm index:stories:check && pnpm build-storybook",
     "check:full": "pnpm check",
     "capture:workbench": "node scripts/capture-workbench.mjs",
     "index:stories": "node scripts/index-stories.mjs",
@@ -35,7 +35,8 @@
     "storybook": "pnpm index:stories && storybook dev -p 6007",
     "test": "vitest run --project unit",
     "test:stories": "vitest run --config vitest.stories.config.ts",
-    "typecheck": "tsc --noEmit -p tsconfig.json"
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "lint": "node ../../scripts/lint-changed.mjs"
   },
   "peerDependencies": {
     "react": ">=19",
