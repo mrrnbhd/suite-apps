@@ -31,11 +31,10 @@ mise exec -- node scripts/gate.mjs --no-e2e     # skip the row's e2e suite
 `sync`, `help`, `desk` or `ui`. `--fresh` proves the commit rather than the working tree.
 
 Conventional commits: `feat:`, `fix:`, `docs:`, `refactor:`, `test:`, `chore:`. Branch from
-`main`; do not commit a secret or a private path. Five shared packages commit their built output:
-`@suite/contracts`, `@suite/desktop`, `@suite/files`, `@suite/theme` and `@suite/ui`. If you change
-one of them, rebuild it and commit the `dist/` change with the source; the gate fails when a tracked
-module imports a local file the commit does not carry. The other packages do not track `dist/`; their
-consumers build it.
+`main`; do not commit a secret or a private path. The shared packages are `@suite/miniapp`,
+`@suite/sync`, `@suite/superapp-runtime`, `@suite/miniapp-runtime`, `@suite/ui` and `@suite/theme`.
+No package tracks `dist/`; the build recreates what it needs. Tests live beside the code; `test/`
+holds fixtures and harnesses only.
 
 ## Open a pull request
 
@@ -57,17 +56,17 @@ proves the exact SHA.
 - Say the fact once. Link to the page that owns it instead of copying it.
 - Do not restate a version. Link to `package.json` or the changelog.
 - A behaviour change updates the page that owns the fact in the same change. A shape change
-  updates [Decisions](docs/reference/decisions.md) and the owning page.
+  updates [Decisions](./docs/developer/reference/decisions.md) and the owning page.
 - Run `mise exec -- node scripts/docs-check.mjs`. For the Help explorer's generated index, run
   `mise exec -- pnpm docs:index:check`; `mise exec -- pnpm docs:index` regenerates it.
 
 ## Security and accessibility
 
 Report a vulnerability privately as [`SECURITY.md`](SECURITY.md) describes; never open a public
-issue with the details. The per-app `SECURITY.md` files keep the threat model for that app or host.
+issue with the details. The per-app `SECURITY.md` files keep the threat model for that app or superapp.
 
 Accessibility is part of a change. [`ACCESSIBILITY.md`](ACCESSIBILITY.md) states the target and
-the current gaps; the [criterion map](docs/design/accessibility/wcag-22-map.md) says what a
+the current gaps; the [criterion map](./docs/developer/reference/accessibility/wcag-22-map.md) says what a
 statement may claim.
 
 ## Licence

@@ -2,6 +2,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { pathToFileURL } from "node:url";
+import { formatRelayLink, RELAY_PROTOCOL_VERSION } from "@suite/sync";
+import { SERVER_VERSION } from "./cli.js";
 import {
   advertisedRelayUrl,
   createSyncServer,
@@ -9,9 +11,7 @@ import {
   FileHostStore,
   HostRegistry,
   type SyncServer,
-} from "@suite/host";
-import { formatRelayLink, RELAY_PROTOCOL_VERSION } from "@suite/sync";
-import { SERVER_VERSION } from "./cli.js";
+} from "./relay-store/index.js";
 
 /**
  * The relay as a child of the host.

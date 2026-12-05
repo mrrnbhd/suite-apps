@@ -7,7 +7,7 @@
  *
  * - it ships no `suite.app.json`, so there is no pre-release app manifest to
  *   generate, and
- * - its document and pack data live in its own sandbox data root rather than in
+ * - its document and miniapp data live in its own sandbox data root rather than in
  *   `Documents/Suite`, so its pre-release keeps the stable sandbox grants and
  *   relies on the per-channel Flatpak id for a separate profile.
  *
@@ -24,10 +24,10 @@ function deskSandboxHome(channel) {
 /**
  * The Desk data root inside its own Flatpak sandbox.
  *
- * Electron puts `userData` under `XDG_CONFIG_HOME`, and the app keeps its packs,
+ * Electron puts `userData` under `XDG_CONFIG_HOME`, and the app keeps its miniapps,
  * Space document and Screens under `<userData>/desk`. Flatpak gives each id its
  * own home, so every channel — stable included — has a different path. The
- * pre-release root is the host's equivalent of the mini-app `Documents/Suite
+ * pre-release root is the superapp's equivalent of the mini-app `Documents/Suite
  * Slop` rule: the channel's id keeps its data apart from stable and from every
  * other channel, and a preview build cannot open slop data.
  *
@@ -52,9 +52,9 @@ export function deskDataRoot(channel) {
  * - the generated desktop entry, metainfo, launcher and renamed icons sit in
  *   that same generated directory, so their `path:` entries stay relative.
  *
- * The pre-release keeps the stable `finish-args`: the host has no
+ * The pre-release keeps the stable `finish-args`: the superapp has no
  * `Documents/Suite` grant to split, and adding the mini-app `Suite Slop` folder
- * would widen a host that deliberately opens only through portals.
+ * would widen a superapp that deliberately opens only through portals.
  */
 export function deskPreReleaseManifest(
   stableManifest,
@@ -65,7 +65,7 @@ export function deskPreReleaseManifest(
     .replace(/^command:.*$/mu, `command: ${id}`)
     .replace(/^(\s*)- name: suite-desk$/mu, `$1- name: suite-desk-${channel}`)
     .replace(
-      /^(\s*)path: \.\.\/\.\.\/hosts\/desk\/release\/linux-unpacked$/mu,
+      /^(\s*)path: \.\.\/\.\.\/superapps\/desk\/release\/linux-unpacked$/mu,
       `$1path: ${unpacked}`,
     )
     .replaceAll(stableId, id);

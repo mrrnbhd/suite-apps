@@ -23,17 +23,26 @@
  */
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import {
+  checkedFileCount,
   LINT_MISCONFIGURED,
   LINT_NOTHING_INSPECTED,
-  checkedFileCount,
   lintOutcome,
 } from "./lib/lintGuard.mjs";
 
 const project = process.cwd();
-const binary = join(project, "node_modules", ".bin", process.platform === "win32" ? "biome.cmd" : "biome");
-const config = ["biome.json", "biome.jsonc"].find((name) => existsSync(join(project, name)));
+// One Biome at the repository root, whatever a package still lists. The binary
+// and config are resolved together so every row reads the same rules.
+const workspace = dirname(dirname(fileURLToPath(import.meta.url)));
+const binary = join(
+  workspace,
+  "node_modules",
+  ".bin",
+  process.platform === "win32" ? "biome.cmd" : "biome",
+);
+const config = ["biome.json", "biome.jsonc"].find((name) => existsSync(join(workspace, name)));
 
 if (!existsSync(binary)) {
   process.stderr.write(
@@ -46,7 +55,11 @@ if (!existsSync(binary)) {
 // The config is named rather than discovered: biome otherwise walks up from the
 // cwd, so a config in a parent directory (or a nested one under a scratch
 // export) could decide what this project lints.
-const args = ["check", ...(config === undefined ? [] : [`--config-path=${config}`]), project];
+const args = [
+  "check",
+  ...(config === undefined ? [] : [`--config-path=${join(workspace, config)}`]),
+  project,
+];
 const result = spawnSync(binary, [...args, ...process.argv.slice(2)], {
   cwd: project,
   encoding: "utf8",

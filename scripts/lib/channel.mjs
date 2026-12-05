@@ -62,9 +62,7 @@ export function branchFor(channel) {
 
 /** The release tag for one app on one channel. */
 export function releaseTag(appId, version, channel = STABLE_CHANNEL) {
-  return isPreRelease(channel)
-    ? `${channel}-${appId}-v${version}`
-    : `${appId}-v${version}`;
+  return isPreRelease(channel) ? `${channel}-${appId}-v${version}` : `${appId}-v${version}`;
 }
 
 /** The artifact stem, distinct per channel so two tags cannot collide locally. */
@@ -79,13 +77,7 @@ export function artifactStem(appId, channel = STABLE_CHANNEL) {
  * claim the stable documents or the suite link. `NoDisplay=false` keeps the card visible
  * beside stable, and the icon name is the app id so a taskbar can find it.
  */
-export function desktopEntry({
-  id,
-  name,
-  comment,
-  categories = "Office;",
-  startupClass = id,
-}) {
+export function desktopEntry({ id, name, comment, categories = "Office;", startupClass = id }) {
   return [
     "[Desktop Entry]",
     `Name=${name}`,

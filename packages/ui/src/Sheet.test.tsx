@@ -18,10 +18,7 @@ describe("Sheet", () => {
         <p>body</p>
       </Sheet>,
     );
-    expect(screen.getByRole("dialog", { name: "Filters" })).toHaveAttribute(
-      "aria-modal",
-      "true",
-    );
+    expect(screen.getByRole("dialog", { name: "Filters" })).toHaveAttribute("aria-modal", "true");
   });
 
   it("closes on Escape", () => {

@@ -4,7 +4,7 @@
  *
  * `suite.run` is one hand-written page in `site/src/index.html`. `docs.suite.run`
  * is a renderer over the repository's `docs/` tree: the same files GitHub, the
- * Help pack and `scripts/docs-check.mjs` read. This build is a second renderer,
+ * Help miniapp and `scripts/docs-check.mjs` read. This build is a second renderer,
  * never a second source.
  *
  * The landing page copies its own stylesheet, runtime, fonts and captures beside
@@ -46,7 +46,7 @@ const repo = "https://github.com/mrrnbhd/suite-apps";
 const repoBlob = `${repo}/blob/main`;
 const repoTree = `${repo}/tree/main`;
 const defaultBranch = "main";
-const docsHost = "https://docs.suite.run";
+const docsSuperapp = "https://docs.suite.run";
 const styleSource = join(siteDir, "src", "style.css");
 const landingSource = join(siteDir, "src", "index.html");
 const landingStyleSource = join(siteDir, "src", "landing.css");
@@ -252,8 +252,8 @@ function pageOut(rel) {
 const DIRECTORY_AUDIENCE = new Map([
   ["start", "user"],
   ["design", "developer"],
-  ["build-a-pack", "developer"],
-  ["host", "developer"],
+  ["build-a-miniapp", "developer"],
+  ["superapp", "developer"],
   ["operate", "developer"],
   ["reference", "developer"],
   ["spec", "developer"],
@@ -332,8 +332,8 @@ const SECTION_ORDER = [
   "",
   "start",
   "design",
-  "build-a-pack",
-  "host",
+  "build-a-miniapp",
+  "superapp",
   "operate",
   "reference",
   "spec",
@@ -350,8 +350,8 @@ const SECTION_LABELS = {
   "": "Overview",
   start: "Get started",
   design: "Design",
-  "build-a-pack": "Build a pack",
-  host: "Host",
+  "build-a-miniapp": "Build a miniapp",
+  superapp: "Superapp",
   operate: "Operate",
   reference: "Reference",
   modules: "Modules",
@@ -832,7 +832,7 @@ async function buildSite() {
   await cp(landingSource, join(outDir, "index.html"));
   await cp(landingStyleSource, join(outDir, "landing.css"));
   await cp(landingScriptSource, join(outDir, "landing.js"));
-  // The static host serves this for a missing path on the shared artifact, which
+  // The static superapp serves this for a missing path on the shared artifact, which
   // is where a docs.suite.run deep link arrives before the /docs/ prefix.
   await cp(notFoundSource, join(outDir, "404.html"));
 

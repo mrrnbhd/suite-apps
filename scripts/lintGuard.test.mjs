@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  checkedFileCount,
+  ignoredEveryGivenPath,
   LINT_FINDINGS,
   LINT_MISCONFIGURED,
   LINT_NOTHING_INSPECTED,
-  checkedFileCount,
-  ignoredEveryGivenPath,
   lintOutcome,
 } from "./lib/lintGuard.mjs";
 
@@ -26,16 +26,15 @@ describe("biome run summary", () => {
   });
 
   it("returns null when biome printed no summary at all", () => {
-    assert.equal(checkedFileCount("configuration ━━━\n  × Biome exited because the configuration"), null);
+    assert.equal(
+      checkedFileCount("configuration ━━━\n  × Biome exited because the configuration"),
+      null,
+    );
     assert.equal(checkedFileCount(""), null);
   });
 
   it("recognises the note biome prints when every given path was ignored", () => {
-    const ignored = [
-      "i These paths were provided but ignored:",
-      "",
-      "- .dev/tmpcheck",
-    ].join("\n");
+    const ignored = ["i These paths were provided but ignored:", "", "- .dev/tmpcheck"].join("\n");
     assert.equal(ignoredEveryGivenPath(ignored), true);
     assert.equal(ignoredEveryGivenPath("Checked 0 files in 2ms."), false);
   });
@@ -43,7 +42,10 @@ describe("biome run summary", () => {
 
 describe("lint outcome", () => {
   it("passes only when biome passed and inspected files", () => {
-    assert.equal(lintOutcome({ status: 0, output: "Checked 42 files in 3ms. No fixes applied." }), 0);
+    assert.equal(
+      lintOutcome({ status: 0, output: "Checked 42 files in 3ms. No fixes applied." }),
+      0,
+    );
   });
 
   it("reports findings as findings", () => {

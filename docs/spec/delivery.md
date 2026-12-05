@@ -5,7 +5,7 @@ audience: developer
 # Delivery specification
 
 Status: draft 0.1. Target for packaging, channels and release. Today's state is in
-[Status](../operate/status.md); the open work is [#215](https://github.com/mrrnbhd/suite-apps/issues/215),
+[Status](../developer/reference/status.md); the open work is [#215](https://github.com/mrrnbhd/suite-apps/issues/215),
 [#219](https://github.com/mrrnbhd/suite-apps/issues/219),
 [#220](https://github.com/mrrnbhd/suite-apps/issues/220),
 [#221](https://github.com/mrrnbhd/suite-apps/issues/221) and
@@ -13,15 +13,16 @@ Status: draft 0.1. Target for packaging, channels and release. Today's state is 
 [superapp.md](superapp.md); the pipeline is [ci.md](ci.md); the platform matrix is [platforms.md](platforms.md).
 
 The publication workflow is `.github/workflows/release.yml`: a manual
-`workflow_dispatch` for the `preview` or `stable` channel, with no pull-request or tag trigger.
-`publish` is off by default, so a dispatch rehearses the same gate, build and bundle without touching
-a channel; it still needs the environment secrets, because the Android release APK cannot be built or
-verified without the release key. Turning it on runs in two environments: `approval` (required
-reviewers, restricted to `main` and release tags) gates `preview` and `stable`, and `release` (also
-restricted to `main` and release tags, no reviewers) holds the keys and publishes. The nightly skips
-`approval` and runs the same workflow for the nightly channel once the `NIGHTLY_PUBLISH` variable is
-set. Slop is separate: `.github/workflows/slop.yml` publishes on every code push to `main`, uses the
-`release` environment directly with no approval job, and runs no gate, e2e, clean install, SBOM,
+`workflow_dispatch` for the `preview`, `stable`, `nightly` or `slop` channel, with no pull-request or
+tag trigger. It is publication only: it downloads the `gate-proof` artifact a nightly run produced
+for the exact SHA and refuses to build when that proof is missing or names another commit. It runs
+no gate or e2e suite. `publish` is off by default, so a dispatch rehearses the build, signature and
+bundle without touching a channel; it still needs the environment secrets, because the Android
+release APK cannot be built or verified without the release key. Turning it on runs in two
+environments: `approval` (required reviewers, restricted to `main` and release tags) gates `preview`
+and `stable`, and `release` (also restricted to `main` and release tags, no reviewers) holds the
+keys and publishes. A `nightly` or `slop` dispatch skips `approval`: the nightly is proved by the
+nightly gate artifact, and slop is merge-queue-proven and runs no gate, e2e, clean install, SBOM,
 attestation or index (D3.1). Only the S3 target is wired; the `lan` target stays a workstation
 operation. An owner configures that environment with the secrets `SUITE_STORE_KEY`,
 `SUITE_STORE_KEY_ID`, `SUITE_GO_KEYSTORE`, `SUITE_GO_KEYSTORE_PASSWORD`, `SUITE_GO_KEY_ALIAS` and
@@ -61,7 +62,7 @@ official channel in this version.
 or in a protected release environment with required reviewers. A pull request never sees one.
 
 **D1.5** A failed release is recoverable. Flatpak can repoint a branch; Android must forward-fix;
-packs keep the previous version. No channel may silently erase the last good artifact.
+miniapps keep the previous version. No channel may silently erase the last good artifact.
 
 ## 2. Artifacts
 
@@ -71,8 +72,8 @@ packs keep the previous version. No channel may silently erase the last good art
 | Suite Desk pre-release | `run.suite.<channel>.desk` | Flatpak commit on the branch of the same name | Store key | Yes, own remote |
 | Suite Go stable | `run.suite.go` | APK, stable asset | Android release key | Yes, GitHub release |
 | Suite Go pre-release | `run.suite.<channel>.go` | APK, channel asset | Android release key | Yes, GitHub release |
-| Pack | `publisher/id` | `.suitepack` + manifest | Publisher key | Yes, file or catalogue |
-| Pack index | catalogue | JSON index + signature | Catalogue operator key | Yes, signed URL |
+| Miniapp | `publisher/id` | `.suiteminiapp` + manifest | Publisher key | Yes, file or catalogue |
+| Miniapp index | catalogue | JSON index + signature | Catalogue operator key | Yes, signed URL |
 | Windows installer | `run.suite.desk` or `run.suite.<channel>.desk` | NSIS installer, channel asset | None (unsigned) | Yes, GitHub release |
 | macOS/iOS test build | app id | dmg/simulator app | None (unsigned) | Test only |
 | SBOM/provenance | any | attestation | GitHub/Sigstore | Yes, alongside release |
@@ -91,7 +92,7 @@ release manifest. The manifest is the promotion input; a channel points at a man
 a folder. A slop session build is not a promotion input: it has no manifest, and its page names the
 commit while the APK's `.sha256` sits beside the asset.
 
-**D2.2** A pack is versioned, not channelled. A pack update is a new signed version; the host keeps
+**D2.2** A miniapp is versioned, not channelled. A miniapp update is a new signed version; the superapp keeps
 the previous version for rollback.
 
 ## 3. Channels
@@ -106,7 +107,7 @@ the previous version for rollback.
 **D3.1** `slop` is a CI publish, but not a release proof. Every code push to `main` publishes the
 build being worked on: `run.suite.slop.desk` on branch `slop`, the Suite Go slop APK, and the page
 `suite-slop-<YYYY.MM.DD>-<sha7>`. The merge queue already ran the checks the change could break, so
-the slop run adds no fresh gate, e2e, clean install, SBOM, attestation or pack index; the page says
+the slop run adds no fresh gate, e2e, clean install, SBOM, attestation or miniapp index; the page says
 **merge-queue-proven, not full-gate-proven**. It never marks Latest, never moves the stable refs, and
 keeps the seven newest pages. A second run for the same commit is a no-op, not a moved tag. A burst
 of pushes builds only the tip.
@@ -130,7 +131,7 @@ the support promise are part of the promotion, not a rebuild.
 4. `promote` points the channel at the manifest entry. Each pre-release channel is its own identity,
    so `slop` → `nightly` → `preview` may reuse the same commit and metadata but not the same bytes;
    `preview` → `stable` builds the stable identity from the same commit and lockfile.
-5. `verify` installs from the channel on a clean host and checks the signature, id and version.
+5. `verify` installs from the channel on a clean superapp and checks the signature, id and version.
 
 **D4.2** Android promotion is identity-specific. `run.suite.<channel>.go` and `run.suite.go` are
 different packages and versionCodes; stable is a separate build from the same commit, signed with the
@@ -151,11 +152,11 @@ protected release environment.
 **D5.2** The Android release key signs stable and pre-release APKs. Its certificate digest is pinned
 in the tree. A debug-signed APK is never a release artifact.
 
-**D5.3** The pack publisher key signs the manifest and every file hash. The pack index is signed by
-the catalogue operator; a host verifies the index, the pack and the publisher pin.
+**D5.3** The miniapp publisher key signs the manifest and every file hash. The miniapp index is signed by
+the catalogue operator; a superapp verifies the index, the miniapp and the publisher pin.
 
 **D5.4** GitHub artifact attestations and an SBOM are produced for every public *release* artifact.
-They are evidence, not a substitute for the store, APK or pack signature. A slop build is the
+They are evidence, not a substitute for the store, APK or miniapp signature. A slop build is the
 recorded exception: it is a session build, not a release artifact, and it carries no attestation or
 SBOM because it is published on every push and promises only that it is the build being worked on.
 
@@ -201,11 +202,11 @@ stays in the repository; no client is forced to downgrade.
 **D7.2** Android rollback is a forward fix. Android refuses a lower versionCode; cut a new version
 that reverts the change and increments the code.
 
-**D7.3** A pack rollback keeps the previous version directory; the host loader picks the highest valid
+**D7.3** A miniapp rollback keeps the previous version directory; the superapp loader picks the highest valid
 version. Removing a bad version is explicit.
 
-**D7.4** A document written by a newer host is not a rollback target. It is refused by name with an
-export path; the host never creates a fresh document in its place.
+**D7.4** A document written by a newer superapp is not a rollback target. It is refused by name with an
+export path; the superapp never creates a fresh document in its place.
 
 ## 8. Distribution matrix
 
@@ -224,7 +225,7 @@ export path; the host never creates a fresh document in its place.
 **D8.1** "Public" means a person can install it and expect support. "Test artifact" means it exists
 for verification and may break; it is never presented as a stable release.
 
-**D8.2** No official store listing is promised. The Flatpak remote, GitHub release and signed pack
+**D8.2** No official store listing is promised. The Flatpak remote, GitHub release and signed miniapp
 index are the distribution.
 
 ## 9. Signals
@@ -241,10 +242,10 @@ date. Do not optimize PR or commit count; the metric is a shipped, verified arti
 1. Version bumped in the owning file; changelog section written.
 2. Full gate green at `--fresh`; e2e green on the same commit.
 3. Artifact built once for the identity; digest recorded.
-4. Signature verified: Flatpak summary, APK certificate, pack manifest.
+4. Signature verified: Flatpak summary, APK certificate, miniapp manifest.
 5. Attestation and SBOM attached; release manifest written.
 6. Release notes name channel, maturity, digest and verification command.
-7. Channel promoted; clean-host install verified.
+7. Channel promoted; clean-superapp install verified.
 8. Previous artifact retained; rollback path written.
 
 This checklist is for `preview` and `stable`. A slop build is not a release candidate: D3.1 is its

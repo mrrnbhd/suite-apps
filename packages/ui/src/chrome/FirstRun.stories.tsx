@@ -5,18 +5,18 @@ import {
   FirstRun,
   type FirstRunCatalogueState,
   type FirstRunInstall,
-  type FirstRunPack,
+  type FirstRunMiniapp,
   type FirstRunTheme,
 } from "./FirstRun.js";
 
 /**
- * The host's shared first-run surface at the three sizes it ships at.
+ * The superapp's shared first-run surface at the three sizes it ships at.
  *
- * The story supplies what a host supplies — a verified catalogue, the profile's theme
+ * The story supplies what a superapp supplies — a verified catalogue, the profile's theme
  * and a mock installer — and swaps in Home on completion, so the play test covers the
- * whole path a person takes. The real catalogue and installer stay in the host.
+ * whole path a person takes. The real catalogue and installer stay in the superapp.
  */
-const PACKS: readonly FirstRunPack[] = [
+const MINIAPPS: readonly FirstRunMiniapp[] = [
   {
     id: "canvas",
     name: "Canvas",
@@ -24,7 +24,7 @@ const PACKS: readonly FirstRunPack[] = [
     version: "0.1.13",
     publisher: "suite.run",
     publisherFingerprint: "9f2c 41a0 77be 5d18 3ac6 0f92 6e41 b7d5",
-    capabilities: ["documents", "files", "network", "identity.pack"],
+    capabilities: ["documents", "files", "network", "identity.miniapp"],
   },
   {
     id: "planner",
@@ -65,7 +65,7 @@ function StoryFirstRun({
     </div>
   ) : (
     <FirstRun
-      packs={PACKS}
+      miniapps={MINIAPPS}
       theme={theme}
       onThemeChange={setTheme}
       onInstall={install}
@@ -80,7 +80,7 @@ function StoryFirstRun({
 const meta = {
   title: "Chrome/FirstRun",
   component: StoryFirstRun,
-  tags: ["pack:suite", "layer:host", "status:ready"],
+  tags: ["miniapp:suite", "layer:superapp", "status:ready"],
   parameters: { layout: "fullscreen", ownFrame: true },
 } satisfies Meta<typeof StoryFirstRun>;
 
@@ -95,8 +95,7 @@ export const Phone: Story = {
     await userEvent.click(canvas.getByRole("button", { name: /^Planner/u }));
     await expect(
       canvas.getByText(
-        (_, element) =>
-          element?.tagName === "P" && element.textContent === "1 of 2 chosen",
+        (_, element) => element?.tagName === "P" && element.textContent === "1 of 2 chosen",
       ),
     ).toBeVisible();
     await userEvent.click(canvas.getByRole("button", { name: "Continue" }));

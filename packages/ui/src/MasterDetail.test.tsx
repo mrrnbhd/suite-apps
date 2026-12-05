@@ -30,9 +30,7 @@ describe("MasterDetail", () => {
 
   it("swaps the list for the record on a phone, with a Back control", () => {
     const onBack = vi.fn();
-    render(
-      <MasterDetail master={master} detail={detail} onBack={onBack} layout="single" />,
-    );
+    render(<MasterDetail master={master} detail={detail} onBack={onBack} layout="single" />);
     expect(screen.queryByText("Account list")).toBeNull();
     expect(screen.getByText("Account record")).toBeInTheDocument();
 

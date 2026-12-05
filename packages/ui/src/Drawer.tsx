@@ -4,7 +4,7 @@ import { OverlaySurface } from "./OverlaySurface.js";
 /**
  * A side panel that behaves like a dialog.
  *
- * The four packs already had a drawer each: Canvas's library, Planner's navigation, Budget's
+ * The four miniapps already had a drawer each: Canvas's library, Planner's navigation, Budget's
  * phone rail and Help's explorer. Each hand-rolled the same three behaviours and each got one of
  * them slightly wrong — a focus trap that missed the last control, an Escape that also closed the
  * layer underneath, focus that fell back to `<body>` after the trigger unmounted. This is that

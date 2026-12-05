@@ -1,20 +1,20 @@
-import type { MenuSlotAction } from "@suite/contracts";
+import type { MenuSlotAction } from "@suite/miniapp/contracts";
+import { AppMark } from "../../src/AppMark.js";
+import type { SuperappTab } from "../../src/chrome/SuperappTabBar.js";
 import type {
-  CataloguePackRow,
+  CatalogueMiniappRow,
   ChromeTab,
   CommandListingView,
-  PackRow,
+  MiniappRow,
   ScreenDetail,
   ScreenSummary,
   ThemeChoiceRow,
 } from "../../src/chrome/types.js";
-import type { HostTab } from "../../src/chrome/HostTabBar.js";
-import { AppMark } from "../../src/AppMark.js";
 
 /**
- * The same data both hosts hand the shared chrome.
+ * The same data both superapps hand the shared chrome.
  *
- * The fixtures are deliberately host-shaped but host-free: no store, no bridge, no
+ * The fixtures are deliberately superapp-shaped but superapp-free: no store, no bridge, no
  * document. A story that drifts from the props Go can supply is not proof, so the story
  * uses the package's own view types rather than a loose object literal.
  */
@@ -25,7 +25,7 @@ export const themeChoices: readonly ThemeChoiceRow[] = [
   { id: "warm", name: "Warm" },
 ];
 
-export const packs: readonly PackRow[] = [
+export const miniapps: readonly MiniappRow[] = [
   {
     id: "canvas",
     name: "Canvas",
@@ -64,7 +64,7 @@ export const packs: readonly PackRow[] = [
   },
 ];
 
-export const catalogue: readonly CataloguePackRow[] = [
+export const catalogue: readonly CatalogueMiniappRow[] = [
   {
     id: "budget",
     name: "Budget",
@@ -83,7 +83,7 @@ export const catalogue: readonly CataloguePackRow[] = [
     version: "0.9.0",
     description: "The handbook, on this machine.",
     trusted: false,
-    refusal: "The publisher is not trusted on this host.",
+    refusal: "The publisher is not trusted on this superapp.",
     publisher: { id: "unknown", fingerprint: "12:34" },
     capabilities: ["documents"],
     platform: { state: "available", reason: null },
@@ -98,30 +98,30 @@ export const catalogue: readonly CataloguePackRow[] = [
     refusal: null,
     publisher: { id: "suite", fingerprint: "aa:bb:cc:dd" },
     capabilities: [],
-    platform: { state: "unavailable", reason: "This pack needs a newer Suite Desk." },
+    platform: { state: "unavailable", reason: "This miniapp needs a newer Suite Desk." },
     sizeBytes: 1024,
   },
 ];
 
 export const libraryAppearance = {
-  packs,
+  miniapps,
   catalogue,
   cataloguePresent: true,
   catalogueSource: "The operator-signed catalogue index is in use.",
   query: "",
   onQuery: () => {},
-  onOpenPack: () => {},
-  onInstallPack: () => Promise.resolve(),
+  onOpenMiniapp: () => {},
+  onInstallMiniapp: () => Promise.resolve(),
   onReaskConsent: () => {},
-  onUninstallPack: () => {},
-  onAddPack: () => Promise.resolve(),
+  onUninstallMiniapp: () => {},
+  onAddMiniapp: () => Promise.resolve(),
   onRotateKey: () => Promise.resolve(),
   onAddRevocation: () => Promise.resolve(),
 };
 
 /** The same rows the Home widget gets, with the callbacks the grid asks for. */
 export const homeGridAppearance = {
-  packs,
+  miniapps,
   catalogue,
   query: "",
   onQuery: () => {},
@@ -130,7 +130,7 @@ export const homeGridAppearance = {
   onInstall: () => Promise.resolve(),
   onUninstall: () => {},
   onReaskConsent: () => {},
-  onAddPack: () => Promise.resolve(),
+  onAddMiniapp: () => Promise.resolve(),
 };
 
 export const screenSummaries: readonly ScreenSummary[] = [
@@ -151,7 +151,7 @@ export const screens: readonly ScreenDetail[] = [
       {
         registryId: "desk.apps",
         title: "Apps",
-        source: "host",
+        source: "superapp",
         appId: "desk",
         appName: "Suite Desk",
         size: "full",
@@ -206,7 +206,7 @@ export const screens: readonly ScreenDetail[] = [
         y: 0,
         w: 4,
         h: 1,
-        source: "host",
+        source: "superapp",
         title: "Apps",
         appId: null,
         appName: null,
@@ -321,8 +321,8 @@ export const screensActions = {
   undoScreen: () => {},
   openCatalogue: () => {},
   newTab: () => {},
-  installPack: () => {},
-  openPack: () => {},
+  installMiniapp: () => {},
+  openMiniapp: () => {},
   newDocument: () => {},
 };
 
@@ -344,7 +344,7 @@ export const screensView = {
   screenManagerNote: "The Archive screen is kept but this build cannot read it.",
   notice: null,
   reminderStatus: null,
-  packs: packs.map((pack) => ({ id: pack.id, name: pack.name })),
+  miniapps: miniapps.map((miniapp) => ({ id: miniapp.id, name: miniapp.name })),
   compose: 0,
 };
 
@@ -361,36 +361,36 @@ export const commandListing: CommandListingView = {
       title: "Open Settings",
       subtitle: "Suite Desk",
       scope: "global",
-      source: "host",
-      packId: null,
-      packName: "Suite Desk",
+      source: "superapp",
+      miniappId: null,
+      miniappName: "Suite Desk",
     },
     {
       id: "desk.new-screen",
       title: "New Screen",
       subtitle: "Suite Desk",
       scope: "global",
-      source: "host",
-      packId: null,
-      packName: "Suite Desk",
+      source: "superapp",
+      miniappId: null,
+      miniappName: "Suite Desk",
     },
     {
       id: "planner.quick-task",
       title: "Quick task",
       subtitle: "Planner",
       scope: "today",
-      source: "pack",
-      packId: "planner",
-      packName: "Planner",
+      source: "miniapp",
+      miniappId: "planner",
+      miniappName: "Planner",
     },
   ],
 };
 
-export const hostTabs: readonly HostTab[] = [
+export const superappTabs: readonly SuperappTab[] = [
   {
     id: "canvas",
     title: "Canvas",
-    kind: "pack",
+    kind: "miniapp",
     icon: <AppMark viewBox="0 0 24 24" paths={["M4 4h7v7H4zM13 13h7v7h-7z"]} />,
   },
   {
@@ -402,7 +402,7 @@ export const hostTabs: readonly HostTab[] = [
 ];
 
 export const pickerData = {
-  packs: [
+  miniapps: [
     {
       id: "canvas",
       name: "Canvas",
@@ -427,12 +427,12 @@ export const pickerData = {
     { id: "home", name: "Home" },
     { id: "week-49", name: "Week 49" },
   ],
-  openDocuments: [{ packId: "planner", documentId: "week-49" }],
+  openDocuments: [{ miniappId: "planner", documentId: "week-49" }],
 };
 
 const noopAction = (_action: MenuSlotAction): void => {};
 
-export const hostMenuBarActions = {
+export const superappMenuBarActions = {
   activate: () => {},
   close: () => {},
   tabMenu: () => {},
@@ -442,10 +442,10 @@ export const hostMenuBarActions = {
   openSettings: () => {},
   openCommands: () => {},
   toggleSync: () => {},
-  packMenuAction: noopAction,
+  miniappMenuAction: noopAction,
   picker: {
     load: () => Promise.resolve(pickerData),
-    openPack: () => {},
+    openMiniapp: () => {},
     openDocument: () => {},
     newDocument: () => {},
     openScreen: () => {},

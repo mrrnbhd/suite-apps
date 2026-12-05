@@ -6,7 +6,7 @@
  * the schema and the fixtures cannot drift without this failing.
  */
 import assert from "node:assert/strict";
-import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -14,15 +14,11 @@ import { fileURLToPath } from "node:url";
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 const SPEC = readFileSync(join(ROOT, "docs", "spec", "superapp.md"), "utf8");
 const LEDGER = readFileSync(join(ROOT, "docs", "spec", "ledger.md"), "utf8");
-const SCHEMA = JSON.parse(
-  readFileSync(join(ROOT, "docs", "spec", "manifest.schema.json"), "utf8"),
-);
+const SCHEMA = JSON.parse(readFileSync(join(ROOT, "docs", "spec", "manifest.schema.json"), "utf8"));
 const CATALOGUE_SCHEMA = JSON.parse(
   readFileSync(join(ROOT, "docs", "spec", "catalogue.schema.json"), "utf8"),
 );
-const FIXTURES = JSON.parse(
-  readFileSync(join(ROOT, "docs", "spec", "fixtures.json"), "utf8"),
-);
+const FIXTURES = JSON.parse(readFileSync(join(ROOT, "docs", "spec", "fixtures.json"), "utf8"));
 
 /** The statuses the ledger may use. `Implemented` is a claim; the others name what is missing. */
 const STATUSES = ["Implemented", "Partial", "Absent", "Future"];
@@ -34,9 +30,9 @@ const STATUSES = ["Implemented", "Partial", "Absent", "Future"];
 const TAG_SCAN_FILES = [
   "scripts/spec.test.mjs",
   "scripts/spec-golden.test.mjs",
-  "scripts/pack.test.mjs",
-  "scripts/pack-index.test.mjs",
-  "scripts/budget-pack.test.mjs",
+  "scripts/miniapp.test.mjs",
+  "scripts/miniapp-index.test.mjs",
+  "scripts/budget-miniapp.test.mjs",
   "scripts/affected.test.mjs",
   "scripts/release-manifest.test.mjs",
   "scripts/channel.test.mjs",
@@ -46,25 +42,25 @@ const TAG_SCAN_FILES = [
   "scripts/release-index.test.mjs",
   "scripts/delivery-signals.test.mjs",
   "scripts/flatpak-remote.test.mjs",
-  "packages/pack/src/catalogue.test.ts",
-  "packages/pack/src/manifest.test.ts",
-  "packages/pack/src/signature.test.ts",
-  "packages/pack/src/trust.test.ts",
-  "packages/pack-host/src/archive.test.ts",
-  "hosts/desk/src/documentMigrations.test.ts",
-  "hosts/desk/src/consent.test.ts",
-  "hosts/desk/src/recents.test.ts",
-  "hosts/desk/src/reminders.test.ts",
-  "hosts/desk/src/blobs.test.ts",
-  "hosts/desk/src/exportBundle.test.ts",
-  "hosts/desk/src/installedPacks.test.ts",
-  "hosts/desk/src/packs.test.ts",
-  "hosts/desk/src/packIdentity.test.ts",
-  "hosts/desk/src/packIdentityKey.test.ts",
-  "hosts/desk/src/packRevocation.test.ts",
-  "hosts/desk/src/publisherRotation.test.ts",
-  "hosts/desk/src/publisherTrust.test.ts",
-  "hosts/go/packages/go/src/pack.test.ts",
+  "packages/miniapp/src/catalogue.test.ts",
+  "packages/miniapp/src/manifest.test.ts",
+  "packages/miniapp/src/signature.test.ts",
+  "packages/miniapp/src/trust.test.ts",
+  "packages/superapp-runtime/src/superapp/archive.test.ts",
+  "superapps/desk/src/documentMigrations.test.ts",
+  "superapps/desk/src/consent.test.ts",
+  "superapps/desk/src/recents.test.ts",
+  "superapps/desk/src/reminders.test.ts",
+  "superapps/desk/src/blobs.test.ts",
+  "superapps/desk/src/exportBundle.test.ts",
+  "superapps/desk/src/installedMiniapps.test.ts",
+  "superapps/desk/src/miniapps.test.ts",
+  "superapps/desk/src/miniappIdentity.test.ts",
+  "superapps/desk/src/miniappIdentityKey.test.ts",
+  "superapps/desk/src/miniappRevocation.test.ts",
+  "superapps/desk/src/publisherRotation.test.ts",
+  "superapps/desk/src/publisherTrust.test.ts",
+  "superapps/go/src/contract/miniapp.test.ts",
 ];
 
 function resolveRef(ref, root) {
@@ -126,7 +122,7 @@ function validate(schema, value, path = "$", root = SCHEMA) {
     errors.push(`${path}: not one of ${schema.enum.join(", ")}`);
   }
   if (schema.not !== undefined && validate(schema.not, value, path, root).length === 0) {
-    // Used once: `minHost` and `minimumHostVersion` are the same fact in two
+    // Used once: `minSuperapp` and `minimumSuperappVersion` are the same fact in two
     // spellings and may not appear together (S3.11).
     errors.push(`${path}: matches a forbidden shape ${JSON.stringify(schema.not)}`);
   }
@@ -209,9 +205,7 @@ function ledgerRows(text) {
   const rows = [];
   for (const match of text
     .split("## Blocking gaps")[0]
-    .matchAll(
-      /^\| (S\d+\.\d+(?:[–-]S\d+\.\d+)?) \| ([^|]+) \| ([^|]+) \| (.*?) \|$/gmu,
-    )) {
+    .matchAll(/^\| (S\d+\.\d+(?:[–-]S\d+\.\d+)?) \| ([^|]+) \| ([^|]+) \| (.*?) \|$/gmu)) {
     rows.push({
       clauses: expandRange(match[1]),
       status: match[3].trim(),
@@ -274,7 +268,7 @@ function findFileNamed(name) {
         }
       }
     };
-    for (const base of ["scripts", "packages", "hosts", "packs", "services", "docs"]) {
+    for (const base of ["scripts", "packages", "superapps", "miniapps", "services", "docs"]) {
       walk(base);
     }
   }
@@ -286,7 +280,7 @@ function resolvesCitation(citation) {
   const token = citation.replace(/[.,;:]+$/u, "");
   if (token.startsWith("@suite/")) {
     const name = token.slice("@suite/".length);
-    return ["packages", "hosts", "packs", "services"].some((base) =>
+    return ["packages", "superapps", "miniapps", "services"].some((base) =>
       existsSync(join(ROOT, base, name)),
     );
   }
@@ -316,16 +310,12 @@ function catalogueVariant(fixture) {
   const index = structuredClone(FIXTURES.catalogue.valid);
   for (const path of fixture.remove ?? []) {
     const last = path.at(-1);
-    const parent = path
-      .slice(0, -1)
-      .reduce((node, key) => node?.[key], index);
+    const parent = path.slice(0, -1).reduce((node, key) => node?.[key], index);
     if (parent !== undefined) delete parent[last];
   }
   for (const [path, value] of fixture.set ?? []) {
     const last = path.at(-1);
-    const parent = path
-      .slice(0, -1)
-      .reduce((node, key) => node?.[key], index);
+    const parent = path.slice(0, -1).reduce((node, key) => node?.[key], index);
     if (parent !== undefined) parent[last] = value;
   }
   return index;
@@ -381,7 +371,9 @@ describe("the superapp spec", () => {
       );
     }
     // The check refuses an unknown clause and accepts a known one; no real file is edited to prove it.
-    assert.deepEqual(unknownSpecTags("// spec: S99.1\n// spec: S3.4\n", clauses, ledger), ["S99.1"]);
+    assert.deepEqual(unknownSpecTags("// spec: S99.1\n// spec: S3.4\n", clauses, ledger), [
+      "S99.1",
+    ]);
   });
 
   it("names the schema, ledger, fixtures and agent order", () => {
@@ -393,7 +385,10 @@ describe("the superapp spec", () => {
       "AGENTS.md",
       "fixtures.json",
     ]) {
-      assert.ok(SPEC.includes(`(${target})`) || SPEC.includes(`[${target}]`), `spec does not link ${target}`);
+      assert.ok(
+        SPEC.includes(`(${target})`) || SPEC.includes(`[${target}]`),
+        `spec does not link ${target}`,
+      );
     }
     assert.match(SPEC, /\bMUST\b/u);
     assert.match(SPEC, /\bSHOULD\b/u);
@@ -402,7 +397,7 @@ describe("the superapp spec", () => {
   it("keeps the schema versioned and the capability vocabulary current", () => {
     assert.equal(SCHEMA.$schema, "https://json-schema.org/draft/2020-12/schema");
     assert.match(SCHEMA.$id, /\/0\.1\//u);
-    assert.equal(SCHEMA.properties.format.const, "suite.pack");
+    assert.equal(SCHEMA.properties.format.const, "suite.miniapp");
     for (const required of SCHEMA.required) {
       assert.ok(required in SCHEMA.properties, `${required} is required but not declared`);
     }
@@ -416,12 +411,15 @@ describe("the superapp spec", () => {
       "network",
       "relay",
       "commands",
-      "identity.pack",
+      "identity.miniapp",
       "sync",
     ]) {
       assert.ok(capabilities.includes(current), `missing capability ${current}`);
     }
-    assert.ok(!capabilities.includes("identity.device"), "the device key must not be a pack capability");
+    assert.ok(
+      !capabilities.includes("identity.device"),
+      "the device key must not be a miniapp capability",
+    );
   });
 
   it("accepts the valid manifest", () => {
@@ -441,12 +439,7 @@ describe("the superapp spec", () => {
     const spec = new Set(clauseIds(SPEC));
     for (const fixture of FIXTURES.catalogue.invalid) {
       assert.ok(spec.has(fixture.clause), `${fixture.name}: unknown clause ${fixture.clause}`);
-      const errors = validate(
-        CATALOGUE_SCHEMA,
-        catalogueVariant(fixture),
-        "$",
-        CATALOGUE_SCHEMA,
-      );
+      const errors = validate(CATALOGUE_SCHEMA, catalogueVariant(fixture), "$", CATALOGUE_SCHEMA);
       assert.ok(errors.length > 0, `${fixture.name}: expected a refusal`);
     }
   });

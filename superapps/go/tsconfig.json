@@ -1,0 +1,13 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "jsx": "react-jsx",
+    "noEmit": true,
+    "types": ["vite/client"],
+    "paths": {
+      "@suite/superapp-runtime/policy": ["../../packages/superapp-runtime/src/policy/index.ts"],
+      "@suite/superapp-runtime/policy/*": ["../../packages/superapp-runtime/src/policy/*"]
+    }
+  },
+  "include": ["src/**/*.ts", "src/**/*.tsx", "vite.config.ts", "capacitor.config.ts"]
+}

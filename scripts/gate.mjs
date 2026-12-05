@@ -7,7 +7,7 @@
  * typecheck against, and, with `--fresh`, that the tree under test came from the
  * commit rather than from whatever is lying around.
  *
- * Order is dependency order: sync publishes the protocol, then the host and the
+ * Order is dependency order: sync publishes the protocol, then the superapp and the
  * apps. `suite-go` is last because it consumes the same theme and UI packages
  * through the phone.
  *
@@ -47,7 +47,7 @@ const json = argv.includes("--json");
 const e2e = !argv.includes("--no-e2e") && !dry;
 // The prelude is the part of the gate that proves the tree is a Suite at all:
 // the shared libraries build, the shared suites no app row owns, their
-// consumers' script tests, and Budget's pack bridge. `--prelude` runs exactly
+// consumers' script tests, and Budget's miniapp bridge. `--prelude` runs exactly
 // those and no app row, so a trunk push can confirm the commit without
 // re-proving what the merge queue already proved.
 const preludeOnly = argv.includes("--prelude");
@@ -74,7 +74,10 @@ function run(command, args, cwd) {
 }
 
 function gitSha() {
-  const result = spawnSync("git", ["rev-parse", "--short", "HEAD"], { cwd: ROOT, encoding: "utf8" });
+  const result = spawnSync("git", ["rev-parse", "--short", "HEAD"], {
+    cwd: ROOT,
+    encoding: "utf8",
+  });
   return result.status === 0 ? result.stdout.trim() : "unknown";
 }
 
@@ -104,7 +107,7 @@ function e2eDisplay() {
 /**
  * Run a repository's browser/desktop tests.
  *
- * `display` comes from `e2eDisplay`. A headless host with neither Xvfb nor a
+ * `display` comes from `e2eDisplay`. A headless superapp with neither Xvfb nor a
  * display fails loudly: Playwright would otherwise fail with "missing X
  * server", which reads like a test failure.
  */
@@ -144,7 +147,9 @@ function exportHead() {
   });
   if (archive.status !== 0) throw new Error(`git archive HEAD failed (exit ${archive.status})`);
 
-  const untar = spawnSync("tar", ["-xf", bundle, "-C", target], { stdio: ["ignore", "inherit", "inherit"] });
+  const untar = spawnSync("tar", ["-xf", bundle, "-C", target], {
+    stdio: ["ignore", "inherit", "inherit"],
+  });
   rmSync(bundle, { force: true });
   if (untar.status !== 0) throw new Error("tar failed to unpack the archive");
 
@@ -178,39 +183,34 @@ if (!json) {
   );
 }
 
-// The tracked `dist` check runs before the libraries build on purpose. Five
-// packages commit their build output, and a source change can update the
-// tracked index while the module it imports stays ignored. The build below
-// recreates that module, which would hide the broken commit; reading the
-// tracked modules first keeps the failure visible in both a warm checkout and a
-// fresh export.
-const dist =
-  dry
-    ? { ok: true, detail: "dry run" }
-    : (() => {
-        if (!json) process.stdout.write("\n▶ tracked dist\n");
-        const result = run(
-          "node",
-          [
-            "scripts/dist-tracked.mjs",
-            "--root",
-            workdir,
-            "--repo",
-            ROOT,
-            ...(fresh ? ["--rev", "HEAD"] : []),
-          ],
-          workdir,
-        );
-        return {
-          ok: result.status === 0,
-          detail: result.status === 0 ? "complete" : `exit ${result.status}`,
-        };
-      })();
+// The tracked `dist` check runs before the libraries build on purpose. No
+// generated output is committed (#630), and the build below recreates `dist/`,
+// which would hide a tracked file; reading the tracked set first keeps the
+// failure visible in both a warm checkout and a fresh export.
+const dist = dry
+  ? { ok: true, detail: "dry run" }
+  : (() => {
+      if (!json) process.stdout.write("\n▶ tracked dist\n");
+      const result = run(
+        "node",
+        ["scripts/dist-tracked.mjs", "--repo", ROOT, ...(fresh ? ["--rev", "HEAD"] : [])],
+        workdir,
+      );
+      return {
+        ok: result.status === 0,
+        detail: result.status === 0 ? "none tracked" : `exit ${result.status}`,
+      };
+    })();
 
 if (!json) process.stdout.write(`${dist.ok ? "ok  " : "FAIL"}  tracked dist  ${dist.detail}\n`);
 
 if (!dist.ok) {
-  results.push({ repo: "tracked dist", package: "packages/*/dist", ok: false, detail: dist.detail });
+  results.push({
+    repo: "tracked dist",
+    package: "packages/*/dist",
+    ok: false,
+    detail: dist.detail,
+  });
 }
 
 // The library packages publish `dist/`, and their consumers resolve through
@@ -224,22 +224,13 @@ const build = dry
       if (!json) process.stdout.write("\n▶ libraries\n");
       const result = run(
         "pnpm",
-        [
-          "--filter",
-          "./packages/*",
-          "--filter",
-          "./hosts/*/packages/*",
-          "--filter",
-          "./packs/*/packages/*",
-          "--filter",
-          "./services/*/packages/*",
-          "--workspace-concurrency=2",
-          "run",
-          "build",
-        ],
+        ["--filter", "./packages/*", "--workspace-concurrency=2", "run", "build"],
         workdir,
       );
-      return { ok: result.status === 0, detail: result.status === 0 ? "built" : `exit ${result.status}` };
+      return {
+        ok: result.status === 0,
+        detail: result.status === 0 ? "built" : `exit ${result.status}`,
+      };
     })();
 
 if (!json) process.stdout.write(`${build.ok ? "ok  " : "FAIL"}  libraries  ${build.detail}\n`);
@@ -252,7 +243,7 @@ if (!build.ok) {
 // library test runs only where a row happens to name it. The prelude runs every
 // `packages/*` project with a `test` script except a package that is its own
 // row (today `@suite/ui`), so a trunk push proves the shared code against its
-// own store instead of relying on whichever host imports it. Two suites run at
+// own store instead of relying on whichever superapp imports it. Two suites run at
 // once: the same width as the libraries build, and enough to name the package
 // that failed without turning the prelude into a serial fan-out.
 //
@@ -295,10 +286,7 @@ async function runLibrarySuites(suites) {
 }
 
 const rowDirs = PIPELINE.map((entry) => entry.dir);
-const librarySuites =
-  dry || !build.ok
-    ? []
-    : discoverLibrarySuites(workdir, { skipDirs: rowDirs });
+const librarySuites = dry || !build.ok ? [] : discoverLibrarySuites(workdir, { skipDirs: rowDirs });
 const libraryTests =
   dry || !build.ok
     ? {
@@ -340,12 +328,12 @@ if (!libraryTests.ok) {
   });
 }
 
-// The pack build scripts are not inside a workspace package, so no app's
+// The miniapp build scripts are not inside a workspace package, so no app's
 // `check:full` runs their tests. They import the libraries built above, so they
 // run here: after the build, before any app can call the tree green. The Budget
 // round-trip uses an ephemeral key and verifies against its own public half, so
 // a clean checkout with no owner signing key still proves the signed path. The
-// pack shape check runs in the same row, so a pack that drifts fails CI here.
+// miniapp shape check runs in the same row, so a miniapp that drifts fails CI here.
 // The test set is discovered, not listed: the directory is the owner.
 const librariesOk = build.ok && libraryTests.ok;
 const scripts =
@@ -361,7 +349,7 @@ const scripts =
     : (() => {
         if (!json) process.stdout.write("\n▶ scripts\n");
         const tests = run("node", ["--test", ...discoverScriptTests(workdir)], workdir);
-        const shape = run("node", ["scripts/pack-shape.mjs"], workdir);
+        const shape = run("node", ["scripts/miniapp-shape.mjs"], workdir);
         // The release page and README carry generated tables. Check them in the
         // same row as the script tests so a stale table cannot pass a gate.
         const tables = run("node", ["scripts/release-status.mjs", "--check-readme"], workdir);
@@ -369,8 +357,8 @@ const scripts =
         return {
           ok,
           detail: ok
-            ? "pack shape, release tables, pack, readiness, channel, affected, release, spec and gate tests"
-            : `tests exit ${tests.status}, pack shape exit ${shape.status}, release tables exit ${tables.status}`,
+            ? "miniapp shape, release tables, miniapp, readiness, channel, affected, release, spec and gate tests"
+            : `tests exit ${tests.status}, miniapp shape exit ${shape.status}, release tables exit ${tables.status}`,
         };
       })();
 
@@ -398,10 +386,10 @@ for (const entry of build.ok && scripts.ok ? selected : []) {
     continue;
   }
 
-  // A row may name a pack build package beside its app package. Both are
+  // A row may name a miniapp build package beside its app package. Both are
   // workspace projects, and they run in order so one cannot race the other's
-  // generated input. No row names two today; every app's pack is the row.
-  const packages = [entry.package, ...(entry.pack === undefined ? [] : [entry.pack])];
+  // generated input. No row names two today; every app's miniapp is the row.
+  const packages = [entry.package, ...(entry.miniapp === undefined ? [] : [entry.miniapp])];
   let status = 0;
   for (const name of packages) {
     const result = run("pnpm", ["--filter", name, "run", "check:full"], workdir);
@@ -439,7 +427,11 @@ if (e2e && results.length > 0 && results.every((row) => row.ok)) {
       ...entry,
       repo: `${entry.repo} e2e`,
       ok,
-      detail: ok ? "passed" : display === null ? "no display and no xvfb-run" : `exit ${suite.status}`,
+      detail: ok
+        ? "passed"
+        : display === null
+          ? "no display and no xvfb-run"
+          : `exit ${suite.status}`,
     });
     if (!ok) break;
   }

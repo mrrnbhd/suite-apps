@@ -6,13 +6,13 @@ audience: developer
 
 Status: draft 0.2. Target matrix. Today Linux Flatpak, Android APK and an unsigned Windows x64
 installer are the public forms; macOS remains a build/test target until signing exists.
-`.github/workflows/platforms.yml` builds the Windows installer and zip, and unsigned macOS arm64
-zips of Suite Desk at 03:30 UTC and on dispatch, attests an SBOM and provenance for each, and keeps
-the macOS artifact as a 14-day test artifact. The Windows installer is the same file the rolling
+`.github/workflows/nightly.yml` builds the Windows installer and zip, and unsigned macOS arm64
+zips of Suite Desk at 02:00 UTC and on dispatch, attests an SBOM and provenance for each, and keeps
+the macOS artifact as a 14-day test artifact. It publishes nothing. The Windows installer is the same file the rolling
 release attaches; it is unsigned, so SmartScreen warns, and stable, nightly and preview have no
 auto-update. A packaged slop build checks its own `suite-slop-*` release page and installs a newer
 unsigned installer after a checksum check and a confirmation. The same run builds the iOS simulator app from the
-committed `hosts/go/ios` project with Swift Package Manager and no signing identity; an iOS device
+committed `superapps/go/ios` project with Swift Package Manager and no signing identity; an iOS device
 build needs Apple signing and stays out of the matrix. The delivery contract is
 [delivery.md](delivery.md); the pipeline is [ci.md](ci.md).
 
@@ -56,10 +56,10 @@ release. A Tier 2 failure opens an issue and blocks that platform's artifact, no
 
 | Component | Current line | Policy |
 | --- | --- | --- |
-| Electron | [The apps' `package.json`](../../hosts/desk/package.json) | Latest three stable majors; 8-week cadence; upgrade within two majors of current |
+| Electron | [The apps' `package.json`](../../superapps/desk/package.json) | Latest three stable majors; 8-week cadence; upgrade within two majors of current |
 | Node.js | [`engines` in the root `package.json`](../../package.json) | Active/Maintenance LTS; plan the next LTS before the current one leaves maintenance |
 | Flatpak runtime | [The Desk manifest](../../packaging/flatpak/run.suite.desk.yml) | Two-year lifecycle; review annually and upgrade before security-only |
-| Android SDK | [`variables.gradle`](../../hosts/go/android/variables.gradle) | Target the current API; revisit minSdk when device data supports a higher floor |
+| Android SDK | [`variables.gradle`](../../superapps/go/android/variables.gradle) | Target the current API; revisit minSdk when device data supports a higher floor |
 | macOS | Electron's current minimum | Unsigned builds; notarization later |
 | Windows | Electron's current minimum | Unsigned builds; Authenticode later |
 | iOS | Revyl's simulator runtime | Simulator only; device support later |
@@ -84,7 +84,7 @@ Revyl runs the emulator smoke.
 **Windows.** `windows-latest` runs the Electron build unsigned. The release artifact is a per-user
 NSIS installer with its own channel identity (`run.suite.desk`, or `run.suite.<channel>.desk` on a
 pre-release), a Start-menu entry and a checksum beside it. Every channel ships one: `release.yml`
-builds stable, nightly and preview, and `slop.yml` builds the slop installer. There is no Authenticode
+builds stable, nightly, preview and slop. There is no Authenticode
 signing and no Authenticode, so SmartScreen warns on first run and the release notes say so. Stable,
 nightly and preview have no app auto-update. A packaged slop build checks its own release page for a
 newer `Suite-Desk-Slop-Setup-*.exe`, verifies the `.sha256` beside it, and installs it after a
@@ -125,7 +125,7 @@ so.
 **P5.1** A Tier 1 platform with no install test is not Tier 1. A Tier 2 platform with no launch test
 is not Tier 2.
 
-**P5.2** Accessibility, reduced motion and keyboard paths are host properties, not per-platform
+**P5.2** Accessibility, reduced motion and keyboard paths are superapp properties, not per-platform
 afterthoughts. A platform that cannot meet them is Tier 3 until it can.
 
 ## 6. Upgrade cadence

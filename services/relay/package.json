@@ -15,8 +15,8 @@
     "build": "tsc -p tsconfig.build.json",
     "start": "node dist/cli.js",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "build:all": "pnpm --filter @suite/sync --filter @suite/host --filter @suite/sync-server --filter @suite/sync-app --workspace-concurrency=1 run build",
-    "typecheck:all": "pnpm --filter @suite/sync-server --filter @suite/host --filter @suite/sync --filter @suite/sync-app run typecheck",
+    "build:all": "pnpm --filter @suite/sync --filter @suite/sync-server --workspace-concurrency=1 run build",
+    "typecheck:all": "pnpm --filter @suite/sync-server --filter @suite/sync run typecheck",
     "check": "node ../../scripts/lint.mjs && pnpm build:all && pnpm typecheck:all && vitest run",
     "check:full": "pnpm check",
     "format": "biome format --write .",
@@ -25,15 +25,14 @@
     "verify": "pnpm check"
   },
   "dependencies": {
-    "@suite/host": "workspace:*",
-    "@suite/sync": "workspace:*"
+    "@suite/sync": "workspace:*",
+    "ws": "^8.22.1"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.5",
     "@types/node": "^24.10.0",
+    "@types/ws": "^8.18.2",
     "typescript": "~5.9.3",
-    "vitest": "5.1.0",
-    "@types/ws": "^8.18.2"
+    "vitest": "5.1.0"
   },
   "packageManager": "pnpm@12.13.0",
   "engines": {

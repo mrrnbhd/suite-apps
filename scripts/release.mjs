@@ -53,7 +53,10 @@ export function changelogSection(text, version) {
   if (start < 0) return null;
   let end = start + 1;
   while (end < lines.length && !/^## /u.test(lines[end])) end += 1;
-  return lines.slice(start + 1, end).join("\n").trim();
+  return lines
+    .slice(start + 1, end)
+    .join("\n")
+    .trim();
 }
 
 /** Why this version cannot be released from this changelog, or null. */

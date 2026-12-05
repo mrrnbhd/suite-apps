@@ -1,0 +1,83 @@
+import { describe, expect, it } from "vitest";
+import { createReminderDelivery, type SuperappNotification } from "./reminderDelivery.js";
+import type { ReminderRow } from "./reminders.js";
+
+const row: ReminderRow = {
+  id: "a",
+  miniappId: "planner",
+  title: "Draft the plan",
+  body: "Ship the miniapp",
+  at: Date.parse("2026-11-24T10:00:00.000Z"),
+  deepLink: "suite://planner/task/a",
+  capturedAt: Date.parse("2026-11-24T09:00:00.000Z"),
+};
+
+function fakeNotification(): SuperappNotification & {
+  click(): void;
+  fail(message: string): void;
+  shown: number;
+} {
+  let onClick: (() => void) | null = null;
+  let onFailed: ((message: string) => void) | null = null;
+  const notification = {
+    shown: 0,
+    onClick(listener: () => void) {
+      onClick = listener;
+    },
+    onFailed(listener: (message: string) => void) {
+      onFailed = listener;
+    },
+    show() {
+      notification.shown += 1;
+    },
+    click() {
+      onClick?.();
+    },
+    fail(message: string) {
+      onFailed?.(message);
+    },
+  };
+  return notification;
+}
+
+describe("the reminder delivery binding", () => {
+  it("routes a click to the row's deep link", () => {
+    const routed: ReminderRow[] = [];
+    const notification = fakeNotification();
+    const delivery = createReminderDelivery(
+      {
+        isSupported: () => true,
+        create: () => notification,
+      },
+      { onRoute: (clicked) => routed.push(clicked) },
+    );
+
+    expect(delivery.show(row)).toBe("shown");
+    expect(notification.shown).toBe(1);
+    notification.click();
+
+    expect(routed).toEqual([row]);
+  });
+
+  it("reports an unsupported system and a failed show instead of swallowing them", () => {
+    const unsupported = createReminderDelivery(
+      {
+        isSupported: () => false,
+        create: () => fakeNotification(),
+      },
+      { onRoute: () => undefined },
+    );
+    expect(unsupported.show(row)).toBe("unsupported");
+
+    const failed = createReminderDelivery(
+      {
+        isSupported: () => true,
+        create: () => {
+          throw new Error("no notification service");
+        },
+      },
+      { onRoute: () => undefined },
+    );
+    expect(failed.show(row)).toBe("failed");
+  });
+});

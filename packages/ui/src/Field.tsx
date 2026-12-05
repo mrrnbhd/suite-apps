@@ -6,8 +6,8 @@ import {
   useId,
 } from "react";
 import { cx } from "./cx.js";
-import { INK } from "./tokens.js";
 import { TextInput } from "./TextInput.js";
+import { INK } from "./tokens.js";
 
 /**
  * A label, a control, a hint and an error, as one unit.
@@ -21,8 +21,7 @@ import { TextInput } from "./TextInput.js";
  * or an app's picker — it labels and describes that control instead, as long as the control
  * forwards `id` and the `aria-*` props to the element that takes focus.
  */
-export interface FieldProps
-  extends Omit<InputHTMLAttributes<HTMLInputElement>, "children" | "id"> {
+export interface FieldProps extends Omit<InputHTMLAttributes<HTMLInputElement>, "children" | "id"> {
   readonly label: string;
   /** What the value should be, when that is not obvious. Announced with the control. */
   readonly hint?: ReactNode;

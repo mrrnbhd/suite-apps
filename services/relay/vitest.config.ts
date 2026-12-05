@@ -2,20 +2,17 @@ import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
 
 /**
- * One project per package. The aliases point the tests at source, so a test run does
- * not depend on a prior build; a git consumer installs `dist`, which is what the
- * committed output check protects.
+ * The relay's two suites. The aliases point the tests at source, so a test run
+ * does not depend on a prior build.
  */
-const protocolRoot = fileURLToPath(new URL("./packages/protocol/src/index.ts", import.meta.url));
-const protocolNode = fileURLToPath(new URL("./packages/protocol/src/node.ts", import.meta.url));
-const hostRoot = fileURLToPath(new URL("./packages/host/src/index.ts", import.meta.url));
+const protocolRoot = fileURLToPath(new URL("../../packages/sync/src/index.ts", import.meta.url));
+const protocolNode = fileURLToPath(new URL("../../packages/sync/src/node.ts", import.meta.url));
 
 export default defineConfig({
   resolve: {
     alias: [
       { find: /^@suite\/sync$/u, replacement: protocolRoot },
       { find: /^@suite\/sync\/node$/u, replacement: protocolNode },
-      { find: /^@suite\/host$/u, replacement: hostRoot },
     ],
   },
   test: {
@@ -23,33 +20,16 @@ export default defineConfig({
     projects: [
       {
         test: {
-          name: "protocol",
+          name: "relay-store",
           environment: "node",
-          include: ["packages/protocol/src/**/*.test.ts"],
+          include: ["src/relay-store/**/*.test.ts"],
         },
       },
       {
         test: {
-          name: "host",
-          environment: "node",
-          include: ["packages/host/src/**/*.test.ts"],
-        },
-      },
-      {
-        test: {
-          name: "server",
+          name: "relay-server",
           environment: "node",
           include: ["src/**/*.test.ts"],
-        },
-      },
-      {
-        // The tray app's decisions — the menu, the code, the close, the autostart file — are
-        // pure. Its wiring lives in `main.ts`, which needs a display and is exercised by a
-        // packaged run instead.
-        test: {
-          name: "app",
-          environment: "node",
-          include: ["app/src/**/*.test.ts"],
         },
       },
     ],

@@ -20,7 +20,7 @@
  *   plus the `suite-go.apk` alias. A pre-release is `suite-go-<channel>-<version>.apk` with no
  *   stable alias, so a pre-release download can never be mistaken for the stable one.
  *
- * `versionCode` is derived from the one number in `hosts/go/app.config.json`:
+ * `versionCode` is derived from the one number in `superapps/go/app.config.json`:
  *
  *   versionCode = base × 10 + channel digit      stable 0, slop 1, nightly 2, preview 3
  *
@@ -60,14 +60,14 @@ import {
   copyFileSync,
   existsSync,
   mkdirSync,
-  readFileSync,
   readdirSync,
+  readFileSync,
   statSync,
   writeFileSync,
 } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { resolveJdk, resolveSdkRoot } from "../hosts/go/scripts/preflight.mjs";
+import { resolveJdk, resolveSdkRoot } from "../superapps/go/scripts/preflight.mjs";
 import {
   ANDROID_KEYSTORE_ENV,
   ANDROID_RELEASE_CERT_SHA256,
@@ -79,7 +79,7 @@ import {
   normaliseFingerprint,
   signingEnvironment,
 } from "./lib/androidKey.mjs";
-import { CHANNELS, PRE_RELEASE_CHANNELS, channelProblem, isPreRelease } from "./lib/channel.mjs";
+import { CHANNELS, channelProblem, isPreRelease, PRE_RELEASE_CHANNELS } from "./lib/channel.mjs";
 import {
   currentAggregateTag,
   goApkName,
@@ -89,7 +89,7 @@ import {
 } from "./release-status.mjs";
 
 export const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
-export const APP_DIR = join(ROOT, "hosts", "go");
+export const APP_DIR = join(ROOT, "superapps", "go");
 export const ANDROID_DIR = join(APP_DIR, "android");
 
 /** Where the named, checksummed artifact waits. Ignored by git. */
@@ -103,11 +103,11 @@ export const GO_APK_ALIAS = "suite-go.apk";
  *
  * This table is the source the build verifies against: after Gradle runs, `aapt` reports the
  * package id and versionCode of the APK, and a mismatch is a refusal rather than a mislabelled
- * upload. `hosts/go/android/app/build.gradle` declares the same ids and digits because Gradle needs
+ * upload. `superapps/go/android/app/build.gradle` declares the same ids and digits because Gradle needs
  * them at configuration time. Each id is distinct, so the versionCode check compares a channel's
  * code only with the codes already published for that same package id.
  */
-export const CHANNEL_PACKAGE_ID = {
+export const CHANNEL_MINIAPPAGE_ID = {
   stable: "run.suite.go",
   slop: "run.suite.slop.go",
   nightly: "run.suite.nightly.go",
@@ -252,8 +252,7 @@ export function ghRunner({ cwd = ROOT, env = process.env } = {}) {
 }
 
 function ghFailure(action, result) {
-  const detail =
-    result.error?.message ?? (result.stderr.trim() || `gh exited ${result.status}`);
+  const detail = result.error?.message ?? (result.stderr.trim() || `gh exited ${result.status}`);
   return new Error(`${action}:\n  ${detail}\nCheck \`gh auth status\`, then run this again.`);
 }
 
@@ -394,7 +393,7 @@ export function versionCodeVerdict({ channel, packageId, versionCode, manifests 
       message:
         `refusing the ${channel} build: versionCode ${versionCode} is lower than ${highest}, ` +
         `the highest code already published for ${packageId}.\n` +
-        "A lower code never ships. Raise versionCode in hosts/go/app.config.json until the new " +
+        "A lower code never ships. Raise versionCode in superapps/go/app.config.json until the new " +
         "code is at least the published one for this package id; an uninstall on one phone " +
         "cannot make the release sequence legal.",
     };
@@ -452,7 +451,11 @@ export function uploadNames(version, channel = "stable", revision = null) {
  * when it is passed it is checked against both the package id and the version name suffix, so a
  * mislabelled upload is refused before it reaches a release.
  */
-export function resolveUploadIdentity({ applicationId = null, versionName = null, channel = null } = {}) {
+export function resolveUploadIdentity({
+  applicationId = null,
+  versionName = null,
+  channel = null,
+} = {}) {
   if (typeof applicationId !== "string" || applicationId.length === 0) {
     throw new Error("the APK names no package id, so its channel cannot be derived");
   }
@@ -462,11 +465,12 @@ export function resolveUploadIdentity({ applicationId = null, versionName = null
 
   let resolved = channel;
   if (resolved === null || resolved === undefined) {
-    resolved = CHANNELS.find((candidate) => applicationId === CHANNEL_PACKAGE_ID[candidate]) ?? null;
+    resolved =
+      CHANNELS.find((candidate) => applicationId === CHANNEL_MINIAPPAGE_ID[candidate]) ?? null;
     if (resolved === null) {
       throw new Error(
         `${applicationId} is not a Suite Go release package ` +
-          `(${CHANNELS.map((candidate) => CHANNEL_PACKAGE_ID[candidate]).join(", ")}).`,
+          `(${CHANNELS.map((candidate) => CHANNEL_MINIAPPAGE_ID[candidate]).join(", ")}).`,
       );
     }
   }
@@ -474,7 +478,7 @@ export function resolveUploadIdentity({ applicationId = null, versionName = null
   const problem = channelProblem(resolved);
   if (problem !== null) throw new Error(problem);
 
-  const expectedId = CHANNEL_PACKAGE_ID[resolved];
+  const expectedId = CHANNEL_MINIAPPAGE_ID[resolved];
   if (applicationId !== expectedId) {
     throw new Error(
       `the APK is ${applicationId}, not ${expectedId} for ${resolved}: ` +
@@ -513,7 +517,11 @@ export function resolveUploadIdentity({ applicationId = null, versionName = null
  * repository without immutable releases can still take a late asset, but only when the caller says
  * `--allow-published`. An unknown state is treated as immutable rather than guessed.
  */
-export function publishedReleaseProblem({ isDraft = null, isImmutable = null, allowPublished = false } = {}) {
+export function publishedReleaseProblem({
+  isDraft = null,
+  isImmutable = null,
+  allowPublished = false,
+} = {}) {
   if (isDraft === true) return null;
   if (isDraft !== false) {
     return "could not tell whether the rolling release is a draft, so the upload is refused.";
@@ -527,7 +535,7 @@ export function publishedReleaseProblem({ isDraft = null, isImmutable = null, al
   if (isImmutable !== false) {
     return (
       "the rolling release is published and its immutability could not be read, so the upload " +
-        "is refused rather than risking a locked asset."
+      "is refused rather than risking a locked asset."
     );
   }
   if (!allowPublished) {
@@ -562,7 +570,7 @@ export function gradleApkPath(channel) {
 /**
  * The SDK and JDK Gradle needs, or the reasons they are missing.
  *
- * `hosts/go/scripts/preflight.mjs` already owns these lookups, including the
+ * `superapps/go/scripts/preflight.mjs` already owns these lookups, including the
  * `SUITE_GO_JAVA_HOME` escape hatch and the unpacked JDK under `~/Android`.
  * Asking it here keeps a hand-run release and `pnpm android:install` on the
  * same toolchain, and a missing one becomes a sentence rather than a Gradle
@@ -574,9 +582,7 @@ export function resolveToolchain() {
   const jdk = resolveJdk();
 
   if (sdkRoot === null) {
-    problems.push(
-      "no Android SDK found: set ANDROID_HOME, or install one at ~/Android/Sdk",
-    );
+    problems.push("no Android SDK found: set ANDROID_HOME, or install one at ~/Android/Sdk");
   } else {
     const platformsDir = join(sdkRoot, "platforms");
     const platforms = existsSync(platformsDir) ? readdirSync(platformsDir) : [];
@@ -597,8 +603,8 @@ export function resolveToolchain() {
 
   if (!existsSync(join(ANDROID_DIR, "gradlew"))) {
     problems.push(
-      "hosts/go/android is missing: generate it once with " +
-        "`pnpm --filter @suite/go-app exec cap add android`",
+      "superapps/go/android is missing: generate it once with " +
+        "`pnpm --filter @suite/go exec cap add android`",
     );
   }
 
@@ -801,7 +807,7 @@ function uploadCommand({ tag, artifact }) {
  */
 function assertVersionCodeCanShip({ config, channel }) {
   const versionCode = versionCodeFor(config.versionCode, channel);
-  const packageId = CHANNEL_PACKAGE_ID[channel];
+  const packageId = CHANNEL_MINIAPPAGE_ID[channel];
   const verdict = versionCodePreflight({ channel, packageId, versionCode });
   if (!verdict.ok) throw new Error(verdict.message);
 
@@ -819,19 +825,19 @@ function assertVersionCodeCanShip({ config, channel }) {
  * The commands that prepare a Suite Go build, in order.
  *
  * The app imports workspace packages through their `dist/`, and `pnpm install`
- * only links them. Building the dependency closure first is what a scoped host
+ * only links them. Building the dependency closure first is what a scoped superapp
  * build needs: the slop Go-only path has no Desk package build ahead of it to
  * produce those `dist/` trees, and without this it fails with `Rolldown failed
- * to resolve import "@suite/pack"` (#448). The Desk path already does the same
+ * to resolve import "@suite/miniapp"` (#448). The Desk path already does the same
  * inside `flatpak.mjs`; this is the Go half of that symmetry.
  *
- * `@suite/go-app^...` is the app's dependencies without the app itself, so the
+ * `@suite/go^...` is the app's dependencies without the app itself, so the
  * app is still built once, after its packages.
  */
 export function goBuildCommands() {
   return [
-    ["pnpm", ["--filter", "@suite/go-app^...", "run", "build"]],
-    ["pnpm", ["--filter", "@suite/go-app", "build"]],
+    ["pnpm", ["--filter", "@suite/go^...", "run", "build"]],
+    ["pnpm", ["--filter", "@suite/go", "build"]],
   ];
 }
 
@@ -847,11 +853,11 @@ function build({ config, channel, revision, env, buildTools }) {
   const base = config.versionCode;
   const [asset, checksum, alias] = uploadNames(version, channel, revision);
   const expectedCode = versionCodeFor(base, channel);
-  const expectedId = CHANNEL_PACKAGE_ID[channel];
+  const expectedId = CHANNEL_MINIAPPAGE_ID[channel];
   const gradleApk = gradleApkPath(channel);
 
   for (const [name, args] of goBuildCommands()) command(name, args);
-  command("pnpm", ["--filter", "@suite/go-app", "exec", "cap", "sync", "android"], {
+  command("pnpm", ["--filter", "@suite/go", "exec", "cap", "sync", "android"], {
     cwd: APP_DIR,
     env,
   });
@@ -1115,9 +1121,7 @@ function releaseRefusal({ tag, release, allowPublished, checkPublished = true })
 
 /** The lines every verified artifact prints, built or uploaded. */
 function reportArtifact({ artifact, size }) {
-  process.stdout.write(
-    `\n${GREEN}${artifact.channel} release APK${RESET} ${artifact.apkPath}\n`,
-  );
+  process.stdout.write(`\n${GREEN}${artifact.channel} release APK${RESET} ${artifact.apkPath}\n`);
   process.stdout.write(`  package    ${artifact.applicationId}\n`);
   process.stdout.write(`  version    ${artifact.version} (versionCode ${artifact.versionCode})\n`);
   process.stdout.write(`  signer     ${groupedFingerprint(artifact.fingerprint)}\n`);
@@ -1245,7 +1249,9 @@ async function main(argv) {
     process.exit(2);
   }
   if ((options.keyStatus || options.keyGenerate) && options.upload !== null) {
-    process.stderr.write("--upload cannot be combined with --key-status or --key-generate\n\n" + USAGE);
+    process.stderr.write(
+      "--upload cannot be combined with --key-status or --key-generate\n\n" + USAGE,
+    );
     process.exit(2);
   }
 
@@ -1282,7 +1288,7 @@ async function main(argv) {
   const packageVersion = JSON.parse(readFileSync(join(APP_DIR, "package.json"), "utf8")).version;
   if (packageVersion !== config.version) {
     throw new Error(
-      `hosts/go/package.json says ${packageVersion} but app.config.json says ${config.version}. ` +
+      `superapps/go/package.json says ${packageVersion} but app.config.json says ${config.version}. ` +
         "The APK name follows app.config.json, so the two have to agree before a release.",
     );
   }
@@ -1294,7 +1300,7 @@ async function main(argv) {
     process.stderr.write(`${RED}Cannot build the Suite Go APK.${RESET}\n`);
     for (const entry of toolchain.problems) process.stderr.write(`  - ${entry}\n`);
     process.stderr.write(
-      `\n${DIM}pnpm --filter @suite/go-app run doctor names the same gaps and the command for each.${RESET}\n`,
+      `\n${DIM}pnpm --filter @suite/go run doctor names the same gaps and the command for each.${RESET}\n`,
     );
     process.exitCode = 1;
     return;
@@ -1360,9 +1366,9 @@ async function main(argv) {
   );
   process.stdout.write(
     isPreRelease(channel)
-      ? `${DIM}This installs or updates ${CHANNEL_PACKAGE_ID[channel]}; stable and the other ` +
+      ? `${DIM}This installs or updates ${CHANNEL_MINIAPPAGE_ID[channel]}; stable and the other ` +
           "pre-release channels are separate apps and are untouched.${RESET}\n"
-      : `${DIM}Stable is ${CHANNEL_PACKAGE_ID[channel]}; each pre-release install sits beside it.${RESET}\n`,
+      : `${DIM}Stable is ${CHANNEL_MINIAPPAGE_ID[channel]}; each pre-release install sits beside it.${RESET}\n`,
   );
 
   finishUpload({ options, tag, release, releaseProblem, artifact: built });

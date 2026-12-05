@@ -1,10 +1,10 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, within } from "storybook/test";
-import { NewTabPicker, type NewTabPack, type NewTabScreen } from "./NewTabPicker.js";
+import { type NewTabMiniapp, NewTabPicker, type NewTabScreen } from "./NewTabPicker.js";
 
 // No explicit icon: the picker derives each row's mark from its app id, which is
 // the same drawing the tab strip and the Home tile use.
-const packs: NewTabPack[] = [
+const miniapps: NewTabMiniapp[] = [
   {
     id: "canvas",
     name: "Canvas",
@@ -45,13 +45,13 @@ const screens: NewTabScreen[] = [
 const meta = {
   title: "Chrome/NewTabPicker",
   component: NewTabPicker,
-  tags: ["pack:suite", "layer:host", "status:experimental"],
+  tags: ["miniapp:suite", "layer:superapp", "status:experimental"],
   args: {
     open: true,
-    packs,
+    miniapps,
     screens,
     onClose: () => {},
-    onOpenPack: () => {},
+    onOpenMiniapp: () => {},
     onOpenDocument: () => {},
     onNewDocument: () => {},
     onOpenScreen: () => {},
@@ -64,10 +64,10 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** Recents first, then packs with a document count, Screens and the host's own actions. */
+/** Recents first, then miniapps with a document count, Screens and the superapp's own actions. */
 export const Default: Story = {};
 
-/** A pack that declares documents opens its own level; the search filters what is inside it. */
+/** A miniapp that declares documents opens its own level; the search filters what is inside it. */
 export const SecondLevel: Story = {
   play: async () => {
     const dialog = await screen.findByRole("dialog", { name: "New tab" });
@@ -79,7 +79,7 @@ export const SecondLevel: Story = {
   },
 };
 
-/** A recent document is one click from the root, and says which pack it belongs to. */
+/** A recent document is one click from the root, and says which miniapp it belongs to. */
 export const RecentDocument: Story = {
   play: async () => {
     const dialog = await screen.findByRole("dialog", { name: "New tab" });
@@ -91,13 +91,13 @@ export const RecentDocument: Story = {
   },
 };
 
-/** A pack that declares no documents opens directly and never shows a second level. */
-export const PackWithoutDocuments: Story = {};
+/** A miniapp that declares no documents opens directly and never shows a second level. */
+export const MiniappWithoutDocuments: Story = {};
 
-/** A pack that declares documents but holds none yet still opens its level, so New is reachable. */
-export const EmptyPack: Story = {
+/** A miniapp that declares documents but holds none yet still opens its level, so New is reachable. */
+export const EmptyMiniapp: Story = {
   args: {
-    packs: [
+    miniapps: [
       {
         id: "fresh",
         name: "Fresh",
@@ -110,17 +110,17 @@ export const EmptyPack: Story = {
 };
 
 export const FirstRun: Story = {
-  args: { packs: [], screens: [] },
+  args: { miniapps: [], screens: [] },
 };
 
 export const NoMatches: Story = {
   args: { initialQuery: "zzzz" },
 };
 
-export const UnavailablePack: Story = {
+export const UnavailableMiniapp: Story = {
   args: {
-    packs: [
-      ...packs,
+    miniapps: [
+      ...miniapps,
       {
         id: "old",
         name: "Retired app",

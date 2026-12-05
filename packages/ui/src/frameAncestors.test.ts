@@ -1,16 +1,16 @@
 import http from "node:http";
 import type { AddressInfo } from "node:net";
-import { chromium, type Browser, type Page } from "playwright";
+import { type Browser, chromium, type Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 /**
  * `frame-ancestors` is a response-header directive.
  *
- * Suite Go mounts a pack in a same-origin iframe, so the directive has to allow `'self'` there.
- * This proves the browser behavior the pack shape check relies on: the same origin is refused
+ * Suite Go mounts a miniapp in a same-origin iframe, so the directive has to allow `'self'` there.
+ * This proves the browser behavior the miniapp shape check relies on: the same origin is refused
  * when the header says `'none'`, and loaded when it says `'self'`. It also records the measured
  * caveat that makes a `<meta>` copy of the directive useless: Chromium ignores `frame-ancestors`
- * in a meta element, so a pack cannot deliver this rule from its own HTML.
+ * in a meta element, so a miniapp cannot deliver this rule from its own HTML.
  *
  * Playwright is `@suite/ui`'s browser dependency because the story suite already uses it. The
  * server is local and ephemeral; the browser is headless. Every page is a fixed literal, so a
@@ -150,7 +150,7 @@ describe("a same-origin iframe under frame-ancestors", () => {
 
   it("ignores a real meta frame-ancestors directive", async () => {
     // Measured in Chromium, and in the Android WebView 133 on the ATD image: the child loads.
-    // A pack cannot block its own iframe from its HTML, which is why the shape check refuses
+    // A miniapp cannot block its own iframe from its HTML, which is why the shape check refuses
     // the declaration instead of trusting it to run.
     const page = await open("meta");
     const frame = await frameAt(page, "meta");

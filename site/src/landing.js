@@ -372,7 +372,7 @@
             <div class="mini-day"><span class="mini-day-name">TUE</span><span class="mini-event mini-event-b">Budget</span><span class="mini-event mini-event-d">Call</span></div>
             <div class="mini-day is-today"><span class="mini-day-name">WED</span><span class="mini-event mini-event-a">Deep work</span><span class="mini-event mini-event-c">Walk</span><span class="mini-event mini-event-b">Read</span></div>
             <div class="mini-day"><span class="mini-day-name">THU</span><span class="mini-event mini-event-d">Admin</span><span class="mini-event mini-event-a">Draft</span></div>
-            <div class="mini-day"><span class="mini-day-name">FRI</span><span class="mini-event mini-event-b">Train</span><span class="mini-event mini-event-c">Pack</span></div>
+            <div class="mini-day"><span class="mini-day-name">FRI</span><span class="mini-event mini-event-b">Train</span><span class="mini-event mini-event-c">Miniapp</span></div>
           </div>
         </div>
       </div>`,

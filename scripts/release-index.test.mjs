@@ -4,21 +4,21 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, describe, it } from "node:test";
 import {
-  generatePackKeyPair,
-  packIndexDigest,
-  parsePackIndexJson,
+  generateMiniappKeyPair,
+  miniappIndexDigest,
+  parseMiniappIndexJson,
   publisherKeyFingerprint,
   verifyBytes,
-  verifyPackIndex,
-} from "@suite/pack";
+  verifyMiniappIndex,
+} from "@suite/miniapp";
+import { CARD_FORMAT, CARD_VERSION, MINIAPP_CARD_META } from "./lib/miniappCard.mjs";
+import { bundleMiniapp } from "./miniapp.mjs";
 import {
-  NO_PACKS_MESSAGE,
+  NO_MINIAPPS_MESSAGE,
   prepareIndex,
   publishPrepared,
   splitCommandLine,
 } from "./release-index.mjs";
-import { bundlePack } from "./pack.mjs";
-import { CARD_FORMAT, CARD_VERSION, PACK_CARD_META } from "./lib/packCard.mjs";
 
 const roots = [];
 
@@ -32,14 +32,14 @@ function workspace() {
   return root;
 }
 
-/** One signed .suitepack and card fixture, plus a build command that copies them into place. */
-async function fixturePack(
+/** One signed .suiteminiapp and card fixture, plus a build command that copies them into place. */
+async function fixtureMiniapp(
   root,
   {
     id = "demo",
     name = "Demo",
     version = "0.1.0",
-    description = "A pack for the release-index test.",
+    description = "A miniapp for the release-index test.",
     capabilities = ["documents"],
     platforms = ["desktop"],
     shelf = 1,
@@ -48,7 +48,7 @@ async function fixturePack(
   const source = join(root, `${id}-source`);
   mkdirSync(join(source, "assets"), { recursive: true });
   writeFileSync(
-    join(source, "manifest.json"),
+    join(source, "miniapp.json"),
     JSON.stringify({
       id,
       name,
@@ -63,10 +63,10 @@ async function fixturePack(
   writeFileSync(join(source, "index.html"), `<!doctype html><title>${name}</title>`);
   writeFileSync(join(source, "assets", "app.js"), `console.log(${JSON.stringify(id)});`);
 
-  const keys = await generatePackKeyPair();
-  const archive = join(root, `${id}-${version}.suitepack`);
+  const keys = await generateMiniappKeyPair();
+  const archive = join(root, `${id}-${version}.suiteminiapp`);
   const card = join(root, `${id}-${version}.card.json`);
-  await bundlePack({
+  await bundleMiniapp({
     directory: source,
     privateKeyBase64: keys.secretKeyBase64,
     expectedPublicKeyBase64: keys.publicKeyBase64,
@@ -79,32 +79,32 @@ async function fixturePack(
         format: CARD_FORMAT,
         version: CARD_VERSION,
         id,
-        packVersion: version,
+        miniappVersion: version,
         name,
         description,
         shelf,
-        icon: PACK_CARD_META.canvas.icon,
+        icon: MINIAPP_CARD_META.canvas.icon,
       },
       null,
       2,
     )}\n`,
   );
 
-  const packsDir = join(root, "packs");
-  const staged = join(packsDir, `${id}-${version}.suitepack`);
-  const stagedCard = join(packsDir, `${id}-${version}.card.json`);
+  const miniappsDir = join(root, "miniapps");
+  const staged = join(miniappsDir, `${id}-${version}.suiteminiapp`);
+  const stagedCard = join(miniappsDir, `${id}-${version}.card.json`);
   const builder = join(root, `stage-${id}.mjs`);
   writeFileSync(
     builder,
     `import { mkdirSync, copyFileSync } from "node:fs";\n` +
-      `mkdirSync(${JSON.stringify(packsDir)}, { recursive: true });\n` +
+      `mkdirSync(${JSON.stringify(miniappsDir)}, { recursive: true });\n` +
       `copyFileSync(${JSON.stringify(archive)}, ${JSON.stringify(staged)});\n` +
       `copyFileSync(${JSON.stringify(card)}, ${JSON.stringify(stagedCard)});\n`,
   );
   return {
     archive,
     card,
-    packsDir,
+    miniappsDir,
     build: `${process.execPath} ${builder}`,
     keys,
   };
@@ -115,11 +115,11 @@ const NOW = new Date("2026-01-15T00:00:00.000Z");
 
 describe("a --build value", () => {
   it("is a program and an argument list, never shell syntax", () => {
-    assert.deepEqual(splitCommandLine("pnpm budget:pack --out dir/a.suitepack"), [
+    assert.deepEqual(splitCommandLine("pnpm budget:miniapp --out dir/a.suiteminiapp"), [
       "pnpm",
-      "budget:pack",
+      "budget:miniapp",
       "--out",
-      "dir/a.suitepack",
+      "dir/a.suiteminiapp",
     ]);
     // Shell operators are ordinary arguments now; nothing here opens a pipe or
     // runs a second command.
@@ -133,11 +133,11 @@ describe("a --build value", () => {
   });
 
   it("keeps a quoted argument whole and refuses an unbalanced quote", () => {
-    assert.deepEqual(splitCommandLine(`node build.mjs --out "a path/x.suitepack"`), [
+    assert.deepEqual(splitCommandLine(`node build.mjs --out "a path/x.suiteminiapp"`), [
       "node",
       "build.mjs",
       "--out",
-      "a path/x.suitepack",
+      "a path/x.suiteminiapp",
     ]);
     assert.throws(() => splitCommandLine(`node build.mjs "unfinished`), /unbalanced quote/u);
     assert.throws(() => splitCommandLine("  "), /empty/u);
@@ -148,13 +148,13 @@ describe("release catalogue index", () => {
   // spec: S12.2
   it("stages an index from the built archive and verifies against the operator key", async () => {
     const root = workspace();
-    const fixture = await fixturePack(root);
-    const operator = await generatePackKeyPair();
+    const fixture = await fixtureMiniapp(root);
+    const operator = await generateMiniappKeyPair();
     const outDir = join(root, "out");
 
     const staged = await prepareIndex({
       builds: [fixture.build],
-      packsDir: fixture.packsDir,
+      miniappsDir: fixture.miniappsDir,
       outDir,
       privateKey: operator.secretKeyBase64,
       expectedFingerprint: await publisherKeyFingerprint(operator.publicKeyBase64),
@@ -169,14 +169,14 @@ describe("release catalogue index", () => {
     assert.equal(staged.index.entries[0]?.id, "demo");
     assert.equal(
       staged.index.entries[0]?.archive.url,
-      "https://flatpak.suite.run/packs/demo-0.1.0.suitepack",
+      "https://flatpak.suite.run/miniapps/demo-0.1.0.suiteminiapp",
     );
 
     const text = readFileSync(join(outDir, "index.json"), "utf8");
-    const parsed = parsePackIndexJson(text);
+    const parsed = parseMiniappIndexJson(text);
     assert.equal(parsed.ok, true);
     if (!parsed.ok) return;
-    const verified = await verifyPackIndex(parsed.value, {
+    const verified = await verifyMiniappIndex(parsed.value, {
       operatorKeys: [operator.publicKeyBase64],
       now: NOW,
     });
@@ -195,12 +195,12 @@ describe("release catalogue index", () => {
     assert.equal(metadata.url, "https://flatpak.suite.run/index.json");
     assert.equal(metadata.signatureUrl, "https://flatpak.suite.run/index.json.sig");
     assert.deepEqual(metadata.cards, ["demo-0.1.0.card.json"]);
-    assert.deepEqual(staged.cards, [join(fixture.packsDir, "demo-0.1.0.card.json")]);
+    assert.deepEqual(staged.cards, [join(fixture.miniappsDir, "demo-0.1.0.card.json")]);
 
     // A second publication chains from the first.
     const next = await prepareIndex({
       builds: [fixture.build],
-      packsDir: fixture.packsDir,
+      miniappsDir: fixture.miniappsDir,
       outDir,
       privateKey: operator.secretKeyBase64,
       expectedFingerprint: await publisherKeyFingerprint(operator.publicKeyBase64),
@@ -210,19 +210,19 @@ describe("release catalogue index", () => {
     });
     assert.equal(next.prepared, true);
     assert.equal(next.index.sequence, 2);
-    assert.equal(next.index.previous, await packIndexDigest(parsed.value));
+    assert.equal(next.index.previous, await miniappIndexDigest(parsed.value));
   });
 
   // spec: S12.2 — a rebuild of an unchanged version reuses the published bytes.
-  it("reuses a published pack when the rebuilt digest matches", async () => {
+  it("reuses a published miniapp when the rebuilt digest matches", async () => {
     const root = workspace();
-    const fixture = await fixturePack(root);
-    const operator = await generatePackKeyPair();
+    const fixture = await fixtureMiniapp(root);
+    const operator = await generateMiniappKeyPair();
     const fingerprint = await publisherKeyFingerprint(operator.publicKeyBase64);
     const outDir = join(root, "out");
     await prepareIndex({
       builds: [fixture.build],
-      packsDir: fixture.packsDir,
+      miniappsDir: fixture.miniappsDir,
       outDir,
       privateKey: operator.secretKeyBase64,
       expectedFingerprint: fingerprint,
@@ -234,7 +234,7 @@ describe("release catalogue index", () => {
     const nextDir = join(root, "next");
     const next = await prepareIndex({
       builds: [fixture.build],
-      packsDir: fixture.packsDir,
+      miniappsDir: fixture.miniappsDir,
       outDir: nextDir,
       privateKey: operator.secretKeyBase64,
       expectedFingerprint: fingerprint,
@@ -244,7 +244,7 @@ describe("release catalogue index", () => {
     });
 
     assert.equal(next.prepared, true);
-    assert.deepEqual(next.reused, ["demo-0.1.0.suitepack"]);
+    assert.deepEqual(next.reused, ["demo-0.1.0.suiteminiapp"]);
     assert.equal(next.index.entries.length, 1);
     assert.equal(next.index.entries[0]?.id, "demo");
     assert.match(messages.join(""), /reusing published demo 0\.1\.0/u);
@@ -252,9 +252,9 @@ describe("release catalogue index", () => {
     // The archive and card are already on the remote; only the mutable index
     // names are sent again.
     const metadata = JSON.parse(readFileSync(join(nextDir, "index-release.json"), "utf8"));
-    assert.deepEqual(metadata.packPaths, []);
+    assert.deepEqual(metadata.miniappPaths, []);
     assert.deepEqual(metadata.cards, []);
-    assert.deepEqual(metadata.reusedPacks, ["demo-0.1.0.suitepack"]);
+    assert.deepEqual(metadata.reusedMiniapps, ["demo-0.1.0.suiteminiapp"]);
 
     const calls = [];
     publishPrepared({
@@ -273,17 +273,17 @@ describe("release catalogue index", () => {
     ]);
   });
 
-  // spec: S12.2 — one changed pack does not re-upload the unchanged ones.
-  it("uploads only the packs that changed", async () => {
+  // spec: S12.2 — one changed miniapp does not re-upload the unchanged ones.
+  it("uploads only the miniapps that changed", async () => {
     const root = workspace();
-    const first = await fixturePack(root, { id: "demo", version: "0.1.0" });
-    const second = await fixturePack(root, { id: "other", version: "0.1.0" });
-    const operator = await generatePackKeyPair();
+    const first = await fixtureMiniapp(root, { id: "demo", version: "0.1.0" });
+    const second = await fixtureMiniapp(root, { id: "other", version: "0.1.0" });
+    const operator = await generateMiniappKeyPair();
     const fingerprint = await publisherKeyFingerprint(operator.publicKeyBase64);
     const outDir = join(root, "out");
     await prepareIndex({
       builds: [first.build, second.build],
-      packsDir: first.packsDir,
+      miniappsDir: first.miniappsDir,
       outDir,
       privateKey: operator.secretKeyBase64,
       expectedFingerprint: fingerprint,
@@ -293,7 +293,7 @@ describe("release catalogue index", () => {
 
     // The same demo bytes plus a changed `other` at the same version would be a
     // refusal, so bump it: that is a new entry and must upload.
-    const changed = await fixturePack(root, {
+    const changed = await fixtureMiniapp(root, {
       id: "other",
       version: "0.2.0",
       description: "The second build.",
@@ -301,7 +301,7 @@ describe("release catalogue index", () => {
     const nextDir = join(root, "next");
     const next = await prepareIndex({
       builds: [first.build, changed.build],
-      packsDir: first.packsDir,
+      miniappsDir: first.miniappsDir,
       outDir: nextDir,
       privateKey: operator.secretKeyBase64,
       expectedFingerprint: fingerprint,
@@ -310,21 +310,24 @@ describe("release catalogue index", () => {
       log: () => {},
     });
 
-    assert.deepEqual(next.reused, ["demo-0.1.0.suitepack"]);
+    assert.deepEqual(next.reused, ["demo-0.1.0.suiteminiapp"]);
     const metadata = JSON.parse(readFileSync(join(nextDir, "index-release.json"), "utf8"));
-    assert.deepEqual(metadata.packs.sort(), [
-      "demo-0.1.0.suitepack",
-      "other-0.2.0.suitepack",
+    assert.deepEqual(metadata.miniapps.sort(), [
+      "demo-0.1.0.suiteminiapp",
+      "other-0.2.0.suiteminiapp",
     ]);
-    assert.equal(metadata.packPaths.length, 1);
-    assert.match(metadata.packPaths[0], /other-0\.2\.0\.suitepack$/u);
-    assert.deepEqual(next.index.entries.map((entry) => entry.id), ["demo", "other"]);
+    assert.equal(metadata.miniappPaths.length, 1);
+    assert.match(metadata.miniappPaths[0], /other-0\.2\.0\.suiteminiapp$/u);
+    assert.deepEqual(
+      next.index.entries.map((entry) => entry.id),
+      ["demo", "other"],
+    );
   });
 
   // spec: S12.2
-  it("stages all four mobile packs with cards and keeps the strict index parseable", async () => {
+  it("stages all four mobile miniapps with cards and keeps the strict index parseable", async () => {
     const root = workspace();
-    const packs = [
+    const miniapps = [
       {
         id: "canvas",
         name: "Suite Canvas",
@@ -353,26 +356,26 @@ describe("release catalogue index", () => {
         id: "help",
         name: "Suite Help",
         version: "0.1.3",
-        description: "The repository handbook and code explorer, offline in one pack.",
+        description: "The repository handbook and code explorer, offline in one miniapp.",
         capabilities: [],
         shelf: 4,
       },
     ];
     const fixtures = [];
-    for (const pack of packs) {
+    for (const miniapp of miniapps) {
       fixtures.push(
-        await fixturePack(root, {
-          ...pack,
+        await fixtureMiniapp(root, {
+          ...miniapp,
           platforms: ["desktop", "mobile"],
         }),
       );
     }
 
-    const operator = await generatePackKeyPair();
+    const operator = await generateMiniappKeyPair();
     const outDir = join(root, "four");
     const staged = await prepareIndex({
       builds: fixtures.map((fixture) => fixture.build),
-      packsDir: fixtures[0].packsDir,
+      miniappsDir: fixtures[0].miniappsDir,
       outDir,
       privateKey: operator.secretKeyBase64,
       expectedFingerprint: await publisherKeyFingerprint(operator.publicKeyBase64),
@@ -404,8 +407,8 @@ describe("release catalogue index", () => {
       ]);
     }
 
-    // The same parser a current stable host ships still reads the index.
-    const parsed = parsePackIndexJson(readFileSync(join(outDir, "index.json"), "utf8"));
+    // The same parser a current stable superapp ships still reads the index.
+    const parsed = parseMiniappIndexJson(readFileSync(join(outDir, "index.json"), "utf8"));
     assert.equal(parsed.ok, true);
     if (parsed.ok) assert.equal(parsed.value.entries.length, 4);
   });
@@ -413,12 +416,12 @@ describe("release catalogue index", () => {
   // spec: S12.2
   it("publishes the staged index, signature, archives and cards to the same bucket", async () => {
     const root = workspace();
-    const fixture = await fixturePack(root);
-    const operator = await generatePackKeyPair();
+    const fixture = await fixtureMiniapp(root);
+    const operator = await generateMiniappKeyPair();
     const outDir = join(root, "out");
     await prepareIndex({
       builds: [fixture.build],
-      packsDir: fixture.packsDir,
+      miniappsDir: fixture.miniappsDir,
       outDir,
       privateKey: operator.secretKeyBase64,
       expectedFingerprint: await publisherKeyFingerprint(operator.publicKeyBase64),
@@ -444,8 +447,8 @@ describe("release catalogue index", () => {
       .filter((call) => call[1] === "s3" && call[2] === "cp")
       .map((call) => call[4]);
     assert.deepEqual(uploadTargets, [
-      "s3://suite-store/packs/demo-0.1.0.suitepack",
-      "s3://suite-store/packs/demo-0.1.0.card.json",
+      "s3://suite-store/miniapps/demo-0.1.0.suiteminiapp",
+      "s3://suite-store/miniapps/demo-0.1.0.card.json",
       "s3://suite-store/index.json.sig",
       "s3://suite-store/index.json",
     ]);
@@ -460,7 +463,7 @@ describe("release catalogue index", () => {
 
 describe("release catalogue index refusals", () => {
   // spec: S12.2
-  it("prints the skip sentence and stages nothing when no pack is built", async () => {
+  it("prints the skip sentence and stages nothing when no miniapp is built", async () => {
     const root = workspace();
     const outDir = join(root, "out");
     mkdirSync(outDir, { recursive: true });
@@ -473,8 +476,8 @@ describe("release catalogue index refusals", () => {
       log: (line) => messages.push(line),
     });
 
-    assert.deepEqual(result, { prepared: false, reason: NO_PACKS_MESSAGE });
-    assert.deepEqual(messages, [`${NO_PACKS_MESSAGE}\n`]);
+    assert.deepEqual(result, { prepared: false, reason: NO_MINIAPPS_MESSAGE });
+    assert.deepEqual(messages, [`${NO_MINIAPPS_MESSAGE}\n`]);
     // A stale local index must not survive a release that publishes none.
     assert.equal(existsSync(join(outDir, "index.json")), false);
     // A publish with no staged index says the same thing rather than uploading.
@@ -486,17 +489,17 @@ describe("release catalogue index refusals", () => {
       log: () => {},
     });
     assert.equal(published.published, false);
-    assert.equal(published.reason, NO_PACKS_MESSAGE);
+    assert.equal(published.reason, NO_MINIAPPS_MESSAGE);
   });
 
   // spec: S12.2
   it("fails loudly when the operator key is missing", async () => {
     const root = workspace();
-    const fixture = await fixturePack(root);
+    const fixture = await fixtureMiniapp(root);
     await assert.rejects(
       prepareIndex({
         builds: [fixture.build],
-        packsDir: fixture.packsDir,
+        miniappsDir: fixture.miniappsDir,
         outDir: join(root, "out"),
         expectedFingerprint: "AA:".repeat(31) + "AA",
         log: () => {},
@@ -508,13 +511,13 @@ describe("release catalogue index refusals", () => {
   // spec: S12.2
   it("fails loudly when the fingerprint does not match the pinned value", async () => {
     const root = workspace();
-    const fixture = await fixturePack(root);
-    const operator = await generatePackKeyPair();
-    const other = await generatePackKeyPair();
+    const fixture = await fixtureMiniapp(root);
+    const operator = await generateMiniappKeyPair();
+    const other = await generateMiniappKeyPair();
     await assert.rejects(
       prepareIndex({
         builds: [fixture.build],
-        packsDir: fixture.packsDir,
+        miniappsDir: fixture.miniappsDir,
         outDir: join(root, "out"),
         privateKey: operator.secretKeyBase64,
         expectedFingerprint: await publisherKeyFingerprint(other.publicKeyBase64),
@@ -527,13 +530,13 @@ describe("release catalogue index refusals", () => {
   // spec: S12.2
   it("refuses a published index signed by another operator", async () => {
     const root = workspace();
-    const fixture = await fixturePack(root);
-    const first = await generatePackKeyPair();
-    const other = await generatePackKeyPair();
+    const fixture = await fixtureMiniapp(root);
+    const first = await generateMiniappKeyPair();
+    const other = await generateMiniappKeyPair();
     const outDir = join(root, "out");
     const staged = await prepareIndex({
       builds: [fixture.build],
-      packsDir: fixture.packsDir,
+      miniappsDir: fixture.miniappsDir,
       outDir,
       privateKey: first.secretKeyBase64,
       expectedFingerprint: await publisherKeyFingerprint(first.publicKeyBase64),
@@ -545,7 +548,7 @@ describe("release catalogue index refusals", () => {
     await assert.rejects(
       prepareIndex({
         builds: [fixture.build],
-        packsDir: fixture.packsDir,
+        miniappsDir: fixture.miniappsDir,
         outDir: join(root, "next"),
         privateKey: other.secretKeyBase64,
         expectedFingerprint: await publisherKeyFingerprint(other.publicKeyBase64),
@@ -560,12 +563,12 @@ describe("release catalogue index refusals", () => {
   // spec: S12.2 — a version names its bytes; the archive URL is cached immutably.
   it("refuses to republish a version with different bytes", async () => {
     const root = workspace();
-    const operator = await generatePackKeyPair();
+    const operator = await generateMiniappKeyPair();
     const outDir = join(root, "out");
-    const first = await fixturePack(root, { description: "The first build." });
+    const first = await fixtureMiniapp(root, { description: "The first build." });
     await prepareIndex({
       builds: [first.build],
-      packsDir: first.packsDir,
+      miniappsDir: first.miniappsDir,
       outDir,
       privateKey: operator.secretKeyBase64,
       expectedFingerprint: await publisherKeyFingerprint(operator.publicKeyBase64),
@@ -575,11 +578,11 @@ describe("release catalogue index refusals", () => {
 
     // Same id and version, different manifest, so the archive digest changes.
     const secondRoot = workspace();
-    const changed = await fixturePack(secondRoot, { description: "Changed without a bump." });
+    const changed = await fixtureMiniapp(secondRoot, { description: "Changed without a bump." });
     await assert.rejects(
       prepareIndex({
         builds: [changed.build],
-        packsDir: changed.packsDir,
+        miniappsDir: changed.miniappsDir,
         outDir: join(root, "next"),
         privateKey: operator.secretKeyBase64,
         expectedFingerprint: await publisherKeyFingerprint(operator.publicKeyBase64),
@@ -587,19 +590,19 @@ describe("release catalogue index refusals", () => {
         now: new Date("2026-06-02T00:00:00.000Z"),
         log: () => {},
       }),
-      /bump the pack version/u,
+      /bump the miniapp version/u,
     );
   });
 
   // spec: S12.2
-  it("refuses to publish a pack version below the one already published", async () => {
+  it("refuses to publish a miniapp version below the one already published", async () => {
     const root = workspace();
-    const operator = await generatePackKeyPair();
+    const operator = await generateMiniappKeyPair();
     const outDir = join(root, "out");
-    const first = await fixturePack(root, { version: "0.2.0" });
+    const first = await fixtureMiniapp(root, { version: "0.2.0" });
     await prepareIndex({
       builds: [first.build],
-      packsDir: first.packsDir,
+      miniappsDir: first.miniappsDir,
       outDir,
       privateKey: operator.secretKeyBase64,
       expectedFingerprint: await publisherKeyFingerprint(operator.publicKeyBase64),
@@ -607,11 +610,11 @@ describe("release catalogue index refusals", () => {
       log: () => {},
     });
 
-    const older = await fixturePack(workspace(), { version: "0.1.0" });
+    const older = await fixtureMiniapp(workspace(), { version: "0.1.0" });
     await assert.rejects(
       prepareIndex({
         builds: [older.build],
-        packsDir: older.packsDir,
+        miniappsDir: older.miniappsDir,
         outDir: join(root, "next"),
         privateKey: operator.secretKeyBase64,
         expectedFingerprint: await publisherKeyFingerprint(operator.publicKeyBase64),
@@ -619,24 +622,24 @@ describe("release catalogue index refusals", () => {
         now: new Date("2026-06-02T00:00:00.000Z"),
         log: () => {},
       }),
-      /never moves a pack backwards/u,
+      /never moves a miniapp backwards/u,
     );
   });
 
   // spec: S12.2
   it("refuses a build list that produced no archive", async () => {
     const root = workspace();
-    const operator = await generatePackKeyPair();
+    const operator = await generateMiniappKeyPair();
     await assert.rejects(
       prepareIndex({
         builds: ["true"],
-        packsDir: join(root, "packs"),
+        miniappsDir: join(root, "miniapps"),
         outDir: join(root, "out"),
         privateKey: operator.secretKeyBase64,
         expectedFingerprint: await publisherKeyFingerprint(operator.publicKeyBase64),
         log: () => {},
       }),
-      /produced no \.suitepack/u,
+      /produced no \.suiteminiapp/u,
     );
   });
 });

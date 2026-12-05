@@ -1,12 +1,19 @@
-# Phase 2 of the CI spec: a pull request runs the checks its diff can break, and
-# the root checks stay unconditional. The full fresh gate on `main` lives in
-# main.yml; nightly packaging is Phase 3. Start's Playwright suite left with
-# Start (#314), so there is no e2e job until a host suite marks a pipeline row.
+# Verification on a change: a pull request runs the checks its diff can break,
+# and the merge queue proves the exact SHA it is about to merge.
+#
+# This workflow proves a change; it never publishes and never needs a secret.
+# The nightly owns the full `--fresh` tree and the platform matrix, and
+# release.yml owns publication after a proved SHA. Keeping the three separate is
+# the point: a red check cannot ship, and a publish cannot skip a check.
 #
 # The affected map is scripts/affected.mjs, which reads the workspace graph. A
 # path it does not understand selects every row; it never silently skips one.
-# actionlint lives in `fast` behind the same map (#422): a workflow change runs
-# it, every other pull request and merge does not pay for a Go install.
+# actionlint lives in `fast` behind the same map: a workflow change runs it,
+# every other pull request does not pay for a Go install.
+#
+# Budget: a pull request targets p90 under 5 minutes and a merge queue entry
+# under 10. The per-job timeouts below are the hard ceiling that keeps a hung
+# run from becoming the new normal.
 name: ci
 
 on:
@@ -16,7 +23,6 @@ on:
     # fork) has to start a run, and GitHub only starts one for a listed type.
     types: [opened, synchronize, reopened, labeled]
   merge_group:
-  workflow_dispatch:
 
 permissions:
   contents: read
@@ -32,10 +38,10 @@ jobs:
     timeout-minutes: 5
     outputs:
       matrix: ${{ steps.affected.outputs.matrix }}
+      e2e: ${{ steps.affected.outputs.e2e }}
+      e2e_matrix: ${{ steps.affected.outputs.e2e_matrix }}
       proof_matrix: ${{ steps.affected.outputs.proof_matrix }}
       proof_any: ${{ steps.affected.outputs.proof_any }}
-      e2e: ${{ steps.affected.outputs.e2e }}
-      docs_only: ${{ steps.affected.outputs.docs_only }}
       workflows: ${{ steps.affected.outputs.workflows }}
     steps:
       - name: Checkout
@@ -46,12 +52,9 @@ jobs:
         run: |
           if [ "${GITHUB_EVENT_NAME}" = "merge_group" ]; then
             echo "SUITE_BASE=${{ github.event.merge_group.base_sha }}" >> "$GITHUB_ENV"
-          elif [ "${GITHUB_EVENT_NAME}" = "pull_request" ]; then
+          else
             git fetch --no-tags origin "+refs/heads/${GITHUB_BASE_REF}:refs/remotes/origin/${GITHUB_BASE_REF}"
             echo "SUITE_BASE=origin/${GITHUB_BASE_REF}" >> "$GITHUB_ENV"
-          else
-            git fetch --no-tags origin "+refs/heads/main:refs/remotes/origin/main"
-            echo "SUITE_BASE=origin/main" >> "$GITHUB_ENV"
           fi
       - name: Affected rows
         id: affected
@@ -61,10 +64,12 @@ jobs:
     name: fast
     needs: detect
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 10
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
       - name: pnpm
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
@@ -76,6 +81,21 @@ jobs:
           cache: pnpm
       - name: Install
         run: pnpm install --frozen-lockfile
+      - name: Resolve the base
+        # `lint:changed` and `check:coverage` both read the diff, so the fast job
+        # needs the same base the detect job used. A shallow clone cannot answer
+        # the merge-queue base sha.
+        run: |
+          if [ "${GITHUB_EVENT_NAME}" = "merge_group" ]; then
+            echo "SUITE_BASE=${{ github.event.merge_group.base_sha }}" >> "$GITHUB_ENV"
+          else
+            git fetch --no-tags origin "+refs/heads/${GITHUB_BASE_REF}:refs/remotes/origin/${GITHUB_BASE_REF}"
+            echo "SUITE_BASE=origin/${GITHUB_BASE_REF}" >> "$GITHUB_ENV"
+          fi
+      - name: Changed-line coverage
+        # The 80% bar applies to the lines this change adds in @suite/sync, the
+        # package with the recorded coverage baseline.
+        run: pnpm check:coverage
       - name: Go
         # Only a workflow diff needs actionlint; installing Go on every pull
         # request was the separate `workflows` job (#422).
@@ -88,22 +108,23 @@ jobs:
         if: needs.detect.outputs.workflows == 'true'
         run: |
           go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
-          # SC2016 fires on the intentional single-quoted `node -e` scripts
-          # (release.yml's OIDC claims, weekly.yml's cache filter); the `$` is
-          # for node, not the shell.
+          # SC2016 fires on the intentional single-quoted `node -e` scripts;
+          # the `$` is for node, not the shell.
           "$(go env GOPATH)/bin/actionlint" -ignore 'SC2016' .github/workflows/*.yml
       - name: Spec check (when the spec is present)
         if: hashFiles('scripts/spec.test.mjs') != ''
         run: node --test scripts/spec.test.mjs
-      - name: Docs links
-        run: pnpm docs:check
+      - name: Fast gate
+        # The same command a person runs after an edit: lint, types, the
+        # architecture boundary, the floor, the test layout and docs links.
+        run: pnpm check:fast
       - name: Docs index
         run: pnpm docs:index
       - name: Docs index check
         run: pnpm docs:index:check
       - name: Release tables
         # The release page and README are generated; a hand-edited or stale
-        # table must not land. This also runs in the gate's scripts row.
+        # table must not land.
         run: node scripts/release-status.mjs --check-readme
       - name: Scripts without a build
         run: >-
@@ -119,33 +140,18 @@ jobs:
           scripts/delivery-signals.test.mjs
           scripts/flatpak-remote.test.mjs
 
-  dependency-review:
-    name: dependency-review
-    # Evidence, not a required check: the aggregator does not wait for it.
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: read
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Review dependency changes
-        uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
-
   apps:
     name: apps (${{ matrix.repo }})
     needs: detect
     # A fork pull request runs fast checks only until a maintainer labels it
-    # `ci:full`; same-repo PRs, the merge queue and dispatch run as before
-    # (C2.4).
+    # `ci:full`; same-repo PRs and the merge queue run as before (C2.4).
     if: >-
       needs.detect.result == 'success' && needs.detect.outputs.matrix != '' &&
       (github.event_name != 'pull_request' ||
        github.event.pull_request.head.repo.full_name == github.repository ||
        contains(github.event.pull_request.labels.*.name, 'ci:full'))
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.detect.outputs.matrix) }}
@@ -193,27 +199,76 @@ jobs:
         if: matrix.repo != 'none'
         run: node scripts/gate.mjs --only "${{ matrix.repo }}" --no-e2e
 
-  proof:
-    name: proof (${{ matrix.repo }})
-    # Evidence, not a required check (matching C8.3 for Revyl): runs only for
-    # the desktop rows whose diff can break them, writes the "Proof of
-    # Changes" block to the step summary, and uploads screenshot/trace
-    # artifacts.
-    #
-    # On a pull request it waits for the `proof` label: the same harness, on
-    # demand, instead of a screenshot artifact per push (#407). A manual
-    # dispatch still runs it, so the mechanism is reachable without a label.
+  e2e:
+    name: e2e (${{ matrix.repo }})
+    # The seam for the first superapp suite: no pipeline row marks e2e today, so
+    # this job is skipped and costs nothing. When a row does, the affected map
+    # selects it and the row's own Playwright suite runs through the gate, the
+    # same command a person runs (C3.2).
     needs: detect
     if: >-
-      needs.detect.result == 'success' && needs.detect.outputs.proof_matrix != '' &&
-      (github.event_name == 'workflow_dispatch' ||
-       (github.event_name == 'pull_request' &&
-        contains(github.event.pull_request.labels.*.name, 'proof'))) &&
+      needs.detect.result == 'success' &&
+      needs.detect.outputs.e2e == 'true' &&
+      needs.detect.outputs.e2e_matrix != '' &&
       (github.event_name != 'pull_request' ||
        github.event.pull_request.head.repo.full_name == github.repository ||
        contains(github.event.pull_request.labels.*.name, 'ci:full'))
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.detect.outputs.e2e_matrix) }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 12.17.0
+      - name: Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install
+        run: pnpm install --frozen-lockfile
+      - name: Xvfb
+        run: sudo apt-get update && sudo apt-get install -y xvfb
+      - name: Gate and e2e ${{ matrix.repo }}
+        run: node scripts/gate.mjs --only "${{ matrix.repo }}"
+
+  dependency-review:
+    name: dependency-review
+    # Evidence, not a required check: the aggregator does not wait for it.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Review dependency changes
+        uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+
+  proof:
+    name: proof (${{ matrix.repo }})
+    # Evidence, not a required check. Runs only for the desktop rows whose diff
+    # can break them, writes the "Proof of Changes" block to the step summary,
+    # and uploads screenshot/trace artifacts. On a pull request it waits for
+    # the `proof` label; a dispatch is not offered here because this workflow
+    # is the change proof, not a manual harness.
+    needs: detect
+    if: >-
+      needs.detect.result == 'success' && needs.detect.outputs.proof_matrix != '' &&
+      github.event_name == 'pull_request' &&
+      contains(github.event.pull_request.labels.*.name, 'proof') &&
+      (github.event.pull_request.head.repo.full_name == github.repository ||
+       contains(github.event.pull_request.labels.*.name, 'ci:full'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.detect.outputs.proof_matrix) }}
@@ -247,44 +302,26 @@ jobs:
           path: .dev/proof/
           retention-days: 14
 
-  full-gate:
-    name: full-gate
-    # Kept for an on-demand full tree until Phase 3's nightly owns it.
-    if: github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: pnpm
-        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        with:
-          version: 12.17.0
-      - name: Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 22
-          cache: pnpm
-      - name: Install
-        run: pnpm install --frozen-lockfile
-      - name: Fresh gate
-        run: node scripts/gate.mjs --fresh --no-e2e
-
   ci:
     name: ci
+    # The only required check. It reports success only when every needed job
+    # succeeded or was skipped with a reason (C2.2); evidence jobs such as
+    # dependency-review and proof are deliberately absent from `needs`.
     if: always()
-    needs: [detect, fast, apps, full-gate]
+    needs: [detect, fast, apps, e2e]
     runs-on: ubuntu-latest
     steps:
       - name: Aggregate
         run: |
           test "${{ needs.detect.result }}" = "success"
           test "${{ needs.fast.result }}" = "success"
-          if [ "${{ needs.apps.result }}" != "success" ] && [ "${{ needs.apps.result }}" != "skipped" ]; then
-            echo "apps: ${{ needs.apps.result }}"
+          apps="${{ needs.apps.result }}"
+          e2e="${{ needs.e2e.result }}"
+          if [ "${apps}" != "success" ] && [ "${apps}" != "skipped" ]; then
+            echo "apps: ${apps}"
             exit 1
           fi
-          if [ "${{ needs.full-gate.result }}" != "success" ] && [ "${{ needs.full-gate.result }}" != "skipped" ]; then
-            echo "full-gate: ${{ needs.full-gate.result }}"
+          if [ "${e2e}" != "success" ] && [ "${e2e}" != "skipped" ]; then
+            echo "e2e: ${e2e}"
             exit 1
           fi

@@ -21,7 +21,7 @@ in the workbench page **Workbench → UI inspirations**
 ## The chosen base
 
 **Radix primitives + Tailwind + CSS-variable tokens.** No Mantine: its theme is a JavaScript object
-the pack would have to own, so it cannot be driven by the values a host injects after first paint.
+the miniapp would have to own, so it cannot be driven by the values a superapp injects after first paint.
 No CVA: `cx()` is twelve lines and `Record<Variant, string>` already covers the variants.
 
 Radix owns the behaviour that is easy to get subtly wrong. `Modal` is Radix Dialog, so focus-in,
@@ -36,7 +36,7 @@ with the app, and an app that owns a genuinely richer component keeps it.
 bump. The package is built with `tsc`; there is no conditional source entry, so the `dist/` a consumer
 resolves is the same `dist/` Tailwind scans.
 
-**Then import the chrome stylesheet.** A host that draws `@suite/ui/chrome` imports
+**Then import the chrome stylesheet.** A superapp that draws `@suite/ui/chrome` imports
 `@suite/ui/chrome.css` once, after Tailwind's theme and utilities:
 
 ```css
@@ -44,8 +44,8 @@ resolves is the same `dist/` Tailwind scans.
 @import "@suite/ui/chrome.css";
 ```
 
-The card, the library grid, Settings, the Command Surface, Screens and the pack rail are defined
-there once. A host keeps only the page geometry and surface treatment it owns — Desk's page padding
+The card, the library grid, Settings, the Command Surface, Screens and the miniapp rail are defined
+there once. A superapp keeps only the page geometry and surface treatment it owns — Desk's page padding
 and quiet card gradient, Go's notch and safe-area insets — never a second copy of a component.
 
 **Then teach Tailwind to scan it.** Tailwind 4 does not read `node_modules`, so without this
@@ -59,16 +59,16 @@ stylesheet that declares it:
 
 React 19 is a peer dependency. `@radix-ui/react-dialog` is the package's only runtime dependency.
 
-### The tokens a host publishes
+### The tokens a superapp publishes
 
 | Layer | Published as | Source |
 | --- | --- | --- |
 | Colour roles | `--canvas`, `--ink`, `--accent`, … | `cssVariables(preset, mode)` |
 | Type, density, legibility, radius, shadow, motion | `--text-*`, `--control-*`, `--radius-*`, `--shadow-*`, `--duration-*` | `scaleVariables(density, legibility)` |
 
-`@suite/theme` publishes both records, and the host publishes them together. `themeCss()` in
-`hosts/desk` writes the colour roles and `scaleVariables(DEFAULT_DENSITY)` into one `:root` sheet,
-inserted before the first paint (the host lane that closed this gap is #445). A pack reads
+`@suite/theme` publishes both records, and the superapp publishes them together. `themeCss()` in
+`superapps/desk` writes the colour roles and `scaleVariables(DEFAULT_DENSITY)` into one `:root` sheet,
+inserted before the first paint (the superapp lane that closed this gap is #445). A miniapp reads
 `var(--token)` from that document and imports neither `@suite/theme` nor a stylesheet; a theme
 change moves both layers together.
 
@@ -77,11 +77,11 @@ Density is room and type is size, so a tablet that needs both larger asks the se
 floor. The axis is additive and defaults to `default`, which publishes nothing, so a phone that
 never opts in renders the record that shipped.
 
-The components keep fallbacks for a document with no host sheet — a story, a unit test, or a pack
+The components keep fallbacks for a document with no superapp sheet — a story, a unit test, or a miniapp
 opened outside Suite. They are the values that already shipped, so the fallbacks change no pixel
 when the published layer arrives.
 
-The rule inside this package is the same one a pack must follow: every colour, radius, shadow and
+The rule inside this package is the same one a miniapp must follow: every colour, radius, shadow and
 duration is a `var(--token)`, never a hex, `bg-black`, `rounded-2xl`, `shadow-lg` or
 `duration-200`. `src/tokenLiterals.test.ts` fails the package if one appears.
 
@@ -89,7 +89,7 @@ duration is a `var(--token)`, never a hex, `bg-black`, `rounded-2xl`, `shadow-lg
 
 | Export | What it is |
 | --- | --- |
-| `AppShell` | The pack's frame: a titled header with optional leading and trailing slots (or a caller's `header` bar), an optional navigation region, and the content slot. `navigationMode` is `auto · rail · drawer · stacked`: rail at `>= 1200`, drawer at `768–1199`, stacked below `768`, and `auto` picks that from `useViewport()`. |
+| `AppShell` | The miniapp's frame: a titled header with optional leading and trailing slots (or a caller's `header` bar), an optional navigation region, and the content slot. `navigationMode` is `auto · rail · drawer · stacked`: rail at `>= 1200`, drawer at `768–1199`, stacked below `768`, and `auto` picks that from `useViewport()`. |
 | `ListView` | A single-select listbox: click or arrow/Home/End to select, Enter to open, optional sections, `EmptyState` when empty. |
 | `DetailView` | A detail pane: title, subtitle, header actions, scrolling body, optional sticky footer. |
 | `MasterDetail` | List plus record at tablet/desktop; list→record with a real Back control at phone. Takes nodes; owns no selection. |
@@ -107,22 +107,22 @@ duration is a `var(--token)`, never a hex, `bg-black`, `rounded-2xl`, `shadow-lg
 | `AppMark` | An app's glyph on a themed tile, in `currentColor`. |
 | `MenuBar` | The cross-app top bar in seven named zones. Takes nodes; owns no app's state. |
 | `SyncPill` | Sync state as one control: `synced`, `syncing`, `offline`, `conflict`, … |
-| `HostTabBar` | The host's tab strip, built on `MenuBar`. Import it from `@suite/ui/chrome`. |
-| `NewTabPicker` | The two-level new-tab picker: packs, their documents, Screens and host actions. Import it from `@suite/ui/chrome`. |
+| `SuperappTabBar` | The superapp's tab strip, built on `MenuBar`. Import it from `@suite/ui/chrome`. |
+| `NewTabPicker` | The two-level new-tab picker: miniapps, their documents, Screens and superapp actions. Import it from `@suite/ui/chrome`. |
 | `PrivacyLine` | The one privacy sentence, said the same way everywhere. |
 | `menuKeys` | WAI-ARIA keyboard helpers for a `menubar` and its nested menus. |
-| `cx`, `FOCUS_RING`, `MOTION` | The class helpers a pack needs to compose its own control. |
+| `cx`, `FOCUS_RING`, `MOTION` | The class helpers a miniapp needs to compose its own control. |
 
 `ImportMenu` is internal to `Launch`; its `ImportOption` type is exported because `LaunchProps`
 uses it. The former `Dialog` wrapper and the unused `defaultWorkspace` helpers were deleted: no
-pack imported them, and `Modal` plus an app's heading covers the same job.
+miniapp imported them, and `Modal` plus an app's heading covers the same job.
 
 ## Layout shells
 
 `AppShell`, `ListView` and `DetailView` are layout primitives, not a router or a store. They take
 nodes, and the caller keeps the selected id, the open record and the navigation choice. `AppShell`
-is the pack's content frame: **the host owns the window chrome and the cross-app `MenuBar`, and a
-pack draws its content inside `AppShell`.** A pack with a genuinely different chrome keeps its own
+is the miniapp's content frame: **the superapp owns the window chrome and the cross-app `MenuBar`, and a
+miniapp draws its content inside `AppShell`.** A miniapp with a genuinely different chrome keeps its own
 frame rather than bending this one.
 
 ```tsx
@@ -142,17 +142,17 @@ frame rather than bending this one.
 </AppShell>
 ```
 
-The default header is the page title. A pack that already draws the cross-app `MenuBar` passes it as
+The default header is the page title. A miniapp that already draws the cross-app `MenuBar` passes it as
 `header` instead; the caller's bar then owns the heading order, and the shell adds no `<h1>` of its
 own. `navigationClassName` paints the navigation landmark, which is how Planner and Budget keep
 their rail on the panel surface rather than the canvas.
 
-The desktop navigation column is `--shell-nav-width` (default `14rem`). A pack that lets a person
+The desktop navigation column is `--shell-nav-width` (default `14rem`). A miniapp that lets a person
 resize its rail sets that variable on the shell instead of forking the frame; Help's explorer does
 exactly that.
 
 `navigationMode` is the three-way contract: `auto` is a rail at desktop, a focus-trapped drawer at
-tablet and a stacked region at phone; `rail`, `drawer` and `stacked` pin one arrangement. A pack
+tablet and a stacked region at phone; `rail`, `drawer` and `stacked` pin one arrangement. A miniapp
 with its own bar (a `MenuBar` passed as `header`) still gets a drawer trigger — the shell adds a
 thin strip below the caller's bar rather than reaching into markup it does not own; a caller that
 already draws a hamburger passes `navigationTriggerPlacement="none"` and drives `navigationOpen`
@@ -170,25 +170,25 @@ pattern: one roving tab stop, arrows move selection and focus (wrapping), Home/E
 and Enter calls `onActivate`. Every colour, radius, shadow and duration is a `var(--token)` from
 `@suite/theme`; no shell names an app, a route or a domain type.
 
-## Host chrome
+## Superapp chrome
 
-`HostTabBar` and `NewTabPicker` draw the window a host owns. They live at the `@suite/ui/chrome`
-subpath, not in the pack-safe entry: a pack imports `@suite/ui` and never reaches host chrome by
+`SuperappTabBar` and `NewTabPicker` draw the window a superapp owns. They live at the `@suite/ui/chrome`
+subpath, not in the miniapp-safe entry: a miniapp imports `@suite/ui` and never reaches superapp chrome by
 accident. Desk and Go import `@suite/ui/chrome`.
 
 The chrome's styles are part of that boundary. `@suite/ui/chrome.css` defines every semantic class
-the chrome components render, and the hosts import it instead of carrying the rules themselves. The
+the chrome components render, and the superapps import it instead of carrying the rules themselves. The
 workbench loads the same file inside a scoped wrapper, so a story is painted by the package rather
-than by whichever host happened to open it.
+than by whichever superapp happened to open it.
 
-The split is also a review rule. A pack that draws a tab strip would put a second bar inside the
-host's; a pack that offers a picker would duplicate the host's launcher. Pack content belongs in
+The split is also a review rule. A miniapp that draws a tab strip would put a second bar inside the
+superapp's; a miniapp that offers a picker would duplicate the superapp's launcher. Miniapp content belongs in
 `AppShell`, `ListView`, `DetailView` and the primitives.
 
 ## Storybook and axe
 
-Stories live beside the component (`src/**/*.stories.tsx`). The preview paints the host's colour
-record and scale record on the story document, so a story is measured under the same tokens a pack
+Stories live beside the component (`src/**/*.stories.tsx`). The preview paints the superapp's colour
+record and scale record on the story document, so a story is measured under the same tokens a miniapp
 gets. The toolbar switches **preset** (Suite, Warm, Solarized, Catppuccin), **mode** (light, dark) and
 **density** (compact, cozy, comfortable); that is the second-theme proof — the surface changes
 without a component changing.
@@ -198,31 +198,31 @@ than waiting for someone to open the accessibility panel.
 
 ### The workbench
 
-The package's Storybook is the one workbench. It holds the primitives, the host chrome, the
-patterns and one surface per pack:
+The package's Storybook is the one workbench. It holds the primitives, the superapp chrome, the
+patterns and one surface per miniapp:
 
 ```sh
 mise exec -- pnpm --filter @suite/ui storybook
 ```
 
-- `Workbench/Library` is the generated catalog. Story tags (`pack:`, `layer:`, `status:`) are the
+- `Workbench/Library` is the generated catalog. Story tags (`miniapp:`, `layer:`, `status:`) are the
   index; `scripts/index-stories.mjs` writes `stories.index.json`, and `check` fails if it is stale.
-- `Workbench/Host shell` mounts the real `HostTabBar`, `NewTabPicker` and `SyncPill` with fixture
+- `Workbench/Superapp shell` mounts the real `SuperappTabBar`, `NewTabPicker` and `SyncPill` with fixture
   tabs. `Workbench/Patterns/New tab` and `Workbench/Foundations/Content` are the first pattern and
   content pages.
-- `Workbench/Theme matrix` links the four pack surfaces across every preset and mode; the pack
-  stories live in `packs/*/workbench` and import the pack's own stylesheet. Help's story lives in
-  `.storybook/workbench/packs` because the frozen Help app typechecks the pack renderer without
-  Storybook types; moving it would add Storybook to that pack's typecheck.
+- `Workbench/Theme matrix` links the four miniapp surfaces across every preset and mode; the miniapp
+  stories live in `miniapps/*/workbench` and import the miniapp's own stylesheet. Help's story lives in
+  `.storybook/workbench/miniapps` because the frozen Help app typechecks the miniapp renderer without
+  Storybook types; moving it would add Storybook to that miniapp's typecheck.
 - The Storybook MCP server is at `http://localhost:6007/mcp` while Storybook runs. It serves
   `docs-list`, `docs-show` and `test-run`; the component manifest is on, so an agent can read real
   props instead of guessing.
-- `capture:workbench` writes local screenshots of the pack matrix under `.artifacts/workbench/`.
+- `capture:workbench` writes local screenshots of the miniapp matrix under `.artifacts/workbench/`.
   There is no hosted visual service in the required path.
 
 The owner starts Storybook; the repository's headless rule applies to agents. Read
 [`packages/ui/AGENTS.md`](AGENTS.md) and the
-[Storybook workbench](../../docs/design/storybook-workbench.md) before adding a story.
+[Storybook workbench](../../docs/developer/how-to/storybook-workbench.md) before adding a story.
 
 ```sh
 pnpm --filter @suite/ui test           # jsdom unit tests, including the token-literal guard
@@ -231,14 +231,14 @@ pnpm --filter @suite/ui build-storybook
 pnpm --filter @suite/ui check          # build, typecheck, both test runs, index check, storybook build
 ```
 
-## Migrating a pack
+## Migrating a miniapp
 
-The first consumer is Budget (#420). A pack migrates one screen at a time; nothing below changes
-the pack contract.
+The first consumer is Budget (#420). A miniapp migrates one screen at a time; nothing below changes
+the miniapp contract.
 
-1. **Make the tokens reachable.** Add the `@source` line above. The host's sheet already carries
-   both the colour and scale records, so the pack reads `var(--token)` and imports nothing; a token
-   layer arrives with no pack edit.
+1. **Make the tokens reachable.** Add the `@source` line above. The superapp's sheet already carries
+   both the colour and scale records, so the miniapp reads `var(--token)` and imports nothing; a token
+   layer arrives with no miniapp edit.
 2. **Replace the local duplicates.** Import `Button`, `IconButton`, `EmptyState`, `Field`, `Modal`,
    `Toast`, `Launch`, `AppMark` and `MenuBar` from `@suite/ui`. A local wrapper is fine when it only
    adds layout, as Budget's `IconButton` and `EmptyState` wrappers already do.
@@ -249,7 +249,7 @@ the pack contract.
 5. **Replace literals with the published steps** (`rounded-xl`, `shadow-2xl`,
    `text-[length:var(--text-*)]`). Do not tidy the type scale while migrating; the five roles are
    the values that shipped.
-6. **Run the pack's own tests and the shared stories.** A pack does not need a Storybook copy; the
+6. **Run the miniapp's own tests and the shared stories.** A miniapp does not need a Storybook copy; the
    shared stories are the contract.
 
 ### One screen, before and after
@@ -276,8 +276,8 @@ per row action instead of three.
 
 - **A richer component wins.** Canvas's toast is a stack with pause-on-hover and remaining-time
   tracking. Sharing one notice would be a downgrade, so Canvas keeps its own.
-- **A pack-specific shape with one consumer wins.** A React Flow node, Budget's money input, or a
-  chart belongs to that pack until a second consumer exists.
+- **A miniapp-specific shape with one consumer wins.** A React Flow node, Budget's money input, or a
+  chart belongs to that miniapp until a second consumer exists.
 - **A genuinely different chrome wins.** A full-screen editor or a barless canvas should keep its
   own layout rather than bend the seven zones.
 

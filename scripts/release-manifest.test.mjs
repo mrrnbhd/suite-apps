@@ -5,10 +5,10 @@
  * spec: D2.1
  */
 import assert from "node:assert/strict";
-import { mkdtempSync, writeFileSync, readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { spawnSync } from "node:child_process";
 import { describe, it } from "node:test";
 import { apkIdentityFor, buildManifest, sha256File, windowsAppId } from "./release-manifest.mjs";
 
@@ -140,7 +140,7 @@ describe("release manifest", () => {
 });
 
 describe("APK channel identity", () => {
-  const config = JSON.parse(readFileSync(join(ROOT, "hosts/go/app.config.json"), "utf8"));
+  const config = JSON.parse(readFileSync(join(ROOT, "superapps/go/app.config.json"), "utf8"));
 
   it("records the stable version name and the base with digit 0", () => {
     const identity = apkIdentityFor(config, "stable");

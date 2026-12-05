@@ -18,8 +18,8 @@ import {
   DENSITIES,
   DENSITY_LABELS,
   DENSITY_SCALE,
-  DURATIONS,
   DURATION_SCALE,
+  DURATIONS,
   EASE_STANDARD,
   HUE_ROLES,
   LEGIBILITIES,
@@ -50,7 +50,11 @@ function table(headers, rows) {
 function roleTable(roles, extra = () => []) {
   return table(
     ["Role", "Custom property", ...extra().map(([heading]) => heading)],
-    roles.map((role) => [`\`${role}\``, `\`--${role}\``, ...extra().map(([, value]) => value(role))]),
+    roles.map((role) => [
+      `\`${role}\``,
+      `\`--${role}\``,
+      ...extra().map(([, value]) => value(role)),
+    ]),
   );
 }
 
@@ -111,7 +115,7 @@ ${roleTable(HUE_ROLES)}
 
 ### Chart
 
-One chart vocabulary for every pack.
+One chart vocabulary for every miniapp.
 
 ${roleTable(CHART_ROLES)}
 
@@ -129,10 +133,7 @@ ${table(
 Body text targets ${CONTRAST_TEXT}:1. The table measures every paint/ink pair in every preset
 and mode. A ratio below the floor is a palette defect, not a component choice.
 
-${table(
-  ["Preset", "Mode", "Paint", "Ink", "Ratio", "Text"],
-  contrastRows(),
-)}
+${table(["Preset", "Mode", "Paint", "Ink", "Ratio", "Text"], contrastRows())}
 
 ## Type
 
@@ -145,7 +146,17 @@ ${TYPE_ROLES.map((role) => `| \`${role}\` | ${TYPE_SCALE[role].size} | ${TYPE_SC
 Density changes room, never type.
 
 ${table(
-  ["Density", "Label", "Control", "Small control", "Padding", "Small padding", "Gap", "Small gap", "Row padding"],
+  [
+    "Density",
+    "Label",
+    "Control",
+    "Small control",
+    "Padding",
+    "Small padding",
+    "Gap",
+    "Small gap",
+    "Row padding",
+  ],
   DENSITIES.map((density) => [
     `\`${density}\``,
     DENSITY_LABELS[density],

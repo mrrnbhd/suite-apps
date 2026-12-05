@@ -21,11 +21,11 @@ export default defineConfig({
   resolve: {
     alias: {
       "@suite/theme": path.join(root, "../theme/src/index.ts"),
-      "@": path.join(root, "../../packs/help/pack/src/renderer"),
+      "@": path.join(root, "../../miniapps/help/pack/src/renderer"),
     },
   },
   optimizeDeps: {
-    // Loro ships a wasm-bindgen entry; pre-bundling it breaks the wasm URL on the pack
+    // Loro ships a wasm-bindgen entry; pre-bundling it breaks the wasm URL on the miniapp
     // workbench stories.
     exclude: ["loro-crdt"],
   },

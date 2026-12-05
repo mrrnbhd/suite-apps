@@ -5,31 +5,33 @@ each app:
 
 | Before editing | Read | Gate |
 | --- | --- | --- |
-| `packs/canvas` | `packs/canvas/pack/README.md` | `node scripts/gate.mjs --only canvas` |
-| `packs/planner` | `packs/planner/pack/README.md` | `node scripts/gate.mjs --only planner` |
-| `packs/budget` | `packs/budget/README.md` and `packs/budget/pack/README.md` | `node scripts/gate.mjs --only budget` |
-| `packs/help` | `packs/help/pack/README.md` | `node scripts/gate.mjs --only help` |
-| `hosts/go` | `hosts/go/AGENTS.md` | `node scripts/gate.mjs --only go` |
+| `miniapps/canvas` | `miniapps/canvas/pack/README.md` | `node scripts/gate.mjs --only canvas` |
+| `miniapps/planner` | `miniapps/planner/pack/README.md` | `node scripts/gate.mjs --only planner` |
+| `miniapps/budget` | `miniapps/budget/README.md` and `miniapps/budget/pack/README.md` | `node scripts/gate.mjs --only budget` |
+| `miniapps/help` | `miniapps/help/pack/README.md` | `node scripts/gate.mjs --only help` |
+| `superapps/go` | `superapps/go/AGENTS.md` | `node scripts/gate.mjs --only go` |
 | `services/relay` | `services/relay/README.md` and `docs/` | `node scripts/gate.mjs --only sync` |
-| `hosts/desk` | `hosts/desk/AGENTS.md` and `README.md` | `node scripts/gate.mjs --only desk` |
+| `superapps/desk` | `superapps/desk/AGENTS.md` and `README.md` | `node scripts/gate.mjs --only desk` |
 
 The full gate is `node scripts/gate.mjs`; `--fresh` proves the commit rather
-than the working tree. Use `mise exec --` so the Node and pnpm versions pinned
+than the working tree. The root scripts a person and CI share are
+`pnpm check:fast` (edit loop), `pnpm check:changed` (affected rows) and
+`pnpm check` (full gate). Use `mise exec --` so the Node and pnpm versions pinned
 in `package.json` resolve.
-Every app's row is now its own pack; no row runs a shell. The gate runs a row's
+Every app's row runs its own checks; no row runs a shell. The gate runs a row's
 e2e suite after the repository checks pass, under `xvfb-run` when there is no
 display; no row marks one today, so `--no-e2e` changes nothing until the first
-host suite.
+e2e suite.
 Desktop Proof of Changes (`@proof` specs, `scripts/proof-of-changes.mjs`, and
 artifact paths) is documented in
-[docs/operate/proof.md](docs/operate/proof.md).
+[Proof of Changes](./docs/developer/how-to/proof-of-changes.md).
 
 CI is the independent proof: the merge queue runs the affected rows and proves
 the exact SHA, `main` on push runs the prelude only to confirm the trunk SHA
 resolves, and the nightly keeps the full gate. A full `--fresh` run stays
 available by dispatch. The old `vm` remote, its
 `scripts/ci/` hook and the `suite-dev` gate are retired; `suite-dev` remains only the LAN Flatpak test
-host.
+machine.
 
 ## Publishing and archives
 
@@ -43,7 +45,7 @@ host.
 - `suite-planner`, `suite-budget` and `suite-sync` are still active repositories. Desktop apps now
   ship as Flatpaks from the signed OSTree remote. `suite-sync` is retired as a shipped app (#315): the
   signed remote keeps its last published ref, and the relay is still the server's separate trust
-  boundary, becoming a host capability.
+  boundary, becoming a superapp capability.
 - Archiving a repository **keeps its release assets downloadable**; it only
   stops new releases. There are no per-app `latest-linux.yml` feeds to preserve:
   the Flatpak remote is the update path. The `sync-v<version>` relay tarballs are
@@ -71,10 +73,15 @@ to `main` is only an explicit owner checkpoint.
 - A repository-root script must name its own packages. Bare `pnpm -r` now means
   every workspace project and recurses through every app. `typecheck` and
   `build` are already scoped; keep them that way.
-- `@suite/desktop` is the shared Electron policy package. The host is the only
+- `@suite/desktop` is the shared Electron policy package. The superapp is the only
   Electron app left.
-- Biome and Vitest versions are per-repo on purpose. Do not hoist a newer one
-  without running the owning app's gate.
+- One root toolchain: `tsconfig.base.json`, `biome.json` and the Vitest entry at
+  the repository root. A package override is only for a real platform or build
+  need (React `jsx`, DOM vs Node `lib`, a build output). Do not add a package
+  Biome config or a second Vitest pattern.
+- Effect 4.2.0 and `@effect/vitest` 4.2.0 are pinned exactly at the root and move
+  together. Do not add a second FP utility library.
+- No Nx, Turborepo or remote cache. pnpm's workspace graph is the scheduler.
 
 ## Product constraints
 
@@ -91,7 +98,7 @@ These still hold, from the old workspace skill:
 - Keep the renderer sandboxed (`contextIsolation`, `sandbox`, no
   `nodeIntegration`).
 - Conventional commits. A decision that changes the shape updates the owning app's
-  `docs/reference/decisions.md`, or [docs/reference/decisions.md](docs/reference/decisions.md)
+  `docs/developer/reference/decisions.md`, or [Decisions](./docs/developer/reference/decisions.md)
   when it spans apps.
 
 ## Skill routing and precedence
@@ -108,10 +115,10 @@ not run Claude Code or Codex hook manifests, so keep enforceable checks in the g
    `Context.Service`/`Layer`, `@effect/vitest`, `production.md` and `code-review.md`. Do not mix
    Effect 3 and Effect 4.
 3. **Requirements and quality bar:** use `interview-me` before a non-trivial feature.
-   `CONSTRAINTS.md` is the written bar once `constraint-driven-development` creates it; until then
-   `docs/spec/standards.md` and the gate are the current bar. Never weaken a check to pass.
+   Read [CONSTRAINTS.md](CONSTRAINTS.md) before writing code; it is the written bar.
+   Do not weaken it to make a change pass. Never weaken a check to pass.
 4. **UI and design:** defer to `impeccable`, [`DESIGN.md`](DESIGN.md) and the
-   [Storybook workbench](docs/design/storybook-workbench.md).
+   [Storybook workbench](./docs/developer/how-to/storybook-workbench.md).
 5. **Orchestration:** Orca owns worktrees and multi-agent coordination. Never delete an Orca-managed
    worktree by hand.
 6. **CI, git and security:** use `ci-cd-and-automation`, `git-workflow-and-versioning`,
@@ -121,34 +128,43 @@ not run Claude Code or Codex hook manifests, so keep enforceable checks in the g
    prose pass (`--profile=docs`; `--profile=commit` for commits). Do not let a prose pass rewrite
    `CONSTRAINTS.md`, `PRODUCT.md`, `DESIGN.md` or the spec.
 
+## Learning more about Effect
+
+This repository uses the Effect TypeScript library (4.x, pinned exactly).
+
+Before writing any Effect code, first read `node_modules/effect/AGENTS.md`
+**completely**, and follow the links in the file when required. If you need to
+learn more about a particular Effect API or concept that the guide does not
+cover, search the source in `node_modules/effect/src`. Once Effect is installed,
+that package and its source are the authority over any remembered API.
+
 ## Design work
 
 - Before any UI work, load the `impeccable` skill and read [`DESIGN.md`](DESIGN.md).
-  [`docs/design/README.md`](docs/design/README.md) is the map.
-- Read the [Storybook workbench](docs/design/storybook-workbench.md) and query the Storybook MCP
+  [Design](./docs/developer/explanation/design-system.md) is the map.
+- Read the [Storybook workbench](./docs/developer/how-to/storybook-workbench.md) and query the Storybook MCP
   (`docs-list`, `docs-show`) before guessing a component prop. The workbench is
   `packages/ui/.storybook` on `http://localhost:6007`.
 - Build from `@suite/ui` and `@suite/theme` tokens. A local palette, raw px font size,
   radius or shadow is a bug, not a style choice.
 - A component is done with a story, an axe-green render, a `play` test where it
-  interacts, and a local screenshot. Packs import `@suite/ui`; only Desk and Go import
+  interacts, and a local screenshot. Miniapps import `@suite/ui`; only Desk and Go import
   `@suite/ui/chrome`.
 - Run `mise exec -- pnpm --filter @suite/ui check` and
   `mise exec -- node scripts/docs-check.mjs` for a design change.
 
 ## Documentation
 
-- Cross-app docs live in `docs/` in six sections: `start/`, `design/`, `build-a-pack/`, `host/`,
-  `operate/` and `reference/`. Module narratives are in `docs/modules/`, tours in `docs/tours/`, and
-  the normative contract in `docs/spec/`. Each app keeps its `docs/` beside its code under
-  `hosts/`, `packs/` or `services/`.
+- Cross-app docs live in `docs/` in three sections: `handbook/` for a person using Suite,
+  `developer/` for a person changing it, and `spec/` for the normative contract. Each app keeps its
+  `docs/` beside its code under `superapps/`, `miniapps/` or `services/`.
 - State a fact once. Fix the page that holds it and link from the rest. Never restate a version;
   link to `package.json` or the changelog.
 - Docs describe the repository as it is. A layout change is a decision in
-  `docs/reference/decisions.md` before a page instructs it.
-- Run `node scripts/docs-check.mjs` with any docs change. For the explorer's authored layer, run
-  `pnpm docs:index:check`; `pnpm docs:coverage` reports the remaining gaps without failing. Canvas
-  also runs its own `docs:check`, `docs:symbols` and `shape`.
+  `docs/developer/reference/decisions.md` before a page instructs it.
+- Run `node scripts/docs-check.mjs` with any docs change. Run `pnpm docs:index:check` when a page
+  or a code path moves; `pnpm docs:coverage` reports the remaining explorer gaps without failing.
+  Canvas also runs its own `docs:check`, `docs:symbols` and `shape`.
 
 If a change needs another app edited to work, stop and coordinate; changing a
 sibling to make one app pass is not the fix.

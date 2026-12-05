@@ -1,0 +1,94 @@
+{
+  "name": "@suite/miniapp-runtime",
+  "version": "0.17.0",
+  "description": "The miniapp-side runtime: the window.suite bridge, superapp service types, the document replica, the atomic main-process store, and the shared sync lifecycle. No Electron, no Node in the bridge, no superapp.",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "development": "./src/index.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./bridge": {
+      "types": "./dist/bridge.d.ts",
+      "development": "./src/bridge.ts",
+      "import": "./dist/bridge.js",
+      "default": "./dist/bridge.js"
+    },
+    "./superapp": {
+      "types": "./dist/superapp.d.ts",
+      "development": "./src/superapp.ts",
+      "import": "./dist/superapp.js",
+      "default": "./dist/superapp.js"
+    },
+    "./transport": {
+      "types": "./dist/transport.d.ts",
+      "development": "./src/transport.ts",
+      "import": "./dist/transport.js",
+      "default": "./dist/transport.js"
+    },
+    "./menu-bar": {
+      "types": "./dist/menuBar.d.ts",
+      "development": "./src/menuBar.ts",
+      "import": "./dist/menuBar.js",
+      "default": "./dist/menuBar.js"
+    },
+    "./node": {
+      "types": "./dist/node/index.d.ts",
+      "development": "./src/node/index.ts",
+      "import": "./dist/node/index.js",
+      "default": "./dist/node/index.js"
+    },
+    "./sync": {
+      "types": "./dist/sync.d.ts",
+      "development": "./src/sync.ts",
+      "import": "./dist/sync.js",
+      "default": "./dist/sync.js"
+    },
+    "./relay": {
+      "types": "./dist/relay.d.ts",
+      "development": "./src/relay.ts",
+      "import": "./dist/relay.js",
+      "default": "./dist/relay.js"
+    },
+    "./testing": {
+      "types": "./dist/testing/index.d.ts",
+      "development": "./src/testing/index.ts",
+      "import": "./dist/testing/index.js",
+      "default": "./dist/testing/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "lint": "node ../../scripts/lint.mjs",
+    "format": "biome format --write .",
+    "check": "node ../../scripts/lint.mjs && tsc --noEmit -p tsconfig.json && vitest run"
+  },
+  "dependencies": {
+    "@suite/miniapp": "workspace:*",
+    "@suite/sync": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.5",
+    "typescript": "~5.9.3",
+    "vitest": "5.1.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mrrnbhd/suite-apps.git",
+    "directory": "packages/miniapp-runtime"
+  },
+  "author": {
+    "name": "Suite contributors",
+    "email": "maintainers@suite.run"
+  },
+  "license": "MIT"
+}

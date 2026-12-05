@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   CHANNELS,
-  channelForTag,
   changeFailRuns,
+  channelForTag,
   computeSignals,
   countReleases,
   leadTimes,
@@ -40,22 +40,142 @@ const fixture = {
   ],
   runs: [
     // Nightly: four completed runs of main, plus one in flight and one branch run.
-    { workflowName: "nightly", event: "schedule", status: "completed", conclusion: "success", headBranch: "main", headSha: "a".repeat(40), createdAt: "2026-11-20T02:00:00Z" },
-    { workflowName: "nightly", event: "schedule", status: "completed", conclusion: "success", headBranch: "main", headSha: "b".repeat(40), createdAt: "2026-11-21T02:00:00Z" },
-    { workflowName: "nightly", event: "schedule", status: "completed", conclusion: "success", headBranch: "main", headSha: "c".repeat(40), createdAt: "2026-11-22T02:00:00Z" },
-    { workflowName: "nightly", event: "workflow_dispatch", status: "completed", conclusion: "success", headBranch: "main", headSha: "d".repeat(40), createdAt: "2026-11-23T02:00:00Z" },
-    { workflowName: "nightly", event: "schedule", status: "in_progress", conclusion: null, headBranch: "main", headSha: "e".repeat(40), createdAt: "2026-11-24T02:00:00Z" },
-    { workflowName: "nightly", event: "workflow_dispatch", status: "completed", conclusion: "success", headBranch: "feat/branch", headSha: "f".repeat(40), createdAt: "2026-11-19T02:00:00Z" },
+    {
+      workflowName: "nightly",
+      event: "schedule",
+      status: "completed",
+      conclusion: "success",
+      headBranch: "main",
+      headSha: "a".repeat(40),
+      createdAt: "2026-11-20T02:00:00Z",
+    },
+    {
+      workflowName: "nightly",
+      event: "schedule",
+      status: "completed",
+      conclusion: "success",
+      headBranch: "main",
+      headSha: "b".repeat(40),
+      createdAt: "2026-11-21T02:00:00Z",
+    },
+    {
+      workflowName: "nightly",
+      event: "schedule",
+      status: "completed",
+      conclusion: "success",
+      headBranch: "main",
+      headSha: "c".repeat(40),
+      createdAt: "2026-11-22T02:00:00Z",
+    },
+    {
+      workflowName: "nightly",
+      event: "workflow_dispatch",
+      status: "completed",
+      conclusion: "success",
+      headBranch: "main",
+      headSha: "d".repeat(40),
+      createdAt: "2026-11-23T02:00:00Z",
+    },
+    {
+      workflowName: "nightly",
+      event: "schedule",
+      status: "in_progress",
+      conclusion: null,
+      headBranch: "main",
+      headSha: "e".repeat(40),
+      createdAt: "2026-11-24T02:00:00Z",
+    },
+    {
+      workflowName: "nightly",
+      event: "workflow_dispatch",
+      status: "completed",
+      conclusion: "success",
+      headBranch: "feat/branch",
+      headSha: "f".repeat(40),
+      createdAt: "2026-11-19T02:00:00Z",
+    },
     // Main pushes and merge-group runs.
-    { workflowName: "main", event: "push", status: "completed", conclusion: "success", headBranch: "main", headSha: "1".repeat(40), createdAt: "2026-11-10T02:00:00Z" },
-    { workflowName: "main", event: "push", status: "completed", conclusion: "failure", headBranch: "main", headSha: "2".repeat(40), createdAt: "2026-11-11T02:00:00Z" },
-    { workflowName: "main", event: "push", status: "completed", conclusion: "timed_out", headBranch: "main", headSha: "3".repeat(40), createdAt: "2026-11-12T02:00:00Z" },
-    { workflowName: "main", event: "push", status: "completed", conclusion: "failure", headBranch: "feat/branch", headSha: "4".repeat(40), createdAt: "2026-11-12T03:00:00Z" },
-    { workflowName: "ci", event: "merge_group", status: "completed", conclusion: "success", headBranch: "gh-readonly-queue/main/x", headSha: "5".repeat(40), createdAt: "2026-11-13T02:00:00Z" },
-    { workflowName: "ci", event: "merge_group", status: "completed", conclusion: "failure", headBranch: "gh-readonly-queue/main/y", headSha: "6".repeat(40), createdAt: "2026-11-14T02:00:00Z" },
-    { workflowName: "ci", event: "merge_group", status: "completed", conclusion: "cancelled", headBranch: "gh-readonly-queue/main/z", headSha: "7".repeat(40), createdAt: "2026-11-15T02:00:00Z" },
-    { workflowName: "ci", event: "pull_request", status: "completed", conclusion: "failure", headBranch: "feat/branch", headSha: "8".repeat(40), createdAt: "2026-11-16T02:00:00Z" },
-    { workflowName: "main", event: "push", status: "completed", conclusion: "failure", headBranch: "main", headSha: "9".repeat(40), createdAt: "2026-09-01T02:00:00Z" },
+    {
+      workflowName: "main",
+      event: "push",
+      status: "completed",
+      conclusion: "success",
+      headBranch: "main",
+      headSha: "1".repeat(40),
+      createdAt: "2026-11-10T02:00:00Z",
+    },
+    {
+      workflowName: "main",
+      event: "push",
+      status: "completed",
+      conclusion: "failure",
+      headBranch: "main",
+      headSha: "2".repeat(40),
+      createdAt: "2026-11-11T02:00:00Z",
+    },
+    {
+      workflowName: "main",
+      event: "push",
+      status: "completed",
+      conclusion: "timed_out",
+      headBranch: "main",
+      headSha: "3".repeat(40),
+      createdAt: "2026-11-12T02:00:00Z",
+    },
+    {
+      workflowName: "main",
+      event: "push",
+      status: "completed",
+      conclusion: "failure",
+      headBranch: "feat/branch",
+      headSha: "4".repeat(40),
+      createdAt: "2026-11-12T03:00:00Z",
+    },
+    {
+      workflowName: "ci",
+      event: "merge_group",
+      status: "completed",
+      conclusion: "success",
+      headBranch: "gh-readonly-queue/main/x",
+      headSha: "5".repeat(40),
+      createdAt: "2026-11-13T02:00:00Z",
+    },
+    {
+      workflowName: "ci",
+      event: "merge_group",
+      status: "completed",
+      conclusion: "failure",
+      headBranch: "gh-readonly-queue/main/y",
+      headSha: "6".repeat(40),
+      createdAt: "2026-11-14T02:00:00Z",
+    },
+    {
+      workflowName: "ci",
+      event: "merge_group",
+      status: "completed",
+      conclusion: "cancelled",
+      headBranch: "gh-readonly-queue/main/z",
+      headSha: "7".repeat(40),
+      createdAt: "2026-11-15T02:00:00Z",
+    },
+    {
+      workflowName: "ci",
+      event: "pull_request",
+      status: "completed",
+      conclusion: "failure",
+      headBranch: "feat/branch",
+      headSha: "8".repeat(40),
+      createdAt: "2026-11-16T02:00:00Z",
+    },
+    {
+      workflowName: "main",
+      event: "push",
+      status: "completed",
+      conclusion: "failure",
+      headBranch: "main",
+      headSha: "9".repeat(40),
+      createdAt: "2026-09-01T02:00:00Z",
+    },
   ],
   commitTimes: {
     ["a".repeat(40)]: "2026-11-19T18:00:00Z",
@@ -64,14 +184,62 @@ const fixture = {
     ["d".repeat(40)]: "2026-11-22T22:00:00Z",
   },
   commits: [
-    { sha: "1".repeat(40), subject: "feat(canvas): add a board", parents: 1, committedAt: "2026-10-25T10:00:00Z", paths: ["packs/canvas/src/board.tsx"] },
-    { sha: "2".repeat(40), subject: "fix(canvas): correct the board layout", parents: 1, committedAt: "2026-10-26T10:00:00Z", paths: ["packs/canvas/src/board.tsx"] },
-    { sha: "3".repeat(40), subject: "Merge pull request #1 from mrrnbhd/feat/board", parents: 2, committedAt: "2026-10-27T10:00:00Z", paths: [] },
-    { sha: "4".repeat(40), subject: 'Revert "feat(canvas): add a board"', parents: 1, committedAt: "2026-10-28T10:00:00Z", paths: ["packs/canvas/src/board.tsx"] },
-    { sha: "5".repeat(40), subject: "fix(planner): tidy a new file", parents: 1, committedAt: "2026-10-29T10:00:00Z", paths: ["packs/planner/src/new.ts"] },
-    { sha: "6".repeat(40), subject: "chore: bump dependencies", parents: 1, committedAt: "2026-11-01T10:00:00Z", paths: ["package.json"] },
-    { sha: "7".repeat(40), subject: "fix: repair package.json", parents: 1, committedAt: "2026-11-02T10:00:00Z", paths: ["package.json"] },
-    { sha: "8".repeat(40), subject: 'Revert "old work"', parents: 1, committedAt: "2026-09-01T10:00:00Z", paths: ["packs/canvas/src/old.ts"] },
+    {
+      sha: "1".repeat(40),
+      subject: "feat(canvas): add a board",
+      parents: 1,
+      committedAt: "2026-10-25T10:00:00Z",
+      paths: ["miniapps/canvas/src/board.tsx"],
+    },
+    {
+      sha: "2".repeat(40),
+      subject: "fix(canvas): correct the board layout",
+      parents: 1,
+      committedAt: "2026-10-26T10:00:00Z",
+      paths: ["miniapps/canvas/src/board.tsx"],
+    },
+    {
+      sha: "3".repeat(40),
+      subject: "Merge pull request #1 from mrrnbhd/feat/board",
+      parents: 2,
+      committedAt: "2026-10-27T10:00:00Z",
+      paths: [],
+    },
+    {
+      sha: "4".repeat(40),
+      subject: 'Revert "feat(canvas): add a board"',
+      parents: 1,
+      committedAt: "2026-10-28T10:00:00Z",
+      paths: ["miniapps/canvas/src/board.tsx"],
+    },
+    {
+      sha: "5".repeat(40),
+      subject: "fix(planner): tidy a new file",
+      parents: 1,
+      committedAt: "2026-10-29T10:00:00Z",
+      paths: ["miniapps/planner/src/new.ts"],
+    },
+    {
+      sha: "6".repeat(40),
+      subject: "chore: bump dependencies",
+      parents: 1,
+      committedAt: "2026-11-01T10:00:00Z",
+      paths: ["package.json"],
+    },
+    {
+      sha: "7".repeat(40),
+      subject: "fix: repair package.json",
+      parents: 1,
+      committedAt: "2026-11-02T10:00:00Z",
+      paths: ["package.json"],
+    },
+    {
+      sha: "8".repeat(40),
+      subject: 'Revert "old work"',
+      parents: 1,
+      committedAt: "2026-09-01T10:00:00Z",
+      paths: ["miniapps/canvas/src/old.ts"],
+    },
   ],
 };
 
@@ -189,8 +357,20 @@ describe("rework rate", () => {
 
   it("does not count a fix whose path only it changed", () => {
     const commits = [
-      { sha: "a".repeat(40), subject: "fw: something", parents: 1, committedAt: "2026-11-01T00:00:00Z", paths: ["packs/x/one.ts"] },
-      { sha: "b".repeat(40), subject: "fix(x): add a file", parents: 1, committedAt: "2026-11-02T00:00:00Z", paths: ["packs/x/two.ts"] },
+      {
+        sha: "a".repeat(40),
+        subject: "fw: something",
+        parents: 1,
+        committedAt: "2026-11-01T00:00:00Z",
+        paths: ["miniapps/x/one.ts"],
+      },
+      {
+        sha: "b".repeat(40),
+        subject: "fix(x): add a file",
+        parents: 1,
+        committedAt: "2026-11-02T00:00:00Z",
+        paths: ["miniapps/x/two.ts"],
+      },
     ];
     const rework = reworkSummary(commits, window);
     assert.equal(rework.commits, 2);
@@ -200,16 +380,40 @@ describe("rework rate", () => {
 
   it("counts the conventional bare fix: subject", () => {
     const commits = [
-      { sha: "a".repeat(40), subject: "chore: start", parents: 1, committedAt: "2026-11-01T00:00:00Z", paths: ["package.json"] },
-      { sha: "b".repeat(40), subject: "fix: stop", parents: 1, committedAt: "2026-11-02T00:00:00Z", paths: ["package.json"] },
+      {
+        sha: "a".repeat(40),
+        subject: "chore: start",
+        parents: 1,
+        committedAt: "2026-11-01T00:00:00Z",
+        paths: ["package.json"],
+      },
+      {
+        sha: "b".repeat(40),
+        subject: "fix: stop",
+        parents: 1,
+        committedAt: "2026-11-02T00:00:00Z",
+        paths: ["package.json"],
+      },
     ];
     assert.equal(reworkSummary(commits, window).rework, 1);
   });
 
   it("leaves merge commits out of the denominator", () => {
     const commits = [
-      { sha: "a".repeat(40), subject: "Merge pull request #1 from x/y", parents: 2, committedAt: "2026-11-01T00:00:00Z", paths: ["package.json"] },
-      { sha: "b".repeat(40), subject: "fix: stop", parents: 1, committedAt: "2026-11-02T00:00:00Z", paths: ["package.json"] },
+      {
+        sha: "a".repeat(40),
+        subject: "Merge pull request #1 from x/y",
+        parents: 2,
+        committedAt: "2026-11-01T00:00:00Z",
+        paths: ["package.json"],
+      },
+      {
+        sha: "b".repeat(40),
+        subject: "fix: stop",
+        parents: 1,
+        committedAt: "2026-11-02T00:00:00Z",
+        paths: ["package.json"],
+      },
     ];
     const rework = reworkSummary(commits, window);
     assert.equal(rework.commits, 1);

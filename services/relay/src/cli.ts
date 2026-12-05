@@ -2,6 +2,7 @@
 import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { pathToFileURL } from "node:url";
+import { RELAY_PROTOCOL_VERSION } from "@suite/sync";
 import {
   createSyncServer,
   FileHostStore,
@@ -9,8 +10,7 @@ import {
   HostRegistry,
   isLoopbackHost,
   type TlsMaterial,
-} from "@suite/host";
-import { RELAY_PROTOCOL_VERSION } from "@suite/sync";
+} from "./relay-store/index.js";
 
 export { isLoopbackHost };
 
@@ -120,7 +120,7 @@ The token is generated at startup and accepted as ?token= or X-Suite-Console-Tok
 /**
  * Read the flags `serve` and `status` share.
  *
- * The loopback rule that decides whether those flags are sufficient lives in `@suite/host`,
+ * The loopback rule that decides whether those flags are sufficient lives in the relay store,
  * because the embedded host enforces the same decision; `isLoopbackHost` is re-exported above
  * for the CLI's own callers and tests.
  */

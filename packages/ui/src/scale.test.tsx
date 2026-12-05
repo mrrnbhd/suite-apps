@@ -11,8 +11,8 @@ import { Launch } from "./Launch.js";
  * Every primitive takes its space and its type from a custom property, with the value that
  * shipped as the fallback.
  *
- * Two things are being protected here. A host that never publishes the variables must render
- * exactly what it rendered before, which is the fallback. And a host that does publish them must
+ * Two things are being protected here. A superapp that never publishes the variables must render
+ * exactly what it rendered before, which is the fallback. And a superapp that does publish them must
  * actually be obeyed, which is why the fallback cannot be the only value in the class.
  */
 const SHIPPED = [
@@ -22,13 +22,13 @@ const SHIPPED = [
 ] as const;
 
 describe("primitives read the scale", () => {
-  it("lets a host set the control height on a button", () => {
+  it("lets a superapp set the control height on a button", () => {
     render(<Button>Save</Button>);
     const className = screen.getByRole("button", { name: "Save" }).className;
     expect(className).toContain("var(--control-height,2.25rem)");
   });
 
-  it("lets a host set the control height on an icon button, in both directions", () => {
+  it("lets a superapp set the control height on an icon button, in both directions", () => {
     render(<IconButton label="More" size="md" icon={<span />} />);
     const className = screen.getByRole("button", { name: "More" }).className;
     // A square: height and width both come from the same variable, or the target stops being square.
@@ -36,13 +36,13 @@ describe("primitives read the scale", () => {
     expect(className).toContain("w-[var(--control-height,2.25rem)]");
   });
 
-  it("lets a host set the height of a field", () => {
+  it("lets a superapp set the height of a field", () => {
     render(<Field label="Name" value="" onChange={() => {}} />);
     expect(screen.getByLabelText("Name").className).toContain("var(--control-height,2.25rem)");
   });
 
   it("keeps the shipped sizes as the fallbacks", () => {
-    // A fallback that drifted from what shipped would be a silent redesign for every host that
+    // A fallback that drifted from what shipped would be a silent redesign for every superapp that
     // has not adopted the scale yet.
     render(
       <Launch

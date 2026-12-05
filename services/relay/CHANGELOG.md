@@ -7,7 +7,7 @@ What changed, in a person's words rather than commits.
 [`package.json`](package.json) is the version the relay reports and ships, and the version a release
 is tagged with: `sync-v<version>` here, `v<version>` in the standalone repository this one was
 imported from. The wire protocol has its own integer and is not this version; the rules are in
-[Version ownership](../../docs/operate/release.md#version-ownership).
+[Version ownership](../../docs/developer/how-to/release.md#version-ownership).
 
 Entries stop at 0.4.0 and resume at 0.11.3, the first version released from this repository.
 Versions 0.5.0 through 0.11.2 carry tags in the standalone repository but no written notes here, and
@@ -74,7 +74,7 @@ The first relay artifact published from the monorepo.
 - **`node scripts/release.mjs sync`**, which builds the tarball from the gated commit, signs
   `SHA256SUMS` with the update key and publishes the tarball, checksum list, signature and public
   key on the `sync-v<version>` tag. A dry run is still the default.
-- **An install section in [`docs/operate/relay.md`](../../docs/operate/relay.md)** with the download,
+- **An install section in [`docs/developer/how-to/leave-a-relay-running.md`](../../docs/developer/how-to/leave-a-relay-running.md)** with the download,
   checksum and signature checks, where to install the tree, and how Suite Start finds the binary
   through `SUITE_SYNC_BIN` or `PATH`.
 
@@ -90,7 +90,7 @@ The first version that is a thing you install rather than a script you copy.
   used to mean copying a `.js` by hand.
 - **`deploy/`**, with a systemd unit that runs as `DynamicUser` and can write only its state
   directory, and an env example with the loopback and LAN variants.
-- **`docs/operate/relay.md`**, which is install, address choice, health probe, upgrade, backup, and
+- **`docs/developer/how-to/leave-a-relay-running.md`**, which is install, address choice, health probe, upgrade, backup, and
   what the relay still refuses to do.
 - **`pnpm verify:relay`**, which unpacks the artifact, starts it with no display, probes `/health`
   and joins two devices — the failures a unit test cannot see, because they live in the packaging.

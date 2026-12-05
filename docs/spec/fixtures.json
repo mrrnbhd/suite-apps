@@ -1,17 +1,17 @@
 {
   "_comment": "The minimum positive and negative corpus for the superapp spec. `valid` must validate; each `invalid` entry must fail, and its clause must exist in superapp.md and ledger.md.",
   "valid": {
-    "format": "suite.pack",
+    "format": "suite.miniapp",
     "id": "chart",
     "name": "Chart",
-    "description": "A local-first chart pack.",
+    "description": "A local-first chart miniapp.",
     "version": "1.2.0",
     "ring": "preview",
     "entry": "index.html",
     "contractVersion": 2,
-    "minHost": 2,
+    "minSuperapp": 2,
     "publisher": { "key": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", "id": "suite" },
-    "capabilities": ["documents", "network", "sync", "identity.pack"],
+    "capabilities": ["documents", "network", "sync", "identity.miniapp"],
     "optionalCapabilities": ["notifications"],
     "documents": [
       {
@@ -108,16 +108,16 @@
     "signature": "c2lnbmF0dXJl"
   },
   "invalid": [
-    { "clause": "S3.11", "name": "unknown pack ring", "set": { "ring": "nightly" } },
+    { "clause": "S3.11", "name": "unknown miniapp ring", "set": { "ring": "nightly" } },
     { "clause": "S3.11", "name": "ring is not lower case", "set": { "ring": "Stable" } },
-    { "clause": "S3.11", "name": "host floor below one", "set": { "minHost": 0 } },
-    { "clause": "S3.11", "name": "host floor is not a whole number", "set": { "minHost": 1.5 } },
-    { "clause": "S3.11", "name": "host floor is not a number", "set": { "minHost": "2" } },
-    { "clause": "S3.11", "name": "both spellings of the host floor", "set": { "minHost": 2, "minimumHostVersion": 2 } },
+    { "clause": "S3.11", "name": "superapp floor below one", "set": { "minSuperapp": 0 } },
+    { "clause": "S3.11", "name": "superapp floor is not a whole number", "set": { "minSuperapp": 1.5 } },
+    { "clause": "S3.11", "name": "superapp floor is not a number", "set": { "minSuperapp": "2" } },
+    { "clause": "S3.11", "name": "both spellings of the superapp floor", "set": { "minSuperapp": 2, "minimumSuperappVersion": 2 } },
     { "clause": "S3.5", "name": "missing signature", "delete": ["signature"] },
     { "clause": "S3.7", "name": "unknown top-level field", "set": { "telemetry": true } },
-    { "clause": "S3.6", "name": "entry escapes the pack", "set": { "entry": "../evil.html" } },
-    { "clause": "S3.1", "name": "file path escapes the pack", "set": { "files": [{ "path": "../index.html", "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "bytes": 1 }] } },
+    { "clause": "S3.6", "name": "entry escapes the miniapp", "set": { "entry": "../evil.html" } },
+    { "clause": "S3.1", "name": "file path escapes the miniapp", "set": { "files": [{ "path": "../index.html", "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "bytes": 1 }] } },
     { "clause": "S4.1", "name": "unknown capability", "set": { "capabilities": ["documents", "root"] } },
     { "clause": "S4.4", "name": "wildcard network origin", "set": { "network": { "allow": ["https://*.example.com"] } } },
     { "clause": "S4.4", "name": "empty network allowlist", "set": { "network": { "allow": [] } } },
@@ -126,9 +126,9 @@
     { "clause": "S9.4", "name": "unknown widget data scope", "set": { "widgets": [{ "id": "summary", "title": "Summary", "size": "1x1", "capabilities": ["capture"], "action": {}, "data": { "scope": "everything" } }] } },
     { "clause": "S3.9", "name": "add-on with a bad hash", "set": { "addons": [{ "id": "chart-export", "version": "1.0.0", "sha256": "not-a-hash" }] } },
     { "clause": "S10.4", "name": "empty input profile", "set": { "input": [] } },
-    { "clause": "S3.5", "name": "unknown pack format", "set": { "format": "suite.app" } },
-    { "clause": "S3.5", "name": "uppercase pack id", "set": { "id": "Chart" } },
-    { "clause": "S3.5", "name": "empty pack name", "set": { "name": "" } },
+    { "clause": "S3.5", "name": "unknown miniapp format", "set": { "format": "suite.app" } },
+    { "clause": "S3.5", "name": "uppercase miniapp id", "set": { "id": "Chart" } },
+    { "clause": "S3.5", "name": "empty miniapp name", "set": { "name": "" } },
     { "clause": "S3.5", "name": "version is not semver", "set": { "version": "1.2" } },
     { "clause": "S3.5", "name": "contract version below one", "set": { "contractVersion": 0 } },
     { "clause": "S3.5", "name": "document version below one", "set": { "documents": [{ "id": "chart", "format": "suite.chart", "version": 0 }] } },
@@ -167,15 +167,15 @@
           "version": "1.2.0",
           "ring": "preview",
           "contractVersion": 2,
-          "minHost": 2,
+          "minSuperapp": 2,
           "archive": {
-            "url": "https://packs.example.com/chart-1.2.0.suitepack",
+            "url": "https://miniapps.example.com/chart-1.2.0.suiteminiapp",
             "size": 1200,
             "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
           },
           "signature": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
-          "description": "A local-first chart pack.",
-          "capabilities": ["documents", "network", "sync", "identity.pack"],
+          "description": "A local-first chart miniapp.",
+          "capabilities": ["documents", "network", "sync", "identity.miniapp"],
           "platforms": ["desktop", "mobile", "tv"]
         }
       ],
@@ -190,7 +190,7 @@
       { "clause": "S12.9", "name": "v2 entry without a ring", "remove": [["entries", 0, "ring"]] },
       { "clause": "S12.9", "name": "v2 entry without a contract version", "remove": [["entries", 0, "contractVersion"]] },
       { "clause": "S12.9", "name": "v2 entry without a grouped archive", "remove": [["entries", 0, "archive"]] },
-      { "clause": "S12.9", "name": "v2 entry with the flat archive fields", "set": [[["entries", 0, "url"], "https://packs.example.com/chart-1.2.0.suitepack"]] },
+      { "clause": "S12.9", "name": "v2 entry with the flat archive fields", "set": [[["entries", 0, "url"], "https://miniapps.example.com/chart-1.2.0.suiteminiapp"]] },
       { "clause": "S12.9", "name": "v2 entry with an unknown ring", "set": [[["entries", 0, "ring"], "nightly"]] },
       { "clause": "S12.9", "name": "index version is not two", "set": [[["version"], 1]] }
     ]

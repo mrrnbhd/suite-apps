@@ -1,29 +1,29 @@
 import type { ReactNode } from "react";
 import { Button } from "../Button.js";
-import { hasPackMark, PackMark } from "./PackMark.js";
-import type { PackRow } from "./types.js";
+import { hasMiniappMark, MiniappMark } from "./MiniappMark.js";
+import type { MiniappRow } from "./types.js";
 
 /**
  * The launcher shelf.
  *
- * Home's first tile is host content: the installed apps, one official mark each, and
+ * Home's first tile is superapp content: the installed apps, one official mark each, and
  * the way to the catalogue. It is not a second library. The catalogue, the preview and
- * the install record stay in Settings → Packs and the Command Surface; the shelf only
+ * the install record stay in Settings → Miniapps and the Command Surface; the shelf only
  * opens an app and offers Add apps.
  *
- * Every action is a callback into the host. This component never reads a store, a
- * document or a pack. A known app always draws its official mark; an app this build has
+ * Every action is a callback into the superapp. This component never reads a store, a
+ * document or a miniapp. A known app always draws its official mark; an app this build has
  * no artwork for falls back to its initial, which is the one letter tile that is honest.
  */
 export interface AppShelfProps {
-  /** Installed apps, in the host's order. */
-  readonly packs: readonly PackRow[];
+  /** Installed apps, in the superapp's order. */
+  readonly miniapps: readonly MiniappRow[];
   /** Open an installed app. */
   readonly onOpen: (id: string) => void;
-  /** Open the existing catalogue in Settings → Packs. */
+  /** Open the existing catalogue in Settings → Miniapps. */
   readonly onAddApps: () => void;
-  /** Choose a `.suitepack` the device already holds, when the host offers it. */
-  readonly onAddPack?: () => Promise<unknown> | unknown;
+  /** Choose a `.suiteminiapp` the device already holds, when the superapp offers it. */
+  readonly onAddMiniapp?: () => Promise<unknown> | unknown;
   readonly onError?: (error: unknown) => void;
   readonly "data-testid"?: string;
 }
@@ -32,25 +32,31 @@ function initial(name: string): string {
   return name.trim().slice(0, 1).toUpperCase() || "?";
 }
 
-function AppTile({ pack, onOpen }: { readonly pack: PackRow; readonly onOpen: (id: string) => void }) {
+function AppTile({
+  miniapp,
+  onOpen,
+}: {
+  readonly miniapp: MiniappRow;
+  readonly onOpen: (id: string) => void;
+}) {
   return (
     <button
       className="app-shelf-tile"
       type="button"
-      aria-label={`Open ${pack.name}`}
-      onClick={() => onOpen(pack.id)}
-      data-pack-id={pack.id}
+      aria-label={`Open ${miniapp.name}`}
+      onClick={() => onOpen(miniapp.id)}
+      data-miniapp-id={miniapp.id}
     >
-      {hasPackMark(pack.id) ? (
-        <PackMark id={pack.id} size="xl" />
+      {hasMiniappMark(miniapp.id) ? (
+        <MiniappMark id={miniapp.id} size="xl" />
       ) : (
         <span
           className="app-shelf-mark app-shelf-fallback"
-          data-initial={initial(pack.name)}
+          data-initial={initial(miniapp.name)}
           aria-hidden="true"
         />
       )}
-      <span className="app-shelf-name">{pack.name}</span>
+      <span className="app-shelf-name">{miniapp.name}</span>
     </button>
   );
 }
@@ -64,31 +70,36 @@ function PlusMark({ children }: { readonly children: ReactNode }) {
 }
 
 export function AppShelf({
-  packs,
+  miniapps,
   onOpen,
   onAddApps,
-  onAddPack,
+  onAddMiniapp,
   onError,
   "data-testid": testId = "app-shelf",
 }: AppShelfProps): ReactNode {
   const addFromFile = (): void => {
-    if (onAddPack === undefined) return;
-    void Promise.resolve(onAddPack()).catch((error: unknown) => onError?.(error));
+    if (onAddMiniapp === undefined) return;
+    void Promise.resolve(onAddMiniapp()).catch((error: unknown) => onError?.(error));
   };
 
   return (
-    <div className="app-shelf" data-testid={testId}
+    <div
+      className="app-shelf"
+      data-testid={testId}
       role="group"
-      aria-label={`Apps shelf, ${packs.length} ${packs.length === 1 ? "app" : "apps"}`}>
+      aria-label={`Apps shelf, ${miniapps.length} ${miniapps.length === 1 ? "app" : "apps"}`}
+    >
       <div className="app-shelf-bar">
-        <span className="app-shelf-count">{packs.length === 0 ? "No apps" : `${packs.length} installed`}</span>
-        {packs.length === 0 ? null : (
+        <span className="app-shelf-count">
+          {miniapps.length === 0 ? "No apps" : `${miniapps.length} installed`}
+        </span>
+        {miniapps.length === 0 ? null : (
           <Button variant="ghost" onClick={onAddApps}>
             Add apps
           </Button>
         )}
       </div>
-      {packs.length === 0 ? (
+      {miniapps.length === 0 ? (
         <div className="app-shelf-empty">
           <p>
             <strong>No apps yet</strong>
@@ -98,7 +109,7 @@ export function AppShelf({
             <Button variant="secondary" onClick={onAddApps}>
               Add apps
             </Button>
-            {onAddPack === undefined ? null : (
+            {onAddMiniapp === undefined ? null : (
               <Button variant="ghost" onClick={addFromFile}>
                 Install from a file…
               </Button>
@@ -107,8 +118,8 @@ export function AppShelf({
         </div>
       ) : (
         <div className="app-shelf-grid">
-          {packs.map((pack) => (
-            <AppTile key={pack.id} pack={pack} onOpen={onOpen} />
+          {miniapps.map((miniapp) => (
+            <AppTile key={miniapp.id} miniapp={miniapp} onOpen={onOpen} />
           ))}
           <button
             className="app-shelf-tile app-shelf-add"

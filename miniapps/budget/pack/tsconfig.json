@@ -1,0 +1,32 @@
+{
+  "extends": "../../../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": [
+      "ES2023",
+      "DOM",
+      "DOM.Iterable"
+    ],
+    "jsx": "react-jsx",
+    "types": [
+      "node",
+      "vite/client"
+    ],
+    "paths": {
+      "@suite/miniapp-runtime": [
+        "../../../packages/miniapp-runtime/src/index.ts"
+      ],
+      "@suite/miniapp-runtime/*": [
+        "../../../packages/miniapp-runtime/src/*"
+      ],
+      "@suite/ui": [
+        "../../../packages/ui/src/index.ts"
+      ]
+    }
+  },
+  "include": [
+    "src/**/*.ts",
+    "src/**/*.tsx",
+    "*.config.ts",
+    "*.config.mts"
+  ]
+}

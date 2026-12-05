@@ -48,10 +48,10 @@ describe("AppShell", () => {
   it("renders the content in the main region", () => {
     render(
       <AppShell title="Household">
-        <p>Pack content</p>
+        <p>Miniapp content</p>
       </AppShell>,
     );
-    expect(screen.getByRole("main")).toHaveTextContent("Pack content");
+    expect(screen.getByRole("main")).toHaveTextContent("Miniapp content");
   });
 
   it("names the navigation landmark, with a default", () => {

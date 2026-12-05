@@ -1,15 +1,20 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { FirstRun, type FirstRunInstall, type FirstRunPack, type FirstRunTheme } from "./FirstRun.js";
+import {
+  FirstRun,
+  type FirstRunInstall,
+  type FirstRunMiniapp,
+  type FirstRunTheme,
+} from "./FirstRun.js";
 
 const theme: FirstRunTheme = { preset: "suite", mode: "light", density: "cozy" };
-const canvas: FirstRunPack = { id: "canvas", name: "Canvas" };
-const planner: FirstRunPack = { id: "planner", name: "Planner" };
-const packs = [canvas, planner];
+const canvas: FirstRunMiniapp = { id: "canvas", name: "Canvas" };
+const planner: FirstRunMiniapp = { id: "planner", name: "Planner" };
+const miniapps = [canvas, planner];
 
 function renderFirstRun(overrides: Partial<Parameters<typeof FirstRun>[0]> = {}) {
   const props = {
-    packs,
+    miniapps,
     theme,
     onThemeChange: vi.fn(),
     onInstall: vi.fn(async (id: string) => ({ id, ok: true, detail: "Installed" })),
@@ -30,7 +35,10 @@ function makePhone(matches = true) {
     removeListener: vi.fn(),
     dispatchEvent: vi.fn(),
   };
-  vi.stubGlobal("matchMedia", vi.fn(() => query));
+  vi.stubGlobal(
+    "matchMedia",
+    vi.fn(() => query),
+  );
 }
 
 /** The action note is a `<p>` with a `<strong>` count, so match its leading text. */
@@ -52,7 +60,7 @@ describe("FirstRun", () => {
   it("selects every available app, including one the catalogue answers after the first paint", () => {
     const { rerender } = render(
       <FirstRun
-        packs={[]}
+        miniapps={[]}
         catalogueState="loading"
         theme={theme}
         onThemeChange={vi.fn()}
@@ -64,7 +72,7 @@ describe("FirstRun", () => {
 
     rerender(
       <FirstRun
-        packs={packs}
+        miniapps={miniapps}
         theme={theme}
         onThemeChange={vi.fn()}
         onInstall={vi.fn()}
@@ -85,7 +93,7 @@ describe("FirstRun", () => {
 
   it("does not preselect an installed, update or unavailable app", () => {
     renderFirstRun({
-      packs: [
+      miniapps: [
         canvas,
         { ...planner, status: "installed" },
         { id: "budget", name: "Budget", status: "update" },
@@ -97,19 +105,22 @@ describe("FirstRun", () => {
       "aria-pressed",
       "false",
     );
-    expect(screen.getByRole("button", { name: /^Budget/u })).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByRole("button", { name: /^Budget/u })).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
     expect(screen.getByRole("button", { name: /^Help/u })).toHaveAttribute("aria-pressed", "false");
     expect(actionNote("1 of 4 chosen")).toBeInTheDocument();
     expect(screen.getByText("Not available on this device")).toBeInTheDocument();
   });
 
-  it("keeps a choice the person made when the host repaints the catalogue", () => {
+  it("keeps a choice the person made when the superapp repaints the catalogue", () => {
     const { rerender } = renderFirstRun();
     fireEvent.click(screen.getByRole("button", { name: /^Planner/u }));
 
     rerender(
       <FirstRun
-        packs={[...packs]}
+        miniapps={[...miniapps]}
         theme={theme}
         onThemeChange={vi.fn()}
         onInstall={vi.fn()}
@@ -156,7 +167,7 @@ describe("FirstRun", () => {
     const onComplete = vi.fn();
     const onRefreshCatalogue = vi.fn();
     renderFirstRun({
-      packs: [],
+      miniapps: [],
       catalogueState: "error",
       catalogueError: "The published catalogue could not be fetched: offline.",
       onRefreshCatalogue,
@@ -171,7 +182,7 @@ describe("FirstRun", () => {
   });
 
   it("shows a loading line instead of an empty picker", () => {
-    renderFirstRun({ packs: [], catalogueState: "loading" });
+    renderFirstRun({ miniapps: [], catalogueState: "loading" });
 
     expect(screen.getByRole("status")).toHaveTextContent("Reading the app catalogue");
     expect(screen.queryByText(/no apps for this device/u)).not.toBeInTheDocument();
@@ -179,7 +190,7 @@ describe("FirstRun", () => {
 
   it("offers Refresh when the catalogue is ready but empty", () => {
     const onRefreshCatalogue = vi.fn();
-    renderFirstRun({ packs: [], onRefreshCatalogue });
+    renderFirstRun({ miniapps: [], onRefreshCatalogue });
 
     expect(screen.getByText(/no apps for this device/u)).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
@@ -190,7 +201,7 @@ describe("FirstRun", () => {
   it("does not finish from the appearance step while the catalogue is unknown", () => {
     const onComplete = vi.fn();
     renderFirstRun({
-      packs: [],
+      miniapps: [],
       catalogueState: "error",
       catalogueError: "offline",
       initialStep: "appearance",
@@ -233,7 +244,7 @@ describe("FirstRun", () => {
           finish = resolve;
         }),
     );
-    renderFirstRun({ packs: [canvas], onInstall });
+    renderFirstRun({ miniapps: [canvas], onInstall });
 
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     fireEvent.click(screen.getByRole("button", { name: "Install 1 app" }));
@@ -248,13 +259,13 @@ describe("FirstRun", () => {
 
   it("reviews the app in plain words behind Details, not the catalogue's spec sheet", () => {
     renderFirstRun({
-      packs: [
+      miniapps: [
         {
           ...canvas,
           description: "Boards and cards",
           publisher: "suite.run",
           publisherFingerprint: "9f2c 41a0",
-          capabilities: ["documents", "identity.pack"],
+          capabilities: ["documents", "identity.miniapp"],
         },
         { ...planner, capabilities: [] },
       ],
@@ -274,8 +285,10 @@ describe("FirstRun", () => {
     expect(within(details).getByText("canvas")).toBeVisible();
     expect(within(details).getByText("Keeps its own documents on this device")).toBeVisible();
     expect(within(details).getByText("Uses a key derived for this app")).toBeVisible();
-    expect(within(details).queryByText("identity.pack")).not.toBeInTheDocument();
-    expect(within(details).getByText(/Signature verified against the signed catalogue/u)).toBeVisible();
+    expect(within(details).queryByText("identity.miniapp")).not.toBeInTheDocument();
+    expect(
+      within(details).getByText(/Signature verified against the signed catalogue/u),
+    ).toBeVisible();
   });
 
   it("closes Details with Escape and returns focus to its trigger", () => {
@@ -293,8 +306,8 @@ describe("FirstRun", () => {
     expect(trigger).toHaveFocus();
   });
 
-  it("shows the publisher without inventing a fingerprint the host did not supply", () => {
-    renderFirstRun({ packs: [{ ...canvas, publisher: "suite.run" }] });
+  it("shows the publisher without inventing a fingerprint the superapp did not supply", () => {
+    renderFirstRun({ miniapps: [{ ...canvas, publisher: "suite.run" }] });
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     fireEvent.click(screen.getByRole("button", { name: "Details for Canvas" }));
 
@@ -338,7 +351,7 @@ describe("FirstRun", () => {
     expect(screen.queryByRole("button", { name: "Later" })).not.toBeInTheDocument();
   });
 
-  it("keeps follow-the-system as a choice and sends it to the host", () => {
+  it("keeps follow-the-system as a choice and sends it to the superapp", () => {
     const onThemeChange = vi.fn();
     renderFirstRun({ onThemeChange });
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));

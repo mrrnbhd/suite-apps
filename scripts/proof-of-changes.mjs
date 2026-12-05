@@ -34,14 +34,19 @@ const DEFAULT_OUT_DIR = join(ROOT, ".dev", "proof");
 
 const DESKTOP_TARGETS = {
   desk: {
-    dir: "hosts/desk",
+    dir: "superapps/desk",
     playwrightArgs: ["exec", "playwright", "test", "--grep", "@proof"],
     buildCommands: [["pnpm", ["--filter", "@suite/desk", "run", "build:all"]]],
   },
 };
 
 /** Select desktop pipeline entries from `--only` or `--affected`. */
-export function selectProofApps({ only = null, changedPaths = null, projects = null, rows = PIPELINE }) {
+export function selectProofApps({
+  only = null,
+  changedPaths = null,
+  projects = null,
+  rows = PIPELINE,
+}) {
   const desktopRows = rows.filter((row) => row.desktop === true);
   if (only !== null) {
     const match = desktopRows.filter((row) => row.repo === only);
@@ -165,7 +170,10 @@ function onPath(name) {
 }
 
 function gitSha() {
-  const result = spawnSync("git", ["rev-parse", "--short", "HEAD"], { cwd: ROOT, encoding: "utf8" });
+  const result = spawnSync("git", ["rev-parse", "--short", "HEAD"], {
+    cwd: ROOT,
+    encoding: "utf8",
+  });
   return result.status === 0 ? result.stdout.trim() : "unknown";
 }
 
@@ -180,19 +188,7 @@ function changedFiles(base) {
 function buildLibraries() {
   const result = spawnSync(
     "pnpm",
-    [
-      "--filter",
-      "./packages/*",
-      "--filter",
-      "./hosts/*/packages/*",
-      "--filter",
-      "./packs/*/packages/*",
-      "--filter",
-      "./services/*/packages/*",
-      "--workspace-concurrency=2",
-      "run",
-      "build",
-    ],
+    ["--filter", "./packages/*", "--workspace-concurrency=2", "run", "build"],
     { cwd: ROOT, stdio: "inherit", env: process.env },
   );
   return result.status === 0;
@@ -374,7 +370,9 @@ function main() {
   writeFileSync(indexPath, markdown);
 
   if (json) {
-    process.stdout.write(`${JSON.stringify({ ok: results.every((r) => r.ok), displayMode, indexPath, results }, null, 2)}\n`);
+    process.stdout.write(
+      `${JSON.stringify({ ok: results.every((r) => r.ok), displayMode, indexPath, results }, null, 2)}\n`,
+    );
   } else {
     process.stdout.write(`\n${markdown}\nWrote ${relative(ROOT, indexPath)}\n`);
   }

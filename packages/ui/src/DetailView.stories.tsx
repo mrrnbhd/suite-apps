@@ -15,7 +15,7 @@ const meta = {
           The body is the only scrolling region. The header stays put above it and the footer, when
           there is one, stays put below it.
         </p>
-        <p>A detail pane is content, not chrome: the pack decides what belongs in it.</p>
+        <p>A detail pane is content, not chrome: the miniapp decides what belongs in it.</p>
       </div>
     ),
   },

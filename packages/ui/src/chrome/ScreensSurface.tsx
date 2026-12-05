@@ -1,17 +1,17 @@
+import type { SuiteWidgetSize } from "@suite/miniapp/contracts";
 import {
   type CSSProperties,
-  type PointerEvent as ReactPointerEvent,
   type ReactNode,
+  type PointerEvent as ReactPointerEvent,
   useEffect,
   useRef,
   useState,
 } from "react";
-import type { SuiteWidgetSize } from "@suite/contracts";
 import { Button } from "../Button.js";
 import { Drawer } from "../Drawer.js";
 import { Sheet } from "../Sheet.js";
+import { hasMiniappMark, MiniappMark } from "./MiniappMark.js";
 import { NoticeBar } from "./NoticeBar.js";
-import { hasPackMark, PackMark } from "./PackMark.js";
 import { SuiteMark } from "./SuiteMark.js";
 import type {
   ChromeSurface,
@@ -19,7 +19,7 @@ import type {
   ScreenChoice,
   ScreenDetail,
   ScreenEntry,
-  ScreenPack,
+  ScreenMiniapp,
   ScreenRow,
   ScreenSummary,
   ScreenWidget,
@@ -104,7 +104,12 @@ function tileStyle(
 
 function firstFreeCell(
   entries: readonly ScreenEntry[],
-  reserved: { readonly x: number; readonly y: number; readonly w: number; readonly h: number } | null,
+  reserved: {
+    readonly x: number;
+    readonly y: number;
+    readonly w: number;
+    readonly h: number;
+  } | null,
 ): { readonly x: number; readonly y: number } {
   const taken = new Set<string>();
   let deepest = 0;
@@ -133,7 +138,7 @@ function firstFreeCell(
   return { x: 0, y: deepest };
 }
 
-/** What a Screen surface may ask its host to do. */
+/** What a Screen surface may ask its superapp to do. */
 export interface ScreensActions {
   openScreen(id: string): void;
   setHomeScreen(id: string): void;
@@ -150,14 +155,14 @@ export interface ScreensActions {
   placeWidget(registryId: string, x: number, y: number): Promise<boolean>;
   /** The one-column order on a phone; null puts the tile at the end. */
   reorderWidget(registryId: string, beforeRegistryId: string | null): Promise<boolean>;
-  /** Undo the last Screen placement change, within the host's six-second window. */
+  /** Undo the last Screen placement change, within the superapp's six-second window. */
   undoScreen(): Promise<boolean>;
-  /** Open the existing catalogue (Settings → Packs). */
+  /** Open the existing catalogue (Settings → Miniapps). */
   openCatalogue(): void;
   newTab(): void;
-  installPack(): void;
-  openPack(id: string): void;
-  newDocument(packId: string): void;
+  installMiniapp(): void;
+  openMiniapp(id: string): void;
+  newDocument(miniappId: string): void;
 }
 
 function ActionButton({
@@ -190,9 +195,9 @@ function ActionButton({
 }
 
 function SourceMark({ widget }: { readonly widget: ScreenWidget }) {
-  if (widget.source === "host") return <SuiteMark size="sm" />;
-  if (widget.appId !== null && hasPackMark(widget.appId)) {
-    return <PackMark id={widget.appId} size="sm" />;
+  if (widget.source === "superapp") return <SuiteMark size="sm" />;
+  if (widget.appId !== null && hasMiniappMark(widget.appId)) {
+    return <MiniappMark id={widget.appId} size="sm" />;
   }
   if (widget.appName !== null) {
     return (
@@ -251,9 +256,9 @@ function WidgetBody({
   readonly widget: ScreenWidget;
   readonly context: WidgetContext;
 }) {
-  if (widget.source === "host") {
-    const hostWidget = context.renderHostWidget(widget);
-    if (hostWidget !== null && hostWidget !== undefined) return hostWidget;
+  if (widget.source === "superapp") {
+    const superappWidget = context.renderSuperappWidget(widget);
+    if (superappWidget !== null && superappWidget !== undefined) return superappWidget;
     return widget.note === null ? null : <p className="widget-note">{widget.note}</p>;
   }
   if (widget.source === "app") return <AppWidgetBody widget={widget} />;
@@ -343,25 +348,17 @@ export interface WidgetContext {
   readonly editing: boolean;
   readonly narrow: boolean;
   readonly selectedId: string | null;
-  /** The superapp whose chrome this is, for a host-owned widget's source line. */
-  readonly hostLabel: string;
-  /** Draw one host-owned widget body; the host decides which registry ids it can render. */
-  readonly renderHostWidget: (widget: ScreenWidget) => ReactNode;
+  /** The superapp whose chrome this is, for a superapp-owned widget's source line. */
+  readonly superappLabel: string;
+  /** Draw one superapp-owned widget body; the superapp decides which registry ids it can render. */
+  readonly renderSuperappWidget: (widget: ScreenWidget) => ReactNode;
   readonly actions: ScreensActions;
   /** A committed move or resize is still inside the six-second Undo window. */
   readonly canUndo: boolean;
   select(registryId: string | null): void;
   requestRemove(target: EditTarget): void;
-  beginDrag(
-    event: ReactPointerEvent<HTMLElement>,
-    tile: HTMLElement,
-    target: EditTarget,
-  ): void;
-  beginResize(
-    event: ReactPointerEvent<HTMLElement>,
-    tile: HTMLElement,
-    target: EditTarget,
-  ): void;
+  beginDrag(event: ReactPointerEvent<HTMLElement>, tile: HTMLElement, target: EditTarget): void;
+  beginResize(event: ReactPointerEvent<HTMLElement>, tile: HTMLElement, target: EditTarget): void;
   moveByCell(target: EditTarget, dx: number, dy: number): void;
   resizeByStep(target: EditTarget, dw: number, dh: number): void;
   changeSize(target: EditTarget, size: string): void;
@@ -463,7 +460,9 @@ export function WidgetTile({
   const interactive = editing && !embedded;
   const sizeText = sizeName(widget.size);
   const sourceName =
-    widget.source === "host" ? context.hostLabel : (widget.appName ?? (widget.source === "app" ? "App" : null));
+    widget.source === "superapp"
+      ? context.superappLabel
+      : (widget.appName ?? (widget.source === "app" ? "App" : null));
   const label = embedded
     ? `${widget.title}, in a row`
     : editing
@@ -548,7 +547,10 @@ export function WidgetTile({
         {widget.source === "unknown" ? <span className="pill pill-refused">unknown</span> : null}
       </div>
 
-      <div className={widget.source === "host" ? "widget-body apps-widget" : "widget-body"} inert={editing}>
+      <div
+        className={widget.source === "superapp" ? "widget-body apps-widget" : "widget-body"}
+        inert={editing}
+      >
         <WidgetBody widget={widget} context={context} />
       </div>
 
@@ -558,7 +560,7 @@ export function WidgetTile({
           type="button"
           aria-label={`Open ${widget.title}${sourceName === null ? "" : ` in ${sourceName}`}`}
           onClick={() => {
-            if (widget.appId !== null) context.actions.openPack(widget.appId);
+            if (widget.appId !== null) context.actions.openMiniapp(widget.appId);
           }}
         />
       ) : null}
@@ -578,7 +580,13 @@ export function WidgetTile({
             }}
           >
             <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
-              <path d="M4 8h8" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+              <path
+                d="M4 8h8"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.6"
+                strokeLinecap="round"
+              />
             </svg>
           </button>
           <span
@@ -613,7 +621,13 @@ export function WidgetTile({
 }
 
 /** One row or carousel. The row is one placement and one edit target. */
-export function RowTile({ row, context }: { readonly row: ScreenRow; readonly context: WidgetContext }) {
+export function RowTile({
+  row,
+  context,
+}: {
+  readonly row: ScreenRow;
+  readonly context: WidgetContext;
+}) {
   const node = useRef<HTMLElement | null>(null);
   const { editing, narrow } = context;
   const target = rowTarget(row);
@@ -787,8 +801,8 @@ function AddChoices({
                   onClick={() => onAdd(choice)}
                 >
                   <span className="visually-hidden">Add </span>
-                  {choice.appId !== null && hasPackMark(choice.appId) ? (
-                    <PackMark id={choice.appId} size="sm" />
+                  {choice.appId !== null && hasMiniappMark(choice.appId) ? (
+                    <MiniappMark id={choice.appId} size="sm" />
                   ) : (
                     <span className="widget-mark-fallback" aria-hidden="true">
                       {choice.appName.trim().slice(0, 1).toUpperCase()}
@@ -813,28 +827,34 @@ function AddChoices({
 }
 
 function HomeEmpty({
-  packs,
+  miniapps,
   suggestions,
   onAddWidget,
   onBrowseApps,
-  onInstallPack,
+  onInstallMiniapp,
   onAddSuggestion,
   disabled,
 }: {
-  readonly packs: readonly ScreenPack[];
+  readonly miniapps: readonly ScreenMiniapp[];
   readonly suggestions: readonly ScreenChoice[];
   readonly onAddWidget: () => void;
   readonly onBrowseApps: () => void;
-  readonly onInstallPack: () => void;
+  readonly onInstallMiniapp: () => void;
   readonly onAddSuggestion: (choice: ScreenChoice) => void;
   readonly disabled: boolean;
 }) {
-  const noApps = packs.length === 0;
+  const noApps = miniapps.length === 0;
   return (
     <section className="home-empty" aria-label="Empty Home">
       <span className="home-empty-mark" aria-hidden="true">
         <svg viewBox="0 0 16 16" focusable="false">
-          <path d="M8 3v10M3 8h10" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+          <path
+            d="M8 3v10M3 8h10"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            strokeLinecap="round"
+          />
         </svg>
       </span>
       <h2>{noApps ? "No apps are installed yet" : "There is room here"}</h2>
@@ -849,7 +869,7 @@ function HomeEmpty({
             <Button variant="primary" onClick={onBrowseApps}>
               Add apps
             </Button>
-            <Button variant="secondary" onClick={onInstallPack}>
+            <Button variant="secondary" onClick={onInstallMiniapp}>
               Install from a file…
             </Button>
           </>
@@ -875,8 +895,8 @@ function HomeEmpty({
               onClick={() => onAddSuggestion(choice)}
             >
               <span className="visually-hidden">Add </span>
-              {choice.appId !== null && hasPackMark(choice.appId) ? (
-                <PackMark id={choice.appId} size="sm" />
+              {choice.appId !== null && hasMiniappMark(choice.appId) ? (
+                <MiniappMark id={choice.appId} size="sm" />
               ) : (
                 <span className="widget-mark-fallback" aria-hidden="true">
                   {choice.appName.trim().slice(0, 1).toUpperCase()}
@@ -888,7 +908,13 @@ function HomeEmpty({
               </span>
               <span className="home-suggestion-add" aria-hidden="true">
                 <svg viewBox="0 0 16 16" focusable="false">
-                  <path d="M8 3v10M3 8h10" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+                  <path
+                    d="M8 3v10M3 8h10"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.5"
+                    strokeLinecap="round"
+                  />
                 </svg>
               </span>
             </button>
@@ -1051,8 +1077,8 @@ export function ScreensPanel({
         ))}
         {last ? (
           <li className="screens-note">
-            This is the last Screen. The host keeps it so there is always a surface to add another
-            on.
+            This is the last Screen. The superapp keeps it so there is always a surface to add
+            another on.
           </li>
         ) : null}
       </ul>
@@ -1083,7 +1109,7 @@ export function ScreensPanel({
   );
 }
 
-/** What the host paints: the tab set, the Screens and the one shared notice. */
+/** What the superapp paints: the tab set, the Screens and the one shared notice. */
 export interface ScreensSurfaceView {
   readonly tabs: readonly ChromeTab[];
   readonly activeTabId: string | null;
@@ -1098,7 +1124,7 @@ export interface ScreensSurfaceView {
   readonly screenManagerNote: string | null;
   readonly notice: string | null;
   readonly reminderStatus: string | null;
-  readonly packs: readonly ScreenPack[];
+  readonly miniapps: readonly ScreenMiniapp[];
   /** Increments when the picker's New screen asks for the Screens manager. */
   readonly compose: number;
 }
@@ -1106,10 +1132,10 @@ export interface ScreensSurfaceView {
 export interface ScreensSurfaceProps {
   readonly view: ScreensSurfaceView;
   readonly actions: ScreensActions;
-  /** The superapp whose chrome this is; a host-owned widget's source names it. */
-  readonly hostLabel: string;
-  /** Draw the widget bodies the host owns; return null/undefined for one it does not. */
-  readonly renderHostWidget: (widget: ScreenWidget) => ReactNode;
+  /** The superapp whose chrome this is; a superapp-owned widget's source names it. */
+  readonly superappLabel: string;
+  /** Draw the widget bodies the superapp owns; return null/undefined for one it does not. */
+  readonly renderSuperappWidget: (widget: ScreenWidget) => ReactNode;
 }
 
 interface Removed {
@@ -1121,21 +1147,23 @@ interface Removed {
 /**
  * The Screen composition: the header, the Screens manager, the add surface and the mosaic.
  *
- * It draws the host's snapshot and calls a callback. Home is a role, not a file name; the
- * host owns the Screen set, the placements and every registry id. Nothing here reads a
+ * It draws the superapp's snapshot and calls a callback. Home is a role, not a file name; the
+ * superapp owns the Screen set, the placements and every registry id. Nothing here reads a
  * document or keeps one.
  */
 export function ScreensSurface({
   view,
   actions,
-  hostLabel,
-  renderHostWidget,
+  superappLabel,
+  renderSuperappWidget,
 }: ScreensSurfaceProps) {
   const { tabs, activeTabId, surface, firstRun } = view;
   const active = tabs.find((tab) => tab.id === activeTabId);
   const screenTab = active !== undefined && active.kind === "screen" ? active : null;
   const screen: ScreenDetail | undefined =
-    screenTab === null ? undefined : view.screens.find((candidate) => candidate.id === screenTab.screenId);
+    screenTab === null
+      ? undefined
+      : view.screens.find((candidate) => candidate.id === screenTab.screenId);
   const visible = surface === "screen" && screenTab !== null && firstRun !== true;
   const available = screen?.available === true;
   const canEdit = visible && available;
@@ -1216,7 +1244,7 @@ export function ScreensSurface({
     };
   }, []);
 
-  // A host push can remove the selected placement; the bar must not point at nothing.
+  // A superapp push can remove the selected placement; the bar must not point at nothing.
   useEffect(() => {
     if (selectedId === null || screen === undefined) return;
     const exists = screen.widgets.some((entry) => entry.registryId === selectedId);
@@ -1324,8 +1352,7 @@ export function ScreensSurface({
       const focused = event.target;
       if (
         focused instanceof HTMLElement &&
-        (focused.isContentEditable ||
-          ["INPUT", "TEXTAREA", "SELECT"].includes(focused.tagName))
+        (focused.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(focused.tagName))
       ) {
         return;
       }
@@ -1465,9 +1492,7 @@ export function ScreensSurface({
               break;
             }
           }
-          before =
-            insertion?.dataset.registryId ??
-            null;
+          before = insertion?.dataset.registryId ?? null;
           if (insertion === null) surfaceElement.append(marker);
           else surfaceElement.insertBefore(marker, insertion);
         };
@@ -1522,10 +1547,7 @@ export function ScreensSurface({
       const h = target.h ?? 1;
       let drop = { x: target.x ?? 0, y: target.y ?? 0 };
       const moveWide = (moveEvent: PointerEvent): void => {
-        if (
-          Math.abs(moveEvent.clientX - startX) > 4 ||
-          Math.abs(moveEvent.clientY - startY) > 4
-        ) {
+        if (Math.abs(moveEvent.clientX - startX) > 4 || Math.abs(moveEvent.clientY - startY) > 4) {
           moved = true;
         }
         if (moved) {
@@ -1643,8 +1665,7 @@ export function ScreensSurface({
       const targetCells = sizeCells(size);
       const targetX = Math.min(x, 4 - targetCells.w);
       const grows =
-        targetCells.w * targetCells.h >=
-        sizeCells(target.size).w * sizeCells(target.size).h;
+        targetCells.w * targetCells.h >= sizeCells(target.size).w * sizeCells(target.size).h;
       marker.textContent = `${sizeLabel(size)} · release to ${grows ? "grow" : "shrink"}`;
       marker.style.gridColumn = `${targetX + 1} / span ${targetCells.w}`;
       marker.style.gridRow = `${y + 1} / span ${targetCells.h}`;
@@ -1699,8 +1720,8 @@ export function ScreensSurface({
     editing,
     narrow: screen?.narrow === true,
     selectedId,
-    hostLabel,
-    renderHostWidget,
+    superappLabel,
+    renderSuperappWidget,
     actions,
     canUndo,
     select,
@@ -1716,17 +1737,15 @@ export function ScreensSurface({
 
   const entries = screen?.widgets ?? [];
   const placed = new Set(entries.flatMap(entryRegistryIds));
-  const choices = (screen?.choices ?? []).filter(
-    (candidate) => !placed.has(candidate.registryId),
-  );
+  const choices = (screen?.choices ?? []).filter((candidate) => !placed.has(candidate.registryId));
   const suggestions = choices.filter((choice) => choice.source === "app").slice(0, 3);
-  const apps = view.packs.length;
+  const apps = view.miniapps.length;
   const widgetCount = screen?.placements ?? 0;
   const homeEmpty =
     screen !== undefined &&
     screen.id === view.homeScreenId &&
     (entries.length === 0 ||
-      entries.every((entry) => entry.kind === "widget" && entry.source === "host"));
+      entries.every((entry) => entry.kind === "widget" && entry.source === "superapp"));
   const addCell =
     screen !== undefined && screen.narrow !== true && !homeEmpty
       ? firstFreeCell(
@@ -1742,9 +1761,7 @@ export function ScreensSurface({
         )
       : null;
   const moveEntity =
-    moveSheetFor === null
-      ? undefined
-      : entries.find((entry) => entry.registryId === moveSheetFor);
+    moveSheetFor === null ? undefined : entries.find((entry) => entry.registryId === moveSheetFor);
   const moveWidget =
     moveEntity === undefined
       ? undefined
@@ -1936,11 +1953,11 @@ export function ScreensSurface({
             ) : null}
             {homeEmpty ? (
               <HomeEmpty
-                packs={view.packs}
+                miniapps={view.miniapps}
                 suggestions={suggestions}
                 onAddWidget={openAdd}
                 onBrowseApps={actions.openCatalogue}
-                onInstallPack={actions.installPack}
+                onInstallMiniapp={actions.installMiniapp}
                 onAddSuggestion={addFromSuggestion}
                 disabled={full}
               />
@@ -1953,9 +1970,7 @@ export function ScreensSurface({
                   className="add-slot"
                   type="button"
                   disabled={full}
-                  aria-label={
-                    full ? "Home is full. Remove one to add another." : "Add widget"
-                  }
+                  aria-label={full ? "Home is full. Remove one to add another." : "Add widget"}
                   style={
                     addCell === null
                       ? undefined
@@ -1965,7 +1980,13 @@ export function ScreensSurface({
                 >
                   <span className="add-slot-plus" aria-hidden="true">
                     <svg viewBox="0 0 16 16" focusable="false">
-                      <path d="M8 3v10M3 8h10" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+                      <path
+                        d="M8 3v10M3 8h10"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.5"
+                        strokeLinecap="round"
+                      />
                     </svg>
                   </span>
                   <span>{full ? "Home is full" : "Add widget"}</span>
@@ -1983,7 +2004,7 @@ export function ScreensSurface({
           onClose={closeAdd}
           label="Add a widget"
           header={addHeader}
-          className="add-sheet host-chrome"
+          className="add-sheet superapp-chrome"
         >
           {addBody}
         </Sheet>
@@ -1995,7 +2016,7 @@ export function ScreensSurface({
           side="right"
           size="lg"
           header={addHeader}
-          className="add-drawer host-chrome"
+          className="add-drawer superapp-chrome"
         >
           {addBody}
         </Drawer>
@@ -2005,7 +2026,7 @@ export function ScreensSurface({
         open={moveWidget !== undefined}
         onClose={() => setMoveSheetFor(null)}
         label={moveWidget === undefined ? "Move widget" : `Move ${moveWidget.title}`}
-        className="host-chrome"
+        className="superapp-chrome"
         header={
           <div className="add-head">
             <h2>{moveWidget === undefined ? "Move widget" : `Move ${moveWidget.title}`}</h2>
@@ -2061,7 +2082,9 @@ export function ScreensSurface({
               </Button>
               <Button
                 variant="secondary"
-                disabled={screen?.narrow === true || (moveWidget.x ?? 0) + sizeCells(moveWidget.size).w >= 4}
+                disabled={
+                  screen?.narrow === true || (moveWidget.x ?? 0) + sizeCells(moveWidget.size).w >= 4
+                }
                 onClick={() => placeAt(moveWidget, (moveWidget.x ?? 0) + 1, moveWidget.y ?? 0)}
               >
                 Move right

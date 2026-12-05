@@ -167,12 +167,7 @@ describe("preset list", () => {
   });
 
   it("lists Suite, Warm, Solarized and Catppuccin in that order", () => {
-    expect(PRESETS.map((theme) => theme.id)).toEqual([
-      "suite",
-      "warm",
-      "solarized",
-      "catppuccin",
-    ]);
+    expect(PRESETS.map((theme) => theme.id)).toEqual(["suite", "warm", "solarized", "catppuccin"]);
     expect(PRESETS.map((theme) => theme.name)).toEqual([
       "Suite",
       "Warm",

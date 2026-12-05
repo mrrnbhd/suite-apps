@@ -12,7 +12,7 @@
 @source not "../src/**/*.test.ts";
 @source not "../src/**/*.test.tsx";
 
-/* Class-based dark mode, matching the host's `.dark` attribute. */
+/* Class-based dark mode, matching the superapp's `.dark` attribute. */
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {

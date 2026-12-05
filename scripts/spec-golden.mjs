@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * The S3.4 golden vector, verified without `@suite/pack`.
+ * The S3.4 golden vector, verified without `@suite/miniapp`.
  *
  * This is the independent path: it imports `node:crypto` and nothing from the workspace. It rebuilds
  * the canonical manifest bytes from `manifest.json` with the S3.3 rules, compares them to the
@@ -30,8 +30,8 @@ const MANIFEST_FIELD_ORDER = [
   "ring",
   "entry",
   "contractVersion",
-  "minHost",
-  "minimumHostVersion",
+  "minSuperapp",
+  "minimumSuperappVersion",
   "publisher",
   "capabilities",
   "optionalCapabilities",
@@ -174,7 +174,9 @@ export function verifyGoldenVector(vector) {
         problems.push("Ed25519 signature does not verify over canonical.json");
       }
     } catch (error) {
-      problems.push(`Ed25519 verification failed: ${error instanceof Error ? error.message : error}`);
+      problems.push(
+        `Ed25519 verification failed: ${error instanceof Error ? error.message : error}`,
+      );
     }
   }
 

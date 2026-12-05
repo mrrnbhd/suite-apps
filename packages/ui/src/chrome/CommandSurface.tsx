@@ -1,5 +1,5 @@
+import type { CommandOutcome } from "@suite/miniapp/contracts";
 import { useEffect, useRef, useState } from "react";
-import type { CommandOutcome } from "@suite/contracts";
 import type {
   CommandAppRow,
   CommandInvokeResult,
@@ -27,25 +27,25 @@ export interface CommandSurfaceState {
 }
 
 /**
- * What the Command Surface asks its host for.
+ * What the Command Surface asks its superapp for.
  *
- * The host owns discovery, consent, ranking, recency and every provider call. The surface
- * draws the answer and calls back; it never reaches a pack and never indexes content.
+ * The superapp owns discovery, consent, ranking, recency and every provider call. The surface
+ * draws the answer and calls back; it never reaches a miniapp and never indexes content.
  */
 export interface CommandSurfaceSource {
   list(
     query: string,
     mode: CommandMode,
-    packId: string | null,
+    miniappId: string | null,
     scope: string,
   ): Promise<CommandListingView | undefined>;
   search(query: string, scope: string): Promise<CommandSearchView | undefined>;
-  items(packId: string, scopeId: string, limit: number): Promise<CommandScopeView | undefined>;
-  /** Invoke one command. The host decides the arguments, including an app's own quick capture. */
+  items(miniappId: string, scopeId: string, limit: number): Promise<CommandScopeView | undefined>;
+  /** Invoke one command. The superapp decides the arguments, including an app's own quick capture. */
   invoke(command: CommandRow, query: string): Promise<CommandInvokeResult>;
-  capture(packId: string, scopeId: string, text: string): Promise<CommandOutcome | undefined>;
-  openItem(packId: string, scopeId: string, itemId: string): Promise<CommandOutcome | undefined>;
-  /** Open one search hit through the link its pack supplied. */
+  capture(miniappId: string, scopeId: string, text: string): Promise<CommandOutcome | undefined>;
+  openItem(miniappId: string, scopeId: string, itemId: string): Promise<CommandOutcome | undefined>;
+  /** Open one search hit through the link its miniapp supplied. */
   openHit(hit: CommandSearchHit): Promise<unknown>;
   clearRecents(): Promise<CommandListingView | undefined>;
 }
@@ -70,8 +70,8 @@ function commandScopeChoices(state: CommandSurfaceState): readonly string[] {
 
 function commandMatchesApp(state: CommandSurfaceState, command: CommandRow): boolean {
   if (state.appId === "*") return true;
-  if (state.appId === "") return command.source === "host";
-  return command.packId === state.appId;
+  if (state.appId === "") return command.source === "superapp";
+  return command.miniappId === state.appId;
 }
 
 function visibleCommands(state: CommandSurfaceState): readonly CommandRow[] {
@@ -160,9 +160,9 @@ function ResultRow({
 /**
  * The Command Surface as it draws.
  *
- * One input with Capture, Command and Search modes over the host's own listing, the
- * pack-declared commands and scopes, and the open packs' search providers. Nothing here
- * indexes content or reaches a pack.
+ * One input with Capture, Command and Search modes over the superapp's own listing, the
+ * miniapp-declared commands and scopes, and the open miniapps' search providers. Nothing here
+ * indexes content or reaches a miniapp.
  */
 export function CommandSurfaceView({
   open,
@@ -189,9 +189,7 @@ export function CommandSurfaceView({
   // A listbox must contain options. Capture mode and a no-match query have none, so the
   // container keeps its id and classes but does not claim a listbox role it cannot satisfy.
   const listable =
-    state.mode === "search"
-      ? hits.length > 0
-      : state.mode === "command" && commands.length > 0;
+    state.mode === "search" ? hits.length > 0 : state.mode === "command" && commands.length > 0;
 
   const ageLabel = (() => {
     const view = state.itemsView;
@@ -326,10 +324,10 @@ export function CommandSurfaceView({
             ) : (
               hits.map((hit, index) => (
                 <ResultRow
-                  key={`${hit.packId}:${hit.id}`}
+                  key={`${hit.miniappId}:${hit.id}`}
                   title={hit.title}
                   subtitle={hit.subtitle ?? ""}
-                  source={hit.packName}
+                  source={hit.miniappName}
                   selected={index === chosen}
                   index={index}
                   onActivate={onActivate}
@@ -350,7 +348,7 @@ export function CommandSurfaceView({
                 key={command.id}
                 title={command.title}
                 subtitle={command.subtitle ?? ""}
-                source={command.packName}
+                source={command.miniappName}
                 selected={index === chosen}
                 index={index}
                 onActivate={onActivate}
@@ -414,14 +412,14 @@ export function CommandSurfaceView({
 
 export interface CommandSurfaceProps {
   readonly open: boolean;
-  /** The active pack tab, so opening starts on that app; null starts on All apps. */
-  readonly activePackId: string | null;
+  /** The active miniapp tab, so opening starts on that app; null starts on All apps. */
+  readonly activeMiniappId: string | null;
   readonly source: CommandSurfaceSource;
   readonly onClose: () => void;
 }
 
-/** The stateful half: it owns what was typed, asks the host and invokes. */
-export function CommandSurface({ open, activePackId, source, onClose }: CommandSurfaceProps) {
+/** The stateful half: it owns what was typed, asks the superapp and invokes. */
+export function CommandSurface({ open, activeMiniappId, source, onClose }: CommandSurfaceProps) {
   const [view, setView] = useState<CommandSurfaceState>({
     mode: "command",
     appId: "*",
@@ -456,14 +454,14 @@ export function CommandSurface({ open, activePackId, source, onClose }: CommandS
       await action();
     } catch (error) {
       patch({
-        message: error instanceof Error ? error.message : "The host refused that action.",
+        message: error instanceof Error ? error.message : "The superapp refused that action.",
       });
     } finally {
       busy.current = false;
     }
   };
 
-  // Opening resets the surface to Command with the active pack as the app, as before.
+  // Opening resets the surface to Command with the active miniapp as the app, as before.
   useEffect(() => {
     if (!open) {
       opened.current = false;
@@ -477,11 +475,11 @@ export function CommandSurface({ open, activePackId, source, onClose }: CommandS
       message: null,
       chosen: 0,
       query: "",
-      appId: activePackId ?? "*",
+      appId: activeMiniappId ?? "*",
       scopeId: "global",
     }));
     input.current?.focus();
-  }, [open, activePackId]);
+  }, [open, activeMiniappId]);
 
   // One listing per open, mode, app, scope, query or explicit reload. The body reads the
   // latest view from a ref so a result does not restart the fetch; the listed values are
@@ -533,7 +531,7 @@ export function CommandSurface({ open, activePackId, source, onClose }: CommandS
         if (request.current !== id) return;
         setView((current) => ({
           ...current,
-          message: error instanceof Error ? error.message : "The host refused that action.",
+          message: error instanceof Error ? error.message : "The superapp refused that action.",
         }));
       }
     })();
@@ -566,7 +564,7 @@ export function CommandSurface({ open, activePackId, source, onClose }: CommandS
       }
       await runCommandAction(async () => {
         const outcome = await source.capture(view.appId, view.scopeId, text);
-        patch({ message: outcome?.message ?? "The host did not answer." });
+        patch({ message: outcome?.message ?? "The superapp did not answer." });
         if (outcome?.ok) patch({ query: "" });
         refresh();
       });
@@ -578,7 +576,7 @@ export function CommandSurface({ open, activePackId, source, onClose }: CommandS
     const text = view.query.trim();
     await runCommandAction(async () => {
       const result = await source.invoke(command, text);
-      patch({ message: result.outcome?.message ?? "The host did not answer." });
+      patch({ message: result.outcome?.message ?? "The superapp did not answer." });
       if (result.outcome?.ok && result.clearQuery) patch({ query: "" });
       refresh();
     });
@@ -587,7 +585,7 @@ export function CommandSurface({ open, activePackId, source, onClose }: CommandS
   const openItem = async (itemId: string): Promise<void> => {
     await runCommandAction(async () => {
       const outcome = await source.openItem(view.appId, view.scopeId, itemId);
-      patch({ message: outcome?.message ?? "The host did not answer." });
+      patch({ message: outcome?.message ?? "The superapp did not answer." });
       refresh();
     });
   };

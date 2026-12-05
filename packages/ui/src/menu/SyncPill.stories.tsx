@@ -5,7 +5,7 @@ import { SyncPill } from "./SyncPill.js";
 const meta = {
   title: "Components/SyncPill",
   component: SyncPill,
-  tags: ["pack:suite", "layer:primitive", "status:ready"],
+  tags: ["miniapp:suite", "layer:primitive", "status:ready"],
   args: {
     situation: "synced",
     label: "Saved",

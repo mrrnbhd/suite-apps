@@ -18,7 +18,10 @@ describe("desktop proof runner", () => {
     assert.throws(() => selectProofApps({ only: "canvas", rows: PIPELINE }), /unknown desktop app/);
     assert.throws(() => selectProofApps({ only: "budget", rows: PIPELINE }), /unknown desktop app/);
     assert.throws(() => selectProofApps({ only: "help", rows: PIPELINE }), /unknown desktop app/);
-    assert.throws(() => selectProofApps({ only: "planner", rows: PIPELINE }), /unknown desktop app/);
+    assert.throws(
+      () => selectProofApps({ only: "planner", rows: PIPELINE }),
+      /unknown desktop app/,
+    );
   });
 
   it("rejects non-desktop apps when passed to --only", () => {

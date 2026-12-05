@@ -22,18 +22,18 @@ export const REMOTE_NAME = "suite";
 export const DEFAULT_PUBLIC_URL = "https://flatpak.suite.run/";
 
 /**
- * The catalogue index and pack archives live beside the Flatpak summary, on the
+ * The catalogue index and miniapp archives live beside the Flatpak summary, on the
  * same origin. `index.json` is re-fetched on every publication, so it is
  * no-cache; an archive is named for the bytes it holds, so it is immutable.
  */
 export const INDEX_FILE = "index.json";
 export const INDEX_SIGNATURE_FILE = "index.json.sig";
-export const PACKS_PREFIX = "packs/";
+export const MINIAPPS_PREFIX = "miniapps/";
 
 /** The two names a catalogue publication invalidates; immutable archives do not need it. */
 export const INDEX_INVALIDATION_PATHS = [`/${INDEX_FILE}`, `/${INDEX_SIGNATURE_FILE}`];
 
-/** The signed catalogue index a host fetches. */
+/** The signed catalogue index a superapp fetches. */
 export function indexUrl(base = DEFAULT_PUBLIC_URL) {
   return `${normalizeRemoteUrl(base)}${INDEX_FILE}`;
 }
@@ -43,9 +43,9 @@ export function indexSignatureUrl(base = DEFAULT_PUBLIC_URL) {
   return `${normalizeRemoteUrl(base)}${INDEX_SIGNATURE_FILE}`;
 }
 
-/** One archive URL, under the Flatpak remote's own `packs/` directory. */
-export function packArchiveUrl(fileName, base = DEFAULT_PUBLIC_URL) {
-  return `${normalizeRemoteUrl(base)}${PACKS_PREFIX}${encodeURIComponent(fileName)}`;
+/** One archive URL, under the Flatpak remote's own `miniapps/` directory. */
+export function miniappArchiveUrl(fileName, base = DEFAULT_PUBLIC_URL) {
+  return `${normalizeRemoteUrl(base)}${MINIAPPS_PREFIX}${encodeURIComponent(fileName)}`;
 }
 
 /** The two places a publication can go. `lan` is the local test remote. */
@@ -70,13 +70,7 @@ export const NO_CACHE_CONTROL = "no-cache";
  * publication adds new names and never rewrites an old one, which is also why
  * neither needs an invalidation.
  */
-export const IMMUTABLE_PREFIXES = [
-  "objects/",
-  "refs/",
-  "summaries/",
-  "deltas/",
-  "delta-indexes/",
-];
+export const IMMUTABLE_PREFIXES = ["objects/", "refs/", "summaries/", "deltas/", "delta-indexes/"];
 
 /**
  * The `flatpak build-update-repo` arguments that make a delta-based update.
@@ -196,7 +190,9 @@ export function s3ConfigProblems({ bucket, distribution, awsOnPath = true }) {
     );
   }
   if (!awsOnPath) {
-    problems.push("the aws CLI is not on PATH, so the repository cannot be uploaded or invalidated.");
+    problems.push(
+      "the aws CLI is not on PATH, so the repository cannot be uploaded or invalidated.",
+    );
   }
   return problems;
 }

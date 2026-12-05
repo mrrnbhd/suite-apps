@@ -1,11 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import {
-  branchFor,
-  desktopEntry,
-  displayName,
-  flatpakId,
-} from "./lib/channel.mjs";
+import { branchFor, desktopEntry, displayName, flatpakId } from "./lib/channel.mjs";
 import { deskDataRoot, deskPreReleaseManifest } from "./lib/deskChannel.mjs";
 
 const PRE_RELEASE = ["slop", "nightly", "preview"];
@@ -27,7 +22,7 @@ describe("Suite Desk channel identity", () => {
     const entry = desktopEntry({
       id: "run.suite.nightly.desk",
       name: "Suite Desk (nightly)",
-      comment: "The desktop Suite host",
+      comment: "The desktop Suite superapp",
       categories: "Utility;",
     });
     assert.match(entry, /^Name=Suite Desk \(nightly\)$/mu);
@@ -68,7 +63,7 @@ describe("Suite Desk channel identity", () => {
       "      - install -Dm644 run.suite.desk.desktop /app/share/applications/run.suite.desk.desktop",
       "    sources:",
       "      - type: dir",
-      "        path: ../../hosts/desk/release/linux-unpacked",
+      "        path: ../../superapps/desk/release/linux-unpacked",
       "        dest: app",
       "      - type: file",
       "        path: run.suite.desk",
@@ -82,20 +77,20 @@ describe("Suite Desk channel identity", () => {
       id: "run.suite.nightly.desk",
       channel: "nightly",
       stableId: "run.suite.desk",
-      unpacked: "/build/hosts/desk/release/linux-unpacked",
+      unpacked: "/build/superapps/desk/release/linux-unpacked",
     });
 
     assert.match(manifest, /^app-id: run\.suite\.nightly\.desk$/mu);
     assert.match(manifest, /^command: run\.suite\.nightly\.desk$/mu);
-    assert.match(manifest, /^  - name: suite-desk-nightly$/mu);
+    assert.match(manifest, /^ {2}- name: suite-desk-nightly$/mu);
     assert.match(manifest, /patch-desktop-filename \/app\/desk\/resources\/app\.asar/u);
     assert.match(
       manifest,
       /install -Dm755 run\.suite\.nightly\.desk \/app\/bin\/run\.suite\.nightly\.desk/u,
     );
-    assert.match(manifest, /path: \/build\/hosts\/desk\/release\/linux-unpacked/u);
+    assert.match(manifest, /path: \/build\/superapps\/desk\/release\/linux-unpacked/u);
     assert.doesNotMatch(manifest, /run\.suite\.desk/u);
-    // The host has no Documents grant to split, and the pre-release must not
+    // The superapp has no Documents grant to split, and the pre-release must not
     // gain one that stable does not have.
     assert.doesNotMatch(manifest, /xdg-documents/u);
     assert.match(manifest, /--share=network/u);

@@ -3,7 +3,7 @@ import type { StorybookConfig } from "@storybook/react-vite";
 import tailwindcss from "@tailwindcss/vite";
 import wasm from "vite-plugin-wasm";
 
-// The workbench lives in packages/ui, but the pack slice is two directories up. Resolve the
+// The workbench lives in packages/ui, but the miniapp slice is two directories up. Resolve the
 // workspace root from this file, not from the process cwd, so any launch path works.
 const repoRoot = fileURLToPath(new URL("../../..", import.meta.url));
 
@@ -12,10 +12,10 @@ const config: StorybookConfig = {
     "../src/**/*.stories.@(ts|tsx)",
     "./workbench/**/*.stories.@(ts|tsx)",
     "./workbench/**/*.mdx",
-    // The pack slice is deliberately narrow: one workbench surface per pack, not the 48
+    // The miniapp slice is deliberately narrow: one workbench surface per miniapp, not the 48
     // stories Canvas already keeps in its own Storybook.
-    "../../../packs/*/pack/src/renderer/workbench/*.stories.@(ts|tsx)",
-    "../../../packs/canvas/src/workbench/*.stories.@(ts|tsx)",
+    "../../../miniapps/*/pack/src/renderer/workbench/*.stories.@(ts|tsx)",
+    "../../../miniapps/canvas/src/workbench/*.stories.@(ts|tsx)",
   ],
   addons: [
     "@storybook/addon-docs",
@@ -35,7 +35,7 @@ const config: StorybookConfig = {
   },
   async viteFinal(viteConfig) {
     viteConfig.plugins = [...(viteConfig.plugins ?? []), tailwindcss(), wasm()];
-    // The pack slice lives outside this package. Vite's dev server serves only the project
+    // The miniapp slice lives outside this package. Vite's dev server serves only the project
     // root by default, so the one workbench has to allow the workspace root as well.
     viteConfig.server = {
       ...viteConfig.server,
@@ -44,7 +44,7 @@ const config: StorybookConfig = {
         allow: [repoRoot, ...(viteConfig.server?.fs?.allow ?? [])],
       },
     };
-    // Loro ships a wasm-bindgen entry; pre-bundling it breaks the wasm URL on the pack
+    // Loro ships a wasm-bindgen entry; pre-bundling it breaks the wasm URL on the miniapp
     // workbench stories.
     viteConfig.optimizeDeps = {
       ...viteConfig.optimizeDeps,
@@ -59,7 +59,7 @@ const config: StorybookConfig = {
         "@suite/theme": fileURLToPath(new URL("../../theme/src/index.ts", import.meta.url)),
         // Help's renderer imports through its own `@/*` alias. The workbench
         // mounts Help's explorer directly, so it has to resolve the same tree.
-        "@": fileURLToPath(new URL("../../../packs/help/pack/src/renderer", import.meta.url)),
+        "@": fileURLToPath(new URL("../../../miniapps/help/pack/src/renderer", import.meta.url)),
       },
     };
     return viteConfig;

@@ -3,9 +3,9 @@
  * publication chains to the last one, and the AWS commands that put it beside
  * the Flatpak summary.
  *
- * The format and its verification belong to `@suite/pack` (S12.2); this module
+ * The format and its verification belong to `@suite/miniapp` (S12.2); this module
  * only turns "the archives this job built" into the next published index. The
- * URL is the Flatpak remote's own origin, so a host adds no second host and no
+ * URL is the Flatpak remote's own origin, so a superapp adds no second superapp and no
  * second certificate to trust.
  */
 import { basename } from "node:path";
@@ -15,14 +15,14 @@ import {
   INDEX_FILE,
   INDEX_INVALIDATION_PATHS,
   INDEX_SIGNATURE_FILE,
-  NO_CACHE_CONTROL,
-  PACKS_PREFIX,
   indexUrl,
+  MINIAPPS_PREFIX,
+  NO_CACHE_CONTROL,
   normalizeRemoteUrl,
 } from "./flatpakRemote.mjs";
 
-/** The build output a pack command writes its archive into. */
-export const PACKS_DIR = ".dev/release/packs";
+/** The build output a miniapp command writes its archive into. */
+export const MINIAPPS_DIR = ".dev/release/miniapps";
 
 /** The metadata the release notes read; the report is a local file, not a secret. */
 export const INDEX_METADATA_FILE = "index-release.json";
@@ -32,14 +32,14 @@ export const DEFAULT_EXPIRES_DAYS = 30;
 
 export { indexUrl };
 
-/** The archive URL base the entries use: the same remote, under `packs/`. */
-export function packUrlBase(base = DEFAULT_PUBLIC_URL) {
-  return `${normalizeRemoteUrl(base)}${PACKS_PREFIX}`;
+/** The archive URL base the entries use: the same remote, under `miniapps/`. */
+export function miniappUrlBase(base = DEFAULT_PUBLIC_URL) {
+  return `${normalizeRemoteUrl(base)}${MINIAPPS_PREFIX}`;
 }
 
 /** One archive filename as the published URL. */
-export function packArchiveUrl(fileName, base = DEFAULT_PUBLIC_URL) {
-  return `${packUrlBase(base)}${encodeURIComponent(fileName)}`;
+export function miniappArchiveUrl(fileName, base = DEFAULT_PUBLIC_URL) {
+  return `${miniappUrlBase(base)}${encodeURIComponent(fileName)}`;
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -51,7 +51,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
  * first publication starts at sequence 1 with no predecessor; every later one
  * increases the sequence and names the digest of the index it replaces. A
  * catalogue that lapses and is published again still chains from the last one:
- * a person can see that nothing was skipped, even if the host refused the stale
+ * a person can see that nothing was skipped, even if the superapp refused the stale
  * copy while it was expired.
  */
 export function nextIndexState(
@@ -85,7 +85,7 @@ export function nextIndexState(
  * Order is part of the contract: every archive and its card go first, then the
  * detached signature, then `index.json` last. A consumer must never be able to
  * fetch an index that names an archive the store does not have yet, and a card
- * must never appear after the entry a host derives it from; publishing the
+ * must never appear after the entry a superapp derives it from; publishing the
  * index is the commit point. `release-index.test.mjs` asserts this order, so a
  * later edit cannot make it an accident of list position.
  *
@@ -99,17 +99,17 @@ export function indexUploadCommands({
   distribution,
   indexPath,
   signaturePath,
-  packPaths = [],
+  miniappPaths = [],
   cardPaths = [],
 }) {
   const target = (key) => `s3://${bucket}/${key}`;
-  const archiveUploads = packPaths.map((path) => ({
+  const archiveUploads = miniappPaths.map((path) => ({
     command: "aws",
     args: [
       "s3",
       "cp",
       path,
-      target(`${PACKS_PREFIX}${basename(path)}`),
+      target(`${MINIAPPS_PREFIX}${basename(path)}`),
       "--cache-control",
       IMMUTABLE_CACHE_CONTROL,
       "--no-progress",
@@ -121,7 +121,7 @@ export function indexUploadCommands({
       "s3",
       "cp",
       path,
-      target(`${PACKS_PREFIX}${basename(path)}`),
+      target(`${MINIAPPS_PREFIX}${basename(path)}`),
       "--cache-control",
       IMMUTABLE_CACHE_CONTROL,
       "--no-progress",

@@ -23,7 +23,7 @@
  * spec: C4.1 C4.2 C4.3
  */
 import { execFileSync } from "node:child_process";
-import { appendFileSync, existsSync, readFileSync, readdirSync } from "node:fs";
+import { appendFileSync, existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { PIPELINE } from "./lib/pipeline.mjs";
@@ -42,7 +42,7 @@ export function isDocPath(path) {
   const normalized = normalizePath(path);
   return (
     normalized.startsWith("docs/") ||
-    /^(?:hosts|services)\/[^/]+\/docs\//.test(normalized) ||
+    /^(?:superapps|services)\/[^/]+\/docs\//.test(normalized) ||
     DOC_SUFFIXES.some((suffix) => normalized.endsWith(suffix))
   );
 }
@@ -68,8 +68,8 @@ export function projectFor(path, projects) {
 /**
  * The project owning a path.
  *
- * A pack is its own workspace project and therefore its own gate row: the
- * retired shells no longer own the pack source.
+ * A miniapp is its own workspace project and therefore its own gate row: the
+ * retired shells no longer own the miniapp source.
  */
 export function projectForPath(path, projects) {
   return projectFor(normalizePath(path), projects);
@@ -207,7 +207,16 @@ export function computeAffected({ paths, projects, rows }) {
   const selected = global ? rows : rows.filter((row) => closure.has(row.package));
   const proofRows = selected.filter((row) => row.desktop === true);
 
-  return { rows: selected, proofRows, docsOnly, spec, workflows, global, e2e, changed: changed.length };
+  return {
+    rows: selected,
+    proofRows,
+    docsOnly,
+    spec,
+    workflows,
+    global,
+    e2e,
+    changed: changed.length,
+  };
 }
 
 function changedPaths(root, base) {
@@ -237,6 +246,12 @@ function main() {
   const matrix = result.rows.length > 0 ? result.rows : [{ repo: "none", package: "none" }];
   const proofMatrix =
     result.proofRows.length > 0 ? JSON.stringify({ include: result.proofRows }) : "";
+  // A row that marks an e2e suite is the only member of this matrix. The CI e2e
+  // job runs those rows through the gate with e2e enabled; the apps job runs
+  // every row with `--no-e2e`, so a row that marks e2e is proved twice by
+  // design until the seam carries a real suite (C3.2).
+  const e2eRows = result.rows.filter((row) => row.e2e === true);
+  const e2eMatrix = e2eRows.length > 0 ? JSON.stringify({ include: e2eRows }) : "";
   if (process.env.GITHUB_OUTPUT) {
     const lines = [
       `matrix=${JSON.stringify({ include: matrix })}`,
@@ -244,6 +259,7 @@ function main() {
       `proof_matrix=${proofMatrix}`,
       `proof_any=${result.proofRows.length > 0}`,
       `e2e=${result.e2e}`,
+      `e2e_matrix=${e2eMatrix}`,
       `docs_only=${result.docsOnly}`,
       `spec=${result.spec}`,
       `workflows=${result.workflows}`,

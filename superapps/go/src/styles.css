@@ -1,0 +1,247 @@
+@import "tailwindcss";
+@import "@suite/ui/chrome.css";
+
+/*
+ * The chrome's semantic classes come from `@suite/ui/chrome.css`. Tailwind also has to
+ * see the package's built output, because the same components name utility classes, or
+ * every one of those compiles to nothing. Same instruction the package gives its
+ * consumers.
+ */
+@source "../node_modules/@suite/ui/dist";
+
+/*
+ * The palette is not ours. `@suite/theme` publishes every role as `var(--<role>)` on the
+ * root at runtime, so this file names roles and never a colour. The values in between a
+ * fresh launch and the first `applyTheme` are the browser's, which is why `applyTheme`
+ * runs before the first paint.
+ *
+ * Type and control sizes are `var(--text-*)` and `var(--control-*)`: the legibility axis
+ * raises them at tablet width, so a rule here must never hard-code a pixel size for text
+ * or a touch target.
+ */
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    margin: 0;
+  }
+
+  #root {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  body {
+    background: var(--canvas);
+    color: var(--ink);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+    -webkit-font-smoothing: antialiased;
+    /* A phone should not rubber-band the whole document; a surface scrolls inside. */
+    overscroll-behavior: none;
+    overflow: hidden;
+  }
+
+  /*
+   * System text scaling reaches us through the WebView. The layout has to hold at 2.0
+   * with no clipped line and no horizontal scroll, so text wraps rather than clipping and
+   * a flex child is allowed to shrink.
+   */
+  body {
+    -webkit-text-size-adjust: 100%;
+    overflow-wrap: break-word;
+  }
+
+  [hidden] {
+    display: none;
+  }
+
+  h1 {
+    margin: 0;
+    font-size: var(--text-display, 34px);
+    line-height: var(--leading-display, 40px);
+    letter-spacing: -0.035em;
+  }
+
+  h2 {
+    margin: 0;
+    font-size: var(--text-label, 12px);
+    line-height: var(--leading-label, 16px);
+    font-weight: 650;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--ink-muted);
+  }
+
+  button,
+  input,
+  select {
+    font: inherit;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  /* The 44px floor, which is ours rather than the suite's. */
+  .touch {
+    min-height: 44px;
+    min-width: 44px;
+  }
+
+  .superapp-bar {
+    flex: 0 0 auto;
+    padding-top: env(safe-area-inset-top, 0px);
+    border-bottom: 1px solid var(--hairline);
+    background: var(--canvas);
+  }
+
+  /*
+   * A raised system font scale must not clip the bar. The shared components draw their
+   * controls at a fixed height; here that height is a minimum, so a larger face grows the
+   * row instead of being cut off by it.
+   */
+  .superapp-bar .app-bar {
+    height: auto;
+    min-height: var(--menu-bar-height, 44px);
+  }
+
+  .superapp-bar button {
+    height: auto;
+    min-height: var(--control-height-sm, 32px);
+  }
+
+  .superapp-bar input,
+  .superapp-bar select {
+    height: auto;
+    min-height: var(--control-height, 44px);
+  }
+
+  .content {
+    position: relative;
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    overflow: auto;
+  }
+
+  .module-superapp {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+  }
+
+  .module-superapp[hidden] {
+    display: none;
+  }
+
+  .module {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+
+  .module-body {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+  }
+
+  .module-body iframe {
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+
+  .scratch {
+    padding: 16px;
+    padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 24px);
+  }
+
+  /*
+   * The Screen's padding is the superapp's geometry: the notch, the safe area and the phone
+   * sheet are Go's, while the shared sheet owns the width, centring and composition.
+   */
+  .screen {
+    padding: 24px 16px calc(env(safe-area-inset-bottom, 0px) + 48px);
+  }
+}
+
+@media (max-width: 767px) {
+  /*
+   * A phone gets the tab strip on its own row.
+   *
+   * The bar's other zones (mark, search, sync, Settings) cannot share a 390px line
+   * with a readable tab, so the shared strip was shrinking to zero and a phone had no
+   * visible tabs at all. On a narrow window the strip takes the full width under the
+   * controls, keeps its own horizontal scroll and its close buttons, and the tablet
+   * and desktop bars are unchanged.
+   */
+  .superapp-bar .app-bar {
+    flex-wrap: wrap;
+    row-gap: 0;
+    /* The shared bar names a fixed height utility; a wrapped phone bar must grow
+       instead of letting the second row paint over the surface below it. */
+    height: auto;
+    min-height: var(--menu-bar-height, 44px);
+    padding-bottom: 4px;
+  }
+
+  .superapp-bar .menu-bar-navigation {
+    order: 10;
+    flex: 1 0 100%;
+    min-width: 0;
+    padding-bottom: 2px;
+  }
+
+  .superapp-bar .menu-bar-navigation .superapp-tabs {
+    flex: 1 1 auto;
+  }
+
+  .superapp-bar .menu-bar-navigation nav {
+    flex: 1 1 auto;
+  }
+}
+
+@media (max-width: 760px) {
+  .screen {
+    padding: 20px 16px calc(env(safe-area-inset-bottom, 0px) + 40px);
+  }
+
+  .widgets {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* One column wide; a 1×2 or 2×2 keeps its two-row height. */
+  .widget-full,
+  .widget-2x2,
+  .widget-2x1,
+  .widget-1x2,
+  .widget-1x1 {
+    grid-column: 1 / -1;
+  }
+
+  /* A row never squeezes: at phone width it is one horizontal, snapping line. */
+  .widget-row .widget-row-track {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: 4px;
+    scroll-snap-type: x mandatory;
+  }
+
+  .widget-row .widget-row-item {
+    flex: 0 0 min(78%, 360px);
+    scroll-snap-align: start;
+  }
+}

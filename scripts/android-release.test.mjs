@@ -2,10 +2,10 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   assembleTask,
-  CHANNEL_PACKAGE_ID,
+  CHANNEL_MINIAPPAGE_ID,
   classifyReleaseView,
-  goApkAssetName,
   GO_APK_ALIAS,
+  goApkAssetName,
   goBuildCommands,
   newestManifestTags,
   parseApksignerFingerprint,
@@ -22,14 +22,14 @@ import { groupedFingerprint, normaliseFingerprint } from "./lib/androidKey.mjs";
 describe("scoped build inputs", () => {
   it("builds the workspace dependency closure before the Go app", () => {
     const commands = goBuildCommands();
-    const dependency = commands.findIndex(([, args]) => args.includes("@suite/go-app^..."));
+    const dependency = commands.findIndex(([, args]) => args.includes("@suite/go^..."));
     const app = commands.findIndex(
-      ([, args]) => args.includes("@suite/go-app") && !args.includes("@suite/go-app^..."),
+      ([, args]) => args.includes("@suite/go") && !args.includes("@suite/go^..."),
     );
 
     assert.ok(dependency >= 0, "the dependency closure is built");
     assert.ok(app > dependency, "the app is built after its packages");
-    assert.deepEqual(commands[dependency][1], ["--filter", "@suite/go-app^...", "run", "build"]);
+    assert.deepEqual(commands[dependency][1], ["--filter", "@suite/go^...", "run", "build"]);
   });
 });
 
@@ -39,10 +39,7 @@ describe("release lookup", () => {
   });
 
   it("calls a release gh reports missing 'missing'", () => {
-    assert.equal(
-      classifyReleaseView({ status: 1, stderr: "release not found" }).state,
-      "missing",
-    );
+    assert.equal(classifyReleaseView({ status: 1, stderr: "release not found" }).state, "missing");
   });
 
   it("calls a missing or unauthenticated gh 'unavailable', not 'missing'", () => {
@@ -58,7 +55,8 @@ describe("release lookup", () => {
 
     const unauthenticated = classifyReleaseView({
       status: 1,
-      stderr: "gh: To use GitHub CLI in a GitHub Actions workflow, set the GH_TOKEN environment variable.",
+      stderr:
+        "gh: To use GitHub CLI in a GitHub Actions workflow, set the GH_TOKEN environment variable.",
     });
     assert.equal(unauthenticated.state, "unavailable");
   });
@@ -67,11 +65,7 @@ describe("release lookup", () => {
 describe("upload set", () => {
   it("keeps the stable asset name and its alias", () => {
     const names = uploadNames("0.1.0");
-    assert.deepEqual(names, [
-      "suite-go-0.1.0.apk",
-      "suite-go-0.1.0.apk.sha256",
-      "suite-go.apk",
-    ]);
+    assert.deepEqual(names, ["suite-go-0.1.0.apk", "suite-go-0.1.0.apk.sha256", "suite-go.apk"]);
     assert.ok(names.includes("suite-go-0.1.0.apk"));
     assert.ok(names.includes(GO_APK_ALIAS));
     assert.equal(GO_APK_ALIAS, "suite-go.apk");
@@ -80,7 +74,10 @@ describe("upload set", () => {
   it("names a pre-release for its channel and never writes the stable alias", () => {
     for (const channel of ["nightly", "preview"]) {
       const names = uploadNames("0.1.0", channel);
-      assert.deepEqual(names, [`suite-go-${channel}-0.1.0.apk`, `suite-go-${channel}-0.1.0.apk.sha256`]);
+      assert.deepEqual(names, [
+        `suite-go-${channel}-0.1.0.apk`,
+        `suite-go-${channel}-0.1.0.apk.sha256`,
+      ]);
       assert.ok(!names.includes(GO_APK_ALIAS));
     }
     assert.equal(goApkAssetName("0.1.0", "nightly"), "suite-go-nightly-0.1.0.apk");
@@ -177,7 +174,12 @@ describe("upload identity", () => {
 
   it("refuses an artifact whose id and channel disagree", () => {
     assert.throws(
-      () => resolveUploadIdentity({ applicationId: "run.suite.go", versionName: "0.1.0", channel: "slop" }),
+      () =>
+        resolveUploadIdentity({
+          applicationId: "run.suite.go",
+          versionName: "0.1.0",
+          channel: "slop",
+        }),
       /not run\.suite\.slop\.go/u,
     );
     assert.throws(
@@ -266,7 +268,7 @@ describe("versionCode", () => {
   });
 
   it("keeps one package id per channel", () => {
-    assert.deepEqual(CHANNEL_PACKAGE_ID, {
+    assert.deepEqual(CHANNEL_MINIAPPAGE_ID, {
       stable: "run.suite.go",
       slop: "run.suite.slop.go",
       nightly: "run.suite.nightly.go",
@@ -337,15 +339,9 @@ describe("versionCode monotonicity", () => {
       { tagName: "suite-slop-2026.11.20", isDraft: false },
       { tagName: "suite-2026.11.22", isDraft: false },
     ];
-    assert.deepEqual(newestManifestTags(releases, "nightly"), [
-      "suite-nightly-2026.11.22",
-    ]);
-    assert.deepEqual(newestManifestTags(releases, "preview"), [
-      "suite-preview-2026.11.22",
-    ]);
-    assert.deepEqual(newestManifestTags(releases, "slop"), [
-      "suite-slop-2026.11.22-abc1234",
-    ]);
+    assert.deepEqual(newestManifestTags(releases, "nightly"), ["suite-nightly-2026.11.22"]);
+    assert.deepEqual(newestManifestTags(releases, "preview"), ["suite-preview-2026.11.22"]);
+    assert.deepEqual(newestManifestTags(releases, "slop"), ["suite-slop-2026.11.22-abc1234"]);
   });
 
   it("refuses a code lower than the one published for the same package id", () => {
@@ -551,8 +547,12 @@ describe("APK identity", () => {
   });
 
   it("compares fingerprints whatever separators they use", () => {
-    const colonised = "22:1C:6E:4B:DC:BD:13:23:F5:71:EE:F5:8B:DB:D9:D0:9F:35:EC:1A:33:F4:04:EA:2F:63:E1:21:63:66:D1:4F";
-    assert.equal(normaliseFingerprint(colonised), normaliseFingerprint(colonised.replaceAll(":", "").toLowerCase()));
+    const colonised =
+      "22:1C:6E:4B:DC:BD:13:23:F5:71:EE:F5:8B:DB:D9:D0:9F:35:EC:1A:33:F4:04:EA:2F:63:E1:21:63:66:D1:4F";
+    assert.equal(
+      normaliseFingerprint(colonised),
+      normaliseFingerprint(colonised.replaceAll(":", "").toLowerCase()),
+    );
     assert.equal(groupedFingerprint(normaliseFingerprint(colonised)), colonised);
   });
 });
@@ -560,10 +560,7 @@ describe("APK identity", () => {
 describe("apksigner output", () => {
   it("reads the newer V2 label as well as Signer #1", () => {
     const digest = "221c6e4bdcbd1323f571eef58bdbd9d09f35ec1a33f404ea2f63e1216366d14f";
-    const grouped = digest
-      .match(/.{2}/gu)
-      .join(":")
-      .toUpperCase();
+    const grouped = digest.match(/.{2}/gu).join(":").toUpperCase();
     assert.equal(
       parseApksignerFingerprint(`V2 Signer: certificate SHA-256 digest: ${grouped}\n`),
       digest,

@@ -12,7 +12,7 @@ import { EDGE, INK, SURFACE } from "./tokens.js";
  * labelled by a hidden title. The caller composes every visible part — a close control, a heading,
  * a footer — exactly as it does for `Modal`.
  *
- * Not exported: a pack should choose a drawer or a sheet, not learn that they share a frame.
+ * Not exported: a miniapp should choose a drawer or a sheet, not learn that they share a frame.
  */
 type OverlayPlacement = "left" | "right" | "bottom";
 
@@ -111,12 +111,7 @@ export function OverlaySurface({
             </div>
           )}
 
-          <div
-            className={cx(
-              "min-h-0 flex-1 overflow-y-auto",
-              framed ? undefined : "p-5",
-            )}
-          >
+          <div className={cx("min-h-0 flex-1 overflow-y-auto", framed ? undefined : "p-5")}>
             {children}
           </div>
 

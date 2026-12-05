@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
  *
  * `@suite/ui/chrome.css` is what Desk, Go and the workbench load. A semantic class that a
  * chrome component renders but the sheet does not define is exactly the bug the workbench
- * showed as an unstyled `PackLibrary`: the component shipped, the host happened to have a
+ * showed as an unstyled `MiniappLibrary`: the component shipped, the superapp happened to have a
  * rule, and a third consumer did not. This guard fails instead of leaving a class to luck.
  */
 const here = dirname(fileURLToPath(import.meta.url));
@@ -115,7 +115,7 @@ const VOCABULARY = [
   "notice",
   "pill",
   "pill-dev",
-  "pill-host",
+  "pill-superapp",
   "pill-installed",
   "pill-refused",
   "pill-required",

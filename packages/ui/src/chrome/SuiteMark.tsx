@@ -6,7 +6,7 @@ import { SUITE_MARK_PATH, SUITE_MARK_VIEW_BOX } from "./suiteMarkData.js";
  * The Suite mark: the product's own tile and monogram.
  *
  * It is the same drawing as the window and desktop icon — the icon a person clicks to start
- * the host — so the app cannot introduce a second identity inside its own window. The tile
+ * the superapp — so the app cannot introduce a second identity inside its own window. The tile
  * and ink are the theme package's fixed `--suite-mark-*` pair rather than `--accent` and
  * `--on-accent`: the mark has to look the same in every preset because the icon beside it in
  * the dock does, and a preset may not recolour it.

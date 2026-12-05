@@ -1,17 +1,12 @@
+import { fireEvent, render as renderDom, screen, waitFor } from "@testing-library/react";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import {
-  fireEvent,
-  render as renderDom,
-  screen,
-  waitFor,
-} from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import {
   RowTile,
+  type ScreensActions,
   ScreensPanel,
   ScreensSurface,
-  type ScreensActions,
   type ScreensSurfaceView,
   type WidgetContext,
   WidgetTile,
@@ -26,7 +21,7 @@ const widget = (overrides: Partial<ScreenWidget> = {}): ScreenWidget => ({
   y: 0,
   w: 2,
   h: 1,
-  source: "host",
+  source: "superapp",
   title: "Apps",
   appId: null,
   appName: null,
@@ -126,7 +121,7 @@ function view(overrides: Partial<ScreensSurfaceView> = {}): ScreensSurfaceView {
     screenManagerNote: null,
     notice: null,
     reminderStatus: null,
-    packs: [],
+    miniapps: [],
     compose: 0,
     ...overrides,
   };
@@ -151,19 +146,22 @@ function actions(): ScreensActions {
     undoScreen: vi.fn(),
     openCatalogue: vi.fn(),
     newTab: vi.fn(),
-    installPack: vi.fn(),
-    openPack: vi.fn(),
+    installMiniapp: vi.fn(),
+    openMiniapp: vi.fn(),
     newDocument: vi.fn(),
   };
 }
 
-function render(overrides: Partial<ScreensSurfaceView> = {}, renderHostWidget = () => null): string {
+function render(
+  overrides: Partial<ScreensSurfaceView> = {},
+  renderSuperappWidget = () => null,
+): string {
   return renderToStaticMarkup(
     createElement(ScreensSurface, {
       view: view(overrides),
       actions: actions(),
-      hostLabel: "Suite Desk",
-      renderHostWidget,
+      superappLabel: "Suite Desk",
+      renderSuperappWidget,
     }),
   );
 }
@@ -173,8 +171,8 @@ function context(overrides: Partial<WidgetContext> = {}): WidgetContext {
     editing: false,
     narrow: false,
     selectedId: null,
-    hostLabel: "Suite Desk",
-    renderHostWidget: () => null,
+    superappLabel: "Suite Desk",
+    renderSuperappWidget: () => null,
     actions: actions(),
     canUndo: false,
     select: vi.fn(),
@@ -217,9 +215,7 @@ describe("the Screen composition", () => {
   });
 
   it("is hidden unless a Screen tab is the active surface", () => {
-    expect(render({ surface: "launcher", activeTabId: null })).toMatch(
-      /id="screen"[^>]*hidden/u,
-    );
+    expect(render({ surface: "launcher", activeTabId: null })).toMatch(/id="screen"[^>]*hidden/u);
     expect(render({ firstRun: true })).toMatch(/id="screen"[^>]*hidden/u);
     expect(render()).not.toMatch(/id="screen"[^>]*hidden/u);
   });
@@ -236,7 +232,7 @@ describe("the Screen composition", () => {
   });
 
   it("offers Add a widget and Browse apps when the apps are installed", () => {
-    const html = render({ packs: [{ id: "canvas", name: "Canvas" }] });
+    const html = render({ miniapps: [{ id: "canvas", name: "Canvas" }] });
     expect(html).toContain("There is room here");
     expect(html).toContain("Add a widget");
     expect(html).toContain("Browse apps");
@@ -259,17 +255,17 @@ describe("the Screen composition", () => {
     expect(quiet).toMatch(/id="reminder-status"[^>]*hidden/u);
 
     const loud = render({
-      notice: "The pack was refused.",
+      notice: "The miniapp was refused.",
       reminderStatus: "Reminders are denied.",
     });
-    expect(loud).toContain("The pack was refused.");
+    expect(loud).toContain("The miniapp was refused.");
     expect(loud).toContain("Reminders are denied.");
   });
 
   it("draws a tile with its size, source and grid placement", () => {
     const html = render({ screens: [screenView({ widgets: [widget()] })] });
     for (const fragment of [
-      'class="widget widget-2x1 widget-host"',
+      'class="widget widget-2x1 widget-superapp"',
       'data-registry-id="desk.apps"',
       'data-testid="suite-mark"',
       'class="widget-source"',
@@ -281,13 +277,13 @@ describe("the Screen composition", () => {
     }
   });
 
-  it("names the host superapp in a host widget's source", () => {
+  it("names the superapp superapp in a superapp widget's source", () => {
     const html = renderToStaticMarkup(
       createElement(ScreensSurface, {
         view: view({ screens: [screenView({ widgets: [widget()] })] }),
         actions: actions(),
-        hostLabel: "Suite Go",
-        renderHostWidget: () => null,
+        superappLabel: "Suite Go",
+        renderSuperappWidget: () => null,
       }),
     );
     expect(html).toContain('<span class="widget-source">Suite Go</span>');
@@ -348,12 +344,12 @@ describe("the Screen composition", () => {
     expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Add widget<\/button>/u);
   });
 
-  it("gives a host-owned widget body to the host's renderer", () => {
+  it("gives a superapp-owned widget body to the superapp's renderer", () => {
     const html = render({ screens: [screenView({ widgets: [widget()] })] }, (candidate) =>
-      candidate.registryId === "desk.apps" ? <span>Pack library body</span> : null,
+      candidate.registryId === "desk.apps" ? <span>Miniapp library body</span> : null,
     );
     expect(html).toContain('class="widget-body apps-widget"');
-    expect(html).toContain("Pack library body");
+    expect(html).toContain("Miniapp library body");
   });
 
   it("draws an app widget's declared fields, settings, unknown settings and issues", () => {
@@ -456,8 +452,8 @@ describe("the Screen composition", () => {
       createElement(ScreensSurface, {
         view: view({ screens: [screenView({ widgets: [edge] })] }),
         actions: acts,
-        hostLabel: "Suite Desk",
-        renderHostWidget: () => null,
+        superappLabel: "Suite Desk",
+        renderSuperappWidget: () => null,
       }),
     );
     fireEvent.click(getByRole("button", { name: "Edit" }));
@@ -469,7 +465,7 @@ describe("the Screen composition", () => {
     expect(place).not.toHaveBeenCalled();
   });
 
-  it("does not announce success when the host refuses a move", async () => {
+  it("does not announce success when the superapp refuses a move", async () => {
     const acts = actions();
     acts.placeWidget = vi.fn(async () => false);
     const moving = widget({ registryId: "moving.tile", size: "1x1", x: 0, y: 0, title: "Moving" });
@@ -477,8 +473,8 @@ describe("the Screen composition", () => {
       createElement(ScreensSurface, {
         view: view({ screens: [screenView({ widgets: [moving] })] }),
         actions: acts,
-        hostLabel: "Suite Desk",
-        renderHostWidget: () => null,
+        superappLabel: "Suite Desk",
+        renderSuperappWidget: () => null,
       }),
     );
     fireEvent.click(getByRole("button", { name: "Edit" }));
@@ -498,8 +494,8 @@ describe("the Screen composition", () => {
       createElement(ScreensSurface, {
         view: view({ screens: [screenView({ widgets: [moving] })] }),
         actions: acts,
-        hostLabel: "Suite Desk",
-        renderHostWidget: () => null,
+        superappLabel: "Suite Desk",
+        renderSuperappWidget: () => null,
       }),
     );
     fireEvent.click(getByRole("button", { name: "Edit" }));
@@ -516,12 +512,14 @@ describe("the Screen composition", () => {
       createElement(ScreensSurface, {
         view: view(),
         actions: actions(),
-        hostLabel: "Suite Desk",
-        renderHostWidget: () => null,
+        superappLabel: "Suite Desk",
+        renderSuperappWidget: () => null,
       }),
     );
     fireEvent.keyDown(window, { key: "a" });
-    await expect(screen.findByRole("dialog", { name: "Add a widget" })).resolves.toBeInTheDocument();
+    await expect(
+      screen.findByRole("dialog", { name: "Add a widget" }),
+    ).resolves.toBeInTheDocument();
   });
 
   it("keeps a tab for a Screen this build does not have", () => {
@@ -601,14 +599,14 @@ describe("the Screens manager", () => {
   it("keeps the last Screen and says why it cannot be deleted", () => {
     const html = panel();
     expect(html).toContain(
-      "This is the last Screen. The host keeps it so there is always a surface to add another on.",
+      "This is the last Screen. The superapp keeps it so there is always a surface to add another on.",
     );
     expect(html).toMatch(
       /disabled=""[^>]*aria-label="Delete Home \(the last Screen cannot be deleted\)"/u,
     );
   });
 
-  it("shows the host's manager note", () => {
+  it("shows the superapp's manager note", () => {
     const html = panel({ screenManagerNote: "The last Screen is kept." });
     expect(html).toContain("The last Screen is kept.");
     expect(html).toMatch(/id="screens-note"[^>]*role="status"/u);

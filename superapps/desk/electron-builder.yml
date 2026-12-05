@@ -1,0 +1,123 @@
+# The superapp's own package.
+#
+# One installed app per OS. Miniapps are data, not resources: a packaged build loads
+# only verified installs under the user's data directory. Unsigned development
+# directories beside the checkout are never packed into the app.
+appId: run.suite.desk
+# The product and data directory name are both Suite Desk. The rename is a fresh
+# start: there is no migration from the old `suite`/`run.suite.shell` data root.
+productName: Suite Desk
+executableName: suite
+copyright: Copyright © Suite contributors
+
+directories:
+  output: release
+  buildResources: build
+
+files:
+  - dist/**/*
+  - package.json
+  - "!**/*.map"
+  - "!**/*.d.ts"
+  - "!**/*.d.mts"
+  - "!**/*.d.cts"
+  - "!**/CHANGELOG*"
+  - "!**/*.md"
+  - "**/README*"
+  - "**/LICENSE*"
+  - "**/NOTICE*"
+  - "**/COPYING*"
+  - "**/LICENCE*"
+  - "!**/test/**"
+  - "!**/tests/**"
+  - "!**/__tests__/**"
+  - "!**/*.test.*"
+  - "!**/*.spec.*"
+  - "!node_modules/zod/src/**"
+  - "!node_modules/zod/v3/**"
+  - "!node_modules/zod/v4-mini/**"
+  - "!node_modules/zod/mini/**"
+  - "!node_modules/zod/v4/mini/**"
+  - "!node_modules/@types/**"
+  # electron-builder copies a workspace dependency's whole directory. The relay
+  # worker needs the server's `dist` and runtime dependencies, not the Electron
+  # shell, sources, tests or docs that live beside it in `services/relay`; the
+  # relay app's own package check guards the same seam.
+  - "!node_modules/@suite/sync-server/{app,docs,deploy,packages,scripts,src}/**"
+
+asar: true
+
+# The tray icon and notification icon are real files at runtime, not a path
+# inside the asar. The same mark ships as the installer icon.
+extraResources:
+  - from: build/icon.png
+    to: icon.png
+
+# `suite://<miniapp-id>/<path>` is claimed by the installer, so a link reaches the
+# superapp without depending on a runtime registration that only a packaged app can
+# complete. The runtime call in `main.ts` stays as the checkout path.
+protocols:
+  - name: Suite link
+    schemes:
+      - suite
+
+# Opening a miniapp or a Screen file is an install/import request, never a silent
+# one: `main.ts` routes the argument through the same verified, confirmed path as
+# the file picker. A miniapp file is signed and checked before anything is written.
+fileAssociations:
+  - ext: suiteminiapp
+    name: Suite miniapp
+    description: A signed Suite app miniapp
+    role: Editor
+  - ext: screen
+    name: Suite screen
+    description: A portable Suite Screen
+    role: Editor
+
+# Loro's Node build loads a WebAssembly file through the filesystem. Keeping the
+# package unpacked makes that a real file rather than an asar read, which is the
+# conservative choice while the superapp is a spike.
+asarUnpack:
+  - node_modules/loro-crdt/**
+
+electronLanguages:
+  - en-US
+
+electronFuses:
+  runAsNode: false
+  enableCookieEncryption: true
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  enableEmbeddedAsarIntegrityValidation: true
+  onlyLoadAppFromAsar: true
+  grantFileProtocolExtraPrivileges: false
+
+# The Windows release is an unsigned, per-user NSIS installer over the same
+# packaged tree the zip carries. There is no Authenticode certificate, so
+# SmartScreen may warn. Stable, nightly and preview install a newer build by
+# hand; a packaged slop build checks its own release page and installs one after
+# a checksum check and a confirmation. The platform matrix still asks for
+# `--win zip` explicitly for its launch test.
+win:
+  target:
+    - nsis
+  icon: build/icon.png
+
+nsis:
+  oneClick: false
+  perMachine: false
+  allowElevation: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: Suite Desk
+  uninstallDisplayName: Suite Desk
+  deleteAppDataOnUninstall: false
+  artifactName: Suite-Desk-Setup-${version}.${ext}
+
+linux:
+  target:
+    - dir
+  category: Utility
+  synopsis: Suite Desk — the desktop Suite superapp
+  description: "Suite Desk: one window that opens sandboxed Suite miniapps as tabs."

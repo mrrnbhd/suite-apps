@@ -24,7 +24,7 @@
  *     --flatpak-id run.suite.preview.desk \
  *     --flatpak-branch preview \
  *     --flatpak-commit-file .dev/release/suite-desk-preview.commit \
- *     --apk hosts/go/.dev/release/suite-go-preview-0.1.0.apk \
+ *     --apk superapps/go/.dev/release/suite-go-preview-0.1.0.apk \
  *     --apk-id run.suite.preview.go \
  *     --windows .dev/release/Suite-Desk-Nightly-Setup-0.7.0-nightly.exe \
  *     --commit "$GITHUB_SHA" \
@@ -40,14 +40,14 @@ import { createHash } from "node:crypto";
 import { readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
-import { CHANNEL_PACKAGE_ID, versionCodeFor } from "./android-release.mjs";
+import { CHANNEL_MINIAPPAGE_ID, versionCodeFor } from "./android-release.mjs";
 import { ANDROID_RELEASE_CERT_SHA256 } from "./lib/androidKey.mjs";
 import { channelProblem, isPreRelease } from "./lib/channel.mjs";
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 
 /** Where the version and the base both live. */
-const GO_CONFIG = join(ROOT, "hosts", "go", "app.config.json");
+const GO_CONFIG = join(ROOT, "superapps", "go", "app.config.json");
 
 /**
  * The version name and code one channel's Suite Go APK carries.
@@ -59,7 +59,7 @@ export function apkIdentityFor(config, channel) {
   const problem = channelProblem(channel);
   if (problem !== null) throw new Error(problem);
   if (typeof config?.version !== "string" || config.version.length === 0) {
-    throw new Error("hosts/go/app.config.json names no version");
+    throw new Error("superapps/go/app.config.json names no version");
   }
   return {
     versionName: isPreRelease(channel) ? `${config.version}-${channel}` : config.version,
@@ -72,7 +72,7 @@ export function apkIdentityFor(config, channel) {
  *
  * The installer and the Flatpak/APK channels do not share a data root: stable is
  * `run.suite.desk`, a pre-release is `run.suite.<channel>.desk`, matching the
- * `--channel` identity the host already uses elsewhere.
+ * `--channel` identity the superapp already uses elsewhere.
  */
 export function windowsAppId(channel) {
   const problem = channelProblem(channel);
@@ -182,11 +182,8 @@ function main(argv) {
     );
   }
 
-  const apkIdentity = apkIdentityFor(
-    JSON.parse(readFileSync(GO_CONFIG, "utf8")),
-    options.channel,
-  );
-  const expectedApkId = CHANNEL_PACKAGE_ID[options.channel];
+  const apkIdentity = apkIdentityFor(JSON.parse(readFileSync(GO_CONFIG, "utf8")), options.channel);
+  const expectedApkId = CHANNEL_MINIAPPAGE_ID[options.channel];
   if (options.apkId !== expectedApkId) {
     throw new Error(
       `--apk-id ${options.apkId} is not ${expectedApkId}, the ${options.channel} package ` +

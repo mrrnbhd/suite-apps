@@ -1,0 +1,28 @@
+{
+  "$schema": "./node_modules/@stryker-mutator/core/schema/stryker-schema.json",
+  "packageManager": "pnpm",
+  "testRunner": "vitest",
+  "plugins": ["@stryker-mutator/vitest-runner"],
+  "mutate": [
+    "packages/miniapp/src/**/*.ts",
+    "packages/sync/src/**/*.ts",
+    "packages/miniapp-runtime/src/**/*.ts",
+    "packages/superapp-runtime/src/**/*.ts",
+    "packages/theme/src/**/*.ts",
+    "!**/*.test.ts",
+    "!**/*.d.ts"
+  ],
+  "vitest": {
+    "configFile": "vitest.mutation.config.mts",
+    "related": true
+  },
+  "thresholds": {
+    "high": 80,
+    "low": 60,
+    "break": 60
+  },
+  "reporters": ["clear-text", "progress"],
+  "concurrency": 2,
+  "timeoutMS": 60000,
+  "cleanTempDir": true
+}

@@ -30,12 +30,8 @@ import { audienceProblem } from "./lib/audiences.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const docs = join(root, "docs");
-const SECTIONS = ["start", "design", "build-a-pack", "host", "operate", "reference"];
-const APPS = [
-  "services/relay",
-  "hosts/desk",
-  "hosts/go",
-];
+const SECTIONS = ["handbook", "developer", "spec"];
+const APPS = ["services/relay", "superapps/desk", "superapps/go"];
 /**
  * Frozen apps whose `docs/` are leaving the repository. Their README stays in
  * `ROOT_PAGES`, but their pages are not part of the cross-app link check while
@@ -52,7 +48,7 @@ const ROOT_PAGES = [
   "CODE_OF_CONDUCT.md",
   "PRODUCT.md",
   "DESIGN.md",
-  "hosts/desk/README.md",
+  "superapps/desk/README.md",
   ...APPS.map((app) => `${app}/README.md`),
 ];
 /** The pages that ship as the product map. */
@@ -92,7 +88,7 @@ const REPLACED_REPO =
   /https?:\/\/github\.com\/mr-rogers-neighborhood\/suite-(?:start|canvas|planner|budget|go)(?=[/\s)>"']|$)/gi;
 /** Inline code is checked only when it looks like a path from a known repository root. */
 const REPO_PATH = /^(?:[\w.@+-]+\/)+[\w.@+.-]+\.[A-Za-z0-9]{1,8}$/;
-const REPO_PATH_ROOTS = /^(docs|packages|scripts|packaging|hosts|packs|services)\//;
+const REPO_PATH_ROOTS = /^(docs|packages|scripts|packaging|superapps|miniapps|services)\//;
 
 /** The reviewed allowlist, so a retired name is excused by a path, not by a regex here. */
 const RETIRED_ALLOWLIST = "docs/spec/retired-identities.json";
@@ -130,7 +126,7 @@ function walkAudience(dir) {
 
 /** The app a page belongs to, for paths written relative to that app's root. */
 function appRoot(path) {
-  const match = /^(?:.*\/)?((?:hosts|services)\/[^/]+)\//.exec(rel(path));
+  const match = /^(?:.*\/)?((?:superapps|superapps|services)\/[^/]+)\//.exec(rel(path));
   return match ? join(root, match[1]) : null;
 }
 
@@ -195,11 +191,10 @@ function lineAt(text, index) {
  * is the file set the guard reads.
  */
 function trackedTextFiles() {
-  return execFileSync(
-    "git",
-    ["ls-files", "--cached", "--others", "--exclude-standard", "-z"],
-    { cwd: root, encoding: "utf8" },
-  )
+  return execFileSync("git", ["ls-files", "--cached", "--others", "--exclude-standard", "-z"], {
+    cwd: root,
+    encoding: "utf8",
+  })
     .split("\0")
     .filter(
       (path) =>
@@ -213,9 +208,7 @@ function trackedTextFiles() {
 const pages = [
   ...ROOT_PAGES.map((name) => join(root, name)).filter((path) => existsSync(path)),
   ...walk(docs),
-  ...APPS.filter((app) => !DEPARTING_DOCS.has(app)).flatMap((app) =>
-    walk(join(root, app, "docs")),
-  ),
+  ...APPS.filter((app) => !DEPARTING_DOCS.has(app)).flatMap((app) => walk(join(root, app, "docs"))),
 ];
 
 for (const page of pages) {
@@ -241,7 +234,7 @@ for (const page of pages) {
   }
 
   for (const match of text.matchAll(/!?\[[^\]]*\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g)) {
-    let target = match[1].replace(/^<|>$/g, "");
+    const target = match[1].replace(/^<|>$/g, "");
     if (/^(https?:|mailto:|file:)/.test(target)) continue;
     const line = lineAt(text, match.index);
     const [rawPath, ...fragmentParts] = target.split("#");
@@ -306,10 +299,45 @@ for (const contract of CONTRACTS) {
     problems.push(`${contract}: missing.`);
   }
 }
+
+/** The index page for a directory, if one exists. */
+function indexFor(dir) {
+  return SECTION_INDEX_NAMES.map((name) => join(dir, name)).find((path) => existsSync(path));
+}
+
+/**
+ * Every directory under a section needs an index that lists its direct pages and
+ * child directories. The section root is also linked from `docs/README.md`.
+ */
+function checkSection(dir) {
+  const indexPath = indexFor(dir);
+  if (indexPath === undefined) {
+    problems.push(`${rel(dir)}/README.md: missing section index.`);
+    return;
+  }
+  const index = readFileSync(indexPath, "utf8");
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    if (entry.isDirectory()) {
+      if (indexFor(join(dir, entry.name)) === undefined) {
+        problems.push(`${rel(dir)}/${entry.name}/README.md: missing section index.`);
+      }
+      if (!index.includes(`(${entry.name}/`) && !index.includes(`(./${entry.name}/`)) {
+        problems.push(`${rel(indexPath)}: does not link ${entry.name}/.`);
+      }
+      checkSection(join(dir, entry.name));
+      continue;
+    }
+    if (!entry.isFile() || !entry.name.endsWith(".md")) continue;
+    if (indexPath.endsWith(entry.name)) continue;
+    if (!index.includes(`(${entry.name})`) && !index.includes(`(./${entry.name})`)) {
+      problems.push(`${rel(indexPath)}: does not list ${entry.name}.`);
+    }
+  }
+}
+
 for (const section of SECTIONS) {
-  const indexPath = SECTION_INDEX_NAMES.map((name) => join(docs, section, name)).find((path) =>
-    existsSync(path),
-  );
+  const dir = join(docs, section);
+  const indexPath = indexFor(dir);
   if (indexPath === undefined) {
     problems.push(`docs/${section}/README.md: missing section index.`);
     continue;
@@ -318,15 +346,7 @@ for (const section of SECTIONS) {
   if (!docsIndex.includes(indexName)) {
     problems.push(`docs/README.md: does not link ${indexName}.`);
   }
-  const index = readFileSync(indexPath, "utf8");
-  const entries = readdirSync(join(docs, section), { withFileTypes: true });
-  for (const entry of entries) {
-    if (!entry.isFile() || !entry.name.endsWith(".md")) continue;
-    if (indexPath.endsWith(entry.name)) continue;
-    if (!index.includes(`(${entry.name})`)) {
-      problems.push(`docs/${section}/README.md: does not list ${entry.name}.`);
-    }
-  }
+  checkSection(dir);
 }
 
 if (problems.length > 0) {

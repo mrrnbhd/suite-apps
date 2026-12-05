@@ -1,28 +1,29 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { parseArgs, proofModeProblem, proofProblems } from "./flatpak-remote.mjs";
 import {
-  DEFAULT_PUBLIC_URL,
-  IMMUTABLE_CACHE_CONTROL,
-  INVALIDATION_PATHS,
-  NO_CACHE_CONTROL,
-  REMOTE_NAME,
-  STATIC_DELTA_ARGUMENTS,
-  SUMMARY_OBJECT_INCLUDES,
   appIdsOf,
   buildUpdateRepoArguments,
   cacheControlFor,
   cacheControlProblem,
   commandText,
   commitFileText,
+  DEFAULT_PUBLIC_URL,
   flatpakrepoUrl,
   foreignRefs,
-  listingHasObjects,
+  IMMUTABLE_CACHE_CONTROL,
+  INVALIDATION_PATHS,
   invalidationCommand,
+  listingHasObjects,
   missingSummaryRefs,
+  NO_CACHE_CONTROL,
   normalizeRemoteUrl,
   preservedRefs,
+  REMOTE_NAME,
   refsFromSummaryView,
   restoreRefCommands,
+  STATIC_DELTA_ARGUMENTS,
+  SUMMARY_OBJECT_INCLUDES,
   s3ConfigProblems,
   s3MergeCommands,
   s3UploadCommands,
@@ -30,7 +31,6 @@ import {
   summaryPreservationProblem,
   targetProblem,
 } from "./lib/flatpakRemote.mjs";
-import { parseArgs, proofModeProblem, proofProblems } from "./flatpak-remote.mjs";
 
 const repo = "/home/publisher/suite-flatpak/repo";
 const flatpakrepoPath = "/home/publisher/suite-flatpak/suite.flatpakrepo";
@@ -52,7 +52,10 @@ describe("the public remote URL", () => {
     assert.equal(normalizeRemoteUrl("https://flatpak.suite.run"), "https://flatpak.suite.run/");
     assert.equal(normalizeRemoteUrl("https://flatpak.suite.run/"), "https://flatpak.suite.run/");
     assert.equal(normalizeRemoteUrl("https://flatpak.suite.run///"), "https://flatpak.suite.run/");
-    assert.equal(normalizeRemoteUrl("  https://example.test/store  "), "https://example.test/store/");
+    assert.equal(
+      normalizeRemoteUrl("  https://example.test/store  "),
+      "https://example.test/store/",
+    );
   });
 
   it("refuses an empty URL", () => {
@@ -92,13 +95,7 @@ describe("the S3 cache classes", () => {
   });
 
   it("marks the config, the summary and the .flatpakrepo as no-cache", () => {
-    for (const path of [
-      "config",
-      "summary",
-      "summary.sig",
-      "suite.flatpakrepo",
-      "/summary",
-    ]) {
+    for (const path of ["config", "summary", "summary.sig", "suite.flatpakrepo", "/summary"]) {
       assert.equal(cacheControlFor(path), NO_CACHE_CONTROL, path);
     }
     assert.equal(NO_CACHE_CONTROL, "no-cache");
@@ -121,10 +118,7 @@ describe("static deltas", () => {
 
 describe("S3 preconditions", () => {
   it("accepts a complete target", () => {
-    assert.deepEqual(
-      s3ConfigProblems({ bucket, distribution, awsOnPath: true }),
-      [],
-    );
+    assert.deepEqual(s3ConfigProblems({ bucket, distribution, awsOnPath: true }), []);
   });
 
   it("names every missing value before a publish signs anything", () => {
@@ -275,15 +269,10 @@ describe("merging the published refs before signing", () => {
 describe("when there is nothing to merge", () => {
   it("recognises an empty bucket ref listing", () => {
     assert.equal(listingHasObjects(""), false);
-    assert.equal(listingHasObjects('  '), false);
+    assert.equal(listingHasObjects("  "), false);
+    assert.equal(listingHasObjects('{"KeyCount": 0, "MaxKeys": 1, "IsTruncated": false}'), false);
     assert.equal(
-      listingHasObjects('{"KeyCount": 0, "MaxKeys": 1, "IsTruncated": false}'),
-      false,
-    );
-    assert.equal(
-      listingHasObjects(
-        '{"KeyCount": 1, "Contents": [{"Key": "refs/heads/appstream/x86_64"}]}',
-      ),
+      listingHasObjects('{"KeyCount": 1, "Contents": [{"Key": "refs/heads/appstream/x86_64"}]}'),
       true,
     );
   });
@@ -294,10 +283,7 @@ describe("when there is nothing to merge", () => {
   });
 
   it("skips the merge on a first publication", () => {
-    assert.equal(
-      shouldMergePublishedRefs({ target: "s3", bucketHasRefs: false }),
-      false,
-    );
+    assert.equal(shouldMergePublishedRefs({ target: "s3", bucketHasRefs: false }), false);
     assert.equal(shouldMergePublishedRefs({ target: "s3", bucketHasRefs: true }), true);
   });
 
@@ -434,10 +420,7 @@ describe("refusing a summary that lost a ref", () => {
       }),
       null,
     );
-    assert.deepEqual(
-      missingSummaryRefs({ mergedRefs: summaryRefs, summaryRefs }),
-      [],
-    );
+    assert.deepEqual(missingSummaryRefs({ mergedRefs: summaryRefs, summaryRefs }), []);
   });
 
   it("refuses a fixture summary that dropped the stable ref", () => {
@@ -552,8 +535,7 @@ describe("the commit file", () => {
         { ref: "app/run.suite.desk/x86_64/master", commit: desk },
         { ref: "app/run.suite.go/x86_64/master", commit: go },
       ]),
-      `${desk}  app/run.suite.desk/x86_64/master\n` +
-        `${go}  app/run.suite.go/x86_64/master\n`,
+      `${desk}  app/run.suite.desk/x86_64/master\n` + `${go}  app/run.suite.go/x86_64/master\n`,
     );
   });
 

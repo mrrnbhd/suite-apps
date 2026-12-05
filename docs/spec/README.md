@@ -11,7 +11,7 @@ format in [encryption.md](encryption.md); the machine-readable manifest is
 what actually exists is [ledger.md](ledger.md). [AGENTS.md](AGENTS.md) is the reading order for an
 agent.
 
-This is the contract for a local-first superapp: a host that runs signed packs, keeps the user's
+This is the contract for a local-first superapp: a superapp that runs signed miniapps, keeps the user's
 document on the user's device, and treats every server as an optional peer. It borrows the ergonomics
 of the W3C MiniApp model and the guarantees of local-first software, and resolves the places where
 they disagree.
@@ -22,13 +22,13 @@ without a test or a named gap.
 
 ## The model in one page
 
-- A **host** installs, verifies, sandboxes and renders packs. It brokers capabilities, envelopes and
+- A **superapp** installs, verifies, sandboxes and renders miniapps. It brokers capabilities, envelopes and
   document bytes; it never interprets an app document payload.
-- A **pack** is a signed web bundle with a publisher, a manifest, capabilities, optional widgets and
+- A **miniapp** is a signed web bundle with a publisher, a manifest, capabilities, optional widgets and
   optional subpackages or add-on dependencies. It runs renderer-only, scoped by publisher and id.
-- A **document** is a file the user owns, kept in the suite document layer on the device. The host
-  owns the envelope, atomicity, lock and backup; the pack owns the schema, migrations and projections.
-- A **blob** is pack-owned media or derived data. It is `asset`, `derived` or `cache`; `asset` is
+- A **document** is a file the user owns, kept in the suite document layer on the device. The superapp
+  owns the envelope, atomicity, lock and backup; the miniapp owns the schema, migrations and projections.
+- A **blob** is miniapp-owned media or derived data. It is `asset`, `derived` or `cache`; `asset` is
   exported and backed up, `derived` is backed up, and `cache` is disposable.
 - A **relay** is a cloud peer. It stores sealed frames, verifies what it can, and holds no document,
   key or truth.
@@ -39,11 +39,11 @@ without a test or a named gap.
 
 | Question | W3C MiniApp | Local-first | This spec |
 | --- | --- | --- | --- |
-| Where authority lives | Platform | User's device | Device owns the document; the host is a broker |
-| Identity | Platform account | No account | First-party pin + opt-in publishers; device → pack key → portable key |
+| Where authority lives | Platform | User's device | Device owns the document; the superapp is a broker |
+| Identity | Platform account | No account | First-party pin + opt-in publishers; device → miniapp key → portable key |
 | Distribution | Platform store and review | User control | Side-load first; an optional curated catalogue |
 | Permissions | Developer approval + prompts | User agency | Manifest declaration + install/first-use/every-use/token consent |
-| Widgets | Code in the host | Not specified | Declarative baseline; sandboxed code with a fallback |
+| Widgets | Code in the superapp | Not specified | Declarative baseline; sandboxed code with a fallback |
 | Add-ons | Silent auto-update | Signed bytes | Separately signed, pinned modules; no self-update |
 | Data sharing | Platform APIs | No ambient access | Explicit handles; opt-in metadata index |
 | Revocation | Platform can disable | Longevity | Signed advisory; blocks new installs, never silently disables |
@@ -52,21 +52,21 @@ without a test or a named gap.
 
 A third paper, Antler Browser's *Local First Auth Specification*, is a comparison rather than a base.
 It does not disagree with either paper here: it derives a per-origin key from a user-held root key with
-HKDF-SHA256 and a domain-separated label, which is the shape this spec already uses for `identity.pack`
+HKDF-SHA256 and a domain-separated label, which is the shape this spec already uses for `identity.miniapp`
 and the shape the portable key (S2.8) should take. It supplies no clause because its delivery — an
 injected `window.localFirstAuth` object and a signed JWT for a website backend — is refused by S1.6
-and S4.2. [Decisions](../reference/decisions.md#local-first-auth-take-the-derivation-not-the-protocol)
+and S4.2. [Decisions](../developer/reference/decisions.md#local-first-auth-take-the-derivation-not-the-protocol)
 owns the verdict.
 
 ## What the spec decides
 
-- A pack is signed by a publisher key, hashed file by file, closed to unknown fields, and refused when
-  a host does not implement a required capability.
-- User documents go through a host-owned envelope; the pack owns the schema and runs migrations and
-  projections. Pack-owned blobs are `asset`, `derived` or `cache`. An opt-in encrypted workspace
+- A miniapp is signed by a publisher key, hashed file by file, closed to unknown fields, and refused when
+  a superapp does not implement a required capability.
+- User documents go through a superapp-owned envelope; the miniapp owns the schema and runs migrations and
+  projections. Miniapp-owned blobs are `asset`, `derived` or `cache`. An opt-in encrypted workspace
   writes envelope v2, whose payload is AES-256-GCM ciphertext under a wrapped workspace key.
 - An encrypted workspace covers documents first, unlocks once per session, and pairs a passphrase with
-  a one-time recovery kit. Migration encrypts in place and never leaves the host's plaintext original
+  a one-time recovery kit. Migration encrypts in place and never leaves the superapp's plaintext original
   behind; exports stay plaintext, and the encrypted backup is the only encrypted copy of a document
   Suite writes.
 - Sync is a workspace MLS group with per-document content keys. The relay verifies and orders signed
@@ -74,7 +74,7 @@ owns the verdict.
 - A push is a signal, not data. Background refresh is opt-in; correctness never depends on it.
 - Widgets are declarative by default. A sandboxed code widget must ship a fallback. Widget data is a
   projection, a scoped subset, or `full` by explicit grant.
-- Native surfaces are declarative host components with a `web` or `none` fallback. There is no
+- Native surfaces are declarative superapp components with a `web` or `none` fallback. There is no
   arbitrary native view.
 - Branches are a first-class app-level model: private drafts, suggestions, shared branches, review and
   merge. A shared branch inherits the document's grants.
@@ -85,19 +85,20 @@ owns the verdict.
 
 | Fact | Owner |
 | --- | --- |
-| Normative host/pack/relay behavior | [superapp.md](superapp.md) |
+| Normative superapp/miniapp/relay behavior | [superapp.md](superapp.md) |
 | Encrypted envelope, keys, unlock, migration, vectors | [encryption.md](encryption.md) |
 | Packaging, channels, signing, release | [delivery.md](delivery.md) |
 | Pipeline, gates, merge queue, runners | [ci.md](ci.md) |
 | Platform tiers and lifecycles | [platforms.md](platforms.md) |
-| App, package and pack layout | [repo-structure.md](repo-structure.md) |
+| App, package and miniapp layout | [repo-structure.md](repo-structure.md) |
 | Manifest fields and enums | [manifest.schema.json](manifest.schema.json) |
 | Positive/negative examples | [fixtures.json](fixtures.json) |
-| What exists | [ledger.md](ledger.md) and [status](../operate/status.md) |
-| Why a rule exists | [decisions](../reference/decisions.md) and app decisions |
-| Release channels and Flatpak | [channels](../operate/channels.md) |
+| What exists | [ledger.md](ledger.md) and [status](../developer/reference/status.md) |
+| Why a rule exists | [decisions](../developer/reference/decisions.md) and app decisions |
+| Release channels and Flatpak | [channels](../developer/reference/channels.md) |
 | App schema, UX and migration | the app's own `docs/` beside its code |
-| Accessibility evidence | [WCAG map](../design/accessibility/wcag-22-map.md) |
+| Accessibility evidence | [WCAG map](../developer/reference/accessibility/wcag-22-map.md) |
+| Golden signature vector | [golden/](golden/README.md) |
 | Engineering style and gate | [standards.md](standards.md), app `AGENTS.md` |
 | Governance, licensing, disclosure | [governance.md](governance.md) |
 
@@ -120,5 +121,5 @@ The normative bases are W3C, *MiniApp Standardization White Paper* v2 (2026), an
 are read as comparisons and add no clause: Antler Browser's [Local First Auth
 Specification](https://antlerbrowser.com/local-first-auth-specification), which is CC BY-SA 4.0 and is
 cited rather than incorporated, and the [webxdc](https://webxdc.org/docs/get_started.html)
-documentation, which corroborates host-owned identity. Loro supplies the document primitives; its
+documentation, which corroborates superapp-owned identity. Loro supplies the document primitives; its
 version-control layer is app-level, not a branch API.

@@ -4,27 +4,27 @@ audience: developer
 
 # Golden vector (S3.4)
 
-One signed pack manifest that a second implementation can verify with no shared code. The spec is
-[§3 S3.4](../superapp.md#3-pack-format-canonical-bytes-and-manifest); the evidence is the
+One signed miniapp manifest that a second implementation can verify with no shared code. The spec is
+[§3 S3.4](../superapp.md#3-miniapp-format-canonical-bytes-and-manifest); the evidence is the
 [ledger row](../ledger.md).
 
 | File | Contents |
 | --- | --- |
 | [manifest.json](manifest.json) | The full signed manifest. Authored in a readable order, not the canonical order. |
-| [canonical.json](canonical.json) | The exact bytes the signature covers: 1352 UTF-8 bytes, one line, no trailing newline. |
-| [signature.b64](signature.b64) | The Ed25519 signature, standard base64 of 64 bytes. It equals `manifest.json`'s `signature` field. |
+| [canonical.json](canonical.json) | The exact bytes the signature covers: 1355 UTF-8 bytes, one line, no trailing newline. |
+| [signature.b64](signature.b64) | The Ed25519 signature, standard base64 of 64 bytes. It equals `miniapp.json`'s `signature` field. |
 | [public-key.b64](public-key.b64) | The Ed25519 public key, standard base64 of 32 bytes. It equals `publisher.key` in the manifest. |
 
 ## Scheme
 
 Ed25519 follows RFC 8032. The signature covers `canonical.json`, not the JSON text of
-`manifest.json`: a reader rebuilds the canonical bytes from the manifest and compares them to
+`miniapp.json`: a reader rebuilds the canonical bytes from the manifest and compares them to
 `canonical.json` before verifying.
 
 The canonical form is the S3.3 rule:
 
 - Fields appear in the fixed order `format`, `id`, `name`, `description`, `version`, `ring`, `entry`,
-  `contractVersion`, `minHost`, `minimumHostVersion`, `publisher`, `capabilities`,
+  `contractVersion`, `minSuperapp`, `minimumSuperappVersion`, `publisher`, `capabilities`,
   `optionalCapabilities`, `documents`, `blobs`, `sync`, `network`, `platforms`, `input`,
   `defaultLocale`, `locales`, `widgets`, `codeWidgets`, `components`, `contributions`,
   `subpackages`, `addons`, `export`, `license`, `source`, `deprecated`, `replacement`, `sunset`,
@@ -42,8 +42,8 @@ does not use.
 
 ## How it was produced
 
-A fresh throwaway Ed25519 key pair was generated. `@suite/pack`'s `canonicalManifestBytes` produced
-the canonical bytes and `signPackManifest` produced the signature. The secret half was discarded; it
+A fresh throwaway Ed25519 key pair was generated. `@suite/miniapp`'s `canonicalManifestBytes` produced
+the canonical bytes and `signMiniappManifest` produced the signature. The secret half was discarded; it
 is not a release key and is not committed. The vector only has to verify, not to be re-signed.
 
 ## How to reproduce
@@ -54,7 +54,7 @@ mise exec -- node scripts/spec-golden.mjs
 ```
 
 `scripts/spec-golden.mjs` is the independent verifier: it imports `node:crypto` and nothing from the
-workspace. It rebuilds the canonical bytes from `manifest.json`, compares them to `canonical.json`,
+workspace. It rebuilds the canonical bytes from `miniapp.json`, compares them to `canonical.json`,
 and verifies the signature against `public-key.b64`. `scripts/spec-golden.test.mjs` runs the same
 checks under `pnpm spec:check` and adds the two tamper cases: one flipped byte in the canonical form
 fails, and one flipped byte in the signature fails.

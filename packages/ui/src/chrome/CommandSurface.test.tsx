@@ -1,10 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import {
-  CommandSurfaceView,
-  type CommandSurfaceState,
-} from "./CommandSurface.js";
+import { type CommandSurfaceState, CommandSurfaceView } from "./CommandSurface.js";
 import type { CommandListingView, CommandScopeView } from "./types.js";
 
 const listing = (overrides: Partial<CommandListingView> = {}): CommandListingView => ({
@@ -14,18 +11,18 @@ const listing = (overrides: Partial<CommandListingView> = {}): CommandListingVie
       title: "Open Settings",
       subtitle: "Suite Desk",
       scope: "global",
-      source: "host",
-      packId: null,
-      packName: "Suite Desk",
+      source: "superapp",
+      miniappId: null,
+      miniappName: "Suite Desk",
     },
     {
       id: "planner.quick-task",
       title: "Quick task",
       subtitle: "Planner",
       scope: "today",
-      source: "pack",
-      packId: "planner",
-      packName: "Planner",
+      source: "miniapp",
+      miniappId: "planner",
+      miniappName: "Planner",
     },
   ],
   apps: [
@@ -214,8 +211,8 @@ describe("the Command Surface", () => {
           ok: true,
           hits: [
             {
-              packId: "planner",
-              packName: "Planner",
+              miniappId: "planner",
+              miniappName: "Planner",
               id: "task-1",
               title: "Write the port",
               subtitle: "Today",
@@ -236,9 +233,9 @@ describe("the Command Surface", () => {
     );
   });
 
-  it("shows the surface's message, then the host's notice, and hides the note when quiet", () => {
-    expect(markup(view({ message: "The host refused that action." }))).toContain(
-      "The host refused that action.",
+  it("shows the surface's message, then the superapp's notice, and hides the note when quiet", () => {
+    expect(markup(view({ message: "The superapp refused that action." }))).toContain(
+      "The superapp refused that action.",
     );
     expect(
       markup(view({ listing: listing({ notice: "Planner needs the commands grant." }) })),
