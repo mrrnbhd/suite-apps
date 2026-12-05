@@ -1,5 +1,5 @@
 import { type MonthKey, monthKeyOfDate } from "../../core/index.js";
-import { create } from "zustand";
+import { useSyncExternalStore } from "react";
 
 export type View = "plan" | "accounts" | "reports" | "rules" | "schedules" | "payees";
 
@@ -40,7 +40,26 @@ type UiState = {
   resetForBudget: () => void;
 };
 
-export const useUiStore = create<UiState>((set) => ({
+/**
+ * Budget's view state, outside React and outside the document.
+ *
+ * The previous build used a small store package; this keeps the same selector
+ * shape over `useSyncExternalStore` so no renderer call site changes, and the
+ * document is still the only home for budget data.
+ */
+const listeners = new Set<() => void>();
+
+function setState(patch: Partial<UiState>): void {
+  state = { ...state, ...patch };
+  for (const listener of listeners) listener();
+}
+
+function subscribe(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+const initialState = {
   view: "plan",
   month: monthKeyOfDate(new Date()),
   selectedAccountId: null,
@@ -55,35 +74,46 @@ export const useUiStore = create<UiState>((set) => ({
   editingAccountId: null,
   targetCategoryId: null,
   moveMoneyOpen: false,
-  setView: (view) => set({ view }),
-  setMonth: (month) => set({ month }),
-  selectAccount: (selectedAccountId) => set({ selectedAccountId, view: "accounts" }),
-  selectTransaction: (selectedTransactionId) => set({ selectedTransactionId }),
-  setNotice: (message, tone = "info") => set({ notice: { message, tone } }),
-  clearNotice: () => set({ notice: null }),
-  setPaletteOpen: (paletteOpen) => set({ paletteOpen }),
-  setNewTransactionOpen: (newTransactionOpen) => set({ newTransactionOpen }),
-  setReconcileOpen: (reconcileOpen) => set({ reconcileOpen }),
-  setImportOpen: (importOpen) => set({ importOpen }),
-  setNewBudgetOpen: (newBudgetOpen) => set({ newBudgetOpen }),
+} as const;
+
+let state: UiState = {
+  ...initialState,
+  setView: (view) => setState({ view }),
+  setMonth: (month) => setState({ month }),
+  selectAccount: (selectedAccountId) => setState({ selectedAccountId, view: "accounts" }),
+  selectTransaction: (selectedTransactionId) => setState({ selectedTransactionId }),
+  setNotice: (message, tone = "info") => setState({ notice: { message, tone } }),
+  clearNotice: () => setState({ notice: null }),
+  setPaletteOpen: (paletteOpen) => setState({ paletteOpen }),
+  setNewTransactionOpen: (newTransactionOpen) => setState({ newTransactionOpen }),
+  setReconcileOpen: (reconcileOpen) => setState({ reconcileOpen }),
+  setImportOpen: (importOpen) => setState({ importOpen }),
+  setNewBudgetOpen: (newBudgetOpen) => setState({ newBudgetOpen }),
   setAccountDialog: (accountDialogOpen, editingAccountId = null) =>
-    set({ accountDialogOpen, editingAccountId }),
-  setTargetCategory: (targetCategoryId) => set({ targetCategoryId }),
-  setMoveMoneyOpen: (moveMoneyOpen) => set({ moveMoneyOpen }),
+    setState({ accountDialogOpen, editingAccountId }),
+  setTargetCategory: (targetCategoryId) => setState({ targetCategoryId }),
+  setMoveMoneyOpen: (moveMoneyOpen) => setState({ moveMoneyOpen }),
   resetForBudget: () =>
-    set({
-      view: "plan",
+    setState({
+      ...initialState,
       month: monthKeyOfDate(new Date()),
-      selectedAccountId: null,
-      selectedTransactionId: null,
-      notice: null,
-      paletteOpen: false,
-      newTransactionOpen: false,
-      reconcileOpen: false,
-      importOpen: false,
-      accountDialogOpen: false,
-      editingAccountId: null,
-      targetCategoryId: null,
-      moveMoneyOpen: false,
     }),
-}));
+};
+
+function useUiStoreState<T>(selector: (state: UiState) => T): T {
+  return useSyncExternalStore(
+    subscribe,
+    () => selector(state),
+    () => selector(state),
+  );
+}
+
+type UiStore = typeof useUiStoreState & {
+  getState: () => UiState;
+  setState: (patch: Partial<UiState>) => void;
+};
+
+export const useUiStore: UiStore = Object.assign(useUiStoreState, {
+  getState: () => state,
+  setState,
+});
