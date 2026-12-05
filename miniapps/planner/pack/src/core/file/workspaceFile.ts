@@ -1,4 +1,4 @@
-import { err, ok, type Result } from "neverthrow";
+import { Result, Schema } from "effect";
 
 import type { WorkspaceDocument } from "../loro/WorkspaceDocument";
 import { SCHEMA_VERSION } from "../schema";
@@ -6,13 +6,15 @@ import { SCHEMA_VERSION } from "../schema";
 export const WORKSPACE_FILE_FORMAT = "suite.planner";
 export const WORKSPACE_FILE_VERSION = 1;
 
-export type WorkspaceFileEnvelope = {
-  format: typeof WORKSPACE_FILE_FORMAT;
-  formatVersion: number;
-  schemaVersion: number;
-  exportedAt: string;
-  snapshot: string;
-};
+const envelopeSchema = Schema.Struct({
+  format: Schema.Literal(WORKSPACE_FILE_FORMAT),
+  formatVersion: Schema.Int.check(Schema.isGreaterThan(0)),
+  schemaVersion: Schema.Int.check(Schema.isGreaterThan(0)),
+  exportedAt: Schema.String,
+  snapshot: Schema.String,
+});
+
+export type WorkspaceFileEnvelope = Schema.Schema.Type<typeof envelopeSchema>;
 
 export type WorkspaceFileErrorCode =
   | "not-json"
@@ -21,14 +23,22 @@ export type WorkspaceFileErrorCode =
   | "unsupported-schema"
   | "bad-snapshot";
 
-export class WorkspaceFileError extends Error {
-  constructor(
-    readonly code: WorkspaceFileErrorCode,
-    message: string,
-  ) {
-    super(message);
-    this.name = "WorkspaceFileError";
-  }
+export class WorkspaceFileError extends Schema.TaggedError<WorkspaceFileError>()(
+  "WorkspaceFileError",
+  {
+    code: Schema.Literals([
+      "not-json",
+      "wrong-format",
+      "unsupported-version",
+      "unsupported-schema",
+      "bad-snapshot",
+    ]),
+    message: Schema.String,
+  },
+) {}
+
+function fileError(code: WorkspaceFileErrorCode, message: string): WorkspaceFileError {
+  return new WorkspaceFileError({ code, message });
 }
 
 export function encodeWorkspaceFile(doc: WorkspaceDocument, now: Date = new Date()): string {
@@ -42,60 +52,56 @@ export function encodeWorkspaceFile(doc: WorkspaceDocument, now: Date = new Date
   return `${JSON.stringify(envelope, null, 2)}\n`;
 }
 
-export function decodeWorkspaceFile(raw: string): Result<Uint8Array, WorkspaceFileError> {
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(raw);
-  } catch {
-    return err(new WorkspaceFileError("not-json", "The file is not valid JSON"));
-  }
+/**
+ * Decode an imported workspace file.
+ *
+ * The JSON, the envelope and the snapshot are three untrusted boundaries; each is
+ * decoded once and a failure names the boundary rather than surfacing a parser
+ * message. A newer file or schema is refused with both versions in the sentence.
+ */
+export function decodeWorkspaceFile(
+  raw: string,
+): Result.Result<Uint8Array, WorkspaceFileError> {
+  const parsed = Result.try({
+    try: (): unknown => JSON.parse(raw),
+    catch: () => fileError("not-json", "The file is not valid JSON"),
+  });
+  if (Result.isFailure(parsed)) return Result.fail(parsed.failure);
 
-  if (!isEnvelope(parsed)) {
-    return err(
-      new WorkspaceFileError("wrong-format", "The file is not a Suite Planner workspace file"),
+  const decoded = Schema.decodeUnknownResult(envelopeSchema)(parsed.success);
+  if (Result.isFailure(decoded)) {
+    return Result.fail(
+      fileError("wrong-format", "The file is not a Suite Planner workspace file"),
     );
   }
 
-  if (parsed.formatVersion > WORKSPACE_FILE_VERSION) {
-    return err(
-      new WorkspaceFileError(
+  const envelope = decoded.success;
+  if (envelope.formatVersion > WORKSPACE_FILE_VERSION) {
+    return Result.fail(
+      fileError(
         "unsupported-version",
         `This workspace was written by a newer Suite Planner (file version ` +
-          `${parsed.formatVersion}); this build understands up to ${WORKSPACE_FILE_VERSION}. ` +
+          `${envelope.formatVersion}); this build understands up to ${WORKSPACE_FILE_VERSION}. ` +
           "Open it in a newer Suite Planner.",
       ),
     );
   }
 
-  if (parsed.schemaVersion > SCHEMA_VERSION) {
-    return err(
-      new WorkspaceFileError(
+  if (envelope.schemaVersion > SCHEMA_VERSION) {
+    return Result.fail(
+      fileError(
         "unsupported-schema",
-        `This workspace uses Suite Planner schema ${parsed.schemaVersion}; this build ` +
+        `This workspace uses Suite Planner schema ${envelope.schemaVersion}; this build ` +
           `understands up to ${SCHEMA_VERSION}. Open it in a newer Suite Planner.`,
       ),
     );
   }
 
-  try {
-    return ok(fromBase64(parsed.snapshot));
-  } catch {
-    return err(
-      new WorkspaceFileError("bad-snapshot", "The workspace snapshot could not be decoded"),
-    );
-  }
-}
-
-function isEnvelope(value: unknown): value is WorkspaceFileEnvelope {
-  if (typeof value !== "object" || value === null) return false;
-  const record = value as Record<string, unknown>;
-  return (
-    record.format === WORKSPACE_FILE_FORMAT &&
-    typeof record.formatVersion === "number" &&
-    typeof record.schemaVersion === "number" &&
-    typeof record.exportedAt === "string" &&
-    typeof record.snapshot === "string"
-  );
+  return Result.try({
+    try: () => fromBase64(envelope.snapshot),
+    catch: () =>
+      fileError("bad-snapshot", "The workspace snapshot could not be decoded"),
+  });
 }
 
 function toBase64(bytes: Uint8Array): string {

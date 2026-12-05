@@ -1,3 +1,4 @@
+import { Result } from "effect";
 import {
   decodeWorkspaceFile,
   type ExportResult,
@@ -94,7 +95,7 @@ describe("Planner as a pack", () => {
     expect(exported.canceled).toBe(false);
     const written = files.saved.at(-1)?.bytes;
     expect(written).toBeDefined();
-    expect(decodeWorkspaceFile(new TextDecoder().decode(written as Uint8Array)).isOk()).toBe(true);
+    expect(Result.isSuccess(decodeWorkspaceFile(new TextDecoder().decode(written as Uint8Array)))).toBe(true);
 
     files.openQueue.push(written as Uint8Array);
     const imported = await bridge.importWorkspace();

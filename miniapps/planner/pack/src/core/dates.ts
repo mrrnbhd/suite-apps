@@ -1,6 +1,15 @@
 import { addDays, format, getDay, parseISO, startOfWeek } from "date-fns";
 
-/** A local calendar day, formatted as `yyyy-MM-dd`. Never a timestamp. */
+/**
+ * A local calendar day, formatted as `yyyy-MM-dd`. Never a timestamp.
+ *
+ * This is the one answer to the timezone question: a day belongs to the zone the
+ * device is in when it reads the document, and no UTC offset is stored. Moving a
+ * document between zones therefore moves which instant a day starts at, but a
+ * day, a week and a recurrence never split across a zone boundary. The schema
+ * (`dateKeySchema`) is the validator, `isValidDateKey` is the runtime check, and
+ * every constructor here returns this type rather than a free string.
+ */
 export type DateKey = string;
 
 export function toDateKey(date: Date): DateKey {

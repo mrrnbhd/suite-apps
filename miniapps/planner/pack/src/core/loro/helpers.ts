@@ -1,12 +1,25 @@
+import type { Schema } from "effect";
 import { LoroMap } from "loro-crdt";
-import type { ZodType } from "zod";
+
+import { decodeSync } from "../schema";
 
 export function asMap(value: unknown): LoroMap | undefined {
   return value instanceof LoroMap ? value : undefined;
 }
 
-export function readRecord<T>(schema: ZodType<T>, map: LoroMap): T {
-  return schema.parse(map.toJSON());
+/**
+ * Decode one stored record through its Effect `Schema`.
+ *
+ * This is the single place a Loro map's unknown JSON becomes a typed domain
+ * record. A malformed record is a defect in a document this build wrote, not a
+ * user input error, so it surfaces as a decode failure rather than being
+ * silently skipped.
+ */
+export function readRecord<S extends Schema.Constraint>(
+  schema: S,
+  map: LoroMap,
+): ReturnType<typeof decodeSync<S>> {
+  return decodeSync(schema, map.toJSON());
 }
 
 export function writeFields(map: LoroMap, record: object, keys: readonly string[]): void {

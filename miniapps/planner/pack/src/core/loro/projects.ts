@@ -1,7 +1,8 @@
 import type { LoroDoc } from "loro-crdt";
 
+import { projectNotFound } from "../errors";
 import { createId } from "../ids";
-import { type Project, projectSchema } from "../schema";
+import { type Project, projectSchema, decodeSync } from "../schema";
 import { ROOTS } from "./constants";
 import { asMap, definedEntries, readRecord, writeFields } from "./helpers";
 
@@ -24,7 +25,7 @@ export function createProject(
   input: { name: string; color?: string | null },
   now: Date = new Date(),
 ): Project {
-  const project = projectSchema.parse({
+  const project = decodeSync(projectSchema, {
     id: createId("project"),
     name: input.name.trim(),
     color: input.color ?? null,
@@ -42,10 +43,10 @@ export function updateProject(
   patch: Partial<Pick<Project, "name" | "color" | "archivedAt">>,
 ): Project {
   const current = getProject(doc, id);
-  if (!current) throw new Error(`Project ${id} does not exist`);
-  const next = projectSchema.parse({ ...current, ...patch });
+  if (!current) throw projectNotFound(id);
+  const next = decodeSync(projectSchema, { ...current, ...patch });
   const map = asMap(doc.getMap(ROOTS.projects).get(id));
-  if (!map) throw new Error(`Project ${id} is not a map`);
+  if (!map) throw projectNotFound(id);
   const entries = definedEntries(patch);
   writeFields(
     map,

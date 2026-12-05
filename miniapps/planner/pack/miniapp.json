@@ -5,6 +5,8 @@
   "version": "0.5.7",
   "entry": "index.html",
   "contractVersion": 1,
+  "ring": "stable",
+  "minSuperapp": 1,
   "capabilities": ["documents", "files", "notifications", "recents"],
   "optionalCapabilities": ["relay", "commands"],
   "platforms": ["desktop", "mobile"],
@@ -12,7 +14,7 @@
     {
       "id": "workspace",
       "format": "suite.planner",
-      "version": 2,
+      "version": 3,
       "name": { "singular": "Planner", "plural": "Planners" },
       "mode": "multi",
       "projection": "reminders"
@@ -25,6 +27,30 @@
         "title": "Quick task",
         "subtitle": "Capture into Planner",
         "keywords": ["task", "todo", "capture", "add"],
+        "scope": "global",
+        "provider": "commands"
+      },
+      {
+        "id": "planner.complete-task",
+        "title": "Complete task",
+        "subtitle": "Planner",
+        "keywords": ["done", "finish", "complete"],
+        "scope": "global",
+        "provider": "commands"
+      },
+      {
+        "id": "planner.move-task",
+        "title": "Move task",
+        "subtitle": "Planner",
+        "keywords": ["move", "reschedule", "inbox"],
+        "scope": "global",
+        "provider": "commands"
+      },
+      {
+        "id": "planner.schedule-task",
+        "title": "Schedule task",
+        "subtitle": "Planner",
+        "keywords": ["schedule", "plan", "day"],
         "scope": "global",
         "provider": "commands"
       },

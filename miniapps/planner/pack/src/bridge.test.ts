@@ -1,3 +1,4 @@
+import { Result } from "effect";
 import type { ProjectedReminder, ProjectionDocument } from "@suite/miniapp-runtime";
 import {
   decodeWorkspaceFile,
@@ -148,7 +149,7 @@ describe("the pack's Planner bridge", () => {
     const written = files.saved.at(-1)?.bytes;
     expect(written).toBeDefined();
     const decoded = decodeWorkspaceFile(textOf(written as Uint8Array));
-    expect(decoded.isOk()).toBe(true);
+    expect(Result.isSuccess(decoded)).toBe(true);
 
     files.openQueue.push(written as Uint8Array);
     const imported = await pack.bridge.importWorkspace();

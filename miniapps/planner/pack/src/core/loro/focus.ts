@@ -1,7 +1,8 @@
 import type { LoroDoc } from "loro-crdt";
 
+import { focusSessionNotFound } from "../errors";
 import { createId } from "../ids";
-import { type FocusSession, focusSessionSchema } from "../schema";
+import { type FocusSession, focusSessionSchema, decodeSync } from "../schema";
 import { ROOTS } from "./constants";
 import { asMap, definedEntries, readRecord, writeFields } from "./helpers";
 
@@ -19,7 +20,7 @@ export function startFocusSession(
   input: { taskId: string | null; plannedMinutes: number },
   now: Date = new Date(),
 ): FocusSession {
-  const session = focusSessionSchema.parse({
+  const session = decodeSync(focusSessionSchema, {
     id: createId("focus"),
     taskId: input.taskId,
     plannedMinutes: input.plannedMinutes,
@@ -33,9 +34,9 @@ export function startFocusSession(
 
 export function endFocusSession(doc: LoroDoc, id: string, now: Date = new Date()): FocusSession {
   const map = asMap(doc.getMap(ROOTS.focusSessions).get(id));
-  if (!map) throw new Error(`Focus session ${id} does not exist`);
+  if (!map) throw focusSessionNotFound(id);
   const current = readRecord(focusSessionSchema, map);
-  const next = focusSessionSchema.parse({ ...current, endedAt: now.toISOString() });
+  const next = decodeSync(focusSessionSchema, { ...current, endedAt: now.toISOString() });
   writeFields(map, next, ["endedAt"]);
   doc.commit();
   return next;
@@ -51,10 +52,10 @@ export function updateFocusSession(
   patch: Partial<Pick<FocusSession, "taskId" | "plannedMinutes" | "endedAt">>,
 ): FocusSession {
   const map = asMap(doc.getMap(ROOTS.focusSessions).get(id));
-  if (!map) throw new Error(`Focus session ${id} does not exist`);
+  if (!map) throw focusSessionNotFound(id);
   const current = readRecord(focusSessionSchema, map);
   const changes = Object.fromEntries(definedEntries(patch)) as Partial<FocusSession>;
-  const next = focusSessionSchema.parse({ ...current, ...changes });
+  const next = decodeSync(focusSessionSchema, { ...current, ...changes });
   writeFields(map, next, Object.keys(changes));
   doc.commit();
   return next;

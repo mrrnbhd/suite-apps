@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "@effect/vitest";
+import { Result } from "effect";
 
 import { WorkspaceDocument } from "../loro/WorkspaceDocument";
 import { decodeWorkspaceFile, encodeWorkspaceFile, WORKSPACE_FILE_FORMAT } from "./workspaceFile";
@@ -13,10 +14,10 @@ describe("workspace file", () => {
     const encoded = encodeWorkspaceFile(workspace, now);
     const decoded = decodeWorkspaceFile(encoded);
 
-    expect(decoded.isOk()).toBe(true);
-    if (decoded.isErr()) return;
+    expect(Result.isSuccess(decoded)).toBe(true);
+    if (Result.isFailure(decoded)) return;
 
-    const restored = WorkspaceDocument.fromSnapshot(decoded.value);
+    const restored = WorkspaceDocument.fromSnapshot(decoded.success);
     expect(restored.getTask(task.id)?.title).toBe("Draft");
   });
 
@@ -31,14 +32,14 @@ describe("workspace file", () => {
 
   it("should reject a file that is not JSON", () => {
     const decoded = decodeWorkspaceFile("not json");
-    expect(decoded.isErr()).toBe(true);
-    if (decoded.isErr()) expect(decoded.error.code).toBe("not-json");
+    expect(Result.isFailure(decoded)).toBe(true);
+    if (Result.isFailure(decoded)) expect(decoded.failure.code).toBe("not-json");
   });
 
   it("should reject a JSON file from another app", () => {
     const decoded = decodeWorkspaceFile(JSON.stringify({ hello: "world" }));
-    expect(decoded.isErr()).toBe(true);
-    if (decoded.isErr()) expect(decoded.error.code).toBe("wrong-format");
+    expect(Result.isFailure(decoded)).toBe(true);
+    if (Result.isFailure(decoded)) expect(decoded.failure.code).toBe("wrong-format");
   });
 
   it("should reject a newer file version", () => {
@@ -51,7 +52,7 @@ describe("workspace file", () => {
         snapshot: "",
       }),
     );
-    expect(decoded.isErr()).toBe(true);
-    if (decoded.isErr()) expect(decoded.error.code).toBe("unsupported-version");
+    expect(Result.isFailure(decoded)).toBe(true);
+    if (Result.isFailure(decoded)) expect(decoded.failure.code).toBe("unsupported-version");
   });
 });

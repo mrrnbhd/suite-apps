@@ -23,6 +23,16 @@ export {
   WorkspaceFileError,
   type WorkspaceFileErrorCode,
 } from "./file";
+export {
+  type DayNotFoundError,
+  type EventNotFoundError,
+  type FocusSessionNotFoundError,
+  type ProjectNotFoundError,
+  type TagNotFoundError,
+  type TaskNotFoundError,
+  type WorkspaceDocumentError,
+  type WorkspaceSchemaError,
+} from "./errors";
 export { createId, type IdPrefix, isId } from "./ids";
 export type { WorkspaceSnapshot } from "./loro/snapshot";
 export { WorkspaceDocument } from "./loro/WorkspaceDocument";
