@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { Effect, Schema } from "effect";
 import { CONTRACT_VERSION, isContractCompatible } from "./contractVersion.js";
 import { type ContractParse, parseWith } from "./parse.js";
 import { suiteWidgetsSchema } from "./widgets.js";
@@ -19,17 +19,21 @@ const APP_ID_PATTERN = /^[a-z][a-z0-9-]{0,31}$/u;
 const SEMVER_PATTERN = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/u;
 
 /** Lower kebab-case. It is also the deep-link superapp, the manifest directory name and the relay key. */
-export const suiteAppIdSchema = z
-  .string()
-  .regex(APP_ID_PATTERN, "an app id is lower kebab-case, 1-32 characters");
+export const suiteAppIdSchema = Schema.String.check(
+  Schema.isPattern(APP_ID_PATTERN, {
+    message: "an app id is lower kebab-case, 1-32 characters",
+  }),
+);
 
-export const suiteSemverSchema = z.string().regex(SEMVER_PATTERN, "expected a semver version");
+export const suiteSemverSchema = Schema.String.check(
+  Schema.isPattern(SEMVER_PATTERN, { message: "expected a semver version" }),
+);
 
 /**
  * What an app can do, stated positively so the superapp can say "this app is older than
  * the hub expects" instead of failing at a missing route.
  */
-export const suiteCapabilitySchema = z.enum([
+export const suiteCapabilitySchema = Schema.Literals([
   "document.file",
   "document.bundle",
   "sync",
@@ -37,80 +41,96 @@ export const suiteCapabilitySchema = z.enum([
   "publish",
 ]);
 
-export const suiteReleaseChannelSchema = z.enum(["stable", "beta", "alpha"]);
+export const suiteReleaseChannelSchema = Schema.Literals(["stable", "beta", "alpha"]);
 
-export const suiteAppUpdateSchema = z
-  .object({
-    /** Where the app's own updater reads its release feed. */
-    feed: z.url(),
-    channel: suiteReleaseChannelSchema.default("stable"),
-  })
-  .strict();
+const urlSchema = Schema.String.check(
+  Schema.makeFilter((value) => (URL.canParse(value) ? undefined : "expected a URL"), {
+    expected: "a URL",
+  }),
+);
 
-const fileExtensionSchema = z
-  .string()
-  .regex(/^[a-z0-9]{1,16}$/u, "a file extension is lower-case letters and digits, no dot");
+export const suiteAppUpdateSchema = Schema.Struct({
+  /** Where the app's own updater reads its release feed. */
+  feed: urlSchema,
+  channel: suiteReleaseChannelSchema.pipe(Schema.withDecodingDefault(Effect.succeed("stable"))),
+});
 
-const protocolSchema = z
-  .string()
-  .regex(/^[a-z][a-z0-9+.-]{0,39}$/u, "a protocol is a lower-case scheme, no colon");
+const fileExtensionSchema = Schema.String.check(
+  Schema.isPattern(/^[a-z0-9]{1,16}$/u, {
+    message: "a file extension is lower-case letters and digits, no dot",
+  }),
+);
 
-function rejectDuplicates(
+const protocolSchema = Schema.String.check(
+  Schema.isPattern(/^[a-z][a-z0-9+.-]{0,39}$/u, {
+    message: "a protocol is a lower-case scheme, no colon",
+  }),
+);
+
+function duplicateIssues(
   values: readonly string[],
   path: string,
-  context: {
-    addIssue: (issue: { code: "custom"; path: (string | number)[]; message: string }) => void;
-  },
-): void {
+): ReadonlyArray<{ readonly path: ReadonlyArray<PropertyKey>; readonly issue: string }> {
   const seen = new Set<string>();
   for (const value of values) {
-    if (seen.has(value)) {
-      context.addIssue({ code: "custom", path: [path], message: `duplicate value ${value}` });
-      return;
-    }
+    if (seen.has(value)) return [{ path: [path], issue: `duplicate value ${value}` }];
     seen.add(value);
   }
+  return [];
 }
 
-export const suiteAppManifestSchema = z
-  .object({
-    format: z.literal(SUITE_APP_MANIFEST_FORMAT),
-    id: suiteAppIdSchema,
-    name: z.string().min(1).max(64),
-    version: suiteSemverSchema,
-    /** The contract this build of the app was written against. */
-    contractVersion: suiteSemverSchema.default(CONTRACT_VERSION),
-    deepLinkPrefix: z.string().startsWith(SUITE_PROTOCOL_PREFIX),
-    fileExtensions: z.array(fileExtensionSchema).max(16).default([]),
-    protocols: z.array(protocolSchema).max(8).default([]),
-    minHubVersion: suiteSemverSchema.optional(),
-    update: suiteAppUpdateSchema.optional(),
-    capabilities: z.array(suiteCapabilitySchema).max(16).default([]),
-    /**
-     * The superapp surfaces this app offers. Absent means none, which is what every
-     * manifest written before widgets said — the default is how those apps stay
-     * unchanged rather than gaining an empty field they never declared.
-     */
-    widgets: suiteWidgetsSchema.default([]),
-  })
-  .strict()
-  .superRefine((manifest, context) => {
+export const suiteAppManifestSchema = Schema.Struct({
+  format: Schema.Literal(SUITE_APP_MANIFEST_FORMAT),
+  id: suiteAppIdSchema,
+  name: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(64)),
+  version: suiteSemverSchema,
+  /** The contract this build of the app was written against. */
+  contractVersion: suiteSemverSchema.pipe(
+    Schema.withDecodingDefault(Effect.succeed(CONTRACT_VERSION)),
+  ),
+  deepLinkPrefix: Schema.String.check(
+    Schema.makeFilter(
+      (value) =>
+        value.startsWith(SUITE_PROTOCOL_PREFIX)
+          ? undefined
+          : `must start with ${SUITE_PROTOCOL_PREFIX}`,
+      { expected: `a string starting with ${SUITE_PROTOCOL_PREFIX}` },
+    ),
+  ),
+  fileExtensions: Schema.Array(fileExtensionSchema)
+    .check(Schema.isMaxLength(16))
+    .pipe(Schema.withDecodingDefault(Effect.succeed([]))),
+  protocols: Schema.Array(protocolSchema)
+    .check(Schema.isMaxLength(8))
+    .pipe(Schema.withDecodingDefault(Effect.succeed([]))),
+  minHubVersion: Schema.optional(suiteSemverSchema),
+  update: Schema.optional(suiteAppUpdateSchema),
+  capabilities: Schema.Array(suiteCapabilitySchema)
+    .check(Schema.isMaxLength(16))
+    .pipe(Schema.withDecodingDefault(Effect.succeed([]))),
+  /**
+   * The superapp surfaces this app offers. Absent means none, which is what every
+   * manifest written before widgets said — the default is how those apps stay
+   * unchanged rather than gaining an empty field they never declared.
+   */
+  widgets: suiteWidgetsSchema.pipe(Schema.withDecodingDefault(Effect.succeed([]))),
+}).check(
+  Schema.makeFilter((manifest) => {
     const expected = `${SUITE_PROTOCOL_PREFIX}${manifest.id}/`;
+    const issues: Array<{ readonly path: ReadonlyArray<PropertyKey>; readonly issue: string }> = [];
     if (manifest.deepLinkPrefix !== expected) {
-      context.addIssue({
-        code: "custom",
-        path: ["deepLinkPrefix"],
-        message: `must be ${expected}`,
-      });
+      issues.push({ path: ["deepLinkPrefix"], issue: `must be ${expected}` });
     }
-    rejectDuplicates(manifest.fileExtensions, "fileExtensions", context);
-    rejectDuplicates(manifest.protocols, "protocols", context);
-    rejectDuplicates(manifest.capabilities, "capabilities", context);
-  });
+    issues.push(...duplicateIssues(manifest.fileExtensions, "fileExtensions"));
+    issues.push(...duplicateIssues(manifest.protocols, "protocols"));
+    issues.push(...duplicateIssues(manifest.capabilities, "capabilities"));
+    return issues;
+  }),
+);
 
-export type SuiteAppManifest = z.infer<typeof suiteAppManifestSchema>;
-export type SuiteCapability = z.infer<typeof suiteCapabilitySchema>;
-export type SuiteReleaseChannel = z.infer<typeof suiteReleaseChannelSchema>;
+export type SuiteAppManifest = typeof suiteAppManifestSchema.Type;
+export type SuiteCapability = typeof suiteCapabilitySchema.Type;
+export type SuiteReleaseChannel = typeof suiteReleaseChannelSchema.Type;
 
 /** Parse a manifest read from disk without throwing; every failure is reported. */
 export function parseAppManifest(value: unknown): ContractParse<SuiteAppManifest> {

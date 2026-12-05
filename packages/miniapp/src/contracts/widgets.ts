@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { Effect, Schema } from "effect";
 import { type ContractIssue, type ContractParse, parseWith } from "./parse.js";
 
 /**
@@ -22,9 +22,11 @@ import { type ContractIssue, type ContractParse, parseWith } from "./parse.js";
 const WIDGET_ID_PATTERN = /^[a-z][a-z0-9-]{0,31}$/u;
 
 /** An id inside one app's manifest, or one field's name in a capture. */
-export const suiteWidgetIdSchema = z
-  .string()
-  .regex(WIDGET_ID_PATTERN, "a widget id is lower kebab-case, 1-32 characters");
+export const suiteWidgetIdSchema = Schema.String.check(
+  Schema.isPattern(WIDGET_ID_PATTERN, {
+    message: "a widget id is lower kebab-case, 1-32 characters",
+  }),
+);
 
 /**
  * The size classes a layout may place a widget at.
@@ -34,7 +36,7 @@ export const suiteWidgetIdSchema = z
  * draw, so adding a class here never forces a widget to support it.
  */
 export const SUITE_WIDGET_SIZES = ["1x1", "1x2", "2x1", "2x2", "full"] as const;
-export const suiteWidgetSizeSchema = z.enum(SUITE_WIDGET_SIZES);
+export const suiteWidgetSizeSchema = Schema.Literals(SUITE_WIDGET_SIZES);
 export type SuiteWidgetSize = (typeof SUITE_WIDGET_SIZES)[number];
 
 /**
@@ -45,7 +47,7 @@ export type SuiteWidgetSize = (typeof SUITE_WIDGET_SIZES)[number];
  * would be a superapp granting itself a write path.
  */
 export const SUITE_WIDGET_CAPABILITIES = ["capture"] as const;
-export const suiteWidgetCapabilitySchema = z.enum(SUITE_WIDGET_CAPABILITIES);
+export const suiteWidgetCapabilitySchema = Schema.Literals(SUITE_WIDGET_CAPABILITIES);
 export type SuiteWidgetCapability = (typeof SUITE_WIDGET_CAPABILITIES)[number];
 
 /**
@@ -56,31 +58,29 @@ export type SuiteWidgetCapability = (typeof SUITE_WIDGET_CAPABILITIES)[number];
  * turns into the page builder the decision rejects.
  */
 export const SUITE_WIDGET_FIELD_TYPES = ["text", "day", "number"] as const;
-export const suiteWidgetFieldTypeSchema = z.enum(SUITE_WIDGET_FIELD_TYPES);
+export const suiteWidgetFieldTypeSchema = Schema.Literals(SUITE_WIDGET_FIELD_TYPES);
 export type SuiteWidgetFieldType = (typeof SUITE_WIDGET_FIELD_TYPES)[number];
 
-export const suiteWidgetFieldSchema = z
-  .object({
-    /** The key this field's value carries in the capture. */
-    id: suiteWidgetIdSchema,
-    label: z.string().min(1).max(64),
-    type: suiteWidgetFieldTypeSchema,
-    required: z.boolean().default(false),
-    /** A ceiling the superapp enforces while typing. Text fields only: a day and a number have one. */
-    maxLength: z.number().int().min(1).max(500).optional(),
-  })
-  .strict()
-  .superRefine((field, context) => {
-    if (field.maxLength !== undefined && field.type !== "text") {
-      context.addIssue({
-        code: "custom",
-        path: ["maxLength"],
-        message: "only a text field has a length ceiling",
-      });
-    }
-  });
+const uint = (minimum: number, maximum: number) =>
+  Schema.Int.check(Schema.isBetween({ minimum, maximum }));
 
-export type SuiteWidgetField = z.infer<typeof suiteWidgetFieldSchema>;
+export const suiteWidgetFieldSchema = Schema.Struct({
+  /** The key this field's value carries in the capture. */
+  id: suiteWidgetIdSchema,
+  label: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(64)),
+  type: suiteWidgetFieldTypeSchema,
+  required: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
+  /** A ceiling the superapp enforces while typing. Text fields only: a day and a number have one. */
+  maxLength: Schema.optional(uint(1, 500)),
+}).check(
+  Schema.makeFilter((field) =>
+    field.maxLength !== undefined && field.type !== "text"
+      ? { path: ["maxLength"], issue: "only a text field has a length ceiling" }
+      : undefined,
+  ),
+);
+
+export type SuiteWidgetField = typeof suiteWidgetFieldSchema.Type;
 
 /**
  * One instance setting a widget declares.
@@ -90,36 +90,30 @@ export type SuiteWidgetField = z.infer<typeof suiteWidgetFieldSchema>;
  * deliberately the same three field types as a capture field, with one addition: a
  * `default` the superapp applies when the Screen has no value saved yet.
  */
-export const suiteWidgetSettingSchema = z
-  .object({
-    /** The key this setting carries on the Screen and in a capture. */
-    id: suiteWidgetIdSchema,
-    label: z.string().min(1).max(64),
-    type: suiteWidgetFieldTypeSchema,
-    /** The value a Screen gets when it has not saved one. A string, like every instance value. */
-    default: z.string().min(1).max(500).optional(),
-    required: z.boolean().default(false),
-    /** A ceiling the superapp enforces while typing. Text settings only. */
-    maxLength: z.number().int().min(1).max(500).optional(),
-  })
-  .strict()
-  .superRefine((setting, context) => {
+export const suiteWidgetSettingSchema = Schema.Struct({
+  /** The key this setting carries on the Screen and in a capture. */
+  id: suiteWidgetIdSchema,
+  label: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(64)),
+  type: suiteWidgetFieldTypeSchema,
+  /** The value a Screen gets when it has not saved one. A string, like every instance value. */
+  default: Schema.optional(Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(500))),
+  required: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
+  /** A ceiling the superapp enforces while typing. Text settings only. */
+  maxLength: Schema.optional(uint(1, 500)),
+}).check(
+  Schema.makeFilter((setting) => {
     if (setting.maxLength !== undefined && setting.type !== "text") {
-      context.addIssue({
-        code: "custom",
-        path: ["maxLength"],
-        message: "only a text setting has a length ceiling",
-      });
+      return { path: ["maxLength"], issue: "only a text setting has a length ceiling" };
     }
     if (setting.default !== undefined) {
       const problem = widgetSettingValueProblem(setting, setting.default);
-      if (problem !== null) {
-        context.addIssue({ code: "custom", path: ["default"], message: problem });
-      }
+      if (problem !== null) return { path: ["default"], issue: problem };
     }
-  });
+    return undefined;
+  }),
+);
 
-export type SuiteWidgetSetting = z.infer<typeof suiteWidgetSettingSchema>;
+export type SuiteWidgetSetting = typeof suiteWidgetSettingSchema.Type;
 
 /**
  * The settings a widget declares, with no duplicate keys.
@@ -127,23 +121,23 @@ export type SuiteWidgetSetting = z.infer<typeof suiteWidgetSettingSchema>;
  * Optional on the descriptor: a widget without settings is exactly what every manifest
  * written before settings existed contains, and it stays valid.
  */
-export const suiteWidgetSettingsSchema = z
-  .array(suiteWidgetSettingSchema)
-  .max(8)
-  .superRefine((settings, context) => {
-    const seen = new Set<string>();
-    settings.forEach((setting, index) => {
-      if (seen.has(setting.id)) {
-        context.addIssue({
-          code: "custom",
-          path: [index, "id"],
-          message: `duplicate setting ${setting.id}`,
-        });
-        return;
-      }
-      seen.add(setting.id);
-    });
-  });
+export const suiteWidgetSettingsSchema = Schema.Array(suiteWidgetSettingSchema)
+  .check(Schema.isMaxLength(8))
+  .check(
+    Schema.makeFilter((settings) => {
+      const issues: Array<{ readonly path: ReadonlyArray<PropertyKey>; readonly issue: string }> =
+        [];
+      const seen = new Set<string>();
+      settings.forEach((setting, index) => {
+        if (seen.has(setting.id)) {
+          issues.push({ path: [index, "id"], issue: `duplicate setting ${setting.id}` });
+          return;
+        }
+        seen.add(setting.id);
+      });
+      return issues;
+    }),
+  );
 
 function isCalendarDay(value: string): boolean {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/u.exec(value);
@@ -188,29 +182,28 @@ export function widgetSettingValueProblem(
  * cannot style, script or lay it out; what it can do is say which values it needs and
  * what to call the button that sends them.
  */
-export const suiteWidgetCaptureActionSchema = z
-  .object({
-    kind: z.literal("capture"),
-    submitLabel: z.string().min(1).max(32).default("Save"),
-    fields: z.array(suiteWidgetFieldSchema).min(1).max(8),
-  })
-  .strict()
-  .superRefine((action, context) => {
+export const suiteWidgetCaptureActionSchema = Schema.Struct({
+  kind: Schema.Literal("capture"),
+  submitLabel: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(32)).pipe(
+    Schema.withDecodingDefault(Effect.succeed("Save")),
+  ),
+  fields: Schema.Array(suiteWidgetFieldSchema).check(Schema.isMinLength(1), Schema.isMaxLength(8)),
+}).check(
+  Schema.makeFilter((action) => {
+    const issues: Array<{ readonly path: ReadonlyArray<PropertyKey>; readonly issue: string }> = [];
     const seen = new Set<string>();
     action.fields.forEach((field, index) => {
       if (seen.has(field.id)) {
-        context.addIssue({
-          code: "custom",
-          path: ["fields", index, "id"],
-          message: `duplicate field ${field.id}`,
-        });
+        issues.push({ path: ["fields", index, "id"], issue: `duplicate field ${field.id}` });
         return;
       }
       seen.add(field.id);
     });
-  });
+    return issues;
+  }),
+);
 
-export type SuiteWidgetCaptureAction = z.infer<typeof suiteWidgetCaptureActionSchema>;
+export type SuiteWidgetCaptureAction = typeof suiteWidgetCaptureActionSchema.Type;
 
 /**
  * A discriminated union with one member today.
@@ -219,53 +212,49 @@ export type SuiteWidgetCaptureAction = z.infer<typeof suiteWidgetCaptureActionSc
  * is "this build does not know that action", not "this field is missing". Adding `open`
  * or `status` later is a new member, and an older superapp refuses it at parse time.
  */
-export const suiteWidgetActionSchema = z.discriminatedUnion("kind", [
-  suiteWidgetCaptureActionSchema,
-]);
+export const suiteWidgetActionSchema = Schema.Union([suiteWidgetCaptureActionSchema]);
 
-export type SuiteWidgetAction = z.infer<typeof suiteWidgetActionSchema>;
+export type SuiteWidgetAction = typeof suiteWidgetActionSchema.Type;
 
-export const suiteWidgetSchema = z
-  .object({
-    id: suiteWidgetIdSchema,
-    title: z.string().min(1).max(64),
-    /** The size the app would like. The layout may place it at any class the superapp allows. */
-    size: suiteWidgetSizeSchema,
-    capabilities: z.array(suiteWidgetCapabilitySchema).max(8),
-    action: suiteWidgetActionSchema,
-    /** How one placement is configured. Absent means the widget declares no settings. */
-    settings: suiteWidgetSettingsSchema.optional(),
-  })
-  .strict()
-  .superRefine((widget, context) => {
-    if (!widget.capabilities.includes(widget.action.kind)) {
-      context.addIssue({
-        code: "custom",
-        path: ["capabilities"],
-        message: `the ${widget.action.kind} action needs the ${widget.action.kind} capability`,
+export const suiteWidgetSchema = Schema.Struct({
+  id: suiteWidgetIdSchema,
+  title: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(64)),
+  /** The size the app would like. The layout may place it at any class the superapp allows. */
+  size: suiteWidgetSizeSchema,
+  capabilities: Schema.Array(suiteWidgetCapabilitySchema).check(Schema.isMaxLength(8)),
+  action: suiteWidgetActionSchema,
+  /** How one placement is configured. Absent means the widget declares no settings. */
+  settings: Schema.optional(suiteWidgetSettingsSchema),
+}).check(
+  Schema.makeFilter((widget) =>
+    !widget.capabilities.includes(widget.action.kind)
+      ? {
+          path: ["capabilities"],
+          issue: `the ${widget.action.kind} action needs the ${widget.action.kind} capability`,
+        }
+      : undefined,
+  ),
+);
+
+export type SuiteWidget = typeof suiteWidgetSchema.Type;
+
+export const suiteWidgetsSchema = Schema.Array(suiteWidgetSchema)
+  .check(Schema.isMaxLength(8))
+  .check(
+    Schema.makeFilter((widgets) => {
+      const issues: Array<{ readonly path: ReadonlyArray<PropertyKey>; readonly issue: string }> =
+        [];
+      const seen = new Set<string>();
+      widgets.forEach((widget, index) => {
+        if (seen.has(widget.id)) {
+          issues.push({ path: [index, "id"], issue: `duplicate ${widget.id}` });
+          return;
+        }
+        seen.add(widget.id);
       });
-    }
-  });
-
-export type SuiteWidget = z.infer<typeof suiteWidgetSchema>;
-
-export const suiteWidgetsSchema = z
-  .array(suiteWidgetSchema)
-  .max(8)
-  .superRefine((widgets, context) => {
-    const seen = new Set<string>();
-    widgets.forEach((widget, index) => {
-      if (seen.has(widget.id)) {
-        context.addIssue({
-          code: "custom",
-          path: [index, "id"],
-          message: `duplicate ${widget.id}`,
-        });
-        return;
-      }
-      seen.add(widget.id);
-    });
-  });
+      return issues;
+    }),
+  );
 
 /** The id a layout names a widget by: `<app id>.<widget id>`. */
 export function widgetRegistryId(appId: string, widgetId: string): string {
@@ -302,16 +291,16 @@ export function splitWidgetRegistryId(
  * parses. The app named in the request is the one that owns the widget; the superapp never
  * sends a document.
  */
-export const suiteWidgetCaptureSchema = z
-  .object({
-    widget: suiteWidgetIdSchema,
-    action: z.literal("capture"),
-    values: z.record(suiteWidgetIdSchema, z.string().max(500)),
-    settings: z.record(suiteWidgetIdSchema, z.string().max(500)).default({}),
-  })
-  .strict();
+export const suiteWidgetCaptureSchema = Schema.Struct({
+  widget: suiteWidgetIdSchema,
+  action: Schema.Literal("capture"),
+  values: Schema.Record(suiteWidgetIdSchema, Schema.String.check(Schema.isMaxLength(500))),
+  settings: Schema.Record(suiteWidgetIdSchema, Schema.String.check(Schema.isMaxLength(500))).pipe(
+    Schema.withDecodingDefault(Effect.succeed({})),
+  ),
+});
 
-export type SuiteWidgetCapture = z.infer<typeof suiteWidgetCaptureSchema>;
+export type SuiteWidgetCapture = typeof suiteWidgetCaptureSchema.Type;
 
 /**
  * What the app answers.
@@ -320,23 +309,19 @@ export type SuiteWidgetCapture = z.infer<typeof suiteWidgetCaptureSchema>;
  * sentence and the person decides. `open` is a `suite://` link the superapp parses before
  * opening, so the app cannot hand over a different scheme and have it launched.
  */
-export const suiteWidgetCaptureResultSchema = z.union([
-  z
-    .object({
-      ok: z.literal(true),
-      message: z.string().min(1).max(200).optional(),
-      open: z.string().max(2048).optional(),
-    })
-    .strict(),
-  z
-    .object({
-      ok: z.literal(false),
-      message: z.string().min(1).max(200),
-    })
-    .strict(),
+export const suiteWidgetCaptureResultSchema = Schema.Union([
+  Schema.Struct({
+    ok: Schema.Literal(true),
+    message: Schema.optional(Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(200))),
+    open: Schema.optional(Schema.String.check(Schema.isMaxLength(2048))),
+  }),
+  Schema.Struct({
+    ok: Schema.Literal(false),
+    message: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(200)),
+  }),
 ]);
 
-export type SuiteWidgetCaptureResult = z.infer<typeof suiteWidgetCaptureResultSchema>;
+export type SuiteWidgetCaptureResult = typeof suiteWidgetCaptureResultSchema.Type;
 
 export function parseWidgetCaptureResult(value: unknown): ContractParse<SuiteWidgetCaptureResult> {
   return parseWith(suiteWidgetCaptureResultSchema, value);

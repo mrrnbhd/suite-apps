@@ -130,6 +130,7 @@ export {
   type ContractIssue,
   type ContractParse,
   describeIssues,
+  parses,
   parseWith,
 } from "./parse.js";
 export {

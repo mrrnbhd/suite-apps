@@ -1,6 +1,7 @@
-import { z } from "zod";
+import { Schema } from "effect";
 import { canonicalJsonValue, compareCodeUnits, findDuplicateJsonKey } from "./canonical.js";
 import { MINIAPP_CAPABILITIES, type MiniappCapability } from "./capabilities.js";
+import { parseWith } from "./contracts/parse.js";
 import {
   DEFAULT_MINIAPP_RING,
   isSafeMiniappId,
@@ -174,102 +175,102 @@ export type MiniappIndexParse =
 const MINIAPP_SIGNATURE = /^[A-Za-z0-9+/]{86}==$/u;
 
 const entryBaseShape = {
-  id: z.string().refine(isSafeMiniappId, "a lower-case miniapp id"),
-  name: z.string().min(1).max(64),
-  publisher: z.string().refine(isSafePublisherId, "a lower-case publisher id"),
-  version: z.string().refine(isSafeMiniappVersion, "a semver version"),
-  description: z.string().min(1).max(200).optional(),
-  capabilities: z.array(z.enum(MINIAPP_CAPABILITIES)).refine(unique, "duplicate capability"),
-  platforms: z
-    .array(z.string().refine(isSafeMiniappPlatform, "a lower-case superapp kind"))
-    .min(1)
-    .refine(unique, "duplicate platform")
-    .optional(),
+  id: Schema.String.check(
+    Schema.makeFilter((value) => (isSafeMiniappId(value) ? undefined : "a lower-case miniapp id")),
+  ),
+  name: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(64)),
+  publisher: Schema.String.check(
+    Schema.makeFilter((value) =>
+      isSafePublisherId(value) ? undefined : "a lower-case publisher id",
+    ),
+  ),
+  version: Schema.String.check(
+    Schema.makeFilter((value) => (isSafeMiniappVersion(value) ? undefined : "a semver version")),
+  ),
+  description: Schema.optional(Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(200))),
+  capabilities: Schema.Array(Schema.Literals(MINIAPP_CAPABILITIES)).check(
+    Schema.makeFilter((items) => (unique(items) ? undefined : "duplicate capability")),
+  ),
+  platforms: Schema.optional(
+    Schema.Array(
+      Schema.String.check(
+        Schema.makeFilter((value) =>
+          isSafeMiniappPlatform(value) ? undefined : "a lower-case superapp kind",
+        ),
+      ),
+    )
+      .check(Schema.isMinLength(1))
+      .check(Schema.makeFilter((items) => (unique(items) ? undefined : "duplicate platform"))),
+  ),
 };
 
 /** A version 1 entry: the archive fields at the top level and no ring (S12.9). */
-const entryV1Schema = z
-  .object({
-    ...entryBaseShape,
-    size: z.number().int().nonnegative(),
-    sha256: z.string().refine(isSha256Hex, "a lower-case hex SHA-256"),
-    url: z.string().refine(isSafeArchiveUrl, "an absolute HTTPS archive URL"),
-  })
-  .strict();
+const entryV1Schema = Schema.Struct({
+  ...entryBaseShape,
+  size: Schema.Natural,
+  sha256: Schema.String.check(
+    Schema.makeFilter((value) => (isSha256Hex(value) ? undefined : "a lower-case hex SHA-256")),
+  ),
+  url: Schema.String.check(
+    Schema.makeFilter((value) =>
+      isSafeArchiveUrl(value) ? undefined : "an absolute HTTPS archive URL",
+    ),
+  ),
+});
 
-const archiveSchema = z
-  .object({
-    url: z.string().refine(isSafeArchiveUrl, "an absolute HTTPS archive URL"),
-    size: z.number().int().nonnegative(),
-    sha256: z.string().refine(isSha256Hex, "a lower-case hex SHA-256"),
-  })
-  .strict();
+const archiveSchema = Schema.Struct({
+  url: Schema.String.check(
+    Schema.makeFilter((value) =>
+      isSafeArchiveUrl(value) ? undefined : "an absolute HTTPS archive URL",
+    ),
+  ),
+  size: Schema.Natural,
+  sha256: Schema.String.check(
+    Schema.makeFilter((value) => (isSha256Hex(value) ? undefined : "a lower-case hex SHA-256")),
+  ),
+});
 
 /** A version 2 entry: the grouped archive, effective ring and contract, and the manifest signature. */
-const entryV2Schema = z
-  .object({
-    ...entryBaseShape,
-    ring: z.enum(MINIAPP_RINGS),
-    contractVersion: z.number().int().positive(),
-    minSuperapp: z.number().int().positive().optional(),
-    archive: archiveSchema,
-    signature: z.string().regex(MINIAPP_SIGNATURE, "a 64-byte base64 Ed25519 signature"),
-  })
-  .strict();
+const entryV2Schema = Schema.Struct({
+  ...entryBaseShape,
+  ring: Schema.Literals(MINIAPP_RINGS),
+  contractVersion: Schema.Int.check(Schema.isGreaterThan(0)),
+  minSuperapp: Schema.optional(Schema.Int.check(Schema.isGreaterThan(0))),
+  archive: archiveSchema,
+  signature: Schema.String.check(
+    Schema.isPattern(MINIAPP_SIGNATURE, { message: "a 64-byte base64 Ed25519 signature" }),
+  ),
+});
 
-const signatureSchema = z
-  .object({
-    key: z.string().refine(isPublisherKey, "a 32-byte base64 Ed25519 public key"),
-    signature: z.string().min(1),
-  })
-  .strict();
+const signatureSchema = Schema.Struct({
+  key: Schema.String.check(
+    Schema.makeFilter((value) =>
+      isPublisherKey(value) ? undefined : "a 32-byte base64 Ed25519 public key",
+    ),
+  ),
+  signature: Schema.String.check(Schema.isMinLength(1)),
+});
 
 function unique<T>(items: readonly T[]): boolean {
   return new Set(items).size === items.length;
 }
 
-const indexV1Schema = z
-  .object({
-    format: z.literal(MINIAPP_INDEX_FORMAT),
-    version: z.literal(1),
-    sequence: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
-    generatedAt: z.string().refine(isIsoTimestamp, "an ISO 8601 timestamp"),
-    previous: z.string().refine(isSha256Hex, "a lower-case hex SHA-256").optional(),
-    expires: z.string().refine(isIsoTimestamp, "an ISO 8601 timestamp"),
-    threshold: z.number().int().positive(),
-    entries: z.array(entryV1Schema).max(MAX_INDEX_ENTRIES),
-    signatures: z.array(signatureSchema).min(1).max(MAX_INDEX_SIGNATURES),
-  })
-  .strict();
-
-const indexV2Schema = z
-  .object({
-    format: z.literal(MINIAPP_INDEX_FORMAT),
-    version: z.literal(2),
-    sequence: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
-    generatedAt: z.string().refine(isIsoTimestamp, "an ISO 8601 timestamp"),
-    previous: z.string().refine(isSha256Hex, "a lower-case hex SHA-256").optional(),
-    expires: z.string().refine(isIsoTimestamp, "an ISO 8601 timestamp"),
-    threshold: z.number().int().positive(),
-    entries: z.array(entryV2Schema).max(MAX_INDEX_ENTRIES),
-    signatures: z.array(signatureSchema).min(1).max(MAX_INDEX_SIGNATURES),
-  })
-  .strict();
-
-type RawMiniappIndex = z.infer<typeof indexV1Schema> | z.infer<typeof indexV2Schema>;
-
-const indexSchema = z
-  .discriminatedUnion("version", [indexV1Schema, indexV2Schema])
-  .superRefine((value, context) => {
+const indexRules = Schema.makeFilter(
+  (value: {
+    readonly entries: ReadonlyArray<{ readonly id: string; readonly version: string }>;
+    readonly signatures: ReadonlyArray<{ readonly key: string }>;
+    readonly threshold: number;
+    readonly expires: string;
+    readonly generatedAt: string;
+    readonly sequence: number;
+    readonly previous?: string | undefined;
+  }) => {
+    const issues: Array<{ readonly path: ReadonlyArray<PropertyKey>; readonly issue: string }> = [];
     const versions = new Set<string>();
     value.entries.forEach((entry, index) => {
       const key = `${entry.id}@${entry.version}`;
       if (versions.has(key)) {
-        context.addIssue({
-          code: "custom",
-          path: ["entries", index, "version"],
-          message: `duplicate entry ${key}`,
-        });
+        issues.push({ path: ["entries", index, "version"], issue: `duplicate entry ${key}` });
       }
       versions.add(key);
     });
@@ -277,46 +278,88 @@ const indexSchema = z
     const keys = new Set<string>();
     value.signatures.forEach((signature, index) => {
       if (keys.has(signature.key)) {
-        context.addIssue({
-          code: "custom",
-          path: ["signatures", index, "key"],
-          message: "duplicate operator key",
-        });
+        issues.push({ path: ["signatures", index, "key"], issue: "duplicate operator key" });
       }
       keys.add(signature.key);
     });
 
     if (value.threshold > value.signatures.length) {
-      context.addIssue({
-        code: "custom",
+      issues.push({
         path: ["threshold"],
-        message: `threshold ${value.threshold} is higher than the ${value.signatures.length} signature(s) carried`,
+        issue: `threshold ${value.threshold} is higher than the ${value.signatures.length} signature(s) carried`,
       });
     }
 
     if (Date.parse(value.expires) <= Date.parse(value.generatedAt)) {
-      context.addIssue({
-        code: "custom",
-        path: ["expires"],
-        message: "must be later than generatedAt",
-      });
+      issues.push({ path: ["expires"], issue: "must be later than generatedAt" });
     }
 
     if (value.sequence === 1 && value.previous !== undefined) {
-      context.addIssue({
-        code: "custom",
-        path: ["previous"],
-        message: "the first index has no predecessor",
-      });
+      issues.push({ path: ["previous"], issue: "the first index has no predecessor" });
     }
     if (value.sequence > 1 && value.previous === undefined) {
-      context.addIssue({
-        code: "custom",
+      issues.push({
         path: ["previous"],
-        message: "a later index must name the digest it replaces",
+        issue: "a later index must name the digest it replaces",
       });
     }
-  });
+    return issues;
+  },
+);
+
+const indexV1Schema = Schema.Struct({
+  format: Schema.Literal(MINIAPP_INDEX_FORMAT),
+  version: Schema.Literal(1),
+  sequence: Schema.Int.check(
+    Schema.isGreaterThan(0),
+    Schema.isLessThanOrEqualTo(Number.MAX_SAFE_INTEGER),
+  ),
+  generatedAt: Schema.String.check(
+    Schema.makeFilter((value) => (isIsoTimestamp(value) ? undefined : "an ISO 8601 timestamp")),
+  ),
+  previous: Schema.optional(
+    Schema.String.check(
+      Schema.makeFilter((value) => (isSha256Hex(value) ? undefined : "a lower-case hex SHA-256")),
+    ),
+  ),
+  expires: Schema.String.check(
+    Schema.makeFilter((value) => (isIsoTimestamp(value) ? undefined : "an ISO 8601 timestamp")),
+  ),
+  threshold: Schema.Int.check(Schema.isGreaterThan(0)),
+  entries: Schema.Array(entryV1Schema).check(Schema.isMaxLength(MAX_INDEX_ENTRIES)),
+  signatures: Schema.Array(signatureSchema).check(
+    Schema.isMinLength(1),
+    Schema.isMaxLength(MAX_INDEX_SIGNATURES),
+  ),
+}).check(indexRules);
+
+const indexV2Schema = Schema.Struct({
+  format: Schema.Literal(MINIAPP_INDEX_FORMAT),
+  version: Schema.Literal(2),
+  sequence: Schema.Int.check(
+    Schema.isGreaterThan(0),
+    Schema.isLessThanOrEqualTo(Number.MAX_SAFE_INTEGER),
+  ),
+  generatedAt: Schema.String.check(
+    Schema.makeFilter((value) => (isIsoTimestamp(value) ? undefined : "an ISO 8601 timestamp")),
+  ),
+  previous: Schema.optional(
+    Schema.String.check(
+      Schema.makeFilter((value) => (isSha256Hex(value) ? undefined : "a lower-case hex SHA-256")),
+    ),
+  ),
+  expires: Schema.String.check(
+    Schema.makeFilter((value) => (isIsoTimestamp(value) ? undefined : "an ISO 8601 timestamp")),
+  ),
+  threshold: Schema.Int.check(Schema.isGreaterThan(0)),
+  entries: Schema.Array(entryV2Schema).check(Schema.isMaxLength(MAX_INDEX_ENTRIES)),
+  signatures: Schema.Array(signatureSchema).check(
+    Schema.isMinLength(1),
+    Schema.isMaxLength(MAX_INDEX_SIGNATURES),
+  ),
+}).check(indexRules);
+
+type RawMiniappIndex = typeof indexV1Schema.Type | typeof indexV2Schema.Type;
 
 /**
  * Put a parsed index into the one entry shape callers see.
@@ -376,17 +419,21 @@ function normaliseIndex(value: RawMiniappIndex): MiniappIndex {
 }
 
 export function parseMiniappIndex(value: unknown): MiniappIndexParse {
-  const parsed = indexSchema.safeParse(value);
-  if (!parsed.success) {
+  // Choose the member by the version discriminator before decoding, so a bad
+  // field reports the path it sits at rather than the union's shape as a whole.
+  const version =
+    typeof value === "object" && value !== null && !Array.isArray(value)
+      ? (value as Record<string, unknown>).version
+      : undefined;
+  if (version !== 1 && version !== 2) {
     return {
       ok: false,
-      issues: parsed.error.issues.map((issue) => ({
-        path: issue.path.map(String).join("."),
-        message: issue.message,
-      })),
+      issues: [{ path: "version", message: "expected a catalogue index version of 1 or 2" }],
     };
   }
-  return { ok: true, value: normaliseIndex(parsed.data) };
+  const parsed = parseWith(version === 1 ? indexV1Schema : indexV2Schema, value);
+  if (!parsed.ok) return { ok: false, issues: parsed.issues };
+  return { ok: true, value: normaliseIndex(parsed.value) };
 }
 
 /**

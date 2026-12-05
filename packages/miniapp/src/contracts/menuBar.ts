@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { Schema } from "effect";
 import { type ContractParse, parseWith } from "./parse.js";
 
 /**
@@ -53,6 +53,14 @@ export function isMenuSlotId(value: string): boolean {
   return value.length > 0 && value.length <= MENU_SLOT_ID_MAX && SLOT_ID.test(value);
 }
 
+const slotIdSchema = Schema.String.check(
+  Schema.makeFilter((value) => (isMenuSlotId(value) ? undefined : "not a menu slot id")),
+);
+
+const label = (max: number) => Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(max));
+
+const toneSchema = Schema.Literals(["quiet", "ok", "warn", "danger"]);
+
 /**
  * The one sentence a future explainer reads.
  *
@@ -65,12 +73,10 @@ export interface MenuHelp {
   readonly body?: string;
 }
 
-const helpSchema = z
-  .object({
-    title: z.string().min(1).max(MENU_SLOT_LABEL_MAX),
-    body: z.string().min(1).max(400).optional(),
-  })
-  .strict();
+const helpSchema = Schema.Struct({
+  title: label(MENU_SLOT_LABEL_MAX),
+  body: Schema.optional(label(400)),
+});
 
 /**
  * One row in a dropdown: a command, or a choice that is on or off.
@@ -98,19 +104,17 @@ export interface MenuRow {
   readonly help?: MenuHelp;
 }
 
-const rowSchema = z
-  .object({
-    id: z.string().refine(isMenuSlotId, "not a menu slot id"),
-    label: z.string().min(1).max(MENU_SLOT_LABEL_MAX),
-    checked: z.boolean().optional(),
-    disabled: z.boolean().optional(),
-    disabledReason: z.string().min(1).max(MENU_SLOT_DESCRIPTION_MAX).optional(),
-    description: z.string().min(1).max(MENU_SLOT_DESCRIPTION_MAX).optional(),
-    shortcut: z.string().min(1).max(24).optional(),
-    separatorBefore: z.boolean().optional(),
-    help: helpSchema.optional(),
-  })
-  .strict();
+const rowSchema = Schema.Struct({
+  id: slotIdSchema,
+  label: label(MENU_SLOT_LABEL_MAX),
+  checked: Schema.optional(Schema.Boolean),
+  disabled: Schema.optional(Schema.Boolean),
+  disabledReason: Schema.optional(label(MENU_SLOT_DESCRIPTION_MAX)),
+  description: Schema.optional(label(MENU_SLOT_DESCRIPTION_MAX)),
+  shortcut: Schema.optional(label(24)),
+  separatorBefore: Schema.optional(Schema.Boolean),
+  help: Schema.optional(helpSchema),
+});
 
 /** A pressable control the bar draws as a button, with or without a glyph. */
 export interface MenuButton {
@@ -126,17 +130,15 @@ export interface MenuButton {
   readonly help?: MenuHelp;
 }
 
-const buttonSchema = z
-  .object({
-    id: z.string().refine(isMenuSlotId, "not a menu slot id"),
-    label: z.string().min(1).max(MENU_SLOT_LABEL_MAX),
-    glyph: z.string().min(1).max(MENU_SLOT_GLYPH_MAX).optional(),
-    pressed: z.boolean().optional(),
-    disabled: z.boolean().optional(),
-    title: z.string().min(1).max(160).optional(),
-    help: helpSchema.optional(),
-  })
-  .strict();
+const buttonSchema = Schema.Struct({
+  id: slotIdSchema,
+  label: label(MENU_SLOT_LABEL_MAX),
+  glyph: Schema.optional(label(MENU_SLOT_GLYPH_MAX)),
+  pressed: Schema.optional(Schema.Boolean),
+  disabled: Schema.optional(Schema.Boolean),
+  title: Schema.optional(label(160)),
+  help: Schema.optional(helpSchema),
+});
 
 /** A tab-like choice inside a takeover row. `active` marks the one being shown. */
 export interface MenuTab {
@@ -146,14 +148,12 @@ export interface MenuTab {
   readonly help?: MenuHelp;
 }
 
-const tabSchema = z
-  .object({
-    id: z.string().refine(isMenuSlotId, "not a menu slot id"),
-    label: z.string().min(1).max(MENU_SLOT_LABEL_MAX),
-    active: z.boolean(),
-    help: helpSchema.optional(),
-  })
-  .strict();
+const tabSchema = Schema.Struct({
+  id: slotIdSchema,
+  label: label(MENU_SLOT_LABEL_MAX),
+  active: Schema.Boolean,
+  help: Schema.optional(helpSchema),
+});
 
 /**
  * One control in the takeover row.
@@ -214,72 +214,59 @@ export type MenuNavControl =
       readonly help?: MenuHelp;
     };
 
-const navControlSchema = z.discriminatedUnion("kind", [
-  z
-    .object({
-      kind: z.literal("menu"),
-      id: z.string().refine(isMenuSlotId, "not a menu slot id"),
-      label: z.string().min(1).max(MENU_SLOT_LABEL_MAX),
-      items: z.array(rowSchema).max(MENU_SLOTS_MAX_ITEMS),
-      help: helpSchema.optional(),
-    })
-    .strict(),
-  z
-    .object({
-      kind: z.literal("tabs"),
-      id: z.string().refine(isMenuSlotId, "not a menu slot id"),
-      label: z.string().min(1).max(MENU_SLOT_LABEL_MAX),
-      items: z.array(tabSchema).max(MENU_SLOTS_MAX_ITEMS),
-      help: helpSchema.optional(),
-    })
-    .strict(),
-  z
-    .object({
-      kind: z.literal("toggle"),
-      id: z.string().refine(isMenuSlotId, "not a menu slot id"),
-      label: z.string().min(1).max(MENU_SLOT_LABEL_MAX),
-      pressed: z.boolean(),
-      glyph: z.string().min(1).max(MENU_SLOT_GLYPH_MAX).optional(),
-      value: z.string().min(1).max(MENU_SLOT_VALUE_MAX).optional(),
-      tone: z.enum(["quiet", "ok", "warn", "danger"]).optional(),
-      disabled: z.boolean().optional(),
-      disabledReason: z.string().min(1).max(MENU_SLOT_DESCRIPTION_MAX).optional(),
-      title: z.string().min(1).max(160).optional(),
-      help: helpSchema.optional(),
-    })
-    .strict(),
-  z
-    .object({
-      kind: z.literal("buttons"),
-      id: z.string().refine(isMenuSlotId, "not a menu slot id"),
-      items: z.array(buttonSchema).max(MENU_SLOTS_MAX_ITEMS),
-      help: helpSchema.optional(),
-    })
-    .strict(),
-  z
-    .object({
-      kind: z.literal("segmented"),
-      id: z.string().refine(isMenuSlotId, "not a menu slot id"),
-      label: z.string().min(1).max(MENU_SLOT_LABEL_MAX),
-      value: z.string().refine(isMenuSlotId, "not a menu slot id"),
-      options: z
-        .array(
-          z
-            .object({
-              id: z.string().refine(isMenuSlotId, "not a menu slot id"),
-              label: z.string().min(1).max(MENU_SLOT_LABEL_MAX),
-            })
-            .strict(),
-        )
-        .min(1)
-        .max(MENU_SLOTS_MAX_ITEMS),
-      help: helpSchema.optional(),
-    })
-    .strict()
-    .refine(
-      (control) => control.options.some((option) => option.id === control.value),
-      "segmented value must match one of the declared options",
+const navControlSchema = Schema.Union([
+  Schema.Struct({
+    kind: Schema.Literal("menu"),
+    id: slotIdSchema,
+    label: label(MENU_SLOT_LABEL_MAX),
+    items: Schema.Array(rowSchema).check(Schema.isMaxLength(MENU_SLOTS_MAX_ITEMS)),
+    help: Schema.optional(helpSchema),
+  }),
+  Schema.Struct({
+    kind: Schema.Literal("tabs"),
+    id: slotIdSchema,
+    label: label(MENU_SLOT_LABEL_MAX),
+    items: Schema.Array(tabSchema).check(Schema.isMaxLength(MENU_SLOTS_MAX_ITEMS)),
+    help: Schema.optional(helpSchema),
+  }),
+  Schema.Struct({
+    kind: Schema.Literal("toggle"),
+    id: slotIdSchema,
+    label: label(MENU_SLOT_LABEL_MAX),
+    pressed: Schema.Boolean,
+    glyph: Schema.optional(label(MENU_SLOT_GLYPH_MAX)),
+    value: Schema.optional(label(MENU_SLOT_VALUE_MAX)),
+    tone: Schema.optional(toneSchema),
+    disabled: Schema.optional(Schema.Boolean),
+    disabledReason: Schema.optional(label(MENU_SLOT_DESCRIPTION_MAX)),
+    title: Schema.optional(label(160)),
+    help: Schema.optional(helpSchema),
+  }),
+  Schema.Struct({
+    kind: Schema.Literal("buttons"),
+    id: slotIdSchema,
+    items: Schema.Array(buttonSchema).check(Schema.isMaxLength(MENU_SLOTS_MAX_ITEMS)),
+    help: Schema.optional(helpSchema),
+  }),
+  Schema.Struct({
+    kind: Schema.Literal("segmented"),
+    id: slotIdSchema,
+    label: label(MENU_SLOT_LABEL_MAX),
+    value: slotIdSchema,
+    options: Schema.Array(
+      Schema.Struct({
+        id: slotIdSchema,
+        label: label(MENU_SLOT_LABEL_MAX),
+      }),
+    ).check(Schema.isMinLength(1), Schema.isMaxLength(MENU_SLOTS_MAX_ITEMS)),
+    help: Schema.optional(helpSchema),
+  }).check(
+    Schema.makeFilter((control) =>
+      control.options.some((option) => option.id === control.value)
+        ? undefined
+        : "segmented value must match one of the declared options",
     ),
+  ),
 ]);
 
 /**
@@ -295,15 +282,13 @@ export interface MenuStatus {
   readonly help?: MenuHelp;
 }
 
-const statusSchema = z
-  .object({
-    id: z.string().refine(isMenuSlotId, "not a menu slot id"),
-    label: z.string().min(1).max(MENU_SLOT_LABEL_MAX),
-    tone: z.enum(["quiet", "ok", "warn", "danger"]),
-    title: z.string().min(1).max(160).optional(),
-    help: helpSchema.optional(),
-  })
-  .strict();
+const statusSchema = Schema.Struct({
+  id: slotIdSchema,
+  label: label(MENU_SLOT_LABEL_MAX),
+  tone: toneSchema,
+  title: Schema.optional(label(160)),
+  help: Schema.optional(helpSchema),
+});
 
 /**
  * Everything a hosted miniapp publishes for the bar.
@@ -326,18 +311,18 @@ export interface MenuSlots {
   readonly status?: MenuStatus;
 }
 
-const menuSlotsSchema = z
-  .object({
-    format: z.literal(SUITE_MENU_SLOTS_FORMAT),
-    title: z.string().min(1).max(200).nullable(),
-    titleMenu: z.array(rowSchema).max(MENU_SLOTS_MAX_ITEMS).optional(),
-    navigation: z.array(navControlSchema).max(MENU_SLOTS_MAX_CONTROLS),
-    actions: z.array(buttonSchema).max(MENU_SLOTS_MAX_CONTROLS),
-    status: statusSchema.optional(),
-  })
-  .strict();
+const menuSlotsSchema = Schema.Struct({
+  format: Schema.Literal(SUITE_MENU_SLOTS_FORMAT),
+  title: Schema.NullOr(label(200)),
+  titleMenu: Schema.optional(
+    Schema.Array(rowSchema).check(Schema.isMaxLength(MENU_SLOTS_MAX_ITEMS)),
+  ),
+  navigation: Schema.Array(navControlSchema).check(Schema.isMaxLength(MENU_SLOTS_MAX_CONTROLS)),
+  actions: Schema.Array(buttonSchema).check(Schema.isMaxLength(MENU_SLOTS_MAX_CONTROLS)),
+  status: Schema.optional(statusSchema),
+});
 
-export type MenuSlotsInput = z.infer<typeof menuSlotsSchema>;
+export type MenuSlotsInput = typeof menuSlotsSchema.Type;
 
 /**
  * Parse what a miniapp published. A miniapp is not trusted, so this runs at the boundary.

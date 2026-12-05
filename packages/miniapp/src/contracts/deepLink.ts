@@ -1,4 +1,5 @@
 import { suiteAppIdSchema } from "./appManifest.js";
+import { parses } from "./parse.js";
 
 /**
  * `suite://<app>/<segments…>?<query>` — the one link shape the suite shares.
@@ -192,7 +193,7 @@ export function formatDeepLink(
   segments: readonly string[] = [],
   query: Readonly<Record<string, string>> = {},
 ): string | null {
-  if (!suiteAppIdSchema.safeParse(app).success) return null;
+  if (!parses(suiteAppIdSchema, app)) return null;
   if (segments.length > MAX_SEGMENTS) return null;
 
   const encoded: string[] = [];

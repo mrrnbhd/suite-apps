@@ -1,10 +1,10 @@
-import type { z } from "zod";
+import { Result, Schema, SchemaIssue } from "effect";
 
 /**
  * A parse outcome, shaped like `neverthrow`'s `Result` but without the
  * dependency. `@suite/miniapp/contracts` is installed by every app, including a
- * renderer, so it stays Zod and nothing else; a caller that wants `Result` maps
- * this in one line at its own boundary.
+ * renderer, so it stays Effect `Schema` and nothing else; a caller that wants
+ * `Result` maps this in one line at its own boundary.
  */
 export type ContractParse<T> =
   | { readonly ok: true; readonly value: T }
@@ -17,17 +17,38 @@ export interface ContractIssue {
   readonly message: string;
 }
 
-/** Run a schema and report every failure rather than the first. */
-export function parseWith<T>(schema: z.ZodType<T>, value: unknown): ContractParse<T> {
-  const result = schema.safeParse(value);
-  if (result.success) return { ok: true, value: result.data };
+/**
+ * The one place this package decodes an untrusted document.
+ *
+ * Every schema is strict: a field the contract does not declare is refused, the
+ * same way the previous strict object schemas refused it. Every failure is reported,
+ * not just the first, so a refusal can name all of them at once.
+ */
+export function parseWith<S extends Schema.ConstraintDecoder<unknown>>(
+  schema: S,
+  value: unknown,
+): ContractParse<S["Type"]> {
+  const result = Schema.decodeUnknownResult(schema)(value, {
+    errors: "all",
+    onExcessProperty: "error",
+  });
+  if (Result.isSuccess(result)) return { ok: true, value: result.success };
+  const formatted = SchemaIssue.makeFormatterStandardSchemaV1()(result.failure.issue);
   return {
     ok: false,
-    issues: result.error.issues.map((issue) => ({
-      path: issue.path.map(String).join("."),
+    issues: formatted.issues.map((issue) => ({
+      path: (issue.path ?? []).map(String).join("."),
       message: issue.message,
     })),
   };
+}
+
+/** Whether one value decodes through `schema`; the boolean form of `parseWith`. */
+export function parses<S extends Schema.ConstraintDecoder<unknown>>(
+  schema: S,
+  value: unknown,
+): boolean {
+  return parseWith(schema, value).ok;
 }
 
 /** A short, human sentence for the first issue; for logs and error copy. */

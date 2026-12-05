@@ -1,6 +1,6 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { type SuiteWidget, suiteWidgetsSchema } from "@suite/miniapp/contracts";
+import { parseWith, type SuiteWidget, suiteWidgetsSchema } from "@suite/miniapp/contracts";
 import {
   miniappCommandContributionSchema,
   miniappProviderContributionSchema,
@@ -25,7 +25,7 @@ import {
 } from "@suite/miniapp/manifest";
 import { DESK_SUPERAPP, platformFit, type SuperappDeclaration } from "@suite/miniapp/platforms";
 import { resolveProtocolAsset } from "@suite/superapp-runtime/electron";
-import { z } from "zod";
+import { Effect, Schema } from "effect";
 import { DEFAULT_CONTAINER_ID } from "./container.js";
 import { FIRST_PARTY_PUBLISHER_ID, miniappStorageKey } from "./miniappIdentity.js";
 import {
@@ -91,78 +91,99 @@ const SEMVER = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/u;
  * The older `minimumSuperappVersion` is the same fact a manifest signed before the
  * field existed carries.
  */
-const superappFloorSchema = z
-  .number()
-  .int("a whole superapp version of 1 or more")
-  .min(1, "a whole superapp version of 1 or more");
+const superappFloorSchema = Schema.Int.check(
+  Schema.makeFilter((value) =>
+    Number.isInteger(value) && value >= 1 ? undefined : "a whole superapp version of 1 or more",
+  ),
+);
 
-const ringSchema = z
-  .custom<MiniappRing>((value) => typeof value === "string" && isMiniappRing(value), {
-    error: (issue) => {
-      const rejected = JSON.stringify(issue.input) ?? String(issue.input);
-      return `a miniapp ring: "stable" or "preview"; ${rejected} is not one (a channel is a superapp property, never a miniapp ring)`;
-    },
-  })
-  .optional();
+const ringSchema = Schema.optional(
+  Schema.String.check(
+    Schema.makeFilter((value) =>
+      isMiniappRing(value)
+        ? undefined
+        : `a miniapp ring: "stable" or "preview"; ${JSON.stringify(value)} is not one (a channel is a superapp property, never a miniapp ring)`,
+    ),
+  ),
+);
 
-const manifestSchema = z
-  .object({
-    format: z.literal(MINIAPP_FORMAT),
-    id: z.string().refine(isSafeMiniappId, "lower kebab-case, at most 32 characters"),
-    name: z.string().min(1).max(64),
-    version: z.string().regex(SEMVER),
-    ring: ringSchema,
-    entry: z.string().refine(isSafeMiniappPath, "a relative path inside the miniapp"),
-    description: z.string().max(200).optional(),
-    contractVersion: z.number().int().positive(),
-    minSuperapp: superappFloorSchema.optional(),
-    minimumSuperappVersion: superappFloorSchema.optional(),
-    publisher: z
-      .object({ key: z.string().min(32), id: z.string().min(1).max(64).optional() })
-      .strict()
-      .optional(),
-    capabilities: z.array(z.enum(MINIAPP_CAPABILITIES)).default([]),
-    optionalCapabilities: z.array(z.enum(MINIAPP_CAPABILITIES)).optional(),
-    documents: z.array(miniappDocumentSchema).max(64).optional(),
-    contributions: z
-      .object({
-        commands: z.array(miniappCommandContributionSchema).max(200).optional(),
-        providers: z.array(miniappProviderContributionSchema).max(16).optional(),
-        menus: z
-          .array(
-            z
-              .object({
-                menu: z.string().min(1),
-                command: z.string().min(1),
-                label: z.string().min(1).max(80).optional(),
-                group: z.string().min(1).max(40).optional(),
-                when: z.string().min(1).max(200).optional(),
-              })
-              .strict(),
-          )
-          .max(500)
-          .optional(),
-        fileExtensions: z.array(z.string().min(1)).max(32).optional(),
-        deepLinks: z.array(z.string().min(1)).max(32).optional(),
-      })
-      .strict()
-      .optional(),
-    // Opaque superapp kinds (S3.5): a development miniapp may name a kind this superapp has
-    // never heard of, and the fit check below decides what that means.
-    platforms: z.array(z.string()).min(1).optional(),
-    widgets: suiteWidgetsSchema.optional(),
-  })
-  .strict()
-  .superRefine((value, context) => {
-    // One floor has one spelling in a manifest, or a reader has to choose (S3.11).
-    if (value.minSuperapp !== undefined && value.minimumSuperappVersion !== undefined) {
-      context.addIssue({
-        code: "custom",
-        path: ["minSuperapp"],
-        message: `minSuperapp (${value.minSuperapp}) and minimumSuperappVersion (${value.minimumSuperappVersion}) are the same superapp floor; carry one spelling, not both`,
-      });
-    }
-  });
+const manifestSchema = Schema.Struct({
+  format: Schema.Literal(MINIAPP_FORMAT),
+  id: Schema.String.check(
+    Schema.makeFilter((value) =>
+      isSafeMiniappId(value) ? undefined : "lower kebab-case, at most 32 characters",
+    ),
+  ),
+  name: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(64)),
+  version: Schema.String.check(Schema.isPattern(SEMVER)),
+  ring: ringSchema,
+  entry: Schema.String.check(
+    Schema.makeFilter((value) =>
+      isSafeMiniappPath(value) ? undefined : "a relative path inside the miniapp",
+    ),
+  ),
+  description: Schema.optional(Schema.String.check(Schema.isMaxLength(200))),
+  contractVersion: Schema.Int.check(Schema.isGreaterThan(0)),
+  minSuperapp: Schema.optional(superappFloorSchema),
+  minimumSuperappVersion: Schema.optional(superappFloorSchema),
+  publisher: Schema.optional(
+    Schema.Struct({
+      key: Schema.String.check(Schema.isMinLength(32)),
+      id: Schema.optional(Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(64))),
+    }),
+  ),
+  capabilities: Schema.Array(Schema.Literals(MINIAPP_CAPABILITIES)).pipe(
+    Schema.withDecodingDefault(Effect.succeed([])),
+  ),
+  optionalCapabilities: Schema.optional(Schema.Array(Schema.Literals(MINIAPP_CAPABILITIES))),
+  documents: Schema.optional(Schema.Array(miniappDocumentSchema).check(Schema.isMaxLength(64))),
+  contributions: Schema.optional(
+    Schema.Struct({
+      commands: Schema.optional(
+        Schema.Array(miniappCommandContributionSchema).check(Schema.isMaxLength(200)),
+      ),
+      providers: Schema.optional(
+        Schema.Array(miniappProviderContributionSchema).check(Schema.isMaxLength(16)),
+      ),
+      menus: Schema.optional(
+        Schema.Array(
+          Schema.Struct({
+            menu: Schema.String.check(Schema.isMinLength(1)),
+            command: Schema.String.check(Schema.isMinLength(1)),
+            label: Schema.optional(
+              Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(80)),
+            ),
+            group: Schema.optional(
+              Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(40)),
+            ),
+            when: Schema.optional(
+              Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(200)),
+            ),
+          }),
+        ).check(Schema.isMaxLength(500)),
+      ),
+      fileExtensions: Schema.optional(
+        Schema.Array(Schema.String.check(Schema.isMinLength(1))).check(Schema.isMaxLength(32)),
+      ),
+      deepLinks: Schema.optional(
+        Schema.Array(Schema.String.check(Schema.isMinLength(1))).check(Schema.isMaxLength(32)),
+      ),
+    }),
+  ),
+  // Opaque superapp kinds (S3.5): a development miniapp may name a kind this superapp has
+  // never heard of, and the fit check below decides what that means.
+  platforms: Schema.optional(Schema.Array(Schema.String).check(Schema.isMinLength(1))),
+  widgets: Schema.optional(suiteWidgetsSchema),
+}).check(
+  Schema.makeFilter((value) =>
+    value.minSuperapp !== undefined && value.minimumSuperappVersion !== undefined
+      ? {
+          path: ["minSuperapp"],
+          issue: `minSuperapp (${value.minSuperapp}) and minimumSuperappVersion (${value.minimumSuperappVersion}) are the same superapp floor; carry one spelling, not both`,
+        }
+      : undefined,
+  ),
+);
 
 /** A miniapp plus where its files live. `root` never crosses the IPC bridge. */
 export interface MiniappInfo extends MiniappSummary {
@@ -256,15 +277,15 @@ function readMiniapp(directory: string, superapp: SuperappContract): MiniappInfo
 
   try {
     const raw: unknown = JSON.parse(readFileSync(manifestPath, "utf8"));
-    const parsed = manifestSchema.safeParse(raw);
-    if (!parsed.success) {
-      console.warn(`[desk] ${manifestPath} is not a miniapp manifest`, parsed.error.issues);
+    const parsed = parseWith(manifestSchema, raw);
+    if (!parsed.ok) {
+      console.warn(`[desk] ${manifestPath} is not a miniapp manifest`, parsed.issues);
       return null;
     }
 
     // The development schema is the unsigned subset this loader accepts; the
     // fit rules come from the one shared contract, not a second copy.
-    const manifest = parsed.data as unknown as MiniappManifestCore;
+    const manifest = parsed.value as unknown as MiniappManifestCore;
     const fit = miniappFitsSuperapp(manifest, superapp);
     if (!fit.ok) {
       // S3.12 names the miniapp, the requirement and the superapp's own value. A ring
@@ -282,31 +303,31 @@ function readMiniapp(directory: string, superapp: SuperappContract): MiniappInfo
       return null;
     }
 
-    const unsupported = parsed.data.capabilities.filter(
+    const unsupported = parsed.value.capabilities.filter(
       (capability) => !(SUPERAPP_CAPABILITIES as readonly string[]).includes(capability),
     );
     if (unsupported.length > 0) {
       console.warn(
-        `[desk] ${parsed.data.id} asks for unimplemented ${unsupported.join(", ")}; refusing it`,
+        `[desk] ${parsed.value.id} asks for unimplemented ${unsupported.join(", ")}; refusing it`,
       );
       return null;
     }
 
     const platform = platformFit(
       {
-        ...(parsed.data.platforms === undefined ? {} : { platforms: parsed.data.platforms }),
-        capabilities: parsed.data.capabilities,
+        ...(parsed.value.platforms === undefined ? {} : { platforms: parsed.value.platforms }),
+        capabilities: parsed.value.capabilities,
       },
       SUPERAPP_DECLARATION,
     );
     if (platform.state === "unavailable") {
-      console.warn(`[desk] ${parsed.data.id} is ${platform.reason}; refusing it`);
+      console.warn(`[desk] ${parsed.value.id} is ${platform.reason}; refusing it`);
       return null;
     }
 
-    const entryPath = join(directory, parsed.data.entry);
+    const entryPath = join(directory, parsed.value.entry);
     if (!existsSync(entryPath) || !statSync(entryPath).isFile()) {
-      console.warn(`[desk] ${parsed.data.id} names an entry that does not exist: ${entryPath}`);
+      console.warn(`[desk] ${parsed.value.id} names an entry that does not exist: ${entryPath}`);
       return null;
     }
 
@@ -315,23 +336,23 @@ function readMiniapp(directory: string, superapp: SuperappContract): MiniappInfo
     // required list: a missing optional capability degrades (S4.1), and the superapp's
     // absent service is what a miniapp observes.
     const declared = [
-      ...new Set([...parsed.data.capabilities, ...(parsed.data.optionalCapabilities ?? [])]),
+      ...new Set([...parsed.value.capabilities, ...(parsed.value.optionalCapabilities ?? [])]),
     ] as readonly MiniappCapability[];
 
     return {
-      id: parsed.data.id,
-      name: parsed.data.name,
-      version: parsed.data.version,
-      description: parsed.data.description ?? null,
-      entry: parsed.data.entry,
+      id: parsed.value.id,
+      name: parsed.value.name,
+      version: parsed.value.version,
+      description: parsed.value.description ?? null,
+      entry: parsed.value.entry,
       capabilities: declared,
       ring: miniappRing(manifest),
       ...(miniappMinimumSuperapp(manifest) === undefined
         ? {}
         : { minSuperapp: miniappMinimumSuperapp(manifest) as number }),
-      documents: (parsed.data.documents ?? []) as readonly MiniappDocument[],
-      widgets: parsed.data.widgets ?? [],
-      contributions: (parsed.data.contributions ?? {}) as MiniappContributions,
+      documents: (parsed.value.documents ?? []) as readonly MiniappDocument[],
+      widgets: parsed.value.widgets ?? [],
+      contributions: (parsed.value.contributions ?? {}) as MiniappContributions,
       publisher: null,
       root: directory,
       source: "development",

@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { Effect, Schema } from "effect";
 import {
   type ContractIssue,
   describeIssues,
@@ -64,12 +64,8 @@ export function sizeCells(size: SuiteWidgetSize): { readonly w: number; readonly
 
 /** Where a placement starts, bounded to the grid. */
 const placementFields = {
-  x: z
-    .number()
-    .int()
-    .min(0)
-    .max(SCREEN_GRID_COLUMNS - 1),
-  y: z.number().int().min(0).max(MAX_SCREEN_PLACEMENTS),
+  x: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: SCREEN_GRID_COLUMNS - 1 })),
+  y: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: MAX_SCREEN_PLACEMENTS })),
 };
 
 /** The cells one placement already claims. */
@@ -274,11 +270,16 @@ export function screenPlacementCount(entries: readonly ScreenEntry[]): number {
 /** A Screen's own id. The superapp chooses the file path; this is never a path itself. */
 const SCREEN_ID_PATTERN = /^[a-z0-9][a-z0-9-]{0,63}$/u;
 
-export const suiteScreenIdSchema = z
-  .string()
-  .regex(SCREEN_ID_PATTERN, "a screen id is lower kebab-case, 1-64 characters");
+export const suiteScreenIdSchema = Schema.String.check(
+  Schema.isPattern(SCREEN_ID_PATTERN, {
+    message: "a screen id is lower kebab-case, 1-64 characters",
+  }),
+);
 
-export const suiteScreenNameSchema = z.string().min(1).max(120);
+export const suiteScreenNameSchema = Schema.String.check(
+  Schema.isMinLength(1),
+  Schema.isMaxLength(120),
+);
 
 /**
  * The key an instance setting uses.
@@ -287,25 +288,26 @@ export const suiteScreenNameSchema = z.string().min(1).max(120);
  * value is always a string: the descriptor says whether it is text, a day or a number,
  * and the app parses it when a capture arrives.
  */
-export const suiteScreenSettingsSchema = z.record(suiteWidgetIdSchema, z.string().max(500));
+export const suiteScreenSettingsSchema = Schema.Record(
+  suiteWidgetIdSchema,
+  Schema.String.check(Schema.isMaxLength(500)),
+);
 
 /** `<app id>.<widget id>`, with the contract's own splitter as the only definition. */
-export const suiteScreenRegistryIdSchema = z
-  .string()
-  .refine((value) => splitWidgetRegistryId(value) !== null, {
-    message: "a registry id is <app id>.<widget id>",
-  });
+export const suiteScreenRegistryIdSchema = Schema.String.check(
+  Schema.makeFilter((value) =>
+    splitWidgetRegistryId(value) !== null ? undefined : "a registry id is <app id>.<widget id>",
+  ),
+);
 
-export const suiteScreenWidgetSchema = z
-  .object({
-    registryId: suiteScreenRegistryIdSchema,
-    size: suiteWidgetSizeSchema,
-    ...placementFields,
-    settings: suiteScreenSettingsSchema.optional(),
-  })
-  .strict();
+export const suiteScreenWidgetSchema = Schema.Struct({
+  registryId: suiteScreenRegistryIdSchema,
+  size: suiteWidgetSizeSchema,
+  ...placementFields,
+  settings: Schema.optional(suiteScreenSettingsSchema),
+});
 
-export type SuiteScreenWidget = z.infer<typeof suiteScreenWidgetSchema>;
+export type SuiteScreenWidget = typeof suiteScreenWidgetSchema.Type;
 
 /**
  * How a row behaves when its window is wider than a phone.
@@ -315,7 +317,7 @@ export type SuiteScreenWidget = z.infer<typeof suiteScreenWidgetSchema>;
  * widgets never squeeze into unreadable half columns.
  */
 export const SCREEN_ROW_LAYOUTS = ["row", "carousel"] as const;
-export const suiteScreenRowLayoutSchema = z.enum(SCREEN_ROW_LAYOUTS);
+export const suiteScreenRowLayoutSchema = Schema.Literals(SCREEN_ROW_LAYOUTS);
 export type ScreenRowLayout = (typeof SCREEN_ROW_LAYOUTS)[number];
 
 /**
@@ -325,32 +327,28 @@ export type ScreenRowLayout = (typeof SCREEN_ROW_LAYOUTS)[number];
  * thirds and one third. It is not pixels and not a grid column, so the same Screen
  * lays out on a desktop and a phone without a second model.
  */
-export const suiteScreenRowItemSchema = z
-  .object({
-    registryId: suiteScreenRegistryIdSchema,
-    weight: z.number().int().min(1).max(12),
-    settings: suiteScreenSettingsSchema.optional(),
-  })
-  .strict();
+export const suiteScreenRowItemSchema = Schema.Struct({
+  registryId: suiteScreenRegistryIdSchema,
+  weight: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 12 })),
+  settings: Schema.optional(suiteScreenSettingsSchema),
+});
 
-export type SuiteScreenRowItem = z.infer<typeof suiteScreenRowItemSchema>;
+export type SuiteScreenRowItem = typeof suiteScreenRowItemSchema.Type;
 
 /** A row groups widgets one level deep. A row cannot contain a row or a Screen. */
-export const suiteScreenRowSchema = z
-  .object({
-    kind: z.literal("row"),
-    size: suiteWidgetSizeSchema,
-    ...placementFields,
-    layout: suiteScreenRowLayoutSchema.default("row"),
-    items: z.array(suiteScreenRowItemSchema).min(2).max(8),
-  })
-  .strict();
+export const suiteScreenRowSchema = Schema.Struct({
+  kind: Schema.Literal("row"),
+  size: suiteWidgetSizeSchema,
+  ...placementFields,
+  layout: suiteScreenRowLayoutSchema.pipe(Schema.withDecodingDefault(Effect.succeed("row"))),
+  items: Schema.Array(suiteScreenRowItemSchema).check(Schema.isMinLength(2), Schema.isMaxLength(8)),
+});
 
-export type SuiteScreenRow = z.infer<typeof suiteScreenRowSchema>;
+export type SuiteScreenRow = typeof suiteScreenRowSchema.Type;
 
-export const suiteScreenEntrySchema = z.union([suiteScreenWidgetSchema, suiteScreenRowSchema]);
+export const suiteScreenEntrySchema = Schema.Union([suiteScreenWidgetSchema, suiteScreenRowSchema]);
 
-export type ScreenEntry = z.infer<typeof suiteScreenEntrySchema>;
+export type ScreenEntry = typeof suiteScreenEntrySchema.Type;
 
 /** Whether one entry is the row primitive. */
 export function isScreenRow(entry: unknown): entry is SuiteScreenRow {
@@ -368,30 +366,28 @@ export function screenEntryRegistryIds(entry: ScreenEntry): readonly string[] {
 }
 
 /**
- * The whole document. `.strict()` is the point: a JSON key such as `entry`, `html`,
- * `script`, `path`, `document` or `data` is refused, so a Screen cannot grow into a
- * page builder or a second copy of app data.
+ * The whole document. A field the schema does not declare is refused: a JSON key such as
+ * `entry`, `html`, `script`, `path`, `document` or `data` is refused, so a Screen cannot
+ * grow into a page builder or a second copy of app data.
  */
-export const suiteScreenSchema = z
-  .object({
-    format: z.literal(SUITE_SCREEN_FORMAT),
-    version: z.literal(SUITE_SCREEN_VERSION),
-    id: suiteScreenIdSchema,
-    name: suiteScreenNameSchema,
-    widgets: z.array(suiteScreenEntrySchema).max(MAX_SCREEN_PLACEMENTS),
-  })
-  .strict()
-  .superRefine((screen, context) => {
+export const suiteScreenSchema = Schema.Struct({
+  format: Schema.Literal(SUITE_SCREEN_FORMAT),
+  version: Schema.Literal(SUITE_SCREEN_VERSION),
+  id: suiteScreenIdSchema,
+  name: suiteScreenNameSchema,
+  widgets: Schema.Array(suiteScreenEntrySchema).check(Schema.isMaxLength(MAX_SCREEN_PLACEMENTS)),
+}).check(
+  Schema.makeFilter((screen) => {
+    const issues: Array<{ readonly path: ReadonlyArray<PropertyKey>; readonly issue: string }> = [];
     const seen = new Set<string>();
     let placements = 0;
 
     screen.widgets.forEach((entry, index) => {
       const cells = sizeCells(entry.size);
       if (entry.x + cells.w > SCREEN_GRID_COLUMNS) {
-        context.addIssue({
-          code: "custom",
+        issues.push({
           path: ["widgets", index, "x"],
-          message: `a ${entry.size} tile does not fit at column ${entry.x}`,
+          issue: `a ${entry.size} tile does not fit at column ${entry.x}`,
         });
       }
 
@@ -400,12 +396,11 @@ export const suiteScreenSchema = z
 
       items.forEach((item, itemIndex) => {
         if (seen.has(item.registryId)) {
-          context.addIssue({
-            code: "custom",
+          issues.push({
             path: isScreenRow(entry)
               ? ["widgets", index, "items", itemIndex, "registryId"]
               : ["widgets", index, "registryId"],
-            message: `duplicate ${item.registryId}`,
+            issue: `duplicate ${item.registryId}`,
           });
           return;
         }
@@ -414,15 +409,16 @@ export const suiteScreenSchema = z
     });
 
     if (placements > MAX_SCREEN_PLACEMENTS) {
-      context.addIssue({
-        code: "custom",
+      issues.push({
         path: ["widgets"],
-        message: `a Screen places at most ${MAX_SCREEN_PLACEMENTS} widgets`,
+        issue: `a Screen places at most ${MAX_SCREEN_PLACEMENTS} widgets`,
       });
     }
-  });
+    return issues;
+  }),
+);
 
-export type Screen = z.infer<typeof suiteScreenSchema>;
+export type Screen = typeof suiteScreenSchema.Type;
 
 export type ScreenRefusalReason = "corrupt" | "newer";
 

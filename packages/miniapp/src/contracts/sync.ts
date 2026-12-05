@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { Schema } from "effect";
 
 /**
  * `suite.sync` — the capability a superapp provides to an app or miniapp.
@@ -36,32 +36,36 @@ export const SUITE_SYNC_STATUSES = [
  * contains. `waiting` means a join was asked for and the welcome has not arrived; `removed`
  * means an owner decided this device is out, which is not a failure to retry.
  */
-export const suiteSyncStatusSchema = z.discriminatedUnion("state", [
-  z.object({ state: z.literal("off") }).strict(),
-  z.object({ state: z.literal("connecting") }).strict(),
-  z
-    .object({
-      state: z.literal("syncing"),
-      count: z.number().int().nonnegative(),
-    })
-    .strict(),
-  z.object({ state: z.literal("asleep"), reason: z.string().min(1) }).strict(),
-  z.object({ state: z.literal("refused"), reason: z.string().min(1) }).strict(),
-  z.object({ state: z.literal("waiting") }).strict(),
-  z.object({ state: z.literal("removed") }).strict(),
+export const suiteSyncStatusSchema = Schema.Union([
+  Schema.Struct({ state: Schema.Literal("off") }),
+  Schema.Struct({ state: Schema.Literal("connecting") }),
+  Schema.Struct({
+    state: Schema.Literal("syncing"),
+    count: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
+  }),
+  Schema.Struct({
+    state: Schema.Literal("asleep"),
+    reason: Schema.String.check(Schema.isMinLength(1)),
+  }),
+  Schema.Struct({
+    state: Schema.Literal("refused"),
+    reason: Schema.String.check(Schema.isMinLength(1)),
+  }),
+  Schema.Struct({ state: Schema.Literal("waiting") }),
+  Schema.Struct({ state: Schema.Literal("removed") }),
 ]);
 
-export type SuiteSyncStatus = z.infer<typeof suiteSyncStatusSchema>;
+export type SuiteSyncStatus = typeof suiteSyncStatusSchema.Type;
 
 /** The role a member holds. Only an owner may invite or revoke. */
-export const suiteSyncRoleSchema = z.enum(["owner", "editor", "viewer"]);
+export const suiteSyncRoleSchema = Schema.Literals(["owner", "editor", "viewer"]);
 
-export type SuiteSyncRole = z.infer<typeof suiteSyncRoleSchema>;
+export type SuiteSyncRole = typeof suiteSyncRoleSchema.Type;
 
 /** The role an invitation may promise. Ownership is not granted by a link. */
-export const suiteSyncInviteRoleSchema = z.enum(["editor", "viewer"]);
+export const suiteSyncInviteRoleSchema = Schema.Literals(["editor", "viewer"]);
 
-export type SuiteSyncInviteRole = z.infer<typeof suiteSyncInviteRoleSchema>;
+export type SuiteSyncInviteRole = typeof suiteSyncInviteRoleSchema.Type;
 
 /**
  * One device the superapp's readable metadata names.
@@ -70,20 +74,23 @@ export type SuiteSyncInviteRole = z.infer<typeof suiteSyncInviteRoleSchema>;
  * role are the only parts a person sees, because "which device may write" is a question a hex
  * string cannot answer.
  */
-export const suiteSyncMemberSchema = z
-  .object({
-    deviceId: z.string().min(1),
-    name: z.string().min(1),
-    role: suiteSyncRoleSchema,
-  })
-  .strict();
+export const suiteSyncMemberSchema = Schema.Struct({
+  deviceId: Schema.String.check(Schema.isMinLength(1)),
+  name: Schema.String.check(Schema.isMinLength(1)),
+  role: suiteSyncRoleSchema,
+});
 
-export type SuiteSyncMember = z.infer<typeof suiteSyncMemberSchema>;
+export type SuiteSyncMember = typeof suiteSyncMemberSchema.Type;
 
 /** What a membership notice says changed. Adapters that cannot tell say `roster`. */
-export const suiteSyncMembershipChangeSchema = z.enum(["roster", "joined", "left", "role"]);
+export const suiteSyncMembershipChangeSchema = Schema.Literals([
+  "roster",
+  "joined",
+  "left",
+  "role",
+]);
 
-export type SuiteSyncMembershipChange = z.infer<typeof suiteSyncMembershipChangeSchema>;
+export type SuiteSyncMembershipChange = typeof suiteSyncMembershipChangeSchema.Type;
 
 /**
  * A readable membership change.
@@ -91,14 +98,12 @@ export type SuiteSyncMembershipChange = z.infer<typeof suiteSyncMembershipChange
  * The whole roster travels with the notice rather than a delta. It is small, it is already
  * public, and a consumer that missed one notice is still correct after the next one.
  */
-export const suiteSyncMembershipNoticeSchema = z
-  .object({
-    change: suiteSyncMembershipChangeSchema,
-    members: z.array(suiteSyncMemberSchema),
-  })
-  .strict();
+export const suiteSyncMembershipNoticeSchema = Schema.Struct({
+  change: suiteSyncMembershipChangeSchema,
+  members: Schema.Array(suiteSyncMemberSchema),
+});
 
-export type SuiteSyncMembershipNotice = z.infer<typeof suiteSyncMembershipNoticeSchema>;
+export type SuiteSyncMembershipNotice = typeof suiteSyncMembershipNoticeSchema.Type;
 
 /**
  * A sealed frame, as the superapp carries it.
@@ -109,7 +114,7 @@ export type SuiteSyncMembershipNotice = z.infer<typeof suiteSyncMembershipNotice
 export type SuiteSyncFrame = Uint8Array;
 
 /** What a caller was asking for when it failed. A document is never the answer. */
-export const suiteSyncOperationSchema = z.enum([
+export const suiteSyncOperationSchema = Schema.Literals([
   "status",
   "enable",
   "disable",
@@ -119,7 +124,7 @@ export const suiteSyncOperationSchema = z.enum([
   "members",
 ]);
 
-export type SuiteSyncOperation = z.infer<typeof suiteSyncOperationSchema>;
+export type SuiteSyncOperation = typeof suiteSyncOperationSchema.Type;
 
 /**
  * Why a call failed, named by the work rather than by what the work was holding.
@@ -128,7 +133,7 @@ export type SuiteSyncOperation = z.infer<typeof suiteSyncOperationSchema>;
  * carry document text, a key, or a workspace's contents — the failure is about the connection
  * or the invitation, and saying more would leak what the boundary exists to protect.
  */
-export const suiteSyncErrorCodeSchema = z.enum([
+export const suiteSyncErrorCodeSchema = Schema.Literals([
   "no-workspace",
   "bad-relay",
   "wrong-workspace",
@@ -142,17 +147,15 @@ export const suiteSyncErrorCodeSchema = z.enum([
   "unknown",
 ]);
 
-export type SuiteSyncErrorCode = z.infer<typeof suiteSyncErrorCodeSchema>;
+export type SuiteSyncErrorCode = typeof suiteSyncErrorCodeSchema.Type;
 
-export const suiteSyncErrorSchema = z
-  .object({
-    code: suiteSyncErrorCodeSchema,
-    operation: suiteSyncOperationSchema,
-    message: z.string().min(1),
-  })
-  .strict();
+export const suiteSyncErrorSchema = Schema.Struct({
+  code: suiteSyncErrorCodeSchema,
+  operation: suiteSyncOperationSchema,
+  message: Schema.String.check(Schema.isMinLength(1)),
+});
 
-export type SuiteSyncError = z.infer<typeof suiteSyncErrorSchema>;
+export type SuiteSyncError = typeof suiteSyncErrorSchema.Type;
 
 /**
  * A failure a caller can catch and show.
