@@ -1,0 +1,61 @@
+import { readFileSync } from "node:fs";
+import { gunzipSync } from "node:zlib";
+
+import { describe, expect, it } from "@effect/vitest";
+import { Result } from "effect";
+
+import { decodeBudgetFile } from "../file/budgetFile";
+import { decodeRecords } from "../file/recordsFile";
+import { BudgetDocument } from "./BudgetDocument";
+
+const budgetFile = gunzipSync(
+  readFileSync(new URL("./fixtures/current-v1.budget.gz", import.meta.url)),
+).toString("utf8");
+const recordsFile = gunzipSync(
+  readFileSync(new URL("./fixtures/current-v1.records.json.gz", import.meta.url)),
+).toString("utf8");
+
+describe("the version 1 migration", () => {
+  it("opens a real budget file the previous build exported", () => {
+    // The fixture was written by the version 1 document and its own export code.
+    const envelope = JSON.parse(budgetFile) as { schemaVersion: number };
+    expect(envelope.schemaVersion).toBe(1);
+
+    const decoded = decodeBudgetFile(budgetFile);
+    if (Result.isFailure(decoded)) throw decoded.failure;
+
+    const doc = BudgetDocument.fromSnapshot(decoded.success);
+    const snapshot = doc.getSnapshot();
+
+    expect(snapshot.meta.schemaVersion).toBe(2);
+    expect(snapshot.meta.name).toBe("Household");
+    expect(snapshot.accounts.map((account) => account.name).sort()).toEqual([
+      "Checking",
+      "Savings",
+    ]);
+    expect(snapshot.categoryGroups.map((group) => group.name)).toEqual(["Living"]);
+    expect(snapshot.categories.map((category) => category.name).sort()).toEqual(["Food", "Rent"]);
+    expect(snapshot.transactions.length).toBeGreaterThan(0);
+    expect(snapshot.settings).toMatchObject({ currency: "USD", theme: "dark" });
+    expect(snapshot.rules).toHaveLength(1);
+    expect(snapshot.schedules).toHaveLength(1);
+    expect(snapshot.reconciliations).toHaveLength(1);
+
+    // The migrated snapshot is itself a version 2 file and opening it again is stable.
+    const reopened = BudgetDocument.fromSnapshot(doc.snapshot());
+    expect(reopened.getSnapshot()).toEqual(snapshot);
+  });
+
+  it("opens the version 1 records export at the current schema version", () => {
+    const decoded = decodeRecords(recordsFile);
+    if (Result.isFailure(decoded)) throw decoded.failure;
+    expect(decoded.success.meta.schemaVersion).toBe(1);
+
+    const doc = BudgetDocument.fromRecords(decoded.success);
+    const snapshot = doc.getSnapshot();
+    expect(snapshot.meta.schemaVersion).toBe(2);
+    expect(snapshot.meta.name).toBe("Household");
+    expect(snapshot.accounts).toHaveLength(2);
+    expect(snapshot.transactions.length).toBeGreaterThan(0);
+  });
+});
