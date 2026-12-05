@@ -2,7 +2,6 @@ import { Effect, Result, Schema } from "effect";
 
 import {
   accountSchema,
-  decodeSync,
   type Mutable,
   type BudgetSnapshot,
   budgetMetaSchema,
@@ -149,7 +148,10 @@ export function decodeRecords(raw: string): Result.Result<BudgetSnapshot, Record
     );
   }
 
-  const snapshot = toSnapshot(decodeSync(recordsEnvelopeSchema, value));
+  // The decode above already produced fresh objects; `toSnapshot` asks for the
+  // mutable shape `encodeRecords` writes back, so this is a type-level narrowing
+  // of the same value rather than a second decode.
+  const snapshot = toSnapshot(result.success as RecordsEnvelope);
   const problems = validateReferences(snapshot);
   if (problems.length > 0) {
     return Result.fail(

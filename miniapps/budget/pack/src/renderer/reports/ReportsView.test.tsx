@@ -3,7 +3,7 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "@effect/vitest";
 
 import { DocumentReplica, WorkspaceContext } from "../store/snapshotStore";
-import { useUiStore } from "../state/atoms";
+import { UiAtomsProvider, useUiStore } from "../state/atoms";
 import { ReportsView } from "./ReportsView";
 
 const NOW = new Date();
@@ -56,9 +56,11 @@ describe("reports view", () => {
     const fixture = setup();
     replica = fixture.replica;
     render(
-      <WorkspaceContext.Provider value={fixture.replica}>
-        <ReportsView />
-      </WorkspaceContext.Provider>,
+      <UiAtomsProvider>
+        <WorkspaceContext.Provider value={fixture.replica}>
+          <ReportsView />
+        </WorkspaceContext.Provider>
+      </UiAtomsProvider>,
     );
     return fixture;
   }
@@ -104,5 +106,21 @@ describe("reports view", () => {
     expect(rows).toHaveLength(2);
     expect(within(rows[1] as HTMLElement).getAllByRole("cell")).toHaveLength(4);
     expect(within(table).getByRole("cell", { name: /Food/ })).toBeInTheDocument();
+  });
+
+  it("should read the seeded month instead of the clock", () => {
+    // A month with no assignment or activity in the fixture. If the render ignores
+    // the seed, the table shows the current month's figures instead of zeros.
+    useUiStore.setState({ month: "2020-01" });
+    renderReports();
+
+    fireEvent.click(screen.getByRole("button", { name: "Budget vs actual" }));
+
+    const table = screen.getByRole("table", { name: "Budget vs actual" });
+    const food = within(table).getByRole("row", { name: /Food/ });
+    const cells = within(food).getAllByRole("cell");
+    expect(cells[1]).toHaveTextContent("$0.00");
+    expect(cells[2]).toHaveTextContent("$0.00");
+    expect(cells[3]).toHaveTextContent("$0.00");
   });
 });

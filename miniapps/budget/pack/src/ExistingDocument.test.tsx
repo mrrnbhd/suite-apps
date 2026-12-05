@@ -2,6 +2,7 @@ import { BudgetDocument } from "./core/index.js";
 import { render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "@effect/vitest";
 import { App } from "./renderer/App";
+import { UiAtomsProvider } from "./renderer/state/atoms";
 import { memoryDocuments, memoryFiles } from "./test/fakeHost";
 
 const NOW = new Date("2026-02-03T04:05:06.000Z");
@@ -46,7 +47,11 @@ describe("Budget with a document launch", () => {
     };
     await import("./prelude");
 
-    render(<App />);
+    render(
+      <UiAtomsProvider>
+        <App />
+      </UiAtomsProvider>,
+    );
 
     expect((await screen.findAllByText("Existing budget")).length).toBeGreaterThan(0);
     expect(screen.queryByTestId("budget-launcher")).toBeNull();

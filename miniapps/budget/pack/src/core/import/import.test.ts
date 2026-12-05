@@ -245,6 +245,42 @@ describe("dedupe", () => {
     expect(candidates[0]?.transactionId).toBe("txn_1");
   });
 
+  it("should let a similar payee carry a match two days out", () => {
+    const existing = [
+      {
+        id: "txn_1",
+        accountId: "acct_1",
+        date: "2026-01-05",
+        payeeName: "Market Cafe Downtown",
+        amountMinor: -1234,
+        parentId: null,
+      },
+    ];
+    const row: ImportRow = {
+      date: "2026-01-03",
+      amountMinor: -1234,
+      payeeName: "Market Cafe",
+      memo: "",
+      categoryName: null,
+      cleared: "uncleared",
+      externalId: null,
+      transferAccountName: null,
+      splits: [],
+    };
+
+    // Two days apart scores below the threshold on date and amount alone; the
+    // shared payee tokens are what carry it over.
+    const candidates = findDuplicateCandidates(existing as never, row, "acct_1");
+    expect(candidates).toHaveLength(1);
+    expect(candidates[0]?.reasons).toContain("similar payee");
+    expect(candidates[0]?.score).toBeGreaterThanOrEqual(0.6);
+
+    // The same date and amount with an unrelated payee has to stay out.
+    expect(
+      findDuplicateCandidates(existing as never, { ...row, payeeName: "Hardware Store" }, "acct_1"),
+    ).toHaveLength(0);
+  });
+
   it("should ignore a different amount", () => {
     const existing = [
       {
