@@ -42,6 +42,24 @@ states the rationale, and [Status](../operate/status.md) records what exists.
 - Tour membership is data: the index records which curated and composed tours target a file or
   symbol, and the file view lists them. `Full descent`, interludes and overlays do not mark a file.
 
+### The agent skill stack moves to vendor skills (2026-12-04)
+
+The repository is experimenting with a vendor skill stack instead of the retired Suite-authored
+procedures. `impeccable` stays the UI authority; Orca keeps the worktree and orchestration skills;
+the rest are installed from upstream and tracked in `skills-lock.json`. The six `suite-*` skills and
+`storybook-workbench` are removed. The Storybook procedure moved to
+[Storybook workbench](../design/storybook-workbench.md), and the OCR wrapper moved to
+`scripts/review.mjs` so `.github/workflows/ocr-boundary.yml` still runs.
+
+This is a deliberate temporary exception to the “roughly fifteen active skills” target: 21 repository
+skills plus the five global Orca skills. The architecture review after the refactor is the prune
+checkpoint. OpenCode V2 is the only agent surface; Claude Code, Codex and Command Code hooks are not
+wired. `insecure-defaults` is omitted because Trail of Bits ships it only as a Claude Code plugin
+command, not an Agent Skill.
+
+`constraint-driven-development` owns the replacement quality bar in `CONSTRAINTS.md`. The refactor
+reconciles it with `docs/spec/standards.md` rather than keeping two contracts.
+
 ### The trunk stops re-running the full tree (#407, #422)
 
 Recorded 2026-11-25.

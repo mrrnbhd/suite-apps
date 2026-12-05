@@ -2,8 +2,8 @@
 
 The shared component base. Read the repository `AGENTS.md`, [`README.md`](README.md), the root
 [`DESIGN.md`](../../DESIGN.md), and the
-[`storybook-workbench` skill](../../.agents/skills/storybook-workbench/SKILL.md) before changing it.
-`DESIGN.md` is the contract; this package implements it.
+[Storybook workbench](../../docs/design/storybook-workbench.md) before changing it. `DESIGN.md` is
+the contract; this package implements it.
 
 ## Rules for this package
 

@@ -169,7 +169,7 @@ jobs:
             exit 0
           fi
           echo "Reviewing ${base}..HEAD for the ${CHANNEL} boundary." | tee -a "$GITHUB_STEP_SUMMARY"
-          node .agents/skills/suite-review/scripts/review.mjs \
+          node scripts/review.mjs \
             --from "${base}" --effort "${EFFORT}" --budget "${BUDGET}" \
             --max-tokens "${MAX_TOKENS}" --output .dev/ocr/review.json
 

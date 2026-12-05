@@ -222,8 +222,7 @@ mise exec -- pnpm --filter @suite/ui storybook
 
 The owner starts Storybook; the repository's headless rule applies to agents. Read
 [`packages/ui/AGENTS.md`](AGENTS.md) and the
-[`storybook-workbench` skill](../../.agents/skills/storybook-workbench/SKILL.md) before adding a
-story.
+[Storybook workbench](../../docs/design/storybook-workbench.md) before adding a story.
 
 ```sh
 pnpm --filter @suite/ui test           # jsdom unit tests, including the token-literal guard

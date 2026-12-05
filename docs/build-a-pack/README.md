@@ -20,5 +20,5 @@ entries are [Budget](../../packs/budget/pack/README.md), [Canvas](../../packs/ca
 [Help](../../packs/help/pack/README.md) and [Planner](../../packs/planner/pack/README.md).
 
 A pack imports `@suite/ui`, never `@suite/ui/chrome`, and never reads a host store. The design
-rules are in [`DESIGN.md`](../../DESIGN.md); the workbench procedure is the
-`storybook-workbench` skill.
+rules are in [`DESIGN.md`](../../DESIGN.md); the workbench procedure is
+[Storybook workbench](../design/storybook-workbench.md).

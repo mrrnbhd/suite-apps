@@ -20,4 +20,5 @@ tokens and rules are shared; the host owns the window chrome.
 - [`ACCESSIBILITY.md`](../../ACCESSIBILITY.md) states the target and the current gaps.
 
 The live catalog is the Storybook workbench in `packages/ui/.storybook` at
-`http://localhost:6007`. Use the `storybook-workbench` skill when you add or change a component.
+`http://localhost:6007`. Read [Storybook workbench](storybook-workbench.md) when you add or change a
+component.
