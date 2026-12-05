@@ -561,6 +561,17 @@ export function createRuntimeChatPort(options: RuntimeChatPortOptions): ChatPort
               message: relayMessage,
             };
           }
+          // A join that was waiting when the app closed picks up from its stored
+          // pending identity rather than disappearing with the window.
+          Effect.runFork(
+            control.resume().pipe(
+              Effect.catchTag("ChatSyncError", (error) =>
+                Effect.sync(() => {
+                  console.error("Chat could not resume a pending join", error.message);
+                }),
+              ),
+            ),
+          );
         }
 
         return {
