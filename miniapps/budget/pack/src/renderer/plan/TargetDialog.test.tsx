@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "@effect/vitest";
 
 import { DocumentReplica, WorkspaceContext } from "../store/snapshotStore";
-import { useUiStore } from "../state/atoms";
+import { UiAtomsProvider, useUiStore } from "../state/atoms";
 import { TargetDialog } from "./TargetDialog";
 
 function setup(interestRateBps: number) {
@@ -32,9 +32,11 @@ function setup(interestRateBps: number) {
 
 function renderDialog(replica: DocumentReplica): void {
   render(
-    <WorkspaceContext.Provider value={replica}>
-      <TargetDialog />
-    </WorkspaceContext.Provider>,
+    <UiAtomsProvider>
+      <WorkspaceContext.Provider value={replica}>
+        <TargetDialog />
+      </WorkspaceContext.Provider>
+    </UiAtomsProvider>,
   );
 }
 

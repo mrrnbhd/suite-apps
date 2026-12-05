@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "@effect/vitest";
 
 import { App } from "./renderer/App";
+import { UiAtomsProvider } from "./renderer/state/atoms";
 import { memoryDocuments, memoryFiles } from "./test/fakeHost";
 
 /**
@@ -36,7 +37,11 @@ describe("Budget on the phone host", () => {
     };
     await import("./prelude");
 
-    render(<App />);
+    render(
+      <UiAtomsProvider>
+        <App />
+      </UiAtomsProvider>,
+    );
 
     fireEvent.click(await screen.findByRole("button", { name: /create budget/i }));
 

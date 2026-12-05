@@ -3,7 +3,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "@effect/vitest";
 
 import { DocumentReplica, WorkspaceContext } from "../store/snapshotStore";
-import { useUiStore } from "../state/atoms";
+import { UiAtomsProvider, useUiStore } from "../state/atoms";
 import { RulesView } from "./RulesView";
 
 const NOW = new Date(2026, 2, 15, 12, 0, 0, 0);
@@ -54,9 +54,11 @@ describe("run rules", () => {
     );
 
     render(
-      <WorkspaceContext.Provider value={fixture.replica}>
-        <RulesView />
-      </WorkspaceContext.Provider>,
+      <UiAtomsProvider>
+        <WorkspaceContext.Provider value={fixture.replica}>
+          <RulesView />
+        </WorkspaceContext.Provider>
+      </UiAtomsProvider>,
     );
     fireEvent.click(screen.getByRole("button", { name: "Run rules" }));
 
@@ -85,9 +87,11 @@ describe("run rules", () => {
     );
 
     render(
-      <WorkspaceContext.Provider value={fixture.replica}>
-        <RulesView />
-      </WorkspaceContext.Provider>,
+      <UiAtomsProvider>
+        <WorkspaceContext.Provider value={fixture.replica}>
+          <RulesView />
+        </WorkspaceContext.Provider>
+      </UiAtomsProvider>,
     );
     fireEvent.click(screen.getByRole("button", { name: "Run rules" }));
     expect(fixture.doc.getTransaction(transaction.id)?.categoryId).toBe(fixture.food.id);

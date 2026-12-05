@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "@effect/vitest";
 import { App } from "./renderer/App";
+import { UiAtomsProvider } from "./renderer/state/atoms";
 import { memoryDocuments, memoryFiles } from "./test/fakeHost";
 
 /**
@@ -33,7 +34,11 @@ describe("Budget on a fresh miniapp host", () => {
     };
     await import("./prelude");
 
-    const { container } = render(<App />);
+    const { container } = render(
+      <UiAtomsProvider>
+        <App />
+      </UiAtomsProvider>,
+    );
 
     expect(await screen.findByTestId("budget-launcher")).toBeInTheDocument();
     // The launcher settles its list after the deferred `listBudgets` resolves.

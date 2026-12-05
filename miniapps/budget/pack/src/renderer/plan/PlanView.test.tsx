@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "@effect/vitest";
 
 import { DocumentReplica, WorkspaceContext } from "../store/snapshotStore";
-import { useUiStore } from "../state/atoms";
+import { UiAtomsProvider, useUiStore } from "../state/atoms";
 import { PlanView } from "./PlanView";
 
 const NOW = new Date(2026, 2, 15, 12, 0, 0, 0);
@@ -23,6 +23,16 @@ function setup() {
   const food = doc.createCategory({ groupId: group.id, name: "Food" }, NOW);
   const rent = doc.createCategory({ groupId: group.id, name: "Rent" }, NOW);
   return { doc, account, group, food, rent, replica: new DocumentReplica(doc) };
+}
+
+function renderPlan(replica: DocumentReplica): void {
+  render(
+    <UiAtomsProvider>
+      <WorkspaceContext.Provider value={replica}>
+        <PlanView />
+      </WorkspaceContext.Provider>
+    </UiAtomsProvider>,
+  );
 }
 
 describe("plan envelope rows", () => {
@@ -50,11 +60,7 @@ describe("plan envelope rows", () => {
     const fixture = setup();
     replica = fixture.replica;
 
-    render(
-      <WorkspaceContext.Provider value={fixture.replica}>
-        <PlanView />
-      </WorkspaceContext.Provider>,
-    );
+    renderPlan(fixture.replica);
 
     const food = screen.getByLabelText("Assigned to Food");
     food.focus();
@@ -69,11 +75,7 @@ describe("plan envelope rows", () => {
     const fixture = setup();
     replica = fixture.replica;
 
-    render(
-      <WorkspaceContext.Provider value={fixture.replica}>
-        <PlanView />
-      </WorkspaceContext.Provider>,
-    );
+    renderPlan(fixture.replica);
 
     const food = screen.getByLabelText("Assigned to Food");
     food.focus();
@@ -98,11 +100,7 @@ describe("plan envelope rows", () => {
       NOW,
     );
 
-    render(
-      <WorkspaceContext.Provider value={fixture.replica}>
-        <PlanView />
-      </WorkspaceContext.Provider>,
-    );
+    renderPlan(fixture.replica);
 
     expect(screen.getByText("Overspent")).toBeInTheDocument();
   });
@@ -111,11 +109,7 @@ describe("plan envelope rows", () => {
     const fixture = setup();
     replica = fixture.replica;
 
-    render(
-      <WorkspaceContext.Provider value={fixture.replica}>
-        <PlanView />
-      </WorkspaceContext.Provider>,
-    );
+    renderPlan(fixture.replica);
 
     const header = screen.getByRole("button", { name: "Everyday" });
     expect(header).toHaveAttribute("aria-expanded", "true");
@@ -132,11 +126,7 @@ describe("plan envelope rows", () => {
     const fixture = setup();
     replica = fixture.replica;
 
-    render(
-      <WorkspaceContext.Provider value={fixture.replica}>
-        <PlanView />
-      </WorkspaceContext.Provider>,
-    );
+    renderPlan(fixture.replica);
 
     expect(screen.getByRole("button", { name: "Actions for Food" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Set a target for Rent" })).toBeInTheDocument();

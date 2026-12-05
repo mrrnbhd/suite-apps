@@ -2,6 +2,7 @@ import { type BudgetBridge, BudgetDocument, decodeBudgetFile } from "./core/inde
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "@effect/vitest";
 import { App } from "./renderer/App";
+import { UiAtomsProvider } from "./renderer/state/atoms";
 import { memoryDocuments, memoryFiles } from "./test/fakeHost";
 import { Result } from "effect";
 
@@ -40,7 +41,11 @@ describe("Budget as a miniapp", () => {
     };
     await import("./prelude");
 
-    render(<App />);
+    render(
+      <UiAtomsProvider>
+        <App />
+      </UiAtomsProvider>,
+    );
 
     // The host asked for a new document, so the miniapp opens its create dialog and
     // never draws a launcher.
