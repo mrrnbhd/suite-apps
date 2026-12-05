@@ -8,8 +8,9 @@ Chat is the first miniapp built on the new contract. It is a two-member text con
 for groups: it opens and sends offline, syncs through a relay when one is available, and never
 depends on the relay for correctness.
 
-Chat has not shipped yet. There is no archive to install and no document format to open. The page
-lands here so the handbook has one place for it when the first build is signed (#632).
+Chat has not shipped yet. The first local slice in this tree defines the `suite.chat.conversation` document
+and opens, saves, exports and re-imports one conversation through the miniapp runtime. Sync, pairing and
+encryption land next (#632).
 
 When it ships, a conversation is one `.suite.chat.conversation` document and the grant unit. Messages
 are sealed with MLS, the relay stores ciphertext, and every device in the conversation holds the same
