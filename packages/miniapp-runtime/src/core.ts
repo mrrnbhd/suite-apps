@@ -147,6 +147,17 @@ export interface SyncLifecycleOptions {
   readonly onEphemeral?: (message: EphemeralMessage) => void;
   /** Called whenever the group state is replaced, so an app can drop derived keys. */
   readonly onGroupChanged?: () => void;
+  /**
+   * Called when the relay's oldest position is beyond this device's cursor.
+   *
+   * That is not a slow catch-up; it is a frame this device can never receive because
+   * the relay no longer holds it. The app must surface it rather than show the
+   * workspace as current.
+   */
+  readonly onGap?: (gap: {
+    readonly missingFrom: number;
+    readonly oldestIndex: number;
+  }) => void;
   /** Called once, when a first share creates the group and marks it owned. */
   readonly onGroupCreated?: (context: {
     readonly group: DeviceGroup;
@@ -611,6 +622,13 @@ export async function createSyncLifecycleCore(
         members = info.members;
         claimOwnership();
         publishStatus({ state: "syncing", count: info.frames });
+        // A cursor older than the relay's oldest position names frames the relay has
+        // dropped. Catch-up cannot supply them, so the app is told instead of being
+        // left with a workspace that quietly starts after a missing change.
+        const nextNeeded = cursor === null ? 0 : cursor + 1;
+        if (info.oldestIndex !== undefined && nextNeeded < info.oldestIndex) {
+          options.onGap?.({ missingFrom: nextNeeded, oldestIndex: info.oldestIndex });
+        }
         // Ask only now. A `since` sent before the relay has answered `join` is refused as
         // "not joined", and a refused catch-up is indistinguishable from an empty one.
         if (catchUpOn === "joined") {
