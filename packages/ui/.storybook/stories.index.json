@@ -2399,6 +2399,59 @@
       ]
     },
     {
+      "id": "components-checkbox--checked",
+      "title": "Components/Checkbox",
+      "root": "Components",
+      "name": "Checked",
+      "importPath": "src/Checkbox.stories.tsx",
+      "module": "packages/ui/src/Checkbox.stories.tsx",
+      "tags": [
+        "miniapp:suite",
+        "layer:primitive",
+        "status:ready"
+      ]
+    },
+    {
+      "id": "components-checkbox--disabled",
+      "title": "Components/Checkbox",
+      "root": "Components",
+      "name": "Disabled",
+      "importPath": "src/Checkbox.stories.tsx",
+      "module": "packages/ui/src/Checkbox.stories.tsx",
+      "tags": [
+        "miniapp:suite",
+        "layer:primitive",
+        "status:ready"
+      ]
+    },
+    {
+      "id": "components-checkbox--toggle",
+      "title": "Components/Checkbox",
+      "root": "Components",
+      "name": "Toggle",
+      "importPath": "src/Checkbox.stories.tsx",
+      "module": "packages/ui/src/Checkbox.stories.tsx",
+      "tags": [
+        "miniapp:suite",
+        "layer:primitive",
+        "status:ready",
+        "play-fn"
+      ]
+    },
+    {
+      "id": "components-checkbox--unchecked",
+      "title": "Components/Checkbox",
+      "root": "Components",
+      "name": "Unchecked",
+      "importPath": "src/Checkbox.stories.tsx",
+      "module": "packages/ui/src/Checkbox.stories.tsx",
+      "tags": [
+        "miniapp:suite",
+        "layer:primitive",
+        "status:ready"
+      ]
+    },
+    {
       "id": "components-detailview--default",
       "title": "Components/DetailView",
       "root": "Components",

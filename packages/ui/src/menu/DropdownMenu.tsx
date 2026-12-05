@@ -22,6 +22,14 @@ export interface DropdownMenuProps {
   readonly modal?: boolean;
   /** Extra classes on the menu surface. */
   readonly className?: string;
+  /**
+   * Runs when the menu closes, before Radix returns focus to the trigger.
+   *
+   * A row that opens a dialog from its menu needs this: returning focus to the row
+   * after the dialog opened would pull it back out. The event is Radix's, so a caller
+   * that wants the dialog to keep focus calls `preventDefault()`.
+   */
+  readonly onCloseAutoFocus?: (event: Event) => void;
 }
 
 const CONTENT = "z-50 min-w-44 rounded-lg border p-1 shadow-[var(--shadow-xl)] outline-none";
@@ -34,6 +42,7 @@ export function DropdownMenu({
   sideOffset = 4,
   modal = false,
   className,
+  onCloseAutoFocus,
 }: DropdownMenuProps) {
   return (
     <MenuPrimitive.Root modal={modal}>
@@ -43,6 +52,7 @@ export function DropdownMenu({
           align={align}
           side={side}
           sideOffset={sideOffset}
+          onCloseAutoFocus={onCloseAutoFocus}
           className={cx(CONTENT, SURFACE.base, EDGE.hairline, INK.base, className)}
         >
           {children}
@@ -159,4 +169,58 @@ export function DropdownMenuCheckItem({
 
 export function DropdownMenuSeparator({ className }: { readonly className?: string }) {
   return <MenuPrimitive.Separator className={cx("my-1 h-px bg-[var(--hairline)]", className)} />;
+}
+
+const SUB_TRIGGER =
+  "flex cursor-default select-none items-center justify-between gap-3 rounded-md px-2 py-1.5 text-[length:var(--text-label,12px)] outline-none data-[highlighted]:bg-[var(--surface-sunk)] data-[state=open]:bg-[var(--surface-sunk)]";
+
+/** A nested menu, for a row whose actions include a small choice. */
+export function DropdownMenuSub({ children }: { readonly children: ReactNode }) {
+  return <MenuPrimitive.Sub>{children}</MenuPrimitive.Sub>;
+}
+
+export interface DropdownMenuSubTriggerProps {
+  readonly label: ReactNode;
+  readonly icon?: ReactNode;
+  readonly disabled?: boolean;
+  readonly className?: string;
+}
+
+export function DropdownMenuSubTrigger({
+  label,
+  icon,
+  disabled = false,
+  className,
+}: DropdownMenuSubTriggerProps) {
+  return (
+    <MenuPrimitive.SubTrigger
+      disabled={disabled}
+      className={cx(SUB_TRIGGER, INK.base, FOCUS_RING, MOTION, className)}
+    >
+      {icon === undefined ? null : <span aria-hidden="true">{icon}</span>}
+      <span className="min-w-0 flex-1 truncate">{label}</span>
+      <span aria-hidden="true" className={INK.faint}>
+        ›
+      </span>
+    </MenuPrimitive.SubTrigger>
+  );
+}
+
+export function DropdownMenuSubContent({
+  children,
+  className,
+}: {
+  readonly children: ReactNode;
+  readonly className?: string;
+}) {
+  return (
+    <MenuPrimitive.Portal>
+      <MenuPrimitive.SubContent
+        sideOffset={4}
+        className={cx(CONTENT, SURFACE.base, EDGE.hairline, INK.base, className)}
+      >
+        {children}
+      </MenuPrimitive.SubContent>
+    </MenuPrimitive.Portal>
+  );
 }

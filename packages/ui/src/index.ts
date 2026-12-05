@@ -32,6 +32,7 @@ export {
   type AppShellProps,
 } from "./AppShell.js";
 export { Button, type ButtonProps, type ButtonSize, type ButtonVariant } from "./Button.js";
+export { Checkbox, type CheckboxProps } from "./Checkbox.js";
 export { type ClassValue, cx } from "./cx.js";
 export { DetailView, type DetailViewProps } from "./DetailView.js";
 export { Drawer, type DrawerProps } from "./Drawer.js";
@@ -60,6 +61,10 @@ export {
   type DropdownMenuItemProps,
   type DropdownMenuProps,
   DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
+  type DropdownMenuSubTriggerProps,
 } from "./menu/DropdownMenu.js";
 export { MenuBar, type MenuBarProps } from "./menu/MenuBar.js";
 export {
