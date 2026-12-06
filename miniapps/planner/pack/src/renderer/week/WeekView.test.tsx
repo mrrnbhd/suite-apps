@@ -176,9 +176,26 @@ describe("WeekView", () => {
     expect(screen.getByRole("heading", { name: "Carry-over" })).toBeInTheDocument();
     expect(mocks.scheduleTask).not.toHaveBeenCalled();
 
-    fireEvent.click(screen.getByRole("button", { name: "Move Yesterday's work to today" }));
+    fireEvent.click(screen.getByRole("button", { name: "Move to today: Yesterday's work" }));
 
     expect(mocks.scheduleTask).toHaveBeenCalledWith("task-1", today);
+  });
+
+  it("should keep the move button's visible text inside its accessible name", () => {
+    // The same label-in-name rule as Rituals: "Move to today" must lead the name.
+    mocks.snapshot.current = snapshot({
+      tasks: [task({ id: "task-1", title: "Yesterday's work", scheduledFor: addDaysToKey(today, -1) })],
+    });
+
+    render(<WeekView />);
+
+    const move = screen.getByText("Move to today").closest("button");
+    if (move === null) throw new Error("the move button is missing");
+    const visible = move.textContent?.trim() ?? "";
+
+    expect(visible).toBe("Move to today");
+    expect(move).toHaveAccessibleName(expect.stringContaining(visible));
+    expect(move).toHaveAccessibleName(expect.stringContaining("Yesterday's work"));
   });
 
   it("should leave a repeating occurrence on its series anchor", () => {

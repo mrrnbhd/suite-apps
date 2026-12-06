@@ -158,7 +158,7 @@ export function WeekView() {
                 <Button
                   size="sm"
                   variant="ghost"
-                  aria-label={`Move ${task.title} to today`}
+                  aria-label={`Move to today: ${task.title}`}
                   onClick={() => moveToDay(task, today)}
                 >
                   Move to today
