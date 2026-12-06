@@ -1,7 +1,7 @@
 import { RegistryContext, useAtomSet, useAtomValue } from "@effect/atom-react";
 import { Atom } from "effect/reactivity";
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
-import type { ReactNode } from "react";
+import { type ReactNode, useMemo } from "react";
 
 import { type DateKey, todayKey } from "../../core/index.js";
 import type { ViewId } from "../app/views";
@@ -72,7 +72,16 @@ export const uiActions = {
   setNotice: setNoticeAtom,
 } as const;
 
-/** The action functions built from hook-bound setters, for a component. */
+/**
+ * The action functions built from hook-bound setters, for a component.
+ *
+ * The object is memoised on the hooks' own identity: Effect hands back a stable
+ * setter per atom, so a component that lists the actions in a dependency array
+ * (`App` does, for its bridge subscription) does not see a new function each
+ * render. Returning a fresh object here made that effect re-run on every render,
+ * and a resolved deep-link launch re-applied itself until the bridge had
+ * registered the same handler hundreds of times.
+ */
 export function useUiActions(): Omit<UiState, keyof UiValues> {
   const setView = useAtomSet(setViewAtom);
   const setSelectedDate = useAtomSet(setSelectedDateAtom);
@@ -80,13 +89,16 @@ export function useUiActions(): Omit<UiState, keyof UiValues> {
   const focusCapture = useAtomSet(focusCaptureAtom);
   const setNotice = useAtomSet(setNoticeAtom);
 
-  return {
-    setView: (view) => setView(view),
-    setSelectedDate: (date) => setSelectedDate(date),
-    selectTask: (id) => selectTask(id),
-    focusCapture: () => focusCapture(undefined),
-    setNotice: (notice) => setNotice(notice),
-  };
+  return useMemo(
+    () => ({
+      setView: (view: ViewId) => setView(view),
+      setSelectedDate: (date: DateKey) => setSelectedDate(date),
+      selectTask: (id: string | null) => selectTask(id),
+      focusCapture: () => focusCapture(undefined),
+      setNotice: (notice: string | null) => setNotice(notice),
+    }),
+    [setView, setSelectedDate, selectTask, focusCapture, setNotice],
+  );
 }
 
 /** The selector hook the renderer already used, now over one atom graph. */
