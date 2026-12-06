@@ -5,8 +5,12 @@ import {
   encodeBase64,
   encodeKeyPackageBytes,
 } from "@suite/sync";
+import { Effect, Schema } from "effect";
 
-import { decodeStoreText, encodeStoreText, SYNC_STORE_ROOT, type SyncStoreFiles } from "./port.js";
+import { SyncStoreError } from "../errors.js";
+import { jsonRecord } from "./codecs.js";
+import { SYNC_STORE_ROOT, type SyncStoreFiles } from "./port.js";
+import { encodeRecord, loadRecord, removeRecord, writeRecord } from "./record.js";
 
 /**
  * The identity a device made in order to ask to join, kept until somebody answers.
@@ -19,18 +23,28 @@ import { decodeStoreText, encodeStoreText, SYNC_STORE_ROOT, type SyncStoreFiles 
  */
 export type PendingIdentity = Awaited<ReturnType<typeof createDeviceIdentity>>;
 
-interface StoredPending {
-  readonly version: 1;
-  readonly name: string;
-  readonly keyPackage: string;
+/**
+ * The stored shape, as schema.
+ *
+ * The private keys are base64 in the file and stay base64 here: turning them into bytes is a
+ * codec step the store does after the shape matches, because a key that is not base64 is a
+ * damaged file rather than a different shape. `host` is a `NonEmptyString`, which subsumes
+ * the old `length === 0` check.
+ */
+const StoredPending = Schema.Struct({
+  version: Schema.Literal(1),
+  name: Schema.String,
+  keyPackage: Schema.String,
   /** The relay this device asked, so the wait can pick up where it left off. */
-  readonly host: string;
-  readonly private: {
-    readonly initPrivateKey: string;
-    readonly hpkePrivateKey: string;
-    readonly signaturePrivateKey: string;
-  };
-}
+  host: Schema.NonEmptyString,
+  private: Schema.Struct({
+    initPrivateKey: Schema.String,
+    hpkePrivateKey: Schema.String,
+    signaturePrivateKey: Schema.String,
+  }),
+});
+
+const pendingRecord = jsonRecord(StoredPending, { pretty: true });
 
 /** A join that has not finished yet: what to open the welcome with, and where to wait. */
 export interface PendingJoin {
@@ -44,48 +58,82 @@ export interface PendingStore {
   clear(): Promise<void>;
 }
 
-export function createPendingStore(files: SyncStoreFiles, workspaceId: string): PendingStore {
+export interface PendingStoreEffect {
+  loadEffect(): Effect.Effect<PendingJoin | null, SyncStoreError>;
+  saveEffect(identity: PendingIdentity, host: string): Effect.Effect<void, SyncStoreError>;
+  clearEffect(): Effect.Effect<void, SyncStoreError>;
+}
+
+/**
+ * The identity behind a stored record.
+ *
+ * A record whose shape matched but whose keys are not base64, or whose key package the MLS
+ * library refuses, is damage: the file exists and cannot be used. It is a failure for the
+ * same reason a wrong shape is, so the caller is not told "no join is pending" when one is.
+ */
+function identityFrom(
+  stored: Schema.Schema.Type<typeof StoredPending>,
+): Effect.Effect<PendingIdentity, SyncStoreError> {
+  return Effect.gen(function* () {
+    const initPrivateKey = decodeBase64(stored.private.initPrivateKey);
+    const hpkePrivateKey = decodeBase64(stored.private.hpkePrivateKey);
+    const signaturePrivateKey = decodeBase64(stored.private.signaturePrivateKey);
+    const keyPackageBytes = decodeBase64(stored.keyPackage);
+    if (
+      initPrivateKey === null ||
+      hpkePrivateKey === null ||
+      signaturePrivateKey === null ||
+      keyPackageBytes === null
+    ) {
+      return yield* corruptPending("its keys are not base64");
+    }
+    // `@suite/sync` throws for a key package it cannot decode; that is damage here too.
+    const keyPackage = yield* Effect.try({
+      try: () => decodeKeyPackageBytes(keyPackageBytes),
+      catch: (cause) => cause,
+    }).pipe(Effect.mapError((cause) => corruptPending("its key package is not readable", cause)));
+    return {
+      name: stored.name,
+      keyPackage,
+      privateKeys: { initPrivateKey, hpkePrivateKey, signaturePrivateKey },
+    };
+  });
+}
+
+function corruptPending(reason: string, cause?: unknown): SyncStoreError {
+  return new SyncStoreError(
+    "pending",
+    "read",
+    cause ?? reason,
+    `The pending join file exists but could not be understood: ${reason}.`,
+    true,
+  );
+}
+
+export function createPendingStore(
+  files: SyncStoreFiles,
+  workspaceId: string,
+): PendingStore & PendingStoreEffect {
   const target = `${SYNC_STORE_ROOT}/pending/${workspaceId}.json`;
 
-  return {
-    async load() {
-      const bytes = await files.read(target);
-      if (bytes === null) return null;
-      let parsed: StoredPending;
-      try {
-        parsed = JSON.parse(decodeStoreText(bytes)) as StoredPending;
-      } catch {
-        return null;
-      }
+  const loadEffect = (): Effect.Effect<PendingJoin | null, SyncStoreError> =>
+    loadRecord(files, "pending", target, pendingRecord).pipe(
+      Effect.flatMap((stored) =>
+        stored === null
+          ? Effect.succeed(null)
+          : identityFrom(stored).pipe(Effect.map((identity) => ({ host: stored.host, identity }))),
+      ),
+    );
 
-      const initPrivateKey = decodeBase64(parsed.private?.initPrivateKey ?? "");
-      const hpkePrivateKey = decodeBase64(parsed.private?.hpkePrivateKey ?? "");
-      const signaturePrivateKey = decodeBase64(parsed.private?.signaturePrivateKey ?? "");
-      if (initPrivateKey === null || hpkePrivateKey === null || signaturePrivateKey === null) {
-        return null;
-      }
-      if (typeof parsed.host !== "string" || parsed.host.length === 0) return null;
-
-      try {
-        const keyPackage = decodeBase64(parsed.keyPackage);
-        if (keyPackage === null) return null;
-        return {
-          host: parsed.host,
-          identity: {
-            name: parsed.name,
-            keyPackage: decodeKeyPackageBytes(keyPackage),
-            privateKeys: { initPrivateKey, hpkePrivateKey, signaturePrivateKey },
-          },
-        };
-      } catch {
-        // A file from an older protocol, or a damaged one, is not a reason to refuse to start.
-        return null;
-      }
-    },
-
-    async save(identity, host) {
-      const stored: StoredPending = {
-        version: 1,
+  const saveEffect = (
+    identity: PendingIdentity,
+    host: string,
+  ): Effect.Effect<void, SyncStoreError> =>
+    // Deferred, so a key the MLS library refuses is a rejected promise rather than a throw
+    // from the call that built it: the miniapp awaits this and catches the rejection.
+    Effect.suspend(() => {
+      const stored = {
+        version: 1 as const,
         name: identity.name,
         keyPackage: encodeBase64(encodeKeyPackageBytes(identity.keyPackage)),
         host,
@@ -95,13 +143,30 @@ export function createPendingStore(files: SyncStoreFiles, workspaceId: string): 
           signaturePrivateKey: encodeBase64(identity.privateKeys.signaturePrivateKey),
         },
       };
-      // The port writes through a temporary file: half a key package is not a key package, and
-      // a crash should leave the previous attempt intact rather than a file nothing can read.
-      await files.write(target, encodeStoreText(`${JSON.stringify(stored, null, 2)}\n`));
-    },
+      // The port writes through a temporary file: half a key package is not a key package,
+      // and a crash should leave the previous attempt intact rather than a file nothing reads.
+      return encodeRecord(pendingRecord, stored).pipe(
+        Effect.flatMap((bytes) => writeRecord(files, "pending", target, bytes)),
+      );
+    }).pipe(
+      // An identity the library refused while encoding is damage in the argument, reported as
+      // a write failure the caller can act on instead of a defect that kills the fiber.
+      Effect.catchCause((cause) =>
+        Effect.fail(
+          new SyncStoreError("pending", "write", cause, "The pending join could not be written."),
+        ),
+      ),
+    );
 
-    async clear() {
-      await files.remove(target);
-    },
+  const clearEffect = (): Effect.Effect<void, SyncStoreError> =>
+    removeRecord(files, "pending", target);
+
+  return {
+    load: () => Effect.runPromise(loadEffect()),
+    save: (identity, host) => Effect.runPromise(saveEffect(identity, host)),
+    clear: () => Effect.runPromise(clearEffect()),
+    loadEffect,
+    saveEffect,
+    clearEffect,
   };
 }

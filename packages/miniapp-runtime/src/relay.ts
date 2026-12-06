@@ -1,23 +1,30 @@
 import type { RelayWebSocketFactory } from "@suite/sync";
+import { Effect } from "effect";
 
 import {
   createSyncLifecycleCore,
   type OpenSyncWebSocket,
   type SyncLifecycle,
+  type SyncLifecycleEffect,
   type SyncLifecycleOptions,
 } from "./core.js";
+import type { SyncStoreError } from "./errors.js";
 
 export {
+  DeviceRemoved,
   EchoRefused,
+  EchoTimeout,
   type JoinRequestResult,
   type OpenSyncWebSocket,
   PIN_MALFORMED_MESSAGE,
   PIN_REQUIRED_MESSAGE,
   type PreparedJoin,
   type ReconnectPolicy,
+  RelayClosed,
   RelayPinError,
   type SyncIdentity,
   type SyncLifecycle,
+  type SyncLifecycleEffect,
   type SyncLifecycleOptions,
   type SyncStatus,
 } from "./core.js";
@@ -25,13 +32,26 @@ export {
   createHostRelaySocketFactory,
   type HostRelaySocketOptions,
 } from "./hostRelaySocket.js";
-export type { ContactsStore } from "./stores/contacts.js";
-export type { CursorStore } from "./stores/cursor.js";
+export type { ContactsStore, ContactsStoreEffect } from "./stores/contacts.js";
+export type { CursorStore, CursorStoreEffect } from "./stores/cursor.js";
 export { createSyncStoresFor, type SyncStores } from "./stores/factory.js";
-export type { GroupStore } from "./stores/group.js";
-export type { PendingIdentity, PendingJoin, PendingStore } from "./stores/pending.js";
-export { decodeStoreText, encodeStoreText, type SyncStoreFiles } from "./stores/port.js";
-export type { RelayConfig, RelayConfigStore } from "./stores/relayConfig.js";
+export type { GroupStore, GroupStoreEffect } from "./stores/group.js";
+export type {
+  PendingIdentity,
+  PendingJoin,
+  PendingStore,
+  PendingStoreEffect,
+} from "./stores/pending.js";
+export {
+  decodeStoreText,
+  encodeStoreText,
+  type SyncStoreFiles,
+} from "./stores/port.js";
+export type {
+  RelayConfig,
+  RelayConfigStore,
+  RelayConfigStoreEffect,
+} from "./stores/relayConfig.js";
 
 export interface RelaySyncLifecycleOptions extends SyncLifecycleOptions {
   /**
@@ -49,10 +69,19 @@ export interface RelaySyncLifecycleOptions extends SyncLifecycleOptions {
  *
  * This entry imports no `node:` module. It is the one a miniapp uses, because a miniapp has no
  * filesystem, no TLS stack and no certificate to hash — only the superapp's relay service.
+ *
+ * The `Promise` form is the one the three miniapps call. `createRelaySyncLifecycleEffect` is
+ * the same core with `SyncStoreError` on the error track, for a caller that composes.
  */
-export async function createRelaySyncLifecycle(
+export function createRelaySyncLifecycle(
   options: RelaySyncLifecycleOptions,
-): Promise<SyncLifecycle> {
+): Promise<SyncLifecycle & SyncLifecycleEffect> {
+  return Effect.runPromise(createRelaySyncLifecycleEffect(options));
+}
+
+export function createRelaySyncLifecycleEffect(
+  options: RelaySyncLifecycleOptions,
+): Effect.Effect<SyncLifecycle & SyncLifecycleEffect, SyncStoreError> {
   const { webSocketFor, ...rest } = options;
   return createSyncLifecycleCore(rest, webSocketFor);
 }
@@ -61,3 +90,6 @@ export async function createRelaySyncLifecycle(
 export function relaySocketFor(factory: RelayWebSocketFactory): OpenSyncWebSocket {
   return () => factory;
 }
+
+/** Re-export the store types the relay entry has always exposed. */
+export type { SyncStores as RelayStores } from "./stores/factory.js";

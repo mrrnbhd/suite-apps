@@ -1,6 +1,10 @@
 import { normaliseFingerprint } from "@suite/sync";
+import { Effect, Schema } from "effect";
 
-import { decodeStoreText, encodeStoreText, SYNC_STORE_ROOT, type SyncStoreFiles } from "./port.js";
+import type { SyncStoreError } from "../errors.js";
+import { jsonRecord } from "./codecs.js";
+import { SYNC_STORE_ROOT, type SyncStoreFiles } from "./port.js";
+import { encodeRecord, loadRecord, writeRecord } from "./record.js";
 
 /**
  * Where this workspace's relay lives and which certificate it must present.
@@ -15,15 +19,34 @@ export interface RelayConfig {
   readonly fingerprint: string | null;
 }
 
-interface StoredRelayConfig {
-  readonly version: 1;
-  readonly host: string;
-  readonly fingerprint: string | null;
-}
+const StoredRelayConfig = Schema.Struct({
+  version: Schema.Literal(1),
+  host: Schema.NonEmptyString,
+  fingerprint: Schema.NullOr(Schema.String),
+});
+
+const relayRecord = jsonRecord(StoredRelayConfig);
 
 export interface RelayConfigStore {
   load(): Promise<RelayConfig | null>;
   save(config: RelayConfig): Promise<void>;
+}
+
+export interface RelayConfigStoreEffect {
+  loadEffect(): Effect.Effect<RelayConfig | null, SyncStoreError>;
+  saveEffect(config: RelayConfig): Effect.Effect<void, SyncStoreError>;
+}
+
+/**
+ * A stored fingerprint in the one form the relay protocol compares.
+ *
+ * A hand-edited file may carry a bare digest, colons or the `sha256:` prefix a viewer prints;
+ * `normaliseFingerprint` reads all of them and answers null when the value is not a SHA-256
+ * digest at all. Null here means "no pin", which for a `wss://` relay is a refusal, not a
+ * bypass — the same answer the previous reader gave an unparsable value.
+ */
+function pinOf(fingerprint: string | null): string | null {
+  return fingerprint === null ? null : normaliseFingerprint(fingerprint);
 }
 
 /**
@@ -35,36 +58,36 @@ export interface RelayConfigStore {
 export function createRelayConfigStore(
   files: SyncStoreFiles,
   workspaceId: string,
-): RelayConfigStore {
+): RelayConfigStore & RelayConfigStoreEffect {
   const target = `${SYNC_STORE_ROOT}/relays/${workspaceId}.json`;
 
-  return {
-    async load() {
-      const bytes = await files.read(target);
-      if (bytes === null) return null;
-      try {
-        const parsed = JSON.parse(decodeStoreText(bytes)) as {
-          host?: unknown;
-          fingerprint?: unknown;
-        };
-        if (typeof parsed.host !== "string" || parsed.host.length === 0) return null;
-        const fingerprint =
-          typeof parsed.fingerprint === "string" ? normaliseFingerprint(parsed.fingerprint) : null;
-        return { host: parsed.host, fingerprint };
-      } catch {
-        return null;
-      }
-    },
+  const loadEffect = (): Effect.Effect<RelayConfig | null, SyncStoreError> =>
+    loadRecord(files, "relay", target, relayRecord).pipe(
+      Effect.map((stored) =>
+        stored === null ? null : { host: stored.host, fingerprint: pinOf(stored.fingerprint) },
+      ),
+    );
 
-    async save(config) {
-      const stored: StoredRelayConfig = {
-        version: 1,
+  const saveEffect = (config: RelayConfig): Effect.Effect<void, SyncStoreError> =>
+    // Deferred, for the same reason as everywhere else: a schema refusal must reject the
+    // caller's promise, not throw from the call that built it.
+    Effect.suspend(() => {
+      const stored = {
+        version: 1 as const,
         host: config.host,
         fingerprint: config.fingerprint,
       };
       // A pin is not a private key, but it is the trust decision for this workspace; the port
       // keeps it readable only by this account where the platform allows that.
-      await files.write(target, encodeStoreText(`${JSON.stringify(stored)}\n`));
-    },
+      return encodeRecord(relayRecord, stored).pipe(
+        Effect.flatMap((bytes) => writeRecord(files, "relay", target, bytes)),
+      );
+    });
+
+  return {
+    load: () => Effect.runPromise(loadEffect()),
+    save: (config) => Effect.runPromise(saveEffect(config)),
+    loadEffect,
+    saveEffect,
   };
 }

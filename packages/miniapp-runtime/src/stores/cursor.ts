@@ -1,4 +1,9 @@
-import { decodeStoreText, encodeStoreText, SYNC_STORE_ROOT, type SyncStoreFiles } from "./port.js";
+import { Effect, Schema } from "effect";
+
+import type { SyncStoreError } from "../errors.js";
+import { jsonRecord } from "./codecs.js";
+import { SYNC_STORE_ROOT, type SyncStoreFiles } from "./port.js";
+import { encodeRecord, loadRecord, removeRecord, writeRecord } from "./record.js";
 
 /**
  * How far this device has caught up, as the relay numbered it.
@@ -16,12 +21,21 @@ import { decodeStoreText, encodeStoreText, SYNC_STORE_ROOT, type SyncStoreFiles 
  * `0`: the first means "ask from the start", the second means "frame 0 is already applied".
  * A missing file is not an error.
  */
-interface StoredCursor {
-  readonly version: 1;
+const StoredCursor = Schema.Struct({
+  version: Schema.Literal(1),
   /** The index of the last frame applied, as the relay numbered it. */
-  readonly index: number;
-}
+  index: Schema.Int.pipe(Schema.check(Schema.isGreaterThanOrEqualTo(0))),
+});
 
+const cursorRecord = jsonRecord(StoredCursor);
+
+/**
+ * The `Promise` shape the miniapps already await.
+ *
+ * Each method is a `runPromise` edge over the `…Effect` beside it, the adapter #666 used. The
+ * two miniapps that call these were not converted in this slice; the Effect form is what the
+ * converted lifecycle uses, and converting the call sites is the miniapps' own pass.
+ */
 export interface CursorStore {
   load(): Promise<number | null>;
   save(index: number): Promise<void>;
@@ -29,38 +43,43 @@ export interface CursorStore {
   clear(): Promise<void>;
 }
 
-export function createCursorStore(files: SyncStoreFiles, workspaceId: string): CursorStore {
+/** The same store, with `SyncStoreError` on the error track. */
+export interface CursorStoreEffect {
+  loadEffect(): Effect.Effect<number | null, SyncStoreError>;
+  saveEffect(index: number): Effect.Effect<void, SyncStoreError>;
+  clearEffect(): Effect.Effect<void, SyncStoreError>;
+}
+
+export function createCursorStore(
+  files: SyncStoreFiles,
+  workspaceId: string,
+): CursorStore & CursorStoreEffect {
   const target = `${SYNC_STORE_ROOT}/cursors/${workspaceId}.json`;
 
+  const loadEffect = (): Effect.Effect<number | null, SyncStoreError> =>
+    loadRecord(files, "cursor", target, cursorRecord).pipe(
+      Effect.map((record) => record?.index ?? null),
+    );
+
+  /** A cursor is a relay position: a negative or fractional one cannot name a frame. */
+  const saveEffect = (index: number): Effect.Effect<void, SyncStoreError> =>
+    Effect.suspend(() =>
+      !Number.isInteger(index) || index < 0
+        ? Effect.void
+        : encodeRecord(cursorRecord, { version: 1, index }).pipe(
+            Effect.flatMap((bytes) => writeRecord(files, "cursor", target, bytes)),
+          ),
+    );
+
+  const clearEffect = (): Effect.Effect<void, SyncStoreError> =>
+    removeRecord(files, "cursor", target);
+
   return {
-    async load() {
-      const bytes = await files.read(target);
-      if (bytes === null) return null;
-      try {
-        const parsed = JSON.parse(decodeStoreText(bytes)) as StoredCursor;
-        if (
-          typeof parsed.index !== "number" ||
-          !Number.isInteger(parsed.index) ||
-          parsed.index < 0
-        ) {
-          return null;
-        }
-        return parsed.index;
-      } catch {
-        return null;
-      }
-    },
-
-    async save(index) {
-      if (!Number.isInteger(index) || index < 0) return;
-      await files.write(
-        target,
-        encodeStoreText(`${JSON.stringify({ version: 1, index } satisfies StoredCursor)}\n`),
-      );
-    },
-
-    async clear() {
-      await files.remove(target);
-    },
+    load: () => Effect.runPromise(loadEffect()),
+    save: (index) => Effect.runPromise(saveEffect(index)),
+    clear: () => Effect.runPromise(clearEffect()),
+    loadEffect,
+    saveEffect,
+    clearEffect,
   };
 }

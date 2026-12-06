@@ -436,6 +436,52 @@ codec, the superapps and the device pass exist.
 - `@suite/miniapp-runtime` is the miniapp-facing `window.suite` contract and the superapp-agnostic
   `createPackHost`; `@suite/superapp-runtime` is the superapp-side scoped file store, locks and backups.
   Neither imports Electron.
+- **The miniapp runtime's inner layers are Effect and `Schema` (recorded 2026-12-06).** The sync
+  lifecycle (`core.ts`), the stores under `stores/`, the Node store port and document store, the
+  capability-gated superapp builder (`superapp.ts`) and the shared bridge internals decode once through
+  a `Schema` codec and carry every failure as a `Schema.TaggedError`: `SyncStoreError`, `SyncGroupError`,
+  `RelayPinError`, `EchoRefused`/`EchoTimeout`/`DeviceRemoved`/`RelayClosed`, `CapabilityRefused`,
+  `FeatureUnavailable`, `TransportMisconfigured`, `DocumentStoreError`, `NodeStoreError`, and the bridge's
+  `WriteFailed`, `NoDocumentOpen`, `PickerUnavailable` and `FeatureRefusal`. A store record is one
+  `jsonRecord` (or the group's own `@suite/sync` codec) over bytes, so a reader and a writer cannot drift.
+- **A store record that exists but does not decode is a failure, not "nothing saved" (recorded
+  2026-12-06).** `null` from a store means the file is absent, which every caller treats as a first run.
+  Reading damage as `null` would silently drop a group, a cursor or a pending join and start the workspace
+  over, so `loadRecord` answers a corrupt file with `SyncStoreError` and `corrupt: true`, and only an
+  absent file with `null`. The two differ on purpose: absent is a first run, damage is a decision the
+  caller makes knowingly. A rejected read is the same failure for the same reason.
+- **The miniapp-facing edge keeps its shape.** `bridge.ts` and `superapp.ts` are the interop boundary:
+  every miniapp calls them through `window.suite` and already `await`s, so each exported method keeps
+  its `Promise` signature and is a `runPromise` edge over an `…Effect` core exported beside it. A
+  `MiniappFilePickerError` a miniapp catches is still thrown, rebuilt at the edge from a
+  `PickerUnavailable`, so `instanceof` and the sentence hold. `CapabilityRefused` carries the sentence
+  a person reads as both `reason` and `message`: a miniapp shows it unchanged rather than translating a
+  tag. `stores/*` and `node/store.ts` keep their `Promise` methods for the same reason, with the
+  `…Effect` form beside each. Every write defers its work with `Effect.suspend`, so an input the codec or
+  the library refuses rejects the caller's promise rather than throwing before one exists. Migrating the
+  miniapp call sites is their own slice.
+- **A damaged sync record stays a failure all the way to the person.** The strict store behaviour reaches
+  the miniapps through the unchanged `Promise` edge, and that is intended: Canvas's `ensure()`
+  (`miniapps/canvas/pack/src/sync/adapter.ts`) awaits `createPackSyncService` with no `catch`, so a
+  damaged contacts file rejects `status()` and sync stays unavailable rather than starting the pack with
+  an empty contact list and a forgotten relay pin. Softening it — a warned empty list, a logged fallback
+  — would be the silent drop `stores/record.ts` exists to prevent, with a log line attached. The
+  follow-up is the opposite of softening: `ensure()` should catch the `SyncStoreError` and put its
+  sentence on `problem`, so Canvas says "your sync records are damaged" instead of a generic failure.
+  That belongs with the miniapps learning the tagged errors, and it changes the copy, not the rule.
+- **A mis-wired transport fails at construction.** `createSuperappServices` refuses a transport that
+  claims a capability and supplies no service, before it returns, with `TransportMisconfigured`. A miniapp
+  that booted "healthy" and only refused on its first relay call would look fine until a person tried to
+  share a workspace. The refusal is a `runSync` over a tagged failure, the same guard shape #666 kept for
+  `assertRelativePath`: a bootstrap has no promise to reject to, so returning a value would be ignored.
+- **`MainDocumentStore.flush` resolves after the attempt; `settled` refuses after a failure.** Both apps
+  depend on a transient write failure not stopping later saves and neither wraps `flush` in `catch`, so
+  `flush` records `lastError` and resolves. A caller asking "did it reach disk?" awaits `settled`, which
+  rejects with the `DocumentStoreError`; `writeEffect` is the same failure on an Effect track. Both
+  writers append to one promise chain, so a promise caller and an Effect caller cannot interleave.
+- **Two pin sentences stay duplicated on purpose.** `core.ts` repeats `PIN_REQUIRED_MESSAGE` and
+  `PIN_MALFORMED_MESSAGE` because a miniapp cannot import `@suite/sync/node`, and the sync-desktop tests
+  assert both copies equal; a change to either must change both.
 - A miniapp's `files` capability is a **scoped filesystem**, not an arbitrary path API: relative paths
   inside the miniapp's root, superapp-owned atomic writes, backups and locks; absolute paths, `..`,
   symlinks and non-regular files are refused. External files use a user-consented superapp handle, with

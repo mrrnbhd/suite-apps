@@ -74,7 +74,8 @@
   },
   "dependencies": {
     "@suite/miniapp": "workspace:*",
-    "@suite/sync": "workspace:*"
+    "@suite/sync": "workspace:*",
+    "effect": "4.2.0"
   },
   "devDependencies": {
     "@types/node": "^26.6.5",

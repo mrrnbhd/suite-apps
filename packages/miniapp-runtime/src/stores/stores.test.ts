@@ -12,6 +12,7 @@ import {
 } from "@suite/sync";
 import { afterEach, describe, expect, it } from "vitest";
 
+import { SyncStoreError } from "../errors.js";
 import { createSyncStores } from "./index.js";
 
 const workspaceId = "a".repeat(64);
@@ -96,7 +97,10 @@ describe("the shared desktop stores", () => {
     expect(await stores.contacts.load()).toEqual([]);
   });
 
-  it("treats a corrupt or unreadable file as empty rather than crashing", async () => {
+  it("refuses a corrupt file as damage instead of reading it as a first run", async () => {
+    // A file that exists but does not decode is not "nothing saved". Reading it as empty would
+    // drop a group, a cursor or a pending join and start the workspace over, which is the one
+    // thing these files exist to prevent, so every store reports it as `SyncStoreError`.
     const dataDir = await folder();
     const stores = storesFor(dataDir);
     const sync = join(dataDir, "sync");
@@ -109,6 +113,29 @@ describe("the shared desktop stores", () => {
     await writeFile(join(sync, "relays", `${workspaceId}.json`), '{"superapp":42}');
     await writeFile(join(sync, "pending", `${workspaceId}.json`), '{"private":{}}');
     await writeFile(join(sync, "contacts.json"), '{"version":1,"contacts":[{"code":"nope"}]}');
+
+    for (const [name, load] of [
+      ["group", () => stores.group.load()],
+      ["cursor", () => stores.cursor.load()],
+      ["relay", () => stores.relay.load()],
+      ["pending", () => stores.pending.load()],
+      ["contacts", () => stores.contacts.load()],
+    ] as const) {
+      const caught = await load().then(
+        () => null,
+        (error: unknown) => error,
+      );
+      expect(caught, `${name} read a corrupt file as empty`).toBeInstanceOf(SyncStoreError);
+      if (!(caught instanceof SyncStoreError)) throw new Error(`${name} did not refuse`);
+      expect(caught.corrupt).toBe(true);
+      expect(caught.store).toBe(name);
+      expect(caught.message).toContain("could not be understood");
+    }
+  });
+
+  it("still answers an absent file with nothing saved", async () => {
+    const dataDir = await folder();
+    const stores = storesFor(dataDir);
 
     expect(await stores.group.load()).toBeNull();
     expect(await stores.cursor.load()).toBeNull();
