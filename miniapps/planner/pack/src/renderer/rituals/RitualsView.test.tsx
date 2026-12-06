@@ -191,7 +191,7 @@ describe("RitualsView", () => {
     expect(mocks.markDayShutdown).toHaveBeenCalledWith(DATE);
     expect(mocks.scheduleTask).not.toHaveBeenCalled();
 
-    fireEvent.click(screen.getByRole("button", { name: "Move Write the docs to tomorrow" }));
+    fireEvent.click(screen.getByRole("button", { name: "Move to tomorrow: Write the docs" }));
 
     expect(mocks.scheduleTask).toHaveBeenCalledWith("task-1", "2026-01-06");
   });
@@ -222,9 +222,26 @@ describe("RitualsView", () => {
     ).toBeInTheDocument();
 
     const move = within(shutdown).getByRole("button", {
-      name: "Move Write the docs to tomorrow",
+      name: "Move to tomorrow: Write the docs",
     });
     expect(move).toHaveTextContent("Move to tomorrow");
+  });
+
+  it("should keep the move button's visible text inside its accessible name", () => {
+    // WCAG 2.5.3: "Move to tomorrow" must appear in the accessible name, in order and unbroken.
+    // The old name wrapped the task title inside it ("Move Write the docs to tomorrow"), which
+    // axe reports as label-content-name-mismatch whenever the row is on screen.
+    mocks.snapshot.current = snapshot({ tasks: [task()] });
+    render(<RitualsView />);
+
+    // Located by what a person sees, so the assertion is about the name, not the query.
+    const move = screen.getByText("Move to tomorrow").closest("button");
+    if (move === null) throw new Error("the move button is missing");
+    const visible = move.textContent?.trim() ?? "";
+
+    expect(visible).toBe("Move to tomorrow");
+    expect(move).toHaveAccessibleName(expect.stringContaining(visible));
+    expect(move).toHaveAccessibleName(expect.stringContaining("Write the docs"));
   });
 
   it("should carry the last day of a month and a week into the next month", () => {
@@ -239,7 +256,7 @@ describe("RitualsView", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Plan the day" }));
     fireEvent.click(screen.getByRole("button", { name: "Shut down the day" }));
-    fireEvent.click(screen.getByRole("button", { name: "Move Write the docs to tomorrow" }));
+    fireEvent.click(screen.getByRole("button", { name: "Move to tomorrow: Write the docs" }));
 
     expect(mocks.markDayPlanned).toHaveBeenCalledWith(lastDay);
     expect(mocks.markDayShutdown).toHaveBeenCalledWith(lastDay);
@@ -256,7 +273,7 @@ describe("RitualsView", () => {
     });
     render(<RitualsView />);
 
-    fireEvent.click(screen.getByRole("button", { name: "Move Write the docs to tomorrow" }));
+    fireEvent.click(screen.getByRole("button", { name: "Move to tomorrow: Write the docs" }));
 
     expect(mocks.scheduleTask).toHaveBeenCalledWith("task-1", "2028-03-01");
   });

@@ -375,7 +375,7 @@ function ShutdownRitual({
                   <Button
                     size="sm"
                     variant="ghost"
-                    aria-label={`Move ${entry.task.title} to tomorrow`}
+                    aria-label={`Move to tomorrow: ${entry.task.title}`}
                     onClick={() => moveToTomorrow(entry)}
                   >
                     Move to tomorrow
