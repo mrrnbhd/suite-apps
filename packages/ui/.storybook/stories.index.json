@@ -4258,201 +4258,31 @@
       ]
     },
     {
-      "id": "miniapps-help-explorer-and-handbook--desktop",
-      "title": "Miniapps/Help/Explorer and handbook",
+      "id": "miniapps-help-reader--developer",
+      "title": "Miniapps/Help/Reader",
       "root": "Miniapps",
-      "name": "Desktop",
-      "importPath": ".storybook/workbench/miniapps/HelpSurface.stories.tsx",
-      "module": "packages/ui/.storybook/workbench/miniapps/HelpSurface.stories.tsx",
+      "name": "Developer",
+      "importPath": "../../miniapps/help/pack/src/renderer/workbench/Reader.stories.tsx",
+      "module": "miniapps/help/pack/src/renderer/workbench/Reader.stories.tsx",
       "tags": [
         "miniapp:help",
         "layer:surface",
-        "status:experimental",
+        "status:ready",
         "play-fn"
       ]
     },
     {
-      "id": "miniapps-help-explorer-and-handbook--phone",
-      "title": "Miniapps/Help/Explorer and handbook",
+      "id": "miniapps-help-reader--handbook",
+      "title": "Miniapps/Help/Reader",
       "root": "Miniapps",
-      "name": "Phone",
-      "importPath": ".storybook/workbench/miniapps/HelpSurface.stories.tsx",
-      "module": "packages/ui/.storybook/workbench/miniapps/HelpSurface.stories.tsx",
+      "name": "Handbook",
+      "importPath": "../../miniapps/help/pack/src/renderer/workbench/Reader.stories.tsx",
+      "module": "miniapps/help/pack/src/renderer/workbench/Reader.stories.tsx",
       "tags": [
         "miniapp:help",
         "layer:surface",
-        "status:experimental",
+        "status:ready",
         "play-fn"
-      ]
-    },
-    {
-      "id": "miniapps-help-explorer-and-handbook--tablet",
-      "title": "Miniapps/Help/Explorer and handbook",
-      "root": "Miniapps",
-      "name": "Tablet",
-      "importPath": ".storybook/workbench/miniapps/HelpSurface.stories.tsx",
-      "module": "packages/ui/.storybook/workbench/miniapps/HelpSurface.stories.tsx",
-      "tags": [
-        "miniapp:help",
-        "layer:surface",
-        "status:experimental",
-        "play-fn"
-      ]
-    },
-    {
-      "id": "miniapps-help-handbook-note--catppuccin-dark",
-      "title": "Miniapps/Help/Handbook note",
-      "root": "Miniapps",
-      "name": "Catppuccin Dark",
-      "importPath": ".storybook/workbench/miniapps/HelpNote.stories.tsx",
-      "module": "packages/ui/.storybook/workbench/miniapps/HelpNote.stories.tsx",
-      "tags": [
-        "miniapp:help",
-        "layer:surface",
-        "status:experimental"
-      ]
-    },
-    {
-      "id": "miniapps-help-handbook-note--catppuccin-light",
-      "title": "Miniapps/Help/Handbook note",
-      "root": "Miniapps",
-      "name": "Catppuccin Light",
-      "importPath": ".storybook/workbench/miniapps/HelpNote.stories.tsx",
-      "module": "packages/ui/.storybook/workbench/miniapps/HelpNote.stories.tsx",
-      "tags": [
-        "miniapp:help",
-        "layer:surface",
-        "status:experimental"
-      ]
-    },
-    {
-      "id": "miniapps-help-handbook-note--comfortable",
-      "title": "Miniapps/Help/Handbook note",
-      "root": "Miniapps",
-      "name": "Comfortable",
-      "importPath": ".storybook/workbench/miniapps/HelpNote.stories.tsx",
-      "module": "packages/ui/.storybook/workbench/miniapps/HelpNote.stories.tsx",
-      "tags": [
-        "miniapp:help",
-        "layer:surface",
-        "status:experimental"
-      ]
-    },
-    {
-      "id": "miniapps-help-handbook-note--compact",
-      "title": "Miniapps/Help/Handbook note",
-      "root": "Miniapps",
-      "name": "Compact",
-      "importPath": ".storybook/workbench/miniapps/HelpNote.stories.tsx",
-      "module": "packages/ui/.storybook/workbench/miniapps/HelpNote.stories.tsx",
-      "tags": [
-        "miniapp:help",
-        "layer:surface",
-        "status:experimental"
-      ]
-    },
-    {
-      "id": "miniapps-help-handbook-note--cozy",
-      "title": "Miniapps/Help/Handbook note",
-      "root": "Miniapps",
-      "name": "Cozy",
-      "importPath": ".storybook/workbench/miniapps/HelpNote.stories.tsx",
-      "module": "packages/ui/.storybook/workbench/miniapps/HelpNote.stories.tsx",
-      "tags": [
-        "miniapp:help",
-        "layer:surface",
-        "status:experimental"
-      ]
-    },
-    {
-      "id": "miniapps-help-handbook-note--default",
-      "title": "Miniapps/Help/Handbook note",
-      "root": "Miniapps",
-      "name": "Default",
-      "importPath": ".storybook/workbench/miniapps/HelpNote.stories.tsx",
-      "module": "packages/ui/.storybook/workbench/miniapps/HelpNote.stories.tsx",
-      "tags": [
-        "miniapp:help",
-        "layer:surface",
-        "status:experimental"
-      ]
-    },
-    {
-      "id": "miniapps-help-handbook-note--solarized-dark",
-      "title": "Miniapps/Help/Handbook note",
-      "root": "Miniapps",
-      "name": "Solarized Dark",
-      "importPath": ".storybook/workbench/miniapps/HelpNote.stories.tsx",
-      "module": "packages/ui/.storybook/workbench/miniapps/HelpNote.stories.tsx",
-      "tags": [
-        "miniapp:help",
-        "layer:surface",
-        "status:experimental"
-      ]
-    },
-    {
-      "id": "miniapps-help-handbook-note--solarized-light",
-      "title": "Miniapps/Help/Handbook note",
-      "root": "Miniapps",
-      "name": "Solarized Light",
-      "importPath": ".storybook/workbench/miniapps/HelpNote.stories.tsx",
-      "module": "packages/ui/.storybook/workbench/miniapps/HelpNote.stories.tsx",
-      "tags": [
-        "miniapp:help",
-        "layer:surface",
-        "status:experimental"
-      ]
-    },
-    {
-      "id": "miniapps-help-handbook-note--suite-dark",
-      "title": "Miniapps/Help/Handbook note",
-      "root": "Miniapps",
-      "name": "Suite Dark",
-      "importPath": ".storybook/workbench/miniapps/HelpNote.stories.tsx",
-      "module": "packages/ui/.storybook/workbench/miniapps/HelpNote.stories.tsx",
-      "tags": [
-        "miniapp:help",
-        "layer:surface",
-        "status:experimental"
-      ]
-    },
-    {
-      "id": "miniapps-help-handbook-note--suite-light",
-      "title": "Miniapps/Help/Handbook note",
-      "root": "Miniapps",
-      "name": "Suite Light",
-      "importPath": ".storybook/workbench/miniapps/HelpNote.stories.tsx",
-      "module": "packages/ui/.storybook/workbench/miniapps/HelpNote.stories.tsx",
-      "tags": [
-        "miniapp:help",
-        "layer:surface",
-        "status:experimental"
-      ]
-    },
-    {
-      "id": "miniapps-help-handbook-note--warm-dark",
-      "title": "Miniapps/Help/Handbook note",
-      "root": "Miniapps",
-      "name": "Warm Dark",
-      "importPath": ".storybook/workbench/miniapps/HelpNote.stories.tsx",
-      "module": "packages/ui/.storybook/workbench/miniapps/HelpNote.stories.tsx",
-      "tags": [
-        "miniapp:help",
-        "layer:surface",
-        "status:experimental"
-      ]
-    },
-    {
-      "id": "miniapps-help-handbook-note--warm-light",
-      "title": "Miniapps/Help/Handbook note",
-      "root": "Miniapps",
-      "name": "Warm Light",
-      "importPath": ".storybook/workbench/miniapps/HelpNote.stories.tsx",
-      "module": "packages/ui/.storybook/workbench/miniapps/HelpNote.stories.tsx",
-      "tags": [
-        "miniapp:help",
-        "layer:surface",
-        "status:experimental"
       ]
     },
     {

@@ -33,9 +33,8 @@ states the rationale, and [Status](./status.md) records what exists.
   `docs/` and each app's `docs/` remain the source of truth.
 - The docs have three sections: the handbook, the developer documentation and the specification.
   The handbook is for a person using Suite; the developer documentation follows Diátaxis; the
-  specification is the normative contract. The code explorer is one index over the tree, with no
-  hand-authored module or tour layer. A page declares `audience: user` or `audience: developer` and
-  the reader routes it.
+  specification is the normative contract. Help renders the pages and owns no second index over the
+  tree. A page declares `audience: user` or `audience: developer` and the reader routes it.
 - The [decisions](./decisions.md) page owns the rationale. A new page needs an owner decision.
 
 ### The agent skill stack moves to vendor skills (2026-12-04)
@@ -139,7 +138,7 @@ Recorded 2026-11-25.
 
 Recorded 2026-11-25.
 
-- **The miniapp owns the source.** The explorer, handbook reader, theme and renderer entry moved from
+- **The miniapp owns the source.** The handbook reader, theme and renderer entry moved from
   `legacy/help/src/renderer` to `miniapps/help/pack/src/renderer`. The miniapp entry and the desktop shell
   both compile that one copy; only the router differs.
 - **The generator moved with it.** `index-code.mjs`, `sync-docs.mjs` and their link helper now live
@@ -487,6 +486,23 @@ app has passed; its last Flatpak artifacts remain installable.
   serves may differ, but the manifest, canonical bytes and signature are shared; a miniapp that needs
   a capability only one superapp serves declares it optional or is refused with that reason. The
   desktop miniapp format does not fork here.
+
+### Help is the offline docs reader, not a code explorer (2026-12-06)
+
+Owner decision, 2026-12-06. Help is the offline reader for `docs/handbook` and `docs/developer`. It
+replaces the three-mode explorer and the generated code index that fed it.
+
+- **Why.** The `docs/modules` and `docs/tours` sources were removed in the Foundation slice, so the
+  Modules and Tours views have had no data since; the epic's §10 target is a docs reader, not a code
+  browser. A half-dead explorer the handbook still advertises is worse than no explorer.
+- **What it replaces.** Browser, Modules, Tours, the code viewer, the generated tree and module data,
+  the indexer and its note/tour scaffolding retire together. Help still declares the miniapp contract,
+  no capability and no document.
+- **The reader's data stays.** The docs sync still writes `data/docs.json` (which page opens in which
+  section) and `data/handbook-search.json`; the reader fetches both. Neither is a code index.
+- **The routes converge.** A page opens at `/handbook/<slug>` or `/developer/<slug>`; the section's own
+  `docs/` folder is not repeated. `/explore`, `/start` and `/tours` redirect to the handbook instead of
+  becoming missing pages.
 
 ### Retiring a frozen shell
 

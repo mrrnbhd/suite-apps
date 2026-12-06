@@ -1,41 +1,35 @@
 import type { Node } from "fumadocs-core/page-tree";
-import { ChevronRight, ExternalLink, GitBranch, Search, X } from "lucide-react";
+import { ExternalLink } from "lucide-react";
 import {
   type ComponentPropsWithoutRef,
-  type CSSProperties,
   type ReactNode,
   useEffect,
   useMemo,
   useState,
 } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router";
-import {
-  AppShell,
-  Drawer,
-  type MenuBarBridge,
-  useMenuAction,
-  useMenuSlots,
-  useViewport,
-} from "@suite/ui";
+import { useViewport } from "@suite/ui";
 import {
   type Audience,
   type DocsPage,
   filterPageTree,
   otherAudience,
   SECTION_BASES,
+  SECTION_FOLDERS,
   SECTION_INTROS,
   SECTION_TITLES,
+  sectionRouteForUrl,
+  sectionUrl,
   urlsForAudience,
+  withSectionRoutes,
 } from "@/lib/handbook-pages";
 import { dataUrl } from "@/lib/data-url";
 import { filterHandbookSearch, type HandbookSearchEntry } from "@/lib/handbook-search";
 import { sources } from "@/lib/source";
-import { SectionSwitch } from "@/sections";
 import { useHostedMenuBar } from "../hosted";
+import { type HelpSlots, ReaderSurface, type ReaderMenuItem } from "./reader-surface";
 
 const GITHUB_URL = "https://github.com/mrrnbhd/suite-apps";
-
-type HelpSlots = Parameters<MenuBarBridge["setSlots"]>[0] | null;
 
 /**
  * One section of the docs, rendered from the one tree.
@@ -54,12 +48,23 @@ export function DocsSection({ audience }: { audience: Audience }) {
   const viewport = useViewport();
   const phone = viewport === "phone";
   const base = SECTION_BASES[audience];
+  const folder = SECTION_FOLDERS[audience];
   const source = sources[audience];
   const slugs = location.pathname
     .slice(base.length)
     .split("/")
     .filter((segment) => segment.length > 0);
-  const page = source.getPage(slugs);
+  // The generated tree lives under `docs/`, so a handbook page is stored under
+  // `handbook/` before the section's own folder is dropped from its route.
+  //
+  // A section root is the exception: `/developer` is `docs/README.md`, whose slug
+  // is empty, so `[folder, ...slugs]` would find `docs/developer/README.md`
+  // first and make the real root unreachable. At the root the unprefixed lookup
+  // is the page; below it the folder is stripped, so the prefixed one is.
+  const page =
+    slugs.length === 0
+      ? (source.getPage([]) ?? source.getPage([folder]))
+      : (source.getPage([folder, ...slugs]) ?? source.getPage(slugs));
   const docs = useDocsPages();
   const searchIndex = useHandbookSearch();
   const [query, setQuery] = useState("");
@@ -69,8 +74,11 @@ export function DocsSection({ audience }: { audience: Audience }) {
     [docs.pages, audience],
   );
   const tree = useMemo(
-    () => (allowed === null ? [] : filterPageTree(source.getPageTree().children, allowed)),
-    [source, allowed],
+    () =>
+      allowed === null
+        ? []
+        : filterPageTree(withSectionRoutes(source.getPageTree().children, audience), allowed),
+    [source, allowed, audience],
   );
   const results = useMemo(
     () =>
@@ -80,7 +88,8 @@ export function DocsSection({ audience }: { audience: Audience }) {
     [query, searchIndex, allowed],
   );
   const isSectionRoot = slugs.length === 0;
-  const belongsHere = page !== undefined && allowed?.has(page.url) === true;
+  const belongsHere =
+    page !== undefined && allowed?.has(sectionRouteForUrl(audience, page.url)) === true;
 
   const pageTitle =
     isSectionRoot
@@ -113,8 +122,6 @@ export function DocsSection({ audience }: { audience: Audience }) {
               id: "help.sections",
               label: "Help sections",
               items: [
-                { id: "help.sections.explorer", label: "Code explorer" },
-                { id: "help.sections.tours", label: "Tours" },
                 {
                   id: "help.sections.other",
                   label: SECTION_TITLES[otherAudience(audience)],
@@ -128,237 +135,80 @@ export function DocsSection({ audience }: { audience: Audience }) {
               ],
               help: {
                 title: "Help sections",
-                body: "Moves between the handbook, the tours and the source.",
+                body: "Moves between the handbook, the developer documentation and the source.",
               },
             },
           ],
           actions: [],
         };
-  useMenuSlots(hosted, slots);
-  useMenuAction(hosted, (action) => {
+  const onMenuAction = (action: ReaderMenuItem) => {
     if (action.id === "help.contents") {
       setNavigatorOpen((open) => !open);
       return;
     }
     if (action.id !== "help.sections") return;
-    if (action.item === "help.sections.explorer") {
-      navigate("/explore");
-    } else if (action.item === "help.sections.tours") {
-      navigate("/explore?view=tours");
-    } else if (action.item === "help.sections.other") {
+    if (action.item === "help.sections.other") {
       navigate(SECTION_BASES[otherAudience(audience)]);
     } else if (action.item === "help.sections.github") {
       window.open(GITHUB_URL, "_blank", "noreferrer");
     }
-  });
-
-  useEffect(() => {
-    setNavigatorOpen(false);
-  }, []);
+  };
 
   // A page from the other section keeps its old link: send the reader to where it
   // lives now, at the same slug.
-  if (!isSectionRoot && page !== undefined && allowed !== null && !allowed.has(page.url)) {
-    const slug = page.url.slice(base.length);
-    return <Navigate to={`${SECTION_BASES[otherAudience(audience)]}${slug}`} replace />;
+  if (!isSectionRoot && page !== undefined && allowed !== null && !belongsHere) {
+    const target = otherAudience(audience);
+    const targetUrl = `${SECTION_BASES[target]}${page.url.slice(base.length)}`;
+    return <Navigate to={sectionRouteForUrl(target, targetUrl)} replace />;
   }
 
-  const contents = (
-    <>
-      <p className="px-2 pb-2 text-[10px] font-semibold uppercase tracking-widest text-fd-muted-foreground">
-        {SECTION_TITLES[audience]}
-      </p>
-      <label className="flex items-center gap-2 rounded-lg border border-fd-border px-2 py-1.5">
-        <Search className="size-3.5 shrink-0 text-fd-muted-foreground" />
-        <input
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          placeholder="Search the handbook…"
-          className="min-w-0 flex-1 bg-transparent text-xs outline-none placeholder:text-fd-muted-foreground"
-          spellCheck={false}
-          aria-label="Search the handbook"
-        />
-        {query ? (
-          <button
-            type="button"
-            onClick={() => setQuery("")}
-            aria-label="Clear search"
-            className="text-fd-muted-foreground hover:text-fd-foreground"
-          >
-            <X className="size-3.5" />
-          </button>
-        ) : null}
-      </label>
+  // A section route that only exists in the other section never reached a page
+  // in this loader, so the audience index is what tells the reader where it went.
+  if (!isSectionRoot && page === undefined && docs.pages !== null) {
+    const target = otherAudience(audience);
+    const route = slugs.join("/");
+    const known = docs.pages.find(
+      (candidate) => candidate.audience === target && candidate.slug === route,
+    );
+    if (known !== undefined) {
+      return <Navigate to={sectionUrl(target, known.slug)} replace />;
+    }
+  }
 
-      {query ? (
-        <SearchResults
-          entries={results}
-          onNavigate={() => {
-            setQuery("");
-            setNavigatorOpen(false);
-          }}
-        />
+  const toc =
+    page !== undefined && belongsHere
+      ? page.data.toc
+      : [];
+
+  return (
+    <ReaderSurface
+      audience={audience}
+      pageTitle={pageTitle}
+      tree={tree}
+      pathname={location.pathname}
+      query={query}
+      onQueryChange={setQuery}
+      results={results}
+      toc={toc}
+      hosted={hosted}
+      slots={slots}
+      onMenuAction={onMenuAction}
+      viewport={viewport}
+      navigatorOpen={navigatorOpen}
+      onNavigatorOpenChange={setNavigatorOpen}
+    >
+      {docs.error !== null ? (
+        <DocsError message={docs.error} />
+      ) : docs.pages === null ? (
+        <p className="p-10 text-sm text-fd-muted-foreground">Loading the handbook…</p>
+      ) : belongsHere && page !== undefined ? (
+        <DocsArticle page={page} audience={audience} />
+      ) : isSectionRoot ? (
+        <SectionLanding audience={audience} nodes={tree} />
       ) : (
-        <nav className="mt-3 text-[13px]">
-          <TreeChildren
-            nodes={tree}
-            pathname={location.pathname}
-            onNavigate={() => setNavigatorOpen(false)}
-          />
-        </nav>
+        <MissingPage audience={audience} />
       )}
-    </>
-  );
-
-  return (
-    <>
-      <a
-        href="#handbook-main"
-        className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-[60] focus:rounded focus:bg-fd-background focus:px-3 focus:py-2 focus:text-sm focus:shadow"
-      >
-        Skip to content
-      </a>
-      <AppShell
-        {...(hosted === null
-          ? {
-              title: "Suite Help",
-              ...(phone
-                ? {
-                    leading: (
-                      <button
-                        type="button"
-                        onClick={() => setNavigatorOpen((open) => !open)}
-                        className="rounded-lg p-1.5 text-fd-muted-foreground hover:bg-fd-accent hover:text-fd-foreground"
-                        aria-label="Toggle handbook navigator"
-                        aria-expanded={navigatorOpen}
-                      >
-                        {navigatorOpen ? <X className="size-4" /> : <MenuIcon />}
-                      </button>
-                    ),
-                  }
-                : {}),
-              actions: (
-                <nav
-                  aria-label="Help sections"
-                  className="flex items-center gap-1 text-xs text-fd-muted-foreground"
-                >
-                  <Link
-                    to="/explore"
-                    className="rounded-lg px-2 py-1.5 hover:bg-fd-accent hover:text-fd-foreground"
-                  >
-                    Explorer
-                  </Link>
-                  <Link
-                    to="/explore?view=tours"
-                    className="hidden rounded-lg px-2 py-1.5 hover:bg-fd-accent hover:text-fd-foreground sm:inline-flex"
-                  >
-                    Tours
-                  </Link>
-                  <SectionSwitch audience={audience} />
-                  <a
-                    href="https://github.com/mrrnbhd/suite-apps"
-                    target="_blank"
-                    rel="noreferrer"
-                    className="hidden rounded-lg p-1.5 hover:bg-fd-accent sm:inline-flex"
-                    aria-label="GitHub"
-                  >
-                    <GitBranch className="size-4" />
-                  </a>
-                </nav>
-              ),
-            }
-          : { header: null })}
-        navigationLabel="Handbook contents"
-        navigation={phone ? undefined : contents}
-        navigationOpen={navigatorOpen}
-        onNavigationOpenChange={setNavigatorOpen}
-        navigationClassName="bg-fd-background"
-        style={{ "--shell-nav-width": "18rem" } as CSSProperties}
-        className="h-dvh"
-      >
-        {hosted === null ? null : <h1 className="sr-only">{pageTitle}</h1>}
-        <div className="flex min-h-0">
-          <div id="handbook-main" className="min-w-0 flex-1 overflow-x-hidden">
-            {docs.error !== null ? (
-              <DocsError message={docs.error} />
-            ) : docs.pages === null ? (
-              <p className="p-10 text-sm text-fd-muted-foreground">Loading the handbook…</p>
-            ) : belongsHere && page !== undefined ? (
-              <DocsArticle page={page} audience={audience} />
-            ) : isSectionRoot ? (
-              <SectionLanding audience={audience} nodes={tree} />
-            ) : (
-              <MissingPage audience={audience} />
-            )}
-          </div>
-
-          {viewport === "desktop" ? (
-            <aside className="sticky top-0 max-h-dvh w-56 shrink-0 overflow-y-auto border-l border-fd-border p-4">
-              <p className="text-[10px] font-semibold uppercase tracking-widest text-fd-muted-foreground">
-                On this page
-              </p>
-              {page && allowed?.has(page.url) && page.data.toc.length > 0 ? (
-                <ul className="mt-2 space-y-1.5 text-xs">
-                  {page.data.toc
-                    .filter((item) => item.depth <= 3)
-                    .map((item) => (
-                      <li
-                        key={`${item.url}-${item.title}`}
-                        style={{ paddingLeft: (item.depth - 2) * 10 }}
-                      >
-                        <a
-                          href={item.url}
-                          className="block text-fd-muted-foreground hover:text-fd-foreground"
-                        >
-                          {item.title}
-                        </a>
-                      </li>
-                    ))}
-                </ul>
-              ) : (
-                <p className="mt-2 text-xs text-fd-muted-foreground">No sections on this page.</p>
-              )}
-            </aside>
-          ) : null}
-        </div>
-      </AppShell>
-
-      {phone ? (
-        <Drawer
-          open={navigatorOpen}
-          onClose={() => setNavigatorOpen(false)}
-          label="Handbook contents"
-          header={
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-sm font-semibold">Contents</span>
-              <button
-                type="button"
-                aria-label="Close handbook navigator"
-                onClick={() => setNavigatorOpen(false)}
-                className="rounded-lg p-1.5 text-fd-muted-foreground hover:bg-fd-accent hover:text-fd-foreground"
-              >
-                <X className="size-4" />
-              </button>
-            </div>
-          }
-        >
-          <div className="p-3">{contents}</div>
-        </Drawer>
-      ) : null}
-    </>
-  );
-}
-
-function MenuIcon() {
-  return (
-    <svg viewBox="0 0 24 24" className="size-4" aria-hidden="true" fill="none">
-      <path
-        d="M4 7h16M4 12h16M4 17h16"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-      />
-    </svg>
+    </ReaderSurface>
   );
 }
 
@@ -407,119 +257,6 @@ function useHandbookSearch(): readonly HandbookSearchEntry[] {
     };
   }, []);
   return index;
-}
-
-function SearchResults({
-  entries,
-  onNavigate,
-}: {
-  entries: readonly HandbookSearchEntry[];
-  onNavigate: () => void;
-}) {
-  if (entries.length === 0) {
-    return <p className="p-3 text-xs text-fd-muted-foreground">No matching pages.</p>;
-  }
-  return (
-    <ul className="mt-2 py-1">
-      {entries.map((entry) => (
-        <li key={entry.url}>
-          <Link
-            to={entry.url}
-            onClick={onNavigate}
-            className="block rounded px-2 py-1.5 hover:bg-fd-accent"
-          >
-            <span className="block truncate text-xs font-medium">{entry.title}</span>
-            <span className="block truncate font-mono text-[10px] text-fd-muted-foreground">
-              {entry.url}
-            </span>
-          </Link>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-function TreeChildren({
-  nodes,
-  pathname,
-  onNavigate,
-  depth = 0,
-}: {
-  nodes: readonly Node[];
-  pathname: string;
-  /** Called after a page is chosen, so a drawer gets out of the way. */
-  onNavigate: (() => void) | undefined;
-  depth?: number;
-}) {
-  return (
-    <ul
-      className={depth === 0 ? "space-y-0.5" : "mt-0.5 space-y-0.5 border-l border-fd-border pl-2"}
-    >
-      {nodes.map((node, index) => {
-        const key = `${node.type}-${index}-${"url" in node ? node.url : (node.name?.toString() ?? "")}`;
-        if (node.type === "separator") {
-          return (
-            <li
-              key={key}
-              className="px-2 pb-1 pt-3 text-[10px] uppercase tracking-widest text-fd-muted-foreground"
-            >
-              {node.name}
-            </li>
-          );
-        }
-        if (node.type === "folder") {
-          return (
-            <li key={key}>
-              {node.index ? (
-                <PageLink item={node.index} pathname={pathname} onNavigate={onNavigate} />
-              ) : (
-                <span className="block px-2 py-1 text-xs font-semibold">{node.name}</span>
-              )}
-              {node.children.length > 0 ? (
-                <TreeChildren
-                  nodes={node.children}
-                  pathname={pathname}
-                  onNavigate={onNavigate}
-                  depth={depth + 1}
-                />
-              ) : null}
-            </li>
-          );
-        }
-        return (
-          <li key={key}>
-            <PageLink item={node} pathname={pathname} onNavigate={onNavigate} />
-          </li>
-        );
-      })}
-    </ul>
-  );
-}
-
-function PageLink({
-  item,
-  pathname,
-  onNavigate,
-}: {
-  item: Extract<Node, { type: "page" }>;
-  pathname: string;
-  onNavigate: (() => void) | undefined;
-}) {
-  const active = pathname === item.url || pathname === `${item.url}/`;
-  return (
-    <Link
-      to={item.url}
-      onClick={onNavigate}
-      className={`flex items-center gap-1 rounded px-2 py-1 text-xs ${
-        active
-          ? "bg-fd-accent font-medium text-fd-accent-foreground"
-          : "text-fd-muted-foreground hover:bg-fd-accent hover:text-fd-foreground"
-      }`}
-    >
-      <ChevronRight className={`size-3 shrink-0 ${active ? "opacity-100" : "opacity-0"}`} />
-      <span className="truncate">{item.name}</span>
-    </Link>
-  );
 }
 
 /**
@@ -664,9 +401,8 @@ function DocsError({ message }: { message: string }) {
     <div className="mx-auto max-w-2xl space-y-3 p-4 sm:p-10">
       <h1 className="text-2xl font-semibold">The documentation index could not be loaded</h1>
       <p className="text-sm text-fd-muted-foreground">
-        {message}. Run <code className="rounded bg-fd-muted px-1 py-0.5">pnpm docs:index</code> and{" "}
-        <code className="rounded bg-fd-muted px-1 py-0.5">pnpm docs:build</code> to regenerate the
-        handbook from <code>docs/</code>.
+        {message}. Run <code className="rounded bg-fd-muted px-1 py-0.5">pnpm docs:build</code> to
+        regenerate the handbook from <code>docs/</code>.
       </p>
     </div>
   );
@@ -678,9 +414,8 @@ function MissingPage({ audience }: { audience: Audience }) {
     <div className="mx-auto max-w-2xl space-y-3 p-4 sm:p-10">
       <h1 className="text-2xl font-semibold">This handbook page does not exist</h1>
       <p className="text-sm text-fd-muted-foreground">
-        Run <code className="rounded bg-fd-muted px-1 py-0.5">pnpm docs:index</code> and{" "}
-        <code className="rounded bg-fd-muted px-1 py-0.5">pnpm docs:build</code> to regenerate the
-        handbook from <code>docs/</code>.
+        Run <code className="rounded bg-fd-muted px-1 py-0.5">pnpm docs:build</code> to regenerate
+        the handbook from <code>docs/</code>.
       </p>
       <p className="text-sm">
         <Link to={SECTION_BASES[audience]} className="underline underline-offset-2">

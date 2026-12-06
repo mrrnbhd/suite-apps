@@ -6,8 +6,8 @@
  *   pnpm help:miniapp --check-repro
  *
  * `miniapps/help/pack/vite.config.ts` builds Help's renderer, the compiled handbook pages and the
- * generated `public/data` index into `miniapps/help/.dev/pack`, which is the miniapp's build output, not
- * its source. This script runs Help's generators first, writes the generated manifest there and
+ * generated `public/data` corpus into `miniapps/help/.dev/pack`, which is the miniapp's build output, not
+ * its source. This script runs the docs sync first, writes the generated manifest there and
  * hands the directory to `bundleMiniapp`.
  *
  * `--check-repro` is the issue's reproducibility proof: it runs the same build twice into two
@@ -98,34 +98,18 @@ export function collectPayload(base, current = base, found = Object.create(null)
 /**
  * The generated corpus the archive must carry.
  *
- * Help's payload is not only a renderer: the explorer fetches these files at run time and the
- * handbook pages are compiled into the assets. A build that lost them would still produce an HTML
- * page and a valid manifest, so the paths are checked before the manifest hashes them.
+ * Help's payload is not only a renderer: the reader fetches the audience index and the search
+ * index at run time, and the handbook pages are compiled into the assets. A build that lost them
+ * would still produce an HTML page and a valid manifest, so the paths are checked before the
+ * manifest hashes them.
  */
-const REQUIRED_CORPUS = [
-  "data/tree.json",
-  "data/modules.json",
-  "data/search.json",
-  "data/tours.json",
-  "data/tour-membership.json",
-  "data/handbook-search.json",
-  "data/docs.json",
-];
+const REQUIRED_CORPUS = ["data/handbook-search.json", "data/docs.json"];
 
 export function checkPayload(files) {
   for (const path of REQUIRED_CORPUS) {
     if (files[path] === undefined) {
-      throw new Error(`The built miniapp is missing ${path}; run the Help index before building.`);
+      throw new Error(`The built miniapp is missing ${path}; run the docs sync before building.`);
     }
-  }
-  if (
-    !Object.keys(files).some(
-      (path) => /^data\/modules\/.+\.json$/u.test(path) && files[path] !== undefined,
-    )
-  ) {
-    throw new Error(
-      "The built miniapp has no per-module data files; the Modules view would be empty.",
-    );
   }
   if (
     !Object.keys(files).some((path) => /^assets\/.+\.js$/u.test(path) && files[path] !== undefined)
@@ -168,9 +152,8 @@ function run(command, args, cwd) {
   });
 }
 
-/** Regenerate the explorer data and the handbook pages the miniapp carries. */
+/** Regenerate the handbook pages and the indexes the miniapp carries. */
 export async function generateContent() {
-  await run("node", [join(MINIAPP_ROOT, "scripts", "index-code.mjs")], ROOT);
   await run("node", [join(MINIAPP_ROOT, "scripts", "sync-docs.mjs")], ROOT);
 }
 
@@ -235,7 +218,7 @@ function usage() {
   --check-repro  build twice into generated directories and compare every
                  payload path and SHA-256; needs no signing key
 
-Builds the explorer index, the handbook pages and the renderer into
+Builds the handbook pages, the document indexes and the renderer into
 miniapps/help/.dev/pack, then signs the directory with the pinned miniapp key. A key
 whose public half is not ${KEYS.miniapp.pinName} is refused before anything is
 signed.
@@ -265,7 +248,7 @@ async function main(argv) {
 
   if (argv.includes("--check-repro")) {
     await generateContent();
-    const { first, second, comparison } = await buildTwice();
+    const { first, comparison } = await buildTwice();
     const digest = await sha256Hex(new TextEncoder().encode(JSON.stringify(first)));
     if (!comparison.same) {
       process.stderr.write(

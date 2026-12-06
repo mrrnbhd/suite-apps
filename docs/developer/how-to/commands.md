@@ -191,37 +191,25 @@ phrases. It is not part of the gate yet; run it with any documentation change.
 
 Suite Help is the shipped documentation app: one Vite + React renderer, built as a signed miniapp and
 opened by Suite Desk or Suite Go. Its Electron shell is retired. The renderer lives in
-`miniapps/help/pack/src/renderer`; it shows Browser, Modules and Tours over the code index, and renders
-the `docs/` pages as the **Handbook**. It is offline; the miniapp catalogue owns updates.
+`miniapps/help/pack/src/renderer`; it renders the `docs/` pages as the **User handbook** and the
+**Developer documentation**. It is offline; the miniapp catalogue owns updates.
 
 ```sh
-mise exec -- pnpm docs:index     # index every file and declaration into miniapps/help/public/data
-mise exec -- pnpm docs:index:check # resolve notes, tours and generated data
-mise exec -- pnpm docs:coverage  # report authored vs generated prose; never fails on a gap
-mise exec -- pnpm docs:explain <node-id> # scaffold one note section in its module MDX
-mise exec -- pnpm docs:dev       # generate and start the miniapp's Vite dev server
-mise exec -- pnpm docs:build     # generate and build the miniapp renderer
-mise exec -- pnpm docs:clean     # remove .dev, .generated and public/data
+mise exec -- pnpm docs:dev    # sync docs and start the miniapp's Vite dev server
+mise exec -- pnpm docs:build  # sync docs and build the miniapp renderer
+mise exec -- pnpm docs:clean  # remove .dev, .generated and public/data
 ```
 
-`docs:index` runs `miniapps/help/scripts/index-code.mjs`: every file and declaration becomes a node,
-modules are package roots plus `src/` children, and config files become `config:*` modules. It writes
-`miniapps/help/public/data/` and is not committed. `docs:index:check` resolves every note heading, tour
-step and composed-tour target and compares the generated files with the ones on disk; it exits
-nonzero on an unknown ID or stale data. It also checks that prose tours have an intro and that
-interludes and overlays have content. `docs:dev` and `docs:build` also run
-`miniapps/help/scripts/sync-docs.mjs`, which mirrors `docs/` into `miniapps/help/.generated/docs/` with the
-frontmatter and sidebar Fumadocs expects, and writes the offline handbook search index.
-`docs:coverage` reports how many modules and tours a person has reviewed (`reviewed: human`) against
-the generated prose, file and symbol counts, and the largest modules with no prose.
-`docs:explain <node-id>` appends a TODO section with the generated signature to the owning module
-MDX; it refuses to overwrite an existing note.
+`miniapps/help/scripts/sync-docs.mjs` mirrors `docs/` into `miniapps/help/.generated/docs/` with the
+frontmatter and sidebar Fumadocs expects, and writes the two runtime indexes: `data/docs.json` (which
+page opens in which section) and `data/handbook-search.json` (the offline search). `docs:dev` and
+`docs:build` run it before Vite; neither output is committed.
 
 `docs:dev` starts the miniapp's Vite dev server, so it is a development server rather than a gate step;
-use `docs:index`, `docs:index:check`, `docs:coverage` and `docs:build` for the headless path. Suite
-Help opens to the three-mode explorer, and the Handbook is the `#/handbook` route; its source paths
-stay under `docs/`. The miniapp is served from `suite-miniapp://<container>.help/index.html` with hash
-routing, so a reload stays on the same view; there is no `next start` and no loopback HTTP server.
+use `docs:build` for the headless path. Suite Help opens on the `#/handbook` route and switches to
+`#/developer`; its source paths stay under `docs/`. The miniapp is served from
+`suite-miniapp://<container>.help/index.html` with hash routing, so a reload stays on the same view;
+there is no `next start` and no loopback HTTP server.
 
 ## Merge queue
 

@@ -32,11 +32,12 @@
  *
  * Usage: node miniapps/help/scripts/sync-docs.mjs
  */
+import { rmSync } from "node:fs";
 import { copyFile, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join, posix } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { readAudience, sectionPath } from "../../../scripts/lib/audiences.mjs";
+import { readAudience, sectionPath, sectionSlug } from "../../../scripts/lib/audiences.mjs";
 import { rewriteLinks } from "./lib/docs-links.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "../../..");
@@ -342,16 +343,45 @@ for (const rel of files) {
   searchEntries.push(searchEntry(page, rel, audience));
 }
 
+// The data directory is entirely generated. Clearing it also drops the explorer
+// files a checkout from before the reader-only slice may still carry.
+rmSync(dataDir, { recursive: true, force: true });
 await mkdir(dataDir, { recursive: true });
-await writeFile(
-  join(dataDir, "handbook-search.json"),
-  `${JSON.stringify(
-    searchEntries.sort((left, right) => left.url.localeCompare(right.url)),
-    null,
-    2,
-  )}\n`,
-  "utf8",
-);
+
+/**
+ * The audience index behind the reader's two sections.
+ *
+ * The reader filters its page tree by this file, so a page without an audience
+ * would have no route to open at; the audience pass above has already refused
+ * one. The slug is the route inside the section, without the section's own docs
+ * folder repeated. The reader needs this file, so it is written here with the
+ * pages rather than by a second indexer.
+ */
+const docsPages = files
+  .map((rel) => ({
+    path: `docs/${rel}`,
+    slug: sectionSlug(audiences.get(rel), rel),
+    audience: audiences.get(rel),
+  }))
+  .sort((left, right) => left.path.localeCompare(right.path));
+
+// One wait for both runtime indexes: two writes are one step of the sync.
+await Promise.all([
+  writeFile(
+    join(dataDir, "handbook-search.json"),
+    `${JSON.stringify(
+      searchEntries.sort((left, right) => left.url.localeCompare(right.url)),
+      null,
+      2,
+    )}\n`,
+    "utf8",
+  ),
+  writeFile(
+    join(dataDir, "docs.json"),
+    `${JSON.stringify({ version: 1, pages: docsPages }, null, 2)}\n`,
+    "utf8",
+  ),
+]);
 
 const SECTION_ORDER = ["handbook", "developer", "spec"];
 
@@ -401,5 +431,5 @@ await writeMeta();
 const assets = await copyAssets("");
 
 process.stdout.write(
-  `synced docs → miniapps/help/.generated/docs: ${files.length} pages, ${assets} assets, search index\n`,
+  `synced docs → miniapps/help/.generated/docs: ${files.length} pages, ${assets} assets, search index, audience index\n`,
 );

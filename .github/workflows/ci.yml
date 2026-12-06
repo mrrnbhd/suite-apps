@@ -118,10 +118,10 @@ jobs:
         # The same command a person runs after an edit: lint, types, the
         # architecture boundary, the floor, the test layout and docs links.
         run: pnpm check:fast
-      - name: Docs index
-        run: pnpm docs:index
-      - name: Docs index check
-        run: pnpm docs:index:check
+      - name: Docs build
+        # Syncs `docs/` into the reader's generated tree and proves the
+        # miniapp renderer still builds with the audience and search indexes.
+        run: pnpm docs:build
       - name: Release tables
         # The release page and README are generated; a hand-edited or stale
         # table must not land.

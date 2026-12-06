@@ -22,7 +22,6 @@ documentation and the specification. The reader has two routes and no default se
 - Do not restate a version. Link to `package.json` or the changelog.
 - Put a new page in the section that answers its question, and add it to that directory's
   `README.md`.
-- Run `mise exec -- node scripts/docs-check.mjs` and `mise exec -- pnpm docs:index:check` before a
+- Run `mise exec -- node scripts/docs-check.mjs` and `mise exec -- pnpm docs:build` before a
   pull request.
-- Do not run `docs:dev` in a headless session. The check path is `docs:check`,
-  `docs:index:check` and `docs:build`.
+- Do not run `docs:dev` in a headless session. The check path is `docs:check` and `docs:build`.

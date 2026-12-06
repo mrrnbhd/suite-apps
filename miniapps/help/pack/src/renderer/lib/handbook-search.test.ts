@@ -6,7 +6,7 @@ const entries: HandbookSearchEntry[] = [
     url: "/handbook/reference/commands",
     title: "Commands",
     description: "The root gate and the per-app checks.",
-    text: "pnpm docs:index builds the explorer data.",
+    text: "pnpm docs:build regenerates the handbook pages.",
   },
   {
     url: "/handbook/reference/packaging-channels",

@@ -27,9 +27,9 @@ packaging/      Flatpak manifests
 scripts/        gate.mjs, flatpak.mjs, ci/, docs-check.mjs
 ```
 
-`miniapps/help/pack/src/renderer` renders the explorer over the generated index and renders `docs/`
-as the handbook and developer reference. It is offline, ships as a signed miniapp, and
-never owns a documentation fact: the code and `docs/` are the source of truth.
+`miniapps/help/pack/src/renderer` renders `docs/` as the handbook and the developer reference. It is
+offline, ships as a signed miniapp, and never owns a documentation fact: `docs/` is the source of
+truth.
 
 `pnpm-workspace.yaml` includes `superapps/*`, `miniapps/*`, `services/*`, `services/*/*`
 and `packages/*`. It also owns the overrides, patches and build permissions the apps need.

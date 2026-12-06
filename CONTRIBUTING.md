@@ -57,8 +57,8 @@ proves the exact SHA.
 - Do not restate a version. Link to `package.json` or the changelog.
 - A behaviour change updates the page that owns the fact in the same change. A shape change
   updates [Decisions](./docs/developer/reference/decisions.md) and the owning page.
-- Run `mise exec -- node scripts/docs-check.mjs`. For the Help explorer's generated index, run
-  `mise exec -- pnpm docs:index:check`; `mise exec -- pnpm docs:index` regenerates it.
+- Run `mise exec -- node scripts/docs-check.mjs`. For the Help reader's generated pages and indexes,
+  run `mise exec -- pnpm docs:build`.
 
 ## Security and accessibility
 

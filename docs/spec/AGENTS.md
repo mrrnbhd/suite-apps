@@ -46,5 +46,5 @@ Load the clause and the owning file.
 ```sh
 mise exec -- pnpm spec:check
 mise exec -- node scripts/docs-check.mjs
-mise exec -- pnpm docs:index:check
+mise exec -- pnpm docs:build
 ```

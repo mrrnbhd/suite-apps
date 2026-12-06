@@ -29,7 +29,7 @@ run wrote; `--json` prints the structured result. The command writes
    temporary Desk data root, checks `<root>/<id>/<version>/`, the installed manifest, every file hash,
    the installed capabilities and contributions, then removes the version and scans the root again.
 3. **The primary path.** It runs the miniapp's own suite that mounts the miniapp the way the superapp does:
-   Budget, Planner and Canvas open/create, edit, save, export and re-import; Help opens the explorer,
+   Budget, Planner and Canvas open/create, edit, save, export and re-import; Help opens the reader,
    searches the handbook and renders an article.
 4. **The phone smoke.** It runs each miniapp's automated phone-layout tests where they exist. Those
    are jsdom tests: they prove the layout and the named controls, not a 44px measurement or a
@@ -110,12 +110,12 @@ carries its whole payload, not only an entry page.
 | Artifact | `miniapps/help/.dev/help-<version>.suiteminiapp`, built by `pnpm help:miniapp`; version from [its manifest](../../../miniapps/help/pack/miniapp.json) |
 | Signature | `SUITE_MINIAPP_PUBLIC_KEY`, `.sha256` sidecar and every payload hash |
 | Launch metadata | The entry has a CSP naming `default-src 'self'` and `connect-src 'self'` and a module script; this is not a rendered window |
-| Install/remove | Desk's verified path; the archive carries the generated index and compiled handbook pages |
-| Primary path | [`PackExplorer.test.tsx`](../../../miniapps/help/pack/src/PackExplorer.test.tsx) and [`Handbook.test.tsx`](../../../miniapps/help/pack/src/Handbook.test.tsx): the explorer renders from the bundled data, searches the handbook and renders an article |
+| Install/remove | Desk's verified path; the archive carries the audience index and compiled handbook pages |
+| Primary path | [`Handbook.test.tsx`](../../../miniapps/help/pack/src/Handbook.test.tsx): the reader renders a page from each section, searches the handbook and renders an article |
 | Export/import | Not applicable: Help is read-only and has no document or export path |
-| Phone smoke | [`PhoneLayout.test.tsx`](../../../miniapps/help/pack/src/PhoneLayout.test.tsx): the navigator opens as a drawer at phone width and closes without leaving the document |
+| Phone smoke | [`Handbook.test.tsx`](../../../miniapps/help/pack/src/Handbook.test.tsx) "keeps Help's own drawer at phone width": the navigator opens as Help's drawer and closes without leaving the document |
 | Intentionally absent | No capabilities, no document, no editing and no network |
-| #358 still owns | Install the release archive, launch it, search a symbol, cross to the handbook and read a page offline, then do the drawer/TalkBack pass on a phone |
+| #358 still owns | Install the release archive, launch it, search the handbook, cross to the developer documentation and read a page offline, then do the drawer/TalkBack pass on a phone |
 
 ## The `@proof` matrix
 
