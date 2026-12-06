@@ -3,7 +3,7 @@ import type { CanvasPurpose } from "../canvas/purpose";
 import { useRecordRunStore } from "../canvas/recordRun";
 import type { ClipboardEntry } from "../entities/clipboard";
 import { getSession, type SessionCapabilities, sessionCapabilities } from "../session/session";
-import { createAtomStore, storeDoors, useAtomStoreState } from "./atomStore";
+import { createAtomStore, storeDoors, useStoreSelector } from "./atomStore";
 import { type InteractionMode, interactionModePatch, nextInteractionMode } from "./interactionMode";
 import type { MarqueeSlice, MarqueeSubject } from "./marqueeSlice";
 import { marqueeInitial } from "./marqueeSlice";
@@ -920,7 +920,7 @@ const store = createAtomStore<UiValues, UiActions>(initialUiValues, (set, get) =
 }));
 
 function useUiStoreHook<T>(selector: (state: UiState) => T): T {
-  return selector(useAtomStoreState(store));
+  return useStoreSelector(store, selector);
 }
 
 export const useUiStore = Object.assign(useUiStoreHook, storeDoors(store));

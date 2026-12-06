@@ -1,4 +1,4 @@
-import { createAtomStore, storeDoors, useAtomStoreState } from "./atomStore";
+import { createAtomStore, storeDoors, useStoreSelector } from "./atomStore";
 
 /** Where a pin sits in shell coordinates, as the shell measures it now. */
 export interface PinRect {
@@ -62,7 +62,7 @@ const store = createAtomStore<PinValues, PinActions>(initialPins, (set, get) => 
 }));
 
 function usePinStoreHook<T>(selector: (state: PinState) => T): T {
-  return selector(useAtomStoreState(store));
+  return useStoreSelector(store, selector);
 }
 
 export const usePinStore = Object.assign(usePinStoreHook, storeDoors(store));

@@ -1,4 +1,4 @@
-import { createAtomStore, storeDoors, useAtomStoreState } from "../store/atomStore";
+import { createAtomStore, storeDoors, useStoreSelector } from "../store/atomStore";
 import {
   APPEARANCE_STORAGE_KEY,
   type Appearance,
@@ -64,7 +64,7 @@ const store = createAtomStore<AppearanceValues, AppearanceActions>(
 );
 
 function useAppearanceStoreHook<T>(selector: (state: AppearanceState) => T): T {
-  return selector(useAtomStoreState(store));
+  return useStoreSelector(store, selector);
 }
 
 export const useAppearanceStore = Object.assign(useAppearanceStoreHook, storeDoors(store));

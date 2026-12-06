@@ -1,6 +1,6 @@
 import type { ViewDraft } from "../views/draft";
 import { emptyDraft } from "../views/draft";
-import { createAtomStore, storeDoors, useAtomStoreState } from "./atomStore";
+import { createAtomStore, storeDoors, useStoreSelector } from "./atomStore";
 
 /**
  * The views layer's own state: whether it is open, what it is open on, how it is being read, and whether
@@ -163,7 +163,7 @@ const store = createAtomStore<ViewsValues, ViewsActions>(initialViews, (set, get
 }));
 
 function useViewsStoreHook<T>(selector: (state: ViewsState) => T): T {
-  return selector(useAtomStoreState(store));
+  return useStoreSelector(store, selector);
 }
 
 export const useViewsStore = Object.assign(useViewsStoreHook, storeDoors(store));

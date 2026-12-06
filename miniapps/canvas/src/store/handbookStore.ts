@@ -1,5 +1,5 @@
 import type { Target } from "../graph/index.js";
-import { createAtomStore, storeDoors, useAtomStoreState } from "./atomStore";
+import { createAtomStore, storeDoors, useStoreSelector } from "./atomStore";
 
 /**
  * Where the handbook sits, what it is showing, and what explain mode asked it.
@@ -173,7 +173,7 @@ const store = createAtomStore<HandbookValues, HandbookActions>(initialHandbook, 
 });
 
 function useHandbookStoreHook<T>(selector: (state: HandbookState) => T): T {
-  return selector(useAtomStoreState(store));
+  return useStoreSelector(store, selector);
 }
 
 export const useHandbookStore = Object.assign(useHandbookStoreHook, storeDoors(store));

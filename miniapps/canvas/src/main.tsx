@@ -12,6 +12,7 @@ import {
   persistAfterFirstEdit,
   refreshEstimate,
 } from "./storage/durability";
+import { CanvasAtomsProvider } from "./store/atomStore";
 import { initAppearance } from "./theme/useAppearanceStore";
 import "./styles/global.css";
 // One stylesheet per workstream, so parallel work never edits the same file.
@@ -47,7 +48,9 @@ const root = createRoot(container);
 function render(element: ReactNode) {
   root.render(
     <StrictMode>
-      <CanvasErrorBoundary>{element}</CanvasErrorBoundary>
+      <CanvasAtomsProvider>
+        <CanvasErrorBoundary>{element}</CanvasErrorBoundary>
+      </CanvasAtomsProvider>
     </StrictMode>,
   );
 }

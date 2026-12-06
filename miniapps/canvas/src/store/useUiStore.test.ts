@@ -1,4 +1,5 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { act, cleanup, renderHook } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { useUiStore } from "./useUiStore";
 
 function resetUiState() {
@@ -36,6 +37,7 @@ function resetUiState() {
 
 describe("useUiStore", () => {
   beforeEach(resetUiState);
+  afterEach(cleanup);
 
   it("should carry the board id and bump the nonce on every focus request", () => {
     useUiStore.getState().focusCard("card-a", "board-1");
@@ -306,9 +308,32 @@ describe("useUiStore board navigation", () => {
 
   it("should not stack a second placeholder on the first", () => {
     useUiStore.getState().openNewTab();
-    const first = useUiStore.getState();
-    useUiStore.getState().openNewTab();
-    expect(useUiStore.getState()).toBe(first);
+
+    // The guard's behaviour, not the object's identity: a second empty tab has
+    // nothing to show the first does not, so the tab already open stays exactly
+    // as it is and nothing re-renders.
+    const before = {
+      newTab: useUiStore.getState().newTab,
+      activeBoardId: useUiStore.getState().activeBoardId,
+      selectedNodeIds: useUiStore.getState().selectedNodeIds,
+      boardRecency: useUiStore.getState().boardRecency,
+    };
+    let renders = 0;
+    const { result } = renderHook(() => {
+      renders += 1;
+      return useUiStore((state) => state.activeBoardId);
+    });
+    const rendersBefore = renders;
+
+    act(() => useUiStore.getState().openNewTab());
+
+    const after = useUiStore.getState();
+    expect(after.newTab).toBe(before.newTab);
+    expect(after.activeBoardId).toBe(before.activeBoardId);
+    expect(after.selectedNodeIds).toBe(before.selectedNodeIds);
+    expect(after.boardRecency).toBe(before.boardRecency);
+    expect(result.current).toBe(before.activeBoardId);
+    expect(renders).toBe(rendersBefore);
   });
 
   it("should reset editing and focus when the board changes", () => {

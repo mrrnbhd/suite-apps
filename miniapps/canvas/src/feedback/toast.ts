@@ -1,4 +1,4 @@
-import { createAtomStore, storeDoors, useAtomStoreState } from "../store/atomStore";
+import { createAtomStore, storeDoors, useStoreSelector } from "../store/atomStore";
 import { announce } from "./announcer";
 
 /**
@@ -96,7 +96,7 @@ const store = createAtomStore<ToastValues, ToastActions>(initialToasts, (set, ge
 }));
 
 function useToastStoreHook<T>(selector: (state: ToastState) => T): T {
-  return selector(useAtomStoreState(store));
+  return useStoreSelector(store, selector);
 }
 
 export const useToastStore = Object.assign(useToastStoreHook, storeDoors(store));

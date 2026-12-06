@@ -1,4 +1,4 @@
-import { createAtomStore, storeDoors, useAtomStoreState } from "../store/atomStore";
+import { createAtomStore, storeDoors, useStoreSelector } from "../store/atomStore";
 import { WORKSPACE_ID } from "../store/useCanvasStore";
 
 /**
@@ -105,7 +105,7 @@ const store = createAtomStore<BookValues, BookActions>(initialPositions, (set, g
 }));
 
 function useBookStoreHook<T>(selector: (state: BookState) => T): T {
-  return selector(useAtomStoreState(store));
+  return useStoreSelector(store, selector);
 }
 
 export const useBookStore = Object.assign(useBookStoreHook, storeDoors(store));

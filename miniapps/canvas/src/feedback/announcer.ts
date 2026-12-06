@@ -1,4 +1,4 @@
-import { createAtomStore, storeDoors, useAtomStoreState } from "../store/atomStore";
+import { createAtomStore, storeDoors, useStoreSelector } from "../store/atomStore";
 
 /**
  * The one place that speaks to a screen reader.
@@ -45,7 +45,7 @@ const store = createAtomStore<AnnouncerValues, AnnouncerActions>(initialAnnounce
 }));
 
 function useAnnouncerStoreHook<T>(selector: (state: AnnouncerState) => T): T {
-  return selector(useAtomStoreState(store));
+  return useStoreSelector(store, selector);
 }
 
 export const useAnnouncerStore = Object.assign(useAnnouncerStoreHook, storeDoors(store));

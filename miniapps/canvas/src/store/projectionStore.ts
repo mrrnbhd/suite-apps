@@ -1,4 +1,4 @@
-import { createAtomStore, storeDoors, useAtomStoreState } from "./atomStore";
+import { createAtomStore, storeDoors, useStoreSelector } from "./atomStore";
 import { WORKSPACE_ID } from "./useCanvasStore";
 
 /**
@@ -174,7 +174,7 @@ const store = createAtomStore<ProjectionValues, ProjectionActions>(
 );
 
 function useProjectionStoreHook<T>(selector: (state: ProjectionState) => T): T {
-  return selector(useAtomStoreState(store));
+  return useStoreSelector(store, selector);
 }
 
 export const useProjectionStore = Object.assign(useProjectionStoreHook, storeDoors(store));
