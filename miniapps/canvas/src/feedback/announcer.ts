@@ -1,4 +1,4 @@
-import { create } from "zustand";
+import { createAtomStore, storeDoors, useStoreSelector } from "../store/atomStore";
 
 /**
  * The one place that speaks to a screen reader.
@@ -27,13 +27,28 @@ interface AnnouncerState {
   reset: () => void;
 }
 
-export const useAnnouncerStore = create<AnnouncerState>((set) => ({
-  polite: null,
-  assertive: null,
+type ActionKeys = {
+  [K in keyof AnnouncerState]-?: AnnouncerState[K] extends (...args: never[]) => unknown
+    ? K
+    : never;
+}[keyof AnnouncerState];
+
+type AnnouncerValues = Omit<AnnouncerState, ActionKeys>;
+type AnnouncerActions = Pick<AnnouncerState, ActionKeys>;
+
+const initialAnnouncements = (): AnnouncerValues => ({ polite: null, assertive: null });
+
+const store = createAtomStore<AnnouncerValues, AnnouncerActions>(initialAnnouncements, (set) => ({
   setPolite: (polite) => set({ polite }),
   setAssertive: (assertive) => set({ assertive }),
   reset: () => set({ polite: null, assertive: null }),
 }));
+
+function useAnnouncerStoreHook<T>(selector: (state: AnnouncerState) => T): T {
+  return useStoreSelector(store, selector);
+}
+
+export const useAnnouncerStore = Object.assign(useAnnouncerStoreHook, storeDoors(store));
 
 /**
  * The window in which an identical sentence is treated as the same event. Two

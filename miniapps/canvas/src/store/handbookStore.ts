@@ -1,5 +1,5 @@
 import type { Target } from "../graph/index.js";
-import { create } from "zustand";
+import { createAtomStore, storeDoors, useStoreSelector } from "./atomStore";
 
 /**
  * Where the handbook sits, what it is showing, and what explain mode asked it.
@@ -47,6 +47,13 @@ interface HandbookState {
   setScope: (targets: readonly Target[]) => void;
   clearScope: () => void;
 }
+
+type ActionKeys = {
+  [K in keyof HandbookState]-?: HandbookState[K] extends (...args: never[]) => unknown ? K : never;
+}[keyof HandbookState];
+
+type HandbookValues = Omit<HandbookState, ActionKeys>;
+type HandbookActions = Pick<HandbookState, ActionKeys>;
 
 const STORAGE_KEY = "suite.handbook.v1";
 
@@ -121,24 +128,25 @@ function persist(state: HandbookState): void {
   }
 }
 
-const initial = readStored();
+const initialHandbook = (): HandbookValues => ({
+  ...readStored(),
+  articleId: null,
+  scope: [],
+  pane: "handbook",
+  picking: false,
+});
 
-export const useHandbookStore = create<HandbookState>()((set, get) => {
-  const write = (patch: Partial<HandbookState>) => {
+const store = createAtomStore<HandbookValues, HandbookActions>(initialHandbook, (set, get) => {
+  const write = (patch: Partial<HandbookValues>) => {
     set(patch);
     persist(get());
   };
 
   return {
-    ...initial,
-    articleId: null,
-    scope: [],
-    pane: "handbook",
-    picking: false,
-
     toggle: () => write({ open: !get().open }),
     setOpen: (open) => write({ open }),
-    setRect: (which, rect) => write({ [which]: rect }),
+    setRect: (which, rect) =>
+      write(which === "collapsed" ? { collapsed: rect } : { expanded: rect }),
 
     openArticle: (articleId) =>
       write({ articleId, lastArticleId: articleId, open: true, pane: "handbook" }),
@@ -150,7 +158,7 @@ export const useHandbookStore = create<HandbookState>()((set, get) => {
     addToScope: (target) =>
       set((state) =>
         state.scope.some((entry) => entry.kind === target.kind && entry.id === target.id)
-          ? state
+          ? {}
           : { scope: [...state.scope, target], open: true },
       ),
     removeFromScope: (target) =>
@@ -163,6 +171,12 @@ export const useHandbookStore = create<HandbookState>()((set, get) => {
     clearScope: () => set({ scope: [], picking: false }),
   };
 });
+
+function useHandbookStoreHook<T>(selector: (state: HandbookState) => T): T {
+  return useStoreSelector(store, selector);
+}
+
+export const useHandbookStore = Object.assign(useHandbookStoreHook, storeDoors(store));
 
 /** The rect the bubble is drawn at right now: one float with two remembered sizes. */
 export function activeHandbookRect(state: {

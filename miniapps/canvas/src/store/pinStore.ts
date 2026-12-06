@@ -1,4 +1,4 @@
-import { create } from "zustand";
+import { createAtomStore, storeDoors, useStoreSelector } from "./atomStore";
 
 /** Where a pin sits in shell coordinates, as the shell measures it now. */
 export interface PinRect {
@@ -29,9 +29,16 @@ interface PinState {
   clear: () => void;
 }
 
-export const usePinStore = create<PinState>()((set, get) => ({
-  pinned: [],
-  rects: {},
+type ActionKeys = {
+  [K in keyof PinState]-?: PinState[K] extends (...args: never[]) => unknown ? K : never;
+}[keyof PinState];
+
+type PinValues = Omit<PinState, ActionKeys>;
+type PinActions = Pick<PinState, ActionKeys>;
+
+const initialPins = (): PinValues => ({ pinned: [], rects: {} });
+
+const store = createAtomStore<PinValues, PinActions>(initialPins, (set, get) => ({
   pin: (cardId, rect) => {
     const { pinned, rects } = get();
     // Pinning twice is one pin: the second call is a re-measure, not a second copy of the card.
@@ -53,6 +60,12 @@ export const usePinStore = create<PinState>()((set, get) => ({
   },
   clear: () => set({ pinned: [], rects: {} }),
 }));
+
+function usePinStoreHook<T>(selector: (state: PinState) => T): T {
+  return useStoreSelector(store, selector);
+}
+
+export const usePinStore = Object.assign(usePinStoreHook, storeDoors(store));
 
 /** Whether a card is pinned, read outside React so a pointer handler can ask without subscribing. */
 export function isPinned(cardId: string): boolean {

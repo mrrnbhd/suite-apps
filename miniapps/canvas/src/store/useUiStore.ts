@@ -1,13 +1,16 @@
-import { create } from "zustand";
 import type { CanvasMode } from "../canvas/links/linkGesture";
 import type { CanvasPurpose } from "../canvas/purpose";
 import { useRecordRunStore } from "../canvas/recordRun";
 import type { ClipboardEntry } from "../entities/clipboard";
 import { getSession, type SessionCapabilities, sessionCapabilities } from "../session/session";
+import { createAtomStore, storeDoors, useStoreSelector } from "./atomStore";
 import { type InteractionMode, interactionModePatch, nextInteractionMode } from "./interactionMode";
-import { type MarqueeSlice, marqueeActions, marqueeInitial } from "./marqueeSlice";
-import { type ReaderUiSlice, readerUiActions, readerUiInitial } from "./readerUiSlice";
-import { type TourSlice, tourActions, tourInitial } from "./tourSlice";
+import type { MarqueeSlice, MarqueeSubject } from "./marqueeSlice";
+import { marqueeInitial } from "./marqueeSlice";
+import type { ReaderUiSlice } from "./readerUiSlice";
+import { readerUiInitial } from "./readerUiSlice";
+import type { TourSlice } from "./tourSlice";
+import { tourInitial } from "./tourSlice";
 
 /** What a share link used to cover. The dialog that asked is gone; the name stays for its callers. */
 export type ShareScope = "workspace" | "board" | "card" | "selection";
@@ -83,7 +86,7 @@ export type LibraryTab =
 /**
  * Who asked for the library. `mode` means a mode opened it as its own starting
  * point, so leaving that mode closes it again; `reader` is a drawer the person
- * opened and only the person closes.
+ * opened and only the person closes it.
  */
 /**
  * Who put the drawer away, so the same party can bring it back.
@@ -487,66 +490,80 @@ function toggled(current: Record<string, true>, key: string): Record<string, tru
   return next;
 }
 
-export const useUiStore = create<UiState>((set, get) => ({
-  ...sessionCapabilities(getSession()),
-  activeBoardId: null,
-  newTab: false,
-  boardRecency: [],
-  boardViewports: {},
-  typeMenu: null,
-  boardHistory: [],
-  viewportRequest: null,
-  portalEntry: null,
-  ...readerUiInitial,
-  readOnly: getSession().readOnly,
+type ActionKeys = {
+  [K in keyof UiState]-?: UiState[K] extends (...args: never[]) => unknown ? K : never;
+}[keyof UiState];
+
+/** What a surface is doing, without the actions: the payload the atom holds. */
+export type UiValues = Omit<UiState, ActionKeys>;
+
+type UiActions = Pick<UiState, ActionKeys>;
+
+function initialUiValues(): UiValues {
+  return {
+    ...sessionCapabilities(getSession()),
+    readOnly: getSession().readOnly,
+    activeBoardId: null,
+    newTab: false,
+    boardRecency: [],
+    boardViewports: {},
+    typeMenu: null,
+    boardHistory: [],
+    viewportRequest: null,
+    portalEntry: null,
+    ...readerUiInitial,
+    libraryOpen: false,
+    libraryReason: "reader",
+    libraryTab: "inbox",
+    trashedMediaIds: [],
+    selectedNodeIds: [],
+    selectedEdgeIds: [],
+    ...marqueeInitial,
+    dragFollow: null,
+    clipboard: null,
+    selectedSectionIds: [],
+    ...tourInitial,
+    portalOpenRequest: null,
+    libraryDrag: null,
+    linkEndMove: null,
+    editingSectionId: null,
+    editingNodeId: null,
+    editingField: "body",
+    editingSurface: "canvas",
+    focusTarget: null,
+    linkingInProgress: false,
+    interactionMode: "inspect",
+    inspectorNodeId: null,
+    inspectorFieldId: null,
+    expandedCardMeta: {},
+    typeSettingsOpen: false,
+    paletteOpen: false,
+    mode: "place",
+    libraryTypeFilter: [],
+    libraryTagFilter: [],
+    librarySectionFilter: [],
+    libraryScope: "all",
+    libraryFull: false,
+    purpose: "explore",
+    libraryGroupBySection: false,
+    libraryQuery: "",
+    outlineOpen: true,
+    historyOpen: false,
+    appearanceTarget: null,
+    collapsedCards: {},
+    collapsedSections: {},
+    blueprintCardId: null,
+    contextMenu: null,
+    dropOffer: null,
+    selectedConnector: null,
+    shareRequest: null,
+  };
+}
+
+const store = createAtomStore<UiValues, UiActions>(initialUiValues, (set, get) => ({
   setReadOnly: (readOnly) => set({ readOnly }),
   setCapabilities: (capabilities) => set(capabilities),
-  libraryOpen: false,
-  libraryReason: "reader",
-  libraryTab: "inbox",
-  trashedMediaIds: [],
-  selectedNodeIds: [],
-  selectedEdgeIds: [],
-  ...marqueeInitial,
-  dragFollow: null,
-  clipboard: null,
-  selectedSectionIds: [],
-  ...tourInitial,
-  portalOpenRequest: null,
-  libraryDrag: null,
-  linkEndMove: null,
-  editingSectionId: null,
-  editingNodeId: null,
-  editingField: "body",
-  editingSurface: "canvas",
-  focusTarget: null,
-  linkingInProgress: false,
-  interactionMode: "inspect",
-  inspectorNodeId: null,
-  inspectorFieldId: null,
-  expandedCardMeta: {},
-  typeSettingsOpen: false,
-  paletteOpen: false,
-  mode: "place",
-  libraryTypeFilter: [],
-  libraryTagFilter: [],
-  librarySectionFilter: [],
-  libraryScope: "all",
-  libraryFull: false,
-  purpose: "explore",
-  libraryGroupBySection: false,
-  libraryQuery: "",
-  outlineOpen: true,
-  historyOpen: false,
-  appearanceTarget: null,
-  collapsedCards: {},
-  collapsedSections: {},
-  blueprintCardId: null,
-  contextMenu: null,
-  dropOffer: null,
   setDropOffer: (dropOffer) => set({ dropOffer }),
-  selectedConnector: null,
-  shareRequest: null,
   requestShare: (shareRequest) => set({ shareRequest }),
   clearShareRequest: () => set({ shareRequest: null }),
   setActiveBoardId: (activeBoardId) =>
@@ -560,7 +577,7 @@ export const useUiStore = create<UiState>((set, get) => ({
   openNewTab: () =>
     set((state) =>
       state.newTab && state.activeBoardId === null
-        ? state
+        ? {}
         : {
             newTab: true,
             activeBoardId: null,
@@ -578,7 +595,7 @@ export const useUiStore = create<UiState>((set, get) => ({
     set((state) => {
       if (state.activeBoardId === boardId) {
         const boardRecency = withRecent(state.boardRecency, boardId);
-        return boardRecency === state.boardRecency ? state : { boardRecency };
+        return boardRecency === state.boardRecency ? {} : { boardRecency };
       }
       const from = state.activeBoardId;
       const leaving = from
@@ -646,7 +663,7 @@ export const useUiStore = create<UiState>((set, get) => ({
         current.y === viewport.y &&
         current.zoom === viewport.zoom
       ) {
-        return state;
+        return {};
       }
       return { boardViewports: { ...state.boardViewports, [boardId]: viewport } };
     }),
@@ -654,11 +671,10 @@ export const useUiStore = create<UiState>((set, get) => ({
   requestPortalEntry: (request) =>
     // One transition at a time: a second activation during the animation would
     // stack overlays and write a second board switch.
-    set((state) => (state.portalEntry ? state : { portalEntry: request })),
+    set((state) => (state.portalEntry ? {} : { portalEntry: request })),
   clearPortalEntry: () => set({ portalEntry: null }),
   openTypeMenu: (cardId, anchor) => set({ typeMenu: { cardId, anchor } }),
   closeTypeMenu: () => set({ typeMenu: null }),
-  ...readerUiActions(set),
   openCardFocus: (cardFocusId) =>
     // Focus owns the canvas: the drawer would duplicate the same card and
     // reserve a strip of the focus surface.
@@ -685,7 +701,12 @@ export const useUiStore = create<UiState>((set, get) => ({
   emptyMediaTrash: () => set({ trashedMediaIds: [] }),
   setSelectedNodeIds: (selectedNodeIds) => set({ selectedNodeIds }),
   setSelectedEdgeIds: (selectedEdgeIds) => set({ selectedEdgeIds }),
-  ...marqueeActions(set, get),
+  toggleMarqueeSelect: (subject: MarqueeSubject) =>
+    set((state) => {
+      const next = { ...state.marqueeSelects, [subject]: !state.marqueeSelects[subject] };
+      if (!next.cards && !next.links && !next.sections) return {};
+      return { marqueeSelects: next };
+    }),
   setDragFollow: (dragFollow) => set({ dragFollow }),
   setClipboard: (clipboard) => set({ clipboard }),
   setLibraryDrag: (libraryDrag) => set({ libraryDrag }),
@@ -706,13 +727,11 @@ export const useUiStore = create<UiState>((set, get) => ({
         : {}),
     }),
   toggleSection: (id) =>
-    set((state) => {
-      return {
-        selectedSectionIds: state.selectedSectionIds.includes(id)
-          ? state.selectedSectionIds.filter((entry) => entry !== id)
-          : [...state.selectedSectionIds, id],
-      };
-    }),
+    set((state) => ({
+      selectedSectionIds: state.selectedSectionIds.includes(id)
+        ? state.selectedSectionIds.filter((entry) => entry !== id)
+        : [...state.selectedSectionIds, id],
+    })),
   selectSections: (ids) => set({ selectedSectionIds: [...new Set(ids)] }),
   setEditingSection: (editingSectionId) => set({ editingSectionId }),
   setSelectedConnector: (selectedConnector) => set({ selectedConnector }),
@@ -750,8 +769,59 @@ export const useUiStore = create<UiState>((set, get) => ({
       selectedSectionIds: [],
       editingSectionId: null,
     })),
-
-  ...tourActions(set, get),
+  openTour: (tutorialId) =>
+    set((state) => ({
+      tour:
+        state.tour?.tutorialId === tutorialId
+          ? { ...state.tour, panelOpen: true }
+          : { tutorialId, stepIndex: 0, presenting: false, panelOpen: true },
+    })),
+  presentTour: (tutorialId, stepIndex = 0) =>
+    set((state) => ({
+      // A presentation is scoped to a tour, so starting one is the only way into `present`.
+      purpose: "present",
+      tour: {
+        tutorialId,
+        stepIndex:
+          state.tour?.tutorialId === tutorialId ? state.tour.stepIndex : Math.max(0, stepIndex),
+        presenting: true,
+        panelOpen: state.tour?.tutorialId === tutorialId ? state.tour.panelOpen : true,
+      },
+    })),
+  setTourStep: (stepIndex) =>
+    set((state) =>
+      state.tour ? { tour: { ...state.tour, stepIndex: Math.max(0, stepIndex) } } : {},
+    ),
+  setTourPanelOpen: (panelOpen) =>
+    set((state) => (state.tour ? { tour: { ...state.tour, panelOpen } } : {})),
+  // Closing the tour drops the purpose that required it: `present` without a tour is the one
+  // state `setPurpose` refuses to enter, so leaving it behind would be a state the reader cannot
+  // reach intentionally and cannot leave by choosing it again.
+  closeTour: () =>
+    set((state) =>
+      state.purpose === "present" ? { tour: null, purpose: "explore" } : { tour: null },
+    ),
+  openAnnotationKinds: () => set({ annotationKindsOpen: true }),
+  closeAnnotationKinds: () => set({ annotationKindsOpen: false }),
+  openAnnotation: (focusedAnnotationId) => set({ focusedAnnotationId }),
+  clearFocusedAnnotation: () => set({ focusedAnnotationId: null }),
+  requestBookPanel: (bookPanelRequest) => set({ bookPanelRequest }),
+  clearBookPanelRequest: () => set({ bookPanelRequest: null }),
+  toggleCanvasReader: (cardId) =>
+    set((state) => ({
+      canvasReaderCardIds: {
+        ...state.canvasReaderCardIds,
+        [cardId]: !state.canvasReaderCardIds[cardId],
+      },
+    })),
+  setCanvasReader: (cardId, open) =>
+    set((state) => ({
+      canvasReaderCardIds: {
+        ...state.canvasReaderCardIds,
+        [cardId]: open,
+      },
+    })),
+  setFollowPeerId: (followPeerId) => set({ followPeerId }),
   requestPortalOpen: (cardId, boardId) =>
     set({ portalOpenRequest: { cardId, boardId, at: performance.now() } }),
   clearPortalOpenRequest: () => set({ portalOpenRequest: null }),
@@ -778,13 +848,11 @@ export const useUiStore = create<UiState>((set, get) => ({
     })),
   openTypeSettings: () => set({ typeSettingsOpen: true }),
   setPaletteOpen: (paletteOpen) =>
-    set((state) => (state.paletteOpen === paletteOpen ? state : { paletteOpen })),
-  setMode: (mode) => set((state) => (state.mode === mode ? state : { mode })),
+    set((state) => (state.paletteOpen === paletteOpen ? {} : { paletteOpen })),
+  setMode: (mode) => set((state) => (state.mode === mode ? {} : { mode })),
   setInteractionMode: (interactionMode) =>
     set((state) =>
-      state.interactionMode === interactionMode
-        ? state
-        : interactionModePatch(state, interactionMode),
+      state.interactionMode === interactionMode ? {} : interactionModePatch(state, interactionMode),
     ),
   cycleInteractionMode: () =>
     set((state) => interactionModePatch(state, nextInteractionMode(state.interactionMode))),
@@ -813,11 +881,11 @@ export const useUiStore = create<UiState>((set, get) => ({
   setLibraryFull: (libraryFull) => set({ libraryFull }),
   setPurpose: (purpose) =>
     set((state) => {
-      if (state.purpose === purpose) return state;
+      if (state.purpose === purpose) return {};
       // Never a purpose a reader chooses. A control that offered "present" would
       // be offering to present nothing, then asking which tour — a worse way to
       // pick one than opening the tour itself (ADR-0064 §11).
-      if (purpose === "present") return state;
+      if (purpose === "present") return {};
       // A recording ends with the purpose that armed it (ADR-0064 §10): the
       // tutorial card keeps the steps it has, but no further click is a step.
       if (state.purpose === "record") useRecordRunStore.getState().stop();
@@ -850,3 +918,9 @@ export const useUiStore = create<UiState>((set, get) => ({
   openContextMenu: (contextMenu) => set({ contextMenu }),
   closeContextMenu: () => set({ contextMenu: null }),
 }));
+
+function useUiStoreHook<T>(selector: (state: UiState) => T): T {
+  return useStoreSelector(store, selector);
+}
+
+export const useUiStore = Object.assign(useUiStoreHook, storeDoors(store));

@@ -1,6 +1,6 @@
-import { WorkspaceDocument } from "../graph/index.js";
 import { renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
+import { WorkspaceDocument } from "../graph/index.js";
 import { readWorkspace } from "../store/workspaceSnapshotStore";
 import { useWorkspaceBoot } from "./useWorkspaceBoot";
 
@@ -21,7 +21,6 @@ function bootIn(url: string, workspace: WorkspaceDocument): ReturnType<typeof re
       workspace,
       workspaceId: "ws-1",
       workspaceName: "",
-      setWorkspaceName: () => {},
       snapshot: readWorkspace(workspace),
       share: null,
       readOnly: false,

@@ -74,7 +74,6 @@ function boot(
       workspace,
       workspaceId: "ws-1",
       workspaceName: "",
-      setWorkspaceName: () => {},
       snapshot: snapshotOverride ?? readWorkspace(workspace),
       share: null,
       readOnly: false,

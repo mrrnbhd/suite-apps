@@ -1,4 +1,4 @@
-import { create } from "zustand";
+import { createAtomStore, storeDoors, useStoreSelector } from "../store/atomStore";
 import { WORKSPACE_ID } from "../store/useCanvasStore";
 
 /**
@@ -29,6 +29,13 @@ interface BookState {
   readonly positions: Readonly<Record<string, ReadingPosition>>;
   remember: (attachmentId: string, path: string, offset?: number, progress?: number) => void;
 }
+
+type ActionKeys = {
+  [K in keyof BookState]-?: BookState[K] extends (...args: never[]) => unknown ? K : never;
+}[keyof BookState];
+
+type BookValues = Omit<BookState, ActionKeys>;
+type BookActions = Pick<BookState, ActionKeys>;
 
 const STORAGE_KEY = "suite.reader.v1";
 
@@ -74,9 +81,9 @@ export function positionKey(attachmentId: string): string {
   return `${WORKSPACE_ID ?? "local"}/${attachmentId}`;
 }
 
-export const useBookStore = create<BookState>()((set, get) => ({
-  positions: readStored(),
+const initialPositions = (): BookValues => ({ positions: readStored() });
 
+const store = createAtomStore<BookValues, BookActions>(initialPositions, (set, get) => ({
   remember: (attachmentId, path, offset = 0, progress = 0) => {
     const next = {
       ...get().positions,
@@ -96,6 +103,12 @@ export const useBookStore = create<BookState>()((set, get) => ({
     }
   },
 }));
+
+function useBookStoreHook<T>(selector: (state: BookState) => T): T {
+  return useStoreSelector(store, selector);
+}
+
+export const useBookStore = Object.assign(useBookStoreHook, storeDoors(store));
 
 /** Where this reader stopped in this book, or null. */
 export function useBookPosition(attachmentId: string): ReadingPosition | null {

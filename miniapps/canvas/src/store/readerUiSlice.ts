@@ -3,8 +3,8 @@
  * book reader.
  *
  * Split out of `useUiStore` for the reason the shape rule exists: that file is the whole shell's state and it reached
- * the file-length limit, so the cohesive slice leaves rather than the file growing. Zustand keeps one store; this module
- * owns its own fields, its own actions and their prose, and the store spreads the result.
+ * the file-length limit, so the cohesive slice leaves rather than the file growing. The atom store keeps one graph;
+ * this module owns its own fields and their prose, and `useUiStore` holds the actions.
  */
 export interface ReaderUiSlice {
   /** Card shown on the full-canvas focus surface, if any. */
@@ -65,49 +65,3 @@ export const readerUiInitial = {
   | "canvasReaderCardIds"
   | "followPeerId"
 >;
-
-/**
- * The slice's actions: the ones that touch nothing outside it.
- *
- * `openCardFocus` and `closeCardFocus` stay on the store, because opening the focus surface also closes the inspector and
- * closing it ends a focus editing session. Moving a simplified copy here would be two versions of one action, and the
- * simpler one would win by being imported first.
- */
-export function readerUiActions(
-  set: (patch: Partial<ReaderUiSlice> | ((state: ReaderUiSlice) => Partial<ReaderUiSlice>)) => void,
-): Pick<
-  ReaderUiSlice,
-  | "openAnnotationKinds"
-  | "closeAnnotationKinds"
-  | "openAnnotation"
-  | "clearFocusedAnnotation"
-  | "requestBookPanel"
-  | "clearBookPanelRequest"
-  | "toggleCanvasReader"
-  | "setCanvasReader"
-  | "setFollowPeerId"
-> {
-  return {
-    openAnnotationKinds: () => set({ annotationKindsOpen: true }),
-    closeAnnotationKinds: () => set({ annotationKindsOpen: false }),
-    openAnnotation: (focusedAnnotationId) => set({ focusedAnnotationId }),
-    clearFocusedAnnotation: () => set({ focusedAnnotationId: null }),
-    requestBookPanel: (bookPanelRequest) => set({ bookPanelRequest }),
-    clearBookPanelRequest: () => set({ bookPanelRequest: null }),
-    toggleCanvasReader: (cardId) =>
-      set((state) => ({
-        canvasReaderCardIds: {
-          ...state.canvasReaderCardIds,
-          [cardId]: !state.canvasReaderCardIds[cardId],
-        },
-      })),
-    setCanvasReader: (cardId, open) =>
-      set((state) => ({
-        canvasReaderCardIds: {
-          ...state.canvasReaderCardIds,
-          [cardId]: open,
-        },
-      })),
-    setFollowPeerId: (followPeerId) => set({ followPeerId }),
-  };
-}

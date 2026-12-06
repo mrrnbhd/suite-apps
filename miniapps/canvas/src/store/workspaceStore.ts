@@ -1,5 +1,5 @@
+import { useCallback, useEffect, useSyncExternalStore } from "react";
 import type { Board, Card, GraphEdge } from "../graph/index.js";
-import { useEffect, useSyncExternalStore } from "react";
 import type { WorkspaceSnapshot } from "../hooks/snapshotMerge";
 import { useCanvasStore } from "./useCanvasStore";
 import { type WorkspaceSnapshotStore, workspaceSnapshotStore } from "./workspaceSnapshotStore";
@@ -7,6 +7,23 @@ import { type WorkspaceSnapshotStore, workspaceSnapshotStore } from "./workspace
 export function useWorkspaceStore(): WorkspaceSnapshotStore {
   const workspace = useCanvasStore((state) => state.workspace);
   return workspaceSnapshotStore(workspace);
+}
+
+/**
+ * The workspace's own name, read through its meta subscription.
+ *
+ * The name lives in the document's `meta` map, not in the snapshot, so it gets its own external
+ * store: `observeWorkspaceMeta` is the change signal, and a component never keeps a second copy
+ * that a rename or a hydration could leave stale.
+ */
+export function useWorkspaceName(): string {
+  const workspace = useCanvasStore((state) => state.workspace);
+  const subscribe = useCallback(
+    (listener: () => void) => workspace.observeWorkspaceMeta(listener),
+    [workspace],
+  );
+  const get = useCallback(() => workspace.workspaceName(), [workspace]);
+  return useSyncExternalStore(subscribe, get, get);
 }
 
 function useSelect<T>(select: (snapshot: WorkspaceSnapshot) => T): T {
