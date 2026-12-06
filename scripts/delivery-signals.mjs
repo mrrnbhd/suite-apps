@@ -532,41 +532,108 @@ function commitDetail(repo, sha, cache) {
   return entry;
 }
 
+/** The most results the filtered Actions-runs endpoint returns, whatever the page. */
+const RUNS_RESULT_CAP = 1000;
+
+function mapActionRun(run) {
+  return {
+    databaseId: run.id,
+    workflowDatabaseId: run.workflow_id,
+    workflowName: run.name,
+    name: run.display_title ?? run.name,
+    event: run.event,
+    status: run.status,
+    conclusion: run.conclusion,
+    headBranch: run.head_branch,
+    headSha: run.head_sha,
+    createdAt: run.created_at,
+  };
+}
+
 /**
- * Every Actions run created in the window, newest first. `gh run list` caps at
- * 1000, which an active main exceeds inside the 30-day window, so page the REST
- * endpoint instead of treating the cap as a truncated report.
+ * Every Actions run created in the window, newest first.
+ *
+ * The filtered `actions/runs` endpoint returns at most 1000 results in total, no
+ * matter how the pages are numbered, so paging past that cap comes back short
+ * and would silently drop the rest of the window. When the first response's
+ * `total_count` is above the cap, the time window is halved and each half read
+ * on its own until every leaf fits. The halves share their midpoint, so a run
+ * created exactly there can arrive twice; `databaseId` keeps one copy. A leaf
+ * that cannot be split and still exceeds the cap is an error, never a short
+ * list.
  */
-function readActionRuns(repo, window) {
-  const perPage = 100;
-  const maxPages = 50;
-  const runs = [];
-  for (let page = 1; page <= maxPages; page += 1) {
+export function readActionRuns(repo, window, options = {}) {
+  const read = options.read ?? ghJson;
+  const perPage = options.perPage ?? 100;
+  const cap = options.cap ?? RUNS_RESULT_CAP;
+  const maxQueries = options.maxQueries ?? 5000;
+  const collected = new Map();
+  let queries = 0;
+
+  const fetchPage = (start, end, page) => {
+    if (queries >= maxQueries) {
+      throw new Error(
+        `read ${queries} pages of Actions runs without finishing the window: refusing a truncated report`,
+      );
+    }
+    queries += 1;
+    const created = `${start.toISOString()}..${end.toISOString()}`;
     const query =
-      `repos/${repo}/actions/runs?created=${encodeURIComponent(`>=${date(window.start.toISOString())}`)}` +
+      `repos/${repo}/actions/runs?created=${encodeURIComponent(created)}` +
       `&per_page=${perPage}&page=${page}`;
-    const response = ghJson(["api", query]);
+    const response = read(["api", query]);
     const batch = Array.isArray(response?.workflow_runs) ? response.workflow_runs : null;
     if (batch === null) {
       throw new Error(`gh api ${query} did not return workflow_runs`);
     }
-    for (const run of batch) {
-      runs.push({
-        databaseId: run.id,
-        workflowDatabaseId: run.workflow_id,
-        workflowName: run.name,
-        name: run.display_title ?? run.name,
-        event: run.event,
-        status: run.status,
-        conclusion: run.conclusion,
-        headBranch: run.head_branch,
-        headSha: run.head_sha,
-        createdAt: run.created_at,
-      });
+    const total = response?.total_count;
+    if (!Number.isInteger(total) || total < 0) {
+      throw new Error(`gh api ${query} did not return a usable total_count`);
     }
-    if (batch.length < perPage) return runs;
-  }
-  throw new Error(`more than ${maxPages * perPage} runs in the window; narrow --since`);
+    return { batch, total };
+  };
+
+  const collect = (start, end) => {
+    const first = fetchPage(start, end, 1);
+    if (first.total > cap) {
+      const span = end.getTime() - start.getTime();
+      const middle = start.getTime() + Math.floor(span / 2);
+      if (span < 2 || middle <= start.getTime() || middle >= end.getTime()) {
+        throw new Error(
+          `a ${span}ms window still holds ${first.total} Actions runs, above the ${cap}-result API cap; ` +
+            "it cannot be split further without truncating the window",
+        );
+      }
+      collect(start, new Date(middle));
+      collect(new Date(middle), end);
+      return;
+    }
+
+    const pages = Math.max(1, Math.ceil(first.total / perPage));
+    let seen = 0;
+    for (let page = 1; page <= pages; page += 1) {
+      const { batch } = page === 1 ? first : fetchPage(start, end, page);
+      for (const run of batch) {
+        collected.set(run.id, run);
+        seen += 1;
+      }
+    }
+    if (seen < first.total) {
+      throw new Error(
+        `read ${seen} of ${first.total} Actions runs for ` +
+          `${start.toISOString()}..${end.toISOString()}: refusing a truncated window`,
+      );
+    }
+  };
+
+  collect(window.start, window.end);
+  return [...collected.values()]
+    .map(mapActionRun)
+    .sort(
+      (left, right) =>
+        String(right.createdAt).localeCompare(String(left.createdAt)) ||
+        right.databaseId - left.databaseId,
+    );
 }
 
 /** Every main commit the API returns in the window, newest first; capped at 2000. */
