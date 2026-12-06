@@ -30,9 +30,12 @@ steps live in [the pack authoring reference](../../../docs/developer/reference/m
   that changed while the pack was closed and while it is open, and copy a person-chosen folder into
   the pack's own root.
 - `src/sync/` is the pack's sync, over the host's opaque-frame `relay` service. It reuses
-  `@suite/sync` for the protocol and `@suite/miniapp-runtime/relay` for the group, cursor, frame
-  queue and reconnect policy, and the existing Canvas sync dialog and title pill for the interface.
-  `src/sync/architecture.test.ts` pins that split and refuses a `node:` import in the pack. Keys, contacts, relay pins and the
+  `@suite/sync` for the protocol, `@suite/miniapp-runtime/relay` for the group, cursor, frame queue
+  and reconnect policy, and `@suite/miniapp-runtime`'s shared `hostRelaySocket` for the adapter from
+  the relay service to a WebSocket. The pack holds no adapter of its own;
+  `src/sync/architecture.test.ts` fails if one reappears under any name, and refuses a `node:`
+  import in the pack. A send before the host answers queues rather than throws, which is the one
+  point the two former hand-rolled copies disagreed on. Keys, contacts, relay pins and the
   recovery-kit answer live in the pack's own `files` root under `sync/`; none of them is in
   `localStorage` or the host. `src/sync/adapter.ts` implements the same doors the Electron preload
   exposed, so the renderer keeps one sync UI. `service.test.ts` and `adapter.test.ts` cover the

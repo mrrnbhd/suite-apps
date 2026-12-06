@@ -30,6 +30,7 @@ import {
 } from "@suite/sync";
 import type { RelayService } from "@suite/miniapp-runtime";
 import {
+  createHostRelaySocketFactory,
   createRelaySyncLifecycle,
   createSyncStoresFor,
   EchoRefused,
@@ -48,7 +49,6 @@ import {
   writeStoredIdentity,
 } from "./identity.js";
 import { exportKit, importKit } from "./kit.js";
-import { createHostRelaySocketFactory } from "./relaySocket.js";
 
 /**
  * One workspace's sync, owned by the pack.
@@ -173,7 +173,7 @@ export async function createPackSyncService(
   const webSocketFor = (fingerprint: string | null) => {
     if (options.webSocket !== undefined) return options.webSocket;
     if (options.relay === null) throw new Error(NO_RELAY_MESSAGE);
-    return createHostRelaySocketFactory(options.relay, fingerprint);
+    return createHostRelaySocketFactory({ relay: options.relay, fingerprint });
   };
 
   const sync: SyncLifecycle = await createRelaySyncLifecycle({
