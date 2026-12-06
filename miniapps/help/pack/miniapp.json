@@ -1,10 +1,12 @@
 {
   "id": "help",
   "name": "Suite Help",
-  "description": "The repository handbook and code explorer, offline in one pack.",
+  "description": "The repository handbook and developer documentation, offline in one pack.",
   "version": "0.1.11",
   "entry": "index.html",
   "contractVersion": 1,
+  "ring": "stable",
+  "minSuperapp": 1,
   "capabilities": [],
   "platforms": ["desktop", "mobile"]
 }

@@ -27,5 +27,5 @@ The product definition is [`PRODUCT.md`](../PRODUCT.md). The design contract is
 ## The reader
 
 `pnpm docs:dev` starts Suite Help's dev server, the offline reader. It shows the handbook and the
-developer documentation from these files, plus a code explorer. The check path is headless:
-`docs:check`, `docs:index:check` and `docs:build`.
+developer documentation from these files. The check path is headless:
+`docs:check` and `docs:build`.

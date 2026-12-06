@@ -28,9 +28,8 @@ opens, edits, saves, exports and re-imports a canvas. Planner's headless primary
 opens, edits, saves, exports and re-imports a planner; Budget's
 ([`miniapps/budget/pack/src/Render.test.tsx`](../../../miniapps/budget/pack/src/Render.test.tsx))
 does the same for a budget; Help's
-([`PackExplorer.test.tsx`](../../../miniapps/help/pack/src/PackExplorer.test.tsx) and
-[`Handbook.test.tsx`](../../../miniapps/help/pack/src/Handbook.test.tsx)) renders the explorer, searches the
-handbook and renders an article. A person's window pass remains #358. The loss is the screenshots and
+([`Handbook.test.tsx`](../../../miniapps/help/pack/src/Handbook.test.tsx)) opens a page in each section,
+searches the handbook and renders an article. A person's window pass remains #358. The loss is the screenshots and
 trace from a real Electron run, not the primary path.
 
 ## Command

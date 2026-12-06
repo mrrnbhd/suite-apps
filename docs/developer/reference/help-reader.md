@@ -4,21 +4,19 @@ audience: developer
 
 # Suite Help
 
-The documentation app: the code explorer and the handbook in one offline miniapp.
+The documentation app: the handbook and the developer reference in one offline miniapp.
 
 ## What it is
 
 Suite Help is one Vite + React renderer, built as a signed miniapp and opened by Suite Desk or Suite Go.
-Its Electron shell is retired, so the miniapp is the app and the only build. It has two surfaces:
+Its Electron shell is retired, so the miniapp is the app and the only build. It has one surface:
 
-- **Explorer.** Browser and Modules over a generated index of every file and declaration. The
-  index is produced by the TypeScript compiler.
-- **Handbook.** The Markdown pages under `docs/`, compiled by Fumadocs MDX and rendered through the
-  Fumadocs headless source loader in React Router. The handbook and the developer reference are the
-  two reader sections.
+- **The reader.** The Markdown pages under `docs/`, compiled by Fumadocs MDX and rendered through the
+  Fumadocs headless source loader in React Router. The user handbook and the developer documentation
+  are its two sections, and each page opens in the section its frontmatter names.
 
-The app owns no document, has no account and has no network client. The generated index, the
-handbook and the search index ship inside the archive, so a person needs no checkout.
+The app owns no document, has no account and has no network client. The compiled pages, the audience
+index and the search index ship inside the archive, so a person needs no checkout.
 
 ## Theme and mark
 
@@ -33,15 +31,16 @@ inverts with the tile in a light theme; the packaged icon is the same artwork.
 ## Commands
 
 ```sh
-mise exec -- pnpm docs:index        # build miniapps/help/public/data
-mise exec -- pnpm docs:index:check  # validate notes, tours and generated data
-mise exec -- pnpm docs:coverage     # authored vs generated prose
-mise exec -- pnpm docs:explain <node-id>
-mise exec -- pnpm docs:dev          # generate and start the miniapp's Vite dev server
-mise exec -- pnpm docs:build        # generate and build the miniapp renderer
-mise exec -- pnpm docs:clean        # remove .dev, .generated and public/data
-mise exec -- pnpm help:miniapp         # build and sign the miniapp
+mise exec -- pnpm docs:dev        # sync docs and start the miniapp's Vite dev server
+mise exec -- pnpm docs:build      # sync docs and build the miniapp renderer
+mise exec -- pnpm docs:clean      # remove .dev, .generated and public/data
+mise exec -- pnpm help:miniapp    # build and sign the miniapp
 ```
+
+`sync-docs.mjs` mirrors `docs/` into `miniapps/help/.generated/docs/` with the frontmatter and sidebar
+Fumadocs expects, writes the compiled pages' audience index at `public/data/docs.json`, and writes the
+offline search index at `public/data/handbook-search.json`. Those two files are the reader's runtime
+data; `docs:build` regenerates them before Vite bundles the pack.
 
 The renderer, the docs generator and the miniapp build live in [miniapps/help](../../../miniapps/help); its
 [miniapp README](../../../miniapps/help/pack/README.md) records the archive and the reproducibility check.

@@ -10,7 +10,7 @@ import type { Node } from "fumadocs-core/page-tree";
  */
 export type Audience = "user" | "developer";
 
-/** One published page, as `pnpm docs:index` writes it into `/data/docs.json`. */
+/** One published page, as the docs sync writes it into `/data/docs.json`. */
 export type DocsPage = {
   readonly path: string;
   readonly slug: string;
@@ -21,6 +21,18 @@ export type DocsPage = {
 export const SECTION_BASES: Record<Audience, string> = {
   user: "/handbook",
   developer: "/developer",
+};
+
+/**
+ * The docs folder each section already owns.
+ *
+ * The page tree is generated under `docs/`, so a handbook page's tree URL is
+ * `/handbook/handbook/install`. The section's own folder is dropped from the
+ * route, which is why the reader links to `/handbook/install`.
+ */
+export const SECTION_FOLDERS: Record<Audience, string> = {
+  user: "handbook",
+  developer: "developer",
 };
 
 /** The heading each section shows. */
@@ -38,6 +50,40 @@ export const SECTION_INTROS: Record<Audience, string> = {
 /** The other section. */
 export function otherAudience(audience: Audience): Audience {
   return audience === "user" ? "developer" : "user";
+}
+
+/**
+ * Rewrite one generated page-tree URL to the route the section serves.
+ *
+ * Only the repeated section folder is removed; the folder's own index keeps its
+ * name so it does not collide with the section landing.
+ */
+export function sectionRouteForUrl(audience: Audience, url: string): string {
+  const base = SECTION_BASES[audience];
+  const folder = SECTION_FOLDERS[audience];
+  const prefix = `${base}/${folder}/`;
+  if (!url.startsWith(prefix)) return url;
+  const slug = url.slice(prefix.length);
+  return slug === "" ? url : `${base}/${slug}`;
+}
+
+/** The generated page tree with every URL in the section's route form. */
+export function withSectionRoutes(nodes: readonly Node[], audience: Audience): Node[] {
+  return nodes.map((node) => {
+    if (node.type === "page") {
+      return { ...node, url: sectionRouteForUrl(audience, node.url) };
+    }
+    if (node.type === "folder") {
+      return {
+        ...node,
+        ...(node.index === undefined
+          ? {}
+          : { index: { ...node.index, url: sectionRouteForUrl(audience, node.index.url) } }),
+        children: withSectionRoutes(node.children, audience),
+      };
+    }
+    return node;
+  });
 }
 
 /** The route a page opens at inside its section. */

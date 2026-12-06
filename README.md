@@ -110,8 +110,8 @@ running a heavy check.
 ## Documentation
 
 `mise exec -- pnpm docs:dev` starts Suite Help's dev server, the offline reader. It shows the
-handbook, the developer documentation and a code explorer over one index. The check path is
-headless: `docs:check`, `docs:index:check` and `docs:build`.
+handbook and the developer documentation. The check path is headless: `docs:check` and
+`docs:build`.
 
 Start at [docs/README.md](docs/README.md): the [handbook](docs/handbook/README.md) for a person
 using Suite, the [developer documentation](docs/developer/README.md) for a person changing it, and

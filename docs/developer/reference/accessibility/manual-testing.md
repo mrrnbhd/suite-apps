@@ -5,8 +5,8 @@ audience: developer
 # Manual accessibility testing
 
 axe catches roughly a third of real accessibility problems. The shared workbench now renders Canvas,
-Planner and Budget surfaces and Help's explorer sidebar and note, so the axe gate covers those miniapp
-components; Help's app shell and the relay's loopback console have no axe run. The root
+Planner and Budget surfaces and Help's reader, so the axe gate covers those miniapp components; the
+relay's loopback console has no axe run. The root
 [ACCESSIBILITY.md](../../../../ACCESSIBILITY.md) states the target and the printed summary; Sync keeps
 the app-specific console evidence, and Canvas, Desk, Help, Planner, Budget and Go use the root
 statement.

@@ -23,6 +23,15 @@ export const AUDIENCES = ["user", "developer"];
 /** The Help route each section opens at. */
 export const SECTION_BASES = { user: "/handbook", developer: "/developer" };
 
+/**
+ * The docs folder each section already lives in.
+ *
+ * `docs/handbook/` is the user section and `docs/developer/` is the developer
+ * section. The route base and the folder would otherwise repeat (`/handbook/
+ * handbook/install`), so the folder is dropped from a page's section slug.
+ */
+export const SECTION_FOLDERS = { user: "handbook", developer: "developer" };
+
 /** Whether a frontmatter value names one of the two audiences. */
 export function isAudience(value) {
   return value === "user" || value === "developer";
@@ -87,10 +96,27 @@ export function docsSlug(rel) {
     .replace(/\/+$/u, "");
 }
 
+/**
+ * A page's slug inside its section.
+ *
+ * The section's own folder is not repeated: `handbook/install.md` opens at
+ * `/handbook/install`, not `/handbook/handbook/install`. A folder index keeps
+ * its folder name (`developer/README.md` is `/developer/developer`) so it does
+ * not collide with the docs root page, which is the developer section's own
+ * landing at `/developer`.
+ */
+export function sectionSlug(audience, rel) {
+  const folder = SECTION_FOLDERS[audience];
+  if (folder === undefined) throw new Error(`unknown audience: ${audience}`);
+  const slug = docsSlug(rel);
+  const prefix = `${folder}/`;
+  return slug.startsWith(prefix) ? slug.slice(prefix.length) : slug;
+}
+
 /** The URL one page opens at inside its section. */
 export function sectionPath(audience, rel, hash = "") {
   const base = SECTION_BASES[audience];
   if (base === undefined) throw new Error(`unknown audience: ${audience}`);
-  const slug = docsSlug(rel);
+  const slug = sectionSlug(audience, rel);
   return `${base}${slug === "" ? "" : `/${slug}`}${hash}`;
 }

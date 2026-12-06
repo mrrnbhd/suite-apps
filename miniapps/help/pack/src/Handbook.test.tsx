@@ -12,7 +12,7 @@ import { sources } from "@/lib/source";
  *
  * `pnpm --dir miniapps/help sync` writes `.generated/docs`, and `fumadocs-mdx/vite`
  * compiles every page into the bundle; this is the test that the archive has
- * pages, not only the explorer's index JSON. The generated audience index says
+ * pages, not only a generated index. The generated audience index says
  * which page opens where, so the stub below is the smallest one that proves the
  * split: one developer page, one user page and the developer root.
  */
@@ -21,13 +21,13 @@ const docsIndex = {
   pages: [
     { path: "docs/README.md", slug: "", audience: "developer" },
     {
-      path: "docs/developer/developer/reference/miniapp-authoring.md",
-      slug: "developer/reference/miniapp-authoring",
+      path: "docs/developer/reference/miniapp-authoring.md",
+      slug: "reference/miniapp-authoring",
       audience: "developer",
     },
     {
       path: "docs/handbook/install.md",
-      slug: "handbook/install",
+      slug: "install",
       audience: "user",
     },
   ],
@@ -82,7 +82,7 @@ function renderAt(hash: string) {
 
 afterEach(() => {
   vi.unstubAllGlobals();
-  window.history.replaceState(null, "", "#/explore");
+  window.history.replaceState(null, "", "#/handbook");
 });
 
 describe("Help's bundled handbook", () => {
@@ -98,16 +98,25 @@ describe("Help's bundled handbook", () => {
   });
 
   it("renders a developer page with the way back to the handbook", async () => {
-    renderAt("#/developer/developer/reference/miniapp-authoring");
+    renderAt("#/developer/reference/miniapp-authoring");
 
     expect(
       await screen.findByRole("heading", { name: "Miniapp authoring", level: 1 }),
     ).toBeTruthy();
-    // The reader's own navigator is present, so this is the reader and not the explorer's pane.
+    // The reader's own navigator is present, so the page did not fall through to a missing route.
     expect(screen.getByRole("navigation", { name: "Handbook contents" })).toBeTruthy();
 
     fireEvent.click(screen.getByRole("link", { name: /View the user handbook/u }));
     await waitFor(() => expect(window.location.hash).toBe("#/handbook"));
+  });
+
+  it("opens a handbook page at its section route, without repeating the docs folder", async () => {
+    renderAt("#/handbook/install");
+
+    expect(
+      await screen.findByRole("heading", { name: "Install, update and remove apps", level: 1 }),
+    ).toBeTruthy();
+    expect(window.location.hash).toBe("#/handbook/install");
   });
 
   it("opens the user handbook by default and offers the developer documentation", async () => {
@@ -118,11 +127,22 @@ describe("Help's bundled handbook", () => {
     await waitFor(() => expect(window.location.hash).toBe("#/developer"));
   });
 
-  it("takes an old handbook link to the section the page now belongs to", async () => {
+  it("takes a handbook link to the section the page belongs to", async () => {
+    renderAt("#/handbook/reference/miniapp-authoring");
+
+    await waitFor(() =>
+      expect(window.location.hash).toBe("#/developer/reference/miniapp-authoring"),
+    );
+    expect(
+      await screen.findByRole("heading", { name: "Miniapp authoring", level: 1 }),
+    ).toBeTruthy();
+  });
+
+  it("still follows a link that repeats the docs folder", async () => {
     renderAt("#/handbook/developer/reference/miniapp-authoring");
 
     await waitFor(() =>
-      expect(window.location.hash).toBe("#/developer/developer/reference/miniapp-authoring"),
+      expect(window.location.hash).toBe("#/developer/reference/miniapp-authoring"),
     );
     expect(
       await screen.findByRole("heading", { name: "Miniapp authoring", level: 1 }),
@@ -133,7 +153,7 @@ describe("Help's bundled handbook", () => {
 describe("the handbook's navigator across widths", () => {
   it("gives a tablet the shared drawer and closes it when a page is chosen", async () => {
     stubViewport(834);
-    renderAt("#/developer/developer/reference/miniapp-authoring");
+    renderAt("#/developer/reference/miniapp-authoring");
 
     expect(
       await screen.findByRole("heading", { name: "Miniapp authoring", level: 1 }),
@@ -154,7 +174,7 @@ describe("the handbook's navigator across widths", () => {
 
   it("keeps Help's own drawer at phone width", async () => {
     stubViewport(390);
-    renderAt("#/developer/developer/reference/miniapp-authoring");
+    renderAt("#/developer/reference/miniapp-authoring");
 
     expect(
       await screen.findByRole("heading", { name: "Miniapp authoring", level: 1 }),

@@ -117,7 +117,7 @@ cannot resolve it.
 spec-only change, a workflow change, and a root config change. It reads the workspace graph, not a
 hand-maintained app list. A missing edge is a test failure, not a silent skip.
 
-**C4.3** A docs-only change runs `docs-check` and `docs:index:check`; a spec change runs `spec:check`;
+**C4.3** A docs-only change runs `docs-check` and `docs:build`; a spec change runs `spec:check`;
 a workflow change runs the workflow linter. It does not build every app.
 
 **C4.4** The merge queue and the nightly run the whole row set; a manual `nightly` dispatch does the

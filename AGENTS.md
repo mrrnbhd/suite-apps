@@ -162,8 +162,8 @@ that package and its source are the authority over any remembered API.
   link to `package.json` or the changelog.
 - Docs describe the repository as it is. A layout change is a decision in
   `docs/developer/reference/decisions.md` before a page instructs it.
-- Run `node scripts/docs-check.mjs` with any docs change. Run `pnpm docs:index:check` when a page
-  or a code path moves; `pnpm docs:coverage` reports the remaining explorer gaps without failing.
+- Run `node scripts/docs-check.mjs` with any docs change. Run `pnpm docs:build` when a page
+  or the reader's routes move; it syncs the docs and proves the miniapp still builds.
   Canvas also runs its own `docs:check`, `docs:symbols` and `shape`.
 
 If a change needs another app edited to work, stop and coordinate; changing a

@@ -20,14 +20,8 @@ const roots = [];
 function payload(overrides = {}) {
   return {
     "index.html": encoder.encode("<!doctype html>"),
-    "data/tree.json": encoder.encode("{}"),
-    "data/modules.json": encoder.encode("[]"),
-    "data/search.json": encoder.encode("[]"),
-    "data/tours.json": encoder.encode("[]"),
-    "data/tour-membership.json": encoder.encode("{}"),
     "data/handbook-search.json": encoder.encode("[]"),
     "data/docs.json": encoder.encode('{"version":1,"pages":[]}'),
-    "data/modules/apps__help.json": encoder.encode("{}"),
     "assets/index-abc.js": encoder.encode("export {};"),
     ...overrides,
   };
@@ -38,18 +32,18 @@ after(() => {
 });
 
 describe("the bundled corpus", () => {
-  it("accepts the index files, a module file and a compiled asset", () => {
+  it("accepts the audience index, the search index and a compiled asset", () => {
     assert.doesNotThrow(() => checkPayload(payload()));
   });
 
-  it("names a missing index file, an empty Modules view or lost pages", () => {
+  it("names a missing index or lost pages", () => {
     assert.throws(
-      () => checkPayload(payload({ "data/tree.json": undefined })),
-      /missing data\/tree\.json/u,
+      () => checkPayload(payload({ "data/docs.json": undefined })),
+      /missing data\/docs\.json/u,
     );
     assert.throws(
-      () => checkPayload(payload({ "data/modules/apps__help.json": undefined })),
-      /no per-module data files/u,
+      () => checkPayload(payload({ "data/handbook-search.json": undefined })),
+      /missing data\/handbook-search\.json/u,
     );
     assert.throws(
       () => checkPayload(payload({ "assets/index-abc.js": undefined })),

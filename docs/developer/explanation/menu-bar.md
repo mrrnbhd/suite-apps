@@ -74,10 +74,10 @@ the takeover is the compact one. Below `md` the wide zones hide rather than scro
 horizontal overflow at phone widths.
 
 Help is the fourth miniapp to publish into the superapp bar, and the one whose own chrome was the most
-custom. Both its reader and its code explorer detect the bridge and draw no header when hosted: the
-reader drops its fixed top band, and the explorer passes an empty header to `AppShell`. They publish
-the current page name, a **Help sections** menu and, below `md`, a **Contents** toggle. The page's own
-`<h1>` stays visible, so removing the header removes a band, not the document outline.
+custom. Its reader detects the bridge and draws no header when hosted: it passes an empty header to
+`AppShell` and publishes the current page name, a **Help sections** menu and, below `md`, a
+**Contents** toggle. The page's own `<h1>` stays visible, so removing the header removes a band, not
+the document outline.
 
 Planner's and Budget's retired Electron shells auto-hid the native menu on Linux and Windows
 (`autoHideMenuBar`). Their miniapps now publish into Suite Desk's bar, so the superapp owns the native menu.

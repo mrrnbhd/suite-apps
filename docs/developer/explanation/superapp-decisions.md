@@ -258,9 +258,9 @@ sits.
   radiogroup. The superapp still receives values and ids only, never a miniapp's meaning. When the miniapp row
   does not fit, the superapp folds the controls after the first into its own `…` menu built from the same
   descriptors; the nodes stay mounted so no control is lost, and nothing is injected into superapp chrome.
-- Help is the fourth miniapp on the same rule. Both its reader and its explorer detect the bridge and
-  draw no header when hosted, publishing the page name, a **Help sections** menu and, below `md`, a
-  **Contents** toggle. Standalone, no bridge means the miniapp keeps its own header unchanged.
+- Help is the fourth miniapp on the same rule. Its reader detects the bridge and draws no header when
+  hosted, publishing the page name, a **Help sections** menu and, below `md`, a **Contents** toggle.
+  Standalone, no bridge means the miniapp keeps its own header unchanged.
 - Theme is superapp state, not miniapp state. Suite Desk owns the preset, brightness and density on desktop
   (Suite Go owns them on mobile), stores the choice at `<dataRoot>/theme.json`, and paints every miniapp
   view with the resolved CSS variables plus `data-theme`, `data-theme-mode` and the `dark` class. A
