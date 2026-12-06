@@ -1,4 +1,5 @@
 import { compareMiniappPaths, isSafeMiniappPath, type MiniappManifest } from "@suite/miniapp";
+import { Effect, Schema } from "effect";
 import { Unzip, UnzipInflate, Zip, ZipDeflate } from "fflate";
 
 /**
@@ -10,6 +11,12 @@ import { Unzip, UnzipInflate, Zip, ZipDeflate } from "fflate";
  * `..` just as a filesystem write can, and it refuses duplicate names because a map would silently
  * keep only the last one. The manifest stays raw bytes: parsing and verifying it is `@suite/miniapp`'s
  * job, not this reader's.
+ *
+ * `MiniappArchiveError` is a `Schema.TaggedError` whose `code` is still the literal union a caller
+ * branches on. It is thrown from the two exported functions rather than returned, because `fflate`
+ * signals a mid-stream refusal by calling the callback again with the error it threw, and both
+ * superapps catch the class. The thrown form is the interop edge; the decode and the checks
+ * underneath are Effect.
  */
 
 const MIB = 1024 * 1024;
@@ -41,23 +48,29 @@ const OSX_MADE_BY = 19;
 const FILE_TYPE_MASK = 0o17_00_00;
 const REGULAR_FILE = 0o10_00_00;
 
-export type MiniappArchiveErrorCode =
-  | "invalid-zip"
-  | "too-large"
-  | "too-many-files"
-  | "invalid-path"
-  | "duplicate-path"
-  | "missing-manifest"
-  | "not-regular";
+/** The archive's refusal vocabulary as a schema; `code` is still one literal union. */
+export const MiniappArchiveErrorCode = Schema.Literals([
+  "invalid-zip",
+  "too-large",
+  "too-many-files",
+  "invalid-path",
+  "duplicate-path",
+  "missing-manifest",
+  "not-regular",
+]);
+
+export type MiniappArchiveErrorCode = Schema.Schema.Type<typeof MiniappArchiveErrorCode>;
 
 /** A refusal from the archive contract. The code says which rule, and the message is for a person. */
-export class MiniappArchiveError extends Error {
-  readonly code: MiniappArchiveErrorCode;
-
+export class MiniappArchiveError extends Schema.TaggedError<MiniappArchiveError>()(
+  "MiniappArchiveError",
+  {
+    code: MiniappArchiveErrorCode,
+    message: Schema.String,
+  },
+) {
   constructor(code: MiniappArchiveErrorCode, message: string) {
-    super(message);
-    this.name = "MiniappArchiveError";
-    this.code = code;
+    super({ code, message });
   }
 }
 
@@ -79,106 +92,158 @@ export interface MiniappArchive {
   readonly files: ReadonlyMap<string, Uint8Array>;
 }
 
+/** Every limit, with the documented default in place of an absent one. */
+interface ResolvedLimits {
+  readonly maxArchiveBytes: number;
+  readonly maxFileBytes: number;
+  readonly maxTotalBytes: number;
+  readonly maxFiles: number;
+}
+
+function resolveLimits(limits: MiniappArchiveLimits): ResolvedLimits {
+  return {
+    maxArchiveBytes: limits.maxArchiveBytes ?? DEFAULT_MAX_ARCHIVE_BYTES,
+    maxFileBytes: limits.maxFileBytes ?? DEFAULT_MAX_FILE_BYTES,
+    maxTotalBytes: limits.maxTotalBytes ?? DEFAULT_MAX_TOTAL_BYTES,
+    maxFiles: limits.maxFiles ?? DEFAULT_MAX_FILES,
+  };
+}
+
 /**
  * Read a miniapp archive without trusting its zip headers.
  *
  * Declared sizes are checked before decompression; the bytes actually produced are checked again, so
  * an archive that lies about its size cannot decompress past the limit. A failure is always a
  * `MiniappArchiveError` with one of the codes above and a message that names no absolute path.
+ *
+ * `fflate` drives the read through callbacks, so the streaming state lives in one function with
+ * `Effect.tryPromise` around the push and a single tagged failure at the end — the one wrapper this
+ * third-party API needs. `readMiniappArchiveEffect` is that operation; `readMiniappArchive` is the
+ * promise edge the two superapps await.
  */
-export async function readMiniappArchive(
+export function readMiniappArchiveEffect(
   bytes: Uint8Array,
   limits: MiniappArchiveLimits = {},
-): Promise<MiniappArchive> {
-  const maxArchiveBytes = limits.maxArchiveBytes ?? DEFAULT_MAX_ARCHIVE_BYTES;
-  const maxFileBytes = limits.maxFileBytes ?? DEFAULT_MAX_FILE_BYTES;
-  const maxTotalBytes = limits.maxTotalBytes ?? DEFAULT_MAX_TOTAL_BYTES;
-  const maxFiles = limits.maxFiles ?? DEFAULT_MAX_FILES;
+): Effect.Effect<MiniappArchive, MiniappArchiveError> {
+  return Effect.gen(function* (): Effect.gen.Return<MiniappArchive, MiniappArchiveError> {
+    const resolved = resolveLimits(limits);
 
-  if (bytes.byteLength > maxArchiveBytes) {
-    throw new MiniappArchiveError("too-large", "The archive is larger than this superapp accepts.");
-  }
-  if (!looksLikeZip(bytes)) {
-    throw new MiniappArchiveError("invalid-zip", "The archive is not a readable zip file.");
-  }
+    if (bytes.byteLength > resolved.maxArchiveBytes) {
+      return yield* new MiniappArchiveError(
+        "too-large",
+        "The archive is larger than this superapp accepts.",
+      );
+    }
+    if (!looksLikeZip(bytes)) {
+      return yield* new MiniappArchiveError(
+        "invalid-zip",
+        "The archive is not a readable zip file.",
+      );
+    }
 
-  // A zip can carry a symlink or a device node by writing its Unix mode into the
-  // central directory, which `fflate` does not surface. Refuse those entries before
-  // any bytes are decompressed.
-  refuseNonRegularEntries(bytes);
+    // A zip can carry a symlink or a device node by writing its Unix mode into the
+    // central directory, which `fflate` does not surface. Refuse those entries before
+    // any bytes are decompressed.
+    yield* refuseNonRegularEntriesEffect(bytes);
 
-  const files = new Map<string, Uint8Array>();
-  let manifestBytes: Uint8Array | null = null;
-  let entries = 0;
-  let declaredTotal = 0;
-  let receivedTotal = 0;
-  // fflate catches a throwing `ondata` and calls it again with the error, so the first refusal is
-  // remembered and rethrown rather than replaced by a generic `invalid-zip`.
-  let failure: MiniappArchiveError | null = null;
+    return yield* unzipEntries(bytes, resolved);
+  });
+}
 
-  const refuse = (code: MiniappArchiveErrorCode, message: string): never => {
-    const error = new MiniappArchiveError(code, message);
-    failure = error;
-    throw error;
-  };
+/**
+ * The streaming read, as one synchronous step.
+ *
+ * Every refusal throws a `MiniappArchiveError` because that is the only way to stop `fflate`
+ * mid-entry; the caller wraps this once in `Effect.try` and the thrown instance is already the
+ * tagged error. Nothing below the two exported functions can observe the throw.
+ */
+function unzipEntries(
+  bytes: Uint8Array,
+  limits: ResolvedLimits,
+): Effect.Effect<MiniappArchive, MiniappArchiveError> {
+  return Effect.sync((): MiniappArchive | MiniappArchiveError => {
+    const files = new Map<string, Uint8Array>();
+    let manifestBytes: Uint8Array | null = null;
+    let entries = 0;
+    let declaredTotal = 0;
+    let receivedTotal = 0;
+    // fflate cannot be stopped by a return value, so the first refusal is recorded and every later
+    // entry is ignored. The reader reports the first rule broken, which is the one a person can fix.
+    let failure: MiniappArchiveError | null = null;
 
-  try {
+    const refuse = (code: MiniappArchiveErrorCode, message: string): null => {
+      failure ??= new MiniappArchiveError(code, message);
+      return null;
+    };
+
     const unzip = new Unzip((file) => {
+      if (failure !== null) return;
       entries += 1;
-      if (entries > maxFiles) {
+      if (entries > limits.maxFiles) {
         refuse("too-many-files", "The archive has more files than this superapp accepts.");
+        return;
       }
 
       const path = file.name;
       if (!isSafeMiniappPath(path)) {
         refuse("invalid-path", "The archive contains a path that leaves the miniapp.");
+        return;
       }
 
       const isManifest = path === MANIFEST_NAME;
       if (isManifest ? manifestBytes !== null : files.has(path)) {
         refuse("duplicate-path", "The archive contains the same path twice.");
+        return;
       }
 
       const declared = file.originalSize;
       if (declared !== undefined) {
         if (!Number.isSafeInteger(declared) || declared < 0) {
           refuse("invalid-zip", "The archive declares an impossible file size.");
+          return;
         }
-        if (declared > maxFileBytes) {
+        if (declared > limits.maxFileBytes) {
           refuse("too-large", "A file in the archive is larger than this superapp accepts.");
+          return;
         }
         declaredTotal += declared;
-        if (declaredTotal > maxTotalBytes) {
+        if (declaredTotal > limits.maxTotalBytes) {
           refuse(
             "too-large",
             "The archive expands to more than this superapp accepts before decompression.",
           );
+          return;
         }
       }
 
       const chunks: Uint8Array[] = [];
       let received = 0;
       file.ondata = (error, chunk, final) => {
+        if (failure !== null) return;
         if (error !== null) {
-          throw failure ?? new MiniappArchiveError("invalid-zip", "The archive is damaged.");
+          refuse("invalid-zip", "The archive is damaged.");
+          return;
         }
 
         received += chunk.byteLength;
         receivedTotal += chunk.byteLength;
-        if (received > maxFileBytes || receivedTotal > maxTotalBytes) {
+        if (received > limits.maxFileBytes || receivedTotal > limits.maxTotalBytes) {
           refuse(
             "too-large",
             "A file in the archive expanded past the size this superapp accepts.",
           );
+          return;
         }
         if (declared !== undefined && received > declared) {
           refuse("invalid-zip", "The archive grew past the size it declared.");
+          return;
         }
         if (chunk.byteLength > 0) chunks.push(chunk);
         if (!final) return;
 
         if (declared !== undefined && received !== declared) {
           refuse("invalid-zip", "The archive ended before the size it declared.");
+          return;
         }
         const data = join(chunks, received);
         if (isManifest) manifestBytes = data;
@@ -190,20 +255,33 @@ export async function readMiniappArchive(
 
     unzip.register(UnzipInflate);
     unzip.push(bytes, true);
-  } catch (error) {
-    if (error instanceof MiniappArchiveError) throw error;
-    if (failure !== null) throw failure;
-    throw new MiniappArchiveError("invalid-zip", "The archive is not a readable zip file.");
-  }
 
-  if (manifestBytes === null) {
-    throw new MiniappArchiveError(
-      "missing-manifest",
-      "The archive has no miniapp.json at its root.",
-    );
-  }
+    if (failure !== null) return failure;
+    if (manifestBytes === null) {
+      return new MiniappArchiveError(
+        "missing-manifest",
+        "The archive has no miniapp.json at its root.",
+      );
+    }
+    return { manifestBytes, files };
+  }).pipe(
+    Effect.flatMap((result) =>
+      result instanceof MiniappArchiveError ? Effect.fail(result) : Effect.succeed(result),
+    ),
+  );
+}
 
-  return { manifestBytes, files };
+/**
+ * Read a miniapp archive. Promise edge over `readMiniappArchiveEffect`.
+ *
+ * The rejection is the same `MiniappArchiveError` the Effect fails with, so a caller's
+ * `instanceof` check and its `catchTag` describe the same object.
+ */
+export function readMiniappArchive(
+  bytes: Uint8Array,
+  limits: MiniappArchiveLimits = {},
+): Promise<MiniappArchive> {
+  return Effect.runPromise(readMiniappArchiveEffect(bytes, limits));
 }
 
 /**
@@ -218,27 +296,46 @@ export async function readMiniappArchive(
  *
  * A `miniapp.json` in the payload would collide with the manifest the reader looks for, so it is
  * refused here rather than written over.
+ *
+ * `buildMiniappArchiveEffect` is the operation; `buildMiniappArchive` is the synchronous edge both
+ * superapps call, because building an archive is a pure function of its inputs.
  */
+export function buildMiniappArchiveEffect(
+  manifest: MiniappManifest,
+  files: Readonly<Record<string, Uint8Array>>,
+): Effect.Effect<Uint8Array, MiniappArchiveError> {
+  return Effect.gen(function* (): Effect.gen.Return<Uint8Array, MiniappArchiveError> {
+    if (Object.hasOwn(files, MANIFEST_NAME)) {
+      return yield* new MiniappArchiveError(
+        "duplicate-path",
+        "The archive already contains its manifest.",
+      );
+    }
+
+    const entries: Record<string, Uint8Array> = Object.create(null);
+    entries[MANIFEST_NAME] = new TextEncoder().encode(JSON.stringify(manifest, null, 2));
+    for (const path of Object.keys(files).sort(compareMiniappPaths)) {
+      if (!isSafeMiniappPath(path)) {
+        return yield* new MiniappArchiveError(
+          "invalid-path",
+          "A miniapp file path leaves the miniapp.",
+        );
+      }
+      const content = files[path];
+      if (content === undefined) continue;
+      entries[path] = content;
+    }
+
+    return yield* zipEntriesEffect(entries);
+  });
+}
+
+/** Build a miniapp archive. Synchronous edge over `buildMiniappArchiveEffect`. */
 export function buildMiniappArchive(
   manifest: MiniappManifest,
   files: Readonly<Record<string, Uint8Array>>,
 ): Uint8Array {
-  if (Object.hasOwn(files, MANIFEST_NAME)) {
-    throw new MiniappArchiveError("duplicate-path", "The archive already contains its manifest.");
-  }
-
-  const entries: Record<string, Uint8Array> = Object.create(null);
-  entries[MANIFEST_NAME] = new TextEncoder().encode(JSON.stringify(manifest, null, 2));
-  for (const path of Object.keys(files).sort(compareMiniappPaths)) {
-    if (!isSafeMiniappPath(path)) {
-      throw new MiniappArchiveError("invalid-path", "A miniapp file path leaves the miniapp.");
-    }
-    const content = files[path];
-    if (content === undefined) continue;
-    entries[path] = content;
-  }
-
-  return zipEntries(entries);
+  return Effect.runSync(buildMiniappArchiveEffect(manifest, files));
 }
 
 /**
@@ -247,27 +344,49 @@ export function buildMiniappArchive(
  * The streaming writer is deliberate: `zipSync` takes a record and indexes it by name, so an entry
  * called `__proto__` would change that record's prototype instead of becoming a file. This one
  * keeps its entries in an array, where any legal miniapp path is just a name.
+ *
+ * A write failure is reported through `fflate`'s own callback; the null it returns here becomes the
+ * tagged error below, so nothing throws.
  */
-function zipEntries(entries: Readonly<Record<string, Uint8Array>>): Uint8Array {
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-  const archive = new Zip((error, chunk) => {
-    if (error !== null) {
-      throw new MiniappArchiveError("invalid-zip", "The archive could not be written.");
-    }
-    chunks.push(chunk);
-    total += chunk.byteLength;
-  });
+function zipEntriesEffect(
+  entries: Readonly<Record<string, Uint8Array>>,
+): Effect.Effect<Uint8Array, MiniappArchiveError> {
+  return Effect.try({
+    try: (): Uint8Array | null => {
+      const chunks: Uint8Array[] = [];
+      let total = 0;
+      let failed = false;
+      const archive = new Zip((error, chunk) => {
+        if (error !== null) {
+          failed = true;
+          return;
+        }
+        chunks.push(chunk);
+        total += chunk.byteLength;
+      });
 
-  for (const [path, content] of Object.entries(entries)) {
-    const file = new ZipDeflate(path, { level: ZIP_LEVEL });
-    file.mtime = ARCHIVE_MTIME;
-    archive.add(file);
-    file.push(content, true);
-  }
-  archive.end();
+      for (const [path, content] of Object.entries(entries)) {
+        const file = new ZipDeflate(path, { level: ZIP_LEVEL });
+        file.mtime = ARCHIVE_MTIME;
+        archive.add(file);
+        file.push(content, true);
+      }
+      archive.end();
 
-  return join(chunks, total);
+      if (failed) return null;
+      return join(chunks, total);
+    },
+    catch: () => null,
+  }).pipe(
+    Effect.mapError(
+      () => new MiniappArchiveError("invalid-zip", "The archive could not be written."),
+    ),
+    Effect.flatMap((written) =>
+      written === null
+        ? Effect.fail(new MiniappArchiveError("invalid-zip", "The archive could not be written."))
+        : Effect.succeed(written),
+    ),
+  );
 }
 
 function join(chunks: readonly Uint8Array[], size: number): Uint8Array {
@@ -310,10 +429,12 @@ function endOfDirectoryOffset(view: DataView, length: number): number {
  * `fflate` reads does not carry it. Writers that do not name a Unix-like OS (or leave the mode
  * unspecified) are treated as regular files, which is what a miniapp build produces.
  */
-function refuseNonRegularEntries(bytes: Uint8Array): void {
+function refuseNonRegularEntriesEffect(
+  bytes: Uint8Array,
+): Effect.Effect<void, MiniappArchiveError> {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const end = endOfDirectoryOffset(view, bytes.byteLength);
-  if (end < 0) return;
+  if (end < 0) return Effect.void;
 
   let entries = view.getUint16(end + 10, true);
   let offset = view.getUint32(end + 16, true);
@@ -324,9 +445,7 @@ function refuseNonRegularEntries(bytes: Uint8Array): void {
   // the locator rather than walking the wrong bytes.
   if (entries === 0xff_ff || offset === 0xff_ff_ff_ff || size === 0xff_ff_ff_ff) {
     const located = zip64CentralDirectory(view, end, bytes.byteLength);
-    if (located === null) {
-      throw new MiniappArchiveError("invalid-zip", "The archive's directory is not readable.");
-    }
+    if (located === null) return directoryUnreadable();
     entries = located.entries;
     offset = located.offset;
     size = located.size;
@@ -339,17 +458,13 @@ function refuseNonRegularEntries(bytes: Uint8Array): void {
     size < 0 ||
     offset + size > bytes.byteLength
   ) {
-    throw new MiniappArchiveError("invalid-zip", "The archive's directory is not readable.");
+    return directoryUnreadable();
   }
 
   let cursor = offset;
   for (let index = 0; index < entries; index += 1) {
-    if (cursor + CENTRAL_HEADER_BYTES > bytes.byteLength) {
-      throw new MiniappArchiveError("invalid-zip", "The archive's directory is not readable.");
-    }
-    if (view.getUint32(cursor, true) !== CENTRAL_FILE_HEADER) {
-      throw new MiniappArchiveError("invalid-zip", "The archive's directory is not readable.");
-    }
+    if (cursor + CENTRAL_HEADER_BYTES > bytes.byteLength) return directoryUnreadable();
+    if (view.getUint32(cursor, true) !== CENTRAL_FILE_HEADER) return directoryUnreadable();
 
     const madeBy = view.getUint16(cursor + 4, true);
     const flags = view.getUint16(cursor + 8, true);
@@ -358,12 +473,12 @@ function refuseNonRegularEntries(bytes: Uint8Array): void {
     const commentLength = view.getUint16(cursor + 32, true);
     const attributes = view.getUint32(cursor + 38, true);
     const next = cursor + CENTRAL_HEADER_BYTES + nameLength + extraLength + commentLength;
-    if (next > bytes.byteLength) {
-      throw new MiniappArchiveError("invalid-zip", "The archive's directory is not readable.");
-    }
+    if (next > bytes.byteLength) return directoryUnreadable();
 
     if ((flags & 1) !== 0) {
-      throw new MiniappArchiveError("invalid-zip", "The archive contains an encrypted entry.");
+      return Effect.fail(
+        new MiniappArchiveError("invalid-zip", "The archive contains an encrypted entry."),
+      );
     }
 
     const os = madeBy >>> 8;
@@ -371,15 +486,25 @@ function refuseNonRegularEntries(bytes: Uint8Array): void {
       const mode = attributes >>> 16;
       const type = mode & FILE_TYPE_MASK;
       if (type !== 0 && type !== REGULAR_FILE) {
-        throw new MiniappArchiveError(
-          "not-regular",
-          "The archive contains a link or a non-regular file.",
+        return Effect.fail(
+          new MiniappArchiveError(
+            "not-regular",
+            "The archive contains a link or a non-regular file.",
+          ),
         );
       }
     }
 
     cursor = next;
   }
+
+  return Effect.void;
+}
+
+function directoryUnreadable(): Effect.Effect<never, MiniappArchiveError> {
+  return Effect.fail(
+    new MiniappArchiveError("invalid-zip", "The archive's directory is not readable."),
+  );
 }
 
 interface Zip64Directory {

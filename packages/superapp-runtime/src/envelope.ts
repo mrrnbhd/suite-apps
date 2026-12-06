@@ -1,4 +1,4 @@
-import type { z } from "zod";
+import { Effect, Option, Result, Schema, SchemaIssue } from "effect";
 import { base64ToBytes, bytesToBase64 } from "./base64.js";
 import { checkEnvelopeSize, type LimitBreach, MAX_ENVELOPE_BYTES } from "./limits.js";
 
@@ -8,8 +8,12 @@ import { checkEnvelopeSize, type LimitBreach, MAX_ENVELOPE_BYTES } from "./limit
  * The envelope's *shape* belongs to the app — `.canvas` is canvas's, `.planner`
  * is planner's — because a shared envelope shape is the schema coupling the
  * suite exists to avoid. What is shared is how the payload is carried: a base64
- * snapshot, a size ceiling, and a JSON parse that reports every problem instead
- * of throwing.
+ * snapshot, a size ceiling, and a decode that reports every problem instead of
+ * throwing.
+ *
+ * The app's shape arrives as an Effect `Schema`, the one decoder this package
+ * uses, so a refusal is reported in the app's own vocabulary without the two of
+ * them agreeing on a parser.
  */
 
 /** One reason a shape did not match. Structurally the contracts' issue, without the import. */
@@ -35,33 +39,60 @@ export type SnapshotDecode =
   | { readonly ok: false; readonly reason: SnapshotFailure };
 
 /**
+ * `JSON.parse` is the one throwing call in this module; it is wrapped here,
+ * exactly once, and the outcome is a value rather than an exception.
+ */
+function parseJson(text: string): Option.Option<unknown> {
+  return Effect.runSync(
+    Effect.try({ try: (): unknown => JSON.parse(text), catch: () => null }).pipe(Effect.option),
+  );
+}
+
+/**
  * Parse an envelope from disk.
  *
  * The size check runs before `JSON.parse`, on the string length. That counts
  * UTF-16 units rather than bytes, which for base64 payloads — the bulk of every
  * envelope — is the same number; a text file that somehow exceeds the ceiling
  * through multi-byte content is still refused by the shape check downstream.
+ *
+ * A shape that does not match reports every issue, not just the first, so a
+ * person fixing a hand-edited file sees all of them at once.
  */
-export function readEnvelopeJson<T>(schema: z.ZodType<T>, text: string): EnvelopeParse<T> {
+export function readEnvelopeJson<
+  S extends Schema.Constraint & { readonly DecodingServices: never },
+>(schema: S, text: string): EnvelopeParse<S["Type"]> {
   if (text.length > MAX_ENVELOPE_BYTES) return { ok: false, reason: "too-large" };
 
-  let value: unknown;
-  try {
-    value = JSON.parse(text);
-  } catch {
-    return { ok: false, reason: "not-json" };
-  }
+  const parsed = parseJson(text);
+  if (Option.isNone(parsed)) return { ok: false, reason: "not-json" };
+  return decodeEnvelope(schema, parsed.value);
+}
 
-  const parsed = schema.safeParse(value);
-  if (parsed.success) return { ok: true, value: parsed.data };
-  return {
-    ok: false,
-    reason: "not-json",
-    issues: parsed.error.issues.map((issue) => ({
-      path: issue.path.map(String).join("."),
+function decodeEnvelope<S extends Schema.Constraint & { readonly DecodingServices: never }>(
+  schema: S,
+  value: unknown,
+): EnvelopeParse<S["Type"]> {
+  const parsed = Schema.decodeUnknownResult(schema)(value, {
+    errors: "all",
+    onExcessProperty: "error",
+  });
+  if (Result.isSuccess(parsed)) return { ok: true, value: parsed.success };
+
+  const formatted = SchemaIssue.makeFormatterStandardSchemaV1()(parsed.failure.issue);
+  const seen = new Set<string>();
+  const issues: EnvelopeIssue[] = [];
+  for (const issue of formatted.issues) {
+    const entry = {
+      path: (issue.path ?? []).map(String).join("."),
       message: issue.message,
-    })),
-  };
+    };
+    const key = `${entry.path}\u0000${entry.message}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    issues.push(entry);
+  }
+  return { ok: false, reason: "not-json", issues };
 }
 
 /** A snapshot as it appears inside an envelope. */

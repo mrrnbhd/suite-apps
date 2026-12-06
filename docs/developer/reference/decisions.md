@@ -436,6 +436,15 @@ codec, the superapps and the device pass exist.
 - `@suite/miniapp-runtime` is the miniapp-facing `window.suite` contract and the superapp-agnostic
   `createPackHost`; `@suite/superapp-runtime` is the superapp-side scoped file store, locks and backups.
   Neither imports Electron.
+- **The superapp runtime's data layer is Effect and `Schema` (recorded 2026-12-06).** Every decode of
+  untrusted bytes — a file read, an archive entry, a stored consent record, a backup header and manifest,
+  JSON in `node/read.ts`, the scoped file store, the archive reader — goes through `Schema` exactly once,
+  and Zod is gone from the package. Every error is a `Schema.TaggedError`; the old string `code` unions
+  (`FileMechanicsError`, `FileStoreError`, `MiniappArchiveError`, `BackupError`) survive as a literal
+  field on one tagged class, so `catchTag` and a host's `instanceof` name the same value. Where a superapp
+  awaits or catches a method, its signature is unchanged: the public function is a `runPromise`/`runSync`
+  edge over an Effect core, and the Effect form is exported beside it as `…Effect`. Converting the host
+  call sites to the Effect forms is a later slice.
 - A miniapp's `files` capability is a **scoped filesystem**, not an arbitrary path API: relative paths
   inside the miniapp's root, superapp-owned atomic writes, backups and locks; absolute paths, `..`,
   symlinks and non-regular files are refused. External files use a user-consented superapp handle, with

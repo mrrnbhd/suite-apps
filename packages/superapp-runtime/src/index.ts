@@ -1,4 +1,10 @@
-export { type ArchivePathProblem, archivePathProblem, isSafeArchivePath } from "./archivePaths.js";
+export {
+  type ArchivePathProblem,
+  archivePathProblem,
+  archivePathProblemEffect,
+  archivePathProblemSchema,
+  isSafeArchivePath,
+} from "./archivePaths.js";
 export {
   BACKUP_SUFFIX,
   backupFileName,
@@ -9,7 +15,7 @@ export {
   type RetentionOptions,
   type RetentionPlan,
 } from "./backups.js";
-export { base64ToBytes, bytesToBase64 } from "./base64.js";
+export { Base64DecodeFailure, base64ToBytes, bytesToBase64, decodeBase64 } from "./base64.js";
 export {
   decodeSnapshot,
   describeEnvelopeFailure,

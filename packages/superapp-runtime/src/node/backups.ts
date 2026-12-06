@@ -1,7 +1,8 @@
 import { readdir, rm } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
+import { Effect } from "effect";
 import { backupFileName, planRetention } from "../backups.js";
-import { copyFileAtomic } from "./atomic.js";
+import { copyFileAtomicEffect } from "./atomic.js";
 import { FileMechanicsError } from "./errors.js";
 
 /**
@@ -10,6 +11,9 @@ import { FileMechanicsError } from "./errors.js";
  * `@suite/superapp-runtime` decides which names may go; this module copies the current file
  * to a new backup and deletes the rest. The two are split so the decision is a
  * test with no filesystem in it.
+ *
+ * The public functions are promise edges over Effect cores; no superapp imports
+ * this module, so the edges only keep the package's own callers unchanged.
  */
 
 export interface BackupOptions {
@@ -23,10 +27,12 @@ export interface PruneResult {
 }
 
 /** Copy `path` to a stamped backup beside it. Returns the backup's path. */
-export async function writeBackup(path: string, at: Date = new Date()): Promise<string> {
+export function writeBackupEffect(
+  path: string,
+  at: Date,
+): Effect.Effect<string, FileMechanicsError> {
   const backupPath = join(dirname(path), backupFileName(basename(path), at));
-  await copyFileAtomic(path, backupPath);
-  return backupPath;
+  return copyFileAtomicEffect(path, backupPath).pipe(Effect.map(() => backupPath));
 }
 
 /**
@@ -34,35 +40,47 @@ export async function writeBackup(path: string, at: Date = new Date()): Promise<
  *
  * A name that does not parse as one of this file's backups is left alone: it is
  * far more likely to be something the user put there than a stray we own.
+ *
+ * The plan is computed once, from one `readdir`, so a file appearing mid-prune
+ * cannot be judged against a stale listing.
  */
-export async function pruneBackups(
+export function pruneBackupsEffect(
   path: string,
   options: BackupOptions = {},
-): Promise<PruneResult> {
-  const directory = dirname(path);
-  const baseName = basename(path);
+): Effect.Effect<PruneResult, FileMechanicsError> {
+  return Effect.gen(function* () {
+    const directory = dirname(path);
+    const names = yield* Effect.tryPromise({
+      try: () => readdir(directory),
+      catch: (cause) => new FileMechanicsError("prune-failed", directory, cause),
+    });
+    const plan = planRetention(
+      names,
+      options.keepDays === undefined
+        ? { baseName: basename(path) }
+        : { baseName: basename(path), keepDays: options.keepDays },
+    );
 
-  let names: string[];
-  try {
-    names = await readdir(directory);
-  } catch (cause) {
-    throw new FileMechanicsError("prune-failed", directory, cause);
-  }
-
-  const plan = planRetention(
-    names,
-    options.keepDays === undefined ? { baseName } : { baseName, keepDays: options.keepDays },
-  );
-
-  const removed: string[] = [];
-  for (const name of plan.remove) {
-    try {
-      await rm(join(directory, name), { force: true });
+    const removed: string[] = [];
+    for (const name of plan.remove) {
+      const candidate = join(directory, name);
+      yield* Effect.tryPromise({
+        try: () => rm(candidate, { force: true }),
+        catch: (cause) => new FileMechanicsError("prune-failed", candidate, cause),
+      });
       removed.push(name);
-    } catch (cause) {
-      throw new FileMechanicsError("prune-failed", join(directory, name), cause);
     }
-  }
 
-  return { removed, kept: plan.keep };
+    return { removed, kept: plan.keep };
+  });
+}
+
+/** Copy `path` to a stamped backup beside it. Promise edge over the Effect core. */
+export function writeBackup(path: string, at: Date = new Date()): Promise<string> {
+  return Effect.runPromise(writeBackupEffect(path, at));
+}
+
+/** Delete the backups of `path` past the retention window. Promise edge. */
+export function pruneBackups(path: string, options: BackupOptions = {}): Promise<PruneResult> {
+  return Effect.runPromise(pruneBackupsEffect(path, options));
 }
