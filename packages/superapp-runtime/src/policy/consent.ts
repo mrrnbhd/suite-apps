@@ -303,10 +303,30 @@ export const consentEntrySchema = Schema.Struct({
   source: Schema.Literals(["asked", "install", "recents-v1"]),
 });
 
-/** The record's outer shape: a version this build writes and a list it may not trust yet. */
+/**
+ * The two migration flags, each a boolean when it is present.
+ *
+ * Typing them is what makes `{"migrations":"nope"}` a refusal rather than a
+ * record that silently reports "never migrated". The pre-sweep parser coerced a
+ * non-object to `{}`, so a corrupt field quietly re-ran the legacy migration; a
+ * stored record is not a place to guess.
+ */
+const storedMigrationsSchema = Schema.Struct({
+  recents: Schema.optional(Schema.Boolean),
+  notifications: Schema.optional(Schema.Boolean),
+});
+
+/**
+ * The record's outer shape: a version this build writes, a migration flag pair and
+ * an entry list it may not trust yet.
+ *
+ * The outer shape is what makes a corrupt record a quarantine instead of an empty
+ * answer list. Widening any field here to `Unknown` would let a denial be silently
+ * forgotten, so every field is typed even when its contents are not trusted.
+ */
 const storedRecordSchema = Schema.Struct({
   version: Schema.Literal(CONSENT_VERSION),
-  migrations: Schema.optional(Schema.Unknown),
+  migrations: Schema.optional(storedMigrationsSchema),
   entries: Schema.Array(Schema.Unknown),
 });
 
@@ -361,11 +381,6 @@ export function parseConsentRecord(text: string): Effect.Effect<ConsentData, Con
       ),
     );
 
-    const migrated =
-      typeof stored.migrations === "object" && stored.migrations !== null
-        ? (stored.migrations as Record<string, unknown>)
-        : {};
-
     const entries: ConsentEntry[] = [];
     const seen = new Set<string>();
     for (const candidate of stored.entries) {
@@ -380,8 +395,8 @@ export function parseConsentRecord(text: string): Effect.Effect<ConsentData, Con
     return {
       version: CONSENT_VERSION,
       migrations: {
-        recents: migrated.recents === true,
-        notifications: migrated.notifications === true,
+        recents: stored.migrations?.recents === true,
+        notifications: stored.migrations?.notifications === true,
       },
       entries,
     };
