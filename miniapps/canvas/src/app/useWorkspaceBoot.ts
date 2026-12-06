@@ -1,4 +1,3 @@
-import type { Dispatch, SetStateAction } from "react";
 import { useEffect, useRef } from "react";
 import { DEFAULT_CARD_WIDTH } from "../canvas/interactions/multiSelect";
 import { ensureWhiteboardType } from "../cards/whiteboard";
@@ -31,7 +30,6 @@ export function useWorkspaceBoot(args: {
   workspace: WorkspaceDocument;
   workspaceId: string;
   workspaceName: string;
-  setWorkspaceName: Dispatch<SetStateAction<string>>;
   snapshot: WorkspaceSnapshot;
   share: ShareSession | null;
   readOnly: boolean;
@@ -58,7 +56,6 @@ export function useWorkspaceBoot(args: {
     workspace,
     workspaceId,
     workspaceName,
-    setWorkspaceName,
     snapshot,
     share,
     readOnly,
@@ -130,7 +127,6 @@ export function useWorkspaceBoot(args: {
       // the friendly default is applied here too; an existing name always wins.
       if (!workspace.hasWorkspaceName()) {
         workspace.renameWorkspace(DEFAULT_WORKSPACE_NAME);
-        setWorkspaceName(workspace.workspaceName());
       }
       // A workspace created from the launcher starts blank; older workspaces
       // keep the two-card demo they were seeded with.
@@ -182,7 +178,7 @@ export function useWorkspaceBoot(args: {
     // The reference index is derived, so repairing it is safe and idempotent. It
     // runs after the first sync so mentions that arrived offline are indexed too.
     workspace.ensureReferences();
-  }, [ready, synced, workspace, workspaceId, readOnly, share, setWorkspaceName]);
+  }, [ready, synced, workspace, workspaceId, readOnly, share]);
 
   useEffect(() => {
     document.title = `${workspaceName} — Suite`;
@@ -204,25 +200,11 @@ export function useWorkspaceBoot(args: {
     if (!mirror) return;
     try {
       workspace.renameWorkspace(mirror);
-      setWorkspaceName(workspace.workspaceName());
     } catch {
       // A name that no longer validates stays in the mirror; the document keeps
       // its derived label rather than failing the boot.
     }
-  }, [ready, synced, share, readOnly, workspace, workspaceId, setWorkspaceName]);
-
-  // The document is the truth for its own name, but the shell seeds its display
-  // state before the document hydrates, so the canvas showed "Untitled workspace"
-  // while the launcher — which reads the local mirror — showed the real name.
-  // Adopt the stored name as soon as it is readable. A share keeps its own label,
-  // and a rename already writes to the document before it updates the state, so
-  // this can never undo what someone just typed.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: synced is a re-read trigger, not an input.
-  useEffect(() => {
-    if (!ready || share) return;
-    if (!workspace.hasWorkspaceName()) return;
-    setWorkspaceName(workspace.workspaceName());
-  }, [ready, synced, workspace, share, setWorkspaceName]);
+  }, [ready, synced, share, readOnly, workspace, workspaceId]);
 
   // Every icon the document names, asked for once, so the first paint after a reload
   // already has them. A glyph asks for its own set on mount too; this only removes the

@@ -1,4 +1,4 @@
-import { create } from "zustand";
+import { createAtomStore, storeDoors, useAtomStoreState } from "./atomStore";
 import { WORKSPACE_ID } from "./useCanvasStore";
 
 /**
@@ -46,6 +46,15 @@ interface ProjectionState {
   /** A view that no longer exists takes its projection with it. */
   forget: (viewId: string) => void;
 }
+
+type ActionKeys = {
+  [K in keyof ProjectionState]-?: ProjectionState[K] extends (...args: never[]) => unknown
+    ? K
+    : never;
+}[keyof ProjectionState];
+
+type ProjectionValues = Omit<ProjectionState, ActionKeys>;
+type ProjectionActions = Pick<ProjectionState, ActionKeys>;
 
 const STORAGE_KEY = "suite.projection.v1";
 const CORNERS_KEY = "suite.projection.corners.v1";
@@ -109,55 +118,66 @@ function persistCorners(corners: Readonly<Record<string, FloatCorner>>): void {
   }
 }
 
-export const useProjectionStore = create<ProjectionState>()((set, get) => {
-  const write = (byWorkspace: Record<string, Projection>) => {
-    persist(byWorkspace);
-    set({ byWorkspace });
-  };
-
-  return {
-    byWorkspace: readStored(),
-    corners: readCorners(),
-
-    setCorner: (corner) => {
-      const next = { ...get().corners, [PROJECTION_KEY]: corner };
-      persistCorners(next);
-      set({ corners: next });
-    },
-
-    project: (viewId) => {
-      const existing = get().byWorkspace[PROJECTION_KEY];
-      write({
-        ...get().byWorkspace,
-        [PROJECTION_KEY]: {
-          viewId,
-          // The reader's own toggles survive a change of view: they describe how they like to read,
-          // not what they are reading.
-          fade: existing?.fade ?? true,
-          outline: existing?.outline ?? true,
-        },
-      });
-    },
-
-    stop: () => {
-      const { [PROJECTION_KEY]: _stopped, ...rest } = get().byWorkspace;
-      write(rest);
-    },
-
-    setToggles: (patch) => {
-      const current = get().byWorkspace[PROJECTION_KEY];
-      if (current === undefined) return;
-      write({ ...get().byWorkspace, [PROJECTION_KEY]: { ...current, ...patch } });
-    },
-
-    forget: (viewId) => {
-      const current = get().byWorkspace[PROJECTION_KEY];
-      if (current?.viewId !== viewId) return;
-      const { [PROJECTION_KEY]: _gone, ...rest } = get().byWorkspace;
-      write(rest);
-    },
-  };
+const initialProjection = (): ProjectionValues => ({
+  byWorkspace: readStored(),
+  corners: readCorners(),
 });
+
+const store = createAtomStore<ProjectionValues, ProjectionActions>(
+  initialProjection,
+  (set, get) => {
+    const write = (byWorkspace: Record<string, Projection>) => {
+      persist(byWorkspace);
+      set({ byWorkspace });
+    };
+
+    return {
+      setCorner: (corner) => {
+        const next = { ...get().corners, [PROJECTION_KEY]: corner };
+        persistCorners(next);
+        set({ corners: next });
+      },
+
+      project: (viewId) => {
+        const existing = get().byWorkspace[PROJECTION_KEY];
+        write({
+          ...get().byWorkspace,
+          [PROJECTION_KEY]: {
+            viewId,
+            // The reader's own toggles survive a change of view: they describe how they like to read,
+            // not what they are reading.
+            fade: existing?.fade ?? true,
+            outline: existing?.outline ?? true,
+          },
+        });
+      },
+
+      stop: () => {
+        const { [PROJECTION_KEY]: _stopped, ...rest } = get().byWorkspace;
+        write(rest);
+      },
+
+      setToggles: (patch) => {
+        const current = get().byWorkspace[PROJECTION_KEY];
+        if (current === undefined) return;
+        write({ ...get().byWorkspace, [PROJECTION_KEY]: { ...current, ...patch } });
+      },
+
+      forget: (viewId) => {
+        const current = get().byWorkspace[PROJECTION_KEY];
+        if (current?.viewId !== viewId) return;
+        const { [PROJECTION_KEY]: _gone, ...rest } = get().byWorkspace;
+        write(rest);
+      },
+    };
+  },
+);
+
+function useProjectionStoreHook<T>(selector: (state: ProjectionState) => T): T {
+  return selector(useAtomStoreState(store));
+}
+
+export const useProjectionStore = Object.assign(useProjectionStoreHook, storeDoors(store));
 
 /** The projection this reader has on this board, or null. */
 export function useProjection(): Projection | null {

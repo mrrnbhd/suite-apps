@@ -1,5 +1,5 @@
 import type { PaletteSwatch, WorkspaceDocument, WorkspaceMediaItem } from "../graph/index.js";
-import type { CSSProperties, Dispatch, RefObject, SetStateAction } from "react";
+import type { CSSProperties, RefObject } from "react";
 import { lazy, Suspense, useMemo, useState } from "react";
 import { BoardOutlineHost } from "../canvas/BoardOutline";
 import { CanvasBoard } from "../canvas/CanvasBoard";
@@ -93,7 +93,6 @@ export interface WorkspaceShellViewProps {
   workspaceId: string;
   workspace: WorkspaceDocument;
   workspaceName: string;
-  setWorkspaceName: Dispatch<SetStateAction<string>>;
   inRoom: boolean;
   readOnly: boolean;
   activeBoardId: string | null;
@@ -197,7 +196,6 @@ export function WorkspaceShellView({
   workspaceId,
   workspace,
   workspaceName,
-  setWorkspaceName,
   readOnly,
   activeBoardId,
   activeBoardName,
@@ -384,7 +382,6 @@ export function WorkspaceShellView({
             try {
               workspace.renameWorkspace(name);
               rememberWorkspaceName(workspaceId, workspace.workspaceName());
-              setWorkspaceName(workspace.workspaceName());
               return null;
             } catch (cause) {
               return cause instanceof Error ? cause.message : "Could not rename the workspace.";

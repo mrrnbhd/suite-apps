@@ -1,4 +1,4 @@
-import { create } from "zustand";
+import { createAtomStore, storeDoors, useAtomStoreState } from "../store/atomStore";
 import { announce } from "./announcer";
 
 /**
@@ -59,16 +59,22 @@ interface ToastState {
   clear: () => void;
 }
 
-export const useToastStore = create<ToastState>((set) => ({
-  toasts: [],
+type ActionKeys = {
+  [K in keyof ToastState]-?: ToastState[K] extends (...args: never[]) => unknown ? K : never;
+}[keyof ToastState];
+
+type ToastValues = Omit<ToastState, ActionKeys>;
+type ToastActions = Pick<ToastState, ActionKeys>;
+
+const initialToasts = (): ToastValues => ({ toasts: [] });
+
+const store = createAtomStore<ToastValues, ToastActions>(initialToasts, (set, get) => ({
   push: (toast) => {
     // The same failure repeats: a refused write fires on every keystroke, and
     // four copies of one sentence is not four pieces of news.
-    const existing = useToastStore
-      .getState()
-      .toasts.find(
-        (candidate) => candidate.message === toast.message && candidate.tone === toast.tone,
-      );
+    const existing = get().toasts.find(
+      (candidate) => candidate.message === toast.message && candidate.tone === toast.tone,
+    );
     if (existing) {
       set((state) => ({
         toasts: state.toasts.map((candidate) =>
@@ -88,6 +94,12 @@ export const useToastStore = create<ToastState>((set) => ({
   dismiss: (id) => set((state) => ({ toasts: state.toasts.filter((toast) => toast.id !== id) })),
   clear: () => set({ toasts: [] }),
 }));
+
+function useToastStoreHook<T>(selector: (state: ToastState) => T): T {
+  return selector(useAtomStoreState(store));
+}
+
+export const useToastStore = Object.assign(useToastStoreHook, storeDoors(store));
 
 let sequence = 0;
 

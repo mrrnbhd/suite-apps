@@ -1,5 +1,5 @@
 import { ReactFlowProvider, useOnViewportChange, useReactFlow } from "@xyflow/react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import { shellPaletteItems } from "./app/palette";
 import { StaleBuildNotice } from "./app/StaleBuildNotice";
 import { useBoardDerivations } from "./app/useBoardDerivations";
@@ -41,7 +41,7 @@ import { useProjectionStore } from "./store/projectionStore";
 import { useCanvasStore } from "./store/useCanvasStore";
 import { useUiStore } from "./store/useUiStore";
 import { useViewsStore } from "./store/viewsStore";
-import { useWorkspaceSnapshot } from "./store/workspaceStore";
+import { useWorkspaceName, useWorkspaceSnapshot } from "./store/workspaceStore";
 import { SettingsHost } from "./styles/SettingsDialog";
 import { useHostTheme } from "./theme/hostTheme";
 import { viewsEnabled } from "./views/availability";
@@ -98,7 +98,7 @@ function WorkspaceShell({
   share: ShareSession | null;
 }) {
   const workspace = useCanvasStore((state) => state.workspace);
-  const [workspaceName, setWorkspaceName] = useState(() => workspace.workspaceName());
+  const workspaceName = useWorkspaceName();
   const connect = useCanvasStore((state) => state.connect);
   const provider = useCanvasStore((state) => state.provider);
   const presence = useCanvasStore((state) => state.presence);
@@ -257,7 +257,6 @@ function WorkspaceShell({
     workspace,
     workspaceId,
     workspaceName,
-    setWorkspaceName,
     snapshot,
     share,
     readOnly,
@@ -705,7 +704,6 @@ function WorkspaceShell({
         workspaceId={workspaceId}
         workspace={workspace}
         workspaceName={workspaceName}
-        setWorkspaceName={setWorkspaceName}
         inRoom={inRoom}
         readOnly={readOnly}
         activeBoardId={activeBoardId}

@@ -1,6 +1,6 @@
-import { create } from "zustand";
 import type { ViewDraft } from "../views/draft";
 import { emptyDraft } from "../views/draft";
+import { createAtomStore, storeDoors, useAtomStoreState } from "./atomStore";
 
 /**
  * The views layer's own state: whether it is open, what it is open on, how it is being read, and whether
@@ -65,7 +65,14 @@ interface ViewsState {
   clearDeleted: () => void;
 }
 
-export const useViewsStore = create<ViewsState>()((set, get) => ({
+type ActionKeys = {
+  [K in keyof ViewsState]-?: ViewsState[K] extends (...args: never[]) => unknown ? K : never;
+}[keyof ViewsState];
+
+type ViewsValues = Omit<ViewsState, ActionKeys>;
+type ViewsActions = Pick<ViewsState, ActionKeys>;
+
+const initialViews = (): ViewsValues => ({
   open: false,
   editingId: null,
   draft: null,
@@ -77,7 +84,9 @@ export const useViewsStore = create<ViewsState>()((set, get) => ({
   pickBase: null,
   deleted: null,
   pendingCardId: null,
+});
 
+const store = createAtomStore<ViewsValues, ViewsActions>(initialViews, (set, get) => ({
   openLayer: (viewId) =>
     set({
       open: true,
@@ -152,6 +161,12 @@ export const useViewsStore = create<ViewsState>()((set, get) => ({
   noteDeleted: (view) => set({ deleted: view, editingId: null, drilldown: null }),
   clearDeleted: () => set({ deleted: null }),
 }));
+
+function useViewsStoreHook<T>(selector: (state: ViewsState) => T): T {
+  return selector(useAtomStoreState(store));
+}
+
+export const useViewsStore = Object.assign(useViewsStoreHook, storeDoors(store));
 
 /** The pins a draft or a saved view currently holds, from whichever is open. */
 export function activePins(state: {

@@ -1,4 +1,4 @@
-import { create } from "zustand";
+import { createAtomStore, storeDoors, useAtomStoreState } from "../store/atomStore";
 import {
   APPEARANCE_STORAGE_KEY,
   type Appearance,
@@ -14,6 +14,15 @@ interface AppearanceState {
   reset: () => void;
 }
 
+type ActionKeys = {
+  [K in keyof AppearanceState]-?: AppearanceState[K] extends (...args: never[]) => unknown
+    ? K
+    : never;
+}[keyof AppearanceState];
+
+type AppearanceValues = Omit<AppearanceState, ActionKeys>;
+type AppearanceActions = Pick<AppearanceState, ActionKeys>;
+
 function paint(appearance: Appearance): Appearance {
   if (typeof document !== "undefined") {
     applyAppearance(appearance, document.documentElement);
@@ -21,37 +30,44 @@ function paint(appearance: Appearance): Appearance {
   return appearance;
 }
 
-const initial = readStoredAppearance(
-  typeof window !== "undefined" ? window.localStorage : undefined,
-);
+const initialAppearance = (): AppearanceValues => ({
+  appearance: readStoredAppearance(typeof window !== "undefined" ? window.localStorage : undefined),
+});
 
 /**
  * Reader appearance (ADR-0071).
  *
- * Zustand because it is UI state and only UI state — a preference, not a paint on any
+ * One atom because it is UI state and only UI state — a preference, not a paint on any
  * record. `set` writes through to local storage on every change: a reader who moves the
  * radius slider expects the next reload to still have it, and there is nothing to undo
  * about a device preference.
  */
-export const useAppearanceStore = create<AppearanceState>((set, get) => ({
-  appearance: initial,
+const store = createAtomStore<AppearanceValues, AppearanceActions>(
+  initialAppearance,
+  (set, get) => ({
+    set: (patch) => {
+      const next = paint({ ...get().appearance, ...patch });
+      if (typeof window !== "undefined") {
+        window.localStorage.setItem(APPEARANCE_STORAGE_KEY, JSON.stringify(next));
+      }
+      set({ appearance: next });
+    },
 
-  set: (patch) => {
-    const next = paint({ ...get().appearance, ...patch });
-    if (typeof window !== "undefined") {
-      window.localStorage.setItem(APPEARANCE_STORAGE_KEY, JSON.stringify(next));
-    }
-    set({ appearance: next });
-  },
+    reset: () => {
+      const next = paint(DEFAULT_APPEARANCE);
+      if (typeof window !== "undefined") {
+        window.localStorage.removeItem(APPEARANCE_STORAGE_KEY);
+      }
+      set({ appearance: next });
+    },
+  }),
+);
 
-  reset: () => {
-    const next = paint(DEFAULT_APPEARANCE);
-    if (typeof window !== "undefined") {
-      window.localStorage.removeItem(APPEARANCE_STORAGE_KEY);
-    }
-    set({ appearance: next });
-  },
-}));
+function useAppearanceStoreHook<T>(selector: (state: AppearanceState) => T): T {
+  return selector(useAtomStoreState(store));
+}
+
+export const useAppearanceStore = Object.assign(useAppearanceStoreHook, storeDoors(store));
 
 /** Apply the stored preferences at boot, before the first paint of the canvas. */
 export function initAppearance(): void {

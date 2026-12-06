@@ -16,6 +16,7 @@
     "check:full": "pnpm typecheck && pnpm test && pnpm handbook:check"
   },
   "dependencies": {
+    "@effect/atom-react": "4.2.0",
     "@excalidraw/excalidraw": "0.18.1",
     "@iconify-json/lucide": "^1.2.147",
     "@noble/ciphers": "^2.4.0",
