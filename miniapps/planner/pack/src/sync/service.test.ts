@@ -1,11 +1,19 @@
 import { toSyncWorkspaceId as syncWorkspaceId } from "./service";
 import type { RelayConnection, RelayService } from "@suite/miniapp-runtime";
-import { deriveFriendCode } from "@suite/sync";
+import {
+  deriveFriendCode,
+  type FriendInviteBody,
+  formatInvite,
+  friendInvitePayload,
+} from "@suite/sync";
+import { Effect } from "effect";
 import { afterEach, describe, expect, it, vi } from "@effect/vitest";
 
 import { WorkspaceDocument } from "../core/index.js";
 import type { FilesService } from "@suite/miniapp-runtime";
 import { memoryScopedFiles } from "../test/scopedFiles";
+import { packStoreFiles } from "./files";
+import { loadOrCreateIdentity } from "./identity";
 import { createPlannerSync, type PlannerSync } from "./service";
 
 const now = new Date("2026-11-24T09:00:00.000Z");
@@ -181,6 +189,65 @@ describe("Planner's pack sync", () => {
     // The host carries opaque bytes: not the task title, not a snapshot field.
     expect(wire.some((text) => text.includes("A secret task title"))).toBe(false);
     expect(wire.some((text) => text.includes("scheduledFor"))).toBe(false);
+  });
+});
+
+describe("the clock a runtime verifies an invitation against", () => {
+  it("accepts an invite live against the injected clock and stale against the wall clock, and refuses one stale against the injected clock", async () => {
+    const joinerFiles = memoryScopedFiles();
+    const joiner = createPlannerSync({
+      host: { files: joinerFiles.service as unknown as FilesService, relay: fakeRelay().relay },
+      workspace: async () => "workspace_1",
+      onDocumentUpdate: () => undefined,
+      onDocumentSnapshot: () => null,
+      now: () => now,
+    });
+    running.push(joiner);
+    const own = await joiner.info();
+    if (own.workspaceId === null) throw new Error("the joiner has no workspace");
+
+    // A separate installation writes the invitation, so it is a contact rather than
+    // this device talking to itself.
+    const owner = await Effect.runPromise(
+      loadOrCreateIdentity(
+        packStoreFiles(memoryScopedFiles().service as unknown as FilesService),
+      ),
+    );
+    const ownerCode = deriveFriendCode(owner.publicKey);
+    await joiner.addContact({ code: ownerCode, name: "Ada" });
+
+    const inviteFor = (expiresAt: Date): string => {
+      const body: FriendInviteBody = {
+        from: { deviceId: owner.deviceId, publicKey: owner.publicKey },
+        relay: { url: "ws://127.0.0.1:8787/sync", fingerprint: null },
+        workspace: own.workspaceId as string,
+        invite: "b".repeat(64),
+        to: own.friendCode,
+        expiresAt: expiresAt.toISOString(),
+        nonce: "n".repeat(16),
+      };
+      return formatInvite({
+        host: body.relay.url,
+        workspaceId: body.workspace,
+        inviteId: body.invite,
+        friend: { ...body, signature: owner.sign(friendInvitePayload(body)) },
+      });
+    };
+
+    // The wall clock is a day past the injected one, so an invitation written from the
+    // injected clock has expired against it. Verification must read the injected clock:
+    // the fake relay has no host behind it, so an accepted invitation reads "waiting"
+    // and a refused one rejects before anything is sent.
+    vi.setSystemTime(new Date(now.getTime() + 24 * 60 * 60 * 1000 + 60 * 1000));
+    try {
+      const live = inviteFor(new Date(now.getTime() + 60 * 60 * 1000));
+      expect((await joiner.join(live)).status).toEqual({ state: "waiting" });
+
+      const stale = inviteFor(new Date(now.getTime() - 60 * 60 * 1000));
+      await expect(joiner.join(stale)).rejects.toThrow(/not valid: expired/u);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

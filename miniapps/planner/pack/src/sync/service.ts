@@ -105,6 +105,15 @@ interface Runtime {
   readonly identity: PackSyncIdentity;
   readonly stores: SyncStores;
   readonly lifecycle: SyncLifecycle;
+  /**
+   * The clock this runtime verifies against.
+   *
+   * It is the one the superapp injected, not the wall clock, so an invitation is
+   * checked against the same instant it was issued from. Reading `new Date()` here
+   * instead would let an invite written from an injected clock expire against a
+   * different one.
+   */
+  readonly now: () => Date;
   contacts: readonly SyncContact[];
 }
 
@@ -261,6 +270,9 @@ export function createPlannerSync(options: PlannerSyncOptions): PlannerSync {
         identity,
         stores,
         lifecycle,
+        // The clock the superapp injected, kept once so issuance and verification
+        // cannot disagree about "now".
+        now: options.now ?? (() => new Date()),
         contacts: yield* Effect.tryPromise({
           try: () => stores.contacts.load(),
           catch: failure,
@@ -473,9 +485,7 @@ export function createPlannerSync(options: PlannerSyncOptions): PlannerSync {
             return yield* inviteFailure("Sync is not connected, so no invitation was written.");
           }
 
-          const expiresAt = new Date(
-            (options.now?.() ?? new Date()).getTime() + INVITE_LIFETIME_MS,
-          ).toISOString();
+          const expiresAt = new Date(current.now().getTime() + INVITE_LIFETIME_MS).toISOString();
           const inviteId = randomHex(32);
           let target: string | undefined;
           if (to !== undefined) {
@@ -661,6 +671,6 @@ function resolveFriendInviteFor(
   friend: FriendInvite,
 ): { readonly ok: true } | { readonly ok: false; readonly reason: string } {
   const ownCode = deriveFriendCode(current.identity.publicKey);
-  const resolution = resolveInvite(friend, current.contacts, ownCode);
+  const resolution = resolveInvite(friend, current.contacts, ownCode, current.now());
   return resolution.ok ? { ok: true } : { ok: false, reason: resolution.reason };
 }
