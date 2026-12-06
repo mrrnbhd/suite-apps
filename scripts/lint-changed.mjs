@@ -33,7 +33,44 @@ const CHUNK = 100;
 
 const argv = process.argv.slice(2);
 const baseIndex = argv.indexOf("--base");
-const base = baseIndex >= 0 ? argv[baseIndex + 1] : (process.env.SUITE_BASE ?? "origin/main");
+const requestedBase =
+  baseIndex >= 0 ? argv[baseIndex + 1] : (process.env.SUITE_BASE ?? "origin/main");
+
+function gitStatus(args) {
+  return spawnSync("git", args, { cwd: ROOT, encoding: "utf8" }).status;
+}
+
+function hasRef(ref) {
+  return gitStatus(["rev-parse", "--verify", "--quiet", ref]) === 0;
+}
+
+// The gate's fresh export is a `git archive` of HEAD with no `.git` directory.
+// There is no diff to scope there, so skip the diff-scoped lint rather than
+// fail on a command that cannot work in that tree.
+const insideWorkTree = spawnSync("git", ["rev-parse", "--is-inside-work-tree"], {
+  cwd: ROOT,
+  encoding: "utf8",
+});
+if (insideWorkTree.status !== 0 || insideWorkTree.stdout.trim() !== "true") {
+  process.stdout.write(
+    "lint:changed: no git checkout in this export; skipping the diff-scoped lint\n",
+  );
+  process.exit(0);
+}
+
+const base =
+  typeof requestedBase === "string" && hasRef(requestedBase)
+    ? requestedBase
+    : hasRef("origin/main")
+      ? "origin/main"
+      : hasRef("main")
+        ? "main"
+        : null;
+
+if (base === null) {
+  process.stdout.write("lint:changed: no origin/main or main ref; skipping the diff-scoped lint\n");
+  process.exit(0);
+}
 
 function git(args) {
   const result = spawnSync("git", args, { cwd: ROOT, encoding: "utf8" });

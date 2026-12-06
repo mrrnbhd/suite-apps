@@ -684,7 +684,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          node scripts/delivery-signals.mjs --since 30 | tee -a "$GITHUB_STEP_SUMMARY"
+          # A 30-day window exceeds the API's run and commit caps on an active
+          # main and would need thousands of per-commit calls; seven days keeps
+          # the signal inside one rate-limit window.
+          node scripts/delivery-signals.mjs --since 7 | tee -a "$GITHUB_STEP_SUMMARY"
 
   cache-cleanup:
     name: cache-cleanup

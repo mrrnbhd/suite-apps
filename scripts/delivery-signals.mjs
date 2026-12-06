@@ -532,10 +532,47 @@ function commitDetail(repo, sha, cache) {
   return entry;
 }
 
-/** Every main commit the API returns in the window, newest first; capped at 1000. */
+/**
+ * Every Actions run created in the window, newest first. `gh run list` caps at
+ * 1000, which an active main exceeds inside the 30-day window, so page the REST
+ * endpoint instead of treating the cap as a truncated report.
+ */
+function readActionRuns(repo, window) {
+  const perPage = 100;
+  const maxPages = 50;
+  const runs = [];
+  for (let page = 1; page <= maxPages; page += 1) {
+    const query =
+      `repos/${repo}/actions/runs?created=${encodeURIComponent(`>=${date(window.start.toISOString())}`)}` +
+      `&per_page=${perPage}&page=${page}`;
+    const response = ghJson(["api", query]);
+    const batch = Array.isArray(response?.workflow_runs) ? response.workflow_runs : null;
+    if (batch === null) {
+      throw new Error(`gh api ${query} did not return workflow_runs`);
+    }
+    for (const run of batch) {
+      runs.push({
+        databaseId: run.id,
+        workflowDatabaseId: run.workflow_id,
+        workflowName: run.name,
+        name: run.display_title ?? run.name,
+        event: run.event,
+        status: run.status,
+        conclusion: run.conclusion,
+        headBranch: run.head_branch,
+        headSha: run.head_sha,
+        createdAt: run.created_at,
+      });
+    }
+    if (batch.length < perPage) return runs;
+  }
+  throw new Error(`more than ${maxPages * perPage} runs in the window; narrow --since`);
+}
+
+/** Every main commit the API returns in the window, newest first; capped at 2000. */
 function readMainCommitShas(repo, window) {
   const shas = [];
-  for (let page = 1; page <= 10; page += 1) {
+  for (let page = 1; page <= 20; page += 1) {
     const query =
       `repos/${repo}/commits?sha=main&since=${encodeURIComponent(window.start.toISOString())}` +
       `&until=${encodeURIComponent(window.end.toISOString())}&per_page=100&page=${page}`;
@@ -546,7 +583,7 @@ function readMainCommitShas(repo, window) {
     for (const commit of batch) shas.push(commit.sha);
     if (batch.length < 100) return shas;
   }
-  throw new Error("more than 1000 main commits in the window; run with a smaller --since");
+  throw new Error("more than 2000 main commits in the window; run with a smaller --since");
 }
 
 function requireNotTruncated(items, limit, what) {
@@ -582,20 +619,7 @@ export function fetchLive(sinceDays = DEFAULT_SINCE_DAYS) {
   ]);
   requireNotTruncated(releases, releaseLimit, "releases");
 
-  const runLimit = 1000;
-  const listedRuns = ghJson([
-    "run",
-    "list",
-    "--repo",
-    repository,
-    "--limit",
-    String(runLimit),
-    "--created",
-    `>=${date(window.start.toISOString())}`,
-    "--json",
-    "databaseId,workflowDatabaseId,workflowName,name,event,status,conclusion,headBranch,headSha,createdAt",
-  ]);
-  requireNotTruncated(listedRuns, runLimit, "runs");
+  const listedRuns = readActionRuns(repository, window);
 
   // Only workflows committed here are delivery checks: Dependabot's update runs
   // and the Pages deployment share the run list but are not this pipeline.

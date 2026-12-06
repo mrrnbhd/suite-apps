@@ -152,6 +152,13 @@ async function provePublishedCatalogue(root) {
   });
   assert.equal(loaded.ok, true, loaded.ok ? "" : loaded.message);
   log(`published index sequence ${loaded.sequence}: ${loaded.index.miniapps.length} entries`);
+  // Until the first miniapp-format publication, the live index is the pre-rename
+  // `.suitepack` set. The local signed miniapps already prove install/update, so
+  // skip only the remote install for that transitional catalogue. A current
+  // `.suiteminiapp` index still has to install one archive.
+  const legacyCatalogue = loaded.index.miniapps.every((miniapp) =>
+    miniapp.archiveUrl?.endsWith(".suitepack"),
+  );
 
   // The smallest archive is enough to prove fetch -> digest -> signature ->
   // install. A large miniapp would spend minutes of runner time for no new fact.
@@ -183,6 +190,12 @@ async function provePublishedCatalogue(root) {
     }
     installed = await installMiniappArchive(bytes, join(root, "published-miniapps"), trust);
     break;
+  }
+  if (!installed && legacyCatalogue) {
+    log(
+      "published catalogue predates the miniapp rename; skipping the remote install until the first new-format publication",
+    );
+    return;
   }
   assert.ok(installed, "one published first-party archive verified and installed");
   const scan = await loadInstalledMiniapps(join(root, "published-miniapps"), trust);

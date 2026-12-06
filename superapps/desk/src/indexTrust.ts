@@ -264,6 +264,7 @@ function indexMiniapp(entry: MiniappIndexEntry, fetchImpl: CatalogueFetch): Veri
     capabilities: entry.capabilities,
     sizeBytes: entry.archive.size,
     sha256: entry.archive.sha256,
+    archiveUrl: entry.archive.url,
     readArchive: () => readArchive(entry.archive.url, fetchImpl),
   };
 }
