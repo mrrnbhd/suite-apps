@@ -20,9 +20,11 @@
  *   `targets[0]` rather than searching for a match (ADR-0054 amendment).
  */
 
+import { Schema } from "effect";
 import { isContainer, LoroList, LoroMap } from "loro-crdt";
-import { z } from "zod";
+
 import type { Card, CardType, FieldDefinition, PropertyValue } from "./schema.js";
+import { exact, finite, nonEmpty, type Parsed, parse } from "./schemaSupport.js";
 import { type Target, targetSchema } from "./target.js";
 
 /** The Tiptap node name a step block stores in a card body. */
@@ -35,7 +37,7 @@ const CHILDREN_KEY = "children";
 
 /** How a reader leaves a step: the Next control, or the thing itself. */
 export const tourStepAdvanceModes = ["next", "click"] as const;
-export const tourStepAdvanceSchema = z.enum(tourStepAdvanceModes);
+export const tourStepAdvanceSchema = Schema.Literals(tourStepAdvanceModes);
 
 export type TourStepAdvance = (typeof tourStepAdvanceModes)[number];
 
@@ -44,13 +46,15 @@ export type TourStepAdvance = (typeof tourStepAdvanceModes)[number];
  * target: a step may want the target small in a wide context, and the stored
  * frame is also what a dead target degrades to.
  */
-export const tourStepViewportSchema = z.object({
-  x: z.number().finite(),
-  y: z.number().finite(),
-  zoom: z.number().positive(),
-});
+export const tourStepViewportSchema = exact(
+  Schema.Struct({
+    x: finite,
+    y: finite,
+    zoom: finite.check(Schema.isGreaterThan(0)),
+  }),
+);
 
-export type TourStepViewport = z.infer<typeof tourStepViewportSchema>;
+export type TourStepViewport = Parsed<typeof tourStepViewportSchema>;
 
 /**
  * One step of a tour, as stored.
@@ -59,15 +63,17 @@ export type TourStepViewport = z.infer<typeof tourStepViewportSchema>;
  * so reordering never edits the wrong row and two authors editing two captions
  * do not overwrite each other. It is authored once, when the block is created.
  */
-export const tutorialStepSchema = z.object({
-  id: z.string().min(1).optional(),
-  targets: z.array(targetSchema).min(1),
-  viewport: tourStepViewportSchema.optional(),
-  caption: z.string().optional(),
-  advance: tourStepAdvanceSchema.optional(),
-});
+export const tutorialStepSchema = exact(
+  Schema.Struct({
+    id: Schema.optional(nonEmpty),
+    targets: Schema.Array(targetSchema).check(Schema.isMinLength(1)),
+    viewport: Schema.optional(tourStepViewportSchema),
+    caption: Schema.optional(Schema.String),
+    advance: Schema.optional(tourStepAdvanceSchema),
+  }),
+);
 
-export type TourStep = z.infer<typeof tutorialStepSchema>;
+export type TourStep = Parsed<typeof tutorialStepSchema>;
 
 /**
  * The attributes the `tourStep` node declares, in declaration order. The editor
@@ -97,8 +103,7 @@ function trimmed(value: unknown): string | undefined {
 }
 
 function optionalViewport(value: unknown): TourStepViewport | undefined {
-  const parsed = tourStepViewportSchema.safeParse(value);
-  return parsed.success ? parsed.data : undefined;
+  return parse(tourStepViewportSchema, value);
 }
 
 /**
@@ -110,12 +115,12 @@ function validTargets(value: unknown): Target[] {
   const seen = new Set<string>();
   const targets: Target[] = [];
   for (const entry of value) {
-    const parsed = targetSchema.safeParse(entry);
-    if (!parsed.success) continue;
-    const key = `${parsed.data.kind}:${parsed.data.id}`;
+    const parsed = parse(targetSchema, entry);
+    if (parsed === undefined) continue;
+    const key = `${parsed.kind}:${parsed.id}`;
     if (seen.has(key)) continue;
     seen.add(key);
-    targets.push(parsed.data);
+    targets.push(parsed);
   }
   return targets;
 }
@@ -133,15 +138,15 @@ export function parseStep(value: unknown): TourStep | null {
   const id = trimmed(raw.stepId) ?? trimmed(raw.id);
   const caption = trimmed(raw.caption);
   const viewport = optionalViewport(raw.viewport);
-  const advance = tourStepAdvanceSchema.safeParse(raw.advance);
-  const parsed = tutorialStepSchema.safeParse({
+  const advance = parse(tourStepAdvanceSchema, raw.advance);
+  const parsed = parse(tutorialStepSchema, {
     ...(id ? { id } : {}),
     targets: validTargets(raw.targets),
     ...(viewport ? { viewport } : {}),
     ...(caption ? { caption } : {}),
-    ...(advance.success ? { advance: advance.data } : {}),
+    ...(advance === undefined ? {} : { advance }),
   });
-  return parsed.success ? parsed.data : null;
+  return parsed ?? null;
 }
 
 /**

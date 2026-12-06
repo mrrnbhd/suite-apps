@@ -1,7 +1,9 @@
-import { z } from "zod";
+import { Schema } from "effect";
+
 import type { WorkspaceDocument } from "./loro/WorkspaceDocument.js";
 import { ATTACHMENT_NODE_NAME } from "./portable.js";
 import { entityIdSchema, type FieldDefinition, type Placement, type Section } from "./schema.js";
+import { exact, finite, nonEmpty, nonNegativeInt, type Parsed } from "./schemaSupport.js";
 import { buildSearchText, type SearchHit, searchCards, searchTerms } from "./search.js";
 import { sectionForCard, sectionLineage } from "./sections.js";
 import {
@@ -18,13 +20,15 @@ export const viewScopes = ["all", "board"] as const;
 export const viewOrders = ["relevance", "title", "updated"] as const;
 export const viewGroupBys = ["section", "type", "tag"] as const;
 /** A grouping is one of the facets a query already knows, or one field's value. */
-export const viewGroupByFieldSchema = z.object({ field: entityIdSchema });
+export const viewGroupByFieldSchema = exact(Schema.Struct({ field: entityIdSchema }));
 export const viewSortKeys = ["title", "updated", "created", "section"] as const;
 
-export const viewScopeSchema = z.enum(viewScopes);
-export const viewOrderSchema = z.enum(viewOrders);
-export const viewGroupBySchema = z.union([z.enum(viewGroupBys), viewGroupByFieldSchema]);
-export const viewSortKeySchema = z.enum(viewSortKeys);
+export const viewScopeSchema = Schema.Literals(viewScopes);
+export const viewOrderSchema = Schema.Literals(viewOrders);
+export const viewGroupBySchema = exact(
+  Schema.Union([Schema.Literals(viewGroupBys), viewGroupByFieldSchema]),
+);
+export const viewSortKeySchema = Schema.Literals(viewSortKeys);
 
 /**
  * How a saved view presents its result. Absent reads as `"lens"`, so a view written
@@ -50,23 +54,24 @@ export const viewChartMeasures = ["count", "sum", "average"] as const;
 /** What a chart groups by, in the buckets a view already understands. */
 export const viewChartGroupBys = ["type", "tag", "section"] as const;
 
-export const viewKindSchema = z.enum(viewKinds);
-export const viewCollectionModeSchema = z.enum(viewCollectionModes);
-export const viewRenderLayoutSchema = z.enum(viewRenderLayouts);
-export const viewChartMeasureSchema = z.union([
-  z.object({ of: z.literal("count") }),
-  z.object({ of: z.literal("sum"), fieldId: entityIdSchema }),
-  z.object({ of: z.literal("average"), fieldId: entityIdSchema }),
-]);
+export const viewKindSchema = Schema.Literals(viewKinds);
+export const viewCollectionModeSchema = Schema.Literals(viewCollectionModes);
+export const viewRenderLayoutSchema = Schema.Literals(viewRenderLayouts);
+export const viewChartMeasureSchema = exact(
+  Schema.Union([
+    Schema.Struct({ of: Schema.Literal("count") }),
+    Schema.Struct({ of: Schema.Literal("sum"), fieldId: entityIdSchema }),
+    Schema.Struct({ of: Schema.Literal("average"), fieldId: entityIdSchema }),
+  ]),
+);
 /**
  * A bucket is a facet the query already knows (`type`, `tag`, `section`) or one field's value.
  * A field is the interesting case: it is how a chart groups by "Status" without teaching the
  * query language a second vocabulary.
  */
-export const viewChartGroupBySchema = z.union([
-  z.enum(viewChartGroupBys),
-  z.object({ field: entityIdSchema }),
-]);
+export const viewChartGroupBySchema = exact(
+  Schema.Union([Schema.Literals(viewChartGroupBys), Schema.Struct({ field: entityIdSchema })]),
+);
 
 /**
  * What a legacy lens carried, read as defaults when a reader projects the view.
@@ -75,63 +80,71 @@ export const viewChartGroupBySchema = z.union([
  * These four fields survive only so a view written before projection existed keeps its preferred board
  * and its two toggles; `viewport` is parsed and ignored, and nothing writes the payload any more.
  */
-export const viewLensSchema = z.object({
-  boardId: entityIdSchema.optional(),
-  /** Fade everything outside the context. Absent reads as on. */
-  fade: z.boolean().optional(),
-  /** Outline the cards in the context. Absent reads as on. */
-  outline: z.boolean().optional(),
-  viewport: z
-    .object({
-      x: z.number().finite(),
-      y: z.number().finite(),
-      zoom: z.number().positive(),
-    })
-    .optional(),
-});
+export const viewLensSchema = exact(
+  Schema.Struct({
+    boardId: Schema.optional(entityIdSchema),
+    /** Fade everything outside the context. Absent reads as on. */
+    fade: Schema.optional(Schema.Boolean),
+    /** Outline the cards in the context. Absent reads as on. */
+    outline: Schema.optional(Schema.Boolean),
+    viewport: Schema.optional(
+      Schema.Struct({
+        x: finite,
+        y: finite,
+        zoom: finite.check(Schema.isGreaterThan(0)),
+      }),
+    ),
+  }),
+);
 
-export const viewCollectionSchema = z.object({ mode: viewCollectionModeSchema });
-export const viewRenderSchema = z.object({
-  layout: viewRenderLayoutSchema,
-  /** A chart's aggregate. Absent reads as a count, which every context can answer. */
-  measure: viewChartMeasureSchema.optional(),
-  /** A chart's bucket. Absent groups everything into one bar or one point. */
-  groupBy: viewChartGroupBySchema.optional(),
-});
+export const viewCollectionSchema = exact(Schema.Struct({ mode: viewCollectionModeSchema }));
+export const viewRenderSchema = exact(
+  Schema.Struct({
+    layout: viewRenderLayoutSchema,
+    /** A chart's aggregate. Absent reads as a count, which every context can answer. */
+    measure: Schema.optional(viewChartMeasureSchema),
+    /** A chart's bucket. Absent groups everything into one bar or one point. */
+    groupBy: Schema.optional(viewChartGroupBySchema),
+  }),
+);
 
 /**
  * A saved query. It names *what to select*, never what was selected: no card
  * ids are stored, so the result follows edits, trash, renames and newly created
  * cards without the view itself changing.
  */
-export const viewQuerySchema = z.object({
-  /** Free text over the search index, narrowed by `textScope`. */
-  text: z.string().min(1).optional(),
-  /** Which half of the index `text` reads. Absent means both, as v1 did. */
-  textScope: textScopeSchema.optional(),
-  /** Facets: OR within a group, AND across groups, exactly as the library. */
-  typeIds: z.array(entityIdSchema),
-  /**
-   * A card answers for its own tags and for the tags of the section it sits in
-   * (ADR-0053 §6):
-   * a section tag is a queryable grouping, never a membership rule.
-   */
-  tagIds: z.array(entityIdSchema),
-  sectionIds: z.array(entityIdSchema),
-  scope: viewScopeSchema,
-  /** v1 grouping flag; still written so a downgrade keeps its meaning. */
-  groupBySection: z.boolean(),
-  /** v2 grouping. Absent means the same as `groupBySection: false`. */
-  groupBy: viewGroupBySchema.optional(),
-  order: viewOrderSchema,
-  /** v2 sorts, applied after `order`; a stable tiebreak on title always follows. */
-  sorts: z.array(z.object({ by: viewSortKeySchema, dir: z.enum(["asc", "desc"]) })).optional(),
-  /**
-   * v2 predicates: every group must pass, `any` is one level of OR, `not` is a
-   * veto. Empty or absent leaves the facet behaviour above untouched.
-   */
-  groups: z.array(viewPredicateGroupSchema).optional(),
-});
+export const viewQuerySchema = exact(
+  Schema.Struct({
+    /** Free text over the search index, narrowed by `textScope`. */
+    text: Schema.optional(nonEmpty),
+    /** Which half of the index `text` reads. Absent means both, as v1 did. */
+    textScope: Schema.optional(textScopeSchema),
+    /** Facets: OR within a group, AND across groups, exactly as the library. */
+    typeIds: Schema.Array(entityIdSchema),
+    /**
+     * A card answers for its own tags and for the tags of the section it sits in
+     * (ADR-0053 §6):
+     * a section tag is a queryable grouping, never a membership rule.
+     */
+    tagIds: Schema.Array(entityIdSchema),
+    sectionIds: Schema.Array(entityIdSchema),
+    scope: viewScopeSchema,
+    /** v1 grouping flag; still written so a downgrade keeps its meaning. */
+    groupBySection: Schema.Boolean,
+    /** v2 grouping. Absent means the same as `groupBySection: false`. */
+    groupBy: Schema.optional(viewGroupBySchema),
+    order: viewOrderSchema,
+    /** v2 sorts, applied after `order`; a stable tiebreak on title always follows. */
+    sorts: Schema.optional(
+      Schema.Array(Schema.Struct({ by: viewSortKeySchema, dir: Schema.Literals(["asc", "desc"]) })),
+    ),
+    /**
+     * v2 predicates: every group must pass, `any` is one level of OR, `not` is a
+     * veto. Empty or absent leaves the facet behaviour above untouched.
+     */
+    groups: Schema.optional(Schema.Array(viewPredicateGroupSchema)),
+  }),
+);
 
 /**
  * The cards a reader added by hand, kept beside the query rather than inside it.
@@ -141,49 +154,53 @@ export const viewQuerySchema = z.object({
  * and what keeps `viewQuerySchema`'s promise — a query names what to select, never what was
  * selected. A pin that no longer resolves is reported rather than dropped silently.
  */
-export const viewContextSchema = z.object({
-  cardIds: z.array(entityIdSchema),
-});
+export const viewContextSchema = exact(
+  Schema.Struct({
+    cardIds: Schema.Array(entityIdSchema),
+  }),
+);
 
 /** One saved view. `position` is its index in the Views menu. */
-export const savedViewSchema = z.object({
-  id: entityIdSchema,
-  name: z.string().min(1),
-  position: z.number().int().nonnegative(),
-  query: viewQuerySchema,
-  /** Cards pulled in by hand; absent or empty is every view written before pins existed. */
-  context: viewContextSchema.optional(),
-  /**
-   * How the result is presented. Absent reads as `lens`, because a view saved
-   * before kinds existed is still a camera fit. A kind never takes part in the
-   * query: two views that share a query select the same cards whatever their
-   * kind, so presentation can change without a result changing with it.
-   */
-  kind: viewKindSchema.optional(),
-  /** Legacy only: read as projection defaults, never written by this build. */
-  lens: viewLensSchema.optional(),
-  collection: viewCollectionSchema.optional(),
-  render: viewRenderSchema.optional(),
-});
+export const savedViewSchema = exact(
+  Schema.Struct({
+    id: entityIdSchema,
+    name: nonEmpty,
+    position: nonNegativeInt,
+    query: viewQuerySchema,
+    /** Cards pulled in by hand; absent or empty is every view written before pins existed. */
+    context: Schema.optional(viewContextSchema),
+    /**
+     * How the result is presented. Absent reads as `lens`, because a view saved
+     * before kinds existed is still a camera fit. A kind never takes part in the
+     * query: two views that share a query select the same cards whatever their
+     * kind, so presentation can change without a result changing with it.
+     */
+    kind: Schema.optional(viewKindSchema),
+    /** Legacy only: read as projection defaults, never written by this build. */
+    lens: Schema.optional(viewLensSchema),
+    collection: Schema.optional(viewCollectionSchema),
+    render: Schema.optional(viewRenderSchema),
+  }),
+);
 
-export type ViewScope = z.infer<typeof viewScopeSchema>;
-export type ViewOrder = z.infer<typeof viewOrderSchema>;
-export type ViewGroupBy = z.infer<typeof viewGroupBySchema>;
-export type ViewSortKey = z.infer<typeof viewSortKeySchema>;
+export type ViewScope = typeof viewScopeSchema.Type;
+export type ViewOrder = typeof viewOrderSchema.Type;
+export type ViewGroupBy = Parsed<typeof viewGroupBySchema>;
+export type ViewSortKey = typeof viewSortKeySchema.Type;
 export type ViewSort = { by: ViewSortKey; dir: "asc" | "desc" };
-export type ViewQuery = z.infer<typeof viewQuerySchema>;
-export type SavedView = z.infer<typeof savedViewSchema>;
-export type ViewKind = z.infer<typeof viewKindSchema>;
+export type ViewQuery = Parsed<typeof viewQuerySchema>;
+export type SavedView = Parsed<typeof savedViewSchema>;
+export type ViewKind = typeof viewKindSchema.Type;
 /** The kinds a view can *be*. A lens is what a view can *do*, so it is not one of these. */
 export type ViewPresentationKind = (typeof offeredViewKinds)[number];
-export type ViewLens = z.infer<typeof viewLensSchema>;
-export type ViewCollection = z.infer<typeof viewCollectionSchema>;
-export type ViewCollectionMode = z.infer<typeof viewCollectionModeSchema>;
-export type ViewRender = z.infer<typeof viewRenderSchema>;
-export type ViewContextPins = z.infer<typeof viewContextSchema>;
-export type ViewChartMeasure = z.infer<typeof viewChartMeasureSchema>;
-export type ViewChartGroupBy = z.infer<typeof viewChartGroupBySchema>;
-export type ViewRenderLayout = z.infer<typeof viewRenderLayoutSchema>;
+export type ViewLens = Parsed<typeof viewLensSchema>;
+export type ViewCollection = Parsed<typeof viewCollectionSchema>;
+export type ViewCollectionMode = typeof viewCollectionModeSchema.Type;
+export type ViewRender = Parsed<typeof viewRenderSchema>;
+export type ViewContextPins = Parsed<typeof viewContextSchema>;
+export type ViewChartMeasure = Parsed<typeof viewChartMeasureSchema>;
+export type ViewChartGroupBy = Parsed<typeof viewChartGroupBySchema>;
+export type ViewRenderLayout = typeof viewRenderLayoutSchema.Type;
 
 /**
  * Mirrors `UNSORTED_SECTION` in `miniapps/canvas/src/library/libraryFilters.ts`:

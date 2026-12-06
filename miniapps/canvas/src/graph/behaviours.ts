@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { Schema } from "effect";
 
 /**
  * Types the runtime owns.
@@ -18,7 +18,7 @@ export const behaviourTypeIds = ["portal", "whiteboard", "tutorial"] as const;
 
 export type BehaviourTypeId = (typeof behaviourTypeIds)[number];
 
-export const behaviourTypeIdSchema = z.enum(behaviourTypeIds);
+export const behaviourTypeIdSchema = Schema.Literals(behaviourTypeIds);
 
 const BEHAVIOURS: ReadonlySet<string> = new Set(behaviourTypeIds);
 

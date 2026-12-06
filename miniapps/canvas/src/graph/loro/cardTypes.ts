@@ -9,6 +9,7 @@ import {
   type FieldDefinition,
   type SelectOption,
 } from "../schema.js";
+import { decode } from "../schemaSupport.js";
 import { isEmptyStyle, type SurfaceStyle, surfaceStyleSchema } from "../style.js";
 import { normalizeTemplate } from "../template.js";
 import {
@@ -109,7 +110,7 @@ export function cardTypesMethods(ctx: DocContext) {
 
     createTypeInternal(input: CreateTypeInput, commit: boolean): CardType {
       const now = Date.now();
-      const type = cardTypeSchema.parse({
+      const type = decode(cardTypeSchema, {
         id: input.id ?? crypto.randomUUID(),
         name: input.name.trim() || "Type",
         glyph: input.glyph ?? "\u25c7",
@@ -180,7 +181,7 @@ export function cardTypesMethods(ctx: DocContext) {
         if (patch.style === null) {
           if (fields.get("style") !== undefined) fields.delete("style");
         } else {
-          const parsed = surfaceStyleSchema.parse(patch.style);
+          const parsed = decode(surfaceStyleSchema, patch.style);
           if (isEmptyStyle(parsed)) fields.delete("style");
           else fields.set("style", parsed);
         }

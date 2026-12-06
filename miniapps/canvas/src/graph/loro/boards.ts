@@ -17,6 +17,7 @@ import {
   type Placement,
   sectionSchema,
 } from "../schema.js";
+import { decode } from "../schemaSupport.js";
 import type { SurfaceStyle } from "../style.js";
 import {
   DEFAULT_BOARD_ID,
@@ -61,7 +62,7 @@ export function boardsMethods(ctx: DocContext) {
       const coverAttachmentId = readString(value, "coverAttachmentId");
       const template = value.get("template");
       const style = readSurfaceStyle(value);
-      const board = boardSchema.parse({
+      const board = decode(boardSchema, {
         id,
         name: readString(value, "name") ?? "Board",
         createdAt: readNumber(value, "createdAt") ?? 0,
@@ -313,7 +314,7 @@ export function boardsMethods(ctx: DocContext) {
           });
 
         for (const section of ctx.api.sections.listSections(sourceId)) {
-          const copy = sectionSchema.parse({
+          const copy = decode(sectionSchema, {
             ...section,
             id: crypto.randomUUID(),
             boardId: board.id,
@@ -354,7 +355,7 @@ export function boardsMethods(ctx: DocContext) {
           if (edge.sourceConnector && !sourceConnector) continue;
           if (edge.targetConnector && !targetConnector) continue;
 
-          const copy = graphEdgeSchema.parse({
+          const copy = decode(graphEdgeSchema, {
             ...edge,
             id: crypto.randomUUID(),
             boardId: board.id,

@@ -1,5 +1,7 @@
-import { z } from "zod";
+import { Result, Schema } from "effect";
+
 import type { RichTextSnapshot, RichTextTextSnapshot } from "../../merge.js";
+import { accepts } from "../../schemaSupport.js";
 import { targetSchema } from "../../target.js";
 import { tourStepAdvanceSchema, tourStepViewportSchema } from "../../tutorial.js";
 
@@ -51,12 +53,17 @@ function isAllowedLink(href: string): boolean {
     if (character.charCodeAt(0) <= 0x20) return false;
   }
   if (!/^(?:https?|mailto):/i.test(href)) return false;
-  try {
-    new URL(href);
-    return true;
-  } catch {
-    return false;
-  }
+  return acceptsUrl(href);
+}
+
+/** Whether the platform parser reads a string as a URL. */
+function acceptsUrl(href: string): boolean {
+  return Result.isSuccess(
+    Result.try({
+      try: () => new URL(href),
+      catch: () => null,
+    }),
+  );
 }
 
 function validateMarks(attributes: unknown, path: string): string | null {
@@ -138,12 +145,7 @@ function validateImageAttribute(key: string, value: string | number | boolean): 
       return "uses the file: scheme; only http and https image links are allowed";
     }
     if (!/^https?:\/\//iu.test(value)) return "is not an http or https URL";
-    try {
-      new URL(value);
-      return null;
-    } catch {
-      return "is not a valid URL";
-    }
+    return acceptsUrl(value) ? null : "is not a valid URL";
   }
   if (key === "alt") {
     if (typeof value !== "string") return "is not text";
@@ -190,15 +192,15 @@ function validateAttachmentAttribute(key: string, value: string | number | boole
  */
 function validateTourStepAttribute(key: string, value: unknown): string | null {
   if (key === "targets") {
-    const parsed = z.array(targetSchema).min(1).safeParse(value);
-    return parsed.success ? null : "is not a non-empty list of targets";
+    return accepts(Schema.Array(targetSchema).check(Schema.isMinLength(1)), value)
+      ? null
+      : "is not a non-empty list of targets";
   }
   if (key === "viewport") {
-    const parsed = tourStepViewportSchema.safeParse(value);
-    return parsed.success ? null : "is not a camera";
+    return accepts(tourStepViewportSchema, value) ? null : "is not a camera";
   }
   if (key === "advance") {
-    return tourStepAdvanceSchema.safeParse(value).success ? null : "is not an advance mode";
+    return accepts(tourStepAdvanceSchema, value) ? null : "is not an advance mode";
   }
   return null;
 }

@@ -1,4 +1,6 @@
-import { z } from "zod";
+import { Schema } from "effect";
+
+import { exact, type Parsed } from "./schemaSupport.js";
 
 /**
  * The paint system's vocabulary (ADR-0051).
@@ -63,15 +65,23 @@ export const OPACITY_FLOOR = 0.25;
 export const TEXT_SCALE_MIN = 0.6;
 export const TEXT_SCALE_MAX = 2.5;
 
-export const edgeStyleSchema = z.object({
-  paint: z.enum(styleEdgePaints),
-  width: z.number().positive().max(12).optional(),
-  colour: z.enum(styleColourRoles).optional(),
-  flow: z.enum(styleEdgeFlows).optional(),
-  /** Seconds per dash cycle; slower reads as calmer. */
-  speed: z.number().positive().max(20).optional(),
-});
-export type EdgeStyle = z.infer<typeof edgeStyleSchema>;
+const colourRoleSchema = Schema.Literals(styleColourRoles);
+
+export const edgeStyleSchema = exact(
+  Schema.Struct({
+    paint: Schema.Literals(styleEdgePaints),
+    width: Schema.optional(
+      Schema.Finite.check(Schema.isGreaterThan(0), Schema.isLessThanOrEqualTo(12)),
+    ),
+    colour: Schema.optional(colourRoleSchema),
+    flow: Schema.optional(Schema.Literals(styleEdgeFlows)),
+    /** Seconds per dash cycle; slower reads as calmer. */
+    speed: Schema.optional(
+      Schema.Finite.check(Schema.isGreaterThan(0), Schema.isLessThanOrEqualTo(20)),
+    ),
+  }),
+);
+export type EdgeStyle = Parsed<typeof edgeStyleSchema>;
 
 /** Per-side overrides. `exactOptionalPropertyTypes` is on, so each side names `undefined`. */
 export interface SurfaceSides {
@@ -161,20 +171,22 @@ export function pickInk(
  * light and undefined in dark, which is what one value plus a "same as light"
  * fallback eventually produces.
  */
-export const paletteSwatchSchema = z.object({
-  id: z.string().min(1).max(80),
-  name: z.string().min(1).max(40),
-  light: z.string().min(1).max(120),
-  dark: z.string().min(1).max(120),
-  /**
-   * The ink that reads on this colour, per mode. Stored beside the colour rather
-   * than derived at paint time: the theme's values can move, and a swatch whose
-   * ink was chosen against last year's palette is still the ink its author saw.
-   */
-  inkLight: z.enum(styleColourRoles),
-  inkDark: z.enum(styleColourRoles),
-});
-export type PaletteSwatch = z.infer<typeof paletteSwatchSchema>;
+export const paletteSwatchSchema = exact(
+  Schema.Struct({
+    id: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(80)),
+    name: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(40)),
+    light: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(120)),
+    dark: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(120)),
+    /**
+     * The ink that reads on this colour, per mode. Stored beside the colour rather
+     * than derived at paint time: the theme's values can move, and a swatch whose
+     * ink was chosen against last year's palette is still the ink its author saw.
+     */
+    inkLight: Schema.Literals(styleColourRoles),
+    inkDark: Schema.Literals(styleColourRoles),
+  }),
+);
+export type PaletteSwatch = Parsed<typeof paletteSwatchSchema>;
 
 /**
  * The palette a workspace starts with. Six colours, the same six a section can be,
@@ -254,32 +266,46 @@ export function swatchInk(
   return swatch ? (mode === "dark" ? swatch.inkDark : swatch.inkLight) : null;
 }
 
-export const surfaceStyleSchema = z.object({
-  /**
-   * A palette swatch, by id. This is the fill a reader chooses, and it wins over
-   * `surface` when both are present.
-   */
-  swatch: z.string().min(1).max(80).optional(),
-  /** A role, or `none` for a seamless surface: bare content on the canvas. */
-  surface: z.union([z.enum(styleColourRoles), z.literal("none")]).optional(),
-  ink: z.enum(styleColourRoles).optional(),
-  shape: z.enum(styleShapes).optional(),
-  radius: z.number().min(0).max(999).optional(),
-  /** Only the sides that differ from the inherited style are written. */
-  sides: z
-    .object({
-      top: edgeStyleSchema.optional(),
-      right: edgeStyleSchema.optional(),
-      bottom: edgeStyleSchema.optional(),
-      left: edgeStyleSchema.optional(),
-    })
-    .optional(),
-  opacity: z.number().min(OPACITY_FLOOR).max(1).optional(),
-  textScale: z.number().min(TEXT_SCALE_MIN).max(TEXT_SCALE_MAX).optional(),
-  /** A style value, never markup (ADR-0046 §7). */
-  icon: z.string().min(1).max(120).optional(),
+const sidesSchema = Schema.Struct({
+  top: Schema.optional(edgeStyleSchema),
+  right: Schema.optional(edgeStyleSchema),
+  bottom: Schema.optional(edgeStyleSchema),
+  left: Schema.optional(edgeStyleSchema),
 });
-export type SurfaceStyle = z.infer<typeof surfaceStyleSchema>;
+
+export const surfaceStyleSchema = exact(
+  Schema.Struct({
+    /**
+     * A palette swatch, by id. This is the fill a reader chooses, and it wins over
+     * `surface` when both are present.
+     */
+    swatch: Schema.optional(Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(80))),
+    /** A role, or `none` for a seamless surface: bare content on the canvas. */
+    surface: Schema.optional(Schema.Union([colourRoleSchema, Schema.Literal("none")])),
+    ink: Schema.optional(colourRoleSchema),
+    shape: Schema.optional(Schema.Literals(styleShapes)),
+    radius: Schema.optional(
+      Schema.Finite.check(Schema.isGreaterThanOrEqualTo(0), Schema.isLessThanOrEqualTo(999)),
+    ),
+    /** Only the sides that differ from the inherited style are written. */
+    sides: Schema.optional(sidesSchema),
+    opacity: Schema.optional(
+      Schema.Finite.check(
+        Schema.isGreaterThanOrEqualTo(OPACITY_FLOOR),
+        Schema.isLessThanOrEqualTo(1),
+      ),
+    ),
+    textScale: Schema.optional(
+      Schema.Finite.check(
+        Schema.isGreaterThanOrEqualTo(TEXT_SCALE_MIN),
+        Schema.isLessThanOrEqualTo(TEXT_SCALE_MAX),
+      ),
+    ),
+    /** A style value, never markup (ADR-0046 §7). */
+    icon: Schema.optional(Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(120))),
+  }),
+);
+export type SurfaceStyle = Parsed<typeof surfaceStyleSchema>;
 
 /**
  * The style actually painted: the record with every absent field resolved to
@@ -303,14 +329,13 @@ function clamp(value: number, min: number, max: number): number {
 
 /** A style clamped into the legal range, so a hand-edited document cannot go invisible. */
 export function clampStyle(style: SurfaceStyle): SurfaceStyle {
-  const clamped: SurfaceStyle = { ...style };
-  if (clamped.opacity !== undefined) {
-    clamped.opacity = clamp(clamped.opacity, OPACITY_FLOOR, 1);
-  }
-  if (clamped.textScale !== undefined) {
-    clamped.textScale = clamp(clamped.textScale, TEXT_SCALE_MIN, TEXT_SCALE_MAX);
-  }
-  return clamped;
+  return {
+    ...style,
+    ...(style.opacity === undefined ? {} : { opacity: clamp(style.opacity, OPACITY_FLOOR, 1) }),
+    ...(style.textScale === undefined
+      ? {}
+      : { textScale: clamp(style.textScale, TEXT_SCALE_MIN, TEXT_SCALE_MAX) }),
+  };
 }
 
 /**

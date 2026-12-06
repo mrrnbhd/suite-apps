@@ -9,7 +9,13 @@
  * an empty select or a spinner over one.
  */
 
-import { STARTER_TEMPLATES, type WorkspaceTemplate, workspaceTemplateSchema } from "../graph/index.js";
+import { Schema } from "effect";
+import {
+  STARTER_TEMPLATES,
+  type WorkspaceTemplate,
+  workspaceTemplateSchema,
+} from "../graph/index.js";
+import { decode, parse } from "../graph/schemaSupport.js";
 import { isStandalone } from "../session/mode";
 
 /** Public on purpose: the launcher needs the list before anyone has signed in. */
@@ -44,7 +50,7 @@ export function readCachedStarterTemplates(): readonly WorkspaceTemplate[] | nul
   if (raw === null) return null;
   try {
     const parsed: unknown = JSON.parse(raw);
-    const templates = workspaceTemplateSchema.array().parse(parsed);
+    const templates = decode(Schema.Array(workspaceTemplateSchema), parsed);
     if (templates.length === 0) throw new Error("empty");
     return templates;
   } catch {
@@ -88,14 +94,14 @@ function templateFromRow(row: unknown): WorkspaceTemplate | null {
       : authored.length > 0
         ? authored
         : record.name;
-  const parsed = workspaceTemplateSchema.safeParse({
+  const parsed = parse(workspaceTemplateSchema, {
     ...data,
     id: record.id,
     name: record.name,
     description,
     version: typeof record.version === "number" && record.version >= 1 ? record.version : 1,
   });
-  return parsed.success ? parsed.data : null;
+  return parsed ?? null;
 }
 
 export interface StarterTemplateOptions {
@@ -235,7 +241,7 @@ export function takeChosenTemplate(workspaceId: string): WorkspaceTemplate | nul
     };
     if (target !== workspaceId) return null;
     storage.removeItem(CHOSEN_TEMPLATE_KEY);
-    return workspaceTemplateSchema.parse(template);
+    return decode(workspaceTemplateSchema, template);
   } catch {
     storage.removeItem(CHOSEN_TEMPLATE_KEY);
     return null;

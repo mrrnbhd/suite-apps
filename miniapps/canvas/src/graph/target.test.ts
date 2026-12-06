@@ -1,26 +1,27 @@
 import { describe, expect, it } from "vitest";
+import { accepts, decode } from "./schemaSupport.js";
 import type { Target } from "./target.js";
 import { sameTarget, targetKey, targetKindSchema, targetKinds, targetSchema } from "./target.js";
 
 describe("targetSchema", () => {
   it("accepts every kind it declares", () => {
     for (const kind of targetKinds) {
-      expect(targetSchema.parse({ kind, id: "thing-1" })).toEqual({ kind, id: "thing-1" });
+      expect(decode(targetSchema, { kind, id: "thing-1" })).toEqual({ kind, id: "thing-1" });
     }
   });
 
   it("rejects an unknown kind", () => {
-    expect(targetKindSchema.safeParse("widget").success).toBe(false);
-    expect(targetSchema.safeParse({ kind: "widget", id: "thing-1" }).success).toBe(false);
+    expect(accepts(targetKindSchema, "widget")).toBe(false);
+    expect(accepts(targetSchema, { kind: "widget", id: "thing-1" })).toBe(false);
   });
 
   it("rejects an empty or missing id", () => {
-    expect(targetSchema.safeParse({ kind: "card", id: "" }).success).toBe(false);
-    expect(targetSchema.safeParse({ kind: "card" }).success).toBe(false);
+    expect(accepts(targetSchema, { kind: "card", id: "" })).toBe(false);
+    expect(accepts(targetSchema, { kind: "card" })).toBe(false);
   });
 
   it("accepts a UI region id, which is the one kind not minted by the document", () => {
-    expect(targetSchema.parse({ kind: "ui", id: "title-bar" })).toEqual({
+    expect(decode(targetSchema, { kind: "ui", id: "title-bar" })).toEqual({
       kind: "ui",
       id: "title-bar",
     });

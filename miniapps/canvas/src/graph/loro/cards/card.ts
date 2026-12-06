@@ -1,5 +1,5 @@
+import { Array as Arr } from "effect";
 import type { LoroMap } from "loro-crdt";
-import { unique } from "remeda";
 import { defaultConnectors } from "../../connectors.js";
 import { cardFromMap, normalizeCard } from "../../records/cards.js";
 import { copyContainerTree } from "../../records/containers.js";
@@ -13,6 +13,7 @@ import {
   type Placement,
   type PropertyValue,
 } from "../../schema.js";
+import { decode } from "../../schemaSupport.js";
 import type { SurfaceStyle } from "../../style.js";
 import { expandTitleTemplate, hasTitleToken, titleTemplateValues } from "../../templateTitle.js";
 import {
@@ -60,7 +61,7 @@ export function cardMethods(ctx: DocContext) {
 
     /** Full write. Prefer the field-level operations below for concurrent edits. */
     setCard(card: Card): void {
-      const parsed = cardSchema.parse(normalizeCard(card));
+      const parsed = decode(cardSchema, normalizeCard(card));
       ctx.api.cards.applyCard(parsed);
       ctx.commit(`${STRUCT_ORIGIN}set-card`);
     },
@@ -135,7 +136,7 @@ export function cardMethods(ctx: DocContext) {
           : input.templateId === undefined
             ? ctx.api.cards.liveTemplateCard(typeId)
             : ctx.api.cards.liveTemplateCards(typeId).find((card) => card.id === input.templateId);
-      const card = cardSchema.parse({
+      const card = decode(cardSchema, {
         id: input.id ?? crypto.randomUUID(),
         createdAt: now,
         updatedAt: now,
@@ -277,7 +278,7 @@ export function cardMethods(ctx: DocContext) {
       const now = Date.now();
       // `cardSchema.parse` rebuilds every array and record, so the copy shares no
       // mutable structure with the source.
-      const card = cardSchema.parse({
+      const card = decode(cardSchema, {
         ...source,
         id: crypto.randomUUID(),
         createdAt: now,
@@ -495,7 +496,7 @@ export function cardMethods(ctx: DocContext) {
     },
 
     setCardTypes(cardId: string, typeIds: string[], primaryTypeId?: string): void {
-      const merged = unique(typeIds);
+      const merged = Arr.dedupe(typeIds);
       if (merged.length === 0) {
         throw new Error("A card needs at least one type");
       }

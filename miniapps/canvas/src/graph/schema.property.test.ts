@@ -1,6 +1,7 @@
+import type { Schema } from "effect";
+import { Result } from "effect";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import type { z } from "zod";
 import {
   boardSchema,
   cardSchema,
@@ -12,6 +13,7 @@ import {
   sectionSchema,
   tagSchema,
 } from "./schema.js";
+import { decodeResult } from "./schemaSupport.js";
 import { savedViewSchema, viewQuerySchema } from "./views.js";
 import {
   workspaceFileAttachmentSchema,
@@ -28,7 +30,7 @@ import { workspaceTemplateSchema } from "./workspaceTemplate.js";
  *
  * Two properties are worth pinning, and neither is about a shape we thought of:
  *
- *   1. `safeParse` answers for any value. A throw here is a crash in the import
+ *   1. Decoding answers for any value. A throw here is a crash in the import
  *      path, where the input is whatever the other machine wrote.
  *   2. What the schema accepts, it accepts again unchanged. A parse whose
  *      output does not survive a second parse means a document that edits
@@ -37,7 +39,7 @@ import { workspaceTemplateSchema } from "./workspaceTemplate.js";
  */
 interface Candidate {
   readonly name: string;
-  readonly schema: z.ZodType<unknown>;
+  readonly schema: Schema.Top;
   /**
    * One document of this shape that parses. Generated input alone is almost
    * always rejected, and a property that never reaches the accepted branch
@@ -235,8 +237,8 @@ describe.each(candidates.map((candidate) => [candidate.name, candidate] as const
     it("should answer for any value instead of throwing", () => {
       fc.assert(
         fc.property(fc.anything(), (value) => {
-          const result = candidate.schema.safeParse(value);
-          expect(typeof result.success).toBe("boolean");
+          const result = decodeResult(candidate.schema as Schema.Constraint, value);
+          expect(Result.isSuccess(result) || Result.isFailure(result)).toBe(true);
         }),
       );
     });
@@ -244,17 +246,19 @@ describe.each(candidates.map((candidate) => [candidate.name, candidate] as const
     it("should return a document that parses to itself", () => {
       fc.assert(
         fc.property(fc.oneof(fc.jsonValue(), damagedSample(candidate.sample)), (value) => {
-          const first = candidate.schema.safeParse(value);
-          if (!first.success) return;
-          const second = candidate.schema.safeParse(first.data);
-          expect(second.success).toBe(true);
-          if (second.success) expect(second.data).toEqual(first.data);
+          const first = decodeResult(candidate.schema as Schema.Constraint, value);
+          if (!Result.isSuccess(first)) return;
+          const second = decodeResult(candidate.schema as Schema.Constraint, first.success);
+          expect(Result.isSuccess(second)).toBe(true);
+          if (Result.isSuccess(second)) expect(second.success).toEqual(first.success);
         }),
       );
     });
 
     it("should accept its own sample", () => {
-      expect(candidate.schema.safeParse(candidate.sample).success).toBe(true);
+      expect(
+        Result.isSuccess(decodeResult(candidate.schema as Schema.Constraint, candidate.sample)),
+      ).toBe(true);
     });
   },
 );

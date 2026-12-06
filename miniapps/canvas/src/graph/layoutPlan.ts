@@ -1,6 +1,8 @@
-import { z } from "zod";
+import { Result, Schema } from "effect";
+
 import { MAX_PUBLISH_COORDINATE } from "./publishValidation.js";
 import { entityIdSchema } from "./schema.js";
+import { decodeResult, exact, finite } from "./schemaSupport.js";
 
 /**
  * A layout plan is a one-shot proposal: the canvas previews it, then applies it
@@ -87,45 +89,58 @@ export class LayoutPlanError extends Error {
   }
 }
 
-export const layoutPlanPlacementSchema = z.object({
-  boardId: entityIdSchema,
-  cardId: entityIdSchema,
-  x: z.number().finite(),
-  y: z.number().finite(),
-  width: z.number().finite().positive().optional(),
-  height: z.number().finite().positive().optional(),
-});
+const positiveFinite = finite.check(Schema.isGreaterThan(0));
 
-export const layoutPlanSectionSchema = z.object({
-  sectionId: entityIdSchema,
-  x: z.number().finite(),
-  y: z.number().finite(),
-  width: z.number().finite().positive(),
-  height: z.number().finite().positive(),
-});
+export const layoutPlanPlacementSchema = exact(
+  Schema.Struct({
+    boardId: entityIdSchema,
+    cardId: entityIdSchema,
+    x: finite,
+    y: finite,
+    width: Schema.optional(positiveFinite),
+    height: Schema.optional(positiveFinite),
+  }),
+);
 
-export const layoutPlanSizeSchema = z.object({
-  width: z.number().finite().positive(),
-  height: z.number().finite().positive(),
-});
+export const layoutPlanSectionSchema = exact(
+  Schema.Struct({
+    sectionId: entityIdSchema,
+    x: finite,
+    y: finite,
+    width: positiveFinite,
+    height: positiveFinite,
+  }),
+);
 
-export const layoutPlanSchema = z.object({
-  boards: z.array(entityIdSchema),
-  placements: z.array(layoutPlanPlacementSchema),
-  sections: z.array(layoutPlanSectionSchema).optional(),
-  portalSizes: z.record(entityIdSchema, layoutPlanSizeSchema).optional(),
-});
+export const layoutPlanSizeSchema = exact(
+  Schema.Struct({
+    width: positiveFinite,
+    height: positiveFinite,
+  }),
+);
+
+export const layoutPlanSchema = exact(
+  Schema.Struct({
+    boards: Schema.Array(entityIdSchema),
+    placements: Schema.Array(layoutPlanPlacementSchema),
+    sections: Schema.optional(Schema.Array(layoutPlanSectionSchema)),
+    portalSizes: Schema.optional(Schema.Record(entityIdSchema, layoutPlanSizeSchema)),
+  }),
+);
+
+/** One issue re-read as a line a person can act on, from Effect's own message. */
+function issueLines(message: string): string[] {
+  return message
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0 && !line.startsWith("at "));
+}
 
 /** Parses a plan, turning schema failures into a `LayoutPlanError`. */
 export function parseLayoutPlan(value: unknown): LayoutPlan {
-  const result = layoutPlanSchema.safeParse(value);
-  if (result.success) return result.data;
-  throw new LayoutPlanError(
-    result.error.issues.map((issue) => {
-      const path = issue.path.join(".");
-      return path ? `${path}: ${issue.message}` : issue.message;
-    }),
-  );
+  const result = decodeResult(layoutPlanSchema, value);
+  if (Result.isSuccess(result)) return result.success;
+  throw new LayoutPlanError(issueLines(result.failure.message));
 }
 
 /** Keeps a finite coordinate inside the range a publish would accept. */

@@ -1,3 +1,4 @@
+import { Result } from "effect";
 import type { Change, LoroDoc, OpId } from "loro-crdt";
 import {
   compareHistoryStates,
@@ -60,13 +61,12 @@ function stateOf(doc: LoroDoc): HistoryState {
 /** The document as it stood at `frontiers`, read from a fork that is thrown away. */
 function stateAt(doc: LoroDoc, frontiers: OpId[]): HistoryState | null {
   const fork = doc.fork();
-  try {
-    fork.checkout(frontiers);
-  } catch {
-    // A point older than the document's shallow history cannot be reconstructed.
-    return null;
-  }
-  return stateOf(fork);
+  const checkedOut = Result.try({
+    try: () => fork.checkout(frontiers),
+    catch: () => null,
+  });
+  // A point older than the document's shallow history cannot be reconstructed.
+  return Result.isSuccess(checkedOut) ? stateOf(fork) : null;
 }
 
 function parsePointId(id: string): OpId | null {
@@ -108,14 +108,14 @@ export function historyMethods(ctx: DocContext) {
   const find = (pointId: string): HistoryPoint | null => {
     const id = parsePointId(pointId);
     if (!id) return null;
-    // Loro throws for an id the oplog does not hold, and a stale panel row is
+    // Loro refuses an id the oplog does not hold, and a stale panel row is
     // exactly that: a point a compaction or a peer's history removed.
-    let change: Change;
-    try {
-      change = ctx.doc.getChangeAt(id);
-    } catch {
-      return null;
-    }
+    const found = Result.try({
+      try: (): Change => ctx.doc.getChangeAt(id),
+      catch: () => null,
+    });
+    if (Result.isFailure(found)) return null;
+    const change = found.success;
     const point = historyPoint({
       peer: id.peer,
       counter: id.counter,

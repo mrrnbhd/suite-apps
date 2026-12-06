@@ -1,4 +1,4 @@
-import { Result } from "neverthrow";
+import { Result } from "effect";
 import type { WorkspaceDocument } from "../loro/WorkspaceDocument.js";
 import { addUnsupported } from "./changes.js";
 import { planCreations } from "./creations.js";
@@ -113,18 +113,18 @@ export function planPublish(
   const limits = resolvePublishLimits(options?.limits);
   // A malformed value in the draft is a reported limit of the share, not a
   // crash: the planners read parsed records, so a schema failure surfaces here.
-  const planned = Result.fromThrowable(
-    () => planPublishInto(plan, draft, baseline, source, scope, options, limits),
-    (error) => (error instanceof Error ? error.message : String(error)),
-  )();
-  if (planned.isErr()) {
+  const planned = Result.try({
+    try: () => planPublishInto(plan, draft, baseline, source, scope, options, limits),
+    catch: (error: unknown) => (error instanceof Error ? error.message : String(error)),
+  });
+  if (Result.isFailure(planned)) {
     plan.changes = [];
     plan.conflicts = [];
     plan.values = {};
     addUnsupported(
       plan,
       "publish:malformed",
-      `The draft contains a malformed value and cannot be published (${planned.error}).`,
+      `The draft contains a malformed value and cannot be published (${planned.failure}).`,
     );
   }
   return plan;

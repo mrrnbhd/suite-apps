@@ -1,3 +1,5 @@
+import { Result } from "effect";
+
 import {
   type Annotation,
   type AnnotationAnchor,
@@ -12,6 +14,7 @@ import {
   sortedStyles,
 } from "../annotations.js";
 import { isList, isMap, readNumber, readString } from "../records/values.js";
+import { decode, decodeResult, parse } from "../schemaSupport.js";
 import { STRUCT_ORIGIN } from "./constants.js";
 import type { DocContext } from "./context.js";
 import type { CreateAnnotationInput, CreateAnnotationStyleInput } from "./model.js";
@@ -83,8 +86,7 @@ export function annotationsMethods(ctx: DocContext) {
   const readAnchor = (value: unknown): AnnotationAnchor | undefined => {
     const record = recordOf(value);
     if (record === null) return undefined;
-    const parsed = annotationAnchorSchema.safeParse(record);
-    return parsed.success ? parsed.data : undefined;
+    return parse(annotationAnchorSchema, record);
   };
 
   /**
@@ -102,8 +104,8 @@ export function annotationsMethods(ctx: DocContext) {
       const part =
         record === null
           ? undefined
-          : annotationPartSchema.safeParse({ ...record, target: targetOf(record.target) });
-      return part?.success === true ? [part.data] : [];
+          : parse(annotationPartSchema, { ...record, target: targetOf(record.target) });
+      return part === undefined ? [] : [part];
     });
     return parsed.length === 0 ? undefined : parsed;
   };
@@ -112,7 +114,7 @@ export function annotationsMethods(ctx: DocContext) {
     const fields = ctx.annotationsMap.get(id);
     if (!isMap(fields)) return undefined;
     const anchor = readAnchor(fields.get("anchor"));
-    const parsed = annotationSchema.safeParse({
+    const parsed = decodeResult(annotationSchema, {
       id,
       sourceCardId: readString(fields, "sourceCardId") ?? "",
       styleId: readString(fields, "styleId") ?? "",
@@ -137,7 +139,7 @@ export function annotationsMethods(ctx: DocContext) {
     });
     // A hand-edited or corrupt record is skipped rather than thrown on: one bad highlight must not cost a
     // reader their book.
-    return parsed.success ? parsed.data : undefined;
+    return Result.isSuccess(parsed) ? parsed.success : undefined;
   };
 
   /** The collaborator who made the highlight, when recorded. */
@@ -161,7 +163,7 @@ export function annotationsMethods(ctx: DocContext) {
   const readStyle = (id: string): AnnotationStyle | undefined => {
     const fields = ctx.annotationStylesMap.get(id);
     if (!isMap(fields)) return undefined;
-    const parsed = annotationStyleSchema.safeParse({
+    const parsed = decodeResult(annotationStyleSchema, {
       id,
       name: readString(fields, "name") ?? "",
       color: readString(fields, "color") ?? "",
@@ -173,7 +175,7 @@ export function annotationsMethods(ctx: DocContext) {
         ? { recipe: (fields.get("recipe") as unknown[]).map(targetOf) }
         : {}),
     });
-    return parsed.success ? parsed.data : undefined;
+    return Result.isSuccess(parsed) ? parsed.success : undefined;
   };
 
   return {
@@ -200,7 +202,7 @@ export function annotationsMethods(ctx: DocContext) {
     addAnnotation(input: CreateAnnotationInput): Annotation {
       const id = input.id ?? crypto.randomUUID();
       if (ctx.annotationsMap.get(id) !== undefined) throw new Error(`Annotation exists: ${id}`);
-      const annotation = annotationSchema.parse({
+      const annotation = decode(annotationSchema, {
         id,
         sourceCardId: input.sourceCardId,
         styleId: input.styleId,
@@ -269,7 +271,7 @@ export function annotationsMethods(ctx: DocContext) {
       if (current === undefined) return undefined;
       const trimmed = note?.trim() ?? "";
       // Validated against the schema before writing: a note past the limit would be a highlight that cannot be read.
-      annotationSchema.parse({ ...current, ...(trimmed.length === 0 ? {} : { note: trimmed }) });
+      decode(annotationSchema, { ...current, ...(trimmed.length === 0 ? {} : { note: trimmed }) });
       if (trimmed.length === 0) fields.delete("note");
       else fields.set("note", trimmed);
       ctx.commit(`${STRUCT_ORIGIN}annotate-note`);
@@ -307,7 +309,7 @@ export function annotationsMethods(ctx: DocContext) {
       const current = ctx.api.annotations.getAnnotation(id);
       if (current === undefined) return undefined;
       // Validate against the quote before writing: a range outside it would be a highlight that cannot draw itself.
-      annotationSchema.parse({ ...current, parts });
+      decode(annotationSchema, { ...current, parts });
       if (parts.length === 0) fields.delete("parts");
       else fields.set("parts", parts);
       ctx.commit(`${STRUCT_ORIGIN}annotate-parts`);
@@ -389,7 +391,7 @@ export function annotationsMethods(ctx: DocContext) {
     },
 
     addAnnotationStyle(input: CreateAnnotationStyleInput): AnnotationStyle {
-      const style = annotationStyleSchema.parse({
+      const style = decode(annotationStyleSchema, {
         id: input.id ?? crypto.randomUUID(),
         name: input.name,
         color: input.color,
@@ -419,7 +421,7 @@ export function annotationsMethods(ctx: DocContext) {
     ): AnnotationStyle | undefined {
       const fields = ctx.annotationStylesMap.get(id);
       if (!isMap(fields)) return undefined;
-      const merged = annotationStyleSchema.parse({
+      const merged = decode(annotationStyleSchema, {
         ...(readStyle(id) ?? {}),
         id,
         ...(patch.name === undefined ? {} : { name: patch.name }),

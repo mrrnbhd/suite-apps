@@ -9,6 +9,7 @@ import { edgeEndpoints } from "../links.js";
 import { sectionFromMap } from "../records/entities.js";
 import { isMap, writeIdSet, writeSurfaceStyle } from "../records/values.js";
 import { type Connector, type Section, sectionSchema } from "../schema.js";
+import { decode } from "../schemaSupport.js";
 import type { SurfaceStyle } from "../style.js";
 import { CONNECTORS_FIELD, placementKey, STRUCT_ORIGIN } from "./constants.js";
 import type { DocContext } from "./context.js";
@@ -52,7 +53,7 @@ export function sectionsMethods(ctx: DocContext) {
       }
       const now = Date.now();
       const existing = ctx.api.sections.listSections(input.boardId);
-      const section = sectionSchema.parse({
+      const section = decode(sectionSchema, {
         id: input.id ?? crypto.randomUUID(),
         boardId: input.boardId,
         title: input.title ?? "",

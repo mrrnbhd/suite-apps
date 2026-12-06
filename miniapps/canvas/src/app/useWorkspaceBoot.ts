@@ -1,4 +1,3 @@
-import { applyWorkspaceTemplate, defaultConnectors, type WorkspaceDocument } from "../graph/index.js";
 import type { Dispatch, SetStateAction } from "react";
 import { useEffect, useRef } from "react";
 import { DEFAULT_CARD_WIDTH } from "../canvas/interactions/multiSelect";
@@ -6,6 +5,11 @@ import { ensureWhiteboardType } from "../cards/whiteboard";
 import type { FocusState } from "../collab/presence";
 import { TAB_ID } from "../collab/tabId";
 import { markBoot, measureBoot } from "../dev/bootTiming";
+import {
+  applyWorkspaceTemplate,
+  defaultConnectors,
+  type WorkspaceDocument,
+} from "../graph/index.js";
 import type { WorkspaceSnapshot } from "../hooks/snapshotMerge";
 import { hostKind } from "../host/bridge";
 import { preloadIconRefs } from "../icons/iconSets";
@@ -105,6 +109,13 @@ export function useWorkspaceBoot(args: {
     // in a share room (even the idempotent type repair) belongs to the draft,
     // not to this page's boot.
     if (share || readOnly || !ready || !synced) return;
+    // A document written by a newer build is refused before anything writes.
+    // `ensureDefaultTypes` below stamps `schemaVersion` to this build's own, and
+    // the next save then writes a v6 file with the newer records gone — the bug
+    // Budget (#642) and Planner (#651) also shipped. The document boundary
+    // refuses it too; this is the boot's own guard, because seeding is the first
+    // write and it must not depend on which door the bytes came through.
+    if (!workspace.hasSupportedSchema()) return;
     // Starter types are structural, not sample data: every workspace has them,
     // and the note type is the fallback for cards with no type.
     workspace.ensureDefaultTypes();
@@ -187,6 +198,8 @@ export function useWorkspaceBoot(args: {
   // Adopt that mirror once, and only when the document has no name of its own.
   useEffect(() => {
     if (!ready || !synced || share || readOnly || workspace.hasWorkspaceName()) return;
+    // A refused document stays refused: adopting a name is a write like any other.
+    if (!workspace.hasSupportedSchema()) return;
     const mirror = readWorkspaceNames()[workspaceId]?.trim();
     if (!mirror) return;
     try {
@@ -227,6 +240,10 @@ export function useWorkspaceBoot(args: {
   // Resolve the board from the URL, falling back to the first one.
   useEffect(() => {
     if (!ready || !synced) return;
+    // A document this build cannot read has nothing to show, and minting a board
+    // in it would be the down-stamp's smaller sibling. The shell shows the
+    // refusal instead.
+    if (!workspace.hasSupportedSchema()) return;
     const boards = snapshot.boards;
     if (boards.length === 0) {
       // A projection can arrive a moment after the room joins; wait for it

@@ -1,4 +1,4 @@
-import { unique } from "remeda";
+import { Array as Arr } from "effect";
 import type { WorkspaceDocument } from "./loro/WorkspaceDocument.js";
 import { loroTreeToJson, type PortableNode } from "./portable.js";
 
@@ -32,7 +32,7 @@ export function normalizeSearchText(text: string): string {
 export function searchTerms(query: string): string[] {
   const normalized = normalizeSearchText(query);
   if (normalized.length === 0) return [];
-  return unique(normalized.split(" ").filter((term) => term.length > 0));
+  return Arr.dedupe(normalized.split(" ").filter((term) => term.length > 0));
 }
 
 /**

@@ -1,8 +1,10 @@
-import { z } from "zod";
+import { Schema } from "effect";
+
 import { textNodes } from "./loro/cards/richText.js";
 import type { WorkspaceDocument } from "./loro/WorkspaceDocument.js";
 import { ATTACHMENT_NODE_NAME, type PortableNode } from "./portable.js";
 import { edgeKindSchema, edgePathSchema, sectionColorSchema } from "./schema.js";
+import { decode, exact, finite, nonEmpty, nonNegativeInt, type Parsed } from "./schemaSupport.js";
 
 /**
  * Owns what a workspace can start from: the templates themselves, authored as
@@ -35,113 +37,129 @@ function base64ByteLength(data: string): number {
 }
 
 /** One picture, carried inline: the bytes live in the template, not a store. */
-const templateAssetSchema = z
-  .object({
-    /** Stable key a card's `asset` points at. */
-    key: z.string().min(1),
-    mime: z.string().min(1),
-    /** Base64 of the exact bytes. */
-    data: z.base64().min(1),
-    /** Alt text, as the attachment node carries it. */
-    name: z.string().optional(),
-    width: z.number().int().nonnegative().optional(),
-    height: z.number().int().nonnegative().optional(),
-  })
-  .superRefine((asset, ctx) => {
-    const bytes = base64ByteLength(asset.data);
-    if (bytes > TEMPLATE_ASSET_MAX_BYTES) {
-      ctx.addIssue({
-        code: "custom",
-        message: `asset "${asset.key}" decodes to ${bytes} bytes; the cap is ${TEMPLATE_ASSET_MAX_BYTES}`,
-      });
-    }
-  });
-
-const templateCardSchema = z.object({
-  /** Stable key, unique within the board, so edges can name this card. */
-  key: z.string().min(1).optional(),
-  /** Becomes the card's title. */
-  title: z.string().min(1),
-  /** Plain text; each line becomes a paragraph. */
-  body: z.string().optional(),
-  x: z.number().finite(),
-  y: z.number().finite(),
-  width: z.number().positive().optional(),
-  height: z.number().positive().optional(),
-  /** A card type name; a name no type carries falls back to the note type. */
-  type: z.string().min(1).optional(),
-  tags: z.array(z.string().min(1)).optional(),
-  /** Makes this card a portal onto another template board, named by its key. */
-  portal: z
-    .object({
-      board: z.string().min(1),
-    })
-    .optional(),
-  /** Key of the template asset this card shows as an attachment in its body. */
-  asset: z.string().min(1).optional(),
+const templateAssetShape = Schema.Struct({
+  /** Stable key a card's `asset` points at. */
+  key: nonEmpty,
+  mime: nonEmpty,
+  /** Base64 of the exact bytes; the check below names which problem it is. */
+  data: nonEmpty,
+  /** Alt text, as the attachment node carries it. */
+  name: Schema.optional(Schema.String),
+  width: Schema.optional(nonNegativeInt),
+  height: Schema.optional(nonNegativeInt),
 });
 
-const templateSectionSchema = z.object({
-  title: z.string(),
-  x: z.number().finite(),
-  y: z.number().finite(),
-  width: z.number().positive(),
-  height: z.number().positive(),
-  color: sectionColorSchema.optional(),
-  cards: z.array(templateCardSchema),
+/** Base64 as the format defines it: any character may pad, so the length is what decides. */
+const BASE64 = /^[A-Za-z0-9+/]*={0,2}$/u;
+
+/**
+ * One picture, carried inline: the bytes live in the template, not a store.
+ *
+ * The two refusals are named here rather than as separate field checks, because
+ * the cap is the answer a person needs when the data *is* base64: a field-level
+ * length check would report only the cap after the base64 check had already
+ * failed, and the two would disagree about which problem they found.
+ */
+const templateAssetSchema = templateAssetShape.check(
+  Schema.makeFilter((asset: Schema.Schema.Type<typeof templateAssetShape>) => {
+    const issues: Array<{ path: ReadonlyArray<PropertyKey>; issue: string }> = [];
+    if (asset.data.length % 4 !== 0 || !BASE64.test(asset.data)) {
+      issues.push({ path: ["data"], issue: "is not base64" });
+    }
+    // Both refusals can be true at once for an oversized non-base64 value, and the cap is
+    // the one a person needs to see first.
+    const bytes = base64ByteLength(asset.data);
+    if (bytes > TEMPLATE_ASSET_MAX_BYTES) {
+      issues.push({
+        path: ["data"],
+        issue: `asset "${asset.key}" decodes to ${bytes} bytes; the cap is ${TEMPLATE_ASSET_MAX_BYTES}`,
+      });
+    }
+    return issues;
+  }),
+);
+
+const templateCardSchema = Schema.Struct({
+  /** Stable key, unique within the board, so edges can name this card. */
+  key: Schema.optional(nonEmpty),
+  /** Becomes the card's title. */
+  title: nonEmpty,
+  /** Plain text; each line becomes a paragraph. */
+  body: Schema.optional(Schema.String),
+  x: finite,
+  y: finite,
+  width: Schema.optional(finite.check(Schema.isGreaterThan(0))),
+  height: Schema.optional(finite.check(Schema.isGreaterThan(0))),
+  /** A card type name; a name no type carries falls back to the note type. */
+  type: Schema.optional(nonEmpty),
+  tags: Schema.optional(Schema.Array(nonEmpty)),
+  /** Makes this card a portal onto another template board, named by its key. */
+  portal: Schema.optional(Schema.Struct({ board: nonEmpty })),
+  /** Key of the template asset this card shows as an attachment in its body. */
+  asset: Schema.optional(nonEmpty),
+});
+
+const templateSectionSchema = Schema.Struct({
+  title: Schema.String,
+  x: finite,
+  y: finite,
+  width: finite.check(Schema.isGreaterThan(0)),
+  height: finite.check(Schema.isGreaterThan(0)),
+  color: Schema.optional(sectionColorSchema),
+  cards: Schema.Array(templateCardSchema),
 });
 
 /** A link between two cards on the same board, named by their keys. */
-const templateEdgeSchema = z.object({
-  from: z.string().min(1),
-  to: z.string().min(1),
-  label: z.string().min(1).optional(),
-  kind: edgeKindSchema.optional(),
-  path: edgePathSchema.optional(),
-  bidirectional: z.boolean().optional(),
+const templateEdgeSchema = Schema.Struct({
+  from: nonEmpty,
+  to: nonEmpty,
+  label: Schema.optional(nonEmpty),
+  kind: Schema.optional(edgeKindSchema),
+  path: Schema.optional(edgePathSchema),
+  bidirectional: Schema.optional(Schema.Boolean),
 });
 
-const templateBoardSchema = z.object({
+const templateBoardSchema = Schema.Struct({
   /** Stable key, unique in the template, so a portal can name this board. */
-  key: z.string().min(1).optional(),
-  name: z.string().min(1),
+  key: Schema.optional(nonEmpty),
+  name: nonEmpty,
   /** A palette swatch id. Templates carry the id, so a restore reads the palette. */
-  color: z.string().min(1).max(64).optional(),
-  tags: z.array(z.string().min(1)).optional(),
-  sections: z.array(templateSectionSchema),
+  color: Schema.optional(Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(64))),
+  tags: Schema.optional(Schema.Array(nonEmpty)),
+  sections: Schema.Array(templateSectionSchema),
   /** Cards placed on the board but outside any region. */
-  cards: z.array(templateCardSchema).optional(),
+  cards: Schema.optional(Schema.Array(templateCardSchema)),
   /** Links drawn between this board's cards. */
-  edges: z.array(templateEdgeSchema).optional(),
+  edges: Schema.optional(Schema.Array(templateEdgeSchema)),
 });
 
-export type TemplateAsset = z.infer<typeof templateAssetSchema>;
-export type TemplateEdge = z.infer<typeof templateEdgeSchema>;
-export type TemplateCard = z.infer<typeof templateCardSchema>;
-export type TemplateSection = z.infer<typeof templateSectionSchema>;
-export type TemplateBoard = z.infer<typeof templateBoardSchema>;
+export type TemplateAsset = Parsed<typeof templateAssetSchema>;
+export type TemplateEdge = Parsed<typeof templateEdgeSchema>;
+export type TemplateCard = Parsed<typeof templateCardSchema>;
+export type TemplateSection = Parsed<typeof templateSectionSchema>;
+export type TemplateBoard = Parsed<typeof templateBoardSchema>;
 
-const templateObjectSchema = z.object({
-  id: z.string().min(1),
-  name: z.string().min(1),
+const templateObjectSchema = Schema.Struct({
+  id: nonEmpty,
+  name: nonEmpty,
   /** One line for the gallery row: what choosing this produces. */
-  description: z.string().min(1),
+  description: nonEmpty,
   /** Bumped when the authored data changes, so a test can pin what it saw. */
-  version: z.number().int().positive(),
+  version: Schema.Int.check(Schema.isGreaterThan(0)),
   /** Pictures the cards show inline, carried as base64 so they need no store. */
-  assets: z.array(templateAssetSchema).optional(),
-  boards: z.array(templateBoardSchema).min(1),
+  assets: Schema.optional(Schema.Array(templateAssetSchema)),
+  boards: Schema.Array(templateBoardSchema).check(Schema.isMinLength(1)),
 });
-
-interface LocatedCard {
-  card: TemplateCard;
-  /** Where this card sits in the data, for a precise parse error. */
-  path: Array<string | number>;
-}
 
 /** Every card on a board, in the order apply writes them. */
-function cardsOf(board: TemplateBoard, boardIndex: number): LocatedCard[] {
-  const located: LocatedCard[] = [];
+function cardsOf<C>(
+  board: {
+    readonly sections: ReadonlyArray<{ readonly cards: ReadonlyArray<C> }>;
+    readonly cards?: ReadonlyArray<C> | undefined;
+  },
+  boardIndex: number,
+): Array<{ card: C; path: Array<string | number> }> {
+  const located: Array<{ card: C; path: Array<string | number> }> = [];
   board.sections.forEach((section, sectionIndex) => {
     section.cards.forEach((card, cardIndex) => {
       located.push({
@@ -157,19 +175,22 @@ function cardsOf(board: TemplateBoard, boardIndex: number): LocatedCard[] {
 }
 
 /**
- * Parsed through Zod like the rest of a template, so a dangling key fails at
- * read — not in the middle of a write, with half a board already in the document.
+ * The template's referential checks, run once on the decoded value, so a
+ * dangling key fails at read — not in the middle of a write, with half a board
+ * already in the document.
  */
-export const workspaceTemplateSchema = templateObjectSchema.superRefine((template, ctx) => {
+function templateKeyFilter(
+  template: Schema.Schema.Type<typeof templateObjectSchema>,
+): ReadonlyArray<{ path: ReadonlyArray<PropertyKey>; issue: string }> {
+  const issues: Array<{ path: ReadonlyArray<PropertyKey>; issue: string }> = [];
   const boardKeys = new Map<string, number>();
   template.boards.forEach((board, index) => {
     if (board.key === undefined) return;
     const seen = boardKeys.get(board.key);
     if (seen !== undefined) {
-      ctx.addIssue({
-        code: "custom",
-        message: `board key "${board.key}" is already used by board ${seen}`,
+      issues.push({
         path: ["boards", index, "key"],
+        issue: `board key "${board.key}" is already used by board ${seen}`,
       });
       return;
     }
@@ -179,10 +200,9 @@ export const workspaceTemplateSchema = templateObjectSchema.superRefine((templat
   const assetKeys = new Set<string>();
   (template.assets ?? []).forEach((asset, index) => {
     if (assetKeys.has(asset.key)) {
-      ctx.addIssue({
-        code: "custom",
-        message: `asset key "${asset.key}" is used twice`,
+      issues.push({
         path: ["assets", index, "key"],
+        issue: `asset key "${asset.key}" is used twice`,
       });
     }
     assetKeys.add(asset.key);
@@ -193,26 +213,23 @@ export const workspaceTemplateSchema = templateObjectSchema.superRefine((templat
     for (const { card, path } of cardsOf(board, boardIndex)) {
       if (card.key !== undefined) {
         if (cardKeys.has(card.key)) {
-          ctx.addIssue({
-            code: "custom",
-            message: `card key "${card.key}" is used twice on this board`,
+          issues.push({
             path: [...path, "key"],
+            issue: `card key "${card.key}" is used twice on this board`,
           });
         }
         cardKeys.add(card.key);
       }
       if (card.asset !== undefined && !assetKeys.has(card.asset)) {
-        ctx.addIssue({
-          code: "custom",
-          message: `card "${card.title}" names asset "${card.asset}", which the template does not carry`,
+        issues.push({
           path: [...path, "asset"],
+          issue: `card "${card.title}" names asset "${card.asset}", which the template does not carry`,
         });
       }
       if (card.portal !== undefined && !boardKeys.has(card.portal.board)) {
-        ctx.addIssue({
-          code: "custom",
-          message: `portal "${card.title}" points at board key "${card.portal.board}", which the template does not carry`,
+        issues.push({
           path: [...path, "portal", "board"],
+          issue: `portal "${card.title}" points at board key "${card.portal.board}", which the template does not carry`,
         });
       }
     }
@@ -220,25 +237,28 @@ export const workspaceTemplateSchema = templateObjectSchema.superRefine((templat
     (board.edges ?? []).forEach((edge, edgeIndex) => {
       for (const end of ["from", "to"] as const) {
         if (!cardKeys.has(edge[end])) {
-          ctx.addIssue({
-            code: "custom",
-            message: `edge ${end} "${edge[end]}" is not a card key on this board`,
+          issues.push({
             path: ["boards", boardIndex, "edges", edgeIndex, end],
+            issue: `edge ${end} "${edge[end]}" is not a card key on this board`,
           });
         }
       }
       if (edge.from === edge.to) {
-        ctx.addIssue({
-          code: "custom",
-          message: `edge ${edgeIndex} links "${edge.from}" to itself`,
+        issues.push({
           path: ["boards", boardIndex, "edges", edgeIndex, "to"],
+          issue: `edge ${edgeIndex} links "${edge.from}" to itself`,
         });
       }
     });
   });
-});
+  return issues;
+}
 
-export type WorkspaceTemplate = z.infer<typeof workspaceTemplateSchema>;
+export const workspaceTemplateSchema = exact(
+  templateObjectSchema.check(Schema.makeFilter(templateKeyFilter)),
+);
+
+export type WorkspaceTemplate = Parsed<typeof workspaceTemplateSchema>;
 
 /**
  * The two shapes a workspace can start from: the notebook every new workspace
@@ -255,9 +275,9 @@ export type WorkspaceTemplate = z.infer<typeof workspaceTemplateSchema>;
  * dressed as a finished reading guide would be the dishonest version of this,
  * so the description calls it unfinished rather than pretending.
  */
-export const STARTER_TEMPLATES: readonly WorkspaceTemplate[] = workspaceTemplateSchema
-  .array()
-  .parse([
+export const STARTER_TEMPLATES: readonly WorkspaceTemplate[] = decode(
+  Schema.Array(workspaceTemplateSchema),
+  [
     {
       id: "notebook",
       name: "Notebook",
@@ -433,7 +453,8 @@ export const STARTER_TEMPLATES: readonly WorkspaceTemplate[] = workspaceTemplate
         },
       ],
     },
-  ]);
+  ],
+);
 
 /** The template with this id, or undefined. */
 export function findWorkspaceTemplate(id: string): WorkspaceTemplate | undefined {
@@ -568,7 +589,7 @@ export function applyWorkspaceTemplate(
   const template =
     typeof source === "string"
       ? findWorkspaceTemplate(source)
-      : workspaceTemplateSchema.parse(source);
+      : decode(workspaceTemplateSchema, source);
   if (!template) return null;
   const origin = options.origin ?? `template:${template.id}`;
   const result: TemplateApplyResult = {

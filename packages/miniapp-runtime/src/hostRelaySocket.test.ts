@@ -153,6 +153,105 @@ describe("the adapter before the host answers", () => {
     expect(new TextDecoder().decode(sent[0])).toBe("sent before open");
   });
 
+  it("delivers queued sends in the order they were written, not the order they drained", async () => {
+    // The queue is the reason the adapter is correct: a caller may publish several
+    // frames before the host answers, and the relay's ordering is what makes a
+    // join, an invite and an update mean the same thing on the other device.
+    const sent: Uint8Array[] = [];
+    const waiting: { resolve?: (connection: RelayConnection) => void } = {};
+    const relay: RelayService = {
+      connect(): Promise<RelayConnection> {
+        return new Promise((resolve) => {
+          waiting.resolve = resolve;
+        });
+      },
+    };
+    const socket = createHostRelaySocketFactory({ relay, fingerprint: null })(
+      "ws://127.0.0.1:8787/sync",
+    );
+    socket.send("first");
+    socket.send("second");
+    socket.send("third");
+
+    waiting.resolve?.({
+      async send(frame) {
+        sent.push(new Uint8Array(frame));
+      },
+      onFrame() {
+        return () => undefined;
+      },
+      onClose() {
+        return () => undefined;
+      },
+      async close() {
+        return;
+      },
+    });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(sent.map((frame) => new TextDecoder().decode(frame))).toEqual([
+      "first",
+      "second",
+      "third",
+    ]);
+  });
+
+  it("does not throw when a frame is sent before the host answers", () => {
+    // The drift this settles: Canvas's copy threw `the relay connection is not
+    // open`, Planner's queued. The socket is built synchronously and `relay.connect`
+    // is a promise, so a throw would make the first frame depend on a scheduling
+    // accident. Sending before the connection is a value, not an exception.
+    const relay: RelayService = {
+      connect(): Promise<RelayConnection> {
+        return new Promise(() => undefined);
+      },
+    };
+    const socket = createHostRelaySocketFactory({ relay, fingerprint: null })(
+      "ws://127.0.0.1:8787/sync",
+    );
+    expect(() => socket.send("early")).not.toThrow();
+  });
+
+  it("drops what was queued when the socket is closed before the host answers", async () => {
+    // A frame queued for a socket the caller has since closed is already lost: the
+    // connection is closed on arrival, and nothing should be sent on it. The queue
+    // is cleared rather than drained into a dead socket.
+    const sent: Uint8Array[] = [];
+    let closed = false;
+    const waiting: { resolve?: (connection: RelayConnection) => void } = {};
+    const relay: RelayService = {
+      connect(): Promise<RelayConnection> {
+        return new Promise((resolve) => {
+          waiting.resolve = resolve;
+        });
+      },
+    };
+    const socket = createHostRelaySocketFactory({ relay, fingerprint: null })(
+      "ws://127.0.0.1:8787/sync",
+    );
+    socket.send("dropped");
+    socket.close();
+
+    waiting.resolve?.({
+      async send(frame) {
+        sent.push(new Uint8Array(frame));
+      },
+      onFrame() {
+        return () => undefined;
+      },
+      onClose() {
+        return () => undefined;
+      },
+      async close() {
+        closed = true;
+      },
+    });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(closed).toBe(true);
+    expect(sent).toHaveLength(0);
+  });
+
   it("closes a connection the caller abandoned before it opened", async () => {
     let closed = false;
     const waiting: { resolve?: (connection: RelayConnection) => void } = {};

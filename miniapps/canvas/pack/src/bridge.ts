@@ -6,6 +6,7 @@ import {
   type WorkspaceFileAttachmentInputs,
   type WorkspaceFileManifest,
 } from "../../src/graph/index.js";
+import { Result } from "effect";
 import { LoroDoc } from "loro-crdt";
 import type {
   FilesService,
@@ -182,8 +183,8 @@ function fromParsedAttachments(parsed: ParsedWorkspaceFile): WorkspaceFileAttach
 function parseEnvelope(bytes: Uint8Array): ParsedWorkspaceFile {
   if (bytes.byteLength === 0) throw new Error("That canvas has no saved document yet.");
   const parsed = tryReadWorkspaceFile(new TextDecoder().decode(bytes));
-  if (parsed.isErr()) throw new Error(parsed.error.message);
-  return parsed.value;
+  if (Result.isFailure(parsed)) throw new Error(parsed.failure.message);
+  return parsed.success;
 }
 
 function displayName(parsed: ParsedWorkspaceFile, fallback: string): string {

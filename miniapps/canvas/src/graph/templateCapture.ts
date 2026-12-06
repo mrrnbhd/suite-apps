@@ -2,6 +2,7 @@ import { PORTAL_BOARD_FIELD_ID, PORTAL_TYPE_ID } from "./loro/constants.js";
 import type { WorkspaceDocument } from "./loro/WorkspaceDocument.js";
 import { ATTACHMENT_NODE_NAME, loroTreeToJson, type PortableNode } from "./portable.js";
 import { DEFAULT_TYPE_ID } from "./schema.js";
+import { decode } from "./schemaSupport.js";
 import { sectionMembership } from "./sections.js";
 import {
   TEMPLATE_ASSET_MAX_BYTES,
@@ -274,7 +275,7 @@ export async function captureWorkspaceTemplate(
 
   // Parsed on the way out, so a capture that produced something unreadable says
   // so here instead of failing when someone applies it.
-  return workspaceTemplateSchema.parse({
+  return decode(workspaceTemplateSchema, {
     id: options.id ?? "captured",
     name: options.name ?? "Captured template",
     description: options.description ?? "Captured from a workspace",

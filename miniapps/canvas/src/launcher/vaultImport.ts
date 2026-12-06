@@ -1,3 +1,6 @@
+import { Result } from "effect";
+import { LoroDoc } from "loro-crdt";
+import { LoroIndexeddbPersistence } from "../collab/loroPersistence";
 import { WorkspaceDocument } from "../graph/index.js";
 import {
   collectVaultFiles,
@@ -8,8 +11,6 @@ import {
   reportSummary,
   type VaultFile,
 } from "../import-obsidian/index.js";
-import { LoroDoc } from "loro-crdt";
-import { LoroIndexeddbPersistence } from "../collab/loroPersistence";
 
 /**
  * Owns the launcher's Obsidian import: read the dropped folder, write it into a
@@ -157,14 +158,14 @@ export function importVaultIntoNewWorkspace(args: {
     files: [...args.files],
     ...(name ? { homeBoardName: name } : {}),
   });
-  if (result.isErr()) {
+  if (Result.isFailure(result)) {
     return {
       document,
-      outcome: { ok: false, message: "Nothing was imported.", detail: result.error.message },
+      outcome: { ok: false, message: "Nothing was imported.", detail: result.failure.message },
     };
   }
 
-  const report = result.value;
+  const report = result.success;
   const boardId = report.boards[0]?.id;
   const detail = lossDetail(report, []);
   return {
@@ -231,14 +232,14 @@ export async function importVaultIntoWorkspace(args: VaultImportArgs): Promise<V
       files: collected.files,
       ...(args.homeBoardName ? { homeBoardName: args.homeBoardName } : {}),
     });
-    if (result.isErr()) {
-      return { ok: false, message: "Nothing was imported.", detail: result.error.message };
+    if (Result.isFailure(result)) {
+      return { ok: false, message: "Nothing was imported.", detail: result.failure.message };
     }
 
     // The panel and the editor read this copy next, so the import has to be in
     // the store before the toast says it landed.
     await persistence.compact();
-    const report = result.value;
+    const report = result.success;
     const detail = lossDetail(report, collected.skipped);
     const boardId = report.boards[0]?.id;
     return {

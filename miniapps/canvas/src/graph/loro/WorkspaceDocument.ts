@@ -55,17 +55,24 @@ export {
   cleanWorkspaceName,
   DEFAULT_BOARD_ID,
   DEFAULT_WORKSPACE_NAME,
+  declaredSchemaVersion,
   INDEX_ORIGIN,
   INIT_ORIGIN,
+  isSupportedSchemaVersion,
   PORTAL_BOARD_FIELD_ID,
   PORTAL_TYPE_ID,
   PROPERTY_BLOCK_NODE_NAME,
   placementKey,
+  SCHEMA_REPAIRS as schemaRepairs,
   SCHEMA_VERSION,
+  SUPPORTED_SCHEMA_VERSIONS,
   TEXT_ORIGIN_PREFIX,
   WORKSPACE_NAME_MAX_LENGTH,
   workspaceNameProblem,
 } from "./constants.js";
+
+import { isSupportedSchemaVersion, SCHEMA_VERSION } from "./constants.js";
+
 export type {
   CardContainers,
   CardFieldView,
@@ -268,6 +275,24 @@ export class WorkspaceDocument extends CardsFacade {
 
   observeWorkspaceMeta(listener: () => void): () => void {
     return this.workspaceApi.observeWorkspaceMeta(listener);
+  }
+
+  /**
+   * The schema version the stored document carries.
+   *
+   * A document that has never been seeded has recorded none yet, and it is this
+   * build's shape by construction, so it reads as `SCHEMA_VERSION`. A stored
+   * version this build cannot open is the caller's refuse, never a silent upgrade
+   * — `SUPPORTED_SCHEMA_VERSIONS` is the list that decides.
+   */
+  schemaVersion(): number {
+    const stored = this.ctx.meta.get("schemaVersion");
+    return typeof stored === "number" ? stored : SCHEMA_VERSION;
+  }
+
+  /** Whether this build can open the stored document at all. */
+  hasSupportedSchema(): boolean {
+    return isSupportedSchemaVersion(this.schemaVersion());
   }
 
   listBoards(): Board[] {

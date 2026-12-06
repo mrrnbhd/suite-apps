@@ -30,9 +30,11 @@ import { useSavedViews } from "./chrome/ViewsBar";
 import { usePresenceStore } from "./collab/usePresenceStore";
 import { countRender } from "./dev/perf";
 import { openMediaPickerOnBoard } from "./editor/mediaPicker";
-import { desktopBridge } from "./host/bridge";
+import { SCHEMA_VERSION } from "./graph/index.js";
 import { useBootGate } from "./hooks/useBootGate";
 import { LIBRARY_SEARCH_FOCUS_EVENT } from "./hooks/useLibrarySearch";
+import { desktopBridge } from "./host/bridge";
+import { NewerDocument } from "./host/NewerDocument";
 import { isStandalone } from "./session/mode";
 import { getSession, type ShareSession } from "./session/session";
 import { useProjectionStore } from "./store/projectionStore";
@@ -112,6 +114,13 @@ function WorkspaceShell({
   const { screenToFlowPosition } = useReactFlow();
   const snapshot = useWorkspaceSnapshot();
   countRender("shell");
+
+  // A document written by a newer build is refused before anything paints. The
+  // boot does not seed, repair or save it, and the desktop door has already
+  // thrown its sentence; this is the local (IndexedDB) case, where hydration
+  // succeeds and the shell would otherwise draw a canvas it cannot read.
+  const schemaVersion = workspace.schemaVersion();
+  const refusesSchema = !workspace.hasSupportedSchema();
 
   // The shell paints from the token layer and nothing else: a workspace has no
   // shell style, no palette and no rules.
@@ -672,6 +681,9 @@ function WorkspaceShell({
   // Local hydration is the only thing the first paint waits for. Remote sync
   // continues underneath; the skeleton must never become a server spinner.
   if (boot.show) return <BootSkeleton exiting={boot.exiting} />;
+  if (refusesSchema) {
+    return <NewerDocument found={schemaVersion} supported={SCHEMA_VERSION} />;
+  }
 
   return (
     <>

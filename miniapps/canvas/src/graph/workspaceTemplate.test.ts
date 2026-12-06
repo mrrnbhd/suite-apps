@@ -1,3 +1,4 @@
+import { Schema } from "effect";
 import { describe, expect, it } from "vitest";
 import { documentAttachments } from "./cardAttachments.js";
 import { textNodes } from "./loro/cards/richText.js";
@@ -7,6 +8,7 @@ import {
   WorkspaceDocument,
 } from "./loro/WorkspaceDocument.js";
 import { proposeReflowPlan } from "./propagator/index.js";
+import { decode } from "./schemaSupport.js";
 import { captureWorkspaceTemplate } from "./templateCapture.js";
 import {
   applyWorkspaceTemplate,
@@ -30,7 +32,7 @@ function empty(): WorkspaceDocument {
 
 describe("the authored data", () => {
   it("parses through the schema", () => {
-    expect(() => workspaceTemplateSchema.array().parse(STARTER_TEMPLATES)).not.toThrow();
+    expect(() => decode(Schema.Array(workspaceTemplateSchema), STARTER_TEMPLATES)).not.toThrow();
   });
 
   it("gives every template a unique id and a version", () => {
@@ -202,7 +204,7 @@ describe("applyWorkspaceTemplate", () => {
 
   it("writes card bodies, labels and colours an authored template carries", () => {
     const workspace = empty();
-    const template = workspaceTemplateSchema.parse({
+    const template = decode(workspaceTemplateSchema, {
       id: "custom",
       name: "Custom",
       description: "One card",
@@ -370,7 +372,8 @@ describe("the extended template shape", () => {
   }
 
   it("parses keys, edges, portals and inline assets", () => {
-    const parsed = workspaceTemplateSchema.parse(
+    const parsed = decode(
+      workspaceTemplateSchema,
       oneBoard({
         assets: [{ key: "pic", mime: "image/png", data: "AQID" }],
         boards: [
@@ -402,13 +405,14 @@ describe("the extended template shape", () => {
   });
 
   it("still parses authored data that carries none of the new fields", () => {
-    expect(() => workspaceTemplateSchema.parse(oneBoard())).not.toThrow();
+    expect(() => decode(workspaceTemplateSchema, oneBoard())).not.toThrow();
   });
 
   it("refuses an asset over the documented cap", () => {
     const oversize = "A".repeat(Math.ceil((TEMPLATE_ASSET_MAX_BYTES * 4) / 3) + 4);
     expect(() =>
-      workspaceTemplateSchema.parse(
+      decode(
+        workspaceTemplateSchema,
         oneBoard({ assets: [{ key: "huge", mime: "image/png", data: oversize }] }),
       ),
     ).toThrow(/cap/u);
@@ -416,7 +420,8 @@ describe("the extended template shape", () => {
 
   it("refuses a picture that is not base64", () => {
     expect(() =>
-      workspaceTemplateSchema.parse(
+      decode(
+        workspaceTemplateSchema,
         oneBoard({ assets: [{ key: "bad", mime: "image/png", data: "not base64!" }] }),
       ),
     ).toThrow();
@@ -426,26 +431,26 @@ describe("the extended template shape", () => {
     const template = oneBoard();
     const board = template.boards[0];
     if (board !== undefined) board.edges = [{ from: "a", to: "nope" }];
-    expect(() => workspaceTemplateSchema.parse(template)).toThrow(/not a card key/u);
+    expect(() => decode(workspaceTemplateSchema, template)).toThrow(/not a card key/u);
   });
 
   it("refuses a portal onto a board the template does not carry", () => {
     const template = oneBoard();
     const card = template.boards[0]?.sections[0]?.cards[0];
     if (card !== undefined) card.portal = { board: "elsewhere" };
-    expect(() => workspaceTemplateSchema.parse(template)).toThrow(/portal/u);
+    expect(() => decode(workspaceTemplateSchema, template)).toThrow(/portal/u);
   });
 
   it("refuses an asset key no asset carries, and a duplicated card key", () => {
     const missing = oneBoard();
     const card = missing.boards[0]?.sections[0]?.cards[0];
     if (card !== undefined) card.asset = "missing";
-    expect(() => workspaceTemplateSchema.parse(missing)).toThrow(/asset/u);
+    expect(() => decode(workspaceTemplateSchema, missing)).toThrow(/asset/u);
 
     const duplicate = oneBoard();
     const twin = duplicate.boards[0]?.sections[0]?.cards[1];
     if (twin !== undefined) twin.key = "a";
-    expect(() => workspaceTemplateSchema.parse(duplicate)).toThrow(/used twice/u);
+    expect(() => decode(workspaceTemplateSchema, duplicate)).toThrow(/used twice/u);
   });
 });
 
@@ -453,7 +458,7 @@ describe("applyWorkspaceTemplate with portals, edges and pictures", () => {
   const PNG = "AQID";
 
   function guide(): WorkspaceTemplate {
-    return workspaceTemplateSchema.parse({
+    return decode(workspaceTemplateSchema, {
       id: "guide",
       name: "Guide",
       description: "A portal, a link and a picture",

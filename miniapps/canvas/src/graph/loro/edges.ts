@@ -19,6 +19,7 @@ import {
   graphEdgeSchema,
   type Section,
 } from "../schema.js";
+import { decode } from "../schemaSupport.js";
 import type { SurfaceStyle } from "../style.js";
 import {
   CONNECTORS_FIELD,
@@ -137,7 +138,7 @@ export function edgesMethods(ctx: DocContext) {
     },
 
     setEdge(edge: GraphEdge): void {
-      const parsed = graphEdgeSchema.parse(normalizeEdge(edge));
+      const parsed = decode(graphEdgeSchema, normalizeEdge(edge));
       ctx.api.edges.applyEdge(parsed);
       ctx.commit(`${STRUCT_ORIGIN}set-edge`);
     },
@@ -181,7 +182,7 @@ export function edgesMethods(ctx: DocContext) {
         return null;
 
       const now = Date.now();
-      const edge: GraphEdge = graphEdgeSchema.parse({
+      const edge: GraphEdge = decode(graphEdgeSchema, {
         id: crypto.randomUUID(),
         boardId: input.boardId,
         source: input.source,

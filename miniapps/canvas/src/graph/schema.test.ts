@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { cardTypeSchema, sectionColorSchema, sectionColors, typePluralName } from "./schema.js";
+import { accepts, decode } from "./schemaSupport.js";
 
 const base = {
   id: "character",
@@ -34,11 +35,11 @@ describe("typePluralName", () => {
 
 describe("cardTypeSchema", () => {
   it("should accept a type without a plural name", () => {
-    expect(cardTypeSchema.parse(base).pluralName).toBeUndefined();
+    expect(decode(cardTypeSchema, base).pluralName).toBeUndefined();
   });
 
   it("should accept an explicit plural name", () => {
-    expect(cardTypeSchema.parse({ ...base, pluralName: "Characters" }).pluralName).toBe(
+    expect(decode(cardTypeSchema, { ...base, pluralName: "Characters" }).pluralName).toBe(
       "Characters",
     );
   });
@@ -46,16 +47,16 @@ describe("cardTypeSchema", () => {
 
 describe("sectionColorSchema", () => {
   it("accepts the six shipped palette ids", () => {
-    for (const color of sectionColors) expect(sectionColorSchema.parse(color)).toBe(color);
+    for (const color of sectionColors) expect(decode(sectionColorSchema, color)).toBe(color);
   });
 
   it("accepts a swatch the workspace palette added", () => {
     // A section's colour is a palette id, and a palette is the workspace's to extend.
-    expect(sectionColorSchema.parse("swatch-1a2b3c4d")).toBe("swatch-1a2b3c4d");
+    expect(decode(sectionColorSchema, "swatch-1a2b3c4d")).toBe("swatch-1a2b3c4d");
   });
 
   it("refuses an empty or oversized id", () => {
-    expect(sectionColorSchema.safeParse("").success).toBe(false);
-    expect(sectionColorSchema.safeParse("c".repeat(65)).success).toBe(false);
+    expect(accepts(sectionColorSchema, "")).toBe(false);
+    expect(accepts(sectionColorSchema, "c".repeat(65))).toBe(false);
   });
 });

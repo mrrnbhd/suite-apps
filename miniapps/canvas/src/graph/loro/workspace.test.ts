@@ -1,6 +1,7 @@
 import { LoroDoc, LoroMap, LoroText } from "loro-crdt";
 import { describe, expect, it } from "vitest";
 import { cardSchema, graphEdgeSchema } from "../schema.js";
+import { decode } from "../schemaSupport.js";
 import { DEFAULT_BOARD_ID, WorkspaceDocument } from "./WorkspaceDocument.js";
 
 function writeParagraph(workspace: WorkspaceDocument, container: LoroMap, text: string) {
@@ -17,7 +18,7 @@ function writeParagraph(workspace: WorkspaceDocument, container: LoroMap, text: 
 const now = Date.now();
 
 function createCard(cardId: string, typeId = "note") {
-  return cardSchema.parse({
+  return decode(cardSchema, {
     id: cardId,
     createdAt: now,
     updatedAt: now,
@@ -30,7 +31,7 @@ function createCard(cardId: string, typeId = "note") {
 }
 
 function createEdge(edgeId: string, boardId: string) {
-  return graphEdgeSchema.parse({
+  return decode(graphEdgeSchema, {
     id: edgeId,
     boardId,
     source: "a",
@@ -43,18 +44,18 @@ function createEdge(edgeId: string, boardId: string) {
   });
 }
 
-describe("safeParse", () => {
+describe("the record schemas", () => {
   it("parses a note card via cardSchema", () => {
     expect(() => createCard("a")).not.toThrow();
   });
 
   it("requires at least one type", () => {
-    expect(() => cardSchema.parse({ ...createCard("a"), typeIds: [] })).toThrow();
+    expect(() => decode(cardSchema, { ...createCard("a"), typeIds: [] })).toThrow();
   });
 
   it("requires a board on persisted edges", () => {
     expect(() =>
-      graphEdgeSchema.parse({ ...createEdge("e1", "board-1"), boardId: undefined }),
+      decode(graphEdgeSchema, { ...createEdge("e1", "board-1"), boardId: undefined }),
     ).toThrow();
   });
 });

@@ -1,5 +1,5 @@
+import { Array as Arr } from "effect";
 import type { LoroMap } from "loro-crdt";
-import { unique } from "remeda";
 import { defaultConnectors } from "../connectors.js";
 import { CONNECTORS_FIELD } from "../loro/constants.js";
 import {
@@ -9,6 +9,7 @@ import {
   DEFAULT_TYPE_ID,
   type PropertyValue,
 } from "../schema.js";
+import { decode } from "../schemaSupport.js";
 import { connectorFromMap } from "./entities.js";
 import { readStoredValue } from "./propertyValues.js";
 import { isMap, readIdSet, readNumber, readString, readSurfaceStyle } from "./values.js";
@@ -20,7 +21,7 @@ import { isMap, readIdSet, readNumber, readString, readSurfaceStyle } from "./va
 
 /** Backfills fields added after a document was created. */
 export function normalizeCard(card: Card): Card {
-  const typeIds = unique(card.typeIds.length > 0 ? card.typeIds : [DEFAULT_TYPE_ID]);
+  const typeIds = Arr.dedupe(card.typeIds.length > 0 ? card.typeIds : [DEFAULT_TYPE_ID]);
   const primaryTypeId = typeIds.includes(card.primaryTypeId) ? card.primaryTypeId : typeIds[0];
   return {
     ...card,
@@ -28,7 +29,7 @@ export function normalizeCard(card: Card): Card {
       ? [primaryTypeId, ...typeIds.filter((id) => id !== primaryTypeId)]
       : typeIds,
     primaryTypeId: primaryTypeId ?? DEFAULT_TYPE_ID,
-    tags: unique(card.tags),
+    tags: Arr.dedupe(card.tags),
     connectors:
       Array.isArray(card.connectors) && card.connectors.length > 0
         ? card.connectors
@@ -79,7 +80,7 @@ export function cardFromMap(id: string, fields: LoroMap): Card {
   const icon = readString(fields, "icon")?.trim();
   const iconHidden = fields.get("iconHidden");
 
-  return cardSchema.parse({
+  return decode(cardSchema, {
     id,
     createdAt: readNumber(fields, "createdAt") ?? 0,
     updatedAt: readNumber(fields, "updatedAt") ?? 0,

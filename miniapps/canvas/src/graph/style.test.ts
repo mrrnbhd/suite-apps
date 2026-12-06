@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { accepts } from "./schemaSupport.js";
 import {
   CONTRAST_FLOOR,
   clampStyle,
@@ -38,9 +39,9 @@ describe("surface styles", () => {
   });
 
   it("refuses a style that names a value instead of a role", () => {
-    expect(surfaceStyleSchema.safeParse({ surface: "#ff0000" }).success).toBe(false);
-    expect(surfaceStyleSchema.safeParse({ surface: "accent" }).success).toBe(true);
-    expect(surfaceStyleSchema.safeParse({ opacity: 0 }).success).toBe(false);
+    expect(accepts(surfaceStyleSchema, { surface: "#ff0000" })).toBe(false);
+    expect(accepts(surfaceStyleSchema, { surface: "accent" })).toBe(true);
+    expect(accepts(surfaceStyleSchema, { opacity: 0 })).toBe(false);
   });
 
   it("derives a dash direction from the geometry", () => {

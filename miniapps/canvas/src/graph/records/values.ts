@@ -6,6 +6,7 @@ import {
   type LoroMovableList,
   type LoroText,
 } from "loro-crdt";
+import { decode, parse } from "../schemaSupport.js";
 import { isEmptyStyle, type SurfaceStyle, surfaceStyleSchema } from "../style.js";
 
 /**
@@ -93,7 +94,7 @@ export function writeSurfaceStyle(fields: LoroMap, style: SurfaceStyle | null): 
     fields.delete("style");
     return;
   }
-  const parsed = surfaceStyleSchema.parse(style);
+  const parsed = decode(surfaceStyleSchema, style);
   if (isEmptyStyle(parsed)) fields.delete("style");
   else fields.set("style", parsed);
 }
@@ -105,8 +106,8 @@ export function readSurfaceStyle(fields: LoroMap): SurfaceStyle | undefined {
 /** A paint record from a raw value, so the workspace's own style parses like a card's. */
 export function readSurfaceStyleValue(value: unknown): SurfaceStyle | undefined {
   if (!value || typeof value !== "object" || Array.isArray(value)) return undefined;
-  const parsed = surfaceStyleSchema.safeParse(value);
-  return parsed.success ? parsed.data : undefined;
+  const parsed = parse(surfaceStyleSchema, value);
+  return parsed;
 }
 
 /** A workspace palette from a raw value; a hand-edited one that half parses is dropped. */

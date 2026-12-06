@@ -15,6 +15,16 @@ import type { RelayService } from "./services.js";
  * app. The socket is built synchronously because `createRelayClient` constructs one
  * before it awaits anything; `relay.connect` is not, so sends wait in order until
  * the host's connection resolves.
+ *
+ * **A send before the host answers queues; it never throws.** That is the one
+ * point the two hand-rolled copies disagreed on: Canvas's threw
+ * `"the relay connection is not open"`, Planner's queued. Queueing is correct
+ * because the socket is built synchronously and `relay.connect` is a promise, so
+ * every caller's first frame — the client's own `join`, a presence beat, an
+ * update published in the same tick the connection was asked for — would
+ * otherwise depend on whether the host happened to resolve before it. A queued
+ * frame is drained in order once the connection opens; a closed socket drops
+ * what was queued, because a frame for a socket nobody holds is already lost.
  */
 export interface HostRelaySocketOptions {
   readonly relay: RelayService;

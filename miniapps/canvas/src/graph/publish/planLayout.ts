@@ -1,4 +1,4 @@
-import { unique } from "remeda";
+import { Array as Arr } from "effect";
 import type { WorkspaceDocument } from "../loro/WorkspaceDocument.js";
 import { edgeIssue, placementIssue, sectionIssue } from "../publishValidation.js";
 import { addUnsupported, record } from "./changes.js";
@@ -100,7 +100,7 @@ export function planSections(
     source.listSections(boardId).map((section) => [section.id, section]),
   );
 
-  const ids = unique([...draftSections.keys(), ...baselineSections.keys()]);
+  const ids = Arr.dedupe([...draftSections.keys(), ...baselineSections.keys()]);
   for (const sectionId of ids.toSorted()) {
     const key = `section:${sectionId}`;
     const draftSection = draftSections.get(sectionId);
@@ -171,7 +171,7 @@ export function planEdges(
       .map((edge) => [edge.id, edge]),
   );
 
-  const ids = unique([...draftEdges.keys(), ...baselineEdges.keys()]);
+  const ids = Arr.dedupe([...draftEdges.keys(), ...baselineEdges.keys()]);
   for (const edgeId of ids.toSorted()) {
     const key = `edge:${edgeId}`;
     const draftEdge = draftEdges.get(edgeId);
