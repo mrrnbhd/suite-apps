@@ -487,21 +487,22 @@ app has passed; its last Flatpak artifacts remain installable.
   a capability only one superapp serves declares it optional or is refused with that reason. The
   desktop miniapp format does not fork here.
 
-### Help is a reader, not a code explorer (2026-12-06)
+### Help is the offline docs reader, not a code explorer (2026-12-06)
 
-Owner-approved. Help renders `docs/handbook` and `docs/developer`; it no longer indexes the repository.
+Owner decision, 2026-12-06. Help is the offline reader for `docs/handbook` and `docs/developer`. It
+replaces the three-mode explorer and the generated code index that fed it.
 
-- **The handbook is the product.** The authority is the prose under `docs/`, and Help's job is to read it
-  offline with search. A second index of files and declarations duplicated the tree, and its Modules and
-  Tours views had no authored source after the Foundation slice.
-- **What goes with it.** Browser, Modules, Tours, the code viewer, the generated tree and module data,
-  the indexer and its note/tour scaffolding retire together. A half-dead explorer that the handbook still
-  advertised is worse than no explorer.
+- **Why.** The `docs/modules` and `docs/tours` sources were removed in the Foundation slice, so the
+  Modules and Tours views have had no data since; the epic's §10 target is a docs reader, not a code
+  browser. A half-dead explorer the handbook still advertises is worse than no explorer.
+- **What it replaces.** Browser, Modules, Tours, the code viewer, the generated tree and module data,
+  the indexer and its note/tour scaffolding retire together. Help still declares the miniapp contract,
+  no capability and no document.
 - **The reader's data stays.** The docs sync still writes `data/docs.json` (which page opens in which
   section) and `data/handbook-search.json`; the reader fetches both. Neither is a code index.
-- **The routes converge.** Help still declares the miniapp contract, no capability and no document. A page
-  opens at `/handbook/<slug>` or `/developer/<slug>`; the section's own `docs/` folder is not repeated.
-  `/explore`, `/start` and `/tours` redirect to the handbook instead of becoming missing pages.
+- **The routes converge.** A page opens at `/handbook/<slug>` or `/developer/<slug>`; the section's own
+  `docs/` folder is not repeated. `/explore`, `/start` and `/tours` redirect to the handbook instead of
+  becoming missing pages.
 
 ### Retiring a frozen shell
 
