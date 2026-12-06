@@ -28,6 +28,9 @@ const DEFAULT_MAX_FILES = 2048;
 
 const MANIFEST_NAME = "miniapp.json";
 const ZIP_LEVEL = 6;
+/** The only two compression methods this build registers a decompressor for. */
+const STORED_METHOD = 0;
+const DEFLATE_METHOD = 8;
 
 /**
  * The one timestamp every archive entry carries: 1980-01-01 local time, the earliest date a zip
@@ -116,10 +119,10 @@ function resolveLimits(limits: MiniappArchiveLimits): ResolvedLimits {
  * an archive that lies about its size cannot decompress past the limit. A failure is always a
  * `MiniappArchiveError` with one of the codes above and a message that names no absolute path.
  *
- * `fflate` drives the read through callbacks, so the streaming state lives in one function with
- * `Effect.tryPromise` around the push and a single tagged failure at the end — the one wrapper this
- * third-party API needs. `readMiniappArchiveEffect` is that operation; `readMiniappArchive` is the
- * promise edge the two superapps await.
+ * `fflate` drives the read through callbacks, so the streaming state lives in one synchronous
+ * function, wrapped once in `Effect.try` — the one wrapper this third-party API needs.
+ * `readMiniappArchiveEffect` is that operation; `readMiniappArchive` is the promise edge
+ * (`Effect.runPromise`) the two superapps await.
  */
 export function readMiniappArchiveEffect(
   bytes: Uint8Array,
@@ -154,13 +157,15 @@ export function readMiniappArchiveEffect(
  * The streaming read, as one synchronous step.
  *
  * Every rule refusal records a `MiniappArchiveError` rather than throwing, so the
- * first rule broken is the one reported. `fflate` itself can still throw: it looks
- * up a decompressor by the zip's compression method, and only method 0 is
- * registered, so a stored archive read with a bzip2 or LZMA method reaches an
- * undefined constructor and raises a `TypeError`. That is a corrupt archive from
- * this build's point of view, not a defect, so the step is `Effect.try` and any
- * non-tagged throw becomes `MiniappArchiveError("invalid-zip", …)` — the same
- * refusal a damaged archive gets.
+ * first rule broken is the one reported. One case is checked up front rather than
+ * caught: a zip may declare a compression method this build has no decompressor for
+ * (anything but 0 and 8), and `fflate` would call `new ctr(...)` on an undefined
+ * constructor and raise a `TypeError`. Refusing the method before `start()` keeps that
+ * out of the throw path entirely and lets the refusal say what is actually true.
+ *
+ * The `catch` below is therefore only reached by a genuinely unreadable archive, so
+ * it says that and nothing more specific. `Effect.try` — not `Effect.sync` — is what
+ * keeps such a throw a refusal rather than a defect.
  */
 function unzipEntries(
   bytes: Uint8Array,
@@ -171,12 +176,7 @@ function unzipEntries(
     catch: (cause) =>
       cause instanceof MiniappArchiveError
         ? cause
-        : // The library's reason is not a sentence for a person, and this build cannot
-          // decompress the method either way: say what was refused, not who raised it.
-          new MiniappArchiveError(
-            "invalid-zip",
-            "The archive uses a compression method this superapp cannot read.",
-          ),
+        : new MiniappArchiveError("invalid-zip", "The archive is not a readable zip file."),
   }).pipe(
     Effect.flatMap((result) =>
       result instanceof MiniappArchiveError ? Effect.fail(result) : Effect.succeed(result),
@@ -220,6 +220,14 @@ function collectEntries(
     const isManifest = path === MANIFEST_NAME;
     if (isManifest ? manifestBytes !== null : files.has(path)) {
       refuse("duplicate-path", "The archive contains the same path twice.");
+      return;
+    }
+
+    // The two methods this build decompresses: stored and deflate. Anything else has no
+    // decompressor, and `fflate` throws rather than reporting it, so refuse before the
+    // entry is started. Without this, a bzip2 or LZMA entry escaped as a defect.
+    if (file.compression !== STORED_METHOD && file.compression !== DEFLATE_METHOD) {
+      refuse("invalid-zip", "The archive uses a compression method this superapp cannot read.");
       return;
     }
 

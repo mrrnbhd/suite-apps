@@ -31,11 +31,6 @@ export interface AtomicWriteOptions {
 }
 
 /**
- * Best effort. Losing this loses the guarantee that the rename survives a
- * power cut, not the guarantee that the file is whole, so an unopenable
- * directory is a success here rather than a failure worth reporting.
- */
-/**
  * Run `use` with an open handle and close it whichever way the work ends.
  *
  * The close belongs to both paths: a handle kept open after a failed write leaks a

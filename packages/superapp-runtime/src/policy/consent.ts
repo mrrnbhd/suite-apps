@@ -1,5 +1,6 @@
 import { MINIAPP_CAPABILITIES, type MiniappCapability } from "@suite/miniapp/capabilities";
-import { Effect, Option, Schema, Semaphore } from "effect";
+import { describeError } from "@suite/miniapp-runtime";
+import { Effect, Option, Result, Schema, Semaphore } from "effect";
 
 /**
  * The consent policy both superapps share (S4.2, S4.3).
@@ -436,21 +437,21 @@ export class ConsentRecord {
       const read = yield* Effect.tryPromise({
         try: () => options.storage.read(),
         catch: (cause) => cause,
-      }).pipe(Effect.option);
+      }).pipe(Effect.result);
 
       let parsed: ConsentData | null = null;
-      if (Option.isSome(read)) {
-        const text = read.value;
+      if (Result.isSuccess(read)) {
+        const text = read.success;
         if (text !== null) {
-          const decoded = yield* parseConsentRecord(text).pipe(Effect.option);
-          if (Option.isSome(decoded)) {
-            parsed = decoded.value;
+          const decoded = yield* parseConsentRecord(text).pipe(Effect.result);
+          if (Result.isSuccess(decoded)) {
+            parsed = decoded.success;
           } else {
-            yield* ConsentRecord.#quarantine(options, "the consent record could not be decoded");
+            yield* ConsentRecord.#quarantine(options, "decode", decoded.failure);
           }
         }
       } else {
-        yield* ConsentRecord.#quarantine(options, "the consent record could not be read");
+        yield* ConsentRecord.#quarantine(options, "read", read.failure);
       }
 
       const lifetime = options.tokenLifetime ?? TOKEN_LIFETIME_MS;
@@ -473,18 +474,27 @@ export class ConsentRecord {
    *
    * The quarantine itself is best effort — a store that cannot read may also be
    * unable to rename — but the warning is not: the caller must be able to tell
-   * that answers were lost rather than never given. Idempotent by contract, since
-   * each superapp's storage moves the one record aside.
+   * that answers were lost rather than never given. The warning carries the cause's
+   * `describeError` sentence, so a support report says *why* the record was refused
+   * (`Expected array at ["entries"]`, `EACCES: permission denied`) rather than only
+   * that something went wrong.
    */
-  static #quarantine(options: ConsentRecordOptions, reason: string): Effect.Effect<void> {
+  static #quarantine(options: ConsentRecordOptions, kind: "read" | "decode", cause: unknown) {
+    const reason =
+      kind === "read"
+        ? "the consent record could not be read"
+        : "the consent record could not be decoded";
     return Effect.tryPromise({
       try: () => options.storage.quarantine(),
-      catch: (cause) => cause,
+      catch: (error) => error,
     }).pipe(
       Effect.ignore,
       Effect.flatMap(() =>
         Effect.sync(() => {
-          options.log.warn(`${reason}; every capability is re-asked`, reason);
+          options.log.warn(
+            `${reason} (${underlyingCause(cause)}); every capability is re-asked`,
+            cause,
+          );
         }),
       ),
     );
@@ -870,6 +880,21 @@ export class ConsentRecord {
       }),
     );
   }
+}
+
+/**
+ * The sentence to show for a quarantine cause.
+ *
+ * A `ConsentRecordError` carries the decoder's own issue as its `cause`, which is more
+ * specific than the summary message on the error itself (`Expected array at
+ * ["entries"]` rather than "not this shape"), so that is what a support report needs.
+ * Anything else is passed to `describeError` unchanged. The result is one line: the
+ * schema formatter's reason can contain a newline and the position arrow.
+ */
+function underlyingCause(error: unknown): string {
+  const cause =
+    error instanceof ConsentRecordError && error.cause !== undefined ? error.cause : error;
+  return describeError(cause).replace(/\s+/gu, " ").trim();
 }
 
 function replaceEntry(entries: ConsentEntry[], entry: ConsentEntry): void {

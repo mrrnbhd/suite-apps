@@ -210,10 +210,12 @@ describe("the consent record's storage", () => {
       copy: COPY,
     });
 
-    // The original bytes are kept under the quarantine, and the caller was told.
+    // The original bytes are kept under the quarantine, and the caller was told why.
     expect(quarantined).toEqual([stored]);
     expect(warnings).toHaveLength(1);
     expect(warnings[0]).toContain("could not be read");
+    expect(warnings[0]).toContain("EACCES: the record is not readable");
+    expect(warnings[0]).not.toContain("\n");
     expect(record.entries()).toEqual([]);
   });
 
@@ -242,6 +244,10 @@ describe("the consent record's storage", () => {
 
     expect(quarantined).toEqual([stored]);
     expect(warnings[0]).toContain("could not be decoded");
+    // The decoder's own reason, not just "not this shape", so a support report says
+    // which field was wrong.
+    expect(warnings[0]).toContain('Expected array at ["entries"]');
+    expect(warnings[0]).not.toContain("\n");
   });
 
   it("treats an absent record as a first run, with nothing to quarantine", async () => {

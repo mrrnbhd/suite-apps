@@ -19,7 +19,7 @@ import type {
   FileReadOptions,
   FileWriteOptions,
 } from "@suite/miniapp-runtime";
-import { Effect, Option } from "effect";
+import { Effect } from "effect";
 import { FileStoreError } from "./errors.js";
 import { MINIAPP_FILE_MAX_BYTES } from "./limits.js";
 import { LockTable } from "./lock.js";
@@ -79,6 +79,43 @@ function attempt<A>(run: () => Promise<A>): Effect.Effect<A, FileStoreError> {
  * over it. The edge exists because the hosts and `@suite/miniapp-runtime`'s
  * `FileService` are `Promise`-shaped; converting them is the hosts' own slice.
  */
+/**
+ * Walk up from `start` to the nearest ancestor that exists, refusing a symlink.
+ *
+ * Module scope rather than a method: it reads no instance state, and a private method
+ * cannot be exercised directly, which is how it kept swallowing errors unnoticed.
+ *
+ * Only a genuinely absent ancestor is walked past. A directory this process cannot
+ * search is not a missing one: skipping it would move the boundary check to a higher
+ * directory and then blame the write on something else.
+ */
+export function nearestExistingDirectory(start: string): Effect.Effect<string, FileStoreError> {
+  return Effect.gen(function* (): Effect.gen.Return<string, FileStoreError> {
+    let current = start;
+    while (true) {
+      const found = yield* attempt(() => lstat(current)).pipe(
+        Effect.catchTag("FileStoreError", (failure) =>
+          failure.code === "not-found" ? Effect.succeed(null) : Effect.fail(failure),
+        ),
+      );
+      if (found !== null) {
+        if (found.isSymbolicLink()) {
+          return yield* new FileStoreError("symlink", "path is not a regular file");
+        }
+        if (!found.isDirectory()) {
+          return yield* new FileStoreError("not-a-directory", "not a directory");
+        }
+        return current;
+      }
+      const next = dirname(current);
+      if (next === current) {
+        return yield* new FileStoreError("io", "could not resolve the miniapp root");
+      }
+      current = next;
+    }
+  });
+}
+
 export class MiniappFileStore {
   readonly #root: string;
   readonly #realRoot: string;
@@ -432,39 +469,12 @@ export class MiniappFileStore {
     > {
       yield* checkRelativePath(path);
       const candidate = yield* resolveInsideEffect(this.#root, path);
-      const current = yield* this.#nearestExisting(dirname(candidate));
+      const current = yield* nearestExistingDirectory(dirname(candidate));
       const real = yield* attempt(() => realpath(current));
       if (!isInside(real, this.#realRoot)) {
         return yield* new FileStoreError("outside-root", "path is outside the miniapp");
       }
       return { candidate };
-    });
-  }
-
-  /** Walk up from `start` to the nearest ancestor that exists, refusing a symlink. */
-  #nearestExisting(start: string): Effect.Effect<string, FileStoreError> {
-    return Effect.gen({ self: this }, function* (this: MiniappFileStore): Effect.gen.Return<
-      string,
-      FileStoreError
-    > {
-      let current = start;
-      while (true) {
-        const found = yield* attempt(() => lstat(current)).pipe(Effect.option);
-        if (Option.isSome(found)) {
-          if (found.value.isSymbolicLink()) {
-            return yield* new FileStoreError("symlink", "path is not a regular file");
-          }
-          if (!found.value.isDirectory()) {
-            return yield* new FileStoreError("not-a-directory", "not a directory");
-          }
-          return current;
-        }
-        const next = dirname(current);
-        if (next === current) {
-          return yield* new FileStoreError("io", "could not resolve the miniapp root");
-        }
-        current = next;
-      }
     });
   }
 
