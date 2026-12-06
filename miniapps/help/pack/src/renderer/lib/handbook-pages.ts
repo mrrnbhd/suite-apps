@@ -103,12 +103,6 @@ export function urlsForAudience(
   );
 }
 
-/** The section route for a tour's `doc` target (`docs/reference/decisions.md`). */
-export function docsPageUrl(pages: readonly DocsPage[], path: string): string | undefined {
-  const page = pages.find((candidate) => candidate.path === path);
-  return page === undefined ? undefined : sectionUrl(page.audience, page.slug);
-}
-
 /**
  * Keep the nodes this section owns, and the folders that still have one.
  *

@@ -14,7 +14,7 @@ export const helpMiniapp = defineMiniapp({
   id: "help",
   name: "Suite Help",
   description: "The repository handbook and developer documentation, offline in one pack.",
-  version: "0.1.11",
+  version: "0.1.12",
   entry: "index.html",
   contractVersion: MINIAPP_CONTRACT_VERSION,
   ring: "stable",

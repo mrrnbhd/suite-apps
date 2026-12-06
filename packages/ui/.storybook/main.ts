@@ -58,7 +58,7 @@ const config: StorybookConfig = {
         ...(viteConfig.resolve?.alias as Record<string, string> | undefined),
         "@suite/theme": fileURLToPath(new URL("../../theme/src/index.ts", import.meta.url)),
         // Help's renderer imports through its own `@/*` alias. The workbench
-        // mounts Help's explorer directly, so it has to resolve the same tree.
+        // mounts Help's reader directly, so it has to resolve the same tree.
         "@": fileURLToPath(new URL("../../../miniapps/help/pack/src/renderer", import.meta.url)),
       },
     };

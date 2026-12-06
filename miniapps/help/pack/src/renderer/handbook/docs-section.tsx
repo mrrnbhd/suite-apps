@@ -56,7 +56,15 @@ export function DocsSection({ audience }: { audience: Audience }) {
     .filter((segment) => segment.length > 0);
   // The generated tree lives under `docs/`, so a handbook page is stored under
   // `handbook/` before the section's own folder is dropped from its route.
-  const page = source.getPage([folder, ...slugs]) ?? source.getPage(slugs);
+  //
+  // A section root is the exception: `/developer` is `docs/README.md`, whose slug
+  // is empty, so `[folder, ...slugs]` would find `docs/developer/README.md`
+  // first and make the real root unreachable. At the root the unprefixed lookup
+  // is the page; below it the folder is stripped, so the prefixed one is.
+  const page =
+    slugs.length === 0
+      ? (source.getPage([]) ?? source.getPage([folder]))
+      : (source.getPage([folder, ...slugs]) ?? source.getPage(slugs));
   const docs = useDocsPages();
   const searchIndex = useHandbookSearch();
   const [query, setQuery] = useState("");

@@ -1,11 +1,6 @@
 import type { Node } from "fumadocs-core/page-tree";
 import { describe, expect, it } from "vitest";
-import {
-  docsPageUrl,
-  sectionRouteForUrl,
-  withSectionRoutes,
-  type DocsPage,
-} from "./handbook-pages";
+import { sectionRouteForUrl, withSectionRoutes } from "./handbook-pages";
 
 /**
  * The reader's route form.
@@ -51,14 +46,5 @@ describe("withSectionRoutes", () => {
         children: [{ type: "page", name: "Install", url: "/handbook/install" }],
       },
     ]);
-  });
-});
-
-describe("docsPageUrl", () => {
-  it("resolves a handbook page to one section prefix, not two", () => {
-    const docs: DocsPage[] = [
-      { path: "docs/handbook/install.md", slug: "install", audience: "user" },
-    ];
-    expect(docsPageUrl(docs, "docs/handbook/install.md")).toBe("/handbook/install");
   });
 });

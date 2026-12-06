@@ -20,6 +20,7 @@ const docsIndex = {
   version: 1,
   pages: [
     { path: "docs/README.md", slug: "", audience: "developer" },
+    { path: "docs/developer/README.md", slug: "developer", audience: "developer" },
     {
       path: "docs/developer/reference/miniapp-authoring.md",
       slug: "reference/miniapp-authoring",
@@ -108,6 +109,16 @@ describe("Help's bundled handbook", () => {
 
     fireEvent.click(screen.getByRole("link", { name: /View the user handbook/u }));
     await waitFor(() => expect(window.location.hash).toBe("#/handbook"));
+  });
+
+  it("opens the section root on the docs root page, not the section's own README", async () => {
+    renderAt("#/developer");
+
+    // `docs/README.md` is the root page for the developer section; `docs/developer/README.md`
+    // is a different page at the same near-empty slug. Before the fix the section README won,
+    // so the real root was unreachable and its title appeared here instead.
+    expect(await screen.findByRole("heading", { name: "Documentation", level: 1 })).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "Developer documentation", level: 1 })).toBeNull();
   });
 
   it("opens a handbook page at its section route, without repeating the docs folder", async () => {

@@ -115,7 +115,7 @@ carries its whole payload, not only an entry page.
 | Export/import | Not applicable: Help is read-only and has no document or export path |
 | Phone smoke | [`Handbook.test.tsx`](../../../miniapps/help/pack/src/Handbook.test.tsx) "keeps Help's own drawer at phone width": the navigator opens as Help's drawer and closes without leaving the document |
 | Intentionally absent | No capabilities, no document, no editing and no network |
-| #358 still owns | Install the release archive, launch it, search a symbol, cross to the handbook and read a page offline, then do the drawer/TalkBack pass on a phone |
+| #358 still owns | Install the release archive, launch it, search the handbook, cross to the developer documentation and read a page offline, then do the drawer/TalkBack pass on a phone |
 
 ## The `@proof` matrix
 

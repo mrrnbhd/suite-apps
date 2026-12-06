@@ -6,6 +6,20 @@ underneath enough to matter.
 Versions here are Suite Help's own. It ships through Flatpak, so the deployment version follows
 this file and there is no AppImage release tag.
 
+## [0.1.12] - 2026-12-06
+
+### Removed
+
+- **The code explorer.** Help no longer indexes the repository or browses modules, tours and
+  symbols. The `docs/modules` and `docs/tours` sources were removed earlier, so those views had
+  had nothing to show since; the handbook and the developer documentation remain, with the same
+  search and the same offline reading.
+
+### Fixed
+
+- **The developer section opens on its real front page.** `/developer` resolved to the developer
+  README instead of `docs/README.md`, which made the root page unreachable from the reader.
+
 ## [0.1.11] - 2026-12-04
 
 ### Changed
