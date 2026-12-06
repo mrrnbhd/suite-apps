@@ -55,6 +55,7 @@ export {
   cleanWorkspaceName,
   DEFAULT_BOARD_ID,
   DEFAULT_WORKSPACE_NAME,
+  declaredSchemaVersion,
   INDEX_ORIGIN,
   INIT_ORIGIN,
   isSupportedSchemaVersion,

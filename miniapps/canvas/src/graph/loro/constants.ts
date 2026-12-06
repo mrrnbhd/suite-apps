@@ -50,6 +50,25 @@ export function isSupportedSchemaVersion(version: number): boolean {
   return (SUPPORTED_SCHEMA_VERSIONS as readonly number[]).includes(version);
 }
 
+/** Anything that can answer a key the way a Loro map does. */
+export interface SchemaVersionSource {
+  get(key: string): unknown;
+}
+
+/**
+ * The schema a Loro meta map claims, or null when it claims none.
+ *
+ * A document written before the meta carried a version has no answer here; the
+ * envelope is its only claim, and that is the caller's to read. A value that is
+ * not a positive integer is treated as no claim rather than as version 0, so a
+ * hand-edited record cannot look older than the chain's first entry.
+ */
+export function declaredSchemaVersion(meta: SchemaVersionSource | undefined): number | null {
+  if (meta === undefined) return null;
+  const stored = meta.get("schemaVersion");
+  return typeof stored === "number" && Number.isInteger(stored) && stored > 0 ? stored : null;
+}
+
 /** Shown for a workspace that has never been named and has no board to borrow from. */
 export const DEFAULT_WORKSPACE_NAME = "Untitled workspace";
 

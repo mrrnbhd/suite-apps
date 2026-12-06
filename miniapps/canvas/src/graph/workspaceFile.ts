@@ -2,7 +2,9 @@ import { Result, Schema } from "effect";
 import { LoroDoc } from "loro-crdt";
 
 import { documentAttachments } from "./cardAttachments.js";
+import { STRUCT_KEYS } from "./loro/keys.js";
 import {
+  declaredSchemaVersion,
   isSupportedSchemaVersion,
   SCHEMA_VERSION,
   SUPPORTED_SCHEMA_VERSIONS,
@@ -269,8 +271,27 @@ export function damagedAttachmentWarning(
  * the sentence a reader is shown — the two must agree.
  */
 export interface WorkspaceFileError {
-  kind: "not-a-backup" | "invalid-json" | "newer-file" | "newer-schema" | "corrupt";
+  kind:
+    | "not-a-backup"
+    | "invalid-json"
+    | "newer-file"
+    | "newer-schema"
+    | "schema-mismatch"
+    | "corrupt";
   message: string;
+}
+
+/**
+ * One sentence for a version this build cannot read.
+ *
+ * Both numbers are in it, because "which file do I need" is the question a
+ * person asks next and a sentence naming only one of them cannot answer it.
+ */
+function schemaRefusal(claimed: number): WorkspaceFileError {
+  return {
+    kind: "newer-schema",
+    message: `This canvas uses schema ${claimed}, which this build cannot open; it reads ${SUPPORTED_SCHEMA_VERSIONS.join(", ")}. Open it in a newer Suite.`,
+  };
 }
 
 /** The version checks a backup has to pass before its document is opened. */
@@ -281,19 +302,26 @@ function incompatibility(file: WorkspaceFile): WorkspaceFileError | null {
       message: `This backup was made by a newer Suite (file version ${file.version}); this build supports ${WORKSPACE_FILE_VERSION}.`,
     };
   }
-  if (file.schemaVersion > SCHEMA_VERSION) {
-    return {
-      kind: "newer-schema",
-      message: `This backup uses schema ${file.schemaVersion}; this build supports ${SCHEMA_VERSION}.`,
-    };
-  }
   if (!isSupportedSchemaVersion(file.schemaVersion)) {
-    return {
-      kind: "newer-schema",
-      message: `This backup uses schema ${file.schemaVersion}; this build can read ${SUPPORTED_SCHEMA_VERSIONS.join(", ")}.`,
-    };
+    return schemaRefusal(file.schemaVersion);
   }
   return null;
+}
+
+/**
+ * The schema a file claims: the highest version either of its two declarations names.
+ *
+ * The envelope's `schemaVersion` and the document's own `meta.schemaVersion` are
+ * written by different code at different times, and a build only ever checks the
+ * one it happens to read first. Taking the maximum is what makes a newer version
+ * impossible to hide in the declaration nobody checked: a file cannot claim 6 in
+ * one place and 7 in the other and be read as 6.
+ *
+ * `null` when the document records no version of its own — an older file's only
+ * claim is the envelope, and its caller has already checked that one.
+ */
+function claimedSchemaVersion(fileSchemaVersion: number, metaVersion: number | null): number {
+  return metaVersion === null ? fileSchemaVersion : Math.max(fileSchemaVersion, metaVersion);
 }
 
 /** Base64 of arbitrary bytes, decoded; `undefined` when the value is not base64. */
@@ -348,6 +376,16 @@ export function tryParseWorkspaceFile(
     }),
   });
   if (Result.isFailure(imported)) return Result.fail(imported.failure);
+
+  // The envelope's version is not the only claim: the document's own meta carries
+  // one too, and a build that checked only the envelope opened a newer document and
+  // then stamped it down on the next boot. Read both, refuse the higher, and do it
+  // before a `WorkspaceDocument` is handed to any caller.
+  const claimed = claimedSchemaVersion(
+    file.schemaVersion,
+    declaredSchemaVersion(doc.getMap(STRUCT_KEYS.meta)),
+  );
+  if (!isSupportedSchemaVersion(claimed)) return Result.fail(schemaRefusal(claimed));
 
   const attachments: WorkspaceFileAttachmentBytes[] = [];
   const unreadable = new Set<string>();
