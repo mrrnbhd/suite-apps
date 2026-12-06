@@ -1,5 +1,5 @@
+import { Schema } from "effect";
 import { describe, expect, it } from "vitest";
-import { z } from "zod";
 import { bytesToBase64 } from "./base64.js";
 import {
   decodeSnapshot,
@@ -9,10 +9,17 @@ import {
 } from "./envelope.js";
 import { MAX_ENVELOPE_BYTES } from "./limits.js";
 
-const envelopeSchema = z.object({
-  kind: z.literal("test.envelope"),
-  version: z.number().int().positive(),
-  document: z.string(),
+/**
+ * The reader's contract, against an Effect `Schema`.
+ *
+ * The app's envelope shape arrives as a schema, so this fixture is a schema and
+ * not a parser object: the shared reader owns decoding, and the app owns what
+ * the decoded value means.
+ */
+const envelopeSchema = Schema.Struct({
+  kind: Schema.Literal("test.envelope"),
+  version: Schema.Int.check(Schema.isGreaterThan(0)),
+  document: Schema.String,
 });
 
 const validEnvelope = {

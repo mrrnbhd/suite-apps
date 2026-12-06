@@ -1,3 +1,5 @@
+import { Effect, Option, Schema } from "effect";
+
 /**
  * Is this string safe to use as a path *inside* an archive?
  *
@@ -16,6 +18,10 @@
  * - trailing dots and spaces are out, because Windows silently strips them and
  *   two entries could then collide;
  * - Windows device names are out, because extracting `CON` is not a file.
+ *
+ * `decodeURIComponent` is the one throwing call, and it is wrapped once, in
+ * `decodeSegment`. The check stays a predicate because its callers ask a yes/no
+ * question; a failure to decode is simply one more "no".
  */
 
 const MAX_PATH_LENGTH = 1024;
@@ -37,6 +43,40 @@ export type ArchivePathProblem =
   | "reserved-name"
   | "malformed-escape";
 
+/** The problem vocabulary as a schema, so a refusal can leave the package typed. */
+export const archivePathProblemSchema = Schema.Literals([
+  "empty",
+  "too-long",
+  "absolute",
+  "drive-letter",
+  "backslash",
+  "traversal",
+  "control-character",
+  "trailing-dot-or-space",
+  "reserved-name",
+  "malformed-escape",
+]);
+
+/** The one throwing step: a percent escape that is not an escape. */
+function decodeSegment(segment: string): Option.Option<string> {
+  return Effect.runSync(Effect.try(() => decodeURIComponent(segment)).pipe(Effect.option));
+}
+
+/**
+ * The reason before any segment is decoded, or null when the segments decide it.
+ *
+ * Split out so the cheap, whole-string rules run once rather than inside the loop.
+ */
+function wholePathProblem(entry: string): ArchivePathProblem | null {
+  if (entry.length === 0 || entry.trim().length === 0) return "empty";
+  if (entry.length > MAX_PATH_LENGTH) return "too-long";
+  if (entry.startsWith("/")) return "absolute";
+  if (DRIVE_LETTER.test(entry)) return "drive-letter";
+  if (entry.includes("\\")) return "backslash";
+  if (CONTROL_CHARACTER.test(entry)) return "control-character";
+  return null;
+}
+
 /**
  * The first reason `entry` is unsafe, or null when it is safe.
  *
@@ -44,30 +84,32 @@ export type ArchivePathProblem =
  * refused and why, instead of "the bundle is invalid".
  */
 export function archivePathProblem(entry: string): ArchivePathProblem | null {
-  if (entry.length === 0 || entry.trim().length === 0) return "empty";
-  if (entry.length > MAX_PATH_LENGTH) return "too-long";
-  if (entry.startsWith("/")) return "absolute";
-  if (DRIVE_LETTER.test(entry)) return "drive-letter";
-  if (entry.includes("\\")) return "backslash";
-  if (CONTROL_CHARACTER.test(entry)) return "control-character";
+  const whole = wholePathProblem(entry);
+  if (whole !== null) return whole;
 
   for (const rawSegment of entry.split("/")) {
     if (rawSegment === "") return "traversal";
-    let segment: string;
-    try {
-      segment = decodeURIComponent(rawSegment);
-    } catch {
-      return "malformed-escape";
-    }
-    if (segment === "." || segment === "..") return "traversal";
+    const decoded = Option.getOrNull(decodeSegment(rawSegment));
+    if (decoded === null) return "malformed-escape";
+    if (decoded === "." || decoded === "..") return "traversal";
     // A decoded escape can smuggle a separator or a control character back in.
-    if (segment.includes("/") || segment.includes("\\")) return "traversal";
-    if (CONTROL_CHARACTER.test(segment)) return "control-character";
-    if (segment.endsWith(".") || segment.endsWith(" ")) return "trailing-dot-or-space";
-    if (RESERVED_NAMES.test(segment)) return "reserved-name";
+    if (decoded.includes("/") || decoded.includes("\\")) return "traversal";
+    if (CONTROL_CHARACTER.test(decoded)) return "control-character";
+    if (decoded.endsWith(".") || decoded.endsWith(" ")) return "trailing-dot-or-space";
+    if (RESERVED_NAMES.test(decoded)) return "reserved-name";
   }
 
   return null;
+}
+
+/**
+ * The same check on the Effect error track, for a caller already inside one.
+ *
+ * The answer is still a value (`ArchivePathProblem | null`); this exists so a
+ * reader can `yield*` the check instead of wrapping the predicate by hand.
+ */
+export function archivePathProblemEffect(entry: string): Effect.Effect<ArchivePathProblem | null> {
+  return Effect.sync((): ArchivePathProblem | null => archivePathProblem(entry));
 }
 
 /** True when the entry may be extracted as named. */

@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { Dirent, Stats } from "node:fs";
+import type { Stats } from "node:fs";
 import {
   copyFile,
   lstat,
@@ -19,10 +19,11 @@ import type {
   FileReadOptions,
   FileWriteOptions,
 } from "@suite/miniapp-runtime";
+import { Effect, Option } from "effect";
 import { FileStoreError } from "./errors.js";
 import { MINIAPP_FILE_MAX_BYTES } from "./limits.js";
 import { LockTable } from "./lock.js";
-import { assertRelativePath, isInside, normaliseRoot, resolveInside } from "./path.js";
+import { checkRelativePath, isInside, normaliseRoot, resolveInsideEffect } from "./path.js";
 
 export { MINIAPP_FILE_MAX_BYTES };
 
@@ -35,23 +36,34 @@ export interface MiniappFileStoreOptions {
   readonly now?: () => Date;
 }
 
+/**
+ * Node's `errno` for one failure, mapped to the code a miniapp branches on.
+ *
+ * `error` is the raw rejection, so this is the one place the store reads
+ * `NodeJS.ErrnoException`; everything above it speaks `FileStoreError`.
+ */
 function codeOf(error: unknown): string | undefined {
-  return (error as NodeJS.ErrnoException | undefined)?.code;
-}
-
-function failure(code: FileStoreError["code"], message: string): FileStoreError {
-  return new FileStoreError(code, message);
+  return typeof error === "object" && error !== null && "code" in error
+    ? (error as { readonly code?: string }).code
+    : undefined;
 }
 
 function generic(error: unknown): FileStoreError {
   const code = codeOf(error);
-  if (code === "ENOENT") return failure("not-found", "file not found");
-  if (code === "EACCES" || code === "EPERM") return failure("io", "file is not accessible");
-  if (code === "ENOSPC") return failure("io", "there is no room left");
-  if (code === "ENOTDIR") return failure("not-a-directory", "not a directory");
-  if (code === "EISDIR") return failure("not-a-file", "not a file");
-  if (code === "ENOTEMPTY") return failure("io", "directory is not empty");
-  return failure("io", "file operation failed");
+  if (code === "ENOENT") return new FileStoreError("not-found", "file not found", error);
+  if (code === "EACCES" || code === "EPERM") {
+    return new FileStoreError("io", "file is not accessible", error);
+  }
+  if (code === "ENOSPC") return new FileStoreError("io", "there is no room left", error);
+  if (code === "ENOTDIR") return new FileStoreError("not-a-directory", "not a directory", error);
+  if (code === "EISDIR") return new FileStoreError("not-a-file", "not a file", error);
+  if (code === "ENOTEMPTY") return new FileStoreError("io", "directory is not empty", error);
+  return new FileStoreError("io", "file operation failed", error);
+}
+
+/** A promise call, wrapped once, with `generic` mapping its rejection. */
+function attempt<A>(run: () => Promise<A>): Effect.Effect<A, FileStoreError> {
+  return Effect.tryPromise({ try: run, catch: generic });
 }
 
 /**
@@ -61,6 +73,11 @@ function generic(error: unknown): FileStoreError {
  * checked against the root's real path. Symlinks, devices and other non-regular
  * files are refused. Atomic writes, backups and locks are superapp-owned so a miniapp
  * does not have to reimplement them.
+ *
+ * Each method is an Effect with `FileStoreError` on the error track
+ * (`…Effect`), and the method both superapps already call is the promise edge
+ * over it. The edge exists because the hosts and `@suite/miniapp-runtime`'s
+ * `FileService` are `Promise`-shaped; converting them is the hosts' own slice.
  */
 export class MiniappFileStore {
   readonly #root: string;
@@ -76,14 +93,20 @@ export class MiniappFileStore {
     this.#now = options.now ?? (() => new Date());
   }
 
-  static async open(
+  static openEffect(
     root: string,
     options: MiniappFileStoreOptions = {},
-  ): Promise<MiniappFileStore> {
+  ): Effect.Effect<MiniappFileStore, FileStoreError> {
     const absolute = normaliseRoot(root);
-    await mkdir(absolute, { recursive: true });
-    const real = await realpath(absolute);
-    return new MiniappFileStore(absolute, real, options);
+    return Effect.gen(function* (): Effect.gen.Return<MiniappFileStore, FileStoreError> {
+      yield* attempt(() => mkdir(absolute, { recursive: true }));
+      const real = yield* attempt(() => realpath(absolute));
+      return new MiniappFileStore(absolute, real, options);
+    });
+  }
+
+  static open(root: string, options: MiniappFileStoreOptions = {}): Promise<MiniappFileStore> {
+    return Effect.runPromise(MiniappFileStore.openEffect(root, options));
   }
 
   /** The root, for superapp-side logging. Never send this to a miniapp. */
@@ -91,191 +114,256 @@ export class MiniappFileStore {
     return this.#root;
   }
 
-  async list(path = ""): Promise<readonly FileEntry[]> {
-    const { candidate, info } = await this.#guardExisting(path, true);
-    if (!info.isDirectory()) throw failure("not-a-directory", "not a directory");
+  listEffect(path = ""): Effect.Effect<readonly FileEntry[], FileStoreError> {
+    return Effect.gen({ self: this }, function* (this: MiniappFileStore): Effect.gen.Return<
+      readonly FileEntry[],
+      FileStoreError
+    > {
+      const { candidate, info } = yield* this.#guardExisting(path, true);
+      if (!info.isDirectory()) {
+        return yield* new FileStoreError("not-a-directory", "not a directory");
+      }
 
-    let entries: Dirent[];
-    try {
-      entries = await readdir(candidate, { withFileTypes: true });
-    } catch (error) {
-      throw generic(error);
-    }
-
-    const found: FileEntry[] = [];
-    for (const entry of entries) {
-      if (entry.isSymbolicLink()) continue;
-      if (!entry.isFile() && !entry.isDirectory()) continue;
-      const relative = path.length === 0 ? entry.name : `${path}/${entry.name}`;
-      try {
-        const details = await lstat(join(candidate, entry.name));
+      const entries = yield* attempt(() => readdir(candidate, { withFileTypes: true }));
+      const found: FileEntry[] = [];
+      for (const entry of entries) {
+        if (entry.isSymbolicLink()) continue;
+        if (!entry.isFile() && !entry.isDirectory()) continue;
+        const relative = path.length === 0 ? entry.name : `${path}/${entry.name}`;
+        // A file that vanished between the directory read and its stat is skipped;
+        // every other failure is the listing's failure, not a reason to hide an entry
+        // the caller will not see.
+        const details = yield* attempt(() => lstat(join(candidate, entry.name))).pipe(
+          Effect.catchTag("FileStoreError", (failure) =>
+            failure.code === "not-found" ? Effect.succeed(null) : Effect.fail(failure),
+          ),
+        );
+        if (details === null) continue;
         if (details.isSymbolicLink()) continue;
         if (!details.isFile() && !details.isDirectory()) continue;
         found.push(this.#entry(relative, details));
-      } catch (error) {
-        if (codeOf(error) === "ENOENT") continue;
-        throw generic(error);
       }
-    }
-    return found.sort((left, right) => left.name.localeCompare(right.name));
+      return found.sort((left, right) => left.name.localeCompare(right.name));
+    });
   }
 
-  async stat(path: string): Promise<FileEntry | null> {
-    try {
-      const { info } = await this.#guardExisting(path, true);
-      return this.#entry(path, info);
-    } catch (error) {
-      if (error instanceof FileStoreError && error.code === "not-found") return null;
-      throw error;
-    }
+  list(path = ""): Promise<readonly FileEntry[]> {
+    return Effect.runPromise(this.listEffect(path));
   }
 
-  async mkdir(path: string): Promise<void> {
-    assertRelativePath(path);
-    const { candidate } = await this.#guardParent(path);
-    try {
-      await mkdir(candidate, { recursive: true });
-      await this.#guardExisting(path, true);
-    } catch (error) {
-      if (error instanceof FileStoreError) throw error;
-      throw generic(error);
-    }
+  statEffect(path: string): Effect.Effect<FileEntry | null, FileStoreError> {
+    return this.#guardExisting(path, true).pipe(
+      Effect.map(({ info }) => this.#entry(path, info)),
+      Effect.catchTag("FileStoreError", (failure) =>
+        failure.code === "not-found" ? Effect.succeed(null) : Effect.fail(failure),
+      ),
+    );
   }
 
-  async read(path: string, options: FileReadOptions = {}): Promise<Uint8Array> {
-    assertRelativePath(path);
-    const { candidate, info } = await this.#guardExisting(path, false);
-    if (!info.isFile()) throw failure("not-a-file", "not a file");
-    const limit = Math.min(options.maxBytes ?? this.#maxFileBytes, this.#maxFileBytes);
-    if (info.size > limit) throw failure("too-large", "file is too large");
-    try {
-      return new Uint8Array(await readFile(candidate));
-    } catch (error) {
-      throw generic(error);
-    }
+  stat(path: string): Promise<FileEntry | null> {
+    return Effect.runPromise(this.statEffect(path));
   }
 
-  async write(path: string, bytes: Uint8Array, options: FileWriteOptions = {}): Promise<FileEntry> {
-    assertRelativePath(path);
-    if (!(bytes instanceof Uint8Array)) throw failure("io", "file contents must be bytes");
-    if (bytes.byteLength > this.#maxFileBytes) throw failure("too-large", "file is too large");
+  mkdirEffect(path: string): Effect.Effect<void, FileStoreError> {
+    return Effect.gen({ self: this }, function* (this: MiniappFileStore): Effect.gen.Return<
+      void,
+      FileStoreError
+    > {
+      yield* checkRelativePath(path);
+      const { candidate } = yield* this.#guardParent(path);
+      yield* attempt(() => mkdir(candidate, { recursive: true }));
+      yield* this.#guardExisting(path, true);
+      return undefined;
+    });
+  }
 
-    const { candidate } = await this.#guardParent(path);
-    let existing: Stats | null = null;
-    try {
-      existing = await lstat(candidate);
-    } catch (error) {
-      if (codeOf(error) !== "ENOENT") throw generic(error);
-    }
+  mkdir(path: string): Promise<void> {
+    return Effect.runPromise(this.mkdirEffect(path));
+  }
 
-    if (existing !== null) {
-      if (existing.isSymbolicLink()) throw failure("symlink", "path is not a regular file");
-      if (!existing.isFile()) throw failure("not-a-file", "not a file");
-      const real = await realpath(candidate).catch((error: unknown) => {
-        throw generic(error);
-      });
-      if (!isInside(real, this.#realRoot))
-        throw failure("outside-root", "path is outside the miniapp");
-      if (
-        options.expectedMtimeMs !== undefined &&
-        Math.abs(existing.mtimeMs - options.expectedMtimeMs) > 1
-      ) {
-        throw failure("conflict", "file changed since it was read");
+  readEffect(
+    path: string,
+    options: FileReadOptions = {},
+  ): Effect.Effect<Uint8Array, FileStoreError> {
+    return Effect.gen({ self: this }, function* (this: MiniappFileStore): Effect.gen.Return<
+      Uint8Array,
+      FileStoreError
+    > {
+      yield* checkRelativePath(path);
+      const { candidate, info } = yield* this.#guardExisting(path, false);
+      if (!info.isFile()) {
+        return yield* new FileStoreError("not-a-file", "not a file");
       }
-    } else if (options.expectedMtimeMs !== undefined) {
-      throw failure("conflict", "file changed since it was read");
-    }
+      const limit = Math.min(options.maxBytes ?? this.#maxFileBytes, this.#maxFileBytes);
+      if (info.size > limit) {
+        return yield* new FileStoreError("too-large", "file is too large");
+      }
+      return yield* attempt(() => readFile(candidate).then((data) => new Uint8Array(data)));
+    });
+  }
 
-    try {
-      await mkdir(dirname(candidate), { recursive: true });
+  read(path: string, options: FileReadOptions = {}): Promise<Uint8Array> {
+    return Effect.runPromise(this.readEffect(path, options));
+  }
+
+  writeEffect(
+    path: string,
+    bytes: Uint8Array,
+    options: FileWriteOptions = {},
+  ): Effect.Effect<FileEntry, FileStoreError> {
+    return Effect.gen({ self: this }, function* (this: MiniappFileStore): Effect.gen.Return<
+      FileEntry,
+      FileStoreError
+    > {
+      yield* checkRelativePath(path);
+      if (!(bytes instanceof Uint8Array)) {
+        return yield* new FileStoreError("io", "file contents must be bytes");
+      }
+      if (bytes.byteLength > this.#maxFileBytes) {
+        return yield* new FileStoreError("too-large", "file is too large");
+      }
+
+      const { candidate } = yield* this.#guardParent(path);
+      const existing = yield* attempt(() => lstat(candidate)).pipe(
+        Effect.catchTag("FileStoreError", (failure) =>
+          failure.code === "not-found" ? Effect.succeed(null) : Effect.fail(failure),
+        ),
+      );
+
+      if (existing !== null) {
+        if (existing.isSymbolicLink()) {
+          return yield* new FileStoreError("symlink", "path is not a regular file");
+        }
+        if (!existing.isFile()) {
+          return yield* new FileStoreError("not-a-file", "not a file");
+        }
+        const real = yield* attempt(() => realpath(candidate));
+        if (!isInside(real, this.#realRoot)) {
+          return yield* new FileStoreError("outside-root", "path is outside the miniapp");
+        }
+        if (
+          options.expectedMtimeMs !== undefined &&
+          Math.abs(existing.mtimeMs - options.expectedMtimeMs) > 1
+        ) {
+          return yield* new FileStoreError("conflict", "file changed since it was read");
+        }
+      } else if (options.expectedMtimeMs !== undefined) {
+        return yield* new FileStoreError("conflict", "file changed since it was read");
+      }
+
+      yield* attempt(() => mkdir(dirname(candidate), { recursive: true }));
       if (options.atomic === false) {
-        await writeFile(candidate, bytes);
+        yield* attempt(() => writeFile(candidate, bytes));
       } else {
         const temporary = `${candidate}.tmp-${randomUUID()}`;
-        try {
-          await writeFile(temporary, bytes);
-          await rename(temporary, candidate);
-        } catch (error) {
-          await rm(temporary, { force: true });
-          throw error;
-        }
+        yield* attempt(() =>
+          writeFile(temporary, bytes).then(() => rename(temporary, candidate)),
+        ).pipe(
+          Effect.catchTag("FileStoreError", (failure) =>
+            attempt(() => rm(temporary, { force: true })).pipe(
+              Effect.flatMap(() => Effect.fail(failure)),
+            ),
+          ),
+        );
       }
-      return this.#entry(path, await lstat(candidate));
-    } catch (error) {
-      if (error instanceof FileStoreError) throw error;
-      throw generic(error);
-    }
+      const written = yield* attempt(() => lstat(candidate));
+      return this.#entry(path, written);
+    });
   }
 
-  async rename(from: string, to: string): Promise<void> {
-    assertRelativePath(from);
-    assertRelativePath(to);
-    const source = await this.#guardExisting(from, false);
-    const destination = await this.#guardParent(to);
-    if (!source.info.isFile() && !source.info.isDirectory()) {
-      throw failure("not-a-file", "not a file");
-    }
-
-    try {
-      const current = await lstat(destination.candidate);
-      if (current.isSymbolicLink()) throw failure("symlink", "path is not a regular file");
-    } catch (error) {
-      if (codeOf(error) !== "ENOENT") {
-        if (error instanceof FileStoreError) throw error;
-        throw generic(error);
-      }
-    }
-
-    try {
-      await rename(source.candidate, destination.candidate);
-    } catch (error) {
-      throw generic(error);
-    }
+  write(path: string, bytes: Uint8Array, options: FileWriteOptions = {}): Promise<FileEntry> {
+    return Effect.runPromise(this.writeEffect(path, bytes, options));
   }
 
-  async remove(path: string, options: RemoveOptions = {}): Promise<void> {
-    assertRelativePath(path);
-    const { candidate, info } = await this.#guardExisting(path, false);
-    try {
+  renameEffect(from: string, to: string): Effect.Effect<void, FileStoreError> {
+    return Effect.gen({ self: this }, function* (this: MiniappFileStore): Effect.gen.Return<
+      void,
+      FileStoreError
+    > {
+      yield* checkRelativePath(from);
+      yield* checkRelativePath(to);
+      const source = yield* this.#guardExisting(from, false);
+      const destination = yield* this.#guardParent(to);
+      if (!source.info.isFile() && !source.info.isDirectory()) {
+        return yield* new FileStoreError("not-a-file", "not a file");
+      }
+
+      const current = yield* attempt(() => lstat(destination.candidate)).pipe(
+        Effect.catchTag("FileStoreError", (failure) =>
+          failure.code === "not-found" ? Effect.succeed(null) : Effect.fail(failure),
+        ),
+      );
+      if (current?.isSymbolicLink() === true) {
+        return yield* new FileStoreError("symlink", "path is not a regular file");
+      }
+
+      yield* attempt(() => rename(source.candidate, destination.candidate));
+      return undefined;
+    });
+  }
+
+  rename(from: string, to: string): Promise<void> {
+    return Effect.runPromise(this.renameEffect(from, to));
+  }
+
+  removeEffect(path: string, options: RemoveOptions = {}): Effect.Effect<void, FileStoreError> {
+    return Effect.gen({ self: this }, function* (this: MiniappFileStore): Effect.gen.Return<
+      void,
+      FileStoreError
+    > {
+      yield* checkRelativePath(path);
+      const { candidate, info } = yield* this.#guardExisting(path, false);
       if (info.isDirectory()) {
-        if (options.recursive === true) await rm(candidate, { recursive: true, force: false });
-        else await rmdir(candidate);
+        if (options.recursive === true) {
+          yield* attempt(() => rm(candidate, { recursive: true, force: false }));
+        } else {
+          yield* attempt(() => rmdir(candidate));
+        }
       } else if (info.isFile()) {
-        await rm(candidate, { force: false });
+        yield* attempt(() => rm(candidate, { force: false }));
       } else {
-        throw failure("not-a-file", "not a file");
+        return yield* new FileStoreError("not-a-file", "not a file");
       }
-    } catch (error) {
-      if (error instanceof FileStoreError) throw error;
-      throw generic(error);
-    }
+      return undefined;
+    });
+  }
+
+  remove(path: string, options: RemoveOptions = {}): Promise<void> {
+    return Effect.runPromise(this.removeEffect(path, options));
   }
 
   /** Copy the current bytes to a dated sibling. Returns the backup's relative path. */
-  async backup(path: string): Promise<string> {
-    assertRelativePath(path);
-    const { candidate, info } = await this.#guardExisting(path, false);
-    if (!info.isFile()) throw failure("not-a-file", "not a file");
+  backupEffect(path: string): Effect.Effect<string, FileStoreError> {
+    return Effect.gen({ self: this }, function* (this: MiniappFileStore): Effect.gen.Return<
+      string,
+      FileStoreError
+    > {
+      yield* checkRelativePath(path);
+      const { candidate, info } = yield* this.#guardExisting(path, false);
+      if (!info.isFile()) {
+        return yield* new FileStoreError("not-a-file", "not a file");
+      }
 
-    const stamp = this.#now().toISOString().replace(/[:.]/gu, "-");
-    let backupPath = `${path}.${stamp}.bak`;
-    let counter = 1;
-    while (await this.#existsInside(backupPath)) {
-      backupPath = `${path}.${stamp}-${counter}.bak`;
-      counter += 1;
-    }
+      const stamp = this.#now().toISOString().replace(/[:.]/gu, "-");
+      let backupPath = `${path}.${stamp}.bak`;
+      let counter = 1;
+      while (yield* this.#existsInside(backupPath)) {
+        backupPath = `${path}.${stamp}-${counter}.bak`;
+        counter += 1;
+      }
 
-    const destination = await this.#guardParent(backupPath);
-    try {
-      await copyFile(candidate, destination.candidate);
-    } catch (error) {
-      throw generic(error);
-    }
-    return backupPath;
+      const destination = yield* this.#guardParent(backupPath);
+      yield* attempt(() => copyFile(candidate, destination.candidate));
+      return backupPath;
+    });
+  }
+
+  backup(path: string): Promise<string> {
+    return Effect.runPromise(this.backupEffect(path));
   }
 
   lock(path: string, owner = "miniapp"): FileLock {
-    assertRelativePath(path);
+    Effect.runSync(checkRelativePath(path));
     return this.#locks.acquire(path, owner);
   }
 
@@ -283,14 +371,13 @@ export class MiniappFileStore {
     this.#locks.releaseAll(owner);
   }
 
-  async #existsInside(path: string): Promise<boolean> {
-    try {
-      await this.#guardExisting(path, false);
-      return true;
-    } catch (error) {
-      if (error instanceof FileStoreError && error.code === "not-found") return false;
-      throw error;
-    }
+  #existsInside(path: string): Effect.Effect<boolean, FileStoreError> {
+    return this.#guardExisting(path, false).pipe(
+      Effect.as(true),
+      Effect.catchTag("FileStoreError", (failure) =>
+        failure.code === "not-found" ? Effect.succeed(false) : Effect.fail(failure),
+      ),
+    );
   }
 
   /**
@@ -299,28 +386,36 @@ export class MiniappFileStore {
    * `realpath` follows every symlink, so an ancestor that points outside is
    * caught before any operation. `lstat` then refuses the final symlink itself.
    */
-  async #guardExisting(
+  #guardExisting(
     path: string,
     allowRoot: boolean,
-  ): Promise<{ readonly candidate: string; readonly info: Stats }> {
-    assertRelativePath(path, allowRoot);
-    const candidate = resolveInside(this.#root, path);
-    let real: string;
-    try {
-      real = await realpath(candidate);
-    } catch (error) {
-      if (codeOf(error) === "ENOENT") throw failure("not-found", "file not found");
-      throw generic(error);
-    }
-    if (!isInside(real, this.#realRoot))
-      throw failure("outside-root", "path is outside the miniapp");
+  ): Effect.Effect<{ readonly candidate: string; readonly info: Stats }, FileStoreError> {
+    return Effect.gen({ self: this }, function* (this: MiniappFileStore): Effect.gen.Return<
+      { readonly candidate: string; readonly info: Stats },
+      FileStoreError
+    > {
+      yield* checkRelativePath(path, allowRoot);
+      const candidate = yield* resolveInsideEffect(this.#root, path);
+      const real = yield* attempt(() => realpath(candidate)).pipe(
+        Effect.catchTag("FileStoreError", (failure) =>
+          failure.code === "not-found"
+            ? Effect.fail(new FileStoreError("not-found", "file not found"))
+            : Effect.fail(failure),
+        ),
+      );
+      if (!isInside(real, this.#realRoot)) {
+        return yield* new FileStoreError("outside-root", "path is outside the miniapp");
+      }
 
-    const info = await lstat(candidate).catch((error: unknown) => {
-      throw generic(error);
+      const info = yield* attempt(() => lstat(candidate));
+      if (info.isSymbolicLink()) {
+        return yield* new FileStoreError("symlink", "path is not a regular file");
+      }
+      if (!info.isFile() && !info.isDirectory()) {
+        return yield* new FileStoreError("not-a-file", "not a file");
+      }
+      return { candidate, info };
     });
-    if (info.isSymbolicLink()) throw failure("symlink", "path is not a regular file");
-    if (!info.isFile() && !info.isDirectory()) throw failure("not-a-file", "not a file");
-    return { candidate, info };
   }
 
   /**
@@ -330,32 +425,47 @@ export class MiniappFileStore {
    * parent cannot move the write outside the root. Missing ancestors are created
    * by the caller's `mkdir`, after this check.
    */
-  async #guardParent(path: string): Promise<{ readonly candidate: string }> {
-    assertRelativePath(path);
-    const candidate = resolveInside(this.#root, path);
-    let current = dirname(candidate);
+  #guardParent(path: string): Effect.Effect<{ readonly candidate: string }, FileStoreError> {
+    return Effect.gen({ self: this }, function* (this: MiniappFileStore): Effect.gen.Return<
+      { readonly candidate: string },
+      FileStoreError
+    > {
+      yield* checkRelativePath(path);
+      const candidate = yield* resolveInsideEffect(this.#root, path);
+      const current = yield* this.#nearestExisting(dirname(candidate));
+      const real = yield* attempt(() => realpath(current));
+      if (!isInside(real, this.#realRoot)) {
+        return yield* new FileStoreError("outside-root", "path is outside the miniapp");
+      }
+      return { candidate };
+    });
+  }
 
-    while (true) {
-      try {
-        const info = await lstat(current);
-        if (info.isSymbolicLink()) throw failure("symlink", "path is not a regular file");
-        if (!info.isDirectory()) throw failure("not-a-directory", "not a directory");
-        break;
-      } catch (error) {
-        if (error instanceof FileStoreError) throw error;
-        if (codeOf(error) !== "ENOENT") throw generic(error);
+  /** Walk up from `start` to the nearest ancestor that exists, refusing a symlink. */
+  #nearestExisting(start: string): Effect.Effect<string, FileStoreError> {
+    return Effect.gen({ self: this }, function* (this: MiniappFileStore): Effect.gen.Return<
+      string,
+      FileStoreError
+    > {
+      let current = start;
+      while (true) {
+        const found = yield* attempt(() => lstat(current)).pipe(Effect.option);
+        if (Option.isSome(found)) {
+          if (found.value.isSymbolicLink()) {
+            return yield* new FileStoreError("symlink", "path is not a regular file");
+          }
+          if (!found.value.isDirectory()) {
+            return yield* new FileStoreError("not-a-directory", "not a directory");
+          }
+          return current;
+        }
         const next = dirname(current);
-        if (next === current) throw failure("io", "could not resolve the miniapp root");
+        if (next === current) {
+          return yield* new FileStoreError("io", "could not resolve the miniapp root");
+        }
         current = next;
       }
-    }
-
-    const real = await realpath(current).catch((error: unknown) => {
-      throw generic(error);
     });
-    if (!isInside(real, this.#realRoot))
-      throw failure("outside-root", "path is outside the miniapp");
-    return { candidate };
   }
 
   #entry(path: string, info: Stats): FileEntry {
