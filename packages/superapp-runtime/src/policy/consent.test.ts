@@ -1,6 +1,6 @@
 import { Effect } from "effect";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { ConsentRecordError, parseConsentRecord } from "./consent.js";
+import { ConsentRecord, ConsentRecordError, parseConsentRecord } from "./consent.js";
 import { describeConsentRecord, describeConsentTiers, memoryConsentHarness } from "./testing.js";
 
 /**
@@ -111,6 +111,159 @@ describe("the stored consent record", () => {
 
     const unmigrated = Effect.runSync(parseConsentRecord('{"version":1,"entries":[]}'));
     expect(unmigrated.migrations).toEqual({ recents: false, notifications: false });
+  });
+});
+
+/**
+ * The record's storage obligations, which are about the file rather than the rules.
+ *
+ * Both are properties a person depends on directly: an answer is written once, and a
+ * record this build cannot read is kept rather than replaced by an empty one.
+ */
+describe("the consent record's storage", () => {
+  const COPY = { reasons: {}, denials: {}, denialFallback: (c: string) => `${c} is off` };
+  const request = (capability: string) => ({
+    publisherId: "suite",
+    miniappId: "canvas",
+    version: "1.0.0",
+    capability: capability as never,
+    reason: "r",
+  });
+
+  /** A store that counts its writes and remembers the last contents. */
+  function countingStore(): {
+    readonly values: Map<string, string>;
+    readonly writes: () => number;
+    readonly storage: {
+      read(): Promise<string | null>;
+      write(contents: string): Promise<void>;
+      quarantine(): Promise<void>;
+    };
+  } {
+    const values = new Map<string, string>();
+    let writes = 0;
+    return {
+      values,
+      writes: () => writes,
+      storage: {
+        read: () => Promise.resolve(values.get("consent") ?? null),
+        write: (contents) => {
+          writes += 1;
+          values.set("consent", contents);
+          return Promise.resolve();
+        },
+        quarantine: () => Promise.resolve(),
+      },
+    };
+  }
+
+  it("writes each answer once, so four answers are four writes", async () => {
+    const store = countingStore();
+    const record = await ConsentRecord.open({
+      storage: store.storage,
+      clock: { now: () => 1_000 },
+      log: { warn: () => undefined },
+      copy: COPY,
+    });
+
+    await record.ensure(request("recents"), () => Promise.resolve(true));
+    await record.ensure(request("notifications"), () => Promise.resolve(true));
+    await record.ensure(request("commands"), () => Promise.resolve(true));
+    await record.forget(request("recents"));
+
+    // A write chain that stored the cold Effect re-ran every predecessor: this was 10.
+    expect(store.writes()).toBe(4);
+    expect(JSON.parse(store.values.get("consent") ?? "{}").entries).toHaveLength(2);
+
+    // Disk is not behind memory: the denial reached the store before `ensure` returned,
+    // so a crash right here cannot lose an answer the caller was told was recorded.
+    const stored = JSON.parse(store.values.get("consent") ?? "{}").entries as {
+      readonly capability: string;
+      readonly answer: string;
+    }[];
+    expect(stored).toEqual([
+      expect.objectContaining({ capability: "notifications", answer: "granted" }),
+      expect.objectContaining({ capability: "commands", answer: "granted" }),
+    ]);
+  });
+
+  it("quarantines a record it cannot read and says so, instead of overwriting it", async () => {
+    const stored = '{"version":1,"entries":[]}';
+    const values = new Map([["consent", stored]]);
+    const quarantined: string[] = [];
+    const warnings: string[] = [];
+
+    const record = await ConsentRecord.open({
+      storage: {
+        read: () => Promise.reject(new Error("EACCES: the record is not readable")),
+        write: (contents) => {
+          values.set("consent", contents);
+          return Promise.resolve();
+        },
+        quarantine: () => {
+          quarantined.push(values.get("consent") ?? "");
+          return Promise.resolve();
+        },
+      },
+      clock: { now: () => 1_000 },
+      log: { warn: (message) => warnings.push(message) },
+      copy: COPY,
+    });
+
+    // The original bytes are kept under the quarantine, and the caller was told.
+    expect(quarantined).toEqual([stored]);
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toContain("could not be read");
+    expect(record.entries()).toEqual([]);
+  });
+
+  it("quarantines a record whose shape it cannot decode", async () => {
+    const stored = '{"version":1,"entries":"nope"}';
+    const values = new Map([["consent", stored]]);
+    const quarantined: string[] = [];
+    const warnings: string[] = [];
+
+    await ConsentRecord.open({
+      storage: {
+        read: () => Promise.resolve(values.get("consent") ?? null),
+        write: (contents) => {
+          values.set("consent", contents);
+          return Promise.resolve();
+        },
+        quarantine: () => {
+          quarantined.push(values.get("consent") ?? "");
+          return Promise.resolve();
+        },
+      },
+      clock: { now: () => 1_000 },
+      log: { warn: (message) => warnings.push(message) },
+      copy: COPY,
+    });
+
+    expect(quarantined).toEqual([stored]);
+    expect(warnings[0]).toContain("could not be decoded");
+  });
+
+  it("treats an absent record as a first run, with nothing to quarantine", async () => {
+    let quarantined = 0;
+    let warned = 0;
+
+    await ConsentRecord.open({
+      storage: {
+        read: () => Promise.resolve(null),
+        write: () => Promise.resolve(),
+        quarantine: () => {
+          quarantined += 1;
+          return Promise.resolve();
+        },
+      },
+      clock: { now: () => 1_000 },
+      log: { warn: () => (warned += 1) },
+      copy: COPY,
+    });
+
+    expect(quarantined).toBe(0);
+    expect(warned).toBe(0);
   });
 });
 

@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
+import { chmod, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -138,4 +138,21 @@ describe("MiniappFileStore", () => {
     await store.remove("dir", { recursive: true });
     expect(await store.stat("dir")).toBeNull();
   });
+
+  // A listing that cannot read one entry must say so. It used to swallow every stat
+  // failure, so a directory it could not search looked like an empty one.
+  const canRefuseSearch = process.platform !== "win32" && (process.getuid?.() ?? 0) !== 0;
+  it.skipIf(!canRefuseSearch)(
+    "refuses a listing it cannot search rather than returning fewer files",
+    async () => {
+      await store.write("unreadable/secret.txt", bytes("secret"));
+      // `readdir` still lists the name; the per-entry `lstat` is what fails.
+      await chmod(join(root, "unreadable"), 0o600);
+      try {
+        await expect(store.list("unreadable")).rejects.toBeInstanceOf(FileStoreError);
+      } finally {
+        await chmod(join(root, "unreadable"), 0o700);
+      }
+    },
+  );
 });

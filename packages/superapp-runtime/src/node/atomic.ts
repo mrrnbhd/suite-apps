@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import type { FileHandle } from "node:fs/promises";
 import { copyFile, open, rename, rm } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import { Effect } from "effect";
@@ -34,16 +35,32 @@ export interface AtomicWriteOptions {
  * power cut, not the guarantee that the file is whole, so an unopenable
  * directory is a success here rather than a failure worth reporting.
  */
+/**
+ * Run `use` with an open handle and close it whichever way the work ends.
+ *
+ * The close belongs to both paths: a handle kept open after a failed write leaks a
+ * descriptor for the life of the process, and the original chain closed only on
+ * success. `Promise.reject` keeps this a value rather than a throw.
+ */
+function withFileHandle<A>(
+  path: string,
+  flags: string,
+  mode: number | undefined,
+  use: (handle: FileHandle) => Promise<A>,
+): Promise<A> {
+  const opened = mode === undefined ? open(path, flags) : open(path, flags, mode);
+  return opened.then((handle) =>
+    use(handle).then(
+      (value) => handle.close().then(() => value),
+      (cause) => handle.close().then(() => Promise.reject(cause)),
+    ),
+  );
+}
+
 function syncDirectoryEffect(path: string): Effect.Effect<void> {
   // A directory that cannot be opened for reading is not an error here.
   return Effect.tryPromise({
-    try: () =>
-      open(path, "r").then((handle) =>
-        handle
-          .sync()
-          .then(() => handle.close())
-          .then(() => undefined),
-      ),
+    try: () => withFileHandle(path, "r", undefined, (handle) => handle.sync()),
     catch: () => undefined,
   }).pipe(Effect.ignore);
 }
@@ -85,12 +102,8 @@ export function writeFileAtomicEffect(
   const write = withTempFileEffect(path, (temp) =>
     Effect.tryPromise({
       try: () =>
-        open(temp, "wx", 0o600).then((handle) =>
-          handle
-            .writeFile(bytes)
-            .then(() => handle.sync())
-            .then(() => handle.close())
-            .then(() => undefined),
+        withFileHandle(temp, "wx", 0o600, (handle) =>
+          handle.writeFile(bytes).then(() => handle.sync()),
         ),
       catch: (cause) => new FileMechanicsError("write-failed", path, cause),
     }),

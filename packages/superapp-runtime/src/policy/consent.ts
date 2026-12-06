@@ -1,5 +1,5 @@
 import { MINIAPP_CAPABILITIES, type MiniappCapability } from "@suite/miniapp/capabilities";
-import { Effect, Option, Schema } from "effect";
+import { Effect, Option, Schema, Semaphore } from "effect";
 
 /**
  * The consent policy both superapps share (S4.2, S4.3).
@@ -415,8 +415,8 @@ export class ConsentRecord {
   readonly #ports: ConsentPorts;
   readonly #tokenLifetime: number;
   #data: ConsentData;
-  /** The write chain, kept as a cold Effect so each write waits for the previous one. */
-  #writing: Effect.Effect<void> = Effect.void;
+  /** One writer at a time: see `#persistEffect`. */
+  readonly #writing = Semaphore.makeUnsafe(1);
 
   private constructor(ports: ConsentPorts, data: ConsentData, tokenLifetime: number) {
     this.#ports = ports;
@@ -428,31 +428,29 @@ export class ConsentRecord {
     options: ConsentRecordOptions,
   ): Effect.Effect<ConsentRecord, ConsentRecordError> {
     return Effect.gen(function* (): Effect.gen.Return<ConsentRecord, ConsentRecordError> {
-      // A missing record is a first run, not a malformed one: nothing is quarantined
-      // and nothing is logged. Only a record that exists and cannot be read is moved
-      // aside, because that is the one that would otherwise be silently overwritten.
-      const text = yield* Effect.tryPromise({
+      // Three outcomes, and they are not interchangeable. No record at all is a first
+      // run: nothing to quarantine, nothing to warn about. A record that exists and
+      // cannot be read or decoded is quarantined and reported, because replacing it
+      // silently would lose every answer in it — that is the one thing the record
+      // exists to protect. An unreadable store is not an absent one.
+      const read = yield* Effect.tryPromise({
         try: () => options.storage.read(),
         catch: (cause) => cause,
       }).pipe(Effect.option);
 
       let parsed: ConsentData | null = null;
-      if (Option.isSome(text) && text.value !== null) {
-        const decoded = yield* parseConsentRecord(text.value).pipe(Effect.option);
-        if (Option.isSome(decoded)) {
-          parsed = decoded.value;
-        } else {
-          yield* Effect.tryPromise({
-            try: () => options.storage.quarantine(),
-            catch: (cause) => cause,
-          }).pipe(Effect.ignore);
-          yield* Effect.sync(() => {
-            options.log.warn(
-              "the consent record could not be read; every capability is re-asked",
-              "unreadable",
-            );
-          });
+      if (Option.isSome(read)) {
+        const text = read.value;
+        if (text !== null) {
+          const decoded = yield* parseConsentRecord(text).pipe(Effect.option);
+          if (Option.isSome(decoded)) {
+            parsed = decoded.value;
+          } else {
+            yield* ConsentRecord.#quarantine(options, "the consent record could not be decoded");
+          }
         }
+      } else {
+        yield* ConsentRecord.#quarantine(options, "the consent record could not be read");
       }
 
       const lifetime = options.tokenLifetime ?? TOKEN_LIFETIME_MS;
@@ -468,6 +466,28 @@ export class ConsentRecord {
       };
       return new ConsentRecord(ports, parsed ?? emptyData(), lifetime);
     });
+  }
+
+  /**
+   * Move an unreadable record aside and say so.
+   *
+   * The quarantine itself is best effort — a store that cannot read may also be
+   * unable to rename — but the warning is not: the caller must be able to tell
+   * that answers were lost rather than never given. Idempotent by contract, since
+   * each superapp's storage moves the one record aside.
+   */
+  static #quarantine(options: ConsentRecordOptions, reason: string): Effect.Effect<void> {
+    return Effect.tryPromise({
+      try: () => options.storage.quarantine(),
+      catch: (cause) => cause,
+    }).pipe(
+      Effect.ignore,
+      Effect.flatMap(() =>
+        Effect.sync(() => {
+          options.log.warn(`${reason}; every capability is re-asked`, reason);
+        }),
+      ),
+    );
   }
 
   static open(options: ConsentRecordOptions): Promise<ConsentRecord> {
@@ -824,31 +844,31 @@ export class ConsentRecord {
   }
 
   /**
-   * Write the current record, serialised against the previous write.
+   * Write the current record, one writer at a time.
    *
-   * The chain is one cold Effect per write: each one waits for the previous one to
-   * finish, and a failure is ignored for the *next* write while still being reported
-   * to this caller. That is what keeps one failed write from rejecting every later
-   * one, which is the property the record has always had.
+   * A semaphore of one permit, not a stored `Effect`: a stored Effect can be run
+   * more than once, so chaining on one re-ran every earlier write and the store saw
+   * ten writes for four answers. A permit is a fact about the present, so each write
+   * waits for the one in flight and no predecessor is ever re-run. A failed write
+   * releases its permit and refuses only its own caller; the next write starts clean,
+   * which is the property the record has always had.
    */
   #persistEffect(): Effect.Effect<void, ConsentRecordError> {
     const contents = `${JSON.stringify(this.#data, null, 2)}\n`;
-    const write = this.#writing.pipe(
-      Effect.ignore,
-      Effect.flatMap(() =>
-        Effect.tryPromise({
-          try: () => this.#ports.storage.write(contents),
-          catch: (cause) =>
-            new ConsentRecordError(
-              "invalid-record",
-              "the consent record could not be written",
-              cause,
-            ),
-        }),
-      ),
+    return Semaphore.withPermits(
+      this.#writing,
+      1,
+    )(
+      Effect.tryPromise({
+        try: () => this.#ports.storage.write(contents),
+        catch: (cause) =>
+          new ConsentRecordError(
+            "invalid-record",
+            "the consent record could not be written",
+            cause,
+          ),
+      }),
     );
-    this.#writing = write.pipe(Effect.ignore);
-    return write;
   }
 }
 

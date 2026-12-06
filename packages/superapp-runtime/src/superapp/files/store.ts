@@ -130,14 +130,18 @@ export class MiniappFileStore {
         if (entry.isSymbolicLink()) continue;
         if (!entry.isFile() && !entry.isDirectory()) continue;
         const relative = path.length === 0 ? entry.name : `${path}/${entry.name}`;
+        // A file that vanished between the directory read and its stat is skipped;
+        // every other failure is the listing's failure, not a reason to hide an entry
+        // the caller will not see.
         const details = yield* attempt(() => lstat(join(candidate, entry.name))).pipe(
-          Effect.option,
+          Effect.catchTag("FileStoreError", (failure) =>
+            failure.code === "not-found" ? Effect.succeed(null) : Effect.fail(failure),
+          ),
         );
-        if (Option.isNone(details)) continue;
-        const info = details.value;
-        if (info.isSymbolicLink()) continue;
-        if (!info.isFile() && !info.isDirectory()) continue;
-        found.push(this.#entry(relative, info));
+        if (details === null) continue;
+        if (details.isSymbolicLink()) continue;
+        if (!details.isFile() && !details.isDirectory()) continue;
+        found.push(this.#entry(relative, details));
       }
       return found.sort((left, right) => left.name.localeCompare(right.name));
     });

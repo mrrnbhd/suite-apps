@@ -17,13 +17,21 @@ import { FileStoreError } from "./errors.js";
 export class LockTable {
   readonly #held = new Map<string, string>();
 
-  /** Take the path's lock, or fail with `FileStoreError("locked")`. */
+  /**
+   * Take the path's lock, or fail with `FileStoreError("locked")`.
+   *
+   * Deferred with `suspend`, so building the effect takes no lock: a caller that
+   * never runs it has not reserved the path, and running it twice fails the second
+   * time instead of handing out two tokens for one file.
+   */
   acquireEffect(path: string, owner = "miniapp"): Effect.Effect<FileLock, FileStoreError> {
-    if (this.#held.has(path)) {
-      return Effect.fail(new FileStoreError("locked", "file is locked"));
-    }
-    this.#held.set(path, owner);
-    return Effect.succeed(this.#token(path, owner));
+    return Effect.suspend(() => {
+      if (this.#held.has(path)) {
+        return Effect.fail(new FileStoreError("locked", "file is locked"));
+      }
+      this.#held.set(path, owner);
+      return Effect.succeed(this.#token(path, owner));
+    });
   }
 
   /** The throwing form of `acquireEffect`, for the two superapps. */

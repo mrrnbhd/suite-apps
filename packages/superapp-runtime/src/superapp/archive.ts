@@ -153,122 +153,141 @@ export function readMiniappArchiveEffect(
 /**
  * The streaming read, as one synchronous step.
  *
- * Every refusal throws a `MiniappArchiveError` because that is the only way to stop `fflate`
- * mid-entry; the caller wraps this once in `Effect.try` and the thrown instance is already the
- * tagged error. Nothing below the two exported functions can observe the throw.
+ * Every rule refusal records a `MiniappArchiveError` rather than throwing, so the
+ * first rule broken is the one reported. `fflate` itself can still throw: it looks
+ * up a decompressor by the zip's compression method, and only method 0 is
+ * registered, so a stored archive read with a bzip2 or LZMA method reaches an
+ * undefined constructor and raises a `TypeError`. That is a corrupt archive from
+ * this build's point of view, not a defect, so the step is `Effect.try` and any
+ * non-tagged throw becomes `MiniappArchiveError("invalid-zip", …)` — the same
+ * refusal a damaged archive gets.
  */
 function unzipEntries(
   bytes: Uint8Array,
   limits: ResolvedLimits,
 ): Effect.Effect<MiniappArchive, MiniappArchiveError> {
-  return Effect.sync((): MiniappArchive | MiniappArchiveError => {
-    const files = new Map<string, Uint8Array>();
-    let manifestBytes: Uint8Array | null = null;
-    let entries = 0;
-    let declaredTotal = 0;
-    let receivedTotal = 0;
-    // fflate cannot be stopped by a return value, so the first refusal is recorded and every later
-    // entry is ignored. The reader reports the first rule broken, which is the one a person can fix.
-    let failure: MiniappArchiveError | null = null;
-
-    const refuse = (code: MiniappArchiveErrorCode, message: string): null => {
-      failure ??= new MiniappArchiveError(code, message);
-      return null;
-    };
-
-    const unzip = new Unzip((file) => {
-      if (failure !== null) return;
-      entries += 1;
-      if (entries > limits.maxFiles) {
-        refuse("too-many-files", "The archive has more files than this superapp accepts.");
-        return;
-      }
-
-      const path = file.name;
-      if (!isSafeMiniappPath(path)) {
-        refuse("invalid-path", "The archive contains a path that leaves the miniapp.");
-        return;
-      }
-
-      const isManifest = path === MANIFEST_NAME;
-      if (isManifest ? manifestBytes !== null : files.has(path)) {
-        refuse("duplicate-path", "The archive contains the same path twice.");
-        return;
-      }
-
-      const declared = file.originalSize;
-      if (declared !== undefined) {
-        if (!Number.isSafeInteger(declared) || declared < 0) {
-          refuse("invalid-zip", "The archive declares an impossible file size.");
-          return;
-        }
-        if (declared > limits.maxFileBytes) {
-          refuse("too-large", "A file in the archive is larger than this superapp accepts.");
-          return;
-        }
-        declaredTotal += declared;
-        if (declaredTotal > limits.maxTotalBytes) {
-          refuse(
-            "too-large",
-            "The archive expands to more than this superapp accepts before decompression.",
-          );
-          return;
-        }
-      }
-
-      const chunks: Uint8Array[] = [];
-      let received = 0;
-      file.ondata = (error, chunk, final) => {
-        if (failure !== null) return;
-        if (error !== null) {
-          refuse("invalid-zip", "The archive is damaged.");
-          return;
-        }
-
-        received += chunk.byteLength;
-        receivedTotal += chunk.byteLength;
-        if (received > limits.maxFileBytes || receivedTotal > limits.maxTotalBytes) {
-          refuse(
-            "too-large",
-            "A file in the archive expanded past the size this superapp accepts.",
-          );
-          return;
-        }
-        if (declared !== undefined && received > declared) {
-          refuse("invalid-zip", "The archive grew past the size it declared.");
-          return;
-        }
-        if (chunk.byteLength > 0) chunks.push(chunk);
-        if (!final) return;
-
-        if (declared !== undefined && received !== declared) {
-          refuse("invalid-zip", "The archive ended before the size it declared.");
-          return;
-        }
-        const data = join(chunks, received);
-        if (isManifest) manifestBytes = data;
-        else files.set(path, data);
-      };
-
-      file.start();
-    });
-
-    unzip.register(UnzipInflate);
-    unzip.push(bytes, true);
-
-    if (failure !== null) return failure;
-    if (manifestBytes === null) {
-      return new MiniappArchiveError(
-        "missing-manifest",
-        "The archive has no miniapp.json at its root.",
-      );
-    }
-    return { manifestBytes, files };
+  return Effect.try({
+    try: (): MiniappArchive | MiniappArchiveError => collectEntries(bytes, limits),
+    catch: (cause) =>
+      cause instanceof MiniappArchiveError
+        ? cause
+        : // The library's reason is not a sentence for a person, and this build cannot
+          // decompress the method either way: say what was refused, not who raised it.
+          new MiniappArchiveError(
+            "invalid-zip",
+            "The archive uses a compression method this superapp cannot read.",
+          ),
   }).pipe(
     Effect.flatMap((result) =>
       result instanceof MiniappArchiveError ? Effect.fail(result) : Effect.succeed(result),
     ),
   );
+}
+
+/** The reader's body: returns the first rule refusal as a value, never throwing for one. */
+function collectEntries(
+  bytes: Uint8Array,
+  limits: ResolvedLimits,
+): MiniappArchive | MiniappArchiveError {
+  const files = new Map<string, Uint8Array>();
+  let manifestBytes: Uint8Array | null = null;
+  let entries = 0;
+  let declaredTotal = 0;
+  let receivedTotal = 0;
+  // fflate cannot be stopped by a return value, so the first refusal is recorded and every later
+  // entry is ignored. The reader reports the first rule broken, which is the one a person can fix.
+  let failure: MiniappArchiveError | null = null;
+
+  const refuse = (code: MiniappArchiveErrorCode, message: string): null => {
+    failure ??= new MiniappArchiveError(code, message);
+    return null;
+  };
+
+  const unzip = new Unzip((file) => {
+    if (failure !== null) return;
+    entries += 1;
+    if (entries > limits.maxFiles) {
+      refuse("too-many-files", "The archive has more files than this superapp accepts.");
+      return;
+    }
+
+    const path = file.name;
+    if (!isSafeMiniappPath(path)) {
+      refuse("invalid-path", "The archive contains a path that leaves the miniapp.");
+      return;
+    }
+
+    const isManifest = path === MANIFEST_NAME;
+    if (isManifest ? manifestBytes !== null : files.has(path)) {
+      refuse("duplicate-path", "The archive contains the same path twice.");
+      return;
+    }
+
+    const declared = file.originalSize;
+    if (declared !== undefined) {
+      if (!Number.isSafeInteger(declared) || declared < 0) {
+        refuse("invalid-zip", "The archive declares an impossible file size.");
+        return;
+      }
+      if (declared > limits.maxFileBytes) {
+        refuse("too-large", "A file in the archive is larger than this superapp accepts.");
+        return;
+      }
+      declaredTotal += declared;
+      if (declaredTotal > limits.maxTotalBytes) {
+        refuse(
+          "too-large",
+          "The archive expands to more than this superapp accepts before decompression.",
+        );
+        return;
+      }
+    }
+
+    const chunks: Uint8Array[] = [];
+    let received = 0;
+    file.ondata = (error, chunk, final) => {
+      if (failure !== null) return;
+      if (error !== null) {
+        refuse("invalid-zip", "The archive is damaged.");
+        return;
+      }
+
+      received += chunk.byteLength;
+      receivedTotal += chunk.byteLength;
+      if (received > limits.maxFileBytes || receivedTotal > limits.maxTotalBytes) {
+        refuse("too-large", "A file in the archive expanded past the size this superapp accepts.");
+        return;
+      }
+      if (declared !== undefined && received > declared) {
+        refuse("invalid-zip", "The archive grew past the size it declared.");
+        return;
+      }
+      if (chunk.byteLength > 0) chunks.push(chunk);
+      if (!final) return;
+
+      if (declared !== undefined && received !== declared) {
+        refuse("invalid-zip", "The archive ended before the size it declared.");
+        return;
+      }
+      const data = join(chunks, received);
+      if (isManifest) manifestBytes = data;
+      else files.set(path, data);
+    };
+
+    file.start();
+  });
+
+  unzip.register(UnzipInflate);
+  unzip.push(bytes, true);
+
+  if (failure !== null) return failure;
+  if (manifestBytes === null) {
+    return new MiniappArchiveError(
+      "missing-manifest",
+      "The archive has no miniapp.json at its root.",
+    );
+  }
+  return { manifestBytes, files };
 }
 
 /**

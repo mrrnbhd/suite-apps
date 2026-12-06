@@ -426,8 +426,12 @@ export function openBackupEffect(
     const plaintext = yield* aesGcm("decrypt", key, iv, ciphertext, headerBytes).pipe(
       // GCM authentication covers the ciphertext and the whole header. A wrong
       // passphrase and a changed byte are the same refusal; neither says which,
-      // so the file cannot be used as a passphrase oracle.
-      Effect.catchTag("BackupError", () => Effect.fail(failure("wrong-passphrase"))),
+      // so the file cannot be used as a passphrase oracle. A missing WebCrypto is
+      // not that refusal, though: there was nothing to authenticate, so it keeps
+      // its own code instead of blaming the passphrase.
+      Effect.catchTag("BackupError", (error) =>
+        Effect.fail(error.code === "unavailable" ? error : failure("wrong-passphrase")),
+      ),
     );
 
     if (plaintext.byteLength < 4) return yield* failure("damaged");
