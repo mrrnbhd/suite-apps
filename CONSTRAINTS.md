@@ -1,6 +1,7 @@
 # Constraints
 
-Last reviewed: 2026-12-05 by the Foundation slice (#631, #630).
+Last reviewed: 2026-12-06 by the truth slice (#630). Every number below is measured against
+the tree at `62c67e3d`, not carried over from an earlier slice.
 
 This is the written quality bar for the Suite workspace. It is the contract a
 change is measured against, not an aspiration. A threshold is only real when the
@@ -37,14 +38,22 @@ Current recorded debt at this slice:
 
 | Rule | Occurrences |
 | --- | --- |
-| `async` | 1,414 |
-| `await` | 2,618 |
-| `try` / `catch` | 1,527 |
-| `throw` | 870 |
-| Zod import | 49 |
-| Zod dependency | 7 packages |
-| Suppression comment | 111 |
+| `async` | 1,352 |
+| `await` | 2,543 |
+| `try` / `catch` | 1,437 |
+| `throw` | 844 |
+| Zod import | 2 files |
+| Zod dependency | 2 packages |
+| Suppression comment | 110 |
 | Skipped test | 2 |
+
+**Total recorded: 6,292.** The numbers fell because the ports paid debt down, not because
+the baseline was relaxed: every miniapp's Zod is gone (`miniapps/canvas` alone had fifteen
+recorded files), so the two remaining are `packages/superapp-runtime/src/envelope.ts` (a
+type-only `import type { z }` used as a generic constraint) and `superapps/desk/src/spaces.ts`
+(a real `z.object` schema); the two dependent packages are those same two. Re-measure with
+`node scripts/floor-guard.mjs --write` and commit the result; the guard recomputes from source,
+so the file cannot silently disagree with the tree.
 
 ## Enforced with numbers
 
@@ -98,7 +107,7 @@ sync baseline took seven minutes, so a changed-file run is the affordable gate.
 ## Architecture debt
 
 The package direction is enforced. These existing edges predate it and are
-listed in `scripts/lib/architectureDebt.mjs`; an expired edge fails the check.
+listed in `ARCHITECTURE_DEBT` inside `scripts/lib/architecture.mjs`; an expired edge fails the check.
 
 | Edge | Why it exists | Owner | Expires |
 | --- | --- | --- | --- |
