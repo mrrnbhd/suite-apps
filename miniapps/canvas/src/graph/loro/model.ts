@@ -1,5 +1,4 @@
 import { Schema } from "effect";
-
 import type { ContainerID } from "loro-crdt";
 import type { AnnotationAnchor, AnnotationAuthor, AnnotationPart } from "../annotations.js";
 import {
@@ -16,6 +15,7 @@ import {
   type SubField,
   type Tag,
 } from "../schema.js";
+import { exact } from "../schemaSupport.js";
 import type { ViewCollection, ViewKind, ViewLens, ViewQuery, ViewRender } from "../views.js";
 
 /**
@@ -167,11 +167,13 @@ export interface PlacementMoveInput {
   y: number;
 }
 
-export const placementMoveSchema = Schema.Struct({
-  cardId: placementSchema.fields.cardId,
-  x: placementSchema.fields.x,
-  y: placementSchema.fields.y,
-});
+export const placementMoveSchema = exact(
+  Schema.Struct({
+    cardId: placementSchema.fields.cardId,
+    x: placementSchema.fields.x,
+    y: placementSchema.fields.y,
+  }),
+);
 
 /** Shared empty target list; reference arrays are read-only to callers. */
 export const NO_REFERENCES: string[] = [];

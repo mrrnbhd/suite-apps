@@ -3,6 +3,7 @@ import { Schema } from "effect";
 import { iconRefSchema } from "./icons.js";
 import {
   decode,
+  exact,
   finite,
   fraction,
   nonEmpty,
@@ -72,64 +73,74 @@ const positiveFinite = finite.check(Schema.isGreaterThan(0));
 /** The type every card falls back to; it cannot be deleted. */
 export const DEFAULT_TYPE_ID = "note";
 
-export const positionSchema = Schema.Struct({
-  x: finite,
-  y: finite,
-});
+export const positionSchema = exact(
+  Schema.Struct({
+    x: finite,
+    y: finite,
+  }),
+);
 
 /** A connection point, stored as a 0..1 fraction of the node's width/height. */
-export const connectorSchema = Schema.Struct({
-  id: entityIdSchema,
-  x: fraction,
-  y: fraction,
-});
+export const connectorSchema = exact(
+  Schema.Struct({
+    id: entityIdSchema,
+    x: fraction,
+    y: fraction,
+  }),
+);
 
-export const boardSchema = Schema.Struct({
-  id: entityIdSchema,
-  name: nonEmpty,
-  /** Any palette swatch id; the six section colours are the defaults. */
-  color: Schema.optional(sectionColorSchema),
-  /** An icon reference, painted in the board's colour. */
-  icon: Schema.optional(iconRefSchema),
-  /** Replaces the live miniature inside a portal card when set. */
-  coverAttachmentId: Schema.optional(entityIdSchema),
-  /**
-   * Kept as a template: the library offers it as a starting point, and using it
-   * makes a new board (ADR-0040 — templates are duplication, not a new kind).
-   */
-  template: Schema.optional(Schema.Boolean),
-  /**
-   * Freeform labels, like a card's (ADR-0053 §6).
-   * A tag never implies membership and never carries fields; the reader always
-   * supplies a list, so callers never see `undefined`.
-   */
-  tags: Schema.Array(entityIdSchema),
-  createdAt: nonNegativeInt,
-  updatedAt: nonNegativeInt,
-});
+export const boardSchema = exact(
+  Schema.Struct({
+    id: entityIdSchema,
+    name: nonEmpty,
+    /** Any palette swatch id; the six section colours are the defaults. */
+    color: Schema.optional(sectionColorSchema),
+    /** An icon reference, painted in the board's colour. */
+    icon: Schema.optional(iconRefSchema),
+    /** Replaces the live miniature inside a portal card when set. */
+    coverAttachmentId: Schema.optional(entityIdSchema),
+    /**
+     * Kept as a template: the library offers it as a starting point, and using it
+     * makes a new board (ADR-0040 — templates are duplication, not a new kind).
+     */
+    template: Schema.optional(Schema.Boolean),
+    /**
+     * Freeform labels, like a card's (ADR-0053 §6).
+     * A tag never implies membership and never carries fields; the reader always
+     * supplies a list, so callers never see `undefined`.
+     */
+    tags: Schema.Array(entityIdSchema),
+    createdAt: nonNegativeInt,
+    updatedAt: nonNegativeInt,
+  }),
+);
 
 /** One choice of a select or multi-select field. */
-export const selectOptionSchema = Schema.Struct({
-  id: entityIdSchema,
-  label: nonEmpty,
-  color: Schema.optional(Schema.String),
-  /** Explicit order: Loro map iteration is not insertion order. */
-  order: Schema.Int,
-});
+export const selectOptionSchema = exact(
+  Schema.Struct({
+    id: entityIdSchema,
+    label: nonEmpty,
+    color: Schema.optional(Schema.String),
+    /** Explicit order: Loro map iteration is not insertion order. */
+    order: Schema.Int,
+  }),
+);
 
 /**
  * A rating's presentation (ADR-0057 §1):
  * the value stays a number, so sorting, filtering and arithmetic keep working;
  * the scale top, the half steps and the icon set change only how it is drawn.
  */
-export const ratingPresentationSchema = Schema.Struct({
-  /** Marks run `1..scale`. */
-  scale: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 20 })),
-  /** Half steps between whole marks (0.5, 1.5, …). */
-  half: Schema.optional(Schema.Boolean),
-  /** Icon set name or glyph. A string is drawn as text until the icon set lands. */
-  icon: Schema.optional(Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(40))),
-});
+export const ratingPresentationSchema = exact(
+  Schema.Struct({
+    /** Marks run `1..scale`. */
+    scale: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 20 })),
+    /** Half steps between whole marks (0.5, 1.5, …). */
+    half: Schema.optional(Schema.Boolean),
+    /** Icon set name or glyph. A string is drawn as text until the icon set lands. */
+    icon: Schema.optional(Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(40))),
+  }),
+);
 
 /**
  * Sub-field kinds are scalars plus a card reference. `select` and `multiSelect`
@@ -146,89 +157,95 @@ export const subFieldKindSchema = Schema.Literals(subFieldKinds);
  * Deliberately shallow: nesting stops at one level, so a sub-field has no
  * children of its own.
  */
-export const subFieldSchema = Schema.Struct({
-  id: entityIdSchema,
-  name: nonEmpty,
-  kind: subFieldKindSchema,
-  order: Schema.Int,
-});
+export const subFieldSchema = exact(
+  Schema.Struct({
+    id: entityIdSchema,
+    name: nonEmpty,
+    kind: subFieldKindSchema,
+    order: Schema.Int,
+  }),
+);
 
 /** What a `list` repeats: the scalar item itself, or a group of sub-fields. */
 export const listItemKinds = ["scalar", "group"] as const;
 export const listItemKindSchema = Schema.Literals(listItemKinds);
 
 /** A typed field owned by one type. Field ids are unique across the workspace. */
-export const fieldDefinitionSchema = Schema.Struct({
-  id: entityIdSchema,
-  name: nonEmpty,
-  kind: fieldKindSchema,
-  required: Schema.Boolean,
-  order: Schema.Int,
-  options: Schema.Array(selectOptionSchema),
-  /**
-   * How the value reads where it is shown (see `template.ts`). Absent means the
-   * value alone; it is presentation only and never changes the stored value.
-   */
-  display: Schema.optional(Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(160))),
-  /**
-   * A field the app fills, which a reader may not edit.
-   *
-   * A decision a reader makes about their own schema — "this column is written by a template / an import / a
-   * link" — so it travels in a projection and does not hide the value: a share already redacts what it does not
-   * include, and a field that vanished from a shared card would read as data loss.
-   */
-  readOnly: Schema.optional(Schema.Boolean),
-  /**
-   * A `group`'s members, or a `list`'s item shape (ADR-0057 §6). For a list of
-   * scalars it holds exactly one entry — the item's own kind, id `"item"` —
-   * so "one entry" reads the same in both cases.
-   */
-  subFields: Schema.optional(Schema.Array(subFieldSchema)),
-  /** For a `list`: whether each item is the scalar sub-field or a group of them. */
-  itemKind: Schema.optional(listItemKindSchema),
-  /** For a `rating`: the scale top, half steps and icon set. Absent means 5 marks. */
-  rating: Schema.optional(ratingPresentationSchema),
-  /**
-   * Types the referenced card must be one of. Only meaningful on the narrowed
-   * card kinds; a field that names none narrows nothing.
-   */
-  allowedTypeIds: Schema.optional(Schema.Array(entityIdSchema)),
-});
+export const fieldDefinitionSchema = exact(
+  Schema.Struct({
+    id: entityIdSchema,
+    name: nonEmpty,
+    kind: fieldKindSchema,
+    required: Schema.Boolean,
+    order: Schema.Int,
+    options: Schema.Array(selectOptionSchema),
+    /**
+     * How the value reads where it is shown (see `template.ts`). Absent means the
+     * value alone; it is presentation only and never changes the stored value.
+     */
+    display: Schema.optional(Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(160))),
+    /**
+     * A field the app fills, which a reader may not edit.
+     *
+     * A decision a reader makes about their own schema — "this column is written by a template / an import / a
+     * link" — so it travels in a projection and does not hide the value: a share already redacts what it does not
+     * include, and a field that vanished from a shared card would read as data loss.
+     */
+    readOnly: Schema.optional(Schema.Boolean),
+    /**
+     * A `group`'s members, or a `list`'s item shape (ADR-0057 §6). For a list of
+     * scalars it holds exactly one entry — the item's own kind, id `"item"` —
+     * so "one entry" reads the same in both cases.
+     */
+    subFields: Schema.optional(Schema.Array(subFieldSchema)),
+    /** For a `list`: whether each item is the scalar sub-field or a group of them. */
+    itemKind: Schema.optional(listItemKindSchema),
+    /** For a `rating`: the scale top, half steps and icon set. Absent means 5 marks. */
+    rating: Schema.optional(ratingPresentationSchema),
+    /**
+     * Types the referenced card must be one of. Only meaningful on the narrowed
+     * card kinds; a field that names none narrows nothing.
+     */
+    allowedTypeIds: Schema.optional(Schema.Array(entityIdSchema)),
+  }),
+);
 
 /** A schema-bearing classification. Exactly one is primary on a card. */
-export const cardTypeSchema = Schema.Struct({
-  id: entityIdSchema,
-  name: nonEmpty,
-  /** Collection label ("Characters"); derived from the name when absent. */
-  pluralName: Schema.optional(nonEmpty),
-  /** A character, drawn when the type has no icon (or the set is missing). */
-  glyph: nonEmpty,
-  /** An icon reference ("lucide:book"); the glyph is the fallback. */
-  icon: Schema.optional(iconRefSchema),
-  color: Schema.optional(Schema.String),
-  /**
-   * The default paint for every card of this type. A card's own style wins over
-   * it, and those two are the only levels: there are no rules, no scopes and no
-   * shell paint.
-   */
-  style: Schema.optional(surfaceStyleSchema),
-  createdAt: nonNegativeInt,
-  updatedAt: nonNegativeInt,
-  fields: Schema.Array(fieldDefinitionSchema),
-  /**
-   * Cards that new cards of this type can be copied from: title, body,
-   * properties, tags and connectors arrive together. References, not owned
-   * copies — a trashed template simply drops out of the list (ADR-0038).
-   *
-   * Ordered, and the order is the whole rule: the first live template is what an
-   * ordinary "new card of this type" arrives written, and the rest are offered by
-   * name at creation. `templateCardId` is the single-template shape older
-   * documents carry; it is read as a one-element list and never written again.
-   */
-  templateCardIds: Schema.optional(Schema.Array(entityIdSchema)),
-  /** The pre-list shape. Read-only for compatibility; `templateCardIds` wins. */
-  templateCardId: Schema.optional(entityIdSchema),
-});
+export const cardTypeSchema = exact(
+  Schema.Struct({
+    id: entityIdSchema,
+    name: nonEmpty,
+    /** Collection label ("Characters"); derived from the name when absent. */
+    pluralName: Schema.optional(nonEmpty),
+    /** A character, drawn when the type has no icon (or the set is missing). */
+    glyph: nonEmpty,
+    /** An icon reference ("lucide:book"); the glyph is the fallback. */
+    icon: Schema.optional(iconRefSchema),
+    color: Schema.optional(Schema.String),
+    /**
+     * The default paint for every card of this type. A card's own style wins over
+     * it, and those two are the only levels: there are no rules, no scopes and no
+     * shell paint.
+     */
+    style: Schema.optional(surfaceStyleSchema),
+    createdAt: nonNegativeInt,
+    updatedAt: nonNegativeInt,
+    fields: Schema.Array(fieldDefinitionSchema),
+    /**
+     * Cards that new cards of this type can be copied from: title, body,
+     * properties, tags and connectors arrive together. References, not owned
+     * copies — a trashed template simply drops out of the list (ADR-0038).
+     *
+     * Ordered, and the order is the whole rule: the first live template is what an
+     * ordinary "new card of this type" arrives written, and the rest are offered by
+     * name at creation. `templateCardId` is the single-template shape older
+     * documents carry; it is read as a one-element list and never written again.
+     */
+    templateCardIds: Schema.optional(Schema.Array(entityIdSchema)),
+    /** The pre-list shape. Read-only for compatibility; `templateCardIds` wins. */
+    templateCardId: Schema.optional(entityIdSchema),
+  }),
+);
 
 /**
  * Type names are singular wherever one card is labelled; collection labels need a
@@ -244,12 +261,14 @@ export function typePluralName(type: { name: string; pluralName?: string | undef
 }
 
 /** A freeform label with no schema, used for retrieval only. */
-export const tagSchema = Schema.Struct({
-  id: entityIdSchema,
-  name: nonEmpty,
-  color: Schema.optional(Schema.String),
-  createdAt: nonNegativeInt,
-});
+export const tagSchema = exact(
+  Schema.Struct({
+    id: entityIdSchema,
+    name: nonEmpty,
+    color: Schema.optional(Schema.String),
+    createdAt: nonNegativeInt,
+  }),
+);
 
 /**
  * A property value. The field definition decides how to read it: text/date/
@@ -309,98 +328,106 @@ const cardBase = {
  * A card is a workspace-level object: it owns its content, type membership,
  * tags and property values, and exists independently of any board.
  */
-export const cardSchema = Schema.Struct({
-  ...cardBase,
-  /** Merge-safe membership; the primary type is first in the materialised list. */
-  typeIds: Schema.Array(entityIdSchema).check(Schema.isMinLength(1)),
-  primaryTypeId: entityIdSchema,
-  tags: Schema.Array(entityIdSchema),
-  properties: Schema.Record(Schema.String, propertyValueSchema),
-  /** Paint for the card on the canvas (ADR-0051). */
-  style: Schema.optional(surfaceStyleSchema),
-  /**
-   * This card's own icon, overriding its type's. Absent means "inherit"; the
-   * two are the only levels, so there is no cascade to reason about.
-   */
-  icon: Schema.optional(iconRefSchema),
-  /** Draw no icon at all, even though the type has one. */
-  iconHidden: Schema.optional(Schema.Boolean),
-});
+export const cardSchema = exact(
+  Schema.Struct({
+    ...cardBase,
+    /** Merge-safe membership; the primary type is first in the materialised list. */
+    typeIds: Schema.Array(entityIdSchema).check(Schema.isMinLength(1)),
+    primaryTypeId: entityIdSchema,
+    tags: Schema.Array(entityIdSchema),
+    properties: Schema.Record(Schema.String, propertyValueSchema),
+    /** Paint for the card on the canvas (ADR-0051). */
+    style: Schema.optional(surfaceStyleSchema),
+    /**
+     * This card's own icon, overriding its type's. Absent means "inherit"; the
+     * two are the only levels, so there is no cascade to reason about.
+     */
+    icon: Schema.optional(iconRefSchema),
+    /** Draw no icon at all, even though the type has one. */
+    iconHidden: Schema.optional(Schema.Boolean),
+  }),
+);
 
 /** Where a card sits on a board. One placement per (board, card) pair. */
-export const placementSchema = Schema.Struct({
-  boardId: entityIdSchema,
-  cardId: entityIdSchema,
-  x: finite,
-  y: finite,
-  /** Stacking order within the board; higher paints above lower. Fractional, so a reorder writes one placement instead of renumbering the stack. */
-  z: finite,
-  createdAt: nonNegativeInt,
-  /** Resized card dimensions in flow units; unset means the card's natural size. */
-  width: Schema.optional(positiveFinite),
-  height: Schema.optional(positiveFinite),
-});
+export const placementSchema = exact(
+  Schema.Struct({
+    boardId: entityIdSchema,
+    cardId: entityIdSchema,
+    x: finite,
+    y: finite,
+    /** Stacking order within the board; higher paints above lower. Fractional, so a reorder writes one placement instead of renumbering the stack. */
+    z: finite,
+    createdAt: nonNegativeInt,
+    /** Resized card dimensions in flow units; unset means the card's natural size. */
+    width: Schema.optional(positiveFinite),
+    height: Schema.optional(positiveFinite),
+  }),
+);
 
 /**
  * A labeled region on one board. Sections never own cards: membership is
  * derived from placement geometry, so deleting a section cannot delete one.
  */
-export const sectionSchema = Schema.Struct({
-  id: entityIdSchema,
-  boardId: entityIdSchema,
-  title: Schema.String,
-  x: finite,
-  y: finite,
-  width: positiveFinite,
-  height: positiveFinite,
-  /** Ordering among overlapping sections; cards always paint above all of them. */
-  z: finite,
-  color: Schema.optional(sectionColorSchema),
-  /** An icon reference, painted beside the section's title. Optional and additive. */
-  icon: Schema.optional(iconRefSchema),
-  /** Link attachment points, like a card's; a section can be a link endpoint. */
-  connectors: Schema.optional(Schema.Array(connectorSchema)),
-  /** Freeform labels (ADR-0053 §6); a queryable grouping, never a membership rule. */
-  tags: Schema.Array(entityIdSchema),
-  /** Whether the section automatically shrinks/fits to its member cards. Defaults to true. */
-  shrinkToFit: Schema.optional(Schema.Boolean),
-  createdAt: nonNegativeInt,
-  updatedAt: nonNegativeInt,
-});
+export const sectionSchema = exact(
+  Schema.Struct({
+    id: entityIdSchema,
+    boardId: entityIdSchema,
+    title: Schema.String,
+    x: finite,
+    y: finite,
+    width: positiveFinite,
+    height: positiveFinite,
+    /** Ordering among overlapping sections; cards always paint above all of them. */
+    z: finite,
+    color: Schema.optional(sectionColorSchema),
+    /** An icon reference, painted beside the section's title. Optional and additive. */
+    icon: Schema.optional(iconRefSchema),
+    /** Link attachment points, like a card's; a section can be a link endpoint. */
+    connectors: Schema.optional(Schema.Array(connectorSchema)),
+    /** Freeform labels (ADR-0053 §6); a queryable grouping, never a membership rule. */
+    tags: Schema.Array(entityIdSchema),
+    /** Whether the section automatically shrinks/fits to its member cards. Defaults to true. */
+    shrinkToFit: Schema.optional(Schema.Boolean),
+    createdAt: nonNegativeInt,
+    updatedAt: nonNegativeInt,
+  }),
+);
 
-export const graphEdgeSchema = Schema.Struct({
-  id: entityIdSchema /** Links belong to the board they were drawn on. */,
-  boardId: entityIdSchema,
-  source: entityIdSchema,
-  target: entityIdSchema,
-  /** What `source` names. Absent means a card, so older documents stay valid. */
-  sourceKind: Schema.optional(edgeEndpointKindSchema),
-  /** What `target` names. Absent means a card. */
-  targetKind: Schema.optional(edgeEndpointKindSchema),
-  /** Connector ids the link attaches to, when it was drawn between connectors. */
-  sourceConnector: Schema.optional(entityIdSchema),
-  targetConnector: Schema.optional(entityIdSchema),
-  kind: edgeKindSchema,
-  /** How the link is drawn between its two connectors. */
-  path: edgePathSchema,
-  /** Renders an arrowhead at both ends when true. */
-  bidirectional: Schema.Boolean,
-  label: Schema.optional(Schema.String),
-  /** Where the label sits along the path, 0..1; absent means the middle. */
-  labelOffset: Schema.optional(fraction),
-  /**
-   * Manual route, in flow coordinates **relative to the source anchor**, so a
-   * moved endpoint translates the whole route instead of stranding the bends.
-   * Every path style renders these (ADR-0052).
-   */
-  bends: Schema.optional(Schema.Array(positionSchema).check(Schema.isMaxLength(24))),
-  /** Paint order against the cards. Absent means beneath, the safe default (ADR-0048). */
-  layer: Schema.optional(Schema.Literals(["below", "above"])),
-  /** Stroke paint for the link (ADR-0051). */
-  style: Schema.optional(surfaceStyleSchema),
-  createdAt: nonNegativeInt,
-  updatedAt: nonNegativeInt,
-});
+export const graphEdgeSchema = exact(
+  Schema.Struct({
+    id: entityIdSchema /** Links belong to the board they were drawn on. */,
+    boardId: entityIdSchema,
+    source: entityIdSchema,
+    target: entityIdSchema,
+    /** What `source` names. Absent means a card, so older documents stay valid. */
+    sourceKind: Schema.optional(edgeEndpointKindSchema),
+    /** What `target` names. Absent means a card. */
+    targetKind: Schema.optional(edgeEndpointKindSchema),
+    /** Connector ids the link attaches to, when it was drawn between connectors. */
+    sourceConnector: Schema.optional(entityIdSchema),
+    targetConnector: Schema.optional(entityIdSchema),
+    kind: edgeKindSchema,
+    /** How the link is drawn between its two connectors. */
+    path: edgePathSchema,
+    /** Renders an arrowhead at both ends when true. */
+    bidirectional: Schema.Boolean,
+    label: Schema.optional(Schema.String),
+    /** Where the label sits along the path, 0..1; absent means the middle. */
+    labelOffset: Schema.optional(fraction),
+    /**
+     * Manual route, in flow coordinates **relative to the source anchor**, so a
+     * moved endpoint translates the whole route instead of stranding the bends.
+     * Every path style renders these (ADR-0052).
+     */
+    bends: Schema.optional(Schema.Array(positionSchema).check(Schema.isMaxLength(24))),
+    /** Paint order against the cards. Absent means beneath, the safe default (ADR-0048). */
+    layer: Schema.optional(Schema.Literals(["below", "above"])),
+    /** Stroke paint for the link (ADR-0051). */
+    style: Schema.optional(surfaceStyleSchema),
+    createdAt: nonNegativeInt,
+    updatedAt: nonNegativeInt,
+  }),
+);
 
 export type Connector = Parsed<typeof connectorSchema>;
 export type Board = Parsed<typeof boardSchema>;

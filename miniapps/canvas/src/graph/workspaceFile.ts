@@ -10,7 +10,14 @@ import {
   SUPPORTED_SCHEMA_VERSIONS,
   WorkspaceDocument,
 } from "./loro/WorkspaceDocument.js";
-import { decodeResult, nonEmpty, type Parsed, positiveInt, withDefault } from "./schemaSupport.js";
+import {
+  decodeResult,
+  exact,
+  nonEmpty,
+  type Parsed,
+  positiveInt,
+  withDefault,
+} from "./schemaSupport.js";
 
 /**
  * The envelope a `.canvas` file uses. The document itself is opaque to readers.
@@ -39,45 +46,51 @@ export const WORKSPACE_FILE_EXTENSION = "canvas";
 /** The extension `.suite` reserved for a bundle, and the one legacy files use. */
 export const BUNDLE_FILE_EXTENSION = "suite";
 
-export const workspaceFileManifestSchema = Schema.Struct({
-  boards: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
-  cards: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
-  types: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
-  tags: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
-});
+export const workspaceFileManifestSchema = exact(
+  Schema.Struct({
+    boards: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
+    cards: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
+    types: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
+    tags: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
+  }),
+);
 
 /**
  * One image's bytes, beside the document but *inside* the file. The node in the
  * document carries the same id, so import can put the bytes back where the card
  * looks for them.
  */
-export const workspaceFileAttachmentSchema = Schema.Struct({
-  mime: nonEmpty,
-  /** Alt text, as the node carries it; may be empty when the node had none. */
-  name: Schema.String,
-  width: Schema.NullOr(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))),
-  height: Schema.NullOr(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))),
-  /** Base64 of the exact bytes, so a round trip is byte-for-byte. */
-  data: nonEmpty,
-});
+export const workspaceFileAttachmentSchema = exact(
+  Schema.Struct({
+    mime: nonEmpty,
+    /** Alt text, as the node carries it; may be empty when the node had none. */
+    name: Schema.String,
+    width: Schema.NullOr(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))),
+    height: Schema.NullOr(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))),
+    /** Base64 of the exact bytes, so a round trip is byte-for-byte. */
+    data: nonEmpty,
+  }),
+);
 
-export const workspaceFileSchema = Schema.Struct({
-  // A v3 writer emits `suite.canvas`; a v1 or v2 file says `suite.workspace`.
-  // Accepting both here is what makes the rename a rename rather than a break.
-  kind: Schema.Union([
-    Schema.Literal(WORKSPACE_FILE_KIND),
-    Schema.Literal(LEGACY_WORKSPACE_FILE_KIND),
-  ]),
-  version: positiveInt,
-  schemaVersion: positiveInt,
-  exportedAt: nonEmpty,
-  workspaceId: nonEmpty,
-  /** Base64 of `doc.export({ mode: "snapshot" })`. */
-  document: nonEmpty,
-  manifest: workspaceFileManifestSchema,
-  /** Absent in a v1 file, which was written before images were embedded. */
-  attachments: withDefault(Schema.Record(Schema.String, workspaceFileAttachmentSchema), {}),
-});
+export const workspaceFileSchema = exact(
+  Schema.Struct({
+    // A v3 writer emits `suite.canvas`; a v1 or v2 file says `suite.workspace`.
+    // Accepting both here is what makes the rename a rename rather than a break.
+    kind: Schema.Union([
+      Schema.Literal(WORKSPACE_FILE_KIND),
+      Schema.Literal(LEGACY_WORKSPACE_FILE_KIND),
+    ]),
+    version: positiveInt,
+    schemaVersion: positiveInt,
+    exportedAt: nonEmpty,
+    workspaceId: nonEmpty,
+    /** Base64 of `doc.export({ mode: "snapshot" })`. */
+    document: nonEmpty,
+    manifest: workspaceFileManifestSchema,
+    /** Absent in a v1 file, which was written before images were embedded. */
+    attachments: withDefault(Schema.Record(Schema.String, workspaceFileAttachmentSchema), {}),
+  }),
+);
 
 export type WorkspaceFileManifest = Parsed<typeof workspaceFileManifestSchema>;
 export type WorkspaceFileAttachment = Parsed<typeof workspaceFileAttachmentSchema>;

@@ -2,7 +2,7 @@ import { Result, Schema } from "effect";
 
 import { MAX_PUBLISH_COORDINATE } from "./publishValidation.js";
 import { entityIdSchema } from "./schema.js";
-import { decodeResult, finite } from "./schemaSupport.js";
+import { decodeResult, exact, finite } from "./schemaSupport.js";
 
 /**
  * A layout plan is a one-shot proposal: the canvas previews it, then applies it
@@ -91,34 +91,42 @@ export class LayoutPlanError extends Error {
 
 const positiveFinite = finite.check(Schema.isGreaterThan(0));
 
-export const layoutPlanPlacementSchema = Schema.Struct({
-  boardId: entityIdSchema,
-  cardId: entityIdSchema,
-  x: finite,
-  y: finite,
-  width: Schema.optional(positiveFinite),
-  height: Schema.optional(positiveFinite),
-});
+export const layoutPlanPlacementSchema = exact(
+  Schema.Struct({
+    boardId: entityIdSchema,
+    cardId: entityIdSchema,
+    x: finite,
+    y: finite,
+    width: Schema.optional(positiveFinite),
+    height: Schema.optional(positiveFinite),
+  }),
+);
 
-export const layoutPlanSectionSchema = Schema.Struct({
-  sectionId: entityIdSchema,
-  x: finite,
-  y: finite,
-  width: positiveFinite,
-  height: positiveFinite,
-});
+export const layoutPlanSectionSchema = exact(
+  Schema.Struct({
+    sectionId: entityIdSchema,
+    x: finite,
+    y: finite,
+    width: positiveFinite,
+    height: positiveFinite,
+  }),
+);
 
-export const layoutPlanSizeSchema = Schema.Struct({
-  width: positiveFinite,
-  height: positiveFinite,
-});
+export const layoutPlanSizeSchema = exact(
+  Schema.Struct({
+    width: positiveFinite,
+    height: positiveFinite,
+  }),
+);
 
-export const layoutPlanSchema = Schema.Struct({
-  boards: Schema.Array(entityIdSchema),
-  placements: Schema.Array(layoutPlanPlacementSchema),
-  sections: Schema.optional(Schema.Array(layoutPlanSectionSchema)),
-  portalSizes: Schema.optional(Schema.Record(entityIdSchema, layoutPlanSizeSchema)),
-});
+export const layoutPlanSchema = exact(
+  Schema.Struct({
+    boards: Schema.Array(entityIdSchema),
+    placements: Schema.Array(layoutPlanPlacementSchema),
+    sections: Schema.optional(Schema.Array(layoutPlanSectionSchema)),
+    portalSizes: Schema.optional(Schema.Record(entityIdSchema, layoutPlanSizeSchema)),
+  }),
+);
 
 /** One issue re-read as a line a person can act on, from Effect's own message. */
 function issueLines(message: string): string[] {

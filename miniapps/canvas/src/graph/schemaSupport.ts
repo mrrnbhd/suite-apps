@@ -1,4 +1,4 @@
-import { Effect, Result, Schema } from "effect";
+import { Effect, Result, Schema, SchemaParser } from "effect";
 
 /**
  * The decoding boundary Canvas's document shares with every record in it.
@@ -16,7 +16,47 @@ import { Effect, Result, Schema } from "effect";
  *   stored record.
  * - `decodeResult` carries the failure as a value, for the document boundary
  *   that has to name why a file would not open.
+ *
+ * `exact` is the fourth, and it is a property of the schemas rather than a way
+ * to call them: every exported object schema is passed through it, so a caller
+ * that reaches for `decode`/`decodeUnknownSync` directly gets a refusal for an
+ * undeclared key instead of a silent strip. Strictness lives in the schema, not
+ * in this helper — the third port in a row (#649, #653, this one) left it in a
+ * helper and shipped a schema that accepted a stray field.
  */
+
+/**
+ * Make an object schema exact: a key it does not declare is refused, not dropped.
+ *
+ * Effect's decoder strips an undeclared key by default
+ * (`onExcessProperty: "ignore"`). Every object schema this module exports used to
+ * be a Zod `.strict()` object, so a document with a stray field was refused;
+ * leaving the default would quietly accept one, which is how a newer document's
+ * field survives a decode into an older shape without anybody noticing.
+ *
+ * The wrapper decodes through the inner schema with `onExcessProperty: "error"`
+ * forced on, so the rule reaches every nested object in the same parse even when
+ * a caller passes no options. It keeps the schema's `Type` and `Encoded` and its
+ * `.fields`, which the graph reads to build a schema from another's field
+ * (`model.ts`); it does not keep other struct introspection, and nothing here
+ * uses it.
+ */
+export function exact<S extends Schema.Constraint>(schema: S): S {
+  const decode = SchemaParser.decodeUnknownEffect(schema);
+  const wrapped = Schema.declareConstructor<S["Type"], S["Encoded"], readonly [S]>()(
+    [schema as S],
+    // The graph's schemas decode synchronously, so their services are `never` in
+    // practice; the cast lets a schema built from `Schema.suspend` (whose
+    // `DecodingServices` widens to `unknown`) still be wrapped without losing its
+    // decoded type, which is the whole point of the constraint being loose here.
+    () => (input, _ast, options) =>
+      decode(input, { ...options, onExcessProperty: "error" }) as never,
+  );
+  const withFields = Object.assign(wrapped, {
+    fields: (schema as { fields?: unknown }).fields,
+  });
+  return withFields as unknown as S;
+}
 
 /** A type with `readonly` stripped, so the graph's working values stay mutable. */
 export type Mutable<T> = T extends readonly (infer U)[]

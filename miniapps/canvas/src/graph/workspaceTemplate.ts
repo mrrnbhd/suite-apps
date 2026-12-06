@@ -4,7 +4,7 @@ import { textNodes } from "./loro/cards/richText.js";
 import type { WorkspaceDocument } from "./loro/WorkspaceDocument.js";
 import { ATTACHMENT_NODE_NAME, type PortableNode } from "./portable.js";
 import { edgeKindSchema, edgePathSchema, sectionColorSchema } from "./schema.js";
-import { decode, finite, nonEmpty, nonNegativeInt, type Parsed } from "./schemaSupport.js";
+import { decode, exact, finite, nonEmpty, nonNegativeInt, type Parsed } from "./schemaSupport.js";
 
 /**
  * Owns what a workspace can start from: the templates themselves, authored as
@@ -254,8 +254,8 @@ function templateKeyFilter(
   return issues;
 }
 
-export const workspaceTemplateSchema = templateObjectSchema.check(
-  Schema.makeFilter(templateKeyFilter),
+export const workspaceTemplateSchema = exact(
+  templateObjectSchema.check(Schema.makeFilter(templateKeyFilter)),
 );
 
 export type WorkspaceTemplate = Parsed<typeof workspaceTemplateSchema>;

@@ -10,7 +10,7 @@ import {
   type PropertyValue,
   type Section,
 } from "./schema.js";
-import { nonEmpty, type Parsed } from "./schemaSupport.js";
+import { exact, nonEmpty, type Parsed } from "./schemaSupport.js";
 import { searchTerms } from "./search.js";
 import { sectionForCard, sectionLineage } from "./sections.js";
 
@@ -61,48 +61,52 @@ const predicateValueSchema = Schema.Union([
   Schema.Array(Schema.Union([Schema.String, Schema.Finite])),
 ]);
 
-export const viewPredicateSchema = Schema.Union([
-  Schema.Struct({ p: Schema.Literal("type"), ids: Schema.Array(entityIdSchema) }),
-  Schema.Struct({ p: Schema.Literal("tag"), ids: Schema.Array(entityIdSchema) }),
-  Schema.Struct({
-    p: Schema.Literal("section"),
-    ids: Schema.Array(entityIdSchema),
-    /** Include the section's descendants; the library facet default. */
-    subtree: Schema.optional(Schema.Boolean),
-  }),
-  Schema.Struct({
-    p: Schema.Literal("property"),
-    fieldId: entityIdSchema,
-    op: propertyOpSchema,
-    /** Interpretation depends on the field kind; see `propertyMatches`. */
-    value: Schema.optional(predicateValueSchema),
-  }),
-  Schema.Struct({
-    p: Schema.Literal("text"),
-    terms: nonEmpty,
-    scope: Schema.optional(textScopeSchema),
-  }),
-  Schema.Struct({
-    p: Schema.Literal("presence"),
-    of: presenceKindSchema,
-    /** Required for `property`; ignored otherwise. */
-    fieldId: Schema.optional(entityIdSchema),
-  }),
-  Schema.Struct({
-    p: Schema.Literal("relation"),
-    dir: relationDirectionSchema,
-    cardId: entityIdSchema,
-  }),
-]);
+export const viewPredicateSchema = exact(
+  Schema.Union([
+    Schema.Struct({ p: Schema.Literal("type"), ids: Schema.Array(entityIdSchema) }),
+    Schema.Struct({ p: Schema.Literal("tag"), ids: Schema.Array(entityIdSchema) }),
+    Schema.Struct({
+      p: Schema.Literal("section"),
+      ids: Schema.Array(entityIdSchema),
+      /** Include the section's descendants; the library facet default. */
+      subtree: Schema.optional(Schema.Boolean),
+    }),
+    Schema.Struct({
+      p: Schema.Literal("property"),
+      fieldId: entityIdSchema,
+      op: propertyOpSchema,
+      /** Interpretation depends on the field kind; see `propertyMatches`. */
+      value: Schema.optional(predicateValueSchema),
+    }),
+    Schema.Struct({
+      p: Schema.Literal("text"),
+      terms: nonEmpty,
+      scope: Schema.optional(textScopeSchema),
+    }),
+    Schema.Struct({
+      p: Schema.Literal("presence"),
+      of: presenceKindSchema,
+      /** Required for `property`; ignored otherwise. */
+      fieldId: Schema.optional(entityIdSchema),
+    }),
+    Schema.Struct({
+      p: Schema.Literal("relation"),
+      dir: relationDirectionSchema,
+      cardId: entityIdSchema,
+    }),
+  ]),
+);
 
 export type ViewPredicate = Parsed<typeof viewPredicateSchema>;
 
-export const viewPredicateGroupSchema = Schema.Struct({
-  /** OR over these; empty or absent means "no constraint from this side". */
-  any: Schema.optional(Schema.Array(viewPredicateSchema)),
-  /** Vetoes the card when any of these match. */
-  not: Schema.optional(Schema.Array(viewPredicateSchema)),
-});
+export const viewPredicateGroupSchema = exact(
+  Schema.Struct({
+    /** OR over these; empty or absent means "no constraint from this side". */
+    any: Schema.optional(Schema.Array(viewPredicateSchema)),
+    /** Vetoes the card when any of these match. */
+    not: Schema.optional(Schema.Array(viewPredicateSchema)),
+  }),
+);
 
 export type ViewPredicateGroup = Parsed<typeof viewPredicateGroupSchema>;
 

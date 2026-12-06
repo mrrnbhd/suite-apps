@@ -1,7 +1,7 @@
 import { Schema } from "effect";
 
 import { entityIdSchema } from "./schema.js";
-import { fraction, nonNegativeInt, type Parsed } from "./schemaSupport.js";
+import { exact, fraction, nonNegativeInt, type Parsed } from "./schemaSupport.js";
 
 /**
  * Annotations: a highlight in a source, and the palette that colours it.
@@ -29,12 +29,14 @@ export const ANNOTATION_MAX_NOTE_LENGTH = 2000;
 export const ANNOTATION_QUOTE_MAX_LENGTH = 4000;
 
 /** A rectangle in a page's own coordinates, 0..1, so it survives a zoom. */
-export const anchorRectSchema = Schema.Struct({
-  x: fraction,
-  y: fraction,
-  width: fraction,
-  height: fraction,
-});
+export const anchorRectSchema = exact(
+  Schema.Struct({
+    x: fraction,
+    y: fraction,
+    width: fraction,
+    height: fraction,
+  }),
+);
 
 /**
  * Where in a source an annotation sits.
@@ -48,41 +50,43 @@ export const anchorRectSchema = Schema.Struct({
  * "chapter unknown" and tolerates it, which is the whole repair — the same choice schema 6 made for a stored
  * `own-card` target. There is deliberately no migration script for either.
  */
-export const annotationAnchorSchema = Schema.Union([
-  Schema.Struct({
-    kind: Schema.Literal("quote"),
-    locator: Schema.String.check(Schema.isMinLength(1)),
-    quote: Schema.String.check(
-      Schema.isMinLength(1),
-      Schema.isMaxLength(ANNOTATION_QUOTE_MAX_LENGTH),
-    ),
-    prefix: Schema.String.check(Schema.isMaxLength(200)),
-    suffix: Schema.String.check(Schema.isMaxLength(200)),
-    /**
-     * Where on the column the reader dragged, when they marked an area rather than a run of words.
-     *
-     * Additive and optional: a highlight of a sentence has no rectangle, and one written before areas existed reads as
-     * absent. The quote stays the anchor, so the rectangle can drift when the book reflows without taking the mark with
-     * it — the words are what the record is about, and the rectangle is how it was drawn.
-     *
-     * Fractions of the chapter's column, not pixels, for the same reason a page anchor's rectangles are: the reader's
-     * width is theirs to change.
-     */
-    rects: Schema.optional(Schema.Array(anchorRectSchema).check(Schema.isMaxLength(64))),
-  }),
-  Schema.Struct({
-    kind: Schema.Literal("page"),
-    locator: Schema.String.check(Schema.isMinLength(1)),
-    page: nonNegativeInt,
-    rects: Schema.Array(anchorRectSchema).check(Schema.isMaxLength(64)),
-  }),
-  Schema.Struct({
-    kind: Schema.Literal("time"),
-    locator: Schema.String.check(Schema.isMinLength(1)),
-    startMs: Schema.Finite.check(Schema.isGreaterThanOrEqualTo(0)),
-    endMs: Schema.Finite.check(Schema.isGreaterThanOrEqualTo(0)),
-  }),
-]);
+export const annotationAnchorSchema = exact(
+  Schema.Union([
+    Schema.Struct({
+      kind: Schema.Literal("quote"),
+      locator: Schema.String.check(Schema.isMinLength(1)),
+      quote: Schema.String.check(
+        Schema.isMinLength(1),
+        Schema.isMaxLength(ANNOTATION_QUOTE_MAX_LENGTH),
+      ),
+      prefix: Schema.String.check(Schema.isMaxLength(200)),
+      suffix: Schema.String.check(Schema.isMaxLength(200)),
+      /**
+       * Where on the column the reader dragged, when they marked an area rather than a run of words.
+       *
+       * Additive and optional: a highlight of a sentence has no rectangle, and one written before areas existed reads as
+       * absent. The quote stays the anchor, so the rectangle can drift when the book reflows without taking the mark with
+       * it — the words are what the record is about, and the rectangle is how it was drawn.
+       *
+       * Fractions of the chapter's column, not pixels, for the same reason a page anchor's rectangles are: the reader's
+       * width is theirs to change.
+       */
+      rects: Schema.optional(Schema.Array(anchorRectSchema).check(Schema.isMaxLength(64))),
+    }),
+    Schema.Struct({
+      kind: Schema.Literal("page"),
+      locator: Schema.String.check(Schema.isMinLength(1)),
+      page: nonNegativeInt,
+      rects: Schema.Array(anchorRectSchema).check(Schema.isMaxLength(64)),
+    }),
+    Schema.Struct({
+      kind: Schema.Literal("time"),
+      locator: Schema.String.check(Schema.isMinLength(1)),
+      startMs: Schema.Finite.check(Schema.isGreaterThanOrEqualTo(0)),
+      endMs: Schema.Finite.check(Schema.isGreaterThanOrEqualTo(0)),
+    }),
+  ]),
+);
 
 /**
  * Where a part of a highlight goes when the highlight becomes a card.
@@ -96,14 +100,16 @@ export const annotationAnchorSchema = Schema.Union([
  * number of cards is a promotion nobody can undo in one gesture. The reader normalises a stored `own-card` to `body`,
  * which is where those words already are: the passage is the card's first block.
  */
-export const annotationPartTargetSchema = Schema.Union([
-  Schema.Struct({ kind: Schema.Literal("title") }),
-  Schema.Struct({ kind: Schema.Literal("body") }),
-  Schema.Struct({
-    kind: Schema.Literal("field"),
-    name: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(60)),
-  }),
-]);
+export const annotationPartTargetSchema = exact(
+  Schema.Union([
+    Schema.Struct({ kind: Schema.Literal("title") }),
+    Schema.Struct({ kind: Schema.Literal("body") }),
+    Schema.Struct({
+      kind: Schema.Literal("field"),
+      name: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(60)),
+    }),
+  ]),
+);
 
 /**
  * A range inside a highlight, and what it is for.
@@ -113,18 +119,22 @@ export const annotationPartTargetSchema = Schema.Union([
  * inside its own paragraph. A part inherits the annotation's own resolution — if the highlight still finds its words,
  * its parts still find theirs.
  */
-export const annotationPartSchema = Schema.Struct({
-  id: entityIdSchema,
-  start: nonNegativeInt,
-  end: nonNegativeInt,
-  target: annotationPartTargetSchema,
-});
+export const annotationPartSchema = exact(
+  Schema.Struct({
+    id: entityIdSchema,
+    start: nonNegativeInt,
+    end: nonNegativeInt,
+    target: annotationPartTargetSchema,
+  }),
+);
 
 /** The user who created the highlight, for attribution in collaborative reading. */
-export const annotationAuthorSchema = Schema.Struct({
-  name: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(100)),
-  color: Schema.optional(Schema.String.check(Schema.isMaxLength(40))),
-});
+export const annotationAuthorSchema = exact(
+  Schema.Struct({
+    name: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(100)),
+    color: Schema.optional(Schema.String.check(Schema.isMaxLength(40))),
+  }),
+);
 
 export type AnnotationAuthor = typeof annotationAuthorSchema.Type;
 
@@ -201,7 +211,9 @@ function annotationPartsFilter(
   return issues;
 }
 
-export const annotationSchema = annotationShape.check(Schema.makeFilter(annotationPartsFilter));
+export const annotationSchema = exact(
+  annotationShape.check(Schema.makeFilter(annotationPartsFilter)),
+);
 
 /**
  * A colour a reader can highlight with.
@@ -210,24 +222,26 @@ export const annotationSchema = annotationShape.check(Schema.makeFilter(annotati
  * point one at a template without a release. `templateTypeId` is the RemNote-shaped hook — "green highlights
  * become Claim cards" — expressed as the templates the graph already has rather than as behaviour on a type.
  */
-export const annotationStyleSchema = Schema.Struct({
-  id: entityIdSchema,
-  name: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(60)),
-  /** A CSS colour, because the reader paints it on a card, a page and a timeline alike. */
-  color: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(40)),
-  /** The card type a promoted highlight instantiates. Absent means the workspace's default type. */
-  templateTypeId: Schema.optional(entityIdSchema),
-  /** Paint order in the palette, smallest first. */
-  order: nonNegativeInt,
-  /**
-   * The destinations this style expects a highlight to be broken into.
-   *
-   * A suggestion, not a schema: "green means the title is the claim and `Source` is the book" is data a reader
-   * writes once, and a new green highlight starts with those parts empty and named. The highlight stays the truth,
-   * because the words a part covers are the reader's choice every time.
-   */
-  recipe: Schema.optional(Schema.Array(annotationPartTargetSchema).check(Schema.isMaxLength(12))),
-});
+export const annotationStyleSchema = exact(
+  Schema.Struct({
+    id: entityIdSchema,
+    name: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(60)),
+    /** A CSS colour, because the reader paints it on a card, a page and a timeline alike. */
+    color: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(40)),
+    /** The card type a promoted highlight instantiates. Absent means the workspace's default type. */
+    templateTypeId: Schema.optional(entityIdSchema),
+    /** Paint order in the palette, smallest first. */
+    order: nonNegativeInt,
+    /**
+     * The destinations this style expects a highlight to be broken into.
+     *
+     * A suggestion, not a schema: "green means the title is the claim and `Source` is the book" is data a reader
+     * writes once, and a new green highlight starts with those parts empty and named. The highlight stays the truth,
+     * because the words a part covers are the reader's choice every time.
+     */
+    recipe: Schema.optional(Schema.Array(annotationPartTargetSchema).check(Schema.isMaxLength(12))),
+  }),
+);
 
 export type AnchorRect = Parsed<typeof anchorRectSchema>;
 export type AnnotationAnchor = Parsed<typeof annotationAnchorSchema>;

@@ -24,7 +24,7 @@ import { Schema } from "effect";
 import { isContainer, LoroList, LoroMap } from "loro-crdt";
 
 import type { Card, CardType, FieldDefinition, PropertyValue } from "./schema.js";
-import { finite, nonEmpty, type Parsed, parse } from "./schemaSupport.js";
+import { exact, finite, nonEmpty, type Parsed, parse } from "./schemaSupport.js";
 import { type Target, targetSchema } from "./target.js";
 
 /** The Tiptap node name a step block stores in a card body. */
@@ -46,11 +46,13 @@ export type TourStepAdvance = (typeof tourStepAdvanceModes)[number];
  * target: a step may want the target small in a wide context, and the stored
  * frame is also what a dead target degrades to.
  */
-export const tourStepViewportSchema = Schema.Struct({
-  x: finite,
-  y: finite,
-  zoom: finite.check(Schema.isGreaterThan(0)),
-});
+export const tourStepViewportSchema = exact(
+  Schema.Struct({
+    x: finite,
+    y: finite,
+    zoom: finite.check(Schema.isGreaterThan(0)),
+  }),
+);
 
 export type TourStepViewport = Parsed<typeof tourStepViewportSchema>;
 
@@ -61,13 +63,15 @@ export type TourStepViewport = Parsed<typeof tourStepViewportSchema>;
  * so reordering never edits the wrong row and two authors editing two captions
  * do not overwrite each other. It is authored once, when the block is created.
  */
-export const tutorialStepSchema = Schema.Struct({
-  id: Schema.optional(nonEmpty),
-  targets: Schema.Array(targetSchema).check(Schema.isMinLength(1)),
-  viewport: Schema.optional(tourStepViewportSchema),
-  caption: Schema.optional(Schema.String),
-  advance: Schema.optional(tourStepAdvanceSchema),
-});
+export const tutorialStepSchema = exact(
+  Schema.Struct({
+    id: Schema.optional(nonEmpty),
+    targets: Schema.Array(targetSchema).check(Schema.isMinLength(1)),
+    viewport: Schema.optional(tourStepViewportSchema),
+    caption: Schema.optional(Schema.String),
+    advance: Schema.optional(tourStepAdvanceSchema),
+  }),
+);
 
 export type TourStep = Parsed<typeof tutorialStepSchema>;
 

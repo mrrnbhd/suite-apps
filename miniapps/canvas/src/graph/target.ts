@@ -1,6 +1,6 @@
 import { Schema } from "effect";
 
-import { nonEmpty } from "./schemaSupport.js";
+import { exact, nonEmpty } from "./schemaSupport.js";
 
 /**
  * What a target can name. Deliberately not `edgeEndpointKinds`: a `link` target
@@ -25,10 +25,12 @@ export const targetKindSchema = Schema.Literals(targetKinds);
  * state — published on presence or held in a store — and never written to the
  * document.
  */
-export const targetSchema = Schema.Struct({
-  kind: targetKindSchema,
-  id: nonEmpty,
-});
+export const targetSchema = exact(
+  Schema.Struct({
+    kind: targetKindSchema,
+    id: nonEmpty,
+  }),
+);
 
 export type Target = typeof targetSchema.Type;
 

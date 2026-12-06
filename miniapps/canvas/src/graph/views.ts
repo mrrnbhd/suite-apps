@@ -3,7 +3,7 @@ import { Schema } from "effect";
 import type { WorkspaceDocument } from "./loro/WorkspaceDocument.js";
 import { ATTACHMENT_NODE_NAME } from "./portable.js";
 import { entityIdSchema, type FieldDefinition, type Placement, type Section } from "./schema.js";
-import { finite, nonEmpty, nonNegativeInt, type Parsed } from "./schemaSupport.js";
+import { exact, finite, nonEmpty, nonNegativeInt, type Parsed } from "./schemaSupport.js";
 import { buildSearchText, type SearchHit, searchCards, searchTerms } from "./search.js";
 import { sectionForCard, sectionLineage } from "./sections.js";
 import {
@@ -20,15 +20,14 @@ export const viewScopes = ["all", "board"] as const;
 export const viewOrders = ["relevance", "title", "updated"] as const;
 export const viewGroupBys = ["section", "type", "tag"] as const;
 /** A grouping is one of the facets a query already knows, or one field's value. */
-export const viewGroupByFieldSchema = Schema.Struct({ field: entityIdSchema });
+export const viewGroupByFieldSchema = exact(Schema.Struct({ field: entityIdSchema }));
 export const viewSortKeys = ["title", "updated", "created", "section"] as const;
 
 export const viewScopeSchema = Schema.Literals(viewScopes);
 export const viewOrderSchema = Schema.Literals(viewOrders);
-export const viewGroupBySchema = Schema.Union([
-  Schema.Literals(viewGroupBys),
-  viewGroupByFieldSchema,
-]);
+export const viewGroupBySchema = exact(
+  Schema.Union([Schema.Literals(viewGroupBys), viewGroupByFieldSchema]),
+);
 export const viewSortKeySchema = Schema.Literals(viewSortKeys);
 
 /**
@@ -58,20 +57,21 @@ export const viewChartGroupBys = ["type", "tag", "section"] as const;
 export const viewKindSchema = Schema.Literals(viewKinds);
 export const viewCollectionModeSchema = Schema.Literals(viewCollectionModes);
 export const viewRenderLayoutSchema = Schema.Literals(viewRenderLayouts);
-export const viewChartMeasureSchema = Schema.Union([
-  Schema.Struct({ of: Schema.Literal("count") }),
-  Schema.Struct({ of: Schema.Literal("sum"), fieldId: entityIdSchema }),
-  Schema.Struct({ of: Schema.Literal("average"), fieldId: entityIdSchema }),
-]);
+export const viewChartMeasureSchema = exact(
+  Schema.Union([
+    Schema.Struct({ of: Schema.Literal("count") }),
+    Schema.Struct({ of: Schema.Literal("sum"), fieldId: entityIdSchema }),
+    Schema.Struct({ of: Schema.Literal("average"), fieldId: entityIdSchema }),
+  ]),
+);
 /**
  * A bucket is a facet the query already knows (`type`, `tag`, `section`) or one field's value.
  * A field is the interesting case: it is how a chart groups by "Status" without teaching the
  * query language a second vocabulary.
  */
-export const viewChartGroupBySchema = Schema.Union([
-  Schema.Literals(viewChartGroupBys),
-  Schema.Struct({ field: entityIdSchema }),
-]);
+export const viewChartGroupBySchema = exact(
+  Schema.Union([Schema.Literals(viewChartGroupBys), Schema.Struct({ field: entityIdSchema })]),
+);
 
 /**
  * What a legacy lens carried, read as defaults when a reader projects the view.
@@ -80,65 +80,71 @@ export const viewChartGroupBySchema = Schema.Union([
  * These four fields survive only so a view written before projection existed keeps its preferred board
  * and its two toggles; `viewport` is parsed and ignored, and nothing writes the payload any more.
  */
-export const viewLensSchema = Schema.Struct({
-  boardId: Schema.optional(entityIdSchema),
-  /** Fade everything outside the context. Absent reads as on. */
-  fade: Schema.optional(Schema.Boolean),
-  /** Outline the cards in the context. Absent reads as on. */
-  outline: Schema.optional(Schema.Boolean),
-  viewport: Schema.optional(
-    Schema.Struct({
-      x: finite,
-      y: finite,
-      zoom: finite.check(Schema.isGreaterThan(0)),
-    }),
-  ),
-});
+export const viewLensSchema = exact(
+  Schema.Struct({
+    boardId: Schema.optional(entityIdSchema),
+    /** Fade everything outside the context. Absent reads as on. */
+    fade: Schema.optional(Schema.Boolean),
+    /** Outline the cards in the context. Absent reads as on. */
+    outline: Schema.optional(Schema.Boolean),
+    viewport: Schema.optional(
+      Schema.Struct({
+        x: finite,
+        y: finite,
+        zoom: finite.check(Schema.isGreaterThan(0)),
+      }),
+    ),
+  }),
+);
 
-export const viewCollectionSchema = Schema.Struct({ mode: viewCollectionModeSchema });
-export const viewRenderSchema = Schema.Struct({
-  layout: viewRenderLayoutSchema,
-  /** A chart's aggregate. Absent reads as a count, which every context can answer. */
-  measure: Schema.optional(viewChartMeasureSchema),
-  /** A chart's bucket. Absent groups everything into one bar or one point. */
-  groupBy: Schema.optional(viewChartGroupBySchema),
-});
+export const viewCollectionSchema = exact(Schema.Struct({ mode: viewCollectionModeSchema }));
+export const viewRenderSchema = exact(
+  Schema.Struct({
+    layout: viewRenderLayoutSchema,
+    /** A chart's aggregate. Absent reads as a count, which every context can answer. */
+    measure: Schema.optional(viewChartMeasureSchema),
+    /** A chart's bucket. Absent groups everything into one bar or one point. */
+    groupBy: Schema.optional(viewChartGroupBySchema),
+  }),
+);
 
 /**
  * A saved query. It names *what to select*, never what was selected: no card
  * ids are stored, so the result follows edits, trash, renames and newly created
  * cards without the view itself changing.
  */
-export const viewQuerySchema = Schema.Struct({
-  /** Free text over the search index, narrowed by `textScope`. */
-  text: Schema.optional(nonEmpty),
-  /** Which half of the index `text` reads. Absent means both, as v1 did. */
-  textScope: Schema.optional(textScopeSchema),
-  /** Facets: OR within a group, AND across groups, exactly as the library. */
-  typeIds: Schema.Array(entityIdSchema),
-  /**
-   * A card answers for its own tags and for the tags of the section it sits in
-   * (ADR-0053 §6):
-   * a section tag is a queryable grouping, never a membership rule.
-   */
-  tagIds: Schema.Array(entityIdSchema),
-  sectionIds: Schema.Array(entityIdSchema),
-  scope: viewScopeSchema,
-  /** v1 grouping flag; still written so a downgrade keeps its meaning. */
-  groupBySection: Schema.Boolean,
-  /** v2 grouping. Absent means the same as `groupBySection: false`. */
-  groupBy: Schema.optional(viewGroupBySchema),
-  order: viewOrderSchema,
-  /** v2 sorts, applied after `order`; a stable tiebreak on title always follows. */
-  sorts: Schema.optional(
-    Schema.Array(Schema.Struct({ by: viewSortKeySchema, dir: Schema.Literals(["asc", "desc"]) })),
-  ),
-  /**
-   * v2 predicates: every group must pass, `any` is one level of OR, `not` is a
-   * veto. Empty or absent leaves the facet behaviour above untouched.
-   */
-  groups: Schema.optional(Schema.Array(viewPredicateGroupSchema)),
-});
+export const viewQuerySchema = exact(
+  Schema.Struct({
+    /** Free text over the search index, narrowed by `textScope`. */
+    text: Schema.optional(nonEmpty),
+    /** Which half of the index `text` reads. Absent means both, as v1 did. */
+    textScope: Schema.optional(textScopeSchema),
+    /** Facets: OR within a group, AND across groups, exactly as the library. */
+    typeIds: Schema.Array(entityIdSchema),
+    /**
+     * A card answers for its own tags and for the tags of the section it sits in
+     * (ADR-0053 §6):
+     * a section tag is a queryable grouping, never a membership rule.
+     */
+    tagIds: Schema.Array(entityIdSchema),
+    sectionIds: Schema.Array(entityIdSchema),
+    scope: viewScopeSchema,
+    /** v1 grouping flag; still written so a downgrade keeps its meaning. */
+    groupBySection: Schema.Boolean,
+    /** v2 grouping. Absent means the same as `groupBySection: false`. */
+    groupBy: Schema.optional(viewGroupBySchema),
+    order: viewOrderSchema,
+    /** v2 sorts, applied after `order`; a stable tiebreak on title always follows. */
+    sorts: Schema.optional(
+      Schema.Array(Schema.Struct({ by: viewSortKeySchema, dir: Schema.Literals(["asc", "desc"]) })),
+    ),
+    /**
+     * v2 predicates: every group must pass, `any` is one level of OR, `not` is a
+     * veto. Empty or absent leaves the facet behaviour above untouched.
+     */
+    groups: Schema.optional(Schema.Array(viewPredicateGroupSchema)),
+  }),
+);
 
 /**
  * The cards a reader added by hand, kept beside the query rather than inside it.
@@ -148,30 +154,34 @@ export const viewQuerySchema = Schema.Struct({
  * and what keeps `viewQuerySchema`'s promise — a query names what to select, never what was
  * selected. A pin that no longer resolves is reported rather than dropped silently.
  */
-export const viewContextSchema = Schema.Struct({
-  cardIds: Schema.Array(entityIdSchema),
-});
+export const viewContextSchema = exact(
+  Schema.Struct({
+    cardIds: Schema.Array(entityIdSchema),
+  }),
+);
 
 /** One saved view. `position` is its index in the Views menu. */
-export const savedViewSchema = Schema.Struct({
-  id: entityIdSchema,
-  name: nonEmpty,
-  position: nonNegativeInt,
-  query: viewQuerySchema,
-  /** Cards pulled in by hand; absent or empty is every view written before pins existed. */
-  context: Schema.optional(viewContextSchema),
-  /**
-   * How the result is presented. Absent reads as `lens`, because a view saved
-   * before kinds existed is still a camera fit. A kind never takes part in the
-   * query: two views that share a query select the same cards whatever their
-   * kind, so presentation can change without a result changing with it.
-   */
-  kind: Schema.optional(viewKindSchema),
-  /** Legacy only: read as projection defaults, never written by this build. */
-  lens: Schema.optional(viewLensSchema),
-  collection: Schema.optional(viewCollectionSchema),
-  render: Schema.optional(viewRenderSchema),
-});
+export const savedViewSchema = exact(
+  Schema.Struct({
+    id: entityIdSchema,
+    name: nonEmpty,
+    position: nonNegativeInt,
+    query: viewQuerySchema,
+    /** Cards pulled in by hand; absent or empty is every view written before pins existed. */
+    context: Schema.optional(viewContextSchema),
+    /**
+     * How the result is presented. Absent reads as `lens`, because a view saved
+     * before kinds existed is still a camera fit. A kind never takes part in the
+     * query: two views that share a query select the same cards whatever their
+     * kind, so presentation can change without a result changing with it.
+     */
+    kind: Schema.optional(viewKindSchema),
+    /** Legacy only: read as projection defaults, never written by this build. */
+    lens: Schema.optional(viewLensSchema),
+    collection: Schema.optional(viewCollectionSchema),
+    render: Schema.optional(viewRenderSchema),
+  }),
+);
 
 export type ViewScope = typeof viewScopeSchema.Type;
 export type ViewOrder = typeof viewOrderSchema.Type;

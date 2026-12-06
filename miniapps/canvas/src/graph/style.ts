@@ -1,6 +1,6 @@
 import { Schema } from "effect";
 
-import type { Parsed } from "./schemaSupport.js";
+import { exact, type Parsed } from "./schemaSupport.js";
 
 /**
  * The paint system's vocabulary (ADR-0051).
@@ -67,18 +67,20 @@ export const TEXT_SCALE_MAX = 2.5;
 
 const colourRoleSchema = Schema.Literals(styleColourRoles);
 
-export const edgeStyleSchema = Schema.Struct({
-  paint: Schema.Literals(styleEdgePaints),
-  width: Schema.optional(
-    Schema.Finite.check(Schema.isGreaterThan(0), Schema.isLessThanOrEqualTo(12)),
-  ),
-  colour: Schema.optional(colourRoleSchema),
-  flow: Schema.optional(Schema.Literals(styleEdgeFlows)),
-  /** Seconds per dash cycle; slower reads as calmer. */
-  speed: Schema.optional(
-    Schema.Finite.check(Schema.isGreaterThan(0), Schema.isLessThanOrEqualTo(20)),
-  ),
-});
+export const edgeStyleSchema = exact(
+  Schema.Struct({
+    paint: Schema.Literals(styleEdgePaints),
+    width: Schema.optional(
+      Schema.Finite.check(Schema.isGreaterThan(0), Schema.isLessThanOrEqualTo(12)),
+    ),
+    colour: Schema.optional(colourRoleSchema),
+    flow: Schema.optional(Schema.Literals(styleEdgeFlows)),
+    /** Seconds per dash cycle; slower reads as calmer. */
+    speed: Schema.optional(
+      Schema.Finite.check(Schema.isGreaterThan(0), Schema.isLessThanOrEqualTo(20)),
+    ),
+  }),
+);
 export type EdgeStyle = Parsed<typeof edgeStyleSchema>;
 
 /** Per-side overrides. `exactOptionalPropertyTypes` is on, so each side names `undefined`. */
@@ -169,19 +171,21 @@ export function pickInk(
  * light and undefined in dark, which is what one value plus a "same as light"
  * fallback eventually produces.
  */
-export const paletteSwatchSchema = Schema.Struct({
-  id: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(80)),
-  name: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(40)),
-  light: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(120)),
-  dark: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(120)),
-  /**
-   * The ink that reads on this colour, per mode. Stored beside the colour rather
-   * than derived at paint time: the theme's values can move, and a swatch whose
-   * ink was chosen against last year's palette is still the ink its author saw.
-   */
-  inkLight: Schema.Literals(styleColourRoles),
-  inkDark: Schema.Literals(styleColourRoles),
-});
+export const paletteSwatchSchema = exact(
+  Schema.Struct({
+    id: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(80)),
+    name: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(40)),
+    light: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(120)),
+    dark: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(120)),
+    /**
+     * The ink that reads on this colour, per mode. Stored beside the colour rather
+     * than derived at paint time: the theme's values can move, and a swatch whose
+     * ink was chosen against last year's palette is still the ink its author saw.
+     */
+    inkLight: Schema.Literals(styleColourRoles),
+    inkDark: Schema.Literals(styleColourRoles),
+  }),
+);
 export type PaletteSwatch = Parsed<typeof paletteSwatchSchema>;
 
 /**
@@ -269,36 +273,38 @@ const sidesSchema = Schema.Struct({
   left: Schema.optional(edgeStyleSchema),
 });
 
-export const surfaceStyleSchema = Schema.Struct({
-  /**
-   * A palette swatch, by id. This is the fill a reader chooses, and it wins over
-   * `surface` when both are present.
-   */
-  swatch: Schema.optional(Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(80))),
-  /** A role, or `none` for a seamless surface: bare content on the canvas. */
-  surface: Schema.optional(Schema.Union([colourRoleSchema, Schema.Literal("none")])),
-  ink: Schema.optional(colourRoleSchema),
-  shape: Schema.optional(Schema.Literals(styleShapes)),
-  radius: Schema.optional(
-    Schema.Finite.check(Schema.isGreaterThanOrEqualTo(0), Schema.isLessThanOrEqualTo(999)),
-  ),
-  /** Only the sides that differ from the inherited style are written. */
-  sides: Schema.optional(sidesSchema),
-  opacity: Schema.optional(
-    Schema.Finite.check(
-      Schema.isGreaterThanOrEqualTo(OPACITY_FLOOR),
-      Schema.isLessThanOrEqualTo(1),
+export const surfaceStyleSchema = exact(
+  Schema.Struct({
+    /**
+     * A palette swatch, by id. This is the fill a reader chooses, and it wins over
+     * `surface` when both are present.
+     */
+    swatch: Schema.optional(Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(80))),
+    /** A role, or `none` for a seamless surface: bare content on the canvas. */
+    surface: Schema.optional(Schema.Union([colourRoleSchema, Schema.Literal("none")])),
+    ink: Schema.optional(colourRoleSchema),
+    shape: Schema.optional(Schema.Literals(styleShapes)),
+    radius: Schema.optional(
+      Schema.Finite.check(Schema.isGreaterThanOrEqualTo(0), Schema.isLessThanOrEqualTo(999)),
     ),
-  ),
-  textScale: Schema.optional(
-    Schema.Finite.check(
-      Schema.isGreaterThanOrEqualTo(TEXT_SCALE_MIN),
-      Schema.isLessThanOrEqualTo(TEXT_SCALE_MAX),
+    /** Only the sides that differ from the inherited style are written. */
+    sides: Schema.optional(sidesSchema),
+    opacity: Schema.optional(
+      Schema.Finite.check(
+        Schema.isGreaterThanOrEqualTo(OPACITY_FLOOR),
+        Schema.isLessThanOrEqualTo(1),
+      ),
     ),
-  ),
-  /** A style value, never markup (ADR-0046 §7). */
-  icon: Schema.optional(Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(120))),
-});
+    textScale: Schema.optional(
+      Schema.Finite.check(
+        Schema.isGreaterThanOrEqualTo(TEXT_SCALE_MIN),
+        Schema.isLessThanOrEqualTo(TEXT_SCALE_MAX),
+      ),
+    ),
+    /** A style value, never markup (ADR-0046 §7). */
+    icon: Schema.optional(Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(120))),
+  }),
+);
 export type SurfaceStyle = Parsed<typeof surfaceStyleSchema>;
 
 /**
