@@ -161,7 +161,7 @@ describe("Shell navigation", () => {
   it("should offer the registered views from the bar without leaving the rail", async () => {
     render(<Shell />);
 
-    const trigger = screen.getByRole("button", { name: "Switch view (Today)" });
+    const trigger = screen.getByRole("button", { name: "Switch view: Today" });
     fireEvent.pointerDown(trigger, { button: 0, ctrlKey: false, pointerType: "mouse" });
     const menu = await screen.findByRole("menu");
 
