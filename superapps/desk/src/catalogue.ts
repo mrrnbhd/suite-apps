@@ -73,6 +73,12 @@ export interface VerifiedIndexMiniapp {
   readonly sizeBytes: number;
   readonly sha256: string;
   /**
+   * The archive URL the verified index named. Present for an index entry, absent
+   * for a local directory. The smoke uses its extension to tell a pre-rename
+   * `.suitepack` catalogue from a current `.suiteminiapp` one.
+   */
+  readonly archiveUrl?: string;
+  /**
    * Fetch the archive the index names. It is verified again before install.
    *
    * A reader may report bytes as it receives them; a superapp that reads the file whole

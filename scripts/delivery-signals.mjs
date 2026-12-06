@@ -532,10 +532,114 @@ function commitDetail(repo, sha, cache) {
   return entry;
 }
 
-/** Every main commit the API returns in the window, newest first; capped at 1000. */
+/** The most results the filtered Actions-runs endpoint returns, whatever the page. */
+const RUNS_RESULT_CAP = 1000;
+
+function mapActionRun(run) {
+  return {
+    databaseId: run.id,
+    workflowDatabaseId: run.workflow_id,
+    workflowName: run.name,
+    name: run.display_title ?? run.name,
+    event: run.event,
+    status: run.status,
+    conclusion: run.conclusion,
+    headBranch: run.head_branch,
+    headSha: run.head_sha,
+    createdAt: run.created_at,
+  };
+}
+
+/**
+ * Every Actions run created in the window, newest first.
+ *
+ * The filtered `actions/runs` endpoint returns at most 1000 results in total, no
+ * matter how the pages are numbered, so paging past that cap comes back short
+ * and would silently drop the rest of the window. When the first response's
+ * `total_count` is above the cap, the time window is halved and each half read
+ * on its own until every leaf fits. The halves share their midpoint, so a run
+ * created exactly there can arrive twice; `databaseId` keeps one copy. A leaf
+ * that cannot be split and still exceeds the cap is an error, never a short
+ * list.
+ */
+export function readActionRuns(repo, window, options = {}) {
+  const read = options.read ?? ghJson;
+  const perPage = options.perPage ?? 100;
+  const cap = options.cap ?? RUNS_RESULT_CAP;
+  const maxQueries = options.maxQueries ?? 5000;
+  const collected = new Map();
+  let queries = 0;
+
+  const fetchPage = (start, end, page) => {
+    if (queries >= maxQueries) {
+      throw new Error(
+        `read ${queries} pages of Actions runs without finishing the window: refusing a truncated report`,
+      );
+    }
+    queries += 1;
+    const created = `${start.toISOString()}..${end.toISOString()}`;
+    const query =
+      `repos/${repo}/actions/runs?created=${encodeURIComponent(created)}` +
+      `&per_page=${perPage}&page=${page}`;
+    const response = read(["api", query]);
+    const batch = Array.isArray(response?.workflow_runs) ? response.workflow_runs : null;
+    if (batch === null) {
+      throw new Error(`gh api ${query} did not return workflow_runs`);
+    }
+    const total = response?.total_count;
+    if (!Number.isInteger(total) || total < 0) {
+      throw new Error(`gh api ${query} did not return a usable total_count`);
+    }
+    return { batch, total };
+  };
+
+  const collect = (start, end) => {
+    const first = fetchPage(start, end, 1);
+    if (first.total > cap) {
+      const span = end.getTime() - start.getTime();
+      const middle = start.getTime() + Math.floor(span / 2);
+      if (span < 2 || middle <= start.getTime() || middle >= end.getTime()) {
+        throw new Error(
+          `a ${span}ms window still holds ${first.total} Actions runs, above the ${cap}-result API cap; ` +
+            "it cannot be split further without truncating the window",
+        );
+      }
+      collect(start, new Date(middle));
+      collect(new Date(middle), end);
+      return;
+    }
+
+    const pages = Math.max(1, Math.ceil(first.total / perPage));
+    let seen = 0;
+    for (let page = 1; page <= pages; page += 1) {
+      const { batch } = page === 1 ? first : fetchPage(start, end, page);
+      for (const run of batch) {
+        collected.set(run.id, run);
+        seen += 1;
+      }
+    }
+    if (seen < first.total) {
+      throw new Error(
+        `read ${seen} of ${first.total} Actions runs for ` +
+          `${start.toISOString()}..${end.toISOString()}: refusing a truncated window`,
+      );
+    }
+  };
+
+  collect(window.start, window.end);
+  return [...collected.values()]
+    .map(mapActionRun)
+    .sort(
+      (left, right) =>
+        String(right.createdAt).localeCompare(String(left.createdAt)) ||
+        right.databaseId - left.databaseId,
+    );
+}
+
+/** Every main commit the API returns in the window, newest first; capped at 2000. */
 function readMainCommitShas(repo, window) {
   const shas = [];
-  for (let page = 1; page <= 10; page += 1) {
+  for (let page = 1; page <= 20; page += 1) {
     const query =
       `repos/${repo}/commits?sha=main&since=${encodeURIComponent(window.start.toISOString())}` +
       `&until=${encodeURIComponent(window.end.toISOString())}&per_page=100&page=${page}`;
@@ -546,7 +650,7 @@ function readMainCommitShas(repo, window) {
     for (const commit of batch) shas.push(commit.sha);
     if (batch.length < 100) return shas;
   }
-  throw new Error("more than 1000 main commits in the window; run with a smaller --since");
+  throw new Error("more than 2000 main commits in the window; run with a smaller --since");
 }
 
 function requireNotTruncated(items, limit, what) {
@@ -582,20 +686,7 @@ export function fetchLive(sinceDays = DEFAULT_SINCE_DAYS) {
   ]);
   requireNotTruncated(releases, releaseLimit, "releases");
 
-  const runLimit = 1000;
-  const listedRuns = ghJson([
-    "run",
-    "list",
-    "--repo",
-    repository,
-    "--limit",
-    String(runLimit),
-    "--created",
-    `>=${date(window.start.toISOString())}`,
-    "--json",
-    "databaseId,workflowDatabaseId,workflowName,name,event,status,conclusion,headBranch,headSha,createdAt",
-  ]);
-  requireNotTruncated(listedRuns, runLimit, "runs");
+  const listedRuns = readActionRuns(repository, window);
 
   // Only workflows committed here are delivery checks: Dependabot's update runs
   // and the Pages deployment share the run list but are not this pipeline.

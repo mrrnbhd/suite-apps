@@ -10,6 +10,7 @@ import {
   nightlyRunsInWindow,
   parseArgs,
   percentile,
+  readActionRuns,
   releasesInWindow,
   renderTable,
   reworkSummary,
@@ -471,6 +472,127 @@ describe("the whole model", () => {
     assert.match(table, /no releases were published in the window/u);
     assert.match(table, /— \(0 runs\)/u);
     assert.match(table, /— \(0 commits\)/u);
+  });
+});
+
+describe("reading a window the results cap cannot hold", () => {
+  /**
+   * A fake API: the full window reports more than the cap, each half fits.
+   *
+   * `runAt` is a pure function of the index, so the halves can be split without
+   * a real clock. The boundary run is placed exactly on the midpoint, which is
+   * the case the merged list must dedupe rather than count twice.
+   */
+  const START = new Date("2026-11-01T00:00:00.000Z");
+  // One run a minute, an odd count apart, so exactly one run sits on the span's
+  // midpoint: the boundary both halves see.
+  const RUNS = Array.from({ length: 1039 }, (_, index) => ({
+    id: 100_000 + index,
+    workflow_id: 7,
+    name: "ci",
+    display_title: `run ${index}`,
+    event: "push",
+    status: "completed",
+    conclusion: "success",
+    head_branch: "main",
+    head_sha: `${index}`.padStart(40, "0"),
+    created_at: new Date(START.getTime() + index * 60_000).toISOString(),
+  }));
+  const END = new Date(START.getTime() + (RUNS.length - 1) * 60_000);
+  const MIDDLE = START.getTime() + Math.floor((END.getTime() - START.getTime()) / 2);
+
+  function fakeApi(cap = 1000) {
+    const queries = [];
+    const read = (args) => {
+      const query = args[1];
+      const created = decodeURIComponent(/[?&]created=([^&]*)/u.exec(query)?.[1] ?? "");
+      const [from, until] = created.split("..");
+      const page = Number(/[?&]page=(\d+)/u.exec(query)?.[1] ?? "1");
+      const perPage = Number(/[?&]per_page=(\d+)/u.exec(query)?.[1] ?? "100");
+      queries.push({ from, until, page });
+
+      const start = new Date(from).getTime();
+      const end = new Date(until).getTime();
+      // The API's `created=A..B` range includes both ends. Two halves share
+      // their midpoint, so a run created exactly there really does arrive twice
+      // and the merge has to keep one copy.
+      const matched = RUNS.filter((run) => {
+        const at = new Date(run.created_at).getTime();
+        return at >= start && at <= end;
+      });
+      // `total_count` is the true window count; the results themselves stop at
+      // the cap, which is the truncation a naive page walk would report.
+      const visible = matched.slice(0, cap);
+      const slice = visible.slice((page - 1) * perPage, page * perPage);
+      return { total_count: matched.length, workflow_runs: slice };
+    };
+    return { read, queries };
+  }
+
+  it("halves the window when the full read exceeds the cap and collects every run once", () => {
+    const api = fakeApi(1000);
+    const runs = readActionRuns(
+      "mrrnbhd/suite-apps",
+      { start: START, end: END },
+      { read: api.read },
+    );
+
+    assert.equal(runs.length, RUNS.length, "every run in the window is read");
+    assert.equal(new Set(runs.map((run) => run.databaseId)).size, RUNS.length, "none twice");
+    assert.deepEqual(
+      runs.map((run) => run.databaseId).sort((left, right) => left - right),
+      RUNS.map((run) => run.id).sort((left, right) => left - right),
+    );
+
+    // Newest first, as the reader promises its caller.
+    const times = runs.map((run) => run.createdAt);
+    assert.deepEqual(times, [...times].sort().reverse());
+
+    // It did have to split: the first query saw more than the cap.
+    assert.ok(
+      api.queries.length > Math.ceil(RUNS.length / 100),
+      "the split, not one long page walk, read the window",
+    );
+
+    // The midpoint is a run the full window sees once and each half sees once,
+    // so the count above proves the merge deduped it rather than trusting one.
+    assert.ok(
+      RUNS.some((run) => new Date(run.created_at).getTime() === MIDDLE),
+      "a run sits exactly on the split boundary",
+    );
+  });
+
+  it("splits until each leaf fits rather than trusting a short page", () => {
+    // A cap below one page forces a deeper split, so the test proves the
+    // recursion and not only one halving.
+    const api = fakeApi(40);
+    const runs = readActionRuns(
+      "mrrnbhd/suite-apps",
+      { start: START, end: END },
+      { read: api.read, cap: 40 },
+    );
+    assert.equal(runs.length, RUNS.length);
+    assert.equal(new Set(runs.map((run) => run.databaseId)).size, RUNS.length);
+  });
+
+  it("refuses a leaf that still exceeds the cap and cannot be split", () => {
+    // A zero-width window: the API still reports more than the cap, and there
+    // is no smaller span to read. Throwing is the only honest answer.
+    const read = () => ({ total_count: 1001, workflow_runs: [] });
+    assert.throws(
+      () => readActionRuns("mrrnbhd/suite-apps", { start: START, end: START }, { read }),
+      /cannot be split further without truncating the window/u,
+    );
+  });
+
+  it("refuses a page walk that comes back short of total_count", () => {
+    // The endpoint says 5 runs will be read; every page returns 2 and then
+    // stops. A short list is a truncation, not a result.
+    const read = () => ({ total_count: 5, workflow_runs: [] });
+    assert.throws(
+      () => readActionRuns("mrrnbhd/suite-apps", { start: START, end: END }, { read }),
+      /refusing a truncated window/u,
+    );
   });
 });
 
