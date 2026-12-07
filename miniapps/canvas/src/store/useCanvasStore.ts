@@ -127,7 +127,7 @@ interface SyncBridge {
   /** Move one sync record this build could not read aside, so sync can start again. */
   syncQuarantineRecord(
     store: "group" | "cursor" | "pending" | "relay" | "contacts",
-  ): Promise<unknown>;
+  ): Promise<SyncInfo | null>;
 }
 
 function syncBridge(): SyncBridge | null {
@@ -363,7 +363,7 @@ export const useCanvasStore = create<CanvasState>((set) => {
     quarantineSyncRecord: (store) => {
       if (sync === null) return Promise.resolve();
       return sync.syncQuarantineRecord(store).then((info) => {
-        if (info != null) set({ sync: info as SyncInfo });
+        if (info !== null) set({ sync: info });
       });
     },
     joinWorkspace: async (link, fingerprint) => {
