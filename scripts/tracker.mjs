@@ -149,13 +149,6 @@ export function checkPullRequest({ body, labels }) {
 }
 
 /**
- * The verdict for one issue in the nightly audit.
- *
- * Only the invariants a person would otherwise have to check by hand. An issue
- * may be intentionally unlabeled while it is being triaged, so the audit reports
- * it rather than pretending the tree is clean.
- */
-/**
  * The three headings a task body must carry, matched case-insensitively.
  *
  * Kept to three on purpose. `Context`, `Done when` and `Verification` are what a
@@ -182,6 +175,13 @@ export function headingsOf(body) {
   );
 }
 
+/**
+ * The verdict for one issue in the nightly audit.
+ *
+ * Only the invariants a person would otherwise have to check by hand. An issue
+ * may be intentionally unlabeled while it is being triaged, so the audit reports
+ * it rather than pretending the tree is clean.
+ */
 export function auditIssue({ number, labels, state, parent, body, createdAt }) {
   const names = labels ?? [];
   const problems = [];
