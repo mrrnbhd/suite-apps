@@ -32,7 +32,7 @@
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { basename, delimiter, dirname, join, relative } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { pruneGateExports } from "./lib/gateExports.mjs";
 import { discoverScriptTests } from "./lib/gateTests.mjs";
 import { discoverLibrarySuites } from "./lib/librarySuites.mjs";
@@ -414,7 +414,12 @@ for (const entry of build.ok && scripts.ok ? selected : []) {
     let proof;
     let outcome;
     try {
-      packProofModule ??= await import("./lib/packProof.mjs");
+      // Import from the tree under test, not this checkout: under --fresh the
+      // libraries are built in workdir, and its bare specifiers must resolve
+      // against workdir's packages.
+      packProofModule ??= await import(
+        pathToFileURL(join(workdir, "scripts", "lib", "packProof.mjs")).href
+      );
       packSigning ??= await packProofModule.gateSigningKey();
       proof = await packProofModule.provePack(packProofModule.packForRepo(entry.repo), {
         root: workdir,
