@@ -18,8 +18,11 @@
 # `resolve_outdated` is what replaces "review a SHA, never rebase under it": the
 # reviewer now tracks the diff itself instead of depending on a person to re-read.
 #
-# Cost: `low` effort with a 200k cap. The repo merges ~40 pull requests a week; a
-# `medium` pass triples that bill for findings this bar does not need to catch.
+# Cost: `low` effort with a 10M total cap. The cap is the whole review, not one
+# group: upstream's own example pairs it with `high` effort, and 200k was only the
+# per-group default, which a single large workflow file exhausted before the review
+# finished. The repo merges ~40 pull requests a week; a `medium` pass triples the
+# bill for findings this bar does not need to catch.
 #
 # Two surfaces share this file:
 #   push to main   one merge's diff, low effort, SARIF under `ocr/main`
@@ -130,10 +133,11 @@ jobs:
           llm_model: deeprelay/deepseek-v4.1-flash
           llm_use_anthropic: "false"
           llm_reasoning_effort: low
-          # The review's cost knobs, not the model's reasoning knob. The header
-          # promises one low round inside a 200k total cap.
+          # The review's cost knobs, not the model's reasoning knob. Low effort
+          # keeps the round count down; the total cap is headroom, not a target.
+          # Upstream's example uses 10000000; an empty or "0" value is unlimited.
           effort: low
-          max_tokens_budget: "200000"
+          max_tokens_budget: "10000000"
           sticky_summary: "true"
           incremental: "true"
           resolve_outdated: "true"
@@ -195,11 +199,11 @@ jobs:
           set +e
           if [ -z "${BEFORE}" ] || [ "${BEFORE}" = "0000000000000000000000000000000000000000" ] \
             || ! git cat-file -e "${BEFORE}^{commit}" 2>/dev/null; then
-            ocr review --commit "${AFTER}" --effort low --max-tokens-budget 200000 \
+            ocr review --commit "${AFTER}" --effort low --max-tokens-budget 10000000 \
               --format sarif --audience agent --output .dev/ocr/findings.sarif
           else
             ocr review --from "${BEFORE}" --to "${AFTER}" --effort low \
-              --max-tokens-budget 200000 --format sarif --audience agent \
+              --max-tokens-budget 10000000 --format sarif --audience agent \
               --output .dev/ocr/findings.sarif
           fi
           rc=$?

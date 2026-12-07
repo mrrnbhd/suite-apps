@@ -65,6 +65,11 @@ each one signs and how to rotate it; this table is only where a script looks.
 | `SUITE_INDEX_KEY` | the catalogue operator key, read by `scripts/release-index.mjs` |
 | `SUITE_INDEX_KEY_FINGERPRINT` | the pinned fingerprint that operator key must match |
 
+In the `release` environment the miniapp key secret is still named `SUITE_PACK_KEY`, its name before
+the superapp/miniapp rename. The workflow maps it into `SUITE_MINIAPP_KEY` for the index build and
+refuses an empty value, so a rotated or missing secret fails at that step with the name to check
+rather than inside a miniapp build.
+
 ## Development
 
 `SUITE_SKIP_DOCKER_SECURITY=1` skips Canvas's container-based secret scan. It exists for a machine

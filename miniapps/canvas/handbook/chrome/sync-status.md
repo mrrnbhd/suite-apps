@@ -7,8 +7,8 @@ targets:
     id: sync-status
 ---
 
-The status pill is the product's only running commentary on a shared workspace. It has four things
-to say, and it says them in the same place every time:
+The status pill is the product's only running commentary on a shared workspace. It has a small
+vocabulary, and it says it in the same place every time:
 
 - **Local only** — nobody else has a copy. This is the default, and it is not a failure.
 - **Syncing · 2** — this workspace is on more than one device, and the count is how many.
@@ -17,6 +17,11 @@ to say, and it says them in the same place every time:
 - **Waiting** — an invitation has been used, and the other person has not let this device in yet.
   It keeps saying so after the dialog is closed, because being let in is something you are waiting
   for, not a task you are in the middle of.
+- **Sync unavailable** — one of this workspace's sync records could not be read, so sync did not
+  start. This one exists because the alternative was a lie: a workspace whose record would not load
+  may well be shared, and **Local only** would have claimed nobody else had a copy. The dialog says
+  which record it is and offers one action that clears *that* record and nothing else, so nobody is
+  asked to delete a file in a directory they never see.
 
 Clicking the pill opens the Sync dialog, which does one of three things depending on where the
 workspace is:

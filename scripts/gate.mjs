@@ -50,8 +50,9 @@
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { basename, delimiter, dirname, join, relative } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { pruneGateExports } from "./lib/gateExports.mjs";
+import { failureRecord, formatFailures, runLogged } from "./lib/gateFailure.mjs";
 import { discoverScriptTests } from "./lib/gateTests.mjs";
 import { discoverLibrarySuites } from "./lib/librarySuites.mjs";
 import { PIPELINE } from "./lib/pipeline.mjs";
@@ -145,6 +146,10 @@ if (shard !== null) {
 function run(command, args, cwd, env = process.env) {
   return spawnSync(command, args, { cwd, stdio: dry ? "ignore" : "inherit", env });
 }
+
+/** Where one gate run keeps the full transcript of every stage it captured. */
+const LOG_DIR = join(ROOT, ".dev", "gate-logs");
+const failures = [];
 
 function gitSha() {
   const result = spawnSync("git", ["rev-parse", "--short", "HEAD"], {
@@ -461,12 +466,16 @@ const scripts =
         // The release page and README carry generated tables. Check them in the
         // same row as the script tests so a stale table cannot pass a gate.
         const tables = run("node", ["scripts/release-status.mjs", "--check-readme"], workdir);
-        const ok = tests.status === 0 && shape.status === 0 && tables.status === 0;
+        // Every shared package's suite must have a stage. Discovery decides which
+        // stage; this fails when a new package would have none.
+        const account = run("node", ["scripts/library-account.mjs"], workdir);
+        const ok =
+          tests.status === 0 && shape.status === 0 && tables.status === 0 && account.status === 0;
         return {
           ok,
           detail: ok
-            ? "miniapp shape, release tables, miniapp, readiness, channel, affected, release, spec and gate tests"
-            : `tests exit ${tests.status}, miniapp shape exit ${shape.status}, release tables exit ${tables.status}`,
+            ? "miniapp shape, release tables, library suites, miniapp, readiness, channel, affected, release, spec and gate tests"
+            : `tests exit ${tests.status}, miniapp shape exit ${shape.status}, release tables exit ${tables.status}, library account exit ${account.status}`,
         };
       })();
 
@@ -503,10 +512,12 @@ if (preludeOnly && !dry && build.ok && libraryTests.ok && scripts.ok) {
 
 // A sharded row gets its `<index>/<count>` through the environment: the row's
 // `check:full` is a shell chain, so the flag cannot be appended to one step.
-const rowEnv =
-  shard === null
-    ? process.env
-    : { ...process.env, SUITE_GATE_SHARD: `${shard.index}/${shard.count}` };
+if (shard !== null) process.env.SUITE_GATE_SHARD = `${shard.index}/${shard.count}`;
+
+// The pack proof imports the built libraries and compiles the superapp once for
+// the whole process. Five pack rows share one throwaway key and one `tsc` run.
+let packProofModule = null;
+let packSigning = null;
 
 for (const entry of build.ok && scripts.ok ? selected : []) {
   const repoDir = join(workdir, entry.dir);
@@ -530,12 +541,68 @@ for (const entry of build.ok && scripts.ok ? selected : []) {
   const packages = [entry.package, ...(entry.miniapp === undefined ? [] : [entry.miniapp])];
   let status = 0;
   for (const name of packages) {
-    const result = run("pnpm", ["--filter", name, "run", "check:full"], workdir, rowEnv);
-    status = result.status ?? 1;
-    if (status !== 0) break;
+    const args = ["--filter", name, "run", "check:full"];
+    const result = await runLogged({
+      command: "pnpm",
+      args,
+      cwd: workdir,
+      logDir: LOG_DIR,
+      slug: `row-${entry.repo}`,
+    });
+    status = result.status;
+    if (status !== 0) {
+      failures.push(
+        failureRecord({
+          stage: "row",
+          row: entry.repo,
+          command: `pnpm ${args.join(" ")}`,
+          status,
+          result,
+          rerun: `node scripts/gate.mjs --only ${entry.repo}`,
+        }),
+      );
+      break;
+    }
   }
-  const ok = status === 0;
-  results.push({ ...entry, ok, detail: ok ? "passed" : `exit ${status}` });
+
+  let ok = status === 0;
+  let detail = ok ? "passed" : `exit ${status}`;
+
+  // A pack row is green only after its own checks and the archive it ships are
+  // proved: build, signature and hashes, then a real install and removal. The
+  // archive is signed with a key generated for this run, never the release key.
+  if (ok && entry.pack === true) {
+    if (!json) process.stdout.write(`\n▶ ${entry.repo} · pack\n`);
+    const started = Date.now();
+    let proof;
+    let outcome;
+    try {
+      // Import from the tree under test, not this checkout: under --fresh the
+      // libraries are built in workdir, and its bare specifiers must resolve
+      // against workdir's packages.
+      packProofModule ??= await import(
+        pathToFileURL(join(workdir, "scripts", "lib", "packProof.mjs")).href
+      );
+      packSigning ??= await packProofModule.gateSigningKey();
+      proof = await packProofModule.provePack(packProofModule.packForRepo(entry.repo), {
+        root: workdir,
+        signing: packSigning,
+        reuseSuperappModules: true,
+        // Chat ships in the preview ring; the proof installs what the row ships.
+        rings: ["stable", "preview"],
+      });
+      outcome = packProofModule.packRowOutcome({ checkOk: true, proof });
+    } catch (error) {
+      proof = { ok: false, detail: error instanceof Error ? error.message : String(error) };
+      outcome = { ok: false, detail: `pack proof failed: ${proof.detail}` };
+    }
+    const seconds = ((Date.now() - started) / 1000).toFixed(1);
+    ok = outcome.ok;
+    detail = outcome.ok ? `passed (pack proof ${seconds}s)` : `${outcome.detail} (${seconds}s)`;
+    if (!ok) process.stderr.write(`\n${entry.repo} pack: ${proof.detail}\n`);
+  }
+
+  results.push({ ...entry, ok, detail });
   if (!ok) break;
 }
 
@@ -602,6 +669,7 @@ const status = {
   // to publish on it; the field is null for a full run.
   only,
   results,
+  failures,
 };
 const statusPath = join(ROOT, ".dev", "gate-status.json");
 mkdirSync(dirname(statusPath), { recursive: true });
@@ -612,6 +680,8 @@ else {
   for (const entry of results) {
     process.stdout.write(`${entry.ok ? "ok  " : "FAIL"}  ${entry.repo}  ${entry.detail}\n`);
   }
+  const block = formatFailures(failures, { only });
+  if (block.length > 0) process.stdout.write(block);
   process.stdout.write(`\n${status.ok ? "gate passed" : "gate failed"} · ${statusPath}\n`);
 }
 

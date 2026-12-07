@@ -24,14 +24,33 @@ export {
   createMiniappBridge,
   dateStamp,
   describeError,
+  FeatureRefusal,
   MiniappFilePickerError,
+  NoDocumentOpen,
+  PickerUnavailable,
   pickFolder,
+  pickFolderEffect,
   safeFileName,
   superappPlatform,
+  superappPlatformEffect,
+  WriteFailed,
   withPickedFile,
+  withPickedFileEffect,
   withSaveFile,
+  withSaveFileEffect,
   writeTextToHandle,
+  writeTextToHandleEffect,
 } from "./bridge.js";
+export {
+  DocumentStoreError,
+  DocumentStoreOperation,
+  NodeStoreError,
+  NodeStoreOperation,
+  SyncGroupError,
+  SyncGroupOperation,
+  SyncStoreError,
+  SyncStoreName,
+} from "./errors.js";
 export {
   DocumentReplica,
   type DocumentReplicaOptions,
@@ -75,7 +94,13 @@ export type {
   ThemeTokens,
 } from "./services.js";
 export type { SuperappServicesOptions } from "./superapp.js";
-export { createSuperappServices, installSuperappServices } from "./superapp.js";
+export {
+  CapabilityRefused,
+  createSuperappServices,
+  FeatureUnavailable,
+  installSuperappServices,
+  TransportMisconfigured,
+} from "./superapp.js";
 export type {
   MemoryDocuments,
   MemoryFiles,

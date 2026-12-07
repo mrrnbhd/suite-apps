@@ -18,6 +18,11 @@ function open(options: {
   kit?: "made" | "declined" | null;
   friendLink?: string;
   relayUrl?: string | null;
+  problem?: string;
+  unreadable?: {
+    store: "group" | "cursor" | "pending" | "relay" | "contacts";
+    corrupt: boolean;
+  };
   sinceOpened?: {
     openedAt: string;
     updates: number;
@@ -36,6 +41,8 @@ function open(options: {
       contacts: (options.contacts ?? []) as never,
       relayUrl: options.relayUrl ?? null,
       kit: options.kit ?? null,
+      ...(options.problem === undefined ? {} : { problem: options.problem }),
+      ...(options.unreadable === undefined ? {} : { unreadable: options.unreadable }),
       sinceOpened: options.sinceOpened ?? null,
     },
   });
@@ -49,6 +56,65 @@ afterEach(() => {
 });
 
 describe("the sync dialog", () => {
+  it("offers clearing the record that could not be read, and nothing else", () => {
+    // The strict store rule refuses to start over a damaged record; this is the door out. The
+    // pill must not say "local" and the dialog must not leave a person with no action.
+    const quarantineSyncRecord = vi.fn(async () => {});
+    useCanvasStore.setState({
+      quarantineSyncRecord,
+      sync: {
+        workspaceId,
+        deviceId: thisDevice.deviceId,
+        status: { state: "off" },
+        members: [],
+        friendCode,
+        contacts: [],
+        unreadable: {
+          store: "group",
+          corrupt: true,
+        },
+      },
+    });
+    render(<SyncDialog open onClose={vi.fn()} />);
+
+    // The header already explains the failed read, so the box must not repeat it. It carries
+    // the recovery copy and the one action instead.
+    expect(screen.getAllByText(/could not be read/u)).toHaveLength(1);
+    expect(screen.getByTestId("sync-unreadable")).toHaveTextContent(/moves aside/u);
+    expect(screen.getByTestId("sync-unreadable")).not.toHaveTextContent(/Nobody else/u);
+    fireEvent.click(screen.getByTestId("sync-quarantine-record"));
+
+    // The record that failed, named by the adapter — not a generic reset.
+    expect(quarantineSyncRecord).toHaveBeenCalledWith("group");
+  });
+
+  it("explains a refused read without offering to move the record aside", () => {
+    // The pill must not claim "local", but a permission failure is not damage: there is no
+    // quarantine the person could usefully press.
+    open({
+      status: { state: "off" },
+      unreadable: {
+        store: "group",
+        corrupt: false,
+      },
+    });
+    expect(screen.getAllByText(/could not be read/u)).toHaveLength(1);
+    expect(screen.queryByTestId("sync-quarantine-record")).toBeNull();
+  });
+
+  it("shows the adapter's sentence when a quarantine is refused", () => {
+    // `quarantineRecord` resolves with `off(problem)`, so the dialog has to read `sync.problem`
+    // as well as the local error from a thrown call.
+    open({ status: { state: "off" }, problem: "the disk is full" });
+    expect(screen.getByTestId("sync-problem")).toHaveTextContent("the disk is full");
+  });
+
+  it("offers no door when nothing failed to read", () => {
+    open({ status: { state: "off" } });
+    expect(screen.queryByTestId("sync-quarantine-record")).toBeNull();
+    expect(screen.queryByTestId("sync-unreadable")).toBeNull();
+  });
+
   it("offers the two errands when nobody else has a copy", () => {
     open({ status: { state: "off" } });
     expect(screen.getByTestId("sync-dialog")).toHaveAttribute("data-face", "local");

@@ -1,6 +1,6 @@
 import { Effect } from "effect";
 import type { FilesService } from "@suite/miniapp-runtime";
-import type { SyncStoreFiles } from "@suite/miniapp-runtime/relay";
+import { groupMarkerPath, storePath, type SyncStoreFiles } from "@suite/miniapp-runtime/relay";
 
 import { PlannerSyncError, describeCause } from "./errors";
 
@@ -65,11 +65,12 @@ export function readOptional(
  * Adopt the per-workspace sync files the earlier Planner pack wrote.
  *
  * The previous layout kept everything under `sync/workspaces/<id>/`; the shared
- * stores key the same records as `sync/groups/<id>.mls`, `sync/relays/<id>.json`,
- * `sync/cursors/<id>.json` and `sync/pending/<id>.json`. The bytes and their
- * formats are identical, so a device that was already sharing a workspace keeps
- * its group, pin and cursor across the upgrade instead of needing a new invite.
- * Nothing is removed: the legacy file stays readable if a build rolls back.
+ * stores key the same records elsewhere. The targets come from the shared module
+ * rather than a second copy of the layout, so a migration cannot write to a name
+ * the stores stopped using. The bytes and their formats are identical, so a device
+ * that was already sharing a workspace keeps its group, pin and cursor across the
+ * upgrade instead of needing a new invite. Nothing is removed: the legacy file
+ * stays readable if a build rolls back.
  */
 export function adoptLegacySyncState(
   files: SyncStoreFiles,
@@ -77,11 +78,11 @@ export function adoptLegacySyncState(
 ): Effect.Effect<void, PlannerSyncError> {
   const legacy = `sync/workspaces/${workspaceId}`;
   const pairs: ReadonlyArray<readonly [string, string]> = [
-    [`${legacy}/group.mls`, `sync/groups/${workspaceId}.mls`],
-    [`${legacy}/group.owner`, `sync/groups/${workspaceId}.owner`],
-    [`${legacy}/relay.json`, `sync/relays/${workspaceId}.json`],
-    [`${legacy}/cursor.json`, `sync/cursors/${workspaceId}.json`],
-    [`${legacy}/pending.json`, `sync/pending/${workspaceId}.json`],
+    [`${legacy}/group.mls`, storePath("group", workspaceId)],
+    [`${legacy}/group.owner`, groupMarkerPath(workspaceId)],
+    [`${legacy}/relay.json`, storePath("relay", workspaceId)],
+    [`${legacy}/cursor.json`, storePath("cursor", workspaceId)],
+    [`${legacy}/pending.json`, storePath("pending", workspaceId)],
   ];
   const copy = (source: string, target: string): Effect.Effect<void, PlannerSyncError> =>
     Effect.gen(function* () {

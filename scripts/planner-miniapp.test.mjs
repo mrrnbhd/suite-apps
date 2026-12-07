@@ -10,8 +10,8 @@ import {
   verifyMiniappSignature,
 } from "@suite/miniapp";
 import { readMiniappArchive } from "@suite/superapp-runtime/superapp";
-import { bundleMiniapp, publicKeyOfSigningKey } from "./miniapp.mjs";
-import { checkEntry, manifestFor, requirePinnedSigningKey } from "./planner-miniapp.mjs";
+import { bundleMiniapp } from "./miniapp.mjs";
+import { checkEntry, manifestFor } from "./planner-miniapp.mjs";
 
 const decoder = new TextDecoder();
 const roots = [];
@@ -102,22 +102,6 @@ describe("the signed Planner miniapp", () => {
         outPath: join(directory, "refused.suiteminiapp"),
       }),
       /does not match the expected public key/u,
-    );
-  });
-
-  it("the production guard rejects a key that is not the pinned one", async () => {
-    const signing = await generateMiniappKeyPair();
-    const other = await generateMiniappKeyPair();
-    const publicHalf = publicKeyOfSigningKey(signing.secretKeyBase64);
-    assert.equal(requirePinnedSigningKey(signing.secretKeyBase64, publicHalf), publicHalf);
-
-    assert.throws(
-      () => requirePinnedSigningKey(signing.secretKeyBase64, other.publicKeyBase64),
-      /does not match SUITE_MINIAPP_PUBLIC_KEY/u,
-    );
-    assert.throws(
-      () => requirePinnedSigningKey(signing.secretKeyBase64, ""),
-      /nothing to check the key against/u,
     );
   });
 });

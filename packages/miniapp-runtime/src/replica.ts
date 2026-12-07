@@ -80,9 +80,11 @@ export class DocumentReplica<Doc extends ObservableDocument<Snapshot>, Snapshot>
 
   private watch(): () => void {
     return this.#doc.observe((update) => {
-      void this.#commit(update).catch((error: unknown) =>
-        console.error(`${this.#errorLabel}: could not commit an update`, error),
-      );
+      // An edit has already reached the document; forwarding it is best effort, and a
+      // failure is a log line because there is no caller of this observer to reject to.
+      this.#commit(update).then(undefined, (error: unknown) => {
+        console.error(`${this.#errorLabel}: could not commit an update`, error);
+      });
       this.refresh();
     });
   }

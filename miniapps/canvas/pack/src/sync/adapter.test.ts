@@ -62,6 +62,8 @@ function fakeFiles(): FilesService & {
     },
     async mkdir() {},
     async read(path) {
+      // The bridge file service throws for a missing path, which is why the quarantine
+      // treats a refused read as "nothing to preserve" rather than failing the move.
       const bytes = map.get(path);
       if (bytes === undefined) throw new Error("not-found");
       return new Uint8Array(bytes);
@@ -173,6 +175,189 @@ function joined(epoch: number) {
 }
 
 describe("the pack's sync adapter", () => {
+  it("answers a damaged record with a sentence and the record, not a rejected boot", async () => {
+    // `ensure()` used to await `createPackSyncService` with no catch, so a damaged record
+    // rejected every call: `status()` threw, nothing drew, and the pill said local. The strict
+    // rule is right; leaving it with no door was not. This is the sentence and the fact.
+    const files = fakeFiles();
+    files.map.set(`sync/groups/${workspaceId}.mls`, new TextEncoder().encode("not a group"));
+    const adapter = createPackSyncAdapter({
+      files,
+      relay: fakeRelay().relay,
+      workspaceId: () => workspaceId,
+    });
+
+    const info = await adapter.status();
+    expect(info.status.state).toBe("off");
+    expect(info.unreadable).toEqual({
+      store: "group",
+      message: "The group file exists but could not be understood.",
+      corrupt: true,
+    });
+    expect(info.problem).toBe("The group file exists but could not be understood.");
+  });
+
+  it("reports a refused read without offering to move the record aside", async () => {
+    // A permission failure answers the same question as corruption — the workspace may be
+    // shared — but moving the bytes aside cannot fix it. The pill must not say "local", and
+    // the quarantine door must stay closed.
+    const files = fakeFiles();
+    const groupPath = `sync/groups/${workspaceId}.mls`;
+    files.map.set(groupPath, new TextEncoder().encode("not a group"));
+    const read = files.read.bind(files);
+    files.read = async (path) => {
+      if (path === groupPath) throw new Error("permission denied");
+      return read(path);
+    };
+    const adapter = createPackSyncAdapter({
+      files,
+      relay: fakeRelay().relay,
+      workspaceId: () => workspaceId,
+    });
+
+    const info = await adapter.status();
+    expect(info.unreadable).toEqual({
+      store: "group",
+      message: "The group file could not be read.",
+      corrupt: false,
+    });
+
+    const refused = await adapter.quarantineRecord("group");
+    expect(refused.problem).toBe("Only a damaged record can be moved aside.");
+    expect(files.map.has(groupPath)).toBe(true);
+  });
+
+  it("quarantines the one record it reported, and only that one", async () => {
+    const files = fakeFiles();
+    files.map.set(`sync/groups/${workspaceId}.mls`, new TextEncoder().encode("not a group"));
+    const adapter = createPackSyncAdapter({
+      files,
+      relay: fakeRelay().relay,
+      workspaceId: () => workspaceId,
+    });
+    await adapter.status();
+
+    // A record the host did not report is not the caller's to wipe, even by name: the door is
+    // for the damage that was found, not a general reset button.
+    const refused = await adapter.quarantineRecord("contacts");
+    expect(refused.unreadable?.store).toBe("group");
+    expect(files.map.has(`sync/groups/${workspaceId}.mls`)).toBe(true);
+
+    const quarantined = await adapter.quarantineRecord("group");
+    expect(files.map.has(`sync/groups/${workspaceId}.mls`)).toBe(false);
+    expect(quarantined.unreadable).toBeUndefined();
+    expect(quarantined.problem).toBeUndefined();
+
+    // The damaged bytes are kept beside the original, not deleted: the group file is the
+    // membership, so destroying it is the silent drop the strict rule exists to prevent.
+    const aside = [...files.map.keys()].filter((key) => key.includes(".corrupt-"));
+    expect(aside).toHaveLength(1);
+    expect(new TextDecoder().decode(files.map.get(aside[0]!))).toBe("not a group");
+  });
+
+  it("drops the ownership marker with the group, so it cannot claim a new one", async () => {
+    // The marker says this device started the group. Quarantining the group and leaving the
+    // marker would let it claim ownership of a group somebody else created, which the marker
+    // exists to prevent, so the two files move together.
+    const files = fakeFiles();
+    files.map.set(`sync/groups/${workspaceId}.mls`, new TextEncoder().encode("not a group"));
+    // The marker keeps its historical name: `<workspace>.owner`, never `<workspace>.mls.owner`.
+    files.map.set(`sync/groups/${workspaceId}.owner`, new TextEncoder().encode("owned\n"));
+    const adapter = createPackSyncAdapter({
+      files,
+      relay: fakeRelay().relay,
+      workspaceId: () => workspaceId,
+    });
+    await adapter.status();
+
+    await adapter.quarantineRecord("group");
+    expect(files.map.has(`sync/groups/${workspaceId}.mls`)).toBe(false);
+    expect(files.map.has(`sync/groups/${workspaceId}.owner`)).toBe(false);
+    // Both files are preserved, under names that keep the group and its marker together.
+    const aside = [...files.map.keys()].filter((key) => key.includes(".corrupt-"));
+    expect(aside).toHaveLength(2);
+    expect(aside.some((key) => key.includes(".owner.corrupt-"))).toBe(true);
+    // The stamp is a filename, so it carries no `:` from an ISO timestamp.
+    expect(aside.every((key) => /\.corrupt-\d+$/u.test(key))).toBe(true);
+  });
+
+  it("leaves every file in place when a copy is interrupted", async () => {
+    // Copy-then-remove: if any copy fails, the record is untouched. A per-file move would
+    // already have removed the group and could leave the ownership marker behind.
+    const files = fakeFiles();
+    const groupPath = `sync/groups/${workspaceId}.mls`;
+    const markerPath = `sync/groups/${workspaceId}.owner`;
+    files.map.set(groupPath, new TextEncoder().encode("not a group"));
+    files.map.set(markerPath, new TextEncoder().encode("owned\n"));
+    const adapter = createPackSyncAdapter({
+      files,
+      relay: fakeRelay().relay,
+      workspaceId: () => workspaceId,
+    });
+    await adapter.status();
+
+    const write = files.write.bind(files);
+    let quarantineWrites = 0;
+    files.write = async (path, bytes) => {
+      if (path.includes(".corrupt-")) {
+        quarantineWrites += 1;
+        if (quarantineWrites === 2) throw new Error("the disk is full");
+      }
+      return write(path, bytes);
+    };
+
+    const info = await adapter.quarantineRecord("group");
+    expect(info.problem).toBe("the disk is full");
+    expect(info.unreadable?.store).toBe("group");
+    // Nothing was removed, so the group and its marker are still together.
+    expect(files.map.has(groupPath)).toBe(true);
+    expect(files.map.has(markerPath)).toBe(true);
+  });
+
+  it("aborts the move on a real read failure, which is not a missing file", async () => {
+    // A missing file is `null` and has nothing to preserve. A permission or I/O failure on one
+    // of the group files must not be treated as absent, or the marker could move while the
+    // group stayed behind.
+    const files = fakeFiles();
+    const groupPath = `sync/groups/${workspaceId}.mls`;
+    const markerPath = `sync/groups/${workspaceId}.owner`;
+    files.map.set(groupPath, new TextEncoder().encode("not a group"));
+    files.map.set(markerPath, new TextEncoder().encode("owned\n"));
+    const adapter = createPackSyncAdapter({
+      files,
+      relay: fakeRelay().relay,
+      workspaceId: () => workspaceId,
+    });
+    await adapter.status();
+
+    const read = files.read.bind(files);
+    files.read = async (path) => {
+      if (path === groupPath) throw new Error("permission denied");
+      return read(path);
+    };
+
+    const info = await adapter.quarantineRecord("group");
+    expect(info.problem).toBe("permission denied");
+    expect(files.map.has(groupPath)).toBe(true);
+    expect(files.map.has(markerPath)).toBe(true);
+  });
+
+  it("keeps sync working when the damaged record is the pending join", async () => {
+    // The deliberate exception: a pending join is disposable, so it never reaches the person.
+    const files = fakeFiles();
+    files.map.set(`sync/pending/${workspaceId}.json`, new TextEncoder().encode('{"private":{}}'));
+    const adapter = createPackSyncAdapter({
+      files,
+      relay: fakeRelay().relay,
+      workspaceId: () => workspaceId,
+    });
+
+    const info = await adapter.status();
+    expect(info.unreadable).toBeUndefined();
+    expect(info.problem).toBeUndefined();
+    expect(files.map.has(`sync/pending/${workspaceId}.json`)).toBe(false);
+  });
+
   it("refuses without the relay capability, and says why", async () => {
     const adapter = createPackSyncAdapter({
       files: fakeFiles(),

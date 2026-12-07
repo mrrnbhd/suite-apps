@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { SuperappServices } from "./services.js";
-import { createSuperappServices, installSuperappServices } from "./superapp.js";
+import {
+  CapabilityRefused,
+  createSuperappServices,
+  FeatureUnavailable,
+  installSuperappServices,
+  TransportMisconfigured,
+} from "./superapp.js";
 import type {
   MiniappTransport,
   MiniappTransportEvent,
@@ -107,6 +113,66 @@ describe("createSuperappServices", () => {
     const message = await rejection(superapp.documents.list());
     expect(message).toContain('the "documents" capability is not served here');
     expect(message).toContain("planner");
+  });
+
+  it("carries the capability refusal as a tagged error whose fields are the sentence", async () => {
+    const { transport } = fakeTransport({ capabilities: ["files"], features: [] });
+    const superapp = createSuperappServices(transport);
+    const caught = await superapp.documents.list().then(
+      () => null,
+      (error: unknown) => error,
+    );
+    // A miniapp catches the tag to branch, and shows `reason`/`message` unchanged: the
+    // sentence is the value, not something the UI reassembles from a code.
+    expect(caught).toBeInstanceOf(CapabilityRefused);
+    expect(caught).toBeInstanceOf(Error);
+    if (!(caught instanceof CapabilityRefused)) throw new Error("not the tagged refusal");
+    expect(caught._tag).toBe("CapabilityRefused");
+    expect(caught.capability).toBe("documents");
+    expect(caught.miniappId).toBe("planner");
+    expect(caught.reason).toBe(caught.message);
+    expect(caught.message).toBe(
+      'This superapp does not provide documents to planner: the "documents" capability is not served here.',
+    );
+  });
+
+  it("refuses a missing feature with a sentence a person can read", async () => {
+    const { transport } = fakeTransport({ features: [] });
+    const superapp = createSuperappServices(transport);
+    const caught = await superapp.launch().then(
+      () => null,
+      (error: unknown) => error,
+    );
+    expect(caught).toBeInstanceOf(FeatureUnavailable);
+    if (!(caught instanceof FeatureUnavailable)) throw new Error("not the tagged refusal");
+    expect(caught.reason).toBe("This superapp does not provide a launch context to planner.");
+  });
+
+  it("fails at construction when a transport claims relay but supplies no service", () => {
+    // A miniapp that booted healthy and only refused on its first relay call would look fine
+    // until a person tried to share a workspace. The wiring error fails where it is made.
+    const { transport } = fakeTransport({ capabilities: ["documents", "relay"] });
+    expect(() => createSuperappServices(transport)).toThrow(TransportMisconfigured);
+    expect(() => createSuperappServices(transport)).toThrow(
+      'This transport claims the "relay" capability for planner but supplies no relay service.',
+    );
+  });
+
+  it("fails at construction when a transport claims commands but supplies no service", () => {
+    const { transport } = fakeTransport({ capabilities: ["documents", "commands"] });
+    expect(() => createSuperappServices(transport)).toThrow(TransportMisconfigured);
+    expect(() => createSuperappServices(transport)).toThrow(
+      'This transport claims the "commands" capability for planner but supplies no commands service.',
+    );
+  });
+
+  it("builds when the claimed capability's service is supplied", () => {
+    const { transport } = fakeTransport({ capabilities: ["documents", "relay"] });
+    const withRelay: MiniappTransport = {
+      ...transport,
+      relay: { connect: () => Promise.reject(new Error("not used")) },
+    };
+    expect(() => createSuperappServices(withRelay)).not.toThrow();
   });
 
   it("leaves relay, commands and projections absent when the capability is not served", () => {
