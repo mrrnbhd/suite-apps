@@ -326,11 +326,11 @@ async function checkMiniapp(miniapp, { noBuild, quiet = false }) {
   });
 
   row.build = {
-    ok: proof.buildOk !== false,
+    ok: proof.buildOk === true,
     detail:
-      proof.buildOk === false && noBuild
+      proof.buildDetail === "no archive" && noBuild
         ? `no archive at ${relative(ROOT, archivePathFor(miniapp, source.version))} (run without --no-build)`
-        : (proof.buildDetail ?? "reused"),
+        : (proof.buildDetail ?? proof.detail ?? "not run"),
   };
   row.version = proof.version ?? row.version;
   row.capabilities = proof.capabilities ?? row.capabilities;
@@ -340,7 +340,7 @@ async function checkMiniapp(miniapp, { noBuild, quiet = false }) {
   row.signature = proof.signature === true;
   row.launch = proof.launch === true;
   row.install = proof.install === true;
-  row.installDetail = proof.installDetail ?? (proof.ok ? "" : proof.detail);
+  row.installDetail = proof.installDetail || proof.detail || "";
 
   if (!row.build.ok) {
     process.stderr.write(`${tail(proof.detail)}\n`);
