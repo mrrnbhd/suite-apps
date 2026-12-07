@@ -521,6 +521,7 @@ export async function provePack(
       version: source.version,
       buildOk: false,
       buildDetail: "no archive",
+      archiveMissing: true,
     });
   }
 

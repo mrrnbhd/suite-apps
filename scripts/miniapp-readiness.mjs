@@ -329,7 +329,7 @@ async function checkMiniapp(miniapp, { noBuild, quiet = false }) {
   row.build = {
     ok: proof.buildOk === true,
     detail:
-      proof.buildDetail === "no archive" && noBuild
+      proof.archiveMissing === true && noBuild
         ? `no archive at ${relative(ROOT, archivePathFor(miniapp, source.version))} (run without --no-build)`
         : (proof.buildDetail ?? proof.detail ?? "not run"),
   };
