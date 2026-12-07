@@ -1,0 +1,191 @@
+/**
+ * The tracker's rules: a check that cannot fail is decoration.
+ *
+ * Every case below is one of the ways the tracker actually drifted: a pull request
+ * that closes nothing, an exemption with no reason, a task with no epic, an issue
+ * with two priorities. The pure decisions are pinned here so the workflow is the
+ * only thing left untested, and `scripts/gate.mjs` runs this file with the rest.
+ */
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import {
+  auditIssue,
+  auditReport,
+  checkPullRequest,
+  closedIssues,
+  exemptionFrom,
+  stripFences,
+} from "./tracker.mjs";
+
+describe("a pull request must close a task", () => {
+  it("accepts every closing keyword GitHub accepts", () => {
+    assert.deepEqual(closedIssues("Closes #12"), [12]);
+    assert.deepEqual(closedIssues("closes #12"), [12]);
+    assert.deepEqual(closedIssues("Closed #12"), [12]);
+    assert.deepEqual(closedIssues("Fixes #7"), [7]);
+    assert.deepEqual(closedIssues("fixed #7"), [7]);
+    assert.deepEqual(closedIssues("Resolves #30"), [30]);
+    assert.deepEqual(closedIssues("resolve: #30"), [30]);
+  });
+
+  it("reads several issues and de-duplicates them in order", () => {
+    assert.deepEqual(closedIssues("Closes #9 and fixes #3, also closes #9."), [3, 9]);
+  });
+
+  it("does not count a closing line that is only an example", () => {
+    const body = [
+      "This explains the convention.",
+      "```",
+      "Closes #123",
+      "```",
+      "and nothing else.",
+    ].join("\n");
+    assert.deepEqual(closedIssues(body), []);
+    assert.deepEqual(closedIssues("~~~\nFixes #1\n~~~"), []);
+  });
+
+  it("fails a body that names no issue", () => {
+    const verdict = checkPullRequest({ body: "A refactor of the thing.", labels: [] });
+    assert.equal(verdict.ok, false);
+    assert.match(verdict.message, /closes no issue/);
+    assert.match(verdict.message, /no-task: <why this needs no task>/);
+  });
+
+  it("passes a body that closes one", () => {
+    const verdict = checkPullRequest({ body: "Closes #630", labels: [] });
+    assert.equal(verdict.ok, true);
+    assert.deepEqual(verdict.closes, [630]);
+  });
+
+  it("treats an empty body as closing nothing", () => {
+    assert.equal(checkPullRequest({ body: "", labels: [] }).ok, false);
+    assert.deepEqual(closedIssues(null), []);
+  });
+});
+
+describe("the no-task exemption keeps its reason", () => {
+  it("accepts a labelled exemption with a reason", () => {
+    const verdict = checkPullRequest({ body: "", labels: ["no-task: release bump"] });
+    assert.equal(verdict.ok, true);
+    assert.equal(verdict.reason, "release bump");
+  });
+
+  it("accepts the same declaration in the body, so no label has to be created", () => {
+    const verdict = checkPullRequest({ body: "Chore.\n\nno-task: dependency pin\n", labels: [] });
+    assert.equal(verdict.ok, true);
+    assert.equal(verdict.reason, "dependency pin");
+  });
+
+  it("reads the body line in its markdown forms", () => {
+    assert.equal(checkPullRequest({ body: "> no-task: revert", labels: [] }).reason, "revert");
+    assert.equal(checkPullRequest({ body: "- no-task: typo", labels: [] }).reason, "typo");
+    assert.equal(checkPullRequest({ body: "**No-Task:** release", labels: [] }).reason, "release");
+  });
+
+  it("ignores a no-task line inside a fenced block", () => {
+    assert.equal(
+      checkPullRequest({ body: "```\nno-task: not a claim\n```", labels: [] }).ok,
+      false,
+    );
+  });
+
+  it("refuses a body line with no reason", () => {
+    const verdict = checkPullRequest({ body: "no-task:", labels: [] });
+    assert.equal(verdict.ok, false);
+    assert.match(verdict.message, /empty reason/);
+  });
+
+  it("refuses a bare label, because an exemption without a reason is how a tracker rots", () => {
+    const verdict = checkPullRequest({ body: "", labels: ["no-task"] });
+    assert.equal(verdict.ok, false);
+    assert.match(verdict.message, /needs a reason/);
+  });
+
+  it("refuses an empty reason", () => {
+    const verdict = checkPullRequest({ body: "", labels: ["no-task:   "] });
+    assert.equal(verdict.ok, false);
+    assert.match(verdict.message, /empty reason/);
+  });
+
+  it("does not treat a lookalike label as an exemption", () => {
+    assert.deepEqual(exemptionFrom(["no-tasks"]), { exempt: false, reason: null, problem: null });
+    assert.deepEqual(exemptionFrom([]), { exempt: false, reason: null, problem: null });
+  });
+
+  it("prefers a closed issue over an exemption", () => {
+    const verdict = checkPullRequest({ body: "Closes #5", labels: ["no-task: typo"] });
+    assert.deepEqual(verdict.closes, [5]);
+    assert.equal(verdict.reason, "typo");
+  });
+});
+
+describe("the nightly audit names what a person would otherwise check by hand", () => {
+  it("flags a task with no parent epic", () => {
+    const result = auditIssue({
+      number: 1,
+      labels: ["kind:task", "priority:p1"],
+      state: "OPEN",
+      parent: null,
+    });
+    assert.deepEqual(result.problems, ["a task with no parent epic"]);
+  });
+
+  it("accepts a task under an epic", () => {
+    const result = auditIssue({
+      number: 1,
+      labels: ["kind:task", "priority:p1"],
+      state: "OPEN",
+      parent: 630,
+    });
+    assert.deepEqual(result.problems, []);
+  });
+
+  it("exempts an epic, an idea and a closed issue from the parent rule", () => {
+    for (const issue of [
+      { number: 1, labels: ["kind:epic"], state: "OPEN", parent: null },
+      { number: 2, labels: ["kind:idea"], state: "OPEN", parent: null },
+      { number: 3, labels: ["kind:task"], state: "CLOSED", parent: null },
+    ]) {
+      assert.deepEqual(auditIssue(issue).problems, []);
+    }
+  });
+
+  it("flags more than one priority", () => {
+    const result = auditIssue({
+      number: 179,
+      labels: ["kind:epic", "priority:p1", "priority:p3"],
+      state: "OPEN",
+      parent: null,
+    });
+    assert.deepEqual(result.problems, ["more than one priority: priority:p1, priority:p3"]);
+  });
+
+  it("flags an issue with no kind label at all", () => {
+    const result = auditIssue({ number: 644, labels: [], state: "OPEN", parent: null });
+    assert.equal(result.problems.length, 1);
+    assert.match(result.problems[0], /no kind label/);
+  });
+
+  it("reports only the issues that failed", () => {
+    const report = auditReport([
+      { number: 1, labels: ["kind:epic"], state: "OPEN", parent: null },
+      { number: 2, labels: [], state: "OPEN", parent: null },
+      { number: 3, labels: ["kind:task"], state: "OPEN", parent: 1 },
+    ]);
+    assert.deepEqual(
+      report.map((entry) => entry.number),
+      [2],
+    );
+  });
+});
+
+describe("fenced code is not a claim", () => {
+  it("strips a fenced block and keeps the prose around it", () => {
+    const text = "before\n```ts\ncode\n```\nafter";
+    assert.equal(stripFences(text), "before\n\nafter");
+  });
+
+  it("leaves prose with no fence untouched", () => {
+    assert.equal(stripFences("Closes #1"), "Closes #1");
+  });
+});

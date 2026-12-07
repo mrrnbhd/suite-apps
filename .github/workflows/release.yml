@@ -51,7 +51,7 @@
 # role GitHub OIDC assumes, `SUITE_FLATPAK_S3_BUCKET` and
 # `SUITE_FLATPAK_CLOUDFRONT_DISTRIBUTION`; `AWS_RELEASE_REGION` is optional.
 #
-# Budget: under 30 minutes. The Windows installer and the prove/review jobs run
+# Budget: under 30 minutes. The Windows installer and the prove job run
 # in parallel with each other; the publish job is the only sequential tail.
 name: release
 
@@ -80,11 +80,6 @@ on:
         required: false
         type: string
         default: ""
-      review:
-        description: Run the advisory deepreview boundary report before building
-        required: false
-        type: boolean
-        default: false
       revision:
         description: Seven-character commit for a slop page; empty uses this run's SHA
         required: false
@@ -194,79 +189,12 @@ jobs:
             console.log(`gate proof: ${status.commit} fresh=${status.fresh} e2e=${status.e2e}`);
           '
 
-  review:
-    name: ocr-review
-    # Folded from the retired reusable boundary workflow. Advisory only, and off
-    # by default so the release budget is not spent on a model call unless the
-    # operator asks for the evidence.
-    if: inputs.review && inputs.channel != 'slop'
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    continue-on-error: true
-    permissions:
-      contents: read
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          fetch-tags: true
-      - name: Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 22
-      - name: Install OCR
-        run: npm install -g @alibaba-group/open-code-review@1.14.3
-      - name: Configure DeepRelay
-        id: configure
-        env:
-          DEEPRELAY_API_KEY: ${{ secrets.DEEPRELAY_API_KEY }}
-        run: |
-          set -euo pipefail
-          if [ -z "${DEEPRELAY_API_KEY}" ]; then
-            echo "configured=false" >> "$GITHUB_OUTPUT"
-            echo "::warning title=OCR skipped::DEEPRELAY_API_KEY is not set; no boundary review was produced."
-            exit 0
-          fi
-          ocr config set provider deeprelay
-          ocr config set custom_providers.deeprelay.url https://api.deeprelay.ai/v1
-          ocr config set custom_providers.deeprelay.protocol openai
-          ocr config set custom_providers.deeprelay.model deeprelay/deepseek-v4.1-flash
-          ocr config set custom_providers.deeprelay.api_key_cmd 'printf "%s" "$DEEPRELAY_API_KEY"'
-          ocr llm test
-          echo "configured=true" >> "$GITHUB_OUTPUT"
-      - name: Review the channel range
-        if: steps.configure.outputs.configured == 'true'
-        env:
-          DEEPRELAY_API_KEY: ${{ secrets.DEEPRELAY_API_KEY }}
-          CHANNEL: ${{ inputs.channel }}
-        run: |
-          set -euo pipefail
-          base="$(git tag --list "suite-${CHANNEL}-*" --sort=-v:refname | head -1 || true)"
-          if [ "${CHANNEL}" = "stable" ]; then
-            base="$(git tag --list 'suite-*' --sort=-v:refname \
-              | grep -vE -- '-(nightly|preview|slop)-' | head -1 || true)"
-          fi
-          if [ -z "${base}" ] || [ "$(git rev-parse "${base}^{commit}")" = "$(git rev-parse HEAD)" ]; then
-            echo "No range for ${CHANNEL}; skipping the advisory review." | tee -a "$GITHUB_STEP_SUMMARY"
-            exit 0
-          fi
-          node scripts/review.mjs --from "${base}" --effort high --budget 5000000 \
-            --max-tokens 200000 --output .dev/ocr/review.json
-      - name: Upload the review evidence
-        if: always() && hashFiles('.dev/ocr/review.json') != ''
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: ocr-${{ inputs.channel }}-${{ github.run_id }}
-          path: .dev/ocr/review.json
-          retention-days: 30
-
   approval:
     name: approve-${{ inputs.channel }}
     # A per-commit publication cannot wait for a reviewer, so nightly and slop
     # skip this. Preview and stable cannot reach the keys without a person
     # approving the deployment.
-    needs: [prove, review]
+    needs: [prove]
     if: >-
       !cancelled() &&
       needs.prove.result == 'success' &&

@@ -101,6 +101,30 @@ These still hold, from the old workspace skill:
   `docs/developer/reference/decisions.md`, or [Decisions](./docs/developer/reference/decisions.md)
   when it spans apps.
 
+## Tracking the work
+
+The tracker is the record, not a diary. A change that lands without closing its task leaves the task
+open forever, which is how a tracker stops being read: between 2026-12-05 and 12-07, eight pull
+requests merged and none of them named an issue. So the rules are short and `ci` enforces the first.
+
+- **Every task is a sub-issue of an epic.** Six epics, one per workstream: Refactor, Delivery,
+  Product surface, Go mobile, Trust, Debt. Progress rolls up from sub-issues; nothing maintains a list
+  by hand. Open a child with `gh issue create --parent <epic>`.
+- **A pull request closes a task.** Put `Closes #<n>` in the body. The `tracker` job fails the pull
+  request without it, and the `ci` aggregate will not go green. When a change genuinely has no task
+  — a release bump, a dependency pin, a revert — write `no-task: <reason>` in the body. A bare
+  `no-task` is refused: an exemption without a reason is the rot the rule exists to prevent.
+- **One task, one mergeable change.** If a task cannot land on its own, it is not a task. #666 waited
+  fifteen hours behind a one-hour fix and both were written as if independent; that is the cost.
+- **Update the issue where the work stands**, not in a chat. A task that takes more than one session
+  gets one comment with the current state and what is next.
+- **The label set is closed**: `kind:epic|task|idea`, one `area:`, one `priority:p0..p3`. Ideas live
+  as a row in the pinned Ideas issue, not as open issues competing with committed work.
+
+`node scripts/tracker.mjs audit` reports what a person would otherwise check by hand: a task with no
+epic, two priorities, or an issue with no kind. `docs/developer/tutorials/contribute.md` has the full
+shape; `AGENTS.md` has the rules an agent must not break.
+
 ## Skill routing and precedence
 
 OpenCode V2 loads the repository skills from `.agents/skills/`; the install is tracked in
