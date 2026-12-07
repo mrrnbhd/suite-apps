@@ -70,7 +70,10 @@ describe("the sync dialog", () => {
     });
     render(<SyncDialog open onClose={vi.fn()} />);
 
-    expect(screen.getByTestId("sync-unreadable")).toHaveTextContent(/could not be read/u);
+    // The header already explains the failed read, so the box must not repeat it. It carries
+    // the recovery copy and the one action instead.
+    expect(screen.getAllByText(/could not be read/u)).toHaveLength(1);
+    expect(screen.getByTestId("sync-unreadable")).toHaveTextContent(/moves aside/u);
     expect(screen.getByTestId("sync-unreadable")).not.toHaveTextContent(/Nobody else/u);
     fireEvent.click(screen.getByTestId("sync-quarantine-record"));
 

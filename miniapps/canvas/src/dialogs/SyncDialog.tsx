@@ -109,6 +109,7 @@ export function SyncDialog({ open, onClose, defaultHost = LOCAL_HOST }: SyncDial
   if (!open) return null;
 
   const state = sync?.status ?? null;
+  const unreadable = sync?.unreadable;
   const presentation = syncPresentation({
     state,
     people: sync?.members.length ?? 0,
@@ -354,12 +355,12 @@ export function SyncDialog({ open, onClose, defaultHost = LOCAL_HOST }: SyncDial
           </p>
         )}
 
-        {sync?.unreadable === undefined ? null : (
+        {unreadable === undefined ? null : (
           <div className="mt-3 rounded-md border border-[var(--hairline)] p-3">
-            <p className="text-xs text-[var(--ink-muted)]" data-testid="sync-unreadable">
-              {presentation.sentence}
-            </p>
-            <p className="mt-1 text-[length:var(--text-caption,11px)] text-[var(--ink-muted)]">
+            <p
+              className="text-[length:var(--text-caption,11px)] text-[var(--ink-muted)]"
+              data-testid="sync-unreadable"
+            >
               It moves aside so sync can start again, and is kept for a report. Other devices are
               not affected.
             </p>
@@ -368,11 +369,9 @@ export function SyncDialog({ open, onClose, defaultHost = LOCAL_HOST }: SyncDial
               disabled={busy}
               data-testid="sync-quarantine-record"
               className="mt-2 rounded-md border border-[var(--hairline)] px-2.5 py-1 text-xs hover:bg-black/5 dark:hover:bg-white/10"
-              onClick={() =>
-                void run(() => quarantineSyncRecord(sync.unreadable?.store ?? "group"))
-              }
+              onClick={() => void run(() => quarantineSyncRecord(unreadable.store))}
             >
-              {quarantineLabel(sync.unreadable.store)}
+              {quarantineLabel(unreadable.store)}
             </button>
           </div>
         )}
