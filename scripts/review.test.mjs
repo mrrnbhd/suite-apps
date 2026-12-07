@@ -51,6 +51,45 @@ test("a completed run with no failed items is not a provider failure", () => {
   assert.equal(providerFailure("", completed), false);
 });
 
+test("the report is found after a finding that is full of braces", () => {
+  // Both streams carry review comments and code snippets, so the document is
+  // never reliably the first thing in the text.
+  const noisy =
+    '{"comments":[{"content":"if (x) { y() }"}]}\n' +
+    "reviewing: function f() { return { a: 1 } }\n" +
+    report(["provider"]);
+  assert.equal(providerFailure("", noisy), true);
+  assert.equal(providerFailure(noisy, ""), true);
+});
+
+test("a failed list that names no classification falls through, not to false", () => {
+  // `coverage.failed` present but unclassified is a half-read document, not
+  // evidence that the provider was fine.
+  const unclassified = JSON.stringify({
+    status: "failed",
+    coverage: { failed: [{ path: "a.ts", reason: "unknown" }] },
+  });
+  assert.equal(providerFailure(unclassified, ""), false);
+  // …but if the same run also printed a provider refusal, that still decides.
+  assert.equal(
+    providerFailure(`${unclassified}\n{"type":"error","error":{"type":"MissingSessionID"}}`, ""),
+    true,
+  );
+});
+
+test("the structural verdict wins over the phrase list", () => {
+  // A run that finished with only model or parse failures is not a provider
+  // failure, even when its own findings talk about quota or credentials.
+  const modelOnly = JSON.stringify({
+    status: "failed",
+    coverage: { failed: [{ path: "a.ts", classification: "model" }] },
+    comments: [
+      { path: "a.ts", content: "no quota check, and the API key leaks authentication_error" },
+    ],
+  });
+  assert.equal(providerFailure("", modelOnly), false);
+});
+
 test("a crash with no report falls back to the provider's wire forms", () => {
   const cases = [
     // OpenCode Go refuses a request with no session header, and it is a 400 —
