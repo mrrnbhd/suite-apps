@@ -252,9 +252,11 @@ function ensureSyncServer(root) {
   return run("pnpm", ["--filter", "@suite/sync-server", "run", "build"], root);
 }
 
-export function ensureSuperappModules(root = ROOT) {
+export function ensureSuperappModules(root = ROOT, { reuseExisting = false } = {}) {
   const dist = join(root, "superapps", "desk", "dist", "installedMiniapps.js");
-  if (existsSync(dist)) return Promise.resolve({ ok: true, status: 0, output: "" });
+  if (reuseExisting && existsSync(dist)) {
+    return Promise.resolve({ ok: true, status: 0, output: "" });
+  }
   if (!superappBuilds.has(root)) {
     superappBuilds.set(
       root,
@@ -415,7 +417,10 @@ async function installAndRemove(
  * Returns row facts rather than throwing so the gate can report a failed row and
  * the readiness matrix can print the same columns.
  */
-export async function provePack(pack, { root = ROOT, signing, build = true } = {}) {
+export async function provePack(
+  pack,
+  { root = ROOT, signing, build = true, reuseSuperappModules = false } = {},
+) {
   if (pack === undefined) return failure(undefined, "no pack builder is defined for this row");
   if (signing === undefined || typeof signing.expectedPublicKeyBase64 !== "string") {
     return failure(pack, "no expected public key; a pack is never verified blind");
@@ -521,7 +526,7 @@ export async function provePack(pack, { root = ROOT, signing, build = true } = {
     });
   }
 
-  const modules = await ensureSuperappModules(root);
+  const modules = await ensureSuperappModules(root, { reuseExisting: reuseSuperappModules });
   if (!modules.ok) {
     return failure(pack, `the superapp modules did not compile\n${tail(modules.output)}`, facts);
   }

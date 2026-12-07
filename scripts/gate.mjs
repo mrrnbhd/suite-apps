@@ -418,6 +418,7 @@ for (const entry of build.ok && scripts.ok ? selected : []) {
       proof = await packProofModule.provePack(packProofModule.packForRepo(entry.repo), {
         root: workdir,
         signing: packSigning,
+        reuseSuperappModules: true,
       });
     } catch (error) {
       proof = { ok: false, detail: error instanceof Error ? error.message : String(error) };
@@ -425,9 +426,7 @@ for (const entry of build.ok && scripts.ok ? selected : []) {
     const outcome = packProofModule.packRowOutcome({ checkOk: true, proof });
     const seconds = ((Date.now() - started) / 1000).toFixed(1);
     ok = outcome.ok;
-    detail = outcome.ok
-      ? `passed (pack proof ${seconds}s)`
-      : `${outcome.detail} (${seconds}s)`;
+    detail = outcome.ok ? `passed (pack proof ${seconds}s)` : `${outcome.detail} (${seconds}s)`;
     if (!ok) process.stderr.write(`\n${entry.repo} pack: ${proof.detail}\n`);
   }
 
