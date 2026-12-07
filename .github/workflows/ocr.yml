@@ -74,10 +74,11 @@ jobs:
   review:
     name: ocr
     permissions:
-      # `resolve_outdated: true` resolves the action's own stale threads, which
-      # GitHub gates on repository write access rather than the pull-request
-      # scope. The action fetches the head's objects but never checks out its
-      # files, so no pull request code runs with this token.
+      # `resolve_outdated: true` needs `contents: write`. The upstream action
+      # measured `resolveReviewThread` returning FORBIDDEN with only
+      # `pull-requests: write`; this is the one write scope it needs. The action
+      # fetches the head's objects but never checks out its files, so no pull
+      # request code runs with this token.
       contents: write
       pull-requests: write
     if: |
@@ -136,6 +137,8 @@ jobs:
           sticky_summary: "true"
           incremental: "true"
           resolve_outdated: "true"
+          # Empty on `pull_request_target`: the action's Resolve PR refs step
+          # falls back to the event payload when an input is empty.
           base_ref: ${{ steps.pr.outputs.base_ref }}
           head_sha: ${{ steps.pr.outputs.head_sha }}
           pr_number: ${{ github.event.pull_request.number || github.event.issue.number || inputs.pr_number }}
@@ -169,6 +172,9 @@ jobs:
         run: |
           set -euo pipefail
           export OCR_NO_UPDATE=1
+          # The CLI exits 0 when the key is absent (measured on v1.14.9), so
+          # `set -e` does not need a `|| true` here. The upstream action's own
+          # Configure step runs the same unset under the same shell mode.
           ocr config unset provider
           ocr config set llm.url "https://api.deeprelay.ai/v1"
           ocr config set llm.model "deeprelay/deepseek-v4.1-flash"
@@ -186,14 +192,21 @@ jobs:
           mkdir -p .dev/ocr
           # A branch creation has no usable before SHA; a force push is blocked
           # by the branch policy, so this is a guard, not a normal path.
+          set +e
           if [ -z "${BEFORE}" ] || [ "${BEFORE}" = "0000000000000000000000000000000000000000" ] \
             || ! git cat-file -e "${BEFORE}^{commit}" 2>/dev/null; then
             ocr review --commit "${AFTER}" --effort low --max-tokens-budget 200000 \
-              --format sarif --audience agent --output .dev/ocr/findings.sarif || true
+              --format sarif --audience agent --output .dev/ocr/findings.sarif
           else
             ocr review --from "${BEFORE}" --to "${AFTER}" --effort low \
               --max-tokens-budget 200000 --format sarif --audience agent \
-              --output .dev/ocr/findings.sarif || true
+              --output .dev/ocr/findings.sarif
+          fi
+          rc=$?
+          set -e
+          if [ "${rc}" -ne 0 ]; then
+            echo "::warning title=OCR main review failed::ocr review exited ${rc}; code scanning keeps the previous results."
+            echo "OCR review failed (exit ${rc}); code scanning keeps the previous results." >> "$GITHUB_STEP_SUMMARY"
           fi
       - name: Upload SARIF
         if: hashFiles('.dev/ocr/findings.sarif') != ''
@@ -201,6 +214,13 @@ jobs:
         with:
           sarif_file: .dev/ocr/findings.sarif
           category: ocr/main
+      - name: Report missing SARIF
+        # `continue-on-error` makes the job green; this line is how a provider
+        # failure stays distinguishable from a clean run.
+        if: always() && hashFiles('.dev/ocr/findings.sarif') == ''
+        run: |
+          echo "::warning title=OCR main review produced no SARIF::The review did not write .dev/ocr/findings.sarif; code scanning keeps the previous results."
+          echo "OCR produced no SARIF; code scanning keeps the previous results." >> "$GITHUB_STEP_SUMMARY"
       - name: Summarize
         if: always() && hashFiles('.dev/ocr/findings.sarif') != ''
         run: |
