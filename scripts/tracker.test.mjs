@@ -140,6 +140,54 @@ describe("the nightly audit names what a person would otherwise check by hand", 
     assert.deepEqual(result.problems, []);
   });
 
+  it("flags a task body without Context, Done when or Verification", () => {
+    const result = auditIssue({
+      number: 1,
+      labels: ["kind:task", "priority:p1"],
+      state: "OPEN",
+      parent: 630,
+      body: "## Proposal\n\nSplit the stages.\n\n## Acceptance\n\nA failure names its stage.",
+      createdAt: "2026-12-09T10:00:00Z",
+    });
+    assert.deepEqual(result.problems, [
+      "task body has no context, done when, verification heading",
+    ]);
+  });
+
+  it("accepts a task body with the three headings, in any case and depth", () => {
+    const result = auditIssue({
+      number: 1,
+      labels: ["kind:task", "priority:p1"],
+      state: "OPEN",
+      parent: 630,
+      body: "## Context\n\nWhy.\n\n### Done when\n\nWhat.\n\n## verification\n\n`node scripts/gate.mjs --only canvas`",
+      createdAt: "2026-12-09T10:00:00Z",
+    });
+    assert.deepEqual(result.problems, []);
+  });
+
+  it("leaves the body rule to the caller that fetched a body", () => {
+    const result = auditIssue({
+      number: 1,
+      labels: ["kind:task", "priority:p1"],
+      state: "OPEN",
+      parent: 630,
+    });
+    assert.deepEqual(result.problems, []);
+  });
+
+  it("does not hold an issue opened before the rule to it", () => {
+    const result = auditIssue({
+      number: 602,
+      labels: ["kind:task", "priority:p2"],
+      state: "OPEN",
+      parent: 675,
+      body: "## Proposal\n\nShard the rows.",
+      createdAt: "2026-12-03T10:00:00Z",
+    });
+    assert.deepEqual(result.problems, []);
+  });
+
   it("exempts an epic, an idea and a closed issue from the parent rule", () => {
     for (const issue of [
       { number: 1, labels: ["kind:epic"], state: "OPEN", parent: null },

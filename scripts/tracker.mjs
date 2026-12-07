@@ -155,7 +155,34 @@ export function checkPullRequest({ body, labels }) {
  * may be intentionally unlabeled while it is being triaged, so the audit reports
  * it rather than pretending the tree is clean.
  */
-export function auditIssue({ number, labels, state, parent }) {
+/**
+ * The three headings a task body must carry, matched case-insensitively.
+ *
+ * Kept to three on purpose. `Context`, `Done when` and `Verification` are what a
+ * pull request cannot supply later: why the change exists, what must be true, and
+ * the command that proves it. A longer list would stop being read, and the point
+ * of the audit is that a person acts on it.
+ */
+const REQUIRED_TASK_HEADINGS = ["context", "done when", "verification"];
+
+/**
+ * When the body rule starts applying.
+ *
+ * The 58 tasks opened before this date were written without a template, and the
+ * epic rewrite replaces them rather than editing them in place. Holding the whole
+ * backlog to a rule it never had would fill the nightly report with 47 lines that
+ * nobody acts on, which is how a check stops being read.
+ */
+export const BODY_RULE_FROM = "2026-12-08T00:00:00Z";
+
+/** The `##` headings a body carries, lowercased and trimmed. */
+export function headingsOf(body) {
+  return [...String(body ?? "").matchAll(/^#{2,3}[ \t]+(.+?)[ \t]*$/gm)].map((match) =>
+    match[1].toLowerCase(),
+  );
+}
+
+export function auditIssue({ number, labels, state, parent, body, createdAt }) {
   const names = labels ?? [];
   const problems = [];
 
@@ -171,6 +198,19 @@ export function auditIssue({ number, labels, state, parent }) {
   // is about. An epic, an idea and a closed issue are exempt.
   if (state === "OPEN" && kinds.includes("kind:task") && (parent ?? null) === null) {
     problems.push("a task with no parent epic");
+  }
+
+  // The body shape, only where a body was supplied. Callers that do not fetch one
+  // keep the label and parent checks rather than reporting a false gap.
+  if (
+    body !== undefined &&
+    state === "OPEN" &&
+    kinds.includes("kind:task") &&
+    (createdAt ?? "") >= BODY_RULE_FROM
+  ) {
+    const headings = headingsOf(body);
+    const missing = REQUIRED_TASK_HEADINGS.filter((heading) => !headings.includes(heading));
+    if (missing.length > 0) problems.push(`task body has no ${missing.join(", ")} heading`);
   }
 
   return { number, problems };
@@ -202,7 +242,7 @@ function openIssues() {
       repository(owner: "mrrnbhd", name: "suite-apps") {
         issues(states: OPEN, first: 100, after: $cursor) {
           pageInfo { hasNextPage endCursor }
-          nodes { number state labels(first: 20) { nodes { name } } parent { number } }
+          nodes { number state body createdAt labels(first: 20) { nodes { name } } parent { number } }
         }
       }
     }`;
@@ -217,6 +257,8 @@ function openIssues() {
       issues.push({
         number: node.number,
         state: node.state,
+        body: node.body ?? "",
+        createdAt: node.createdAt ?? "",
         labels: node.labels.nodes.map((label) => label.name),
         parent: node.parent?.number ?? null,
       });
