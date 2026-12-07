@@ -430,6 +430,18 @@ export async function provePack(pack, { root = ROOT, signing, build = true } = {
       buildDetail: "no source manifest",
     });
   }
+  if (source === null || typeof source !== "object" || Array.isArray(source)) {
+    return failure(pack, `${pack.sourceManifest} must be a JSON object`, {
+      buildOk: false,
+      buildDetail: "invalid source manifest",
+    });
+  }
+  if (typeof source.version !== "string" || source.version.trim().length === 0) {
+    return failure(pack, `${pack.sourceManifest} has no version`, {
+      buildOk: false,
+      buildDetail: "invalid source manifest",
+    });
+  }
 
   const archivePath = archivePathFor(pack, source.version, root);
   if (build) {

@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, describe, it } from "node:test";
 import { generateMiniappKeyPair } from "@suite/miniapp";
-import { gateSigningKey, inspectArchive, packRowOutcome } from "./lib/packProof.mjs";
+import { gateSigningKey, inspectArchive, packRowOutcome, provePack } from "./lib/packProof.mjs";
 import { bundleMiniapp, explicitKeySupplied, resolveExpectedPublicKey } from "./miniapp.mjs";
 
 const roots = [];
@@ -72,6 +72,29 @@ describe("the gate pack proof", () => {
 
     const right = await inspectArchive(outPath, signing.publicKeyBase64);
     assert.equal(right.signature, true);
+  });
+
+  it("fails cleanly when the source manifest has no version", async () => {
+    const root = mkdtempSync(join(tmpdir(), "suite-pack-source-"));
+    roots.push(root);
+    mkdirSync(join(root, "miniapps", "demo", "pack"), { recursive: true });
+    writeFileSync(
+      join(root, "miniapps", "demo", "pack", "miniapp.json"),
+      JSON.stringify({ id: "demo" }),
+    );
+    const proof = await provePack(
+      {
+        app: "demo",
+        repo: "demo",
+        name: "Demo",
+        sourceManifest: "miniapps/demo/pack/miniapp.json",
+        devDir: "miniapps/demo/.dev",
+      },
+      { root, signing: { mode: "pinned", expectedPublicKeyBase64: "unused" } },
+    );
+    assert.equal(proof.ok, false);
+    assert.equal(proof.buildOk, false);
+    assert.match(proof.detail, /has no version/u);
   });
 
   it("shares one gate key between concurrent callers", async () => {
