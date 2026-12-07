@@ -257,7 +257,11 @@ export function ensureSuperappModules(root = ROOT) {
       Promise.resolve().then(() => {
         const sync = ensureSyncServer(root);
         if (sync.status !== 0) return sync;
-        return run("pnpm", ["--filter", "@suite/desk", "exec", "tsc", "-p", "tsconfig.build.json"], root);
+        return run(
+          "pnpm",
+          ["--filter", "@suite/desk", "exec", "tsc", "-p", "tsconfig.build.json"],
+          root,
+        );
       }),
     );
   }
