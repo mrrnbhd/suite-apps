@@ -78,6 +78,21 @@ describe("the sync store's typed refusals", () => {
     await expect(pending).rejects.toMatchObject({ _tag: "SyncStoreError" });
   });
 
+  it("tells a mistyped friend code apart from a file that could not be written", async () => {
+    // The book's refusal is a sentence about the code somebody typed; relabelling it as a file
+    // failure sends them to look at a file instead of at the field in front of them.
+    const store = createContactsStore(port());
+    const caught = await store.remember([], { code: "not-a-code", name: "x" } as never).then(
+      () => null,
+      (error: unknown) => error,
+    );
+    expect(caught).toBeInstanceOf(SyncStoreError);
+    if (!(caught instanceof SyncStoreError)) throw new Error("the book did not refuse");
+    expect(caught.message).not.toContain("could not be written");
+    expect(caught.message).toContain("symbols");
+    expect(caught.corrupt).toBe(false);
+  });
+
   it("rejects rather than throwing for a key package the library refuses", async () => {
     const store = createPendingStore(port(), workspaceId);
     const pending = store.save(

@@ -31,6 +31,28 @@ export interface SyncDialogProps {
 
 const LOCAL_HOST = "ws://127.0.0.1:8787/sync";
 
+/**
+ * The one action for a record that cannot be read, named by what is lost.
+ *
+ * "Clear" is the frame; the noun is what makes it a decision somebody can take. A start-over for
+ * the group is a different act from forgetting a contact list, and a person choosing between
+ * them is entitled to know which they are doing.
+ */
+function clearLabel(store: "group" | "cursor" | "pending" | "relay" | "contacts"): string {
+  switch (store) {
+    case "contacts":
+      return "Start the contact list over";
+    case "pending":
+      return "Drop the unfinished join";
+    case "cursor":
+      return "Start the catch-up over";
+    case "relay":
+      return "Forget the relay address";
+    case "group":
+      return "Start this workspace's sync over";
+  }
+}
+
 /** Which question the dialog is asking. One at a time, and each ends somewhere. */
 type Step =
   | { readonly name: "main" }
@@ -52,6 +74,7 @@ export function SyncDialog({ open, onClose, defaultHost = LOCAL_HOST }: SyncDial
   const exportKit = useCanvasStore((state) => state.exportKit);
   const importKit = useCanvasStore((state) => state.importKit);
   const declineKit = useCanvasStore((state) => state.declineKit);
+  const clearSyncRecord = useCanvasStore((state) => state.clearSyncRecord);
 
   const [host, setHost] = useState(defaultHost);
   const [fingerprint, setFingerprint] = useState("");
@@ -86,7 +109,11 @@ export function SyncDialog({ open, onClose, defaultHost = LOCAL_HOST }: SyncDial
   if (!open) return null;
 
   const state = sync?.status ?? null;
-  const presentation = syncPresentation({ state, people: sync?.members.length ?? 0 });
+  const presentation = syncPresentation({
+    state,
+    people: sync?.members.length ?? 0,
+    unreadable: sync?.unreadable?.store,
+  });
   const shared = state !== null && state.state !== "off";
   const waiting = state?.state === "waiting";
   const removed = state?.state === "removed";
@@ -325,6 +352,26 @@ export function SyncDialog({ open, onClose, defaultHost = LOCAL_HOST }: SyncDial
           <p role="alert" data-testid="sync-problem" className="mt-3 text-xs text-red-600">
             {problem}
           </p>
+        )}
+
+        {sync?.unreadable === undefined ? null : (
+          <div className="mt-3 rounded-md border border-[var(--hairline)] p-3">
+            <p className="text-xs text-[var(--ink-muted)]" data-testid="sync-unreadable">
+              {presentation.sentence}
+            </p>
+            <p className="mt-1 text-[length:var(--text-caption,11px)] text-[var(--ink-muted)]">
+              Clearing it starts sync for this workspace over. Other devices are not affected.
+            </p>
+            <button
+              type="button"
+              disabled={busy}
+              data-testid="sync-clear-record"
+              className="mt-2 rounded-md border border-[var(--hairline)] px-2.5 py-1 text-xs hover:bg-black/5 dark:hover:bg-white/10"
+              onClick={() => void run(() => clearSyncRecord(sync.unreadable?.store ?? "group"))}
+            >
+              {clearLabel(sync.unreadable.store)}
+            </button>
+          </div>
         )}
 
         <div className="mt-4 flex justify-end">

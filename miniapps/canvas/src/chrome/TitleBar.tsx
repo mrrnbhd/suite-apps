@@ -104,7 +104,11 @@ export function TitleBar({
 
   // The button and the dialog read one decision, so they cannot disagree.
   const people = sync?.members.length ?? 0;
-  const presentation = syncPresentation({ state: sync?.status ?? null, people });
+  const presentation = syncPresentation({
+    state: sync?.status ?? null,
+    people,
+    unreadable: sync?.unreadable?.store,
+  });
 
   return (
     <MenuBar

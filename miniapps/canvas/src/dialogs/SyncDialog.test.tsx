@@ -49,6 +49,41 @@ afterEach(() => {
 });
 
 describe("the sync dialog", () => {
+  it("offers clearing the record that could not be read, and nothing else", () => {
+    // The strict store rule refuses to start over a damaged record; this is the door out. The
+    // pill must not say "local" and the dialog must not leave a person with no action.
+    const clearSyncRecord = vi.fn(async () => {});
+    useCanvasStore.setState({
+      clearSyncRecord,
+      sync: {
+        workspaceId,
+        deviceId: thisDevice.deviceId,
+        status: { state: "off" },
+        members: [],
+        friendCode,
+        contacts: [],
+        unreadable: {
+          store: "group",
+          message: "The group file exists but could not be understood.",
+        },
+      },
+    });
+    render(<SyncDialog open onClose={vi.fn()} />);
+
+    expect(screen.getByTestId("sync-unreadable")).toHaveTextContent(/could not be read/u);
+    expect(screen.getByTestId("sync-unreadable")).not.toHaveTextContent(/Nobody else/u);
+    fireEvent.click(screen.getByTestId("sync-clear-record"));
+
+    // The record that failed, named by the adapter — not a generic reset.
+    expect(clearSyncRecord).toHaveBeenCalledWith("group");
+  });
+
+  it("offers no door when nothing failed to read", () => {
+    open({ status: { state: "off" } });
+    expect(screen.queryByTestId("sync-clear-record")).toBeNull();
+    expect(screen.queryByTestId("sync-unreadable")).toBeNull();
+  });
+
   it("offers the two errands when nobody else has a copy", () => {
     open({ status: { state: "off" } });
     expect(screen.getByTestId("sync-dialog")).toHaveAttribute("data-face", "local");

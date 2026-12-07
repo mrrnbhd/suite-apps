@@ -29,6 +29,13 @@ export const Conflict: Story = {
   args: { situation: "conflict", label: "Conflict" },
 };
 
+export const Unreadable: Story = {
+  // A workspace whose record could not be read is not a local-only workspace: the pill must not
+  // be allowed to say "nobody else has a copy" when that is the thing that failed to load.
+  // The interaction assertion lives where the pill is composed, in Canvas's `syncState` test.
+  args: { situation: "unreadable", label: "Sync unavailable" },
+};
+
 export const PeerCount: Story = {
   args: {
     situation: "synced",

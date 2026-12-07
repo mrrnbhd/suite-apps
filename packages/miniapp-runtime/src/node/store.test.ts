@@ -4,7 +4,7 @@ import { join } from "node:path";
 
 import { Effect } from "effect";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-
+import { DocumentStoreError } from "../errors.js";
 import { MainDocumentStore, type StoredDocument } from "./store.js";
 
 const encoder = new TextEncoder();
@@ -215,6 +215,59 @@ describe("MainDocumentStore", () => {
     doc.value = "recovered";
     await store.flush();
     await expect(store.settled()).resolves.toBeUndefined();
+  });
+
+  it("should fail writeEffect with a DocumentStoreError rather than dying", async () => {
+    // `Effect.promise` turns a rejecting promise into a defect, so the declared error channel
+    // was empty: `Effect.result` could only ever show a Die, and a caller that switched on
+    // `_tag` was reading a channel nothing could enter.
+    const { doc, path } = await fixture();
+    const store = new MainDocumentStore({
+      doc,
+      path,
+      serialize: () => {
+        throw new Error("disk full");
+      },
+      logWriteError: () => {},
+    });
+
+    const outcome = await Effect.runPromise(Effect.result(store.writeEffect()));
+    expect(outcome._tag).toBe("Failure");
+    if (outcome._tag !== "Failure") throw new Error("the write was reported as settled");
+    expect(outcome.failure).toBeInstanceOf(DocumentStoreError);
+    expect(outcome.failure._tag).toBe("DocumentStoreError");
+    expect(outcome.failure.operation).toBe("serialize");
+    expect(outcome.failure.message).toBe("disk full");
+  });
+
+  it("should hand settled() the failure the write recorded, not a rebuilt one", async () => {
+    // The operation and the rejection under it are what a caller needs to say which step
+    // failed; rebuilding from the message string loses both.
+    const { doc, path } = await fixture();
+    const rejecting: Array<{ code: string }> = [];
+    const store = new MainDocumentStore({
+      doc,
+      path,
+      serialize: (current) => current.getSnapshot(),
+      prepareDirectory: () => {
+        const error = Object.assign(new Error("disk full"), { code: "ENOSPC" });
+        rejecting.push(error);
+        return Promise.reject(error);
+      },
+      logWriteError: () => {},
+    });
+
+    await store.flush();
+    const caught = await store.settled().then(
+      () => null,
+      (error: unknown) => error,
+    );
+    expect(caught).toBeInstanceOf(DocumentStoreError);
+    if (!(caught instanceof DocumentStoreError)) throw new Error("settled rebuilt the failure");
+    expect(caught.operation).toBe("prepare");
+    // The rejection itself, not a string made from it.
+    expect(caught.cause).toBe(rejecting[0]);
+    expect(caught.cause).toMatchObject({ code: "ENOSPC" });
   });
 
   it("should serialise a promise write and an Effect write on one chain", async () => {

@@ -2,7 +2,8 @@ import { Effect, Schema } from "effect";
 
 import type { SyncStoreError } from "../errors.js";
 import { jsonRecord } from "./codecs.js";
-import { SYNC_STORE_ROOT, type SyncStoreFiles } from "./port.js";
+import { storePath } from "./paths.js";
+import type { SyncStoreFiles } from "./port.js";
 import { encodeRecord, loadRecord, removeRecord, writeRecord } from "./record.js";
 
 /**
@@ -54,7 +55,7 @@ export function createCursorStore(
   files: SyncStoreFiles,
   workspaceId: string,
 ): CursorStore & CursorStoreEffect {
-  const target = `${SYNC_STORE_ROOT}/cursors/${workspaceId}.json`;
+  const target = storePath("cursor", workspaceId);
 
   const loadEffect = (): Effect.Effect<number | null, SyncStoreError> =>
     loadRecord(files, "cursor", target, cursorRecord).pipe(

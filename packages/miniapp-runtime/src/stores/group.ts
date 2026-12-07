@@ -3,7 +3,8 @@ import { Effect } from "effect";
 
 import { SyncStoreError } from "../errors.js";
 import { groupRecord } from "./codecs.js";
-import { SYNC_STORE_ROOT, type SyncStoreFiles } from "./port.js";
+import { storePath } from "./paths.js";
+import type { SyncStoreFiles } from "./port.js";
 import { encodeRecord, loadRecord, readRecord, writeRecord } from "./record.js";
 
 /**
@@ -37,8 +38,8 @@ export function createGroupStore(
   files: SyncStoreFiles,
   workspaceId: string,
 ): GroupStore & GroupStoreEffect {
-  const target = `${SYNC_STORE_ROOT}/groups/${workspaceId}.mls`;
-  const marker = `${SYNC_STORE_ROOT}/groups/${workspaceId}.owner`;
+  const target = storePath("group", workspaceId);
+  const marker = `${target}.owner`;
   const ownership = new TextEncoder().encode("owned\n");
 
   const loadEffect = (): Effect.Effect<DeviceGroup | null, SyncStoreError> =>

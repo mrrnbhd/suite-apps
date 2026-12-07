@@ -61,7 +61,14 @@ export class MainDocumentStore<Doc extends StoredDocument<Snapshot>, Snapshot> {
   readonly #logWriteError: ((error: unknown) => void) | undefined;
   #doc: Doc;
   #saveTimer: ReturnType<typeof setTimeout> | null = null;
-  #lastError: string | null = null;
+  /**
+   * The last write's failure, kept whole.
+   *
+   * `settled` hands this value back rather than rebuilding it from the message: the operation
+   * that failed and the rejection under it are what a caller needs, and a message string has
+   * neither.
+   */
+  #failure: DocumentStoreError | null = null;
   /**
    * The write chain: every writer, promise or Effect, appends to this one promise.
    *
@@ -99,7 +106,7 @@ export class MainDocumentStore<Doc extends StoredDocument<Snapshot>, Snapshot> {
 
   /** The last write's message, or null after a successful write. */
   get lastError(): string | null {
-    return this.#lastError;
+    return this.#failure?.message ?? null;
   }
 
   snapshot(): Uint8Array {
@@ -151,15 +158,26 @@ export class MainDocumentStore<Doc extends StoredDocument<Snapshot>, Snapshot> {
   writeEffect(): Effect.Effect<void, DocumentStoreError> {
     // The same chain `flush` uses, so an Effect caller and a promise caller cannot write at
     // once; the Effect is only how this caller sees the outcome.
-    return Effect.suspend(() => Effect.promise(() => this.#append()));
+    //
+    // `tryPromise` rather than `promise`: the chain's link rejects with a `DocumentStoreError`,
+    // and `Effect.promise` would turn that rejection into a defect — a Die with an empty error
+    // channel. `suspend` keeps the chain from starting until the Effect runs, so building it is
+    // still free.
+    return Effect.suspend(() =>
+      Effect.tryPromise({
+        try: () => this.#append(),
+        catch: (cause) =>
+          cause instanceof DocumentStoreError ? cause : new DocumentStoreError("write", cause),
+      }),
+    );
   }
 
   /**
    * Wait for the write already in flight, without starting one.
    *
-   * A write that failed is not settled: its `DocumentStoreError` is the last thing that
-   * happened, so `settled` rejects with it. A caller that only wanted durability must not be
-   * told the document reached disk when it did not.
+   * A write that failed is not settled: the `DocumentStoreError` it failed with is the last
+   * thing that happened, so `settled` rejects with that same value. A caller that only wanted
+   * durability must not be told the document reached disk when it did not.
    */
   settled(): Promise<void> {
     return this.#writing.then(() => this.#rejectIfFailed());
@@ -210,26 +228,24 @@ export class MainDocumentStore<Doc extends StoredDocument<Snapshot>, Snapshot> {
     return link;
   }
 
-  /** One write, recording its outcome for `lastError`. */
+  /** One write, recording its outcome for `lastError` and `settled`. */
   #run(): Promise<void> {
     return Effect.runPromise(this.#write()).then(
       () => {
-        this.#lastError = null;
+        this.#failure = null;
       },
       (error: DocumentStoreError) => {
-        this.#lastError = error.message;
+        this.#failure = error;
         this.#logWriteError?.(error);
         return Promise.reject(error);
       },
     );
   }
 
-  /** Refuse when the last write recorded a failure, so a writer is never told it settled. */
+  /** Reject with the failure the last write recorded, so a writer is never told it settled. */
   #rejectIfFailed(): Promise<void> {
-    const message = this.#lastError;
-    return message === null
-      ? Promise.resolve()
-      : Promise.reject(new DocumentStoreError("write", new Error(message)));
+    const failure = this.#failure;
+    return failure === null ? Promise.resolve() : Promise.reject(failure);
   }
 
   #write(): Effect.Effect<void, DocumentStoreError> {
@@ -238,7 +254,6 @@ export class MainDocumentStore<Doc extends StoredDocument<Snapshot>, Snapshot> {
         Promise.resolve().then(() => this.#serialize(this.#doc)),
       );
       yield* this.#prepare(contents);
-      this.#lastError = null;
     });
   }
 

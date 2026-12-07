@@ -8,9 +8,10 @@ import {
 } from "@suite/sync";
 import { Effect } from "effect";
 
-import type { SyncStoreError } from "../errors.js";
+import { SyncStoreError } from "../errors.js";
 import { jsonRecord } from "./codecs.js";
-import { SYNC_STORE_ROOT, type SyncStoreFiles } from "./port.js";
+import { storePath } from "./paths.js";
+import type { SyncStoreFiles } from "./port.js";
 import { asWriteFailure, encodeRecord, loadRecord, writeRecord } from "./record.js";
 
 /**
@@ -25,8 +26,10 @@ import { asWriteFailure, encodeRecord, loadRecord, writeRecord } from "./record.
  * Canvas and Planner can each make their own trust decision. Nothing here decides whether an
  * invitation is acceptable — `resolveFriendInvite` stays in the app.
  *
- * A file this build cannot read is treated as empty rather than crashing the app. The original
- * is left alone, so a newer build can still recover it.
+ * A file this build cannot read is a failure, not an empty list: a contacts file that decoded
+ * to nothing would drop every saved person and forget the relay pin with them. The bytes are
+ * left in place for a build that can read them, and the app tells the person which record is
+ * damaged and offers to clear it.
  */
 const contactsRecord = jsonRecord(contactsFileSchema, { pretty: true });
 
@@ -58,8 +61,16 @@ export interface ContactsStoreEffect {
   ): Effect.Effect<readonly SyncContact[], SyncStoreError>;
 }
 
+/**
+ * The contact book's own validation is not a write failure.
+ *
+ * `addToBook` refuses a mistyped code, a key that does not match its code, and a code that
+ * already belongs to another device, each with a sentence written for the person holding the
+ * device. That refusal says what to correct; "The contacts file could not be written." says
+ * where to look, and it is the wrong place. `fromBook` carries the book's sentence through.
+ */
 export function createContactsStore(files: SyncStoreFiles): ContactsStore & ContactsStoreEffect {
-  const target = `${SYNC_STORE_ROOT}/contacts.json`;
+  const target = storePath("contacts", "");
 
   const save = (
     contacts: readonly SyncContact[],
@@ -76,6 +87,27 @@ export function createContactsStore(files: SyncStoreFiles): ContactsStore & Cont
       Effect.map((file) => (file === null ? [] : file.contacts)),
     );
 
+  /** Run one book operation; its throw is the book's refusal, then the write follows. */
+  const fromBook = (
+    run: () => readonly SyncContact[],
+    fallback: string,
+  ): Effect.Effect<readonly SyncContact[], SyncStoreError> =>
+    Effect.suspend(() =>
+      Effect.try({
+        try: run,
+        // The book refuses invalid input with a sentence written for the person. That is an
+        // input refusal, not a write failure: nothing was written and there is no file to
+        // look at, so the message stays the book's.
+        catch: (cause) =>
+          new SyncStoreError(
+            "contacts",
+            "write",
+            cause,
+            cause instanceof Error && cause.message.length > 0 ? cause.message : fallback,
+          ),
+      }),
+    ).pipe(Effect.flatMap((contacts) => save(contacts)));
+
   /** Add or complete a contact, and hand back the list that was written. */
   const rememberEffect = (
     contacts: readonly SyncContact[],
@@ -83,12 +115,16 @@ export function createContactsStore(files: SyncStoreFiles): ContactsStore & Cont
   ): Effect.Effect<readonly SyncContact[], SyncStoreError> =>
     // Deferred: the book operations validate their input and can refuse, and the caller
     // awaits a promise — a throw from building the Effect would escape its `catch`.
-    Effect.suspend(() => save(addToBook(contacts, input))).pipe(asWriteFailure("contacts"));
+    fromBook(() => addToBook(contacts, input), "That contact could not be added.").pipe(
+      asWriteFailure("contacts"),
+    );
 
   const forgetEffect = (
     contacts: readonly SyncContact[],
     code: string,
   ): Effect.Effect<readonly SyncContact[], SyncStoreError> =>
+    // `removeFromBook` answers an unreadable code with the list unchanged rather than refusing,
+    // so this needs no book refusal at all.
     Effect.suspend(() => save(removeFromBook(contacts, code))).pipe(asWriteFailure("contacts"));
 
   /**
@@ -102,9 +138,10 @@ export function createContactsStore(files: SyncStoreFiles): ContactsStore & Cont
     invite: Parameters<typeof learnContact>[1],
     now?: Date,
   ): Effect.Effect<readonly SyncContact[], SyncStoreError> =>
-    Effect.suspend(() => save(learnContact(contacts, invite, now ?? new Date()))).pipe(
-      asWriteFailure("contacts"),
-    );
+    fromBook(
+      () => learnContact(contacts, invite, now ?? new Date()),
+      "That contact could not be updated.",
+    ).pipe(asWriteFailure("contacts"));
 
   return {
     load: () => Effect.runPromise(loadEffect()),

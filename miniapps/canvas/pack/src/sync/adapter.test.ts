@@ -173,6 +173,84 @@ function joined(epoch: number) {
 }
 
 describe("the pack's sync adapter", () => {
+  it("answers a damaged record with a sentence and the record, not a rejected boot", async () => {
+    // `ensure()` used to await `createPackSyncService` with no catch, so a damaged record
+    // rejected every call: `status()` threw, nothing drew, and the pill said local. The strict
+    // rule is right; leaving it with no door was not. This is the sentence and the fact.
+    const files = fakeFiles();
+    files.map.set(`sync/groups/${workspaceId}.mls`, new TextEncoder().encode("not a group"));
+    const adapter = createPackSyncAdapter({
+      files,
+      relay: fakeRelay().relay,
+      workspaceId: () => workspaceId,
+    });
+
+    const info = await adapter.status();
+    expect(info.status.state).toBe("off");
+    expect(info.unreadable).toEqual({
+      store: "group",
+      message: "The group file exists but could not be understood.",
+    });
+    expect(info.problem).toBe("The group file exists but could not be understood.");
+  });
+
+  it("clears the one record it reported, and only that one", async () => {
+    const files = fakeFiles();
+    files.map.set(`sync/groups/${workspaceId}.mls`, new TextEncoder().encode("not a group"));
+    const adapter = createPackSyncAdapter({
+      files,
+      relay: fakeRelay().relay,
+      workspaceId: () => workspaceId,
+    });
+    await adapter.status();
+
+    // A record the host did not report is not the caller's to wipe, even by name: the door is
+    // for the damage that was found, not a general reset button.
+    const refused = await adapter.clearRecord("contacts");
+    expect(refused.unreadable?.store).toBe("group");
+    expect(files.map.has(`sync/groups/${workspaceId}.mls`)).toBe(true);
+
+    const cleared = await adapter.clearRecord("group");
+    expect(files.map.has(`sync/groups/${workspaceId}.mls`)).toBe(false);
+    expect(cleared.unreadable).toBeUndefined();
+    expect(cleared.problem).toBeUndefined();
+  });
+
+  it("drops the ownership marker with the group, so it cannot claim a new one", async () => {
+    // The marker says this device started the group. Clearing the group and leaving the marker
+    // would let it claim ownership of a group somebody else created, which the marker exists to
+    // prevent, so the two files go together.
+    const files = fakeFiles();
+    files.map.set(`sync/groups/${workspaceId}.mls`, new TextEncoder().encode("not a group"));
+    files.map.set(`sync/groups/${workspaceId}.mls.owner`, new TextEncoder().encode("owned\n"));
+    const adapter = createPackSyncAdapter({
+      files,
+      relay: fakeRelay().relay,
+      workspaceId: () => workspaceId,
+    });
+    await adapter.status();
+
+    await adapter.clearRecord("group");
+    expect(files.map.has(`sync/groups/${workspaceId}.mls`)).toBe(false);
+    expect(files.map.has(`sync/groups/${workspaceId}.mls.owner`)).toBe(false);
+  });
+
+  it("keeps sync working when the damaged record is the pending join", async () => {
+    // The deliberate exception: a pending join is disposable, so it never reaches the person.
+    const files = fakeFiles();
+    files.map.set(`sync/pending/${workspaceId}.json`, new TextEncoder().encode('{"private":{}}'));
+    const adapter = createPackSyncAdapter({
+      files,
+      relay: fakeRelay().relay,
+      workspaceId: () => workspaceId,
+    });
+
+    const info = await adapter.status();
+    expect(info.unreadable).toBeUndefined();
+    expect(info.problem).toBeUndefined();
+    expect(files.map.has(`sync/pending/${workspaceId}.json`)).toBe(false);
+  });
+
   it("refuses without the relay capability, and says why", async () => {
     const adapter = createPackSyncAdapter({
       files: fakeFiles(),

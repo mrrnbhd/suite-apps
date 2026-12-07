@@ -99,8 +99,8 @@ describe("the shared desktop stores", () => {
 
   it("refuses a corrupt file as damage instead of reading it as a first run", async () => {
     // A file that exists but does not decode is not "nothing saved". Reading it as empty would
-    // drop a group, a cursor or a pending join and start the workspace over, which is the one
-    // thing these files exist to prevent, so every store reports it as `SyncStoreError`.
+    // drop a group, a cursor, a relay pin or a contact list and start the workspace over, which
+    // is the one thing these files exist to prevent, so those four report it as `SyncStoreError`.
     const dataDir = await folder();
     const stores = storesFor(dataDir);
     const sync = join(dataDir, "sync");
@@ -111,14 +111,12 @@ describe("the shared desktop stores", () => {
     await writeFile(join(sync, "groups", `${workspaceId}.mls`), "not a group");
     await writeFile(join(sync, "cursors", `${workspaceId}.json`), "{");
     await writeFile(join(sync, "relays", `${workspaceId}.json`), '{"superapp":42}');
-    await writeFile(join(sync, "pending", `${workspaceId}.json`), '{"private":{}}');
     await writeFile(join(sync, "contacts.json"), '{"version":1,"contacts":[{"code":"nope"}]}');
 
     for (const [name, load] of [
       ["group", () => stores.group.load()],
       ["cursor", () => stores.cursor.load()],
       ["relay", () => stores.relay.load()],
-      ["pending", () => stores.pending.load()],
       ["contacts", () => stores.contacts.load()],
     ] as const) {
       const caught = await load().then(
@@ -131,6 +129,45 @@ describe("the shared desktop stores", () => {
       expect(caught.store).toBe(name);
       expect(caught.message).toContain("could not be understood");
     }
+  });
+
+  it("clears a corrupt pending join and reads it as nothing pending", async () => {
+    // The one deliberate exception, recorded in `decisions.md`. A pending join is the most
+    // disposable record: losing it means asking for a new invitation. Refusing construction
+    // over it would take sync down for every device with an invitation in flight, which is a
+    // key-package encoding change away and is not the silent drop the strict rule prevents.
+    const dataDir = await folder();
+    const stores = storesFor(dataDir);
+    const sync = join(dataDir, "sync");
+    await mkdir(join(sync, "pending"), { recursive: true });
+    const target = join(sync, "pending", `${workspaceId}.json`);
+    await writeFile(target, '{"private":{}}');
+
+    expect(await stores.pending.load()).toBeNull();
+    // Cleared, not merely ignored: the next launch is not asked to read it again.
+    await expect(stat(target)).rejects.toMatchObject({ code: "ENOENT" });
+  });
+
+  it("clears a pending join whose keys are not base64", async () => {
+    // Damage inside a record whose shape matched is the same case, so both go through one door.
+    const dataDir = await folder();
+    const stores = storesFor(dataDir);
+    const sync = join(dataDir, "sync");
+    await mkdir(join(sync, "pending"), { recursive: true });
+    const target = join(sync, "pending", `${workspaceId}.json`);
+    await writeFile(
+      target,
+      JSON.stringify({
+        version: 1,
+        name: "a device",
+        keyPackage: "AAAA",
+        host: "ws://127.0.0.1:8787/sync",
+        private: { initPrivateKey: "!!", hpkePrivateKey: "!!", signaturePrivateKey: "!!" },
+      }),
+    );
+
+    expect(await stores.pending.load()).toBeNull();
+    await expect(stat(target)).rejects.toMatchObject({ code: "ENOENT" });
   });
 
   it("still answers an absent file with nothing saved", async () => {

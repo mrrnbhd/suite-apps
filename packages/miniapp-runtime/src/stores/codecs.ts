@@ -6,8 +6,10 @@ import { Effect, Schema, SchemaIssue } from "effect";
  *
  * Each codec is bytes in, the domain value out, and the reverse for a write, so a store has
  * one decode and one encode and no hand-written predicate that can drift from its writer. A
- * file whose bytes do not decode is `null` at the store (see `decodeOrNull`), because a
- * truncated sync file must not stop a workspace that still has its document.
+ * file whose bytes do not decode is a `SyncStoreError` with `corrupt: true` at the store (see
+ * `loadRecord`), never `null`: a truncated sync file must not be read as "nothing saved".
+ * The one exception is the pending join, which `loadDisposableRecord` clears instead, and
+ * `decisions.md` records why.
  *
  * The bytes themselves are not a Schema. A record decodes because its *text* is decoded by a
  * `Schema` exactly once, and the MLS group decodes through `@suite/sync`'s own codec, wrapped

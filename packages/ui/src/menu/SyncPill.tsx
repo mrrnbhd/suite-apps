@@ -12,7 +12,14 @@ export type SyncSituation =
   | "asleep"
   | "waiting"
   | "refused"
-  | "removed";
+  | "removed"
+  /**
+   * A sync record could not be read, so nothing about sharing is known.
+   *
+   * Not `local`: whether anyone else has a copy is exactly what failed to load, and the pill is
+   * the one place a person reads that answer.
+   */
+  | "unreadable";
 
 export interface SyncPillProps extends Omit<ComponentProps<"button">, "children" | "role"> {
   readonly situation: SyncSituation;
@@ -39,6 +46,7 @@ const SITUATION_DOT: Record<SyncSituation, string> = {
   waiting: "bg-[var(--warning)]",
   refused: "bg-[var(--warning)]",
   removed: "bg-[var(--ink-muted)]",
+  unreadable: "bg-[var(--warning)]",
 };
 
 /**

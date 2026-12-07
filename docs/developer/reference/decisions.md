@@ -446,10 +446,17 @@ codec, the superapps and the device pass exist.
   `jsonRecord` (or the group's own `@suite/sync` codec) over bytes, so a reader and a writer cannot drift.
 - **A store record that exists but does not decode is a failure, not "nothing saved" (recorded
   2026-12-06).** `null` from a store means the file is absent, which every caller treats as a first run.
-  Reading damage as `null` would silently drop a group, a cursor or a pending join and start the workspace
-  over, so `loadRecord` answers a corrupt file with `SyncStoreError` and `corrupt: true`, and only an
-  absent file with `null`. The two differ on purpose: absent is a first run, damage is a decision the
-  caller makes knowingly. A rejected read is the same failure for the same reason.
+  Reading damage as `null` would silently drop a group, a cursor, a relay pin or the contact list and
+  start the workspace over, so `loadRecord` answers a corrupt file with `SyncStoreError` and
+  `corrupt: true`, and only an absent file with `null`. The two differ on purpose: absent is a first
+  run, damage is a decision the caller makes knowingly. A rejected read is the same failure for the
+  same reason. **The pending join is the one deliberate exception.** It is the most disposable record
+  in the set: losing it means asking for a new invitation, while refusing to build the lifecycle over
+  it stops sync for every device that has one in flight — a key-package encoding change would take
+  sync down for everybody. So a corrupt pending join is cleared and reads as `null`, and that tolerance
+  is a choice rather than an oversight. The other four stay strict because damage there loses
+  membership, position, identity or the contact list, which is exactly the silent drop the rule exists
+  to prevent.
 - **The miniapp-facing edge keeps its shape.** `bridge.ts` and `superapp.ts` are the interop boundary:
   every miniapp calls them through `window.suite` and already `await`s, so each exported method keeps
   its `Promise` signature and is a `runPromise` edge over an `…Effect` core exported beside it. A
@@ -460,15 +467,23 @@ codec, the superapps and the device pass exist.
   `…Effect` form beside each. Every write defers its work with `Effect.suspend`, so an input the codec or
   the library refuses rejects the caller's promise rather than throwing before one exists. Migrating the
   miniapp call sites is their own slice.
-- **A damaged sync record stays a failure all the way to the person.** The strict store behaviour reaches
-  the miniapps through the unchanged `Promise` edge, and that is intended: Canvas's `ensure()`
-  (`miniapps/canvas/pack/src/sync/adapter.ts`) awaits `createPackSyncService` with no `catch`, so a
-  damaged contacts file rejects `status()` and sync stays unavailable rather than starting the pack with
-  an empty contact list and a forgotten relay pin. Softening it — a warned empty list, a logged fallback
-  — would be the silent drop `stores/record.ts` exists to prevent, with a log line attached. The
-  follow-up is the opposite of softening: `ensure()` should catch the `SyncStoreError` and put its
-  sentence on `problem`, so Canvas says "your sync records are damaged" instead of a generic failure.
-  That belongs with the miniapps learning the tagged errors, and it changes the copy, not the rule.
+- **A damaged sync record stays a failure all the way to the person, and the refusal has a door.**
+  The strict store behaviour reaches the miniapps through the unchanged `Promise` edge, and that is
+  intended: a damaged contacts file must not start the pack with an empty contact list and a forgotten
+  relay pin. Softening it — a warned empty list, a logged fallback — would be the silent drop
+  `stores/record.ts` exists to prevent, with a log line attached. But a permanent refusal with no way
+  out is not the strict rule, it is a brick, so three things make it survivable. Canvas's `ensure()`
+  (`miniapps/canvas/pack/src/sync/adapter.ts`) catches the `SyncStoreError` and puts its sentence on
+  `problem`, so the failure is a sentence in the UI rather than one unhandled rejection per boot and
+  one per publish. The adapter reports the record that failed as `unreadable`, and the dialog offers
+  one action that clears that record and only that record — a person is not asked to hand-delete a
+  file in a directory they never see. And because a workspace whose group could not be read may well be
+  shared, the title pill says "Sync unavailable" rather than "Nobody else has a copy": `local` is a
+  claim about the workspace, and it may only be made by a read that succeeded.
+- **A mistyped friend code is its own sentence.** `asWriteFailure` wraps a write, and the contact
+  book's validation is not a write: nothing was written, and "The contacts file could not be written."
+  sends somebody to inspect a file instead of the code they just typed. The book's refusal keeps its
+  voice through the tagged `SyncStoreError`, so a typo reads as a typo.
 - **A mis-wired transport fails at construction.** `createSuperappServices` refuses a transport that
   claims a capability and supplies no service, before it returns, with `TransportMisconfigured`. A miniapp
   that booted "healthy" and only refused on its first relay call would look fine until a person tried to
@@ -476,9 +491,12 @@ codec, the superapps and the device pass exist.
   `assertRelativePath`: a bootstrap has no promise to reject to, so returning a value would be ignored.
 - **`MainDocumentStore.flush` resolves after the attempt; `settled` refuses after a failure.** Both apps
   depend on a transient write failure not stopping later saves and neither wraps `flush` in `catch`, so
-  `flush` records `lastError` and resolves. A caller asking "did it reach disk?" awaits `settled`, which
-  rejects with the `DocumentStoreError`; `writeEffect` is the same failure on an Effect track. Both
-  writers append to one promise chain, so a promise caller and an Effect caller cannot interleave.
+  `flush` records the failure and resolves. A caller asking "did it reach disk?" awaits `settled`, which
+  rejects with the `DocumentStoreError` the write recorded — the same value, with its operation and its
+  original cause, not one rebuilt from the message. `writeEffect` puts that failure on an Effect's error
+  track: it is `tryPromise`, not `promise`, because `Effect.promise` turns a rejecting promise into a
+  defect, which left the declared error channel empty and made the two paths disagree. Both writers
+  append to one promise chain, so a promise caller and an Effect caller cannot interleave.
 - **Two pin sentences stay duplicated on purpose.** `core.ts` repeats `PIN_REQUIRED_MESSAGE` and
   `PIN_MALFORMED_MESSAGE` because a miniapp cannot import `@suite/sync/node`, and the sync-desktop tests
   assert both copies equal; a change to either must change both.

@@ -9,8 +9,9 @@ import { Effect, Schema } from "effect";
 
 import { SyncStoreError } from "../errors.js";
 import { jsonRecord } from "./codecs.js";
-import { SYNC_STORE_ROOT, type SyncStoreFiles } from "./port.js";
-import { encodeRecord, loadRecord, removeRecord, writeRecord } from "./record.js";
+import { storePath } from "./paths.js";
+import type { SyncStoreFiles } from "./port.js";
+import { encodeRecord, loadDisposableRecord, removeRecord, writeRecord } from "./record.js";
 
 /**
  * The identity a device made in order to ask to join, kept until somebody answers.
@@ -20,6 +21,13 @@ import { encodeRecord, loadRecord, removeRecord, writeRecord } from "./record.js
  * variable it lasted until the app closed, which is a promise that ends when a window does:
  * quit here and the invitation is gone while the other person adds a device that will never
  * appear. So it goes on disk, keyed by workspace, and the join resumes on launch.
+ *
+ * **This is the one record a damaged file does not refuse.** A group, a cursor, a relay pin or
+ * a contact list that cannot be read loses membership, position, identity or the contact list,
+ * so those refuse and say so. A pending join that cannot be read is an invitation to ask for
+ * again: clearing it and starting with "nothing pending" costs the person one new invitation,
+ * while refusing to start costs every device its sync. The tolerance here is deliberate, not
+ * an oversight, and `record.ts` puts the rule where it can be read with the strict one.
  */
 export type PendingIdentity = Awaited<ReturnType<typeof createDeviceIdentity>>;
 
@@ -68,12 +76,13 @@ export interface PendingStoreEffect {
  * The identity behind a stored record.
  *
  * A record whose shape matched but whose keys are not base64, or whose key package the MLS
- * library refuses, is damage: the file exists and cannot be used. It is a failure for the
- * same reason a wrong shape is, so the caller is not told "no join is pending" when one is.
+ * library refuses, is damage too: the file exists and cannot be used. It is a `null` here for
+ * the same reason a wrong shape is — see the tolerance above — so the two kinds of damage are
+ * handled once, by the caller, rather than one of them reaching `construct` and bricking boot.
  */
 function identityFrom(
   stored: Schema.Schema.Type<typeof StoredPending>,
-): Effect.Effect<PendingIdentity, SyncStoreError> {
+): Effect.Effect<PendingIdentity | null> {
   return Effect.gen(function* () {
     const initPrivateKey = decodeBase64(stored.private.initPrivateKey);
     const hpkePrivateKey = decodeBase64(stored.private.hpkePrivateKey);
@@ -85,13 +94,14 @@ function identityFrom(
       signaturePrivateKey === null ||
       keyPackageBytes === null
     ) {
-      return yield* corruptPending("its keys are not base64");
+      return null;
     }
     // `@suite/sync` throws for a key package it cannot decode; that is damage here too.
     const keyPackage = yield* Effect.try({
       try: () => decodeKeyPackageBytes(keyPackageBytes),
       catch: (cause) => cause,
-    }).pipe(Effect.mapError((cause) => corruptPending("its key package is not readable", cause)));
+    }).pipe(Effect.match({ onFailure: () => null, onSuccess: (value) => value }));
+    if (keyPackage === null) return null;
     return {
       name: stored.name,
       keyPackage,
@@ -100,28 +110,28 @@ function identityFrom(
   });
 }
 
-function corruptPending(reason: string, cause?: unknown): SyncStoreError {
-  return new SyncStoreError(
-    "pending",
-    "read",
-    cause ?? reason,
-    `The pending join file exists but could not be understood: ${reason}.`,
-    true,
-  );
-}
-
 export function createPendingStore(
   files: SyncStoreFiles,
   workspaceId: string,
 ): PendingStore & PendingStoreEffect {
-  const target = `${SYNC_STORE_ROOT}/pending/${workspaceId}.json`;
+  const target = storePath("pending", workspaceId);
+
+  /** A record this build could not use is cleared, so the next launch is not asked again. */
+  const clearDamaged = (): Effect.Effect<null, SyncStoreError> =>
+    removeRecord(files, "pending", target).pipe(Effect.as(null));
 
   const loadEffect = (): Effect.Effect<PendingJoin | null, SyncStoreError> =>
-    loadRecord(files, "pending", target, pendingRecord).pipe(
+    loadDisposableRecord(files, "pending", target, pendingRecord).pipe(
       Effect.flatMap((stored) =>
         stored === null
           ? Effect.succeed(null)
-          : identityFrom(stored).pipe(Effect.map((identity) => ({ host: stored.host, identity }))),
+          : identityFrom(stored).pipe(
+              Effect.flatMap((identity) =>
+                identity === null
+                  ? clearDamaged()
+                  : Effect.succeed({ host: stored.host, identity }),
+              ),
+            ),
       ),
     );
 

@@ -56,6 +56,26 @@ describe("TitleBar", () => {
     fireEvent.click(screen.getByTestId("sync-status"));
     expect(onOpenSync).toHaveBeenCalledOnce();
   });
+
+  it("does not call a workspace local when a sync record could not be read", () => {
+    // `off` is what the lifecycle publishes when it never started, so the state alone cannot
+    // tell "nothing was ever shared" from "the group that says it was shared would not load".
+    // The pill is where a person reads the answer, so the unreadable fact has to win.
+    bar({
+      sync: {
+        ...synced({ state: { state: "off" } }),
+        members: [],
+        unreadable: {
+          store: "group",
+          message: "The group file exists but could not be understood.",
+        },
+      },
+    });
+    const pill = screen.getByTestId("sync-status");
+    expect(pill).toHaveAttribute("data-status", "unreadable");
+    expect(pill).toHaveTextContent("Sync unavailable");
+    expect(pill).not.toHaveTextContent("Local only");
+  });
 });
 
 describe("TitleBar command bar", () => {

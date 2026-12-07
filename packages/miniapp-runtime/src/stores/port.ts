@@ -11,7 +11,7 @@
  * stores wrap each call in `Effect.tryPromise` exactly once, so the promise stops here.
  */
 export interface SyncStoreFiles {
-  /** The file's bytes, or null when it does not exist. A damaged file is the caller's to judge. */
+  /** The file's bytes, or null when it does not exist. Damage is the store's to judge. */
   read(path: string): Promise<Uint8Array | null>;
   /** Replace the file. The implementation owns atomicity and parent directories. */
   write(path: string, bytes: Uint8Array): Promise<void>;

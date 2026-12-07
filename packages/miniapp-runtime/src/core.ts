@@ -1039,9 +1039,11 @@ export function createSyncLifecycleCore(
     /**
      * Seal and send one update.
      *
-     * The update is a parameter, never shared state: Canvas publishes without taking the
-     * queue (its tests drive that ordering), so two calls can overlap, and a field read at
-     * seal time would let the second publish send the first one's bytes.
+     * The update is a parameter, never shared state. Canvas publishes without taking the queue
+     * (its tests drive that ordering), so two calls can overlap; a field read at seal time
+     * would let the second publish send the first one's bytes. The ordering is what the
+     * parameter protects, and no test here proves it — the concurrent-seal hazard is a
+     * separate, documented limitation above.
      */
     const sealPublish = (
       update: Uint8Array,

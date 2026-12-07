@@ -3,7 +3,8 @@ import { Effect, Schema } from "effect";
 
 import type { SyncStoreError } from "../errors.js";
 import { jsonRecord } from "./codecs.js";
-import { SYNC_STORE_ROOT, type SyncStoreFiles } from "./port.js";
+import { storePath } from "./paths.js";
+import type { SyncStoreFiles } from "./port.js";
 import { encodeRecord, loadRecord, writeRecord } from "./record.js";
 
 /**
@@ -59,7 +60,7 @@ export function createRelayConfigStore(
   files: SyncStoreFiles,
   workspaceId: string,
 ): RelayConfigStore & RelayConfigStoreEffect {
-  const target = `${SYNC_STORE_ROOT}/relays/${workspaceId}.json`;
+  const target = storePath("relay", workspaceId);
 
   const loadEffect = (): Effect.Effect<RelayConfig | null, SyncStoreError> =>
     loadRecord(files, "relay", target, relayRecord).pipe(

@@ -61,6 +61,16 @@ export interface SyncInfo {
   readonly sinceOpened?: SyncSinceOpened | null;
   /** What went wrong when something did, in the words of whatever refused. */
   readonly problem?: string;
+  /**
+   * The sync record the host could not read, if that is why sync is off.
+   *
+   * The renderer needs the fact, not a sentence: `syncPresentation` decides what can be said.
+   * A workspace whose group could not be read may be shared, so the pill must not say "local".
+   */
+  readonly unreadable?: {
+    readonly store: "group" | "cursor" | "pending" | "relay" | "contacts";
+    readonly message: string;
+  };
 }
 
 function searchParam(key: string): string | null {
@@ -114,6 +124,8 @@ interface SyncBridge {
   }): Promise<KitImportResult & { status?: unknown }>;
   syncDeclineKit(): Promise<unknown>;
   syncHub(): Promise<HubInfo | null>;
+  /** Clear one sync record this build could not read, so sync can start again. */
+  syncClearRecord(store: "group" | "cursor" | "pending" | "relay" | "contacts"): Promise<unknown>;
 }
 
 function syncBridge(): SyncBridge | null {
@@ -205,6 +217,14 @@ interface CanvasState {
   importKit: (request: { path?: string; passphrase?: string }) => Promise<KitImportResult>;
   /** Say no, and stop being asked for this workspace. */
   declineKit: () => Promise<void>;
+  /**
+   * Clear one sync record this build could not read.
+   *
+   * The strict store rule refuses to start over a damaged record, which is right, but a refusal
+   * with no door is a brick. This is the door: only the record the host named as unreadable can
+   * be cleared, so it cannot be used to wipe a group that merely failed to connect.
+   */
+  clearSyncRecord: (store: "group" | "cursor" | "pending" | "relay" | "contacts") => Promise<void>;
   /** Join from a link somebody shared. */
   joinWorkspace: (link: string, fingerprint?: string) => Promise<void>;
   /**
@@ -335,6 +355,12 @@ export const useCanvasStore = create<CanvasState>((set) => {
     },
     declineKit: async () => {
       await sync?.syncDeclineKit();
+    },
+    clearSyncRecord: (store) => {
+      if (sync === null) return Promise.resolve();
+      return sync.syncClearRecord(store).then((info) => {
+        if (info != null) set({ sync: info as SyncInfo });
+      });
     },
     joinWorkspace: async (link, fingerprint) => {
       await sync?.syncJoin(link, fingerprint);

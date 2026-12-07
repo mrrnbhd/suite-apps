@@ -1,6 +1,8 @@
 import type { FileHandle, FilesService, RelayService } from "@suite/miniapp-runtime";
-import type { SyncStatus } from "@suite/miniapp-runtime/relay";
+import type { SyncStoreName, SyncStatus } from "@suite/miniapp-runtime/relay";
+import { storePaths } from "@suite/miniapp-runtime/relay";
 import type { RelayWebSocketFactory } from "@suite/sync";
+import { Effect, Result } from "effect";
 
 import { packStoreFiles } from "./files.js";
 import { createPackSyncService, type PackSyncService } from "./service.js";
@@ -31,6 +33,19 @@ export interface PackSyncInfo {
    * dialog silently cannot show.
    */
   readonly status: SyncStatus;
+  /**
+   * A sync record exists but this build could not read it, so sync did not start.
+   *
+   * This is the one fact the renderer needs in order to say the right thing: a workspace whose
+   * group cannot be read may well be shared, and "Nobody else has a copy" would be a claim
+   * about the workspace made from a failed read. Which record it is also decides the one
+   * action offered, so the name travels rather than a generic "something".
+   */
+  readonly unreadable?: {
+    readonly store: SyncStoreName;
+    /** The sentence the store wrote, for a log or a curl-up detail. */
+    readonly message: string;
+  };
   readonly members: readonly {
     readonly deviceId: string;
     readonly name: string;
@@ -79,10 +94,33 @@ export interface PackSyncAdapterOptions {
 
 const HUB_UNKNOWN = { running: false, address: null, scope: "loopback" } as const;
 
+/**
+ * Which sync record a read failed on, when the failure says.
+ *
+ * The store's failure is a tagged value, so this reads the tag rather than matching a sentence.
+ * A failure that is not a `SyncStoreError` (a socket refusing, a codec defect) is not a damaged
+ * record and answers null: only a record on disk is a thing a person can clear.
+ */
+function unreadableRecordOf(
+  error: unknown,
+): { readonly store: SyncStoreName; readonly message: string } | null {
+  if (typeof error !== "object" || error === null) return null;
+  const candidate = error as {
+    readonly _tag?: unknown;
+    readonly store?: unknown;
+    readonly corrupt?: unknown;
+    readonly message?: unknown;
+  };
+  if (candidate._tag !== "SyncStoreError" || candidate.corrupt !== true) return null;
+  if (typeof candidate.store !== "string" || typeof candidate.message !== "string") return null;
+  return { store: candidate.store as SyncStoreName, message: candidate.message };
+}
+
 export function createPackSyncAdapter(options: PackSyncAdapterOptions) {
   let service: PackSyncService | null = null;
   let serviceWorkspace: string | null = null;
   let serviceProblem: string | null = null;
+  let unreadable: PackSyncInfo["unreadable"] = undefined;
   let openedAt = new Date().toISOString();
   let updates = 0;
   let lastSyncedAt: string | null = null;
@@ -107,6 +145,7 @@ export function createPackSyncAdapter(options: PackSyncAdapterOptions) {
     relayUrl: null,
     kit: null,
     sinceOpened: null,
+    ...(unreadable === undefined ? {} : { unreadable }),
     ...(problem === undefined ? {} : { problem }),
   });
 
@@ -133,6 +172,75 @@ export function createPackSyncAdapter(options: PackSyncAdapterOptions) {
     } satisfies PackSyncInfo;
   }
 
+  /**
+   * Build the service over this pack's stores, keeping a refusal rather than rejecting with it.
+   *
+   * `createPackSyncService` reads every record before it hands anything back, so a damaged one
+   * throws before there is a service to ask. The result is a value here so the boot has one
+   * sentence to show and one record to name, instead of an unhandled rejection per call.
+   */
+  function openService(workspace: string, files: FilesService, relay: RelayService) {
+    return Effect.runPromise(
+      Effect.result(
+        Effect.tryPromise({
+          try: () =>
+            createPackSyncService({
+              files: packStoreFiles(files),
+              workspaceId: workspace,
+              relay,
+              deviceName: options.deviceName ?? "Suite Canvas",
+              ...(options.webSocket === undefined ? {} : { webSocket: options.webSocket }),
+              ...(options.now === undefined ? {} : { now: options.now }),
+            }),
+          catch: (cause) => cause,
+        }),
+      ),
+    );
+  }
+
+  /**
+   * Clear the one record that failed to read, then try again from a clean start.
+   *
+   * Written as an Effect so the remove and the rebuild compose; the `clearRecord` door below is
+   * the `Promise` edge this adapter's callers already await.
+   */
+  function dropRecord(store: SyncStoreName): Promise<PackSyncInfo> {
+    return Effect.gen(function* (): Effect.gen.Return<PackSyncInfo> {
+      const workspace = options.workspaceId();
+      const files = options.files;
+      if (workspace === null || files === undefined) return off(serviceProblem ?? undefined);
+      if (unreadable?.store !== store) {
+        return off(serviceProblem ?? "That sync record is not the one that failed to read.");
+      }
+
+      const closing = service;
+      service = null;
+      yield* Effect.promise(() => (closing === null ? Promise.resolve() : closing.dispose()));
+      // Every file the record owns goes, so clearing a group cannot leave its ownership marker
+      // behind to let this device claim a group it no longer started.
+      const removed = yield* Effect.forEach(
+        storePaths(store, workspace),
+        (path) =>
+          Effect.tryPromise({
+            try: () => files.remove(path),
+            catch: (cause) => cause,
+          }),
+      ).pipe(Effect.result);
+      if (Result.isFailure(removed)) {
+        return off(
+          removed.failure instanceof Error && removed.failure.message.length > 0
+            ? removed.failure.message
+            : "That record could not be cleared.",
+        );
+      }
+      unreadable = undefined;
+      serviceProblem = null;
+      const current = yield* Effect.promise(() => ensure());
+      const answer = yield* Effect.promise(() => info(current));
+      return answer;
+    }).pipe(Effect.runPromise);
+  }
+
   /** Tell every listener what changed, once, from one snapshot. */
   function announce(current: PackSyncService | null): void {
     void info(current).then((next) => {
@@ -149,28 +257,38 @@ export function createPackSyncAdapter(options: PackSyncAdapterOptions) {
     service = null;
     serviceWorkspace = workspace;
     serviceProblem = null;
+    unreadable = undefined;
     openedAt = new Date().toISOString();
     updates = 0;
     lastSyncedAt = null;
 
-    if (options.files === undefined) {
+    const files = options.files;
+    if (files === undefined) {
       serviceProblem = "This host has no file service, so a sync key cannot be kept.";
       return null;
     }
-    if (options.relay === undefined) {
-      serviceProblem =
-        "This host cannot open a relay connection, so sync is unavailable here.";
+    const relay = options.relay;
+    if (relay === undefined) {
+      serviceProblem = "This host cannot open a relay connection, so sync is unavailable here.";
       return null;
     }
 
-    const created = await createPackSyncService({
-      files: packStoreFiles(options.files),
-      workspaceId: workspace,
-      relay: options.relay,
-      deviceName: options.deviceName ?? "Suite Canvas",
-      ...(options.webSocket === undefined ? {} : { webSocket: options.webSocket }),
-      ...(options.now === undefined ? {} : { now: options.now }),
-    });
+    // A store that refuses is a sentence in the dialog, not an unhandled rejection per boot
+    // and per publish. `createPackSyncService` reads every record before it returns, so a
+    // damaged one used to reject here with nothing catching it: every caller saw `null` and
+    // the person saw a title pill that said local. Catching it is what makes the strict rule
+    // survivable: the failure still refuses to start, it just says so.
+    const opening = await openService(workspace, files, relay);
+    if (Result.isFailure(opening)) {
+      const record = unreadableRecordOf(opening.failure);
+      serviceProblem =
+        opening.failure instanceof Error && opening.failure.message.length > 0
+          ? opening.failure.message
+          : "Sync could not be started.";
+      if (record !== null) unreadable = record;
+      return null;
+    }
+    const created = opening.success;
     created.onUpdate((update) => {
       updates += 1;
       for (const listener of incoming) listener(Array.from(update));
@@ -211,6 +329,18 @@ export function createPackSyncAdapter(options: PackSyncAdapterOptions) {
 
     async status(): Promise<PackSyncInfo> {
       return info(await ensure());
+    },
+
+    /**
+     * Drop one sync record this build could not read, so sync can start again.
+     *
+     * The strict rule is only survivable if the door exists: a person is not going to hand-delete
+     * a file in a directory they never see, and telling them to is not a door. Only a record the
+     * adapter has itself reported as corrupt can be cleared here, so this cannot be used to wipe
+     * a group that merely failed to connect, and the answer is the fresh status either way.
+     */
+    clearRecord(store: SyncStoreName): Promise<PackSyncInfo> {
+      return dropRecord(store);
     },
 
     async enable(url: string, fingerprint?: string): Promise<PackSyncInfo> {
@@ -417,6 +547,7 @@ export function packSyncBridge(adapter: PackSyncAdapter) {
     syncImportKit: (request: { path?: string; passphrase?: string }) => adapter.importKit(request),
     syncDeclineKit: () => adapter.declineKit(),
     syncHub: () => adapter.hub(),
+    syncClearRecord: (store: SyncStoreName) => adapter.clearRecord(store),
   };
 }
 
