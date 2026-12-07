@@ -16,7 +16,7 @@
   "rules": [
     {
       "path": "miniapps/canvas/src/graph/loro/**",
-      "rule": "This is an app's document layer. Enforce all of the following:\n\n- One writer: only the owning facade (WorkspaceDocument/BudgetDocument/graph facade) mutates the document.\n- Schema changes are additive first; a destructive change needs a migration and a decision record.\n- Parse with Zod on read and write. Write only changed keys on a mergeable map so concurrent edits merge rather than clobber a record.\n- A fresh replica sets its own peer id before its first edit.\n- Raw Loro imports stay inside this package; no component imports loro-crdt.\n- Only the declared observe site calls observe(). Flag a second one.\n- Document truth never moves into Zustand, React state, or localStorage.",
+      "rule": "This is an app's document layer. Enforce all of the following:\n\n- One writer: only the owning facade (WorkspaceDocument/BudgetDocument/graph facade) mutates the document.\n- Schema changes are additive first; a destructive change needs a migration and a decision record.\n- Decode once at each boundary with Effect `Schema` (`exact(...)`), never Zod and never an `as` cast. A document from a newer schema is refused before anything writes; a claim in the envelope and a claim in the document's own meta must agree, and the higher one decides. Write only changed keys on a mergeable map so concurrent edits merge rather than clobber a record.\n- A fresh replica sets its own peer id before its first edit.\n- Raw Loro imports stay inside this package; no component imports loro-crdt.\n- Only the declared observe site calls observe(). Flag a second one.\n- Document truth never moves into Zustand, React state, or localStorage.",
       "merge_system_rule": true
     },
     {

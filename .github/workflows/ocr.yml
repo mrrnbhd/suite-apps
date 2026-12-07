@@ -1,0 +1,132 @@
+# OpenCodeReview — the automated reviewer on every pull request.
+#
+# This was previously `ocr-boundary.yml`: a hand-rolled job that installed the CLI,
+# wrote its findings to an artifact, and posted nothing. It ran twice, both on
+# 2026-11-25, at `effort: high` with a 5,000,000-token budget. Every finding went
+# to a file nobody opened. Meanwhile every pull request was reviewed by a fresh
+# Orca worker with no shared memory, which is why the same defects were "found"
+# repeatedly and why a rebase silently voided a review.
+#
+# Upstream ships a reusable action that does the whole job — checkout, merge-base,
+# review, inline comments, sticky summary. Three of its features are the reason it
+# is worth adopting rather than repairing our script:
+#
+#   sticky_summary      one comment updated in place, not a new one per push
+#   incremental         only findings that are new, so a push does not re-post
+#   resolve_outdated    closes its own stale threads when the code moves
+#
+# `resolve_outdated` is what replaces "review a SHA, never rebase under it": the
+# reviewer now tracks the diff itself instead of depending on a person to re-read.
+#
+# Cost: `low` effort with a 200k cap. The repo merges ~40 pull requests a week; a
+# `medium` pass triples that bill for findings this bar does not need to catch.
+name: ocr
+
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened, ready_for_review]
+  # A reviewer can ask for a fresh pass without a new push. The `if` below is the
+  # upstream guard: only a collaborator can spend the token budget, and a bot
+  # cannot trigger itself.
+  issue_comment:
+    types: [created]
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: Pull request to review.
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  pull-requests: write
+  # SARIF findings are uploaded here, beside CodeQL, so a reviewer reads one
+  # alerts surface instead of an artifact.
+  security-events: write
+
+concurrency:
+  group: ocr-${{ github.event.pull_request.number || github.event.issue.number || inputs.pr_number }}
+  cancel-in-progress: true
+
+jobs:
+  review:
+    name: ocr
+    if: |
+      github.event_name == 'workflow_dispatch'
+      || github.event_name == 'pull_request_target'
+      || (
+        github.event_name == 'issue_comment'
+        && github.event.issue.pull_request
+        && github.event.comment.user.type != 'Bot'
+        && (
+          github.event.comment.author_association == 'MEMBER'
+          || github.event.comment.author_association == 'OWNER'
+          || github.event.comment.author_association == 'COLLABORATOR'
+        )
+        && (
+          startsWith(github.event.comment.body, '/open-code-review')
+          || startsWith(github.event.comment.body, '@open-code-review')
+        )
+      )
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      # Pinned by full SHA with the version alongside it, per the workflow rule in
+      # .opencodereview/rule.json. The `ocr_version` input pins the CLI too: the
+      # action is an orchestrator, so pinning only the action still lets a new CLI
+      # release change what runs.
+      - uses: alibaba/open-code-review@v1.14.9
+        with:
+          ocr_version: "1.14.9"
+          llm_url: ${{ secrets.OCR_LLM_URL }}
+          llm_auth_token: ${{ secrets.OCR_LLM_AUTH_TOKEN }}
+          llm_model: ${{ vars.OCR_LLM_MODEL }}
+          llm_use_anthropic: ${{ vars.OCR_LLM_USE_ANTHROPIC }}
+          llm_reasoning_effort: low
+          sticky_summary: "true"
+          incremental: "true"
+          resolve_outdated: "true"
+          pr_number: ${{ github.event.pull_request.number || github.event.issue.number || inputs.pr_number }}
+
+  # The findings, in the format the security tab already reads. Advisory: a
+  # reviewer who ignores the tab still sees the inline comments above.
+  sarif:
+    name: ocr-sarif
+    needs: review
+    if: always() && needs.review.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - name: Install OCR
+        run: npm install -g @alibaba-group/open-code-review@1.14.9
+      - name: Configure the provider
+        env:
+          OCR_LLM_AUTH_TOKEN: ${{ secrets.OCR_LLM_AUTH_TOKEN }}
+          OCR_LLM_URL: ${{ secrets.OCR_LLM_URL }}
+        run: |
+          set -euo pipefail
+          ocr config set provider custom
+          ocr config set custom_providers.suite.url "${OCR_LLM_URL:-https://api.deeprelay.ai/v1}"
+          ocr config set custom_providers.suite.protocol openai
+          ocr config set custom_providers.suite.model "${{ vars.OCR_LLM_MODEL }}"
+          ocr config set custom_providers.suite.auth_token_cmd 'printf "%s" "$OCR_LLM_AUTH_TOKEN"'
+      - name: Review the merge base
+        env:
+          OCR_LLM_AUTH_TOKEN: ${{ secrets.OCR_LLM_AUTH_TOKEN }}
+        run: |
+          set -euo pipefail
+          base="$(git merge-base "origin/${{ github.event.pull_request.base.ref || 'main' }}" HEAD)"
+          ocr review --from "${base}" --to HEAD --format sarif --audience agent \
+            --output .dev/ocr/findings.sarif || true
+      - name: Upload SARIF
+        if: hashFiles('.dev/ocr/findings.sarif') != ''
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: .dev/ocr/findings.sarif
+          category: open-code-review

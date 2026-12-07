@@ -688,6 +688,14 @@ jobs:
           # main and would need thousands of per-commit calls; seven days keeps
           # the signal inside one rate-limit window.
           node scripts/delivery-signals.mjs --since 7 | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Tracker audit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # Report, never block: a just-opened issue may legitimately be unlabeled
+          # for an hour, and a red nightly for that teaches people to ignore it.
+          node scripts/tracker.mjs audit | tee -a "$GITHUB_STEP_SUMMARY"
 
   cache-cleanup:
     name: cache-cleanup
