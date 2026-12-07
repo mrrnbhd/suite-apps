@@ -50,6 +50,9 @@ const ALLOWED = {
 /** The architectural kind of a workspace project, from its path. */
 export function projectKind(dir) {
   if (dir.startsWith("superapps/") || dir.startsWith("miniapps/") || dir === "site") return "app";
+  // The design studio is a dev-only surface but an app by dependency direction: it reads the
+  // component base and the theme, and it is not a shared package.
+  if (dir === "studio") return "app";
   if (dir.startsWith("services/")) return "service";
   if (dir === "packages/miniapp" || dir === "packages/sync") return "contract";
   if (dir === "packages/miniapp-runtime" || dir === "packages/superapp-runtime") return "runtime";

@@ -5,7 +5,7 @@ audience: developer
 # Repository layout
 
 One pnpm workspace at the root. Superapps under `superapps/`, miniapp source under `miniapps/`, the relay under
-`services/`, shared packages under `packages/`, and one lockfile for all of them. Every frozen shell
+`services/`, the design studio under `studio/`, shared packages under `packages/`, and one lockfile for all of them. Every frozen shell
 has retired.
 
 ```
@@ -21,6 +21,7 @@ miniapps/
   help/         @suite/help: renderer, docs generator, miniapp source and app version
 services/
   relay/        @suite/sync-server; src/relay-store is the relay implementation; deploy and docs
+studio/         @suite/studio: dev-only Vite surface for Live iteration; source-aliased, no CSP
 packages/       miniapp, miniapp-runtime, superapp-runtime, sync, theme, ui
 docs/           Cross-cutting documentation
 packaging/      Flatpak manifests
@@ -31,8 +32,9 @@ scripts/        gate.mjs, flatpak.mjs, ci/, docs-check.mjs
 offline, ships as a signed miniapp, and never owns a documentation fact: `docs/` is the source of
 truth.
 
-`pnpm-workspace.yaml` includes `superapps/*`, `miniapps/*`, `services/*`, `services/*/*`
-and `packages/*`. It also owns the overrides, patches and build permissions the apps need.
+`pnpm-workspace.yaml` includes `superapps/*`, `miniapps/*`, `services/*`, `services/*/*`,
+`packages/*`, `site` and `studio`. It also owns the overrides, patches and build permissions the
+apps need.
 
 ## Packages
 
@@ -51,6 +53,7 @@ and `packages/*`. It also owns the overrides, patches and build permissions the 
 | `@suite/miniapp-runtime` | `packages/miniapp-runtime` | Miniapp bridge, services, document replica and lifecycle |
 | `@suite/theme` | `packages/theme` | Shared theme variables |
 | `@suite/ui` | `packages/ui` | Shared chrome |
+| `@suite/studio` | `studio` | Dev-only Vite surface for Live iteration; never shipped |
 
 The Command Surface vocabulary is in `packages/miniapp/src/contracts/commands.ts`: the provider declaration
 (`{kind, entry, scopes?}`), the command entry, and the request/response shapes. `@suite/miniapp` parses

@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!--
+      Studio is a development surface and is never packaged or published, so it deliberately
+      carries no Content-Security-Policy. Live mode injects its picker from
+      http://localhost:8400, which a production CSP would refuse; every shipped renderer keeps
+      its own policy and none of them is weakened for this page.
+    -->
+    <title>Suite Studio</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

@@ -102,9 +102,10 @@ Recorded 2026-11-25.
 
 ## Layout
 
-- The repository has three roots. `superapps/<superapp>` is a superapp (`desk`, `go`), `miniapps/<app>` is a miniapp
+- The repository has four roots. `superapps/<superapp>` is a superapp (`desk`, `go`), `miniapps/<app>` is a miniapp
   workspace package (`@suite/<app>`) whose `pack/` holds the source and whose renderer and
-  private packages live beside it, and `services/relay` is the relay. Shared packages live at the
+  private packages live beside it, `services/relay` is the relay, and `studio` is the dev-only
+  design surface. Shared packages live at the
   root `packages/`, cross-app pages in `docs/`, and the Flatpak manifests in `packaging/`. Every
   frozen shell has retired.
 - Packages used by two or more apps live at the root `packages/`.
@@ -133,6 +134,27 @@ Recorded 2026-11-25.
   discover `scripts/*.test.mjs` from the directory instead of a hand-maintained list, so a moved
   script test could not silently stop running.
 - **No migration.** Paths are build and working-copy facts; no user data directory names one.
+
+### The design studio is a dev-only root (`studio/`, #681)
+
+Recorded 2026-12-06.
+
+- **A fourth app root, never shipped.** `studio/` is `@suite/studio`, a private Vite app. It is not
+  a miniapp and not a superapp: no packaging script reads it, no release carries it, and it has no
+  CSP on purpose. Live mode injects a picker from `http://localhost:8400`, and a production policy
+  would refuse it. The shipped renderers keep their policies; Canvas's pack CSP is untouched.
+- **It reads the design system from source.** `vite.config.ts` aliases `@suite/ui` and
+  `@suite/theme` to their `src` entries, the files Storybook already scans. Consuming the built
+  package would put every picked node under `node_modules/@suite/ui/dist`, which Live hard-excludes,
+  so an accept could never reach the source it is meant to change. The alias is not a second
+  component base.
+- **Storybook stays the catalog.** The workbench owns the props, the axe stories and the theme
+  matrix. Studio is the free-form surface and links to the workbench instead of duplicating it.
+- **Live's source mapping stops at the app root.** A canvas element resolves to `studio/src` and
+  accept is mechanical. A shelf primitive resolves to `packages/ui/src`, so it is wrapped with
+  `live-wrap --file ../packages/ui/src/<Component>.tsx` and finished through the agent-driven
+  fallback. Copying the primitive into Studio would be a fork and is refused; the extra `--file`
+  step is the accepted cost until Live can follow a workspace alias.
 
 ### Help's renderer and docs generator live in its miniapp (#432)
 
