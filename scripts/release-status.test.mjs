@@ -2423,10 +2423,6 @@ describe("the slop channel in the release workflow builds and attaches the Windo
       /revision: process\.env\.CHANNEL === 'slop' \? process\.env\.REVISION : undefined,/u,
       "the attachment names the same tag the draft created: a commit only for slop",
     );
-    assert.match(
-      step,
-      /channel: process\.env\.CHANNEL,\n\s+\/\* Only slop names a commit/u,
-      "the channel is passed unchanged",
-    );
+    assert.match(step, /channel: process\.env\.CHANNEL,/u, "the channel is passed unchanged");
   });
 });
