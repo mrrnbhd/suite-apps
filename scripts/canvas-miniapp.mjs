@@ -19,13 +19,13 @@ import { spawn } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { KEYS, pinnedPublic, readKey } from "./lib/keys.mjs";
+import { KEYS, readKey } from "./lib/keys.mjs";
 import { writeMiniappCard } from "./lib/miniappCard.mjs";
 import {
   bundleMiniapp,
   explicitKeySupplied,
   platformsSummary,
-  resolveExpectedPublicKey,
+  resolveBuilderSigningKey,
 } from "./miniapp.mjs";
 import { frameAncestorsValues } from "./miniapp-shape.mjs";
 
@@ -157,10 +157,8 @@ async function main(argv) {
   }
 
   const gateProof = argumentValue(argv, "--gate-proof");
-  const pinned = gateProof === undefined ? pinnedPublic("miniapp") : null;
-  const publicKey = resolveExpectedPublicKey({
+  const publicKey = resolveBuilderSigningKey({
     privateKeyBase64: key,
-    pinnedPublicKeyBase64: pinned,
     gateProofPublicKeyBase64: gateProof,
     keySupplied: explicitKeySupplied({ keyFlag, gateProofPublicKeyBase64: gateProof }),
   });

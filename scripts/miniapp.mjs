@@ -82,6 +82,28 @@ export function explicitKeySupplied({ keyFlag, gateProofPublicKeyBase64, env = p
 }
 
 /**
+ * The key a builder signs against, with the pin always loaded.
+ *
+ * `pinnedPublic` is read even when `--gate-proof` is present: that is what lets
+ * `resolveExpectedPublicKey` refuse the release key as a gate proof. Passing
+ * `pinnedPublicKeyBase64` is for tests; the builders and the CLI use the pin in
+ * the tree.
+ */
+export function resolveBuilderSigningKey({
+  privateKeyBase64,
+  gateProofPublicKeyBase64,
+  keySupplied,
+  pinnedPublicKeyBase64 = pinnedPublic("miniapp"),
+}) {
+  return resolveExpectedPublicKey({
+    privateKeyBase64,
+    pinnedPublicKeyBase64,
+    gateProofPublicKeyBase64,
+    keySupplied,
+  });
+}
+
+/**
  * The public key one build signs against.
  *
  * A normal build must match the pin. `--gate-proof` is the gate's throwaway key:
@@ -411,7 +433,7 @@ async function main(argv) {
   }
 
   const gateProof = argumentValue(argv, "--gate-proof");
-  const pinned = gateProof === undefined ? pinnedPublic("miniapp") : null;
+  const pinned = pinnedPublic("miniapp");
   if (gateProof === undefined && pinned === null) {
     throw new Error(
       `${KEYS.miniapp.pinName} is missing from ${KEYS.miniapp.pinFile}. ` +
@@ -421,7 +443,7 @@ async function main(argv) {
 
   let publicKeyBase64;
   try {
-    publicKeyBase64 = resolveExpectedPublicKey({
+    publicKeyBase64 = resolveBuilderSigningKey({
       privateKeyBase64,
       pinnedPublicKeyBase64: pinned,
       gateProofPublicKeyBase64: gateProof,

@@ -11,7 +11,12 @@ import {
 } from "@suite/miniapp";
 import { readMiniappArchive } from "@suite/superapp-runtime/superapp";
 import { injectPrelude, manifestFor } from "./budget-miniapp.mjs";
-import { bundleMiniapp, publicKeyOfSigningKey, resolveExpectedPublicKey } from "./miniapp.mjs";
+import {
+  bundleMiniapp,
+  publicKeyOfSigningKey,
+  resolveBuilderSigningKey,
+  resolveExpectedPublicKey,
+} from "./miniapp.mjs";
 
 const decoder = new TextDecoder();
 const roots = [];
@@ -110,6 +115,21 @@ describe("the signed Budget miniapp", () => {
         outPath,
       }),
       /does not match the expected public key/u,
+    );
+  });
+
+  it("the builder refuses the pinned release key as a gate proof", async () => {
+    const signing = await generateMiniappKeyPair();
+    const publicHalf = publicKeyOfSigningKey(signing.secretKeyBase64);
+    assert.throws(
+      () =>
+        resolveBuilderSigningKey({
+          privateKeyBase64: signing.secretKeyBase64,
+          pinnedPublicKeyBase64: publicHalf,
+          gateProofPublicKeyBase64: publicHalf,
+          keySupplied: true,
+        }),
+      /refuses the pinned release key/u,
     );
   });
 
