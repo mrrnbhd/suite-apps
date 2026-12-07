@@ -8,8 +8,8 @@
 #
 # The affected map is scripts/affected.mjs, which reads the workspace graph. A
 # path it does not understand selects every row; it never silently skips one.
-# actionlint lives in `fast` behind the same map: a workflow change runs it,
-# every other pull request does not pay for a Go install.
+# actionlint lives in `fast` behind the same map: a workflow or action change
+# runs it, every other pull request does not pay for a Go install.
 #
 # Budget: a pull request targets p90 under 5 minutes and a merge queue entry
 # under 10. The per-job timeouts below are the hard ceiling that keeps a hung
@@ -80,10 +80,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 22
+      - name: Setup Node and pnpm
+        uses: ./.github/actions/setup
       - name: The pull request closes a task
         env:
           GH_TOKEN: ${{ github.token }}
@@ -99,15 +97,8 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - name: pnpm
-        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        with:
-          version: 12.17.0
-      - name: Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 22
-          cache: pnpm
+      - name: Setup Node and pnpm
+        uses: ./.github/actions/setup
       - name: Install
         run: pnpm install --frozen-lockfile
       - name: Resolve the base
@@ -187,15 +178,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: pnpm
-        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        with:
-          version: 12.17.0
-      - name: Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 22
-          cache: pnpm
+      - name: Setup Node and pnpm
+        uses: ./.github/actions/setup
       - name: Install
         run: pnpm install --frozen-lockfile
       - name: Prelude
@@ -240,17 +224,9 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - name: pnpm
+      - name: Setup Node and pnpm
         if: matrix.repo != 'none'
-        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        with:
-          version: 12.17.0
-      - name: Node
-        if: matrix.repo != 'none'
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 22
-          cache: pnpm
+        uses: ./.github/actions/setup
       - name: Base ref for `--changed`
         if: matrix.repo != 'none' && github.event_name == 'pull_request'
         run: git fetch --no-tags origin "+refs/heads/${GITHUB_BASE_REF}:refs/remotes/origin/${GITHUB_BASE_REF}"
@@ -326,15 +302,8 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - name: pnpm
-        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        with:
-          version: 12.17.0
-      - name: Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 22
-          cache: pnpm
+      - name: Setup Node and pnpm
+        uses: ./.github/actions/setup
       - name: Install
         run: pnpm install --frozen-lockfile
       - name: Electron libraries and Xvfb
@@ -395,15 +364,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: pnpm
-        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        with:
-          version: 12.17.0
-      - name: Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 22
-          cache: pnpm
+      - name: Setup Node and pnpm
+        uses: ./.github/actions/setup
       - name: Install
         run: pnpm install --frozen-lockfile
       - name: Electron system libraries and Xvfb

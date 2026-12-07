@@ -101,6 +101,11 @@ describe("affected selection", () => {
 
   it("flags a workflow change for the actionlint step", () => {
     assert.equal(affected([".github/workflows/ci.yml"]).workflows, true);
+    assert.equal(
+      affected([".github/actions/setup/action.yml"]).workflows,
+      true,
+      "a local composite action carries the same uses: pins",
+    );
     assert.equal(affected(["superapps/desk/src/main.ts"]).workflows, false);
     assert.equal(affected(["docs/operate/status.md"]).workflows, false);
   });

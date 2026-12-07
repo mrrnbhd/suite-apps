@@ -1,0 +1,37 @@
+# One place for the Node and pnpm pair every workflow needs.
+#
+# The versions are not written here. Both come from the root `package.json` that
+# every job already checks out:
+#
+#   packageManager   pnpm/action-setup reads it when `version` is omitted
+#   engines.node     actions/setup-node reads it through `node-version-file`
+#
+# So a Node or pnpm bump is one edit in `package.json`, and a workflow cannot
+# half-do it. `engines.node` is a line (`22.x`), not a range (`>=22`): a range
+# resolves to the newest release that satisfies it, which would move CI off the
+# major the gate is proved on.
+#
+# pnpm is installed first because `cache: pnpm` reads the store directory from
+# the pnpm that is already on `PATH`.
+#
+# This is a local action, so a caller writes `./.github/actions/setup`, never a
+# SHA. The actions it nests are pinned by full commit SHA like every other use.
+name: setup
+description: >-
+  Install the Node and pnpm versions the root package.json pins, with the pnpm
+  store cached.
+runs:
+  using: composite
+  steps:
+    # `version` is left out on purpose: the action reads `packageManager`.
+    # `run_install` stays false because installing dependencies is the caller's
+    # step, so a job that needs only Node does not fetch the workspace.
+    - name: pnpm
+      uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      with:
+        run_install: false
+    - name: Node
+      uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      with:
+        node-version-file: package.json
+        cache: pnpm
