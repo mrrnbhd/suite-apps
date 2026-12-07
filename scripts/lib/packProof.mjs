@@ -175,9 +175,13 @@ let gateKeyPairPromise = null;
 export function gateSigningKey() {
   // Cache the in-flight promise, not the resolved pair: two concurrent first
   // calls must share one key, not race and overwrite each other.
-  gateKeyPairPromise ??= import("@suite/miniapp").then(({ generateMiniappKeyPair }) =>
-    generateMiniappKeyPair(),
-  );
+  gateKeyPairPromise ??= import("@suite/miniapp")
+    .then(({ generateMiniappKeyPair }) => generateMiniappKeyPair())
+    .catch((error) => {
+      // Do not memoise a failed generation; the next caller may retry.
+      gateKeyPairPromise = null;
+      throw error;
+    });
   return gateKeyPairPromise.then((pair) => ({
     mode: "gate",
     privateKeyBase64: pair.secretKeyBase64,
@@ -312,11 +316,23 @@ export function ensureSuperappModules(root = ROOT, { reuseExisting = false } = {
       }),
     );
   }
-  return superappBuilds.get(root).then((result) => ({
-    ok: result.status === 0,
-    status: result.status,
-    output: `${result.stdout}\n${result.stderr}`,
-  }));
+  return superappBuilds.get(root).then(
+    (result) => {
+      const outcome = {
+        ok: result.status === 0,
+        status: result.status,
+        output: `${result.stdout}\n${result.stderr}`,
+      };
+      // A failed build is not a cache entry: a later row may retry after the
+      // transient cause is gone.
+      if (!outcome.ok) superappBuilds.delete(root);
+      return outcome;
+    },
+    (error) => {
+      superappBuilds.delete(root);
+      return { ok: false, status: 1, output: String(error) };
+    },
+  );
 }
 
 /** The trust options a proof installs with: the caller's key, never a pinned default. */

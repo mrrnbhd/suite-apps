@@ -7,6 +7,7 @@ import { generateMiniappKeyPair } from "@suite/miniapp";
 import { ROOT } from "./lib/keys.mjs";
 import {
   archivePathFor,
+  ensureSuperappModules,
   entryProblems,
   gateSigningKey,
   inspectArchive,
@@ -57,6 +58,18 @@ function entryPage(policy, quote = '"') {
 }
 
 describe("the gate pack proof", () => {
+  it("does not cache a failed superapp build", async () => {
+    const root = mkdtempSync(join(tmpdir(), "suite-pack-modules-"));
+    roots.push(root);
+    const first = await ensureSuperappModules(root, { reuseExisting: true });
+    assert.equal(first.ok, false);
+
+    mkdirSync(join(root, "superapps", "desk", "dist"), { recursive: true });
+    writeFileSync(join(root, "superapps", "desk", "dist", "installedMiniapps.js"), "");
+    const second = await ensureSuperappModules(root, { reuseExisting: true });
+    assert.equal(second.ok, true);
+  });
+
   it("defaults to the repository root, not scripts/", () => {
     assert.ok(existsSync(join(ROOT, "superapps", "desk")));
     assert.equal(
