@@ -197,10 +197,9 @@ Standard runners are free for public repositories.
 publisher or a protected environment holds signing keys; it runs only on a `workflow_dispatch` or
 from the nightly.
 
-**C8.3** Revyl Proof of Changes runs as a GitHub App from `.revyl/config.yaml`, not as a workflow job.
-It builds the app on a pull request, runs it on a cloud device, and posts its own checks; those checks
-are evidence, not a required check in Phase 1. It uses the Revyl free plan for iOS simulator and
-Android emulator sessions on nightly, preview and release candidates, not every pull request.
+**C8.3** A mobile proof of changes is a person's pass. No device provider and no GitHub App check
+runs one, and the repository carries no device configuration. It is recorded as evidence where the
+change needs it, not as a required check.
 
 **C8.4** macOS runners are scarce and 3-core/7 GB on arm64. A build that needs more uses
 `macos-15-intel` (4 CPU/14 GB) and records why.
@@ -266,14 +265,14 @@ The move to Actions happened in this order; the VM gate it replaced is retired.
 3. **Trunk**: add `ci` on the merge queue and `nightly`; compare the VM result with Actions on the
    same commits.
 4. **Package**: add Linux/Android packaging and attestations; preview/stable environments.
-5. **Matrix**: add Windows, macOS, iOS simulator and Revyl smoke.
+5. **Matrix**: add Windows, macOS and iOS simulator builds.
 6. **Retire**: the VM gate was removed after a month of matching results and a documented fallback.
 
 ## 13. Cost and limits
 
 **C13.1** Standard GitHub-hosted runners are free and unlimited for public repositories. macOS is the
-scarce resource; the matrix stays small. Revyl free plan has session limits; use it on nightly and
-release candidates.
+scarce resource; the matrix stays small. A remote device lane would add a session budget of its own,
+which is why none runs today.
 
 **C13.2** Artifacts are retained 14 days for checks and 90 days for releases. Logs are retained 30
 days. A release artifact is retained as long as the release exists.

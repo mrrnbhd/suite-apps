@@ -216,9 +216,9 @@ export path; the superapp never creates a fresh document in its place.
 | Android arm64 | GitHub release | APK + checksum | Android release key | Target v1 |
 | Windows x64 | GitHub release | Unsigned NSIS installer + checksum | None | Tier 1; shipped |
 | macOS arm64 | Test artifact only | Unsigned zip/dmg | None | Build/test now; notarization later |
-| iOS simulator | Test artifact only | Simulator app via Revyl | None | Build/test now; device later |
+| iOS simulator | Test artifact only | Simulator app | None | Build/test now; device later |
 | Linux aarch64 | Test artifact only | Flatpak build | Store key if published | Build/test; publish later |
-| Android x86_64 | Test only | Emulator APK | Test key | Revyl/emulator |
+| Android x86_64 | Test only | Emulator APK | Test key | Local emulator |
 | Windows arm64 | Test only | Unsigned zip | None | Build-only |
 | iOS device | None | — | Apple signing | Future |
 
