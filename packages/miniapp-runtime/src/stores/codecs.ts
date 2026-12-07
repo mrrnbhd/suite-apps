@@ -28,10 +28,12 @@ export interface BytesCodec<T> {
  * `pretty` keeps the multi-line shape the contacts and pending-join files have always used,
  * so an existing file is replaced rather than reformatted; every record ends with a newline.
  */
-export function jsonRecord<S extends Schema.Constraint & { readonly DecodingServices: never }>(
-  schema: S,
-  options: { readonly pretty?: boolean } = {},
-): BytesCodec<S["Type"]> {
+export function jsonRecord<
+  S extends Schema.Constraint & {
+    readonly DecodingServices: never;
+    readonly EncodingServices: never;
+  },
+>(schema: S, options: { readonly pretty?: boolean } = {}): BytesCodec<S["Type"]> {
   const codec = Schema.fromJsonString(schema);
   const decodeJson = Schema.decodeUnknownEffect(codec);
   const encodeJson = Schema.encodeEffect(codec);
@@ -46,7 +48,7 @@ export function jsonRecord<S extends Schema.Constraint & { readonly DecodingServ
             `${indent === undefined ? json : JSON.stringify(JSON.parse(json), null, indent)}\n`,
           ),
         ),
-      ) as Effect.Effect<Uint8Array, Schema.SchemaError>,
+      ),
   };
 }
 
