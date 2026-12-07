@@ -22,6 +22,7 @@ import { pathToFileURL } from "node:url";
 import {
   isSafeMiniappVersion,
   miniappAllows,
+  miniappMinimumSuperapp,
   parseMiniappManifest,
   sha256Hex,
   verifyMiniappFiles,
@@ -335,6 +336,35 @@ export function ensureSuperappModules(root = ROOT, { reuseExisting = false } = {
   );
 }
 
+/**
+ * A host one below the floor this pack declares, and the sentence that refusal
+ * must carry.
+ *
+ * The positive install proves the pack fits today's host. That alone cannot
+ * catch a pack whose floor was lowered by mistake: it would still install. This
+ * probe installs the same bytes on a host just under the declared minimum and
+ * requires the refusal to name the mismatch. A pack that installs there is not
+ * enforcing its own floor.
+ */
+export function floorProbe(manifest) {
+  const floor = miniappMinimumSuperapp(manifest);
+  if (floor !== undefined && Number.isInteger(floor) && floor > 0) {
+    return {
+      field: "superappVersion",
+      value: floor - 1,
+      expected: `needs superapp ${floor}`,
+    };
+  }
+  if (Number.isInteger(manifest.contractVersion)) {
+    return {
+      field: "contractVersion",
+      value: Math.max(manifest.contractVersion - 1, 0),
+      expected: `needs miniapp contract ${manifest.contractVersion}`,
+    };
+  }
+  return null;
+}
+
 /** The trust options a proof installs with: the caller's key, never a pinned default. */
 function trustOptions(manifest, expectedPublicKeyBase64, capabilities) {
   return {
@@ -437,6 +467,36 @@ async function installAndRemove(
 
     await uninstallMiniappVersion(dataRoot, manifest.id, manifest.version);
 
+    // The pack must also refuse a host below the floor it declares. Without this
+    // a pack whose floor was lowered by mistake would still pass the positive
+    // install, and the mismatch would surface on a person's machine.
+    const probe = floorProbe(manifest);
+    if (probe !== null) {
+      const lower = trustOptions(manifest, expectedPublicKeyBase64, {
+        capabilities: SUPERAPP_CAPABILITIES,
+        contractVersion:
+          probe.field === "contractVersion" ? probe.value : SUPERAPP_CONTRACT_VERSION,
+        version: probe.field === "superappVersion" ? probe.value : SUPERAPP_VERSION,
+        rings,
+      });
+      const probeRoot = mkdtempSync(join(dataRootParent, `${pack.app}-floor-`));
+      try {
+        await installMiniappArchive(verified.bytes, probeRoot, lower);
+        throw new Error(
+          `installed on a host below its declared floor (${probe.field}=${probe.value}); it must refuse`,
+        );
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        if (!message.includes(probe.expected)) {
+          throw new Error(
+            `a host below the floor did not refuse with "${probe.expected}": ${message}`,
+          );
+        }
+      } finally {
+        rmSync(probeRoot, { recursive: true, force: true });
+      }
+    }
+
     const after = await loadInstalledMiniapps(dataRoot, options);
     if (after.miniapps.length !== 0 || after.issues.length !== 0) {
       throw new Error("the root still reports a miniapp after removal");
@@ -454,7 +514,8 @@ async function installAndRemove(
       ok: true,
       files,
       publisher: installed.publisher,
-      detail: `${manifest.id} ${manifest.version} installed, verified and removed`,
+      detail: `${manifest.id} ${manifest.version} installed, verified, refused below its floor, and removed`,
+      floorProbe: probe === null ? "none declared" : `${probe.field} ${probe.value}`,
     };
   } catch (error) {
     return {
@@ -607,6 +668,7 @@ export async function provePack(
     ...facts,
     install: install.ok,
     installDetail: install.detail,
+    hostFloor: install.floorProbe ?? "none declared",
     detail: install.ok
       ? `${manifest.id} ${manifest.version} verified and installed`
       : install.detail,
