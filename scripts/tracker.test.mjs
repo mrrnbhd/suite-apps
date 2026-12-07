@@ -150,7 +150,7 @@ describe("the nightly audit names what a person would otherwise check by hand", 
       createdAt: "2026-12-09T10:00:00Z",
     });
     assert.deepEqual(result.problems, [
-      "task body has no context, done when, verification heading",
+      "task body is missing the context, done when, verification headings",
     ]);
   });
 
@@ -164,6 +164,32 @@ describe("the nightly audit names what a person would otherwise check by hand", 
       createdAt: "2026-12-09T10:00:00Z",
     });
     assert.deepEqual(result.problems, []);
+  });
+
+  it("ignores a heading that appears inside a fenced block", () => {
+    const result = auditIssue({
+      number: 1,
+      labels: ["kind:task", "priority:p1"],
+      state: "OPEN",
+      parent: 630,
+      body: "## Context\n\nWhy.\n\n```md\n## Done when\n## Verification\n```",
+      createdAt: "2026-12-09T10:00:00Z",
+    });
+    assert.deepEqual(result.problems, [
+      "task body is missing the done when, verification headings",
+    ]);
+  });
+
+  it("words a single missing heading in the singular", () => {
+    const result = auditIssue({
+      number: 1,
+      labels: ["kind:task", "priority:p1"],
+      state: "OPEN",
+      parent: 630,
+      body: "## Context\n\nWhy.\n\n## Done when\n\nWhat.",
+      createdAt: "2026-12-09T10:00:00Z",
+    });
+    assert.deepEqual(result.problems, ["task body is missing the verification heading"]);
   });
 
   it("leaves the body rule to the caller that fetched a body", () => {

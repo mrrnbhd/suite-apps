@@ -168,10 +168,15 @@ const REQUIRED_TASK_HEADINGS = ["context", "done when", "verification"];
  */
 export const BODY_RULE_FROM = "2026-12-08T00:00:00Z";
 
-/** The `##` headings a body carries, lowercased and trimmed. */
+/** The `##` headings a body carries, lowercased and trimmed.
+ *
+ * Fenced code is stripped first, like every other claim detector here: a task
+ * that pastes a snippet containing `## Verification` must not satisfy the check.
+ */
 export function headingsOf(body) {
-  return [...String(body ?? "").matchAll(/^#{2,3}[ \t]+(.+?)[ \t]*$/gm)].map((match) =>
-    match[1].toLowerCase(),
+  const prose = stripFences(String(body ?? ""));
+  return [...prose.matchAll(/^#{2,3}[ \t]+(.+?)[ \t]*$/gm)].map((match) =>
+    match[1].replace(/\s+/g, " ").trim().toLowerCase(),
   );
 }
 
@@ -210,7 +215,10 @@ export function auditIssue({ number, labels, state, parent, body, createdAt }) {
   ) {
     const headings = headingsOf(body);
     const missing = REQUIRED_TASK_HEADINGS.filter((heading) => !headings.includes(heading));
-    if (missing.length > 0) problems.push(`task body has no ${missing.join(", ")} heading`);
+    if (missing.length > 0) {
+      const noun = missing.length === 1 ? "heading" : "headings";
+      problems.push(`task body is missing the ${missing.join(", ")} ${noun}`);
+    }
   }
 
   return { number, problems };

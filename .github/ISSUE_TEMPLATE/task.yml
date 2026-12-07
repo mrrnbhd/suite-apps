@@ -8,6 +8,9 @@ body:
       value: |
         One task is one pull request. If it needs more than two gate rows to prove, it is two tasks.
 
+        Open it as a **sub-issue of its epic** (Create sub-issue), or the tracker's nightly audit reports it
+        as a task with no parent.
+
         Write `code` when the change lands as code, or `decision` when it lands as an entry in
         `docs/developer/reference/decisions.md` and no feature code.
   - type: textarea
