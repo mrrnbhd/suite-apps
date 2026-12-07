@@ -454,7 +454,9 @@ codec, the superapps and the device pass exist.
   in the set: losing it means asking for a new invitation, while refusing to build the lifecycle over
   it stops sync for every device that has one in flight — a key-package encoding change would take
   sync down for everybody. So a corrupt pending join is cleared and reads as `null`, and that tolerance
-  is a choice rather than an oversight. The other four stay strict because damage there loses
+  is a choice rather than an oversight. It is the one record whose damage is neither quarantined nor
+  reported: an unfinished invitation holds nothing the person can lose, and announcing a fresh start
+  for it would be noise, because the next invitation is the same action either way. The other four stay strict because damage there loses
   membership, position, identity or the contact list, which is exactly the silent drop the rule exists
   to prevent.
 - **The miniapp-facing edge keeps its shape.** `bridge.ts` and `superapp.ts` are the interop boundary:
@@ -476,8 +478,9 @@ codec, the superapps and the device pass exist.
   (`miniapps/canvas/pack/src/sync/adapter.ts`) catches the `SyncStoreError` and puts its sentence on
   `problem`, so the failure is a sentence in the UI rather than one unhandled rejection per boot and
   one per publish. The adapter reports the record that failed as `unreadable`, and the dialog offers
-  one action that clears that record and only that record — a person is not asked to hand-delete a
-  file in a directory they never see. And because a workspace whose group could not be read may well be
+  one action that moves that record and only that record aside under a `.corrupt-<timestamp>` name,
+  so the bytes survive for a report and the person is not asked to hand-delete a file in a directory
+  they never see. And because a workspace whose group could not be read may well be
   shared, the title pill says "Sync unavailable" rather than "Nobody else has a copy": `local` is a
   claim about the workspace, and it may only be made by a read that succeeded.
 - **A mistyped friend code is its own sentence.** `asWriteFailure` wraps a write, and the contact

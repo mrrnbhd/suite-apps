@@ -38,7 +38,7 @@ const LOCAL_HOST = "ws://127.0.0.1:8787/sync";
  * the group is a different act from forgetting a contact list, and a person choosing between
  * them is entitled to know which they are doing.
  */
-function clearLabel(store: "group" | "cursor" | "pending" | "relay" | "contacts"): string {
+function quarantineLabel(store: "group" | "cursor" | "pending" | "relay" | "contacts"): string {
   switch (store) {
     case "contacts":
       return "Start the contact list over";
@@ -74,7 +74,7 @@ export function SyncDialog({ open, onClose, defaultHost = LOCAL_HOST }: SyncDial
   const exportKit = useCanvasStore((state) => state.exportKit);
   const importKit = useCanvasStore((state) => state.importKit);
   const declineKit = useCanvasStore((state) => state.declineKit);
-  const clearSyncRecord = useCanvasStore((state) => state.clearSyncRecord);
+  const quarantineSyncRecord = useCanvasStore((state) => state.quarantineSyncRecord);
 
   const [host, setHost] = useState(defaultHost);
   const [fingerprint, setFingerprint] = useState("");
@@ -360,16 +360,19 @@ export function SyncDialog({ open, onClose, defaultHost = LOCAL_HOST }: SyncDial
               {presentation.sentence}
             </p>
             <p className="mt-1 text-[length:var(--text-caption,11px)] text-[var(--ink-muted)]">
-              Clearing it starts sync for this workspace over. Other devices are not affected.
+              It moves aside so sync can start again, and is kept for a report. Other devices are
+              not affected.
             </p>
             <button
               type="button"
               disabled={busy}
-              data-testid="sync-clear-record"
+              data-testid="sync-quarantine-record"
               className="mt-2 rounded-md border border-[var(--hairline)] px-2.5 py-1 text-xs hover:bg-black/5 dark:hover:bg-white/10"
-              onClick={() => void run(() => clearSyncRecord(sync.unreadable?.store ?? "group"))}
+              onClick={() =>
+                void run(() => quarantineSyncRecord(sync.unreadable?.store ?? "group"))
+              }
             >
-              {clearLabel(sync.unreadable.store)}
+              {quarantineLabel(sync.unreadable.store)}
             </button>
           </div>
         )}

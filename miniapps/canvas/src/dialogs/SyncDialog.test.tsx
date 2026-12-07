@@ -52,9 +52,9 @@ describe("the sync dialog", () => {
   it("offers clearing the record that could not be read, and nothing else", () => {
     // The strict store rule refuses to start over a damaged record; this is the door out. The
     // pill must not say "local" and the dialog must not leave a person with no action.
-    const clearSyncRecord = vi.fn(async () => {});
+    const quarantineSyncRecord = vi.fn(async () => {});
     useCanvasStore.setState({
-      clearSyncRecord,
+      quarantineSyncRecord,
       sync: {
         workspaceId,
         deviceId: thisDevice.deviceId,
@@ -72,15 +72,15 @@ describe("the sync dialog", () => {
 
     expect(screen.getByTestId("sync-unreadable")).toHaveTextContent(/could not be read/u);
     expect(screen.getByTestId("sync-unreadable")).not.toHaveTextContent(/Nobody else/u);
-    fireEvent.click(screen.getByTestId("sync-clear-record"));
+    fireEvent.click(screen.getByTestId("sync-quarantine-record"));
 
     // The record that failed, named by the adapter — not a generic reset.
-    expect(clearSyncRecord).toHaveBeenCalledWith("group");
+    expect(quarantineSyncRecord).toHaveBeenCalledWith("group");
   });
 
   it("offers no door when nothing failed to read", () => {
     open({ status: { state: "off" } });
-    expect(screen.queryByTestId("sync-clear-record")).toBeNull();
+    expect(screen.queryByTestId("sync-quarantine-record")).toBeNull();
     expect(screen.queryByTestId("sync-unreadable")).toBeNull();
   });
 

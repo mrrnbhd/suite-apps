@@ -1,10 +1,10 @@
-import { WorkspaceDocument } from "../graph/index.js";
 import { EphemeralStore, LoroDoc } from "loro-crdt";
 import { CursorEphemeralStore } from "loro-prosemirror";
 import { create } from "zustand";
 import { TAB_ID } from "../collab/tabId";
 import { markBoot, measureBoot } from "../dev/bootTiming";
 import type { SyncState } from "../feedback/syncState";
+import { WorkspaceDocument } from "../graph/index.js";
 import { hostKind } from "../host/bridge";
 import { getSession } from "../session/session";
 import { createWorkspacePersistence } from "../storage/workspacePersistence";
@@ -124,8 +124,10 @@ interface SyncBridge {
   }): Promise<KitImportResult & { status?: unknown }>;
   syncDeclineKit(): Promise<unknown>;
   syncHub(): Promise<HubInfo | null>;
-  /** Clear one sync record this build could not read, so sync can start again. */
-  syncClearRecord(store: "group" | "cursor" | "pending" | "relay" | "contacts"): Promise<unknown>;
+  /** Move one sync record this build could not read aside, so sync can start again. */
+  syncQuarantineRecord(
+    store: "group" | "cursor" | "pending" | "relay" | "contacts",
+  ): Promise<unknown>;
 }
 
 function syncBridge(): SyncBridge | null {
@@ -224,7 +226,9 @@ interface CanvasState {
    * with no door is a brick. This is the door: only the record the host named as unreadable can
    * be cleared, so it cannot be used to wipe a group that merely failed to connect.
    */
-  clearSyncRecord: (store: "group" | "cursor" | "pending" | "relay" | "contacts") => Promise<void>;
+  quarantineSyncRecord: (
+    store: "group" | "cursor" | "pending" | "relay" | "contacts",
+  ) => Promise<void>;
   /** Join from a link somebody shared. */
   joinWorkspace: (link: string, fingerprint?: string) => Promise<void>;
   /**
@@ -356,9 +360,9 @@ export const useCanvasStore = create<CanvasState>((set) => {
     declineKit: async () => {
       await sync?.syncDeclineKit();
     },
-    clearSyncRecord: (store) => {
+    quarantineSyncRecord: (store) => {
       if (sync === null) return Promise.resolve();
-      return sync.syncClearRecord(store).then((info) => {
+      return sync.syncQuarantineRecord(store).then((info) => {
         if (info != null) set({ sync: info as SyncInfo });
       });
     },

@@ -199,10 +199,16 @@ export function createPackSyncAdapter(options: PackSyncAdapterOptions) {
   }
 
   /**
-   * Clear the one record that failed to read, then try again from a clean start.
+   * Move the one record that failed to read aside, then try again from a clean start.
    *
-   * Written as an Effect so the remove and the rebuild compose; the `clearRecord` door below is
-   * the `Promise` edge this adapter's callers already await.
+   * Quarantine, not delete. The group file *is* the membership and the cursor is what stops a
+   * replay, so removing them is the silent drop the strict rule exists to prevent — a button
+   * that destroys the damaged workspace looks deliberate and is unrecoverable. The bytes are
+   * kept beside the original under a `.corrupt-<timestamp>` name, the same route
+   * `@suite/superapp-runtime`'s consent record takes, so a person can hand them to a report.
+   *
+   * Written as an Effect so the move and the rebuild compose; the `quarantineRecord` door below
+   * is the `Promise` edge this adapter's callers already await.
    */
   function dropRecord(store: SyncStoreName): Promise<PackSyncInfo> {
     return Effect.gen(function* (): Effect.gen.Return<PackSyncInfo> {
@@ -216,22 +222,35 @@ export function createPackSyncAdapter(options: PackSyncAdapterOptions) {
       const closing = service;
       service = null;
       yield* Effect.promise(() => (closing === null ? Promise.resolve() : closing.dispose()));
-      // Every file the record owns goes, so clearing a group cannot leave its ownership marker
-      // behind to let this device claim a group it no longer started.
-      const removed = yield* Effect.forEach(
+      // Every file the record owns moves, so quarantining a group cannot leave its ownership
+      // marker behind to let this device claim a group it no longer started.
+      const stamp = options.now === undefined ? new Date().toISOString() : options.now().toISOString();
+      const moved = yield* Effect.forEach(
         storePaths(store, workspace),
         (path) =>
           Effect.tryPromise({
-            try: () => files.remove(path),
+            try: async () => {
+              // The bridge file service throws for a path that is not there, so a refused read
+              // is "nothing to preserve" rather than a failed move: the record may already be
+              // half gone, and failing here would leave the damage in place and the person stuck.
+              let bytes: Uint8Array | null = null;
+              try {
+                bytes = await files.read(path);
+              } catch {
+                bytes = null;
+              }
+              if (bytes === null) return;
+              await files.write(`${path}.corrupt-${stamp}`, bytes);
+              await files.remove(path);
+            },
             catch: (cause) => cause,
           }),
       ).pipe(Effect.result);
-      if (Result.isFailure(removed)) {
-        return off(
-          removed.failure instanceof Error && removed.failure.message.length > 0
-            ? removed.failure.message
-            : "That record could not be cleared.",
-        );
+      if (Result.isFailure(moved)) {
+        const cause = moved.failure;
+        return off(cause instanceof Error && cause.message.length > 0
+          ? cause.message
+          : "That record could not be moved aside.");
       }
       unreadable = undefined;
       serviceProblem = null;
@@ -339,7 +358,7 @@ export function createPackSyncAdapter(options: PackSyncAdapterOptions) {
      * adapter has itself reported as corrupt can be cleared here, so this cannot be used to wipe
      * a group that merely failed to connect, and the answer is the fresh status either way.
      */
-    clearRecord(store: SyncStoreName): Promise<PackSyncInfo> {
+    quarantineRecord(store: SyncStoreName): Promise<PackSyncInfo> {
       return dropRecord(store);
     },
 
@@ -547,7 +566,7 @@ export function packSyncBridge(adapter: PackSyncAdapter) {
     syncImportKit: (request: { path?: string; passphrase?: string }) => adapter.importKit(request),
     syncDeclineKit: () => adapter.declineKit(),
     syncHub: () => adapter.hub(),
-    syncClearRecord: (store: SyncStoreName) => adapter.clearRecord(store),
+    syncQuarantineRecord: (store: SyncStoreName) => adapter.quarantineRecord(store),
   };
 }
 

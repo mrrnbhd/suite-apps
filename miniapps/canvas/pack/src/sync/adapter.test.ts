@@ -62,6 +62,8 @@ function fakeFiles(): FilesService & {
     },
     async mkdir() {},
     async read(path) {
+      // The bridge file service throws for a missing path, which is why the quarantine
+      // treats a refused read as "nothing to preserve" rather than failing the move.
       const bytes = map.get(path);
       if (bytes === undefined) throw new Error("not-found");
       return new Uint8Array(bytes);
@@ -194,7 +196,7 @@ describe("the pack's sync adapter", () => {
     expect(info.problem).toBe("The group file exists but could not be understood.");
   });
 
-  it("clears the one record it reported, and only that one", async () => {
+  it("quarantines the one record it reported, and only that one", async () => {
     const files = fakeFiles();
     files.map.set(`sync/groups/${workspaceId}.mls`, new TextEncoder().encode("not a group"));
     const adapter = createPackSyncAdapter({
@@ -206,20 +208,26 @@ describe("the pack's sync adapter", () => {
 
     // A record the host did not report is not the caller's to wipe, even by name: the door is
     // for the damage that was found, not a general reset button.
-    const refused = await adapter.clearRecord("contacts");
+    const refused = await adapter.quarantineRecord("contacts");
     expect(refused.unreadable?.store).toBe("group");
     expect(files.map.has(`sync/groups/${workspaceId}.mls`)).toBe(true);
 
-    const cleared = await adapter.clearRecord("group");
+    const quarantined = await adapter.quarantineRecord("group");
     expect(files.map.has(`sync/groups/${workspaceId}.mls`)).toBe(false);
-    expect(cleared.unreadable).toBeUndefined();
-    expect(cleared.problem).toBeUndefined();
+    expect(quarantined.unreadable).toBeUndefined();
+    expect(quarantined.problem).toBeUndefined();
+
+    // The damaged bytes are kept beside the original, not deleted: the group file is the
+    // membership, so destroying it is the silent drop the strict rule exists to prevent.
+    const aside = [...files.map.keys()].filter((key) => key.includes(".corrupt-"));
+    expect(aside).toHaveLength(1);
+    expect(new TextDecoder().decode(files.map.get(aside[0]!))).toBe("not a group");
   });
 
   it("drops the ownership marker with the group, so it cannot claim a new one", async () => {
-    // The marker says this device started the group. Clearing the group and leaving the marker
-    // would let it claim ownership of a group somebody else created, which the marker exists to
-    // prevent, so the two files go together.
+    // The marker says this device started the group. Quarantining the group and leaving the
+    // marker would let it claim ownership of a group somebody else created, which the marker
+    // exists to prevent, so the two files move together.
     const files = fakeFiles();
     files.map.set(`sync/groups/${workspaceId}.mls`, new TextEncoder().encode("not a group"));
     files.map.set(`sync/groups/${workspaceId}.mls.owner`, new TextEncoder().encode("owned\n"));
@@ -230,9 +238,14 @@ describe("the pack's sync adapter", () => {
     });
     await adapter.status();
 
-    await adapter.clearRecord("group");
+    await adapter.quarantineRecord("group");
     expect(files.map.has(`sync/groups/${workspaceId}.mls`)).toBe(false);
     expect(files.map.has(`sync/groups/${workspaceId}.mls.owner`)).toBe(false);
+    // Both files are preserved, under names that keep the group and its marker together.
+    const aside = [...files.map.keys()].filter((key) => key.includes(".corrupt-"));
+    expect(aside).toHaveLength(2);
+    expect(aside.some((key) => key.endsWith(".mls.owner.corrupt-")) ||
+      aside.some((key) => key.includes(".owner.corrupt-"))).toBe(true);
   });
 
   it("keeps sync working when the damaged record is the pending join", async () => {
