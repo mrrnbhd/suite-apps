@@ -188,7 +188,11 @@ export function computeAffected({ paths, projects, rows }) {
   const spec = changed.some(isSpecPath);
   // The actionlint check is a workflow-file check: it runs in `fast` only when
   // this is true, instead of a separate job on every pull request and merge.
-  const workflows = changed.some((path) => path.startsWith(".github/workflows/"));
+  // `.github/actions` is included because a local composite action holds the
+  // same `uses:` pins, and a bad one only shows up when a workflow calls it.
+  const workflows = changed.some(
+    (path) => path.startsWith(".github/workflows/") || path.startsWith(".github/actions/"),
+  );
 
   const direct = new Set();
   let global = false;

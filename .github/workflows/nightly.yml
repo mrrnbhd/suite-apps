@@ -33,15 +33,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: pnpm
-        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        with:
-          version: 12.17.0
-      - name: Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 22
-          cache: pnpm
+      - name: Setup Node and pnpm
+        uses: ./.github/actions/setup
       - name: Install
         run: pnpm install --frozen-lockfile
       - name: Playwright chromium
@@ -74,15 +67,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: pnpm
-        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        with:
-          version: 12.17.0
-      - name: Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 22
-          cache: pnpm
+      - name: Setup Node and pnpm
+        uses: ./.github/actions/setup
       - name: Install
         run: pnpm install --frozen-lockfile
       - name: Build the shared libraries and Desk
@@ -200,15 +186,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: pnpm
-        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        with:
-          version: 12.17.0
-      - name: Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 22
-          cache: pnpm
+      - name: Setup Node and pnpm
+        uses: ./.github/actions/setup
       - name: Install
         run: pnpm install --frozen-lockfile
       - name: Build the shared libraries and Desk
@@ -301,15 +280,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: pnpm
-        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        with:
-          version: 12.17.0
-      - name: Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 22
-          cache: pnpm
+      - name: Setup Node and pnpm
+        uses: ./.github/actions/setup
       - name: Install
         run: pnpm install --frozen-lockfile
       - name: Flatpak tooling
@@ -434,15 +406,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: pnpm
-        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        with:
-          version: 12.17.0
-      - name: Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 22
-          cache: pnpm
+      - name: Setup Node and pnpm
+        uses: ./.github/actions/setup
       - name: Install
         run: pnpm install --frozen-lockfile
       - name: Build the shared libraries and Desk
@@ -505,15 +470,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: pnpm
-        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        with:
-          version: 12.17.0
-      - name: Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 22
-          cache: pnpm
+      - name: Setup Node and pnpm
+        uses: ./.github/actions/setup
       - name: Install
         run: pnpm install --frozen-lockfile
       - name: Build the shared libraries and Desk
@@ -565,15 +523,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: pnpm
-        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        with:
-          version: 12.17.0
-      - name: Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 22
-          cache: pnpm
+      - name: Setup Node and pnpm
+        uses: ./.github/actions/setup
       - name: Install
         run: pnpm install --frozen-lockfile
       - name: Build the workspace libraries
@@ -649,10 +600,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 22
+      - name: Setup Node and pnpm
+        uses: ./.github/actions/setup
       - name: Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
@@ -665,7 +614,7 @@ jobs:
       - name: Every action is pinned by a full commit SHA
         run: |
           set -eu
-          violations="$(grep -rEn '^[[:space:]]*uses:[[:space:]]*' .github/workflows \
+          violations="$(grep -rEn '^[[:space:]]*uses:[[:space:]]*' .github/workflows .github/actions \
             | grep -v 'uses:[[:space:]]*\./' \
             | grep -vE 'uses:[[:space:]]*[^[:space:]]+@[0-9a-f]{40}([[:space:]]|$)' \
             || true)"
