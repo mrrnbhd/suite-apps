@@ -352,7 +352,19 @@ function main() {
       );
       process.exit(2);
     }
-    console.error("\nOCR review failed for a reason other than the provider.");
+    // A completed review is not a failure: it prints its findings and exits 0,
+    // so reaching here always means the run did not finish. The message still
+    // has to say "check the provider", because an unfamiliar wire form lands
+    // in this branch and the classifier's needles cannot be made loose enough
+    // to catch it without also catching a finding.
+    console.error(
+      "\nOCR did not finish. Its output matched no known provider failure, so treat it as\n" +
+        "either a provider fault or a review fault and read the output above before retrying.\n" +
+        "If the provider is at fault, the fallback is delegation mode with the superapp model:\n" +
+        `  ocr delegate preview --format json --exclude "${EXCLUDES}" ${mode.join(" ")}\n` +
+        `  ocr delegate rule ${mode.join(" ")} --format json <paths>\n` +
+        "then review the diffs per docs/developer/how-to/review.md.",
+    );
     process.exit(1);
   }
 

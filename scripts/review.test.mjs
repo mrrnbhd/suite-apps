@@ -55,6 +55,17 @@ test("a review finding is not a provider failure", () => {
   }
 });
 
+test("an unfamiliar provider body lands in the ambiguous branch, not the wrong one", () => {
+  // The classifier cannot be complete: a provider can add an error type
+  // tomorrow. What it must never do is call a finding a provider failure, so an
+  // unknown body is false here and `main` reports "did not finish" — which names
+  // both possibilities instead of guessing one.
+  const unknown = '{"error":{"type":"SomeNewErrorType","message":"upstream unavailable"}}';
+  assert.equal(providerFailure("", unknown), false);
+  const plain400 = "400 Bad Request";
+  assert.equal(providerFailure(plain400, ""), false);
+});
+
 test("a finding that talks about the provider's failure modes still prints", () => {
   // Each of these is a plausible review comment on real code. If any one of
   // them flipped the exit code, the review that found it would be swallowed

@@ -37,8 +37,10 @@
 # Go requires an `x-opencode-session` header on every request; without it the
 # endpoint answers `400 MissingSessionID` rather than reviewing anything. The
 # action's `llm_extra_headers` input and the main job's `llm.extra_headers` carry
-# it, one value per run: a run is one conversation, which is what the header is
-# for (routing and prompt-cache reuse).
+# it. One id per run, because a run is one conversation (routing and prompt-cache
+# reuse); the two surfaces prefix it differently — `ocr-` for the pull request
+# action, `ocr-main-` for the push job — so a provider log says which one a
+# request came from. They never review the same range, so the ids never collide.
 #
 # Public repositories: since 2 December 2026 GitHub blocks `pull_request_target`
 # unless an Actions event policy allows it. The pull request surface needs the
@@ -220,6 +222,11 @@ jobs:
           rc=$?
           set -e
           if [ "${rc}" -ne 0 ]; then
+            # Deliberately one message for every failure. This surface publishes
+            # SARIF and never gates: a provider fault and a review fault both
+            # leave the previous results in place, and the advisory job is green
+            # either way. `scripts/review.mjs` keeps the classifier because a
+            # person's run has to know whether to retry or to read.
             echo "::warning title=OCR main review failed::ocr review exited ${rc}; code scanning keeps the previous results."
             echo "OCR review failed (exit ${rc}); code scanning keeps the previous results." >> "$GITHUB_STEP_SUMMARY"
           fi
