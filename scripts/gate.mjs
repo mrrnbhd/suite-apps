@@ -32,7 +32,7 @@
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { basename, delimiter, dirname, join, relative } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { pruneGateExports } from "./lib/gateExports.mjs";
 import { discoverScriptTests } from "./lib/gateTests.mjs";
 import { discoverLibrarySuites } from "./lib/librarySuites.mjs";
@@ -373,6 +373,11 @@ if (!scripts.ok) {
   });
 }
 
+// The pack proof imports the built libraries and compiles the superapp once for
+// the whole process. Five pack rows share one throwaway key and one `tsc` run.
+let packProofModule = null;
+let packSigning = null;
+
 for (const entry of build.ok && scripts.ok ? selected : []) {
   const repoDir = join(workdir, entry.dir);
   if (!existsSync(join(repoDir, "package.json"))) {
@@ -396,8 +401,45 @@ for (const entry of build.ok && scripts.ok ? selected : []) {
     status = result.status ?? 1;
     if (status !== 0) break;
   }
-  const ok = status === 0;
-  results.push({ ...entry, ok, detail: ok ? "passed" : `exit ${status}` });
+
+  let ok = status === 0;
+  let detail = ok ? "passed" : `exit ${status}`;
+
+  // A pack row is green only after its own checks and the archive it ships are
+  // proved: build, signature and hashes, then a real install and removal. The
+  // archive is signed with a key generated for this run, never the release key.
+  if (ok && entry.pack === true) {
+    if (!json) process.stdout.write(`\n▶ ${entry.repo} · pack\n`);
+    const started = Date.now();
+    let proof;
+    let outcome;
+    try {
+      // Import from the tree under test, not this checkout: under --fresh the
+      // libraries are built in workdir, and its bare specifiers must resolve
+      // against workdir's packages.
+      packProofModule ??= await import(
+        pathToFileURL(join(workdir, "scripts", "lib", "packProof.mjs")).href
+      );
+      packSigning ??= await packProofModule.gateSigningKey();
+      proof = await packProofModule.provePack(packProofModule.packForRepo(entry.repo), {
+        root: workdir,
+        signing: packSigning,
+        reuseSuperappModules: true,
+        // Chat ships in the preview ring; the proof installs what the row ships.
+        rings: ["stable", "preview"],
+      });
+      outcome = packProofModule.packRowOutcome({ checkOk: true, proof });
+    } catch (error) {
+      proof = { ok: false, detail: error instanceof Error ? error.message : String(error) };
+      outcome = { ok: false, detail: `pack proof failed: ${proof.detail}` };
+    }
+    const seconds = ((Date.now() - started) / 1000).toFixed(1);
+    ok = outcome.ok;
+    detail = outcome.ok ? `passed (pack proof ${seconds}s)` : `${outcome.detail} (${seconds}s)`;
+    if (!ok) process.stderr.write(`\n${entry.repo} pack: ${proof.detail}\n`);
+  }
+
+  results.push({ ...entry, ok, detail });
   if (!ok) break;
 }
 

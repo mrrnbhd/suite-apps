@@ -13,10 +13,24 @@ shape check are [Miniapp authoring](../reference/miniapp-authoring.md); the wind
 mise exec -- node scripts/miniapp-readiness.mjs
 ```
 
-It is on-demand, like `proof-of-changes`, not a gate row: it builds all four miniapps, compiles the
-superapp, installs each archive and runs each miniapp's tests. `--no-build` reuses the archives a previous
-run wrote; `--json` prints the structured result. The command writes
-`.dev/pack-readiness/summary.json` and its per-app test reports under `.dev/pack-readiness/tests/`.
+The command is on-demand, like `proof-of-changes`: it builds all four miniapps, compiles the superapp,
+installs each archive and runs each miniapp's tests. `--no-build` reuses the archives a previous run
+wrote; `--json` prints the structured result. The command writes `.dev/pack-readiness/summary.json`
+and its per-app test reports under `.dev/pack-readiness/tests/`.
+
+The gate runs the artifact half for every pack row (Chat, Help, Canvas, Planner and Budget) after that
+row's own checks pass, so a green pull request names the bytes it would ship. Readiness adds the
+primary-path and phone suites on top; it is not a second gate.
+
+## The gate's throwaway key
+
+A CI runner has no `~/.config/suite/keys/miniapp-key`. The gate therefore generates one Ed25519 key
+pair per run, passes the private half in `SUITE_MINIAPP_KEY` rather than argv, signs each pack with the
+builders' explicit `--gate-proof <public-key>` flag, and verifies and installs with the matching public
+half. That flag requires an explicit key source (`--key` or `SUITE_MINIAPP_KEY`) and is refused by every
+normal build path; the release path still signs against `SUITE_MINIAPP_PUBLIC_KEY` in
+`packages/miniapp/src/pinnedKey.ts`, and the pin does not change.
+The archive is throwaway and is never published.
 
 ## What one run proves
 
