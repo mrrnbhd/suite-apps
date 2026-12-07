@@ -220,10 +220,6 @@ export function providerFailure(stderr, stdout, resultText = "") {
  * finish", which named two causes when the real one was the cap — the exact
  * confusion that made a 200k local default look like a broken provider.
  */
-export function budgetExhausted(resultText) {
-  return budgetStop(resultText) !== null;
-}
-
 /**
  * What the budget stop said, or null when this run did not stop on budget.
  *

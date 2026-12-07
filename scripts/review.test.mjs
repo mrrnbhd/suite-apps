@@ -24,7 +24,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 
-import { budgetExhausted, budgetStop, clearOutputFile, providerFailure } from "./review.mjs";
+import { budgetStop, clearOutputFile, providerFailure } from "./review.mjs";
 
 /** A failed run's result document, shaped like the CLI's own coverage report. */
 function report(classifications) {
@@ -216,7 +216,7 @@ test("a budget stop is its own outcome, not an unknown failure", () => {
     coverage: null,
     comments: null,
   });
-  assert.equal(budgetExhausted(stopped), true);
+  assert.notEqual(budgetStop(stopped), null);
   assert.match(budgetStop(stopped).message, /exceeds budget 200000/);
   // It is not a provider failure, so the provider branch must not claim it.
   assert.equal(providerFailure("", "", stopped), false);
@@ -224,9 +224,9 @@ test("a budget stop is its own outcome, not an unknown failure", () => {
 
 test("a run with no budget warning is not a budget stop", () => {
   const clean = JSON.stringify({ status: "complete", warnings: [], coverage: { failed: [] } });
-  assert.equal(budgetExhausted(clean), false);
   assert.equal(budgetStop(clean), null);
-  assert.equal(budgetExhausted(""), false);
+  assert.equal(budgetStop(clean), null);
+  assert.equal(budgetStop(""), null);
   assert.equal(budgetStop("not json"), null);
 });
 
@@ -237,12 +237,12 @@ test("a budget stop counts even when the warning carries no message", () => {
     status: "failed",
     warnings: [{ file: "a.ts", type: "token_budget_reached" }],
   });
-  assert.equal(budgetExhausted(silent), true);
+  assert.notEqual(budgetStop(silent), null);
   assert.equal(budgetStop(silent).message, null);
   // An empty or non-string message is the same as none.
   for (const message of ["", "   ", 7, null]) {
     const doc = JSON.stringify({ warnings: [{ type: "token_budget_reached", message }] });
-    assert.equal(budgetExhausted(doc), true, `message=${JSON.stringify(message)}`);
+    assert.notEqual(budgetStop(doc), null, `message=${JSON.stringify(message)}`);
     assert.equal(budgetStop(doc).message, null, `message=${JSON.stringify(message)}`);
   }
 });
@@ -252,7 +252,7 @@ test("a malformed warnings field says nothing instead of throwing", () => {
   // `.find`. The failure path is the worst place for a stack trace.
   for (const warnings of ["x", {}, 7, null, true, [7], [null], [{}], [{ type: "other" }]]) {
     const document = JSON.stringify({ status: "failed", warnings });
-    assert.equal(budgetExhausted(document), false, `warnings=${JSON.stringify(warnings)}`);
+    assert.equal(budgetStop(document), null, `warnings=${JSON.stringify(warnings)}`);
     assert.equal(budgetStop(document), null, `warnings=${JSON.stringify(warnings)}`);
   }
 });
