@@ -7,6 +7,7 @@ import {
   type SyncLifecycleEffect,
   type SyncLifecycleOptions,
 } from "./core.js";
+import type { SyncStoreError } from "./errors.js";
 
 export {
   DeviceRemoved,
@@ -46,7 +47,7 @@ export function createSyncLifecycle(
 
 export function createSyncLifecycleEffect(
   options: SyncLifecycleOptions,
-): Effect.Effect<SyncLifecycle & SyncLifecycleEffect, import("./errors.js").SyncStoreError> {
+): Effect.Effect<SyncLifecycle & SyncLifecycleEffect, SyncStoreError> {
   return createSyncLifecycleCore(options, (fingerprint) =>
     fingerprint === null
       ? createNodeWebSocketFactory()
