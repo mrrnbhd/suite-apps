@@ -510,6 +510,10 @@ jobs:
           SUITE_MINIAPP_KEY: ${{ secrets.SUITE_PACK_KEY }}
         run: |
           set -euo pipefail
+          if [ -z "${SUITE_MINIAPP_KEY}" ]; then
+            echo "SUITE_MINIAPP_KEY is empty. The release environment stores the miniapp key as SUITE_PACK_KEY; check that secret before the index is built." >&2
+            exit 1
+          fi
           budget_version="$(node -p 'require("./miniapps/budget/pack/miniapp.json").version')"
           planner_version="$(node -p 'require("./miniapps/planner/pack/miniapp.json").version')"
           canvas_version="$(node -p 'require("./miniapps/canvas/pack/miniapp.json").version')"
