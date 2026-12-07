@@ -225,7 +225,9 @@ export function superappPlatformEffect(
       fail("could not read the superapp's platform", read.failure);
       return fallback;
     }
-    const platform = read.success.platform;
+    // The superapp can resolve `undefined` despite the declared shape; a missing platform is
+    // the documented fallback, not a defect.
+    const platform = read.success?.platform;
     return typeof platform === "string" && platform.length > 0 ? platform : fallback;
   });
 }
