@@ -283,6 +283,34 @@ describe("the pack's sync adapter", () => {
     expect(files.map.has(markerPath)).toBe(true);
   });
 
+  it("aborts the move on a real read failure, which is not a missing file", async () => {
+    // A missing file is `null` and has nothing to preserve. A permission or I/O failure on one
+    // of the group files must not be treated as absent, or the marker could move while the
+    // group stayed behind.
+    const files = fakeFiles();
+    const groupPath = `sync/groups/${workspaceId}.mls`;
+    const markerPath = `sync/groups/${workspaceId}.owner`;
+    files.map.set(groupPath, new TextEncoder().encode("not a group"));
+    files.map.set(markerPath, new TextEncoder().encode("owned\n"));
+    const adapter = createPackSyncAdapter({
+      files,
+      relay: fakeRelay().relay,
+      workspaceId: () => workspaceId,
+    });
+    await adapter.status();
+
+    const read = files.read.bind(files);
+    files.read = async (path) => {
+      if (path === groupPath) throw new Error("permission denied");
+      return read(path);
+    };
+
+    const info = await adapter.quarantineRecord("group");
+    expect(info.problem).toBe("permission denied");
+    expect(files.map.has(groupPath)).toBe(true);
+    expect(files.map.has(markerPath)).toBe(true);
+  });
+
   it("keeps sync working when the damaged record is the pending join", async () => {
     // The deliberate exception: a pending join is disposable, so it never reaches the person.
     const files = fakeFiles();

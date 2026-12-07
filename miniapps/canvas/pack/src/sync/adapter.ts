@@ -230,31 +230,20 @@ export function createPackSyncAdapter(options: PackSyncAdapterOptions) {
       // to tell two attempts apart and safe on every filesystem we support.
       const stamp = String((options.now === undefined ? new Date() : options.now()).getTime());
       const paths = storePaths(store, workspace);
+      const port = packStoreFiles(files);
       // Read and copy every file before removing any. A copy that fails then leaves the record
       // exactly where it was. Copying and removing one file at a time could remove the group and
       // leave its ownership marker behind; copying first makes the move all-or-nothing.
-      const kept = yield* Effect.forEach(paths, (path) =>
-        Effect.result(
+      //
+      // `port.read` answers `null` for a file that is not there and rejects for a real I/O or
+      // permission failure. Only the first means there is nothing to preserve; the second must
+      // abort the move rather than leave half a record behind.
+      const kept = yield* Effect.result(
+        Effect.forEach(paths, (path) =>
           Effect.tryPromise({
-            try: () => files.read(path),
+            try: () => port.read(path),
             catch: (cause) => cause,
-          }),
-        ).pipe(
-          Effect.map((read) =>
-            // The bridge file service throws for a path that is not there, so a refused read
-            // is "nothing to preserve" rather than a failed move: the record may already be
-            // half gone, and failing here would leave the damage in place and the person stuck.
-            Result.isFailure(read) ? null : { path, bytes: read.success },
-          ),
-        ),
-      );
-      const copies = kept.filter((entry) => entry !== null);
-      const written = yield* Effect.result(
-        Effect.forEach(copies, (entry) =>
-          Effect.tryPromise({
-            try: () => files.write(`${entry.path}.corrupt-${stamp}`, entry.bytes),
-            catch: (cause) => cause,
-          }),
+          }).pipe(Effect.map((bytes) => (bytes === null ? null : { path, bytes }))),
         ),
       );
       const failed = (cause: unknown): PackSyncInfo =>
@@ -263,6 +252,16 @@ export function createPackSyncAdapter(options: PackSyncAdapterOptions) {
             ? cause.message
             : "That record could not be moved aside.",
         );
+      if (Result.isFailure(kept)) return failed(kept.failure);
+      const copies = kept.success.filter((entry) => entry !== null);
+      const written = yield* Effect.result(
+        Effect.forEach(copies, (entry) =>
+          Effect.tryPromise({
+            try: () => files.write(`${entry.path}.corrupt-${stamp}`, entry.bytes),
+            catch: (cause) => cause,
+          }),
+        ),
+      );
       if (Result.isFailure(written)) return failed(written.failure);
       // The marker is removed first, so a failed removal leaves the group present without a
       // claim of ownership. Removing the group first could leave the marker alone, which is the
