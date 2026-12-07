@@ -2,7 +2,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { pathToFileURL } from "node:url";
 
 const EXCLUDES = [
   ".dev/**",
@@ -183,43 +183,82 @@ function printFindings(comments, limit = 10) {
 }
 
 /**
- * Whether an OCR stderr/stdout pair means "the provider failed" rather than
- * "the review found something". A provider failure is reported once and exits
- * 2; a review finding is printed and exits 1. The distinction is load-bearing:
- * a quota loop burns the budget, and a finding reported as a provider failure
- * would look like a clean review.
+ * Whether a failed OCR run failed at the provider rather than in the review.
  *
- * Both streams carry the review's own findings — a comment about an
- * `if (res.status === 429)` retry branch is ordinary text — so a needle has to
- * be a phrase a provider emits, never a token a finding could contain. That is
- * why no bare status code, `rate limit` or `provider` is listed here: each one
- * would suppress a real review. A rate limit still matches, through the
- * `rate_limited` class name the CLI writes into its retry report.
+ * Two questions, asked in that order:
+ *
+ * 1. **Structure first.** On a failed run the CLI writes a coverage report whose
+ *    each failed item carries `classification: "provider"`. That is the CLI
+ *    saying so, and no amount of text can argue with it.
+ * 2. **Text only as a fallback,** for a failure that never produced a report —
+ *    a crash, a connection that never opened. Those needles are the provider's
+ *    own wire forms (an error `type`, a class name), never a status number and
+ *    never ordinary English: both streams carry the review's own findings, and
+ *    a comment about an `if (res.status === 429)` retry branch must still print.
+ *
+ * Getting this backwards is the one failure that reads as success, so a finding
+ * must never land here and a provider failure must never exit 1 silently.
  */
 export function providerFailure(stderr, stdout) {
-  const text = `${stderr}\n${stdout}`.toLowerCase();
-  return [
-    "quota",
-    "credit",
-    "spend limit",
-    "allowance",
-    "rate_limited",
-    "rate limit exceeded",
-    "unauthorized",
-    // Go carries no status code in its auth refusal; the type is the wire form.
-    // `{"error":{"type":"authentication_error","message":"Invalid credential"}}`
-    "authentication_error",
-    "entitlementerror",
-    "connection refused",
-    "no such superapp",
-    "llm request timeout",
-    // The review's own coverage report, when the failing subtask was the
-    // provider rather than the code.
-    "provider or subtask request failed",
-    // OpenCode Go's own refusal: an endpoint that wants a session header
-    // answers 400, which is not a review problem and must not read as one.
-    "missingsessionid",
-  ].some((needle) => text.includes(needle));
+  for (const text of [stdout, stderr]) {
+    const report = failedReport(text);
+    if (report) return report.classifications.includes("provider");
+  }
+  return PROVIDER_PHRASES.some((needle) => `${stderr}\n${stdout}`.toLowerCase().includes(needle));
+}
+
+/** Phrases only a provider emits. Never a status number, never a bare noun. */
+const PROVIDER_PHRASES = [
+  "credit balance",
+  "insufficient credit",
+  "spend limit",
+  "monthly allowance",
+  "usage limit reached",
+  "rate_limited",
+  "unauthorized",
+  // Go carries no status code in its auth refusal; the type is the wire form.
+  // `{"error":{"type":"authentication_error","message":"Invalid credential"}}`
+  "authentication_error",
+  "entitlementerror",
+  "connection refused",
+  "no such superapp",
+  "llm request timeout",
+  // OpenCode Go's own refusal: an endpoint that wants a session header answers
+  // 400, which is not a review problem and must not read as one.
+  "missingsessionid",
+];
+
+/**
+ * The failed-item classifications from a CLI result document, or null when the
+ * text is not one. An open run has no failures; a failed run always names a
+ * classification per item, so "the JSON parsed but says nothing failed" is not
+ * a provider failure and falls through to the phrase list.
+ */
+function failedReport(text) {
+  const start = text.indexOf("{");
+  if (start === -1) return null;
+  let parsed;
+  try {
+    parsed = JSON.parse(text.slice(start));
+  } catch {
+    return null;
+  }
+  const failed = parsed?.coverage?.failed;
+  if (!Array.isArray(failed) || failed.length === 0) return null;
+  return { classifications: failed.map((item) => item?.classification).filter(Boolean) };
+}
+
+/**
+ * The one place the delegation commands are printed. Both failure branches use
+ * it, so a changed flag or docs path cannot leave one of them stale.
+ */
+function printDelegationFallback(mode) {
+  console.error(
+    "Fallback is delegation mode with the superapp model:\n" +
+      `  ocr delegate preview --format json --exclude "${EXCLUDES}" ${mode.join(" ")}\n` +
+      `  ocr delegate rule ${mode.join(" ")} --format json <paths>\n` +
+      "then review the diffs per docs/developer/how-to/review.md.",
+  );
 }
 
 function main() {
@@ -343,28 +382,21 @@ function main() {
 
   if (!review.ok) {
     if (providerFailure(review.stderr, review.stdout)) {
-      console.error(
-        "\nOCR provider failed. No automatic retry: a quota loop burns the budget.\n" +
-          "Fallback is delegation mode with the superapp model:\n" +
-          `  ocr delegate preview --format json --exclude "${EXCLUDES}" ${mode.join(" ")}\n` +
-          `  ocr delegate rule ${mode.join(" ")} --format json <paths>\n` +
-          "then review the diffs per docs/developer/how-to/review.md.",
-      );
+      console.error("\nOCR provider failed. No automatic retry: a quota loop burns the budget.");
+      printDelegationFallback(mode);
       process.exit(2);
     }
     // A completed review is not a failure: it prints its findings and exits 0,
-    // so reaching here always means the run did not finish. The message still
-    // has to say "check the provider", because an unfamiliar wire form lands
-    // in this branch and the classifier's needles cannot be made loose enough
-    // to catch it without also catching a finding.
+    // so reaching here always means the run did not finish. The message names
+    // both causes rather than guessing, because an unfamiliar provider body
+    // lands here and the phrase list cannot be made loose enough to catch it
+    // without also catching a finding.
     console.error(
       "\nOCR did not finish. Its output matched no known provider failure, so treat it as\n" +
         "either a provider fault or a review fault and read the output above before retrying.\n" +
-        "If the provider is at fault, the fallback is delegation mode with the superapp model:\n" +
-        `  ocr delegate preview --format json --exclude "${EXCLUDES}" ${mode.join(" ")}\n` +
-        `  ocr delegate rule ${mode.join(" ")} --format json <paths>\n` +
-        "then review the diffs per docs/developer/how-to/review.md.",
+        "If the provider is at fault, the fallback is available.",
     );
+    printDelegationFallback(mode);
     process.exit(1);
   }
 
@@ -398,5 +430,6 @@ function main() {
 }
 
 // A review run is an edge; importing this file for `providerFailure` must not
-// start one, so the same guard the other scripts use.
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) main();
+// start one. The `pathToFileURL` form is what the sibling scripts use: comparing
+// a decoded path to `process.argv[1]` breaks on a symlinked or relative argv.
+if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) main();

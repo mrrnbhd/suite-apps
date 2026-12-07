@@ -110,10 +110,10 @@ delegation is their path. A second provider is a config entry, not a second code
 
 `.github/workflows/ocr.yml` has two surfaces:
 
-- **Every push to `main`** reviews `github.event.before..HEAD` at `low` effort with a 200k cap and
-  uploads SARIF under the `ocr/main` category, beside CodeQL. The finding outlives the run: it stays
-  in Security → Code scanning and can be dismissed there. A provider failure warns; it never blocks
-  `main`.
+- **Every push to `main`** reviews `github.event.before..HEAD` at `low` effort with the same 10M cap
+  and uploads SARIF under the `ocr/main` category, beside CodeQL. The finding outlives the run: it
+  stays in Security → Code scanning and can be dismissed there. A provider failure warns; it never
+  blocks `main`.
 - **Every pull request** reviews the merge-base range through the upstream action: inline comments,
   a sticky summary, `incremental` and `resolve_outdated`. A `/open-code-review` comment asks for
   another pass; only a member, owner or collaborator can trigger it.
