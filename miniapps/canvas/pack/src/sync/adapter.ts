@@ -1,8 +1,8 @@
 import type { FileHandle, FilesService, RelayService } from "@suite/miniapp-runtime";
-import type { SyncStoreName, SyncStatus } from "@suite/miniapp-runtime/relay";
-import { storePaths } from "@suite/miniapp-runtime/relay";
+import type { SyncStatus } from "@suite/miniapp-runtime/relay";
+import { storePaths, SyncStoreName } from "@suite/miniapp-runtime/relay";
 import type { RelayWebSocketFactory } from "@suite/sync";
-import { Effect, Result } from "effect";
+import { Effect, Result, Schema } from "effect";
 
 import { packStoreFiles } from "./files.js";
 import { createPackSyncService, type PackSyncService } from "./service.js";
@@ -122,9 +122,12 @@ function unreadableRecordOf(
     readonly message?: unknown;
   };
   if (candidate._tag !== "SyncStoreError" || candidate.operation !== "read") return null;
-  if (typeof candidate.store !== "string" || typeof candidate.message !== "string") return null;
+  // A malformed store name must stop here: it is passed to `storePaths`, whose switch has no
+  // default, so an unknown value would become an undefined path list rather than a refusal.
+  if (!Schema.is(SyncStoreName)(candidate.store)) return null;
+  if (typeof candidate.message !== "string") return null;
   return {
-    store: candidate.store as SyncStoreName,
+    store: candidate.store,
     message: candidate.message,
     corrupt: candidate.corrupt === true,
   };
@@ -274,7 +277,7 @@ export function createPackSyncAdapter(options: PackSyncAdapterOptions) {
       const written = yield* Effect.result(
         Effect.forEach(copies, (entry) =>
           Effect.tryPromise({
-            try: () => files.write(`${entry.path}.corrupt-${stamp}`, entry.bytes),
+            try: () => port.write(`${entry.path}.corrupt-${stamp}`, entry.bytes),
             catch: (cause) => cause,
           }),
         ),
@@ -283,12 +286,17 @@ export function createPackSyncAdapter(options: PackSyncAdapterOptions) {
       // The marker is removed first, so a failed removal leaves the group present without a
       // claim of ownership. Removing the group first could leave the marker alone, which is the
       // state that lets this device claim a group it no longer holds.
+      // No `port.remove` here: its contract swallows a failed remove, and a move that did not
+      // remove the original must be reported rather than looked like a success.
       const removed = yield* Effect.result(
-        Effect.forEach([...copies].reverse(), (entry) =>
-          Effect.tryPromise({
-            try: () => files.remove(entry.path),
-            catch: (cause) => cause,
-          }),
+        Effect.forEach(
+          [...copies].reverse(),
+          (entry) =>
+            Effect.tryPromise({
+              try: () => files.remove(entry.path),
+              catch: (cause) => cause,
+            }),
+          { concurrency: 1 },
         ),
       );
       if (Result.isFailure(removed)) return failed(removed.failure);

@@ -28,7 +28,7 @@ export {
   type SyncLifecycleOptions,
   type SyncStatus,
 } from "./core.js";
-export { SyncStoreError, type SyncStoreName } from "./errors.js";
+export { SyncStoreError, SyncStoreName } from "./errors.js";
 export {
   createHostRelaySocketFactory,
   type HostRelaySocketOptions,
