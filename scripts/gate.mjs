@@ -34,6 +34,7 @@ import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { basename, delimiter, dirname, join, relative } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { pruneGateExports } from "./lib/gateExports.mjs";
+import { failureRecord, formatFailures, runLogged } from "./lib/gateFailure.mjs";
 import { discoverScriptTests } from "./lib/gateTests.mjs";
 import { discoverLibrarySuites } from "./lib/librarySuites.mjs";
 import { PIPELINE } from "./lib/pipeline.mjs";
@@ -72,6 +73,10 @@ if (!preludeOnly && selected.length === 0) {
 function run(command, args, cwd) {
   return spawnSync(command, args, { cwd, stdio: dry ? "ignore" : "inherit", env: process.env });
 }
+
+/** Where one gate run keeps the full transcript of every stage it captured. */
+const LOG_DIR = join(ROOT, ".dev", "gate-logs");
+const failures = [];
 
 function gitSha() {
   const result = spawnSync("git", ["rev-parse", "--short", "HEAD"], {
@@ -401,9 +406,28 @@ for (const entry of build.ok && scripts.ok ? selected : []) {
   const packages = [entry.package, ...(entry.miniapp === undefined ? [] : [entry.miniapp])];
   let status = 0;
   for (const name of packages) {
-    const result = run("pnpm", ["--filter", name, "run", "check:full"], workdir);
-    status = result.status ?? 1;
-    if (status !== 0) break;
+    const args = ["--filter", name, "run", "check:full"];
+    const result = await runLogged({
+      command: "pnpm",
+      args,
+      cwd: workdir,
+      logDir: LOG_DIR,
+      slug: `row-${entry.repo}`,
+    });
+    status = result.status;
+    if (status !== 0) {
+      failures.push(
+        failureRecord({
+          stage: "row",
+          row: entry.repo,
+          command: `pnpm ${args.join(" ")}`,
+          status,
+          result,
+          rerun: `node scripts/gate.mjs --only ${entry.repo}`,
+        }),
+      );
+      break;
+    }
   }
 
   let ok = status === 0;
@@ -505,6 +529,7 @@ const status = {
   // to publish on it; the field is null for a full run.
   only,
   results,
+  failures,
 };
 const statusPath = join(ROOT, ".dev", "gate-status.json");
 mkdirSync(dirname(statusPath), { recursive: true });
@@ -515,6 +540,8 @@ else {
   for (const entry of results) {
     process.stdout.write(`${entry.ok ? "ok  " : "FAIL"}  ${entry.repo}  ${entry.detail}\n`);
   }
+  const block = formatFailures(failures, { only });
+  if (block.length > 0) process.stdout.write(block);
   process.stdout.write(`\n${status.ok ? "gate passed" : "gate failed"} · ${statusPath}\n`);
 }
 
