@@ -20,6 +20,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync }
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import {
+  isSafeMiniappVersion,
   miniappAllows,
   parseMiniappManifest,
   sha256Hex,
@@ -483,6 +484,12 @@ export async function provePack(
   }
   if (typeof source.version !== "string" || source.version.trim().length === 0) {
     return failure(pack, `${pack.sourceManifest} has no version`, {
+      buildOk: false,
+      buildDetail: "invalid source manifest",
+    });
+  }
+  if (!isSafeMiniappVersion(source.version)) {
+    return failure(pack, `${pack.sourceManifest} has an unsafe version`, {
       buildOk: false,
       buildDetail: "invalid source manifest",
     });

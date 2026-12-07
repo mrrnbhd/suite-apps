@@ -152,6 +152,29 @@ describe("the gate pack proof", () => {
     assert.match(proof.detail, /has no version/u);
   });
 
+  it("refuses a hostile version before using it in a path", async () => {
+    const root = mkdtempSync(join(tmpdir(), "suite-pack-source-"));
+    roots.push(root);
+    mkdirSync(join(root, "miniapps", "demo", "pack"), { recursive: true });
+    writeFileSync(
+      join(root, "miniapps", "demo", "pack", "miniapp.json"),
+      JSON.stringify({ id: "demo", version: "../../x" }),
+    );
+    const proof = await provePack(
+      {
+        app: "demo",
+        repo: "demo",
+        name: "Demo",
+        sourceManifest: "miniapps/demo/pack/miniapp.json",
+        devDir: "miniapps/demo/.dev",
+      },
+      { root, signing: { mode: "pinned", expectedPublicKeyBase64: "unused" } },
+    );
+    assert.equal(proof.ok, false);
+    assert.equal(proof.buildOk, false);
+    assert.match(proof.detail, /unsafe version/u);
+  });
+
   it("shares one gate key between concurrent callers", async () => {
     const [first, second] = await Promise.all([gateSigningKey(), gateSigningKey()]);
     assert.equal(first.expectedPublicKeyBase64, second.expectedPublicKeyBase64);
