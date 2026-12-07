@@ -1,6 +1,6 @@
-import { afterEach, describe, expect, it } from "@effect/vitest";
+import { afterEach, describe, expect, it, vi } from "@effect/vitest";
 import type { FilesService, RelayConnection, RelayService } from "@suite/miniapp-runtime";
-import { parseFriendLink } from "@suite/sync";
+import { parseFriendLink, parseInvite } from "@suite/sync";
 
 import { WorkspaceDocument } from "../core/index.js";
 import { memoryScopedFiles } from "../test/scopedFiles";
@@ -150,21 +150,33 @@ async function pair(server: SyncServer) {
   await owner.enable(server.url);
   await waitFor(async () => (await owner.info()).status.state === "syncing");
 
-  const invite = await owner.invite("editor");
-  expect(invite).not.toBeNull();
-  if (invite === null) throw new Error("the owner wrote no invitation");
-  await new Promise((resolve) => setTimeout(resolve, 100));
+  // Verification must use the injected clock. The wall clock is pinned a day after
+  // `now`, so an owner's 24-hour invite is only valid against `now`. Dropping the
+  // clock at the joiner's verification fails here, immediately, instead of on the
+  // calendar date the fixture happens to reach.
+  const wallClock = new Date(now.getTime() + 24 * 60 * 60 * 1000 + 60 * 1000);
+  vi.setSystemTime(wallClock);
+  let invitation: string | null = null;
+  try {
+    const invite = await owner.invite("editor");
+    invitation = invite;
+    expect(invite).not.toBeNull();
+    if (invite === null) throw new Error("the owner wrote no invitation");
+    await new Promise((resolve) => setTimeout(resolve, 100));
 
-  const info = await owner.info();
-  const link = parseFriendLink(info.friendLink ?? "");
-  expect(link.ok).toBe(true);
-  if (!link.ok) throw new Error(link.reason);
-  await joiner.addContact({
-    code: link.value.code,
-    name: "Ada",
-    ...(link.value.publicKey === null ? {} : { publicKey: link.value.publicKey }),
-  });
-  await joiner.join(invite);
+    const info = await owner.info();
+    const link = parseFriendLink(info.friendLink ?? "");
+    expect(link.ok).toBe(true);
+    if (!link.ok) throw new Error(link.reason);
+    await joiner.addContact({
+      code: link.value.code,
+      name: "Ada",
+      ...(link.value.publicKey === null ? {} : { publicKey: link.value.publicKey }),
+    });
+    await joiner.join(invite);
+  } finally {
+    vi.useRealTimers();
+  }
   await waitFor(async () => (await joiner.info()).status.state === "syncing");
   await waitFor(async () => (await owner.info()).members.length === 2);
 
@@ -178,6 +190,8 @@ async function pair(server: SyncServer) {
     joinerDocument,
     ownerReceived,
     joinerReceived,
+    invite: invitation,
+    wallClock,
   };
 }
 
@@ -242,6 +256,28 @@ describe("two Planner instances and one local relay", () => {
     await waitFor(async () => (await reloaded.info()).status.state === "syncing");
     expect((await reloaded.info()).deviceId).toBe((await joiner.info()).deviceId);
     expect(reloaded.gap()).toBeNull();
+  });
+
+  it("accepts an invite issued from the injected clock while the wall clock is a day later", async () => {
+    const server = await startServer();
+
+    // `pair()` issues the invitation from the injected `now` and verifies it while the
+    // wall clock is pinned more than 24 hours later, so the invite is already expired
+    // against the real clock. The joiner reaching a synced group is only possible if
+    // verification read the same clock that issued it.
+    const { owner, joiner, invite, wallClock } = await pair(server);
+
+    expect(invite).not.toBeNull();
+    if (invite === null) throw new Error("the owner wrote no invitation");
+    const parsed = parseInvite(invite);
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok || parsed.value.friend === undefined) throw new Error("no signed envelope");
+    expect(parsed.value.friend.expiresAt).toBe(
+      new Date(now.getTime() + 24 * 60 * 60 * 1000).toISOString(),
+    );
+    expect(Date.parse(parsed.value.friend.expiresAt)).toBeLessThan(wallClock.getTime());
+    expect((await joiner.info()).status.state).toBe("syncing");
+    expect((await owner.info()).members).toHaveLength(2);
   });
 
   it("reports a frame the relay's retention dropped instead of skipping it", async () => {
