@@ -18,6 +18,7 @@ function open(options: {
   kit?: "made" | "declined" | null;
   friendLink?: string;
   relayUrl?: string | null;
+  problem?: string;
   sinceOpened?: {
     openedAt: string;
     updates: number;
@@ -36,6 +37,7 @@ function open(options: {
       contacts: (options.contacts ?? []) as never,
       relayUrl: options.relayUrl ?? null,
       kit: options.kit ?? null,
+      ...(options.problem === undefined ? {} : { problem: options.problem }),
       sinceOpened: options.sinceOpened ?? null,
     },
   });
@@ -79,6 +81,13 @@ describe("the sync dialog", () => {
 
     // The record that failed, named by the adapter — not a generic reset.
     expect(quarantineSyncRecord).toHaveBeenCalledWith("group");
+  });
+
+  it("shows the adapter's sentence when a quarantine is refused", () => {
+    // `quarantineRecord` resolves with `off(problem)`, so the dialog has to read `sync.problem`
+    // as well as the local error from a thrown call.
+    open({ status: { state: "off" }, problem: "the disk is full" });
+    expect(screen.getByTestId("sync-problem")).toHaveTextContent("the disk is full");
   });
 
   it("offers no door when nothing failed to read", () => {

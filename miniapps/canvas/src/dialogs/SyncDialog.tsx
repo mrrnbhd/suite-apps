@@ -114,6 +114,9 @@ export function SyncDialog({ open, onClose, defaultHost = LOCAL_HOST }: SyncDial
 
   const state = sync?.status ?? null;
   const unreadable = sync?.unreadable;
+  // `run` records the sentence from a thrown call; the adapter reports a refused quarantine as
+  // `info.problem` instead, so both have to reach the one alert a person can see.
+  const alert = problem ?? sync?.problem ?? null;
   const presentation = syncPresentation({
     state,
     people: sync?.members.length ?? 0,
@@ -353,9 +356,9 @@ export function SyncDialog({ open, onClose, defaultHost = LOCAL_HOST }: SyncDial
           />
         )}
 
-        {problem === null ? null : (
+        {alert === null ? null : (
           <p role="alert" data-testid="sync-problem" className="mt-3 text-xs text-red-600">
-            {problem}
+            {alert}
           </p>
         )}
 
