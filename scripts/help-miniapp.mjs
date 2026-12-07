@@ -195,7 +195,7 @@ function usage() {
   --out          archive to write; default miniapps/help/.dev/help-<version>.suiteminiapp
   --version      miniapp version to record; default the version in miniapp.json
   --gate-proof   gate only: sign with the throwaway key whose public half is this
-                 value; the private half comes from --key or $SUITE_MINIAPP_KEY.
+                 value; the private half comes from --key or $${KEYS.miniapp.env}.
                  The archive is throwaway and never published.
   --contract     override the manifest's contractVersion
   --min-superapp     minimum superapp version to record
