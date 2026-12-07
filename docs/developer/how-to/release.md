@@ -355,6 +355,38 @@ Build it on Windows (or the Windows runner) after the shared libraries:
 node superapps/desk/scripts/package-windows.mjs --channel stable
 ```
 
+### What the Windows lane proves, and what it does not
+
+Every Windows publication runs the same three checks, and nothing more:
+
+- **It packages.** `package-windows.mjs` builds the NSIS installer for the channel; the job fails if no
+  `*Setup*.exe` appears, so a packaging break cannot reach a release.
+- **It installs and starts.** The installer runs silently into a temporary directory, the installed
+  `suite.exe` launches, and the job fails if it exits within ten seconds. That catches a missing
+  native module or a crash on first paint; it does not exercise the window after that.
+- **It reaches the catalogue and the update path.** `windows-smoke.mjs` fetches the published catalogue,
+  verifies it against the pinned operator key, downloads and installs an archive, installs a second
+  version over the first, and exercises the update-feed decision, using the built modules and a local
+  server. A Windows build that cannot resolve or update a miniapp fails before it is attached.
+
+What it does not prove: tray behaviour, file-association handling, DPI and multi-monitor layout,
+sleep/resume, or an upgrade installed over a previous version. Those are a person's Windows pass, not
+a lane. There is no Windows ARM64 lane; the artifact is x64 only.
+
+### Size
+
+One measured installer, from the published assets:
+
+| Channel | File | Bytes | Size |
+| --- | --- | --- | --- |
+| stable | `Suite-Desk-Setup-<version>.exe` | 120,007,007 | ~114 MiB |
+| nightly | `Suite-Desk-Nightly-Setup-<version>-nightly.exe` | 129,302,000 | ~123 MiB |
+
+The installer is unsigned, so SmartScreen warns on first run; the download pages and the release
+notes say that next to the link. Nightly is larger because it carries its channel marker and the
+newer shared packages; a size that grows without a matching version change is worth a look, not a
+blocker.
+
 `.github/workflows/release.yml` runs the same command in its `windows` job for every stable, nightly
 and preview publication. That job installs the NSIS package silently, launches the installed app for
 ten seconds, runs the miniapp-catalogue and update-feed smoke, writes the installer's `.sha256`, attests
