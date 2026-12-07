@@ -460,6 +460,12 @@ jobs:
             exit 1
           fi
           echo "path=${apk}" >> "${GITHUB_OUTPUT}"
+      - name: Archive the Flatpak repository for the publish stage
+        # upload-artifact drops empty directories, and an ostree repo needs
+        # refs/remotes to exist even when it holds nothing. A tar keeps the layout.
+        run: |
+          set -euo pipefail
+          tar -C .dev -cf .dev/release/flatpak-repo.tar flatpak-repo
       - name: Generate the SPDX SBOM
         if: inputs.channel != 'slop'
         run: |
@@ -553,7 +559,6 @@ jobs:
         with:
           name: release-build
           path: |
-            .dev/flatpak-repo
             .dev/release
             .dev/gate-status.json
             ${{ steps.apk.outputs.path }}
@@ -736,6 +741,11 @@ jobs:
           args=(--upload "${APK}" --channel "${CHANNEL}" --publish)
           if [ "${CHANNEL}" = "slop" ]; then args+=(--revision "${REVISION}"); fi
           node scripts/android-release.mjs "${args[@]}"
+      - name: Unpack the Flatpak repository
+        run: |
+          set -euo pipefail
+          test -f .dev/release/flatpak-repo.tar
+          tar -C .dev -xf .dev/release/flatpak-repo.tar
       - name: Publish the signed Flatpak remote
         if: inputs.publish
         env:
