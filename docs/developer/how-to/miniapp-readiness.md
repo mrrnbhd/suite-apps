@@ -25,10 +25,11 @@ primary-path and phone suites on top; it is not a second gate.
 ## The gate's throwaway key
 
 A CI runner has no `~/.config/suite/keys/miniapp-key`. The gate therefore generates one Ed25519 key
-pair per run, signs each pack with the private half through the builders' explicit
-`--gate-proof <public-key>` flag, and verifies and installs with the matching public half. That flag
-requires an explicit `--key` and is refused by every normal build path; the release path still signs
-against `SUITE_MINIAPP_PUBLIC_KEY` in `packages/miniapp/src/pinnedKey.ts`, and the pin does not change.
+pair per run, passes the private half in `SUITE_MINIAPP_KEY` rather than argv, signs each pack with the
+builders' explicit `--gate-proof <public-key>` flag, and verifies and installs with the matching public
+half. That flag requires an explicit key source (`--key` or `SUITE_MINIAPP_KEY`) and is refused by every
+normal build path; the release path still signs against `SUITE_MINIAPP_PUBLIC_KEY` in
+`packages/miniapp/src/pinnedKey.ts`, and the pin does not change.
 The archive is throwaway and is never published.
 
 ## What one run proves
