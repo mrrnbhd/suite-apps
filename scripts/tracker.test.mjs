@@ -13,6 +13,7 @@ import {
   auditIssue,
   auditReport,
   BODY_RULE_FROM,
+  REQUIRED_TASK_HEADINGS,
   bodyRuleApplies,
   checkPullRequest,
   closedIssues,
@@ -274,7 +275,7 @@ describe("the nightly audit names what a person would otherwise check by hand", 
       new URL("../.github/ISSUE_TEMPLATE/task.yml", import.meta.url),
       "utf8",
     );
-    for (const label of ["Context", "Done when", "Verification"]) {
+    for (const { label } of REQUIRED_TASK_HEADINGS) {
       assert.match(template, new RegExp(`label: ${label}\\b`), `task.yml lost the ${label} field`);
     }
   });

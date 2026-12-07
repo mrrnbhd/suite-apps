@@ -156,7 +156,7 @@ export function checkPullRequest({ body, labels }) {
  * the command that proves it. A longer list would stop being read, and the point
  * of the audit is that a person acts on it.
  */
-const REQUIRED_TASK_HEADINGS = [
+export const REQUIRED_TASK_HEADINGS = [
   { key: "context", label: "Context" },
   { key: "done when", label: "Done when" },
   { key: "verification", label: "Verification" },
@@ -169,8 +169,12 @@ const REQUIRED_TASK_HEADINGS = [
  * epic rewrite replaces them rather than editing them in place. Holding the whole
  * backlog to a rule it never had would fill the nightly report with 47 lines that
  * nobody acts on, which is how a check stops being read.
+ *
+ * Set to the day the rule landed, not a later day: a future cutoff would leave
+ * the check inert while reading as live, which is the worse of the two failures.
+ * Everything opened from that day forward is held to it.
  */
-export const BODY_RULE_FROM = "2026-12-08T00:00:00Z";
+export const BODY_RULE_FROM = "2026-12-07T00:00:00Z";
 
 /** The `##` headings a body carries, lowercased and trimmed.
  *
@@ -236,8 +240,8 @@ export function auditIssue({ number, labels, state, parent, body, createdAt }) {
     const missing = REQUIRED_TASK_HEADINGS.filter(({ key }) => !headings.includes(key));
     if (missing.length > 0) {
       const noun = missing.length === 1 ? "heading" : "headings";
-      const names = missing.map(({ label }) => label).join(", ");
-      problems.push(`task body is missing the ${names} ${noun}`);
+      const missingLabels = missing.map(({ label }) => label).join(", ");
+      problems.push(`task body is missing the ${missingLabels} ${noun}`);
     }
   }
 
