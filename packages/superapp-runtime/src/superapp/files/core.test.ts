@@ -1,3 +1,4 @@
+import { Effect } from "effect";
 import { describe, expect, it } from "vitest";
 import { FileStoreError, joinUnderRoot, LockTable, MINIAPP_FILE_MAX_BYTES } from "./core.js";
 
@@ -30,6 +31,27 @@ describe("miniapp file core", () => {
 
     await lock.release();
     expect(table.isLocked("notes.txt")).toBe(false);
+  });
+
+  it("takes no lock until the effect is run", async () => {
+    const table = new LockTable();
+    // Building the effect is not taking the lock: a caller that never runs it has not
+    // reserved the path. `acquireEffect` took the lock in its constructor before.
+    const pending = table.acquireEffect("notes.txt", "alpha");
+    expect(table.isLocked("notes.txt")).toBe(false);
+
+    const lock = await Effect.runPromise(pending);
+    expect(table.isLocked("notes.txt")).toBe(true);
+    await lock.release();
+  });
+
+  it("fails the second run rather than minting two tokens for one path", async () => {
+    const table = new LockTable();
+    const pending = table.acquireEffect("notes.txt", "alpha");
+    await Effect.runPromise(pending);
+
+    // Re-running the same effect must see the lock it already took.
+    await expect(Effect.runPromise(pending)).rejects.toBeInstanceOf(FileStoreError);
   });
 
   it("releases every lock one owner holds", () => {

@@ -482,6 +482,24 @@ codec, the superapps and the device pass exist.
 - **Two pin sentences stay duplicated on purpose.** `core.ts` repeats `PIN_REQUIRED_MESSAGE` and
   `PIN_MALFORMED_MESSAGE` because a miniapp cannot import `@suite/sync/node`, and the sync-desktop tests
   assert both copies equal; a change to either must change both.
+- **The superapp runtime's data layer is Effect and `Schema` (recorded 2026-12-06).** Every boundary
+  that reads untrusted *structured bytes* decodes with `Schema` exactly once: the app envelope in
+  `readEnvelopeJson`, a stored consent record, and a backup's header and manifest. The two boundaries
+  that are not structured — an archive's entry names and a raw file read — are a predicate and bytes
+  respectively, and stay that way. Plain `JSON.parse` and the base64 and percent-escape decoders sit
+  behind one `Effect.try` each, so a malformed file is a refusal rather than an exception. Zod is gone
+  from the package. Every error is a `Schema.TaggedError`; the old string `code` unions
+  (`FileMechanicsError`, `FileStoreError`, `MiniappArchiveError`, `BackupError`) survive as a literal
+  field on one tagged class, so `catchTag` and a host's `instanceof` name the same value. Where a superapp
+  awaits or catches a method, its signature is unchanged: the public function is a `runPromise`/`runSync`
+  edge over an Effect core, and the Effect form is exported beside it as `…Effect`. Converting the host
+  call sites to the Effect forms is a later slice.
+- **Both document boundaries refuse an excess property (#665).** The miniapp manifest is refused when it
+  carries a key its schema does not declare, because a field a superapp does not know is a reason to
+  refuse the miniapp. An app's own envelope is refused on read for the same reason: `readEnvelopeJson`
+  decodes with `onExcessProperty: "error"`, so a key the app's schema does not name is reported at its
+  path rather than carried past the app that owns the shape. A reader that wants to preserve a key adds
+  it to its schema, which is where the decision about that field then lives.
 - A miniapp's `files` capability is a **scoped filesystem**, not an arbitrary path API: relative paths
   inside the miniapp's root, superapp-owned atomic writes, backups and locks; absolute paths, `..`,
   symlinks and non-regular files are refused. External files use a user-consented superapp handle, with

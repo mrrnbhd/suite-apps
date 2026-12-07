@@ -1,9 +1,10 @@
-import { mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { Effect } from "effect";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { FileStoreError } from "./errors.js";
-import { MiniappFileStore } from "./store.js";
+import { MiniappFileStore, nearestExistingDirectory } from "./store.js";
 
 let root: string;
 let store: MiniappFileStore;
@@ -137,5 +138,65 @@ describe("MiniappFileStore", () => {
     await expect(store.remove("dir")).rejects.toSatisfy((error) => errorCode(error) === "io");
     await store.remove("dir", { recursive: true });
     expect(await store.stat("dir")).toBeNull();
+  });
+
+  // A listing that cannot read one entry must say so. It used to swallow every stat
+  // failure, so a directory it could not search looked like an empty one.
+  const canRefuseSearch = process.platform !== "win32" && (process.getuid?.() ?? 0) !== 0;
+  it.skipIf(!canRefuseSearch)(
+    "refuses a listing it cannot search rather than returning fewer files",
+    async () => {
+      await store.write("unreadable/secret.txt", bytes("secret"));
+      // `readdir` still lists the name; the per-entry `lstat` is what fails.
+      await chmod(join(root, "unreadable"), 0o600);
+      try {
+        await expect(store.list("unreadable")).rejects.toBeInstanceOf(FileStoreError);
+      } finally {
+        await chmod(join(root, "unreadable"), 0o700);
+      }
+    },
+  );
+});
+
+/**
+ * The ancestor walk a write destination is resolved against.
+ *
+ * It is module scope rather than a private method so it can be tested directly: the
+ * public write path reaches its failure through `#guardExisting` first, which is why
+ * the swallow below went unnoticed for a sweep.
+ */
+describe("nearestExistingDirectory", () => {
+  const canRefuseSearch = process.platform !== "win32" && (process.getuid?.() ?? 0) !== 0;
+
+  it.skipIf(!canRefuseSearch)(
+    "does not treat an unsearchable ancestor as a missing one",
+    async () => {
+      await mkdir(join(root, "a", "b"), { recursive: true });
+      await chmod(join(root, "a"), 0o600);
+      try {
+        // Walking past `a` would find the root and report success, moving the boundary
+        // check to a directory the write is not going into.
+        await expect(
+          Effect.runPromise(nearestExistingDirectory(join(root, "a", "b"))),
+        ).rejects.toBeInstanceOf(FileStoreError);
+      } finally {
+        await chmod(join(root, "a"), 0o700);
+      }
+    },
+  );
+
+  it("walks past a genuinely absent ancestor to the nearest one that exists", async () => {
+    await mkdir(join(root, "present"), { recursive: true });
+    const found = await Effect.runPromise(
+      nearestExistingDirectory(join(root, "present", "missing", "deeper")),
+    );
+    expect(found).toBe(join(root, "present"));
+  });
+
+  it("refuses an ancestor that is a symlink", async () => {
+    await symlink(root, join(root, "linked"));
+    await expect(
+      Effect.runPromise(nearestExistingDirectory(join(root, "linked", "inside"))),
+    ).rejects.toSatisfy((error) => errorCode(error) === "symlink");
   });
 });
