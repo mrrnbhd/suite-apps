@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
@@ -364,6 +364,10 @@ function main() {
   const stamp = new Date().toISOString().replaceAll(":", "-").replace(/\..+$/, "");
   const outFile = args.output ? resolve(process.cwd(), args.output) : join(outDir, `${stamp}.json`);
   mkdirSync(dirname(outFile), { recursive: true });
+  // A reused `--output` path can hold the previous run's document. Left in
+  // place, a failed run would be classified by a stranger's report, and a stale
+  // "provider" verdict turns a review fault into exit 2.
+  if (args.output && existsSync(outFile)) rmSync(outFile);
 
   const reviewArgs = [
     "review",

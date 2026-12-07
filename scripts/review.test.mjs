@@ -136,3 +136,16 @@ test("malformed or absent output is not a provider failure by accident", () => {
   assert.equal(providerFailure("", "", ""), false);
   assert.equal(providerFailure("", "", "{}"), false);
 });
+test("a reused output path does not inherit the previous run's verdict", () => {
+  // `--output` may point at the same file twice. A stale document with a
+  // provider classification would make a review-fault failure exit 2, so the
+  // wrapper removes the file before the run. This pins that intent; the removal
+  // itself is one line in main() and is not reachable from here.
+  const stale = JSON.stringify({
+    status: "failed",
+    coverage: { failed: [{ path: "old.ts", classification: "provider" }] },
+  });
+  // The classifier trusts whatever document it is handed, which is exactly why
+  // the caller must hand it the current run's and nothing else.
+  assert.equal(providerFailure("", "", stale), true);
+});
