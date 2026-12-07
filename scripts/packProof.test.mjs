@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, describe, it } from "node:test";
 import { generateMiniappKeyPair } from "@suite/miniapp";
+import { ROOT } from "./lib/keys.mjs";
 import {
+  archivePathFor,
   entryProblems,
   gateSigningKey,
   inspectArchive,
@@ -55,6 +57,14 @@ function entryPage(policy) {
 }
 
 describe("the gate pack proof", () => {
+  it("defaults to the repository root, not scripts/", () => {
+    assert.ok(existsSync(join(ROOT, "superapps", "desk")));
+    assert.equal(
+      archivePathFor({ app: "demo", devDir: "miniapps/demo/.dev" }, "1.2.3"),
+      join(ROOT, "miniapps", "demo", ".dev", "demo-1.2.3.suiteminiapp"),
+    );
+  });
+
   it("applies the superapp's network policy to the entry", () => {
     const sealedSelf = entryPage("default-src 'self'; connect-src 'self';");
     const sealedNone = entryPage("default-src 'none'; connect-src 'none';");

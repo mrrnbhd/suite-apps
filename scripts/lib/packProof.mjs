@@ -17,8 +17,8 @@
  */
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 import {
   isSafeMiniappVersion,
   miniappAllows,
@@ -28,9 +28,8 @@ import {
   verifyMiniappSignature,
 } from "@suite/miniapp";
 import { readMiniappArchive } from "@suite/superapp-runtime/superapp";
-import { KEYS } from "./keys.mjs";
+import { KEYS, ROOT } from "./keys.mjs";
 
-const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 const DECODER = new TextDecoder();
 
 /**
