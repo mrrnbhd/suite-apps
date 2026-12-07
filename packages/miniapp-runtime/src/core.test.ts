@@ -7,6 +7,7 @@ import {
   EchoRefused,
   EchoTimeout,
   type OpenSyncWebSocket,
+  RelayPinError,
 } from "./core.js";
 import { SyncStoreError } from "./errors.js";
 import { createSyncStoresFor } from "./stores/factory.js";
@@ -142,6 +143,34 @@ async function startWaiting(effect: Effect.Effect<void, unknown>) {
   await new Promise((resolve) => setTimeout(resolve, 0));
   return fiber;
 }
+
+describe("a refused connection", () => {
+  it("publishes a pin refusal instead of treating it as the host being asleep", async () => {
+    // The refusal is a tagged Error subclass. Matching only a message or a name would publish
+    // `asleep` and schedule a reconnect that can never succeed.
+    const lifecycle = await Effect.runPromise(
+      createSyncLifecycleCore(
+        {
+          stores: createSyncStoresFor(memoryFiles(), workspaceId),
+          workspaceId,
+          deviceName: "this laptop",
+          identity: () => ({ deviceId: "b".repeat(64), publicKey: "cHVibGlj", sign: () => "sig" }),
+          reconnect: null,
+          echoTimeoutMs,
+        },
+        () => () => {
+          throw new RelayPinError("The relay does not match the pinned certificate.");
+        },
+      ),
+    );
+
+    const status = await Effect.runPromise(lifecycle.connectEffect("ws://127.0.0.1:8787/sync"));
+    expect(status).toEqual({
+      state: "refused",
+      reason: "The relay does not match the pinned certificate.",
+    });
+  });
+});
 
 describe("what a damaged record does at construction", () => {
   it("starts over a corrupt pending join, because an invitation is disposable", async () => {

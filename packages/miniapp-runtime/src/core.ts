@@ -56,6 +56,9 @@ export class RelayPinError extends Schema.TaggedError<RelayPinError>()("RelayPin
 }) {
   constructor(message: string) {
     super({ message });
+    // The name is the portable half of the refusal across a bundle boundary, where the class
+    // identity is not shared. An Error subclass does not get it from the tag alone.
+    this.name = "RelayPinError";
   }
 }
 
@@ -69,9 +72,12 @@ export class RelayPinError extends Schema.TaggedError<RelayPinError>()("RelayPin
  * the person.
  */
 function isPinRefusal(error: unknown): error is Error {
+  if (!(error instanceof Error)) return false;
+  const tag = (error as { readonly _tag?: unknown })._tag;
   return (
-    error instanceof Error &&
-    (error.name === "RelayPinError" || error.name === "RelayCapabilityRefused")
+    tag === "RelayPinError" ||
+    error.name === "RelayPinError" ||
+    error.name === "RelayCapabilityRefused"
   );
 }
 
