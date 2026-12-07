@@ -13,11 +13,11 @@ import {
   auditIssue,
   auditReport,
   BODY_RULE_FROM,
-  REQUIRED_TASK_HEADINGS,
   bodyRuleApplies,
   checkPullRequest,
   closedIssues,
   exemptionFrom,
+  REQUIRED_TASK_HEADINGS,
   stripFences,
 } from "./tracker.mjs";
 
@@ -182,6 +182,28 @@ describe("the nightly audit names what a person would otherwise check by hand", 
     assert.deepEqual(result.problems, [
       "task body is missing the Done when, Verification headings",
     ]);
+  });
+
+  it("accepts a closing ATX hash run, and a null body counts as no body", () => {
+    const closed = auditIssue({
+      number: 1,
+      labels: ["kind:task", "priority:p1"],
+      state: "OPEN",
+      parent: 630,
+      body: "## Context ##\n\nWhy.\n\n## Done when ##\n\nWhat.\n\n## Verification ##\n\nCommand.",
+      createdAt: "2026-12-09T10:00:00Z",
+    });
+    assert.deepEqual(closed.problems, []);
+
+    const noBody = auditIssue({
+      number: 2,
+      labels: ["kind:task", "priority:p1"],
+      state: "OPEN",
+      parent: 630,
+      body: null,
+      createdAt: "2026-12-09T10:00:00Z",
+    });
+    assert.deepEqual(noBody.problems, []);
   });
 
   it("words a single missing heading in the singular", () => {

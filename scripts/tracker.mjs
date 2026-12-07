@@ -184,7 +184,12 @@ export const BODY_RULE_FROM = "2026-12-07T00:00:00Z";
 export function headingsOf(body) {
   const prose = stripFences(String(body ?? ""));
   return [...prose.matchAll(/^#{2,3}[ \t]+(.+?)[ \t]*$/gm)].map((match) =>
-    match[1].replace(/\s+/g, " ").trim().toLowerCase(),
+    match[1]
+      // An ATX heading may close with a run of `#`, optionally spaced: `## Context ##`.
+      .replace(/[ \t]+#+[ \t]*$/, "")
+      .replace(/\s+/g, " ")
+      .trim()
+      .toLowerCase(),
   );
 }
 
@@ -232,6 +237,7 @@ export function auditIssue({ number, labels, state, parent, body, createdAt }) {
   // keep the label and parent checks rather than reporting a false gap.
   if (
     body !== undefined &&
+    body !== null &&
     state === "OPEN" &&
     kinds.includes("kind:task") &&
     bodyRuleApplies(createdAt)

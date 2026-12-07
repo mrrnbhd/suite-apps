@@ -11,8 +11,8 @@ body:
         Open it as a **sub-issue of its epic** (Create sub-issue), or the tracker's nightly audit reports it
         as a task with no parent.
 
-        Write `code` when the change lands as code, or `decision` when it lands as an entry in
-        `docs/developer/reference/decisions.md` and no feature code.
+        A change lands either as code, or as an entry in `docs/developer/reference/decisions.md` with no
+        feature code. Say which in **Work**; there is no field for it.
   - type: textarea
     id: context
     attributes:
@@ -24,7 +24,7 @@ body:
     id: work
     attributes:
       label: Work
-      description: The change, in the order it lands.
+      description: The change, in the order it lands. Say whether it lands as code or as a decisions.md entry.
     validations:
       required: true
   - type: textarea
