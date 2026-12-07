@@ -7,13 +7,17 @@
  * workflow uses. `miniapp` names an extra miniapp build package a row also runs;
  * `e2e` marks the rows whose browser/desktop suite the gate can run; `desktop`
  * marks the Electron apps that produce a Playwright Proof of Changes block.
+ * `shards` is the number of stable test shards CI may run the row in: only a row
+ * whose `test` script forwards `SUITE_GATE_SHARD` sets it, and the gate refuses
+ * `--shard` for a row that does not.
  *
- * spec: C4.2
+ * spec: C3.1 C4.2
  */
 export const PIPELINE = [
   // The shared component base is not an app, but it owns a check the gate must run: its
   // stories are the accessibility contract, and they only prove anything when axe fails them.
-  { repo: "ui", package: "@suite/ui", dir: "packages/ui" },
+  // Its two suites (unit and stories) are the long half of the row, so CI runs two shards.
+  { repo: "ui", package: "@suite/ui", dir: "packages/ui", shards: 2 },
   // The design studio is a dev-only Vite surface. It reads the component base from source so
   // Live can accept a variant there, and it renders the token matrix, so its own row runs after
   // the component base has been proved.
@@ -28,8 +32,9 @@ export const PIPELINE = [
   { repo: "chat", package: "@suite/chat", dir: "miniapps/chat" },
   // Help's shell is retired: the signed miniapp is the app and the only build.
   { repo: "help", package: "@suite/help", dir: "miniapps/help" },
-  // Canvas's shell is retired: the signed miniapp is the app and the only build.
-  { repo: "canvas", package: "@suite/canvas", dir: "miniapps/canvas" },
+  // Canvas's shell is retired: the signed miniapp is the app and the only build. Its graph,
+  // importer and pack suites are the longest test run in the workspace, so CI runs two shards.
+  { repo: "canvas", package: "@suite/canvas", dir: "miniapps/canvas", shards: 2 },
   // Planner's shell is retired: the signed miniapp is the app and the only build. Its surface has
   // no browser path of its own: the pack is exercised by its own jsdom suite and by the workbench
   // stories under axe in `@suite/ui`, so this row runs no e2e suite rather than a second copy.
@@ -40,3 +45,25 @@ export const PIPELINE = [
   { repo: "budget", package: "@suite/budget", dir: "miniapps/budget" },
   { repo: "go", package: "@suite/go", dir: "superapps/go" },
 ];
+
+/**
+ * Expand each row that declares `shards` into one matrix entry per shard.
+ *
+ * The shard values are the runner's own `<index>/<count>`, so the workflow can
+ * pass `matrix.shard` to `--shard` unchanged. Rows without shards stay a single
+ * entry, and every entry keeps a `label` for the job name and the timing table.
+ */
+export function shardMatrix(rows) {
+  const entries = [];
+  for (const row of rows) {
+    if (row.shards === undefined) {
+      entries.push({ ...row, label: row.repo });
+      continue;
+    }
+    for (let index = 1; index <= row.shards; index += 1) {
+      const shard = `${index}/${row.shards}`;
+      entries.push({ ...row, shard, label: `${row.repo} ${shard}` });
+    }
+  }
+  return entries;
+}

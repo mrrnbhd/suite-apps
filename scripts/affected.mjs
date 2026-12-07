@@ -26,7 +26,7 @@ import { execFileSync } from "node:child_process";
 import { appendFileSync, existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { PIPELINE } from "./lib/pipeline.mjs";
+import { PIPELINE, shardMatrix } from "./lib/pipeline.mjs";
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 
@@ -247,7 +247,13 @@ function main() {
     rows: PIPELINE,
   });
 
-  const matrix = result.rows.length > 0 ? result.rows : [{ repo: "none", package: "none" }];
+  // A row that declares shards becomes one job per shard; the rest stay one
+  // entry. The union of a row's shards is the row, so the matrix proves the same
+  // tests at a shorter wall clock.
+  const matrix =
+    result.rows.length > 0
+      ? shardMatrix(result.rows)
+      : [{ repo: "none", package: "none", label: "none" }];
   const proofMatrix =
     result.proofRows.length > 0 ? JSON.stringify({ include: result.proofRows }) : "";
   // A row that marks an e2e suite is the only member of this matrix. The CI e2e

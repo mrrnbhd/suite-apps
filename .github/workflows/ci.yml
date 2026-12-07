@@ -14,6 +14,11 @@
 # Budget: a pull request targets p90 under 5 minutes and a merge queue entry
 # under 10. The per-job timeouts below are the hard ceiling that keeps a hung
 # run from becoming the new normal.
+#
+# One prelude per pull request (#693): the shared libraries, their suites and the
+# scripts row run in the `prelude` job and each app row reuses that artifact
+# instead of rebuilding it. Canvas and UI run in stable test shards, and every
+# row appends its seconds to the step summary so the next cut is measured.
 name: ci
 
 on:
@@ -38,6 +43,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       matrix: ${{ steps.affected.outputs.matrix }}
+      any: ${{ steps.affected.outputs.any }}
       e2e: ${{ steps.affected.outputs.e2e }}
       e2e_matrix: ${{ steps.affected.outputs.e2e_matrix }}
       proof_matrix: ${{ steps.affected.outputs.proof_matrix }}
@@ -163,13 +169,64 @@ jobs:
           scripts/delivery-signals.test.mjs
           scripts/flatpak-remote.test.mjs
 
-  apps:
-    name: apps (${{ matrix.repo }})
+  # The prelude is the same work for every affected row: the tracked-`dist`
+  # check, the shared libraries build, every shared package suite and the scripts
+  # row. It runs once here and uploads the built `packages/*/dist` plus the
+  # manifest naming this commit; each row downloads it and the gate refuses a
+  # missing or mismatched artifact instead of silently rebuilding (#693).
+  prelude:
+    name: prelude
     needs: detect
+    if: >-
+      needs.detect.result == 'success' && needs.detect.outputs.any == 'true' &&
+      (github.event_name != 'pull_request' ||
+       github.event.pull_request.head.repo.full_name == github.repository ||
+       contains(github.event.pull_request.labels.*.name, 'ci:full'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 12.17.0
+      - name: Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install
+        run: pnpm install --frozen-lockfile
+      - name: Prelude
+        run: |
+          start=$SECONDS
+          status=0
+          node scripts/gate.mjs --prelude --no-e2e || status=$?
+          node scripts/gate-summary.mjs --repo prelude --seconds "$((SECONDS - start))" --status "${status}"
+          exit "${status}"
+      - name: Upload the prelude artifact
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: prelude
+          path: .dev/prelude
+          # `.dev` is a hidden directory, and the action skips hidden paths by
+          # default. The artifact is the built output only; no secret is in it.
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1
+
+  apps:
+    name: apps (${{ matrix.label }})
+    needs: [detect, prelude]
     # A fork pull request runs fast checks only until a maintainer labels it
     # `ci:full`; same-repo PRs and the merge queue run as before (C2.4).
+    #
+    # `always()` keeps the "nothing affected" row alive when the prelude is
+    # skipped for a docs-only change; a real row still requires a green prelude.
     if: >-
-      needs.detect.result == 'success' && needs.detect.outputs.matrix != '' &&
+      always() && needs.detect.result == 'success' && needs.detect.outputs.matrix != '' &&
+      (needs.detect.outputs.any != 'true' || needs.prelude.result == 'success') &&
       (github.event_name != 'pull_request' ||
        github.event.pull_request.head.repo.full_name == github.repository ||
        contains(github.event.pull_request.labels.*.name, 'ci:full'))
@@ -200,6 +257,15 @@ jobs:
       - name: Install
         if: matrix.repo != 'none'
         run: pnpm install --frozen-lockfile
+      - name: Prelude artifact
+        # The same commit's shared `dist`, built and proved by the `prelude`
+        # job. `--prelude-dir` verifies the manifest names this commit; a missing
+        # or stale artifact fails the row instead of rebuilding it.
+        if: matrix.repo != 'none'
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: prelude
+          path: .prelude
       - name: Resolve the Playwright version (UI)
         if: matrix.repo == 'ui'
         id: playwright-ui
@@ -218,9 +284,24 @@ jobs:
       - name: Nothing affected
         if: matrix.repo == 'none'
         run: echo "No app gate is affected by this change."
-      - name: Gate ${{ matrix.repo }}
+      - name: Gate ${{ matrix.label }}
+        # One row, one shard (the matrix has one entry per shard), reusing the
+        # prelude. The timing row is written in the same step so it survives a
+        # failing gate; the step still exits with the gate's status.
         if: matrix.repo != 'none'
-        run: node scripts/gate.mjs --only "${{ matrix.repo }}" --no-e2e
+        env:
+          ROW: ${{ matrix.repo }}
+          SHARD: ${{ matrix.shard }}
+        run: |
+          start=$SECONDS
+          args=(--only "${ROW}" --no-e2e --prelude-dir .prelude)
+          if [ -n "${SHARD}" ]; then args+=(--shard "${SHARD}"); fi
+          status=0
+          node scripts/gate.mjs "${args[@]}" || status=$?
+          shard_label="${SHARD}"
+          if [ -z "${shard_label}" ]; then shard_label="-"; fi
+          node scripts/gate-summary.mjs --repo "${ROW}" --shard "${shard_label}" --seconds "$((SECONDS - start))" --status "${status}"
+          exit "${status}"
 
   e2e:
     name: e2e (${{ matrix.repo }})
@@ -347,18 +428,23 @@ jobs:
     # succeeded or was skipped with a reason (C2.2); evidence jobs such as
     # dependency-review and proof are deliberately absent from `needs`.
     if: always()
-    needs: [detect, tracker, fast, apps, e2e]
+    needs: [detect, tracker, fast, prelude, apps, e2e]
     runs-on: ubuntu-latest
     steps:
       - name: Aggregate
         run: |
           test "${{ needs.detect.result }}" = "success"
           test "${{ needs.fast.result }}" = "success"
+          prelude="${{ needs.prelude.result }}"
           apps="${{ needs.apps.result }}"
           e2e="${{ needs.e2e.result }}"
           tracker="${{ needs.tracker.result }}"
           if [ "${tracker}" != "success" ] && [ "${tracker}" != "skipped" ]; then
             echo "tracker: ${tracker} — the pull request closes no issue and is not labelled no-task: <reason>"
+            exit 1
+          fi
+          if [ "${prelude}" != "success" ] && [ "${prelude}" != "skipped" ]; then
+            echo "prelude: ${prelude}"
             exit 1
           fi
           if [ "${apps}" != "success" ] && [ "${apps}" != "skipped" ]; then

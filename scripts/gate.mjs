@@ -23,11 +23,29 @@
  *   node scripts/gate.mjs
  *   node scripts/gate.mjs --fresh
  *   node scripts/gate.mjs --only canvas
+ *   node scripts/gate.mjs --only canvas --shard 1/2
+ *   node scripts/gate.mjs --only canvas --prelude-dir .prelude
  *   node scripts/gate.mjs --prelude
  *   node scripts/gate.mjs --no-e2e
  *   node scripts/gate.mjs --e2e
  *   node scripts/gate.mjs --dry
  *   node scripts/gate.mjs --json
+ *
+ * Two flags exist for the CI matrix (#693).
+ *
+ * `--prelude` also stages the artifact the `prelude` job uploads: each built
+ * package's `dist` plus a `prelude.json` naming the commit. `--prelude-dir`
+ * makes one `--only` row reuse that directory instead of rebuilding the
+ * libraries, re-running their suites and repeating the scripts row. The
+ * manifest must name this commit and carry every `dist`; a missing artifact or
+ * another commit fails, because silently rebuilding is the duplicate the
+ * artifact removes and a mismatched artifact would prove the wrong tree.
+ *
+ * `--shard <index>/<count>` runs one shard of a row that declares `shards` in
+ * the pipeline, by exporting `SUITE_GATE_SHARD` to the row's `test` script.
+ * The test command forwards it to Vitest's own `--shard`, whose split is a
+ * SHA-1 of each test file's path: stable across machines, and the shards
+ * together are the row.
  */
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
@@ -37,6 +55,8 @@ import { pruneGateExports } from "./lib/gateExports.mjs";
 import { discoverScriptTests } from "./lib/gateTests.mjs";
 import { discoverLibrarySuites } from "./lib/librarySuites.mjs";
 import { PIPELINE } from "./lib/pipeline.mjs";
+import { copyPrelude, readPrelude, shortSha, stagePrelude } from "./lib/prelude.mjs";
+import { parseShard } from "./lib/shard.mjs";
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 
@@ -45,17 +65,51 @@ const fresh = argv.includes("--fresh");
 const dry = argv.includes("--dry");
 const json = argv.includes("--json");
 const e2e = !argv.includes("--no-e2e") && !dry;
+
+/** The value after `--name`. A missing value is a usage error, not a null row. */
+function flagValue(name) {
+  const index = argv.indexOf(name);
+  if (index < 0) return null;
+  const value = argv[index + 1];
+  if (value === undefined || value.startsWith("--")) {
+    process.stderr.write(`${name} needs a value\n`);
+    process.exit(2);
+  }
+  return value;
+}
+
 // The prelude is the part of the gate that proves the tree is a Suite at all:
 // the shared libraries build, the shared suites no app row owns, their
 // consumers' script tests, and Budget's miniapp bridge. `--prelude` runs exactly
 // those and no app row, so a trunk push can confirm the commit without
 // re-proving what the merge queue already proved.
 const preludeOnly = argv.includes("--prelude");
-const onlyIndex = argv.indexOf("--only");
-const only = onlyIndex < 0 ? null : argv[onlyIndex + 1];
+const only = flagValue("--only");
+const shardText = flagValue("--shard");
+const preludeDir = flagValue("--prelude-dir");
 
 if (preludeOnly && only !== null) {
   process.stderr.write("choose --prelude or --only, not both\n");
+  process.exit(2);
+}
+
+const shard = shardText === null ? null : parseShard(shardText);
+if (shard !== null && !shard.ok) {
+  process.stderr.write(`${shard.reason}\n`);
+  process.exit(2);
+}
+if (shard !== null && only === null) {
+  process.stderr.write("--shard runs one row: pass --only <row>\n");
+  process.exit(2);
+}
+if (preludeDir !== null && only === null) {
+  process.stderr.write("--prelude-dir reuses a prelude for one row: pass --only <row>\n");
+  process.exit(2);
+}
+if (preludeDir !== null && fresh) {
+  // `--fresh` owns its own clean export and must prove it from the commit; a
+  // prelude built in the checkout would prove a different tree.
+  process.stderr.write("choose --fresh or --prelude-dir, not both\n");
   process.exit(2);
 }
 
@@ -69,8 +123,27 @@ if (!preludeOnly && selected.length === 0) {
   process.exit(2);
 }
 
-function run(command, args, cwd) {
-  return spawnSync(command, args, { cwd, stdio: dry ? "ignore" : "inherit", env: process.env });
+if (shard !== null) {
+  const row = selected[0];
+  const sharded = PIPELINE.filter((entry) => entry.shards !== undefined)
+    .map((entry) => `${entry.repo} (${entry.shards})`)
+    .join(", ");
+  if (row.shards === undefined) {
+    process.stderr.write(
+      `${only} has no sharded test command; --shard is for ${sharded || "no row"}\n`,
+    );
+    process.exit(2);
+  }
+  if (shard.count !== row.shards) {
+    process.stderr.write(
+      `${only} declares ${row.shards} shard(s), got ${shard.count}; pass --shard ${shard.index}/${row.shards}\n`,
+    );
+    process.exit(2);
+  }
+}
+
+function run(command, args, cwd, env = process.env) {
+  return spawnSync(command, args, { cwd, stdio: dry ? "ignore" : "inherit", env });
 }
 
 function gitSha() {
@@ -78,6 +151,12 @@ function gitSha() {
     cwd: ROOT,
     encoding: "utf8",
   });
+  return result.status === 0 ? result.stdout.trim() : "unknown";
+}
+
+/** The full sha a prelude manifest must name. A short sha is not proof enough. */
+function gitFullSha() {
+  const result = spawnSync("git", ["rev-parse", "HEAD"], { cwd: ROOT, encoding: "utf8" });
   return result.status === 0 ? result.stdout.trim() : "unknown";
 }
 
@@ -168,6 +247,17 @@ function exportHead() {
 const workdir = fresh ? exportHead() : ROOT;
 const results = [];
 
+// A reused prelude is verified before anything runs: the kind, the commit and
+// every dist. A missing artifact or another commit exits here; the gate never
+// falls back to a rebuild, and never proves a tree the artifact did not build.
+const reusePrelude = preludeDir !== null && !dry;
+const prelude = reusePrelude ? readPrelude(preludeDir, { commit: gitFullSha() }) : null;
+if (prelude !== null && !prelude.ok) {
+  process.stderr.write(`prelude: ${prelude.reason}\n`);
+  process.stderr.write("refusing to rebuild silently; run the prelude job or drop --prelude-dir\n");
+  process.exit(2);
+}
+
 // Docker is what runs gitleaks for Canvas's `security:secrets` step. This
 // desktop does not grant the agent access to the daemon because that is a
 // root-equivalent permission; the independent VM gate has a daemon and runs the
@@ -218,20 +308,31 @@ if (!dist.ok) {
 // `typecheck: dependsOn ["^build"]`; one build up front is the monorepo
 // equivalent. Without it a clean export typechecks against directories that do
 // not exist yet, while a warm checkout passes.
-const build = dry
-  ? { ok: true, detail: "dry run" }
-  : (() => {
-      if (!json) process.stdout.write("\n▶ libraries\n");
-      const result = run(
-        "pnpm",
-        ["--filter", "./packages/*", "--workspace-concurrency=2", "run", "build"],
-        workdir,
-      );
+//
+// With `--prelude-dir` the build already happened at this commit, so the row
+// copies the verified output instead of rebuilding it.
+const build = reusePrelude
+  ? (() => {
+      copyPrelude(workdir, preludeDir, prelude.manifest.dirs);
       return {
-        ok: result.status === 0,
-        detail: result.status === 0 ? "built" : `exit ${result.status}`,
+        ok: true,
+        detail: `reused prelude ${shortSha(prelude.manifest.commit)} (${prelude.manifest.dirs.length} package dist)`,
       };
-    })();
+    })()
+  : dry
+    ? { ok: true, detail: "dry run" }
+    : (() => {
+        if (!json) process.stdout.write("\n▶ libraries\n");
+        const result = run(
+          "pnpm",
+          ["--filter", "./packages/*", "--workspace-concurrency=2", "run", "build"],
+          workdir,
+        );
+        return {
+          ok: result.status === 0,
+          detail: result.status === 0 ? "built" : `exit ${result.status}`,
+        };
+      })();
 
 if (!json) process.stdout.write(`${build.ok ? "ok  " : "FAIL"}  libraries  ${build.detail}\n`);
 
@@ -286,12 +387,17 @@ async function runLibrarySuites(suites) {
 }
 
 const rowDirs = PIPELINE.map((entry) => entry.dir);
-const librarySuites = dry || !build.ok ? [] : discoverLibrarySuites(workdir, { skipDirs: rowDirs });
+const librarySuites =
+  dry || reusePrelude || !build.ok ? [] : discoverLibrarySuites(workdir, { skipDirs: rowDirs });
 const libraryTests =
-  dry || !build.ok
+  dry || reusePrelude || !build.ok
     ? {
         ok: build.ok,
-        detail: build.ok ? "dry run" : "not run: libraries failed",
+        detail: dry
+          ? "dry run"
+          : reusePrelude
+            ? "reused prelude (not run again)"
+            : "not run: libraries failed",
         suites: [],
       }
     : await (async () => {
@@ -337,14 +443,16 @@ if (!libraryTests.ok) {
 // The test set is discovered, not listed: the directory is the owner.
 const librariesOk = build.ok && libraryTests.ok;
 const scripts =
-  dry || !librariesOk
+  dry || reusePrelude || !librariesOk
     ? {
         ok: librariesOk,
         detail: dry
           ? "dry run"
-          : !build.ok
-            ? "not run: libraries failed"
-            : "not run: library tests failed",
+          : reusePrelude
+            ? "reused prelude (not run again)"
+            : !build.ok
+              ? "not run: libraries failed"
+              : "not run: library tests failed",
       }
     : (() => {
         if (!json) process.stdout.write("\n▶ scripts\n");
@@ -373,6 +481,33 @@ if (!scripts.ok) {
   });
 }
 
+// A prelude run stages the artifact the CI job uploads: the built `dist/` plus
+// a manifest naming the commit. A local `--prelude` therefore produces the same
+// directory a row consumes with `--prelude-dir`, so the handoff can be
+// reproduced without Actions.
+let preludeArtifact = null;
+if (preludeOnly && !dry && build.ok && libraryTests.ok && scripts.ok) {
+  const target = join(workdir, ".dev", "prelude");
+  const manifest = stagePrelude(workdir, target, { commit: gitFullSha() });
+  if (manifest.dirs.length === 0) {
+    process.stderr.write("prelude: the build produced no packages/*/dist to stage\n");
+    process.exit(1);
+  }
+  preludeArtifact = target;
+  if (!json) {
+    process.stdout.write(
+      `\nprelude artifact  ${relative(workdir, target)} · ${manifest.dirs.length} package dist(s) · ${shortSha(manifest.commit)}\n`,
+    );
+  }
+}
+
+// A sharded row gets its `<index>/<count>` through the environment: the row's
+// `check:full` is a shell chain, so the flag cannot be appended to one step.
+const rowEnv =
+  shard === null
+    ? process.env
+    : { ...process.env, SUITE_GATE_SHARD: `${shard.index}/${shard.count}` };
+
 for (const entry of build.ok && scripts.ok ? selected : []) {
   const repoDir = join(workdir, entry.dir);
   if (!existsSync(join(repoDir, "package.json"))) {
@@ -380,7 +515,10 @@ for (const entry of build.ok && scripts.ok ? selected : []) {
     break;
   }
 
-  if (!json) process.stdout.write(`\n▶ ${entry.repo}\n`);
+  if (!json) {
+    const label = shard === null ? "" : ` · shard ${shard.index}/${shard.count}`;
+    process.stdout.write(`\n▶ ${entry.repo}${label}\n`);
+  }
   if (dry) {
     results.push({ ...entry, ok: true, detail: "dry run" });
     continue;
@@ -392,7 +530,7 @@ for (const entry of build.ok && scripts.ok ? selected : []) {
   const packages = [entry.package, ...(entry.miniapp === undefined ? [] : [entry.miniapp])];
   let status = 0;
   for (const name of packages) {
-    const result = run("pnpm", ["--filter", name, "run", "check:full"], workdir);
+    const result = run("pnpm", ["--filter", name, "run", "check:full"], workdir, rowEnv);
     status = result.status ?? 1;
     if (status !== 0) break;
   }
@@ -455,6 +593,11 @@ const status = {
   // The trunk uses it to confirm the SHA resolves; a publish must not read it as
   // a suite proof (`release.mjs` refuses it).
   prelude: preludeOnly,
+  // Where a reused prelude came from, and the shard this run proved. Both are
+  // null on a full gate; `--only` already means "not a suite proof".
+  preludeFrom: preludeDir,
+  preludeArtifact,
+  shard: shard === null ? null : `${shard.index}/${shard.count}`,
   // A partial run proves one repository, not the suite. `release.mjs` refuses
   // to publish on it; the field is null for a full run.
   only,
