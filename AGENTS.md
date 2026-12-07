@@ -108,9 +108,10 @@ The tracker is the record, not a diary. A change that lands without closing its 
 open forever, which is how a tracker stops being read: between 2026-12-05 and 12-07, eight pull
 requests merged and none of them named an issue. So the rules are short and `ci` enforces the first.
 
-- **Every task is a sub-issue of an epic.** Six epics, one per workstream: Refactor, Delivery,
-  Product surface, Go mobile, Trust, Debt. Progress rolls up from sub-issues; nothing maintains a list
-  by hand. Open a child with `gh issue create --parent <epic>`.
+- **Every task is a sub-issue of an epic.** Five epics, one per workstream: Delivery (#688),
+  Product surface (#703), Go mobile (#716), Trust (#722), Debt and hygiene (#727). Progress rolls up
+  from sub-issues; nothing maintains a list by hand. Open a child with
+  `gh issue create --parent <epic>`.
 - **A pull request closes a task.** Put `Closes #<n>` in the body. The `tracker` job fails the pull
   request without it, and the `ci` aggregate will not go green. When a change genuinely has no task
   — a release bump, a dependency pin, a revert — write `no-task: <reason>` in the body. A bare
