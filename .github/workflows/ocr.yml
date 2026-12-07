@@ -146,9 +146,10 @@ jobs:
           llm_reasoning_effort: low
           # Go refuses a request without a session id. One id per pull request,
           # so consecutive pushes on the same branch reuse Console's prompt
-          # cache; the fallbacks cover a dispatch, which names its PR only in
-          # the input.
-          llm_extra_headers: "x-opencode-session=ocr-pr-${{ github.event.pull_request.number || github.event.issue.number || inputs.pr_number }}"
+          # cache. A dispatch names its PR only in a free-form `string` input, so
+          # that case keys on the commit instead: the value goes into an HTTP
+          # header, and only payload numbers and a SHA are trusted there.
+          llm_extra_headers: "x-opencode-session=ocr-pr-${{ github.event.pull_request.number || github.event.issue.number || github.sha }}"
           # The review's cost knobs, not the model's reasoning knob. Low effort
           # keeps the round count down; the total cap is headroom, not a target.
           # Upstream's example uses 10000000; an empty or "0" value is unlimited.

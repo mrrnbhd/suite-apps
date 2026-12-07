@@ -261,6 +261,21 @@ function printDelegationFallback(mode) {
   );
 }
 
+/**
+ * The CLI's result document, or "" when there is nothing readable there.
+ *
+ * `existsSync` is true for a directory, and a stale or partially-written file
+ * throws; either would abort the failure path with a stack trace instead of the
+ * caller-facing message, which is worse than deciding nothing.
+ */
+function readResultFile(path) {
+  try {
+    return readFileSync(path, "utf8");
+  } catch {
+    return "";
+  }
+}
+
 function main() {
   let args;
   try {
@@ -382,8 +397,10 @@ function main() {
 
   if (!review.ok) {
     // The CLI writes its result to `--output`, not to stdout, so the document
-    // that classifies the failure is the file — when there is one.
-    const written = existsSync(outFile) ? readFileSync(outFile, "utf8") : "";
+    // that classifies the failure is the file — when there is one. A stale or
+    // half-written file must not turn a failure report into a stack trace, so
+    // the read is guarded and an unreadable file simply decides nothing.
+    const written = readResultFile(outFile);
     if (providerFailure(review.stderr, review.stdout, written)) {
       console.error("\nOCR provider failed. No automatic retry: a quota loop burns the budget.");
       printDelegationFallback(mode);

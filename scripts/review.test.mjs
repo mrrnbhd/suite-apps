@@ -55,15 +55,16 @@ test("a completed run with no failed items is not a provider failure", () => {
   assert.equal(providerFailure("", "", completed), false);
 });
 
-test("a failed list that names no classification falls through, not to false", () => {
+test("an unclassified failure falls through to the phrase list", () => {
   // `coverage.failed` present but unclassified is a half-written document, not
-  // evidence that the provider was fine.
+  // evidence that the provider was fine. Alone it decides nothing, so the
+  // verdict is "not a provider failure" only because nothing else matched.
   const unclassified = JSON.stringify({
     status: "failed",
     coverage: { failed: [{ path: "a.ts", reason: "unknown" }] },
   });
-  assert.equal(providerFailure(unclassified, "", ""), false);
-  // …but if the run also printed a provider refusal, that still decides.
+  assert.equal(providerFailure("", "", unclassified), false);
+  // …and when the same run also printed a provider refusal, that decides.
   assert.equal(
     providerFailure('{"type":"error","error":{"type":"MissingSessionID"}}', "", unclassified),
     true,
