@@ -108,7 +108,7 @@ export class NodeStoreError extends Schema.TaggedError<NodeStoreError>()("NodeSt
     super({
       operation,
       path,
-      message: `The file could not be ${operation === "read" ? "read" : "written"}.`,
+      message: `The file could not be ${{ read: "read", write: "written", remove: "removed" }[operation]}.`,
       cause,
     });
   }
