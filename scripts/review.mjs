@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
@@ -276,6 +276,22 @@ function readResultFile(path) {
   }
 }
 
+/**
+ * Clears a reused `--output` path, returning a message when it must not.
+ *
+ * A failed run is classified by the document at this path, so a stale one from
+ * a previous run would decide this run's verdict. But the path is the caller's:
+ * `--output .dev` is a plausible typo, and `rmSync(…, { recursive: true })`
+ * would delete that tree. So a directory is refused, and only a file or a
+ * symlink is removed — `force` unlinks a dangling link rather than following it.
+ */
+export function clearOutputFile(path) {
+  const existing = lstatSync(path, { throwIfNoEntry: false });
+  if (existing?.isDirectory()) return `--output ${path} is a directory; give a file path.`;
+  rmSync(path, { force: true });
+  return null;
+}
+
 function main() {
   let args;
   try {
@@ -364,12 +380,13 @@ function main() {
   const stamp = new Date().toISOString().replaceAll(":", "-").replace(/\..+$/, "");
   const outFile = args.output ? resolve(process.cwd(), args.output) : join(outDir, `${stamp}.json`);
   mkdirSync(dirname(outFile), { recursive: true });
-  // A reused `--output` path can hold the previous run's document. Left in
-  // place, a failed run would be classified by a stranger's report, and a stale
-  // "provider" verdict turns a review fault into exit 2. `force` because the
-  // path may be a dangling symlink; `recursive` because it may be a directory,
-  // which `existsSync` reports as present.
-  if (args.output) rmSync(outFile, { force: true, recursive: true });
+  if (args.output) {
+    const refusal = clearOutputFile(outFile);
+    if (refusal) {
+      console.error(refusal);
+      process.exit(1);
+    }
+  }
 
   const reviewArgs = [
     "review",
