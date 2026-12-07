@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { mkdir, open, readFile, rename, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
 
 import { Effect } from "effect";
@@ -67,7 +67,8 @@ export function nodeStoreFilesEffect(dataDir: string): {
  *
  * The name is randomised so two overlapping writes cannot share a temp file, and a failed
  * write removes it rather than leaving a sibling the clear-on-damage path does not know about.
- * Chained rather than awaited: a new `async`/`await` here would add floor debt.
+ * The flush comes before the rename: a crash must not leave the new name pointing at bytes the
+ * filesystem has not written yet.
  */
 function writeAtomically(target: string, bytes: Uint8Array): Promise<void> {
   const temporary = `${target}.${randomUUID()}.tmp`;
@@ -77,12 +78,30 @@ function writeAtomically(target: string, bytes: Uint8Array): Promise<void> {
       () => undefined,
     );
   return mkdir(dirname(target), { recursive: true })
-    .then(() => writeFile(temporary, bytes, { mode: 0o600 }))
+    .then(() => writeTemporary(temporary, bytes))
     .then(() => rename(temporary, target))
     .then(
       () => undefined,
       (cause) => discard().then(() => Promise.reject(cause)),
     );
+}
+
+/**
+ * Write and flush a temporary file, closing the handle either way.
+ *
+ * The handle is closed on the failure path too, so a refused write does not leak a descriptor.
+ * Chained rather than awaited: a new `async`/`await` here would add floor debt.
+ */
+function writeTemporary(path: string, bytes: Uint8Array): Promise<void> {
+  return open(path, "wx", 0o600).then((handle) =>
+    handle
+      .writeFile(bytes)
+      .then(() => handle.sync())
+      .then(
+        () => handle.close(),
+        (cause) => handle.close().then(() => Promise.reject(cause)),
+      ),
+  );
 }
 
 /** Whether a rejection is a file that is simply not there. */
