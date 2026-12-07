@@ -279,3 +279,19 @@ test("the local budget and both CI surfaces cannot drift apart", () => {
     [DEFAULTS.budget],
   );
 });
+
+test("a run that hit quota is a provider fault, not a budget stop", () => {
+  // Exhausted retries stop spending, so the CLI can emit both a budget warning
+  // and a provider classification. The provider is the root cause; the budget
+  // branch must not claim the run, or the operator raises a number that is not
+  // the problem.
+  const both = JSON.stringify({
+    status: "failed",
+    warnings: [{ type: "token_budget_reached", message: "exceeds budget 200000" }],
+    coverage: { failed: [{ path: "a.ts", classification: "provider" }] },
+  });
+  assert.equal(providerFailure("", "", both), true);
+  // The budget reader still sees its warning; the caller's order decides which
+  // message wins, and this pins that both are answerable from one document.
+  assert.notEqual(budgetStop(both), null);
+});

@@ -472,11 +472,21 @@ function main() {
     // document; a guarded read means an unreadable one decides nothing rather
     // than turning a failure report into a stack trace.
     const written = readResultFile(outFile);
+    // Provider first. A run that hit provider quota can also carry a
+    // `token_budget_reached` warning, because exhausted retries stop spending —
+    // the provider is the root cause there, and reporting the cap would send an
+    // operator to raise a number that is not the problem.
+    if (providerFailure(review.stderr, review.stdout, written)) {
+      console.error("\nOCR provider failed. No automatic retry: a quota loop burns the budget.");
+      printDelegationFallback(mode);
+      process.exit(2);
+    }
     const stop = budgetStop(written);
     if (stop) {
       // Its own outcome: the cap stopped the run, so a retry at the same budget
       // repeats it. Say what the CLI reported, or say the cap plainly when it
-      // named the warning without a figure.
+      // named the warning without a figure. Exit 2 covers every branch where
+      // the review never ran; the message says which one.
       console.error(
         stop.message
           ? `\nOCR stopped at its token budget. ${stop.message}`
@@ -487,11 +497,6 @@ function main() {
           `${DEFAULTS.budget.toLocaleString("en-US")} to match CI;\n` +
           "a smaller value fails every item before the review starts.",
       );
-      process.exit(2);
-    }
-    if (providerFailure(review.stderr, review.stdout, written)) {
-      console.error("\nOCR provider failed. No automatic retry: a quota loop burns the budget.");
-      printDelegationFallback(mode);
       process.exit(2);
     }
     // A completed review is not a failure: it prints its findings and exits 0,
