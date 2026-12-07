@@ -214,13 +214,9 @@ export class MainDocumentStore<Doc extends StoredDocument<Snapshot>, Snapshot> {
       clearTimeout(this.#saveTimer);
       this.#saveTimer = null;
     }
-    // Each link starts after the previous one settles, whether it failed or not, so one bad
-    // write cannot strand later ones.
-    const previous = this.#writing;
-    const link = previous.then(
-      () => this.#run(),
-      () => this.#run(),
-    );
+    // `#writing` is kept resolved after every attempt, so one bad write cannot strand later
+    // ones; a single `then` is enough for the next link to start.
+    const link = this.#writing.then(() => this.#run());
     this.#writing = link.then(
       () => undefined,
       () => undefined,
