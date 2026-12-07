@@ -703,7 +703,8 @@ jobs:
             import('./scripts/release-status.mjs').then((m) => console.log(
               m.currentAggregateTag({
                 channel: process.env.CHANNEL,
-                revision: process.env.REVISION,
+                /* Only slop names a commit; a nightly draft is the date alone, as --draft creates it. */
+                revision: process.env.CHANNEL === 'slop' ? process.env.REVISION : undefined,
               }),
             ));
           ")"

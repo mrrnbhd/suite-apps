@@ -2420,8 +2420,9 @@ describe("the slop channel in the release workflow builds and attaches the Windo
     assert.match(step, /gh release upload "\$\{tag\}" "\$\{windows\}" "\$\{windows\}\.sha256"/u);
     assert.match(
       step,
-      /channel: process\.env\.CHANNEL,\n\s+revision: process\.env\.REVISION,/u,
-      "the attachment names the same slop tag the draft created",
+      /revision: process\.env\.CHANNEL === 'slop' \? process\.env\.REVISION : undefined,/u,
+      "the attachment names the same tag the draft created: a commit only for slop",
     );
+    assert.match(step, /channel: process\.env\.CHANNEL,/u, "the channel is passed unchanged");
   });
 });
