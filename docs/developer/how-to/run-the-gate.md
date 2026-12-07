@@ -166,4 +166,5 @@ phrases.
 `main` has no separate push workflow: the merge queue proves the affected rows for the exact SHA,
 and the nightly keeps the full fresh gate, the platform matrix and the repository hygiene. The
 `vm` remote and the `scripts/ci/` hook are retired, and `suite-dev` remains only the LAN Flatpak test
-superapp.
+superapp. [GitHub settings](./github-settings.md) records which check is required and which only
+advises.

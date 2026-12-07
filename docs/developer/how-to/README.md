@@ -13,6 +13,7 @@ the command that proves it.
 | [Miniapp on mobile](./miniapp-on-mobile.md) | Make a miniapp run in Suite Go |
 | [Miniapp readiness](./miniapp-readiness.md) | Prove each miniapp builds, installs and opens |
 | [Run the gate](./run-the-gate.md) | Choose and run the right check |
+| [GitHub settings](./github-settings.md) | Know which check blocks and which only advises |
 | [Commands](./commands.md) | Look up a root command |
 | [Release](./release.md) | Package, sign and publish a release |
 | [Android](./android.md) | Build and install the Go APK |
