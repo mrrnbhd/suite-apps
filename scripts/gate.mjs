@@ -353,12 +353,16 @@ const scripts =
         // The release page and README carry generated tables. Check them in the
         // same row as the script tests so a stale table cannot pass a gate.
         const tables = run("node", ["scripts/release-status.mjs", "--check-readme"], workdir);
-        const ok = tests.status === 0 && shape.status === 0 && tables.status === 0;
+        // Every shared package's suite must have a stage. Discovery decides which
+        // stage; this fails when a new package would have none.
+        const account = run("node", ["scripts/library-account.mjs"], workdir);
+        const ok =
+          tests.status === 0 && shape.status === 0 && tables.status === 0 && account.status === 0;
         return {
           ok,
           detail: ok
-            ? "miniapp shape, release tables, miniapp, readiness, channel, affected, release, spec and gate tests"
-            : `tests exit ${tests.status}, miniapp shape exit ${shape.status}, release tables exit ${tables.status}`,
+            ? "miniapp shape, release tables, library suites, miniapp, readiness, channel, affected, release, spec and gate tests"
+            : `tests exit ${tests.status}, miniapp shape exit ${shape.status}, release tables exit ${tables.status}, library account exit ${account.status}`,
         };
       })();
 
