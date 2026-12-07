@@ -26,7 +26,7 @@ import {
 } from "@suite/sync";
 import { Effect, type Fiber, Option, Result, Schema, Semaphore } from "effect";
 
-import { SyncGroupError, type SyncGroupOperation, type SyncStoreError } from "./errors.js";
+import { SyncGroupError, type SyncGroupOperation, SyncStoreError } from "./errors.js";
 import type { SyncStores } from "./stores/index.js";
 
 /**
@@ -979,9 +979,16 @@ export function createSyncLifecycleCore(
           yield* stores.group.markOwnedEffect();
           startedHere = true;
           options.onGroupChanged?.();
-          yield* Effect.promise(() =>
-            Promise.resolve(options.onGroupCreated?.({ group: next, url })),
-          );
+          yield* Effect.tryPromise({
+            try: () => Promise.resolve(options.onGroupCreated?.({ group: next, url })),
+            catch: (cause) =>
+              new SyncStoreError(
+                "group",
+                "write",
+                cause,
+                "The workspace was created, but the app could not be told.",
+              ),
+          });
         }
         return yield* connectTo(url, resolved.pin);
       });
