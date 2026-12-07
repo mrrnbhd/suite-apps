@@ -33,8 +33,8 @@
     "index:stories:check": "node scripts/index-stories.mjs --check",
     "pretest:stories": "node scripts/clear-storybook-cache.mjs",
     "storybook": "pnpm index:stories && storybook dev -p 6007",
-    "test": "vitest run --project unit",
-    "test:stories": "vitest run --config vitest.stories.config.ts",
+    "test": "node ../../scripts/test-shard.mjs vitest run --project unit",
+    "test:stories": "node ../../scripts/test-shard.mjs vitest run --config vitest.stories.config.ts",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "lint": "node ../../scripts/lint-changed.mjs"
   },

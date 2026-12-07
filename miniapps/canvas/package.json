@@ -10,7 +10,7 @@
   "scripts": {
     "build": "vite build --config pack/vite.config.ts",
     "typecheck": "tsc --noEmit -p pack/tsconfig.json",
-    "test": "vitest run --config pack/vitest.config.mts",
+    "test": "node ../../scripts/test-shard.mjs vitest run --config pack/vitest.config.mts",
     "handbook": "node scripts/sync-handbook.mjs",
     "handbook:check": "node scripts/sync-handbook.mjs --check",
     "check:full": "pnpm typecheck && pnpm test && pnpm handbook:check"
