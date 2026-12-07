@@ -640,6 +640,7 @@ jobs:
       - name: Flatpak tooling
         run: sudo apt-get update && sudo apt-get install -y xvfb dbus flatpak ostree
       - name: Import the store key
+        if: inputs.publish
         env:
           SUITE_STORE_KEY: ${{ secrets.SUITE_STORE_KEY }}
           SUITE_STORE_KEY_ID: ${{ secrets.SUITE_STORE_KEY_ID }}
