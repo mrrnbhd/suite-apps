@@ -24,7 +24,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 
-import { budgetStop, clearOutputFile, providerFailure } from "./review.mjs";
+import { budgetStop, clearOutputFile, DEFAULTS, providerFailure } from "./review.mjs";
 
 /** A failed run's result document, shaped like the CLI's own coverage report. */
 function report(classifications) {
@@ -225,7 +225,6 @@ test("a budget stop is its own outcome, not an unknown failure", () => {
 test("a run with no budget warning is not a budget stop", () => {
   const clean = JSON.stringify({ status: "complete", warnings: [], coverage: { failed: [] } });
   assert.equal(budgetStop(clean), null);
-  assert.equal(budgetStop(clean), null);
   assert.equal(budgetStop(""), null);
   assert.equal(budgetStop("not json"), null);
 });
@@ -253,6 +252,24 @@ test("a malformed warnings field says nothing instead of throwing", () => {
   for (const warnings of ["x", {}, 7, null, true, [7], [null], [{}], [{ type: "other" }]]) {
     const document = JSON.stringify({ status: "failed", warnings });
     assert.equal(budgetStop(document), null, `warnings=${JSON.stringify(warnings)}`);
-    assert.equal(budgetStop(document), null, `warnings=${JSON.stringify(warnings)}`);
+    // The provider classifier reads the same document and must not claim it.
+    assert.equal(providerFailure("", "", document), false, `warnings=${JSON.stringify(warnings)}`);
   }
+});
+
+test("the local budget and both CI surfaces cannot drift apart", () => {
+  // The stop message tells an operator the default "matches CI". Nothing in the
+  // script derives that, so this reads the workflow and holds the three
+  // numbers together. Without it the message is a claim that can quietly age.
+  const workflow = readFileSync(
+    join(import.meta.dirname, "..", ".github", "workflows", "ocr.yml"),
+    "utf8",
+  );
+  const declared = new Set();
+  for (const match of workflow.matchAll(/max_tokens_budget:\s*"?(\d+)"?/g))
+    declared.add(Number(match[1]));
+  for (const match of workflow.matchAll(/--max-tokens-budget\s+(\d+)/g))
+    declared.add(Number(match[1]));
+  assert.ok(declared.size > 0, "ocr.yml should declare a budget");
+  assert.deepEqual([...declared], [DEFAULTS.budget]);
 });

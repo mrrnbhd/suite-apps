@@ -19,7 +19,7 @@ const EXCLUDES = [
   "**/*.spec.tsx",
 ].join(",");
 
-const DEFAULTS = {
+export const DEFAULTS = {
   effort: "low",
   // Matches both CI surfaces. 200k was only ever the per-group default, and a
   // real local run measured one group at ~243k, so the old value failed every
@@ -212,16 +212,12 @@ export function providerFailure(stderr, stdout, resultText = "") {
 }
 
 /**
- * Whether the run stopped because it ran out of token budget.
- *
- * This is its own outcome, not a provider fault and not a review: the CLI
- * reports it in `warnings[]` as `token_budget_reached`, the coverage list is
- * empty, and every item is marked failed. It used to fall through to "did not
- * finish", which named two causes when the real one was the cap — the exact
- * confusion that made a 200k local default look like a broken provider.
- */
-/**
  * What the budget stop said, or null when this run did not stop on budget.
+ *
+ * A budget stop is its own outcome, not a provider fault and not a review: the
+ * CLI reports it in `warnings[]` as `token_budget_reached`, the coverage list is
+ * empty, and every item is marked failed. It used to fall through to "did not
+ * finish", which named two causes when the real one was the cap.
  *
  * `message` is null when the CLI named the warning without a figure. The stop
  * itself is still a stop — presence of the warning decides that, not whether it
