@@ -24,7 +24,7 @@ import {
   seal,
   signFrame,
 } from "@suite/sync";
-import { Effect, type Fiber, Option, Schema, Semaphore } from "effect";
+import { Effect, type Fiber, Option, Result, Schema, Semaphore } from "effect";
 
 import { SyncGroupError, type SyncGroupOperation, type SyncStoreError } from "./errors.js";
 import type { SyncStores } from "./stores/index.js";
@@ -948,20 +948,27 @@ export function createSyncLifecycleCore(
         }
         if (group === null) {
           // One identity, then the group it belongs to; the two calls are one operation, so
-          // a failure in either is a `create` that did not happen.
-          const created = yield* groupOperation("create", () =>
-            createDeviceIdentity(options.deviceName).then((device) =>
-              createWorkspaceGroup(workspaceId, device),
+          // a failure in either is a `create` that did not happen. A failure is published as a
+          // refusal the dialog can show, not returned as the unchanged "off" status.
+          const created = yield* Effect.result(
+            groupOperation("create", () =>
+              createDeviceIdentity(options.deviceName).then((device) =>
+                createWorkspaceGroup(workspaceId, device),
+              ),
             ),
-          ).pipe(Effect.catchTag("SyncGroupError", () => Effect.succeed(null)));
-          if (created === null) return status;
-          group = created;
-          yield* stores.group.saveEffect(created);
+          );
+          if (Result.isFailure(created)) {
+            publishStatus({ state: "refused", reason: created.failure.message });
+            return status;
+          }
+          const next = created.success;
+          group = next;
+          yield* stores.group.saveEffect(next);
           yield* stores.group.markOwnedEffect();
           startedHere = true;
           options.onGroupChanged?.();
           yield* Effect.promise(() =>
-            Promise.resolve(options.onGroupCreated?.({ group: created, url })),
+            Promise.resolve(options.onGroupCreated?.({ group: next, url })),
           );
         }
         return yield* connectTo(url, resolved.pin);
