@@ -291,9 +291,7 @@ function trustOptions(manifest, expectedPublicKeyBase64, capabilities) {
     superappContractVersion: capabilities.contractVersion,
     superappVersion: capabilities.version,
     superappCapabilities: capabilities.capabilities,
-    // Chat is preview. The proof installs what the row ships; a person's
-    // superapp adds preview only by choosing it.
-    rings: ["stable", "preview"],
+    rings: capabilities.rings,
   };
 }
 
@@ -313,13 +311,16 @@ async function installAndRemove(
     const miniappsUrl = pathToFileURL(join(repoRoot, "superapps", "desk", "dist", "miniapps.js"));
     const [
       { installMiniappArchive, loadInstalledMiniapps, uninstallMiniappVersion },
-      { SUPERAPP_CAPABILITIES, SUPERAPP_CONTRACT_VERSION, SUPERAPP_VERSION },
+      { SUPERAPP_CAPABILITIES, SUPERAPP_CONTRACT_VERSION, SUPERAPP_VERSION, superappRingsFor },
     ] = await Promise.all([import(installedMiniappsUrl.href), import(miniappsUrl.href)]);
 
     const options = trustOptions(manifest, expectedPublicKeyBase64, {
       capabilities: SUPERAPP_CAPABILITIES,
       contractVersion: SUPERAPP_CONTRACT_VERSION,
       version: SUPERAPP_VERSION,
+      // Chat is preview. The proof installs what the row ships; a person's
+      // superapp adds preview only by choosing it.
+      rings: superappRingsFor(process.env.SUITE_DESK_RINGS ?? "preview"),
     });
 
     mkdirSync(dataRootParent, { recursive: true });
