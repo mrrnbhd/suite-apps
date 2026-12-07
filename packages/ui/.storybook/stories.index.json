@@ -3295,6 +3295,19 @@
       ]
     },
     {
+      "id": "components-syncpill--unreadable",
+      "title": "Components/SyncPill",
+      "root": "Components",
+      "name": "Unreadable",
+      "importPath": "src/menu/SyncPill.stories.tsx",
+      "module": "packages/ui/src/menu/SyncPill.stories.tsx",
+      "tags": [
+        "miniapp:suite",
+        "layer:primitive",
+        "status:ready"
+      ]
+    },
+    {
       "id": "components-textinput--default",
       "title": "Components/TextInput",
       "root": "Components",
