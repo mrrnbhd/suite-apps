@@ -30,6 +30,24 @@ const steps = [
   ["architecture", ["run", "check:architecture"]],
   ["floor", ["run", "check:floor"]],
   ["tests beside code", ["run", "check:test-layout"]],
+  ["library suites", ["exec", "node", "scripts/library-account.mjs"]],
+  // The shared suites the full gate runs in its prelude. They are seconds here and
+  // the only place a package's test is proved on every edit, so the edit loop runs
+  // them too: a broken shared assertion fails before a commit, not in CI.
+  [
+    "shared suites",
+    [
+      "exec",
+      "pnpm",
+      "--filter",
+      "./packages/*",
+      "--filter",
+      "!@suite/ui",
+      "--workspace-concurrency=2",
+      "run",
+      "test",
+    ],
+  ],
   ["docs", ["run", "docs"]],
 ];
 
