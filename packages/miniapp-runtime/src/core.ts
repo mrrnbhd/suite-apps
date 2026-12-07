@@ -93,6 +93,16 @@ export type SyncStatus =
   | { readonly state: "waiting" }
   | { readonly state: "removed" };
 
+/**
+ * The relay pin a caller asked for, or the sentence that kept it from being taken.
+ *
+ * A refused pin is not an error a caller composes with: it is a state the person has to read.
+ * Keeping the two outcomes in one value means every entry point reports it the same way.
+ */
+type PinOutcome =
+  | { readonly ok: true; readonly pin: string | null }
+  | { readonly ok: false; readonly reason: string };
+
 /** The installation key the lifecycle signs with. The app owns the file and the key. */
 export interface SyncIdentity {
   /** SHA-256 of the raw Ed25519 public key, lower-case hex. */
@@ -538,6 +548,23 @@ export function createSyncLifecycleCore(
         return fingerprint;
       });
 
+    /**
+     * The pin, or the refusal sentence.
+     *
+     * `resolvePin` fails with a `RelayPinError` for a malformed or missing pin; every caller
+     * turns that into a refusal rather than an error, so the conversion lives here once.
+     */
+    const pinFor = (
+      url: string,
+      supplied: string | undefined,
+    ): Effect.Effect<PinOutcome, SyncStoreError> =>
+      resolvePin(url, supplied).pipe(
+        Effect.map((pin): PinOutcome => ({ ok: true, pin })),
+        Effect.catchTag("RelayPinError", (refusal) =>
+          Effect.succeed<PinOutcome>({ ok: false, reason: refusal.message }),
+        ),
+      );
+
     /** Somebody asked to join, so let them in and hand them a copy of the workspace. */
     const admitDevice = (
       frame: Frame,
@@ -914,13 +941,9 @@ export function createSyncLifecycleCore(
       fingerprint: string | undefined,
     ): Effect.Effect<SyncStatus, SyncStoreError> =>
       Effect.gen(function* () {
-        const pin = yield* resolvePin(url, fingerprint).pipe(
-          Effect.catchTag("RelayPinError", (refusal) =>
-            Effect.succeed({ refused: refusal.message } as const),
-          ),
-        );
-        if (typeof pin !== "string" && pin !== null) {
-          publishStatus({ state: "refused", reason: pin.refused });
+        const resolved = yield* pinFor(url, fingerprint);
+        if (!resolved.ok) {
+          publishStatus({ state: "refused", reason: resolved.reason });
           return status;
         }
         if (group === null) {
@@ -941,7 +964,7 @@ export function createSyncLifecycleCore(
             Promise.resolve(options.onGroupCreated?.({ group: created, url })),
           );
         }
-        return yield* connectTo(url, pin);
+        return yield* connectTo(url, resolved.pin);
       });
 
     const setGroupEffect = (next: DeviceGroup | null): Effect.Effect<void, SyncStoreError> =>
@@ -967,16 +990,12 @@ export function createSyncLifecycleCore(
       Effect.gen(function* () {
         if (pending === null || relay !== null) return status;
         const waitingHost = pending.host;
-        const pin = yield* resolvePin(waitingHost, undefined).pipe(
-          Effect.catchTag("RelayPinError", (refusal) =>
-            Effect.succeed({ refused: refusal.message } as const),
-          ),
-        );
-        if (typeof pin !== "string" && pin !== null) {
-          publishStatus({ state: "refused", reason: pin.refused });
+        const resolved = yield* pinFor(waitingHost, undefined);
+        if (!resolved.ok) {
+          publishStatus({ state: "refused", reason: resolved.reason });
           return status;
         }
-        yield* connectTo(waitingHost, pin);
+        yield* connectTo(waitingHost, resolved.pin);
         if (relay === null) return status;
         publishStatus({ state: "waiting" });
         return status;
@@ -991,16 +1010,12 @@ export function createSyncLifecycleCore(
       prepared: PreparedJoin,
     ): Effect.Effect<JoinRequestResult, SyncStoreError> =>
       Effect.gen(function* () {
-        const pin = yield* resolvePin(prepared.host, prepared.fingerprint).pipe(
-          Effect.catchTag("RelayPinError", (refusal) =>
-            Effect.succeed({ refused: refusal.message } as const),
-          ),
-        );
-        if (typeof pin !== "string" && pin !== null) {
-          return { ok: false, reason: pin.refused };
+        const resolved = yield* pinFor(prepared.host, prepared.fingerprint);
+        if (!resolved.ok) {
+          return { ok: false, reason: resolved.reason };
         }
 
-        yield* connectTo(prepared.host, pin);
+        yield* connectTo(prepared.host, resolved.pin);
         if (relay === null) return { ok: true, status };
 
         const current = identity();
