@@ -228,22 +228,25 @@ export function createPackSyncAdapter(options: PackSyncAdapterOptions) {
       const moved = yield* Effect.forEach(
         storePaths(store, workspace),
         (path) =>
-          Effect.tryPromise({
-            try: async () => {
-              // The bridge file service throws for a path that is not there, so a refused read
-              // is "nothing to preserve" rather than a failed move: the record may already be
-              // half gone, and failing here would leave the damage in place and the person stuck.
-              let bytes: Uint8Array | null = null;
-              try {
-                bytes = await files.read(path);
-              } catch {
-                bytes = null;
-              }
-              if (bytes === null) return;
-              await files.write(`${path}.corrupt-${stamp}`, bytes);
-              await files.remove(path);
-            },
-            catch: (cause) => cause,
+          Effect.gen(function* () {
+            // The bridge file service throws for a path that is not there, so a refused read
+            // is "nothing to preserve" rather than a failed move: the record may already be
+            // half gone, and failing here would leave the damage in place and the person stuck.
+            const kept = yield* Effect.result(
+              Effect.tryPromise({
+                try: () => files.read(path),
+                catch: (cause) => cause,
+              }),
+            );
+            if (Result.isFailure(kept)) return;
+            yield* Effect.tryPromise({
+              try: () => files.write(`${path}.corrupt-${stamp}`, kept.success),
+              catch: (cause) => cause,
+            });
+            yield* Effect.tryPromise({
+              try: () => files.remove(path),
+              catch: (cause) => cause,
+            });
           }),
       ).pipe(Effect.result);
       if (Result.isFailure(moved)) {
