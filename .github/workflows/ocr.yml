@@ -37,10 +37,12 @@
 # Go requires an `x-opencode-session` header on every request; without it the
 # endpoint answers `400 MissingSessionID` rather than reviewing anything. The
 # action's `llm_extra_headers` input and the main job's `llm.extra_headers` carry
-# it. One id per run, because a run is one conversation (routing and prompt-cache
-# reuse); the two surfaces prefix it differently — `ocr-` for the pull request
-# action, `ocr-main-` for the push job — so a provider log says which one a
-# request came from. They never review the same range, so the ids never collide.
+# it. The id is the conversation, so it is stable where the conversation is:
+# one per pull request, which is what lets consecutive pushes on the same branch
+# reuse Console's prompt cache, and one per pushed commit on `main`, because each
+# merge reviews a different range. A retry re-sends the same id and reuses the
+# cache; the two surfaces differ only in prefix, so a provider log says which one
+# sent a request.
 #
 # Public repositories: since 2 December 2026 GitHub blocks `pull_request_target`
 # unless an Actions event policy allows it. The pull request surface needs the
@@ -142,11 +144,11 @@ jobs:
           llm_model: deepseek-v4.1-flash
           llm_use_anthropic: "false"
           llm_reasoning_effort: low
-          # Go refuses a request without a session id. `run_id` is stable for the
-          # whole review and unique per run, so a retried job gets a new id while
-          # one review's requests stay together. Pinned by the fingerprint, so a
-          # model string reused against a different backend still re-reviews.
-          llm_extra_headers: "x-opencode-session=ocr-${{ github.run_id }}-${{ github.run_attempt }}"
+          # Go refuses a request without a session id. One id per pull request,
+          # so consecutive pushes on the same branch reuse Console's prompt
+          # cache; the fallbacks cover a dispatch, which names its PR only in
+          # the input.
+          llm_extra_headers: "x-opencode-session=ocr-pr-${{ github.event.pull_request.number || github.event.issue.number || inputs.pr_number }}"
           # The review's cost knobs, not the model's reasoning knob. Low effort
           # keeps the round count down; the total cap is headroom, not a target.
           # Upstream's example uses 10000000; an empty or "0" value is unlimited.
@@ -196,7 +198,9 @@ jobs:
           ocr config set llm.model "deepseek-v4.1-flash"
           ocr config set llm.use_anthropic "false"
           ocr config set llm.protocol "openai"
-          ocr config set llm.extra_headers "x-opencode-session=ocr-main-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          # One id per pushed commit: each merge reviews a different range, so
+          # there is no earlier conversation to reuse.
+          ocr config set llm.extra_headers "x-opencode-session=ocr-main-${GITHUB_SHA}"
           ocr config set llm.auth_token_cmd 'printf "%s" "$OPENCODE_API_KEY"'
       - name: Review the pushed range
         env:

@@ -5,10 +5,10 @@
  * The classifier decides two different exit codes and two different messages,
  * and the difference is what stops a quota loop from burning the budget.
  *
- * The structural case is the important one. On a failed run the CLI writes a
- * coverage report that classifies each failed item, so the tool says whether the
- * provider was at fault — no text matching involved. The phrase list only covers
- * a failure that never produced a report.
+ * The structural case is the important one. The wrapper runs the CLI with
+ * `--output`, so the result document is a file and the streams carry only
+ * findings. A test here therefore passes that document as the third argument;
+ * one that fed it on stdout would be testing a shape the wrapper never produces.
  */
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -33,13 +33,17 @@ function report(classifications) {
 }
 
 test("the CLI's own classification decides, not the wording", () => {
-  assert.equal(providerFailure("", report(["provider"])), true);
-  assert.equal(providerFailure(report(["provider"]), ""), true);
+  assert.equal(providerFailure("", "", report(["provider"])), true);
   // A mixed run still means the provider failed somewhere.
-  assert.equal(providerFailure("", report(["provider", "model"])), true);
+  assert.equal(providerFailure("", "", report(["provider", "model"])), true);
   // Every failed item blamed the model or the code: not a provider failure.
-  assert.equal(providerFailure("", report(["model"])), false);
-  assert.equal(providerFailure("", report(["parse"])), false);
+  assert.equal(providerFailure("", "", report(["model"])), false);
+  assert.equal(providerFailure("", "", report(["parse"])), false);
+});
+
+test("the document is read even when the streams are noisy", () => {
+  assert.equal(providerFailure("", "", report(["provider"])), true);
+  assert.equal(providerFailure("warn: retrying", "…", report(["provider"])), true);
 });
 
 test("a completed run with no failed items is not a provider failure", () => {
@@ -48,38 +52,27 @@ test("a completed run with no failed items is not a provider failure", () => {
     coverage: { failed: [], completed: [{ path: "a.ts" }] },
     comments: [{ path: "a.ts", content: "this loop is unbounded" }],
   });
-  assert.equal(providerFailure("", completed), false);
-});
-
-test("the report is found after a finding that is full of braces", () => {
-  // Both streams carry review comments and code snippets, so the document is
-  // never reliably the first thing in the text.
-  const noisy =
-    '{"comments":[{"content":"if (x) { y() }"}]}\n' +
-    "reviewing: function f() { return { a: 1 } }\n" +
-    report(["provider"]);
-  assert.equal(providerFailure("", noisy), true);
-  assert.equal(providerFailure(noisy, ""), true);
+  assert.equal(providerFailure("", "", completed), false);
 });
 
 test("a failed list that names no classification falls through, not to false", () => {
-  // `coverage.failed` present but unclassified is a half-read document, not
+  // `coverage.failed` present but unclassified is a half-written document, not
   // evidence that the provider was fine.
   const unclassified = JSON.stringify({
     status: "failed",
     coverage: { failed: [{ path: "a.ts", reason: "unknown" }] },
   });
-  assert.equal(providerFailure(unclassified, ""), false);
-  // …but if the same run also printed a provider refusal, that still decides.
+  assert.equal(providerFailure(unclassified, "", ""), false);
+  // …but if the run also printed a provider refusal, that still decides.
   assert.equal(
-    providerFailure(`${unclassified}\n{"type":"error","error":{"type":"MissingSessionID"}}`, ""),
+    providerFailure('{"type":"error","error":{"type":"MissingSessionID"}}', "", unclassified),
     true,
   );
 });
 
 test("the structural verdict wins over the phrase list", () => {
-  // A run that finished with only model or parse failures is not a provider
-  // failure, even when its own findings talk about quota or credentials.
+  // A run that finished with only model failures is not a provider failure,
+  // even when its own findings talk about quota and credentials.
   const modelOnly = JSON.stringify({
     status: "failed",
     coverage: { failed: [{ path: "a.ts", classification: "model" }] },
@@ -87,7 +80,7 @@ test("the structural verdict wins over the phrase list", () => {
       { path: "a.ts", content: "no quota check, and the API key leaks authentication_error" },
     ],
   });
-  assert.equal(providerFailure("", modelOnly), false);
+  assert.equal(providerFailure("", "", modelOnly), false);
 });
 
 test("a crash with no report falls back to the provider's wire forms", () => {
@@ -102,10 +95,11 @@ test("a crash with no report falls back to the provider's wire forms", () => {
     "You have reached your spend limit",
     "credit balance is empty",
     "llm request timeout after 900s",
-    "connection refused",
+    // Measured: the CLI's own sentence for an endpoint that never answered.
+    'llm request failed: Post "http://127.0.0.1:9/v1/chat/completions": dial tcp 127.0.0.1:9: connect: connection refused',
   ];
   for (const text of cases) {
-    assert.equal(providerFailure(text, ""), true, `should be a provider failure: ${text}`);
+    assert.equal(providerFailure(text, "", ""), true, `should be a provider failure: ${text}`);
   }
 });
 
@@ -119,6 +113,7 @@ test("a finding that talks about the provider's failure modes still prints", () 
     "this branch returns 401 before the retry, so status === 429 is unreachable",
     "the 403 path is swallowed; check res.status === 403 explicitly",
     "`invalid credential` is echoed back to the caller; it leaks the key id",
+    "the unauthorized path is swallowed",
     "this is not a provider problem, the parser rejects the response body",
     "Request is missing a quota check",
   ];
@@ -128,19 +123,15 @@ test("a finding that talks about the provider's failure modes still prints", () 
       coverage: { failed: [{ path: "a.ts", classification: "model" }] },
       comments: [{ path: "a.ts", content: finding }],
     });
-    assert.equal(
-      providerFailure("", document),
-      false,
-      `a finding must print, not exit 2: ${finding}`,
-    );
-    // And with no report at all it is still the fallback that decides, so the
-    // sentence alone must not match a phrase.
-    assert.equal(providerFailure("", finding), false, `prose must not classify: ${finding}`);
+    assert.equal(providerFailure("", "", document), false, `a finding must print: ${finding}`);
+    // With no document at all the fallback decides, so the sentence alone must
+    // not match a phrase.
+    assert.equal(providerFailure("", finding, ""), false, `prose must not classify: ${finding}`);
   }
 });
 
-test("malformed output is not a provider failure by accident", () => {
-  assert.equal(providerFailure("", "{not json"), false);
-  assert.equal(providerFailure("", ""), false);
-  assert.equal(providerFailure("", "{}"), false);
+test("malformed or absent output is not a provider failure by accident", () => {
+  assert.equal(providerFailure("", "{not json", "{not json"), false);
+  assert.equal(providerFailure("", "", ""), false);
+  assert.equal(providerFailure("", "", "{}"), false);
 });

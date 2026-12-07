@@ -121,9 +121,10 @@ delegation is their path. A second provider is a config entry, not a second code
 The provider is OpenCode Go's OpenAI-compatible endpoint,
 `https://opencode.ai/inference/go/openai/v1`, model `deepseek-v4.1-flash`, through the
 `OPENCODE_API_KEY` repository secret. The workflow does not read any `OCR_LLM_*` secret or variable.
-`llm_extra_headers` sends `x-opencode-session` built from the run id and attempt, so one review is one
-session and a retry starts a new one; the action folds the header value into its checkpoint
-fingerprint, so this is not a hidden input to what gets reviewed.
+`llm_extra_headers` sends `x-opencode-session` built from the pull request number, so consecutive
+pushes on one branch are one conversation and reuse Console's prompt cache; the `main` job keys it on
+the pushed commit, because each merge reviews a different range. The action folds the header value
+into its checkpoint fingerprint, so this is not a hidden input to what gets reviewed.
 
 `pull_request_target` is blocked by default in public repositories since 2 December 2026. The
 repository needs an Actions event policy (Settings → Actions → Policies) that allows

@@ -187,23 +187,23 @@ function printFindings(comments, limit = 10) {
  *
  * Two questions, asked in that order:
  *
- * 1. **Structure first.** On a failed run the CLI writes a coverage report whose
- *    each failed item carries `classification: "provider"`. That is the CLI
- *    saying so, and no amount of text can argue with it.
- * 2. **Text only as a fallback,** for a failure that never produced a report —
- *    a crash, a connection that never opened. Those needles are the provider's
- *    own wire forms (an error `type`, a class name), never a status number and
- *    never ordinary English: both streams carry the review's own findings, and
- *    a comment about an `if (res.status === 429)` retry branch must still print.
+ * 1. **Structure first, from the file the CLI wrote.** `--output` means the
+ *    result document is on disk and nowhere else: `stdout` is empty, and both
+ *    streams are full of the review's own findings, which are full of braces. So
+ *    the one authoritative JSON is parsed once, and its
+ *    `coverage.failed[].classification` decides.
+ * 2. **Text only as a fallback,** for a failure that never wrote a document — a
+ *    crash, a connection that never opened. Those needles are the provider's own
+ *    wire forms (an error `type`, a class name), never a status number and never
+ *    ordinary English, because a comment about an `if (res.status === 429)`
+ *    retry branch must still print.
  *
  * Getting this backwards is the one failure that reads as success, so a finding
  * must never land here and a provider failure must never exit 1 silently.
  */
-export function providerFailure(stderr, stdout) {
-  for (const text of [stdout, stderr]) {
-    const classifications = failedClassifications(text);
-    if (classifications.length > 0) return classifications.includes("provider");
-  }
+export function providerFailure(stderr, stdout, resultText = "") {
+  const classifications = failedClassifications(resultText);
+  if (classifications.length > 0) return classifications.includes("provider");
   return PROVIDER_PHRASES.some((needle) => `${stderr}\n${stdout}`.toLowerCase().includes(needle));
 }
 
@@ -215,44 +215,37 @@ const PROVIDER_PHRASES = [
   "monthly allowance",
   "usage limit reached",
   "rate_limited",
-  "unauthorized",
-  // Go carries no status code in its auth refusal; the type is the wire form.
-  // `{"error":{"type":"authentication_error","message":"Invalid credential"}}`
   "authentication_error",
   "entitlementerror",
-  "connection refused",
   "no such superapp",
   "llm request timeout",
+  // The CLI's own wording when the endpoint never answered, measured:
+  // `llm request failed: Post "…": dial tcp …: connect: connection refused`.
+  "connection refused",
   // OpenCode Go's own refusal: an endpoint that wants a session header answers
   // 400, which is not a review problem and must not read as one.
   "missingsessionid",
 ];
 
 /**
- * The failed-item classifications from a CLI result document, or an empty array
- * when the text holds none.
+ * The failed-item classifications from the CLI's result document, or an empty
+ * array when the text holds none.
  *
- * Both streams carry the review's own findings, which are full of braces, so the
- * first `{` is rarely the result document. Every `{` is tried and the first one
- * that parses into a document with a `coverage.failed` list wins. An empty
- * result means "no trustworthy report here", which sends the caller to the
- * phrase list rather than deciding on a half-read document.
+ * An empty result means "there is no report to decide on", which sends the
+ * caller to the phrase list rather than inventing a verdict from a document that
+ * never finished being written.
  */
 function failedClassifications(text) {
-  for (let at = text.indexOf("{"); at !== -1; at = text.indexOf("{", at + 1)) {
-    let parsed;
-    try {
-      parsed = JSON.parse(text.slice(at));
-    } catch {
-      continue;
-    }
-    const failed = parsed?.coverage?.failed;
-    if (!Array.isArray(failed) || failed.length === 0) continue;
-    const classifications = failed.map((item) => item?.classification).filter(Boolean);
-    // A failed list with no classifications is not a report this can decide on.
-    if (classifications.length > 0) return classifications;
+  if (!text) return [];
+  let parsed;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return [];
   }
-  return [];
+  const failed = parsed?.coverage?.failed;
+  if (!Array.isArray(failed) || failed.length === 0) return [];
+  return failed.map((item) => item?.classification).filter(Boolean);
 }
 
 /**
@@ -388,7 +381,10 @@ function main() {
   process.stderr.write(review.stderr);
 
   if (!review.ok) {
-    if (providerFailure(review.stderr, review.stdout)) {
+    // The CLI writes its result to `--output`, not to stdout, so the document
+    // that classifies the failure is the file — when there is one.
+    const written = existsSync(outFile) ? readFileSync(outFile, "utf8") : "";
+    if (providerFailure(review.stderr, review.stdout, written)) {
       console.error("\nOCR provider failed. No automatic retry: a quota loop burns the budget.");
       printDelegationFallback(mode);
       process.exit(2);
