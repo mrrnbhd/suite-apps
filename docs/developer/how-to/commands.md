@@ -17,6 +17,8 @@ mise exec -- node scripts/gate.mjs
 ```sh
 mise exec -- node scripts/gate.mjs                 # this working tree
 mise exec -- node scripts/gate.mjs --only canvas
+mise exec -- node scripts/gate.mjs --only canvas --shard 1/2        # one stable test shard
+mise exec -- node scripts/gate.mjs --only canvas --prelude-dir .prelude  # reuse a prelude
 mise exec -- node scripts/gate.mjs --prelude       # libraries, their tests + script tests
 mise exec -- node scripts/gate.mjs --fresh         # this commit, clean install
 mise exec -- node scripts/gate.mjs --no-e2e        # skip a row marked with an e2e suite
@@ -35,11 +37,25 @@ after the checks, under `xvfb-run` when there is no display; no row marks one af
 records `prelude: true`
 in the status file. A manual `nightly` dispatch can run it to confirm the SHA resolves; the merge
 queue proved the rows and the nightly keeps the full tree. `release.mjs` refuses a status that came
-from a prelude run.
+from a prelude run. It also stages `.dev/prelude/`: each built package's `dist` and a `prelude.json`
+naming the commit.
 
-CI does not run a second pipeline: `detect` calls `scripts/affected.mjs`, and each selected row calls
-`node scripts/gate.mjs --only <app>`. `scripts/affected.mjs` reads the workspace graph, so a shared
-package reaches every consumer; a path it does not map selects every row.
+`--only <row> --prelude-dir <dir>` reuses that directory instead of rebuilding the libraries,
+re-running their suites and repeating the scripts row. The manifest must name the commit under test;
+a missing artifact, another commit or a missing `dist` fails, and the gate never falls back to a
+rebuild. CI runs the prelude once per pull request and gives every row the artifact.
+
+`--shard <index>/<count>` runs one shard of a row that declares `shards` in
+`scripts/lib/pipeline.mjs`. The value reaches the row's `test` script as `SUITE_GATE_SHARD` and is
+forwarded to Vitest's own `--shard`; the split is a hash of each test file's path, so it is stable
+across machines and the shards together are the row. The gate refuses `--shard` for a row that
+declares none and a count other than the declared one.
+
+CI does not run a second pipeline: `detect` calls `scripts/affected.mjs`, one `prelude` job proves the
+shared work, and each selected row calls `node scripts/gate.mjs --only <app> --prelude-dir .prelude`,
+one job per shard for `canvas` and `ui`. `scripts/affected.mjs` reads the workspace graph, so a shared
+package reaches every consumer; a path it does not map selects every row. Each job appends its repo,
+shard, seconds and result to the run's step summary.
 
 Run heavy checks under a cap so a fan-out cannot take the desktop with it:
 

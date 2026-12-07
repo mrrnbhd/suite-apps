@@ -87,8 +87,9 @@ trigger is required. If the plan or API cannot enable it, the pull-request rule 
 | Job | Runs on | What it does | Cache |
 | --- | --- | --- | --- |
 | `detect` | ubuntu-latest | Diff base…head, map files to projects, write the row and e2e matrices | none |
+| `prelude` | ubuntu-latest | The shared build, suites and scripts row once; uploads the `dist` artifact | pnpm store |
 | `fast` | ubuntu-latest | Lint, typecheck, unit, scripts/spec/docs checks; actionlint when the diff touches a workflow | pnpm store |
-| `apps` | ubuntu-latest | The affected gate rows, `--no-e2e` per row | pnpm store, Playwright |
+| `apps` | ubuntu-latest | The affected gate rows, one job per shard, `--no-e2e` per row, reusing the prelude artifact | pnpm store, Playwright |
 | `e2e` | ubuntu-latest | Only the rows that mark an e2e suite, through the gate | pnpm store, Playwright |
 | `nightly-gate` | ubuntu-latest | Full `node scripts/gate.mjs --fresh`; uploads `gate-proof` | pnpm store, Playwright |
 | `windows-x64` | windows-latest | Electron build, unsigned installer and zip | pnpm store |
@@ -96,7 +97,8 @@ trigger is required. If the plan or API cannot enable it, the pull-request rule 
 | `linux-aarch64` | ubuntu-24.04-arm | Flatpak bundle, install and launch smoke | flatpak-builder cache |
 | `publish` | ubuntu-latest | Sign, attest, publish, verify; consumes `gate-proof` | none |
 
-**C3.1** `apps` is a matrix over the affected projects. An empty matrix is success with a “nothing
+**C3.1** `apps` is a matrix over the affected projects. A row that declares shards contributes one
+job per shard, and the shards together are the row. An empty matrix is success with a “nothing
 affected” note; it is not a skipped required check.
 
 **C3.2** An `e2e` job exists only while a pipeline row marks an e2e suite. It runs on a pull request
@@ -105,6 +107,15 @@ retirement (#314); the flag is the seam for the first superapp suite.
 
 **C3.3** Packaging jobs build artifacts but never publish. Publication is a separate job with an
 environment and a key.
+
+**C3.4** `prelude` runs the tracked-`dist` check, the shared libraries build, every shared package
+suite and the scripts row (C4.5) once per pull request, merge-queue entry and nightly, and uploads the
+built package `dist` with a manifest naming the commit. An app row reuses that artifact instead of
+rebuilding. A missing artifact, another commit or a missing `dist` fails the row; it never silently
+rebuilds and never proceeds on an unverified artifact.
+
+**C3.5** Every job that runs a gate row appends its repo, shard, seconds and result to the run's step
+summary, so a later time reduction is measured against the previous one.
 
 ## 4. Affected selection
 

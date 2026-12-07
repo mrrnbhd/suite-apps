@@ -100,6 +100,32 @@ Recorded 2026-11-25.
   `@suite/go^...` before the app, the same way `flatpak.mjs` already built the libraries for the
   Desk path. Fixed forward under #422; #448 was not reverted.
 
+### One prelude per pull request, and the two long rows shard (#693)
+
+Recorded 2026-12-07.
+
+- **The prelude is one job, not a copy per row.** The tracked-`dist` check, the shared libraries
+  build, the shared suites and the scripts row are identical for every affected row. They run once in
+  a `prelude` job that uploads the built package `dist`; each row runs
+  `--only <row> --prelude-dir .prelude` and copies it instead of rebuilding. The manifest names the
+  commit, and a missing artifact, another commit or a missing `dist` fails the row: a silent rebuild
+  is the duplicate being removed, and a mismatched artifact would prove the wrong tree.
+- **Two rows shard by the runner's own rule.** `canvas` and `ui` declare two shards in
+  `scripts/lib/pipeline.mjs`; each shard job sets `SUITE_GATE_SHARD`, and `scripts/test-shard.mjs`
+  forwards it to Vitest's `--shard`, which hashes each test file's path and slices the range. The
+  split is stable across machines, and the two shards together are the row. A row that declares no
+  shards refuses `--shard`.
+- **The basis is measured.** In run 47823666363 (2026-12-07), ten row jobs each re-ran the prelude;
+  `apps (canvas)` took 6m01s and `apps (ui)` 3m31s, of which the gate step was 5m39s and 2m43s. The
+  shared prelude is inside each of those job times.
+- **Expected, then measured again.** One prelude per pull request instead of one per row removes that
+  shared work from the row jobs, and two shards put the tests of the two longest rows at about half
+  their gate step. The run summary carries repo, shard, seconds and result so the next cut is
+  measured rather than guessed.
+- **The proof is untouched.** The row set, the merge-queue proof, the nightly full gate and the `ci`
+  aggregator are unchanged; `--fresh` still owns the commit proof and does not accept a prelude
+  artifact.
+
 ## Layout
 
 - The repository has four roots. `superapps/<superapp>` is a superapp (`desk`, `go`), `miniapps/<app>` is a miniapp

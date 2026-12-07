@@ -39,7 +39,13 @@ mise exec -- node scripts/affected.mjs --base origin/main
 
 A docs-only change selects no app; a shared-package change selects every app that depends on it; a
 path the map does not understand selects every row. Run it before pushing to see what the pull request
-will run.
+will run. A row that declares shards contributes one job per shard, so `canvas` and `ui` run as two
+jobs each.
+
+The `prelude` job runs the shared build and suites once and uploads `.dev/prelude`: each built
+package's `dist` plus a `prelude.json` naming the commit. Every app row downloads it and passes
+`--prelude-dir .prelude`. A missing artifact or another commit fails the row rather than rebuilding
+it, so every row proves the shared code the prelude job proved.
 
 ## Shared packages
 
@@ -57,10 +63,29 @@ clean checkout has no `dist` until the build makes it.
 `@suite/theme` is one of the shared suites. Its test is the palette contrast check: every preset, in
 both modes, holds body text to 4.5:1, focus, `border-strong`, chart marks and the section `hue-*`
 marks to 3:1, and the decorative `hairline` to its documented 1.1:1 exception. A failure names the
-package and the preset, for example `suite/dark: ink-faint on canvas is 4.31`. The prelude runs it on
-every gate invocation: a full gate, each `--only` row, the merge queue and the nightly.
-CI runs `--only` once per affected matrix row, so an affected pull request can run the palette suite
-several times; each invocation still runs it exactly once.
+package and the preset, for example `suite/dark: ink-faint on canvas is 4.31`. A full gate and
+`--fresh` run it once; a bare `--only` row runs it too. CI runs the prelude in its own job and every
+row reuses the artifact, so an affected pull request runs the palette suite once rather than once per
+row. The merge queue runs the same prelude job, and the nightly runs it inside the full fresh gate.
+
+## Shards
+
+The two longest rows split their tests across jobs:
+
+```sh
+mise exec -- node scripts/gate.mjs --only canvas --shard 1/2
+```
+
+`--shard <index>/<count>` is Vitest's own argument. It hashes each test file's path, sorts by the
+hash and slices the range, so the same file set lands in the same shard on every machine. `canvas`
+and `ui` declare two shards each in `scripts/lib/pipeline.mjs`; the gate refuses `--shard` for a row
+that declares none, and a count other than the declared one. The row's `test` script receives the
+value as `SUITE_GATE_SHARD` and forwards it through `scripts/test-shard.mjs`. With all shards
+combined the coverage is the row: no suite is skipped, and each shard prints the files and tests it
+ran.
+
+Every gate job appends its repo, shard, seconds and pass/fail to the run's step summary, so a cut is
+measured before the next one is guessed.
 
 ## Release tables
 
