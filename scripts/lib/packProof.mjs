@@ -302,25 +302,27 @@ async function installAndRemove(
   { root: repoRoot, expectedPublicKeyBase64, dataRootParent },
 ) {
   const { manifest } = verified;
-  const installedMiniappsUrl = pathToFileURL(
-    join(repoRoot, "superapps", "desk", "dist", "installedMiniapps.js"),
-  );
-  const miniappsUrl = pathToFileURL(join(repoRoot, "superapps", "desk", "dist", "miniapps.js"));
-  const [
-    { installMiniappArchive, loadInstalledMiniapps, uninstallMiniappVersion },
-    { SUPERAPP_CAPABILITIES, SUPERAPP_CONTRACT_VERSION, SUPERAPP_VERSION },
-  ] = await Promise.all([import(installedMiniappsUrl.href), import(miniappsUrl.href)]);
-
-  const options = trustOptions(manifest, expectedPublicKeyBase64, {
-    capabilities: SUPERAPP_CAPABILITIES,
-    contractVersion: SUPERAPP_CONTRACT_VERSION,
-    version: SUPERAPP_VERSION,
-  });
-
-  mkdirSync(dataRootParent, { recursive: true });
-  const dataRoot = mkdtempSync(join(dataRootParent, `${pack.app}-`));
+  let dataRoot = null;
 
   try {
+    const installedMiniappsUrl = pathToFileURL(
+      join(repoRoot, "superapps", "desk", "dist", "installedMiniapps.js"),
+    );
+    const miniappsUrl = pathToFileURL(join(repoRoot, "superapps", "desk", "dist", "miniapps.js"));
+    const [
+      { installMiniappArchive, loadInstalledMiniapps, uninstallMiniappVersion },
+      { SUPERAPP_CAPABILITIES, SUPERAPP_CONTRACT_VERSION, SUPERAPP_VERSION },
+    ] = await Promise.all([import(installedMiniappsUrl.href), import(miniappsUrl.href)]);
+
+    const options = trustOptions(manifest, expectedPublicKeyBase64, {
+      capabilities: SUPERAPP_CAPABILITIES,
+      contractVersion: SUPERAPP_CONTRACT_VERSION,
+      version: SUPERAPP_VERSION,
+    });
+
+    mkdirSync(dataRootParent, { recursive: true });
+    dataRoot = mkdtempSync(join(dataRootParent, `${pack.app}-`));
+
     const installed = await installMiniappArchive(verified.bytes, dataRoot, options);
     const expectedRoot = join(dataRoot, manifest.id, manifest.version);
     if (resolve(installed.root) !== resolve(expectedRoot)) {
@@ -403,7 +405,7 @@ async function installAndRemove(
       detail: error instanceof Error ? error.message : String(error),
     };
   } finally {
-    rmSync(dataRoot, { recursive: true, force: true });
+    if (dataRoot !== null) rmSync(dataRoot, { recursive: true, force: true });
   }
 }
 
