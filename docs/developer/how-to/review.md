@@ -105,9 +105,10 @@ The provider is DeepRelay's OpenAI-compatible endpoint, `https://api.deeprelay.a
 `deeprelay/deepseek-v4.1-flash`, through the `DEEPRELAY_API_KEY` repository secret. The workflow does
 not read any `OCR_LLM_*` secret or variable.
 
-`pull_request_target` is blocked by default in public repositories since 2 December 2026. The pull
-request surface needs an Actions event policy (Settings → Actions → Policies) that allows
-`pull_request_target`, `issue_comment` and `workflow_dispatch` for `.github/workflows/ocr.yml`. The
-push surface does not.
+`pull_request_target` is blocked by default in public repositories since 2 December 2026. The
+repository needs an Actions event policy (Settings → Actions → Policies) that allows
+`pull_request_target`, `issue_comment`, `workflow_dispatch` and `push` for
+`.github/workflows/ocr.yml`. The push surface itself is not blocked, but the policy targets the whole
+file, so it must list every event the file uses.
 
 Local pre-PR review stays available: `node scripts/review.mjs --from main`.

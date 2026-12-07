@@ -32,10 +32,10 @@
 #
 # Public repositories: since 2 December 2026 GitHub blocks `pull_request_target`
 # unless an Actions event policy allows it. The pull request surface needs the
-# repository to allow `pull_request_target` (plus `issue_comment` and
-# `workflow_dispatch`) for this file under Settings -> Actions -> Policies. The
-# push surface does not; it starts normally without the policy. A blocked pull
-# request run shows only "workflow file issue" with zero jobs.
+# repository to allow `pull_request_target` (plus `issue_comment`,
+# `workflow_dispatch` and `push`, because the policy targets this whole file)
+# under Settings -> Actions -> Policies. The push surface itself is not blocked;
+# a blocked pull request run shows only "workflow file issue" with zero jobs.
 name: ocr
 
 on:
