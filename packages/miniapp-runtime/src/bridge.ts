@@ -1,4 +1,4 @@
-import { Effect, Schema, Semaphore } from "effect";
+import { Cause, Effect, Option, Schema, Semaphore } from "effect";
 
 import type {
   DocumentsService,
@@ -311,7 +311,12 @@ function closeHandle(handle: FileHandle, fail: MiniappFail, context: string): Ef
   }).pipe(
     // A close failure is a log line, never the reader's answer: the bytes, or the reader's
     // own refusal, already reached the caller and must not be replaced by a cleanup failure.
-    Effect.catchCause((cause) => Effect.sync(() => fail(`could not close ${context}`, cause))),
+    Effect.catchCause((cause) => {
+      // Log the close error itself when it is a typed failure, not the `Cause` wrapper.
+      const said = Cause.findErrorOption(cause);
+      const error = Option.isSome(said) ? said.value : cause;
+      return Effect.sync(() => fail(`could not close ${context}`, error));
+    }),
     Effect.asVoid,
   );
 }
