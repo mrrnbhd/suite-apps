@@ -408,7 +408,9 @@ async function main(argv) {
       keySupplied: keyFlag !== undefined,
     });
   } catch (error) {
-    throw new Error(`${error.message} Run \`pnpm keys status\` to inspect the signing key.`);
+    const message = error instanceof Error ? error.message : String(error);
+    if (gateProof !== undefined) throw new Error(message);
+    throw new Error(`${message} Run \`pnpm keys status\` to inspect the signing key.`);
   }
 
   const built = await bundleMiniapp({
