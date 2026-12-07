@@ -20,6 +20,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync }
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import {
+  miniappAllows,
   parseMiniappManifest,
   sha256Hex,
   verifyMiniappFiles,
@@ -98,11 +99,42 @@ export function archivePathFor(pack, version, root = ROOT) {
 }
 
 /**
+ * Does the entry seal its own network?
+ *
+ * This mirrors `miniappDocumentSealsNetwork` in
+ * `superapps/go/src/contract/miniapp.ts`: a miniapp without the `network`
+ * capability must name `default-src 'self'` (or `'none'`) and `connect-src
+ * 'none'` (or `'self'`). The go contract is not importable from this Node
+ * script, so the parser stays here with the same accepted values.
+ */
+function entrySealsNetwork(html) {
+  const policies = [...html.matchAll(/<meta\b[^>]*>/giu)]
+    .filter((match) => /http-equiv\s*=\s*["']?content-security-policy["']?/iu.test(match[0]))
+    .map((match) => /content\s*=\s*("([^"]*)"|'([^']*)')/iu.exec(match[0]))
+    .flatMap((match) => (match === null ? [] : [match[2] ?? match[3] ?? ""]));
+  return policies.some((policy) => {
+    const directives = new Map();
+    for (const part of policy.split(";")) {
+      const [name, ...values] = part.trim().split(/\s+/u);
+      if (name === undefined || name.length === 0) continue;
+      directives.set(name.toLowerCase(), values.join(" ").toLowerCase());
+    }
+    const connect = directives.get("connect-src") ?? "";
+    const fallback = directives.get("default-src") ?? "";
+    const sealedFallback = fallback === "'self'" || fallback === "'none'";
+    const sealedConnect = connect === "'none'" || connect === "'self'";
+    return sealedFallback && sealedConnect;
+  });
+}
+
+/**
  * Why a built entry would not launch as a miniapp, or an empty list.
  *
  * Launch metadata, not a launch: the installer's own builders already require a
- * sealed policy, and the superapp refuses an entry it cannot load. The checks
- * stay here so a hand-built archive is refused by the same facts.
+ * sealed policy, and the superapp refuses an entry it cannot load. These are the
+ * same facts `checkNetworkPolicy` applies in the go superapp: a pack without the
+ * `network` capability must seal itself, while one that declares `network` must
+ * carry a non-empty exact-origin allowlist.
  */
 export function entryProblems(manifest, files) {
   const problems = [];
@@ -114,8 +146,17 @@ export function entryProblems(manifest, files) {
   if (!/<meta\b[^>]*http-equiv="Content-Security-Policy"/iu.test(html)) {
     problems.push("the entry has no Content-Security-Policy meta tag");
   }
-  if (!/default-src\s+'self'/u.test(html) || !/connect-src\s+'self'/u.test(html)) {
-    problems.push("the entry's CSP does not name default-src 'self' and connect-src 'self'");
+  if (miniappAllows({ capabilities: manifest.capabilities ?? [] }, "network")) {
+    if ((manifest.network?.allow ?? []).length === 0) {
+      problems.push(
+        'the miniapp declares "network" but carries no exact-origin network.allow list',
+      );
+    }
+  } else if (!entrySealsNetwork(html)) {
+    problems.push(
+      'the entry\'s CSP does not seal the network; a miniapp without the "network" ' +
+        "capability needs default-src 'self' (or 'none') and connect-src 'none' (or 'self')",
+    );
   }
   if (!/<script\b(?=[^>]*\btype="module")[^>]*\bsrc="[^"]+"/iu.test(html)) {
     problems.push("the entry has no module script");

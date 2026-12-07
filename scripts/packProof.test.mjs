@@ -4,7 +4,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, describe, it } from "node:test";
 import { generateMiniappKeyPair } from "@suite/miniapp";
-import { gateSigningKey, inspectArchive, packRowOutcome, provePack } from "./lib/packProof.mjs";
+import {
+  entryProblems,
+  gateSigningKey,
+  inspectArchive,
+  packRowOutcome,
+  provePack,
+} from "./lib/packProof.mjs";
 import { bundleMiniapp, explicitKeySupplied, resolveExpectedPublicKey } from "./miniapp.mjs";
 
 const roots = [];
@@ -36,7 +42,47 @@ after(() => {
   for (const root of roots) rmSync(root, { recursive: true, force: true });
 });
 
+function entryPage(policy) {
+  const encoder = new TextEncoder();
+  return new Map([
+    [
+      "index.html",
+      encoder.encode(
+        `<!doctype html><meta http-equiv="Content-Security-Policy" content="${policy}"><script type="module" src="./app.js"></script>`,
+      ),
+    ],
+  ]);
+}
+
 describe("the gate pack proof", () => {
+  it("applies the superapp's network policy to the entry", () => {
+    const sealedSelf = entryPage("default-src 'self'; connect-src 'self';");
+    const sealedNone = entryPage("default-src 'none'; connect-src 'none';");
+    const remote = entryPage("default-src 'self'; connect-src https://api.example;");
+
+    assert.deepEqual(entryProblems({ entry: "index.html" }, sealedSelf), []);
+    assert.deepEqual(entryProblems({ entry: "index.html" }, sealedNone), []);
+    assert.match(
+      entryProblems({ entry: "index.html" }, remote).join("; "),
+      /does not seal the network/u,
+    );
+    assert.deepEqual(
+      entryProblems(
+        {
+          entry: "index.html",
+          capabilities: ["network"],
+          network: { allow: ["https://api.example"] },
+        },
+        remote,
+      ),
+      [],
+    );
+    assert.match(
+      entryProblems({ entry: "index.html", capabilities: ["network"] }, remote).join("; "),
+      /exact-origin/u,
+    );
+  });
+
   it("fails the row when the pack proof failed", () => {
     assert.deepEqual(
       packRowOutcome({ checkOk: true, proof: { ok: false, detail: "bad signature" } }),
