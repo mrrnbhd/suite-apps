@@ -23,7 +23,7 @@
  */
 import { spawn } from "node:child_process";
 import { existsSync, watch } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import appConfig from "../app.config.json" with { type: "json" };
 import { resolveJdk, resolveSdkRoot } from "./preflight.mjs";
@@ -271,6 +271,25 @@ async function release(options) {
   return true;
 }
 
+/**
+ * The build an install needs before Gradle runs, in order.
+ *
+ * The workspace libraries are source in some checkouts and stale `dist` in
+ * others, so they build first. Then the app's own vite build writes `dist`, which
+ * is the `webDir` Capacitor copies from: skipping it used to work only on a
+ * machine that had built before, and failed on a fresh clone with "Could not find
+ * the web assets directory: ./dist". `cap sync` runs last, against that output.
+ *
+ * Exported so a test can hold the order without importing the CLI's argv path.
+ */
+export function installBuildSteps() {
+  return [
+    { command: "pnpm", args: ["-w", "run", "build:libs"] },
+    { command: "pnpm", args: ["--filter", "@suite/go", "run", "build"] },
+    { command: "pnpm", args: ["exec", "cap", "sync", "android"], cwd: APP_DIR },
+  ];
+}
+
 async function buildAndInstall(device, skipBuild = false) {
   if (!existsSync(ANDROID_DIR)) {
     fail(
@@ -291,11 +310,9 @@ async function buildAndInstall(device, skipBuild = false) {
   }
 
   if (!skipBuild) {
-    // The workspace libraries are source in some checkouts and stale dist in others; build
-    // them before the app so a clean tree does not depend on a half-tracked `dist`.
-    await command("pnpm", ["-w", "run", "build:libs"]);
-    await command("pnpm", ["--filter", "../src/contract/index.js", "build"]);
-    await command("pnpm", ["exec", "cap", "sync", "android"], { cwd: APP_DIR });
+    for (const step of installBuildSteps()) {
+      await command(step.command, step.args, { cwd: step.cwd ?? ROOT });
+    }
     await commandTee("./gradlew", ["assembleStableDebug", ...versionArgs(), "-q"], {
       cwd: ANDROID_DIR,
     });
@@ -549,22 +566,26 @@ function parseArgs(argv) {
 const [subcommand = "devices", ...rest] = process.argv.slice(2);
 const options = parseArgs(rest);
 
-switch (subcommand) {
-  case "devices":
-    await devicesCommand();
-    break;
-  case "install":
-    await install(options);
-    break;
-  case "watch":
-    await watchLoop(options);
-    break;
-  case "emulator":
-    await emulatorCommand(options);
-    break;
-  case "release":
-    await release(options);
-    break;
-  default:
-    fail(`Unknown command ${subcommand}.`, "devices | install | watch | emulator | release");
-}
+const invokedDirectly =
+  process.argv[1] !== undefined && fileURLToPath(import.meta.url) === resolve(process.argv[1]);
+
+if (invokedDirectly)
+  switch (subcommand) {
+    case "devices":
+      await devicesCommand();
+      break;
+    case "install":
+      await install(options);
+      break;
+    case "watch":
+      await watchLoop(options);
+      break;
+    case "emulator":
+      await emulatorCommand(options);
+      break;
+    case "release":
+      await release(options);
+      break;
+    default:
+      fail(`Unknown command ${subcommand}.`, "devices | install | watch | emulator | release");
+  }
