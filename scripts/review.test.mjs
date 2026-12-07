@@ -11,6 +11,17 @@
  * one that fed it on stdout would be testing a shape the wrapper never produces.
  */
 import assert from "node:assert/strict";
+import {
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
 
 import { budgetExhausted, budgetStopWarning, clearOutputFile, providerFailure } from "./review.mjs";
@@ -150,15 +161,10 @@ test("the classifier trusts the document it is handed", () => {
   assert.equal(providerFailure("", "", stale), true);
 });
 
-test("the output cleanup refuses a directory and clears only a file", async () => {
+test("the output cleanup refuses a directory and clears only a file", () => {
   // `--output` is a caller's path, and `rmSync(…, { recursive: true })` on a
   // typo like `--output .dev` would delete that tree. This drives the real
   // function rather than restating the rule.
-  const { mkdtempSync, mkdirSync, writeFileSync, symlinkSync, lstatSync, readFileSync, rmSync } =
-    await import("node:fs");
-  const { tmpdir } = await import("node:os");
-  const { join } = await import("node:path");
-
   const root = mkdtempSync(join(tmpdir(), "ocr-output-"));
 
   // A directory is refused, and it is still there afterwards.
@@ -176,6 +182,10 @@ test("the output cleanup refuses a directory and clears only a file", async () =
   assert.equal(lstatSync(asFile, { throwIfNoEntry: false }), undefined);
 
   // A dangling symlink is unlinked, not followed, and a missing path is fine.
+  // A path that *is* a directory, not a child of one: `--output .` resolves to
+  // the working directory, and refusing it is the case that protects a repo.
+  assert.match(clearOutputFile(root), /is a directory/);
+
   const dangling = join(root, "dangling.json");
   symlinkSync(join(root, "gone.json"), dangling);
   assert.equal(clearOutputFile(dangling), null);
