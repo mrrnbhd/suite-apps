@@ -5,7 +5,7 @@ import type { SyncStoreError } from "../errors.js";
 import { jsonRecord } from "./codecs.js";
 import { storePath } from "./paths.js";
 import type { SyncStoreFiles } from "./port.js";
-import { encodeRecord, loadRecord, writeRecord } from "./record.js";
+import { asWriteFailure, encodeRecord, loadRecord, writeRecord } from "./record.js";
 
 /**
  * Where this workspace's relay lives and which certificate it must present.
@@ -82,6 +82,9 @@ export function createRelayConfigStore(
       // keeps it readable only by this account where the platform allows that.
       return encodeRecord(relayRecord, stored).pipe(
         Effect.flatMap((bytes) => writeRecord(files, "relay", target, bytes)),
+        // An invalid config (an empty host, a malformed pin) is a refusal the caller can act
+        // on, not a defect that escapes the declared `SyncStoreError` channel.
+        asWriteFailure("relay"),
       );
     });
 

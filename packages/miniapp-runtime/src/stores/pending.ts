@@ -7,11 +7,17 @@ import {
 } from "@suite/sync";
 import { Effect, Schema } from "effect";
 
-import { SyncStoreError } from "../errors.js";
+import type { SyncStoreError } from "../errors.js";
 import { jsonRecord } from "./codecs.js";
 import { storePath } from "./paths.js";
 import type { SyncStoreFiles } from "./port.js";
-import { encodeRecord, loadDisposableRecord, removeRecord, writeRecord } from "./record.js";
+import {
+  asWriteFailure,
+  encodeRecord,
+  loadDisposableRecord,
+  removeRecord,
+  writeRecord,
+} from "./record.js";
 
 /**
  * The identity a device made in order to ask to join, kept until somebody answers.
@@ -161,11 +167,7 @@ export function createPendingStore(
     }).pipe(
       // An identity the library refused while encoding is damage in the argument, reported as
       // a write failure the caller can act on instead of a defect that kills the fiber.
-      Effect.catchCause((cause) =>
-        Effect.fail(
-          new SyncStoreError("pending", "write", cause, "The pending join could not be written."),
-        ),
-      ),
+      asWriteFailure("pending"),
     );
 
   const clearEffect = (): Effect.Effect<void, SyncStoreError> =>

@@ -1,4 +1,4 @@
-import { Cause, Effect, Option } from "effect";
+import { Cause, Effect, Option, Schema } from "effect";
 
 import { SyncStoreError, type SyncStoreName } from "../errors.js";
 import type { BytesCodec } from "./codecs.js";
@@ -152,7 +152,9 @@ export function asWriteFailure(
     self.pipe(
       Effect.catchCause((cause) => {
         const said = Cause.findErrorOption(cause);
-        if (Option.isSome(said) && said.value instanceof SyncStoreError) {
+        // Match the tagged shape rather than an instance: a value from another realm fails
+        // `instanceof`, which is why the codecs avoid it too.
+        if (Option.isSome(said) && Schema.is(SyncStoreError)(said.value)) {
           return Effect.fail(said.value);
         }
         return Effect.fail(

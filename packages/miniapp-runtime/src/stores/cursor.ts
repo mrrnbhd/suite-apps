@@ -4,7 +4,7 @@ import type { SyncStoreError } from "../errors.js";
 import { jsonRecord } from "./codecs.js";
 import { storePath } from "./paths.js";
 import type { SyncStoreFiles } from "./port.js";
-import { encodeRecord, loadRecord, removeRecord, writeRecord } from "./record.js";
+import { asWriteFailure, encodeRecord, loadRecord, removeRecord, writeRecord } from "./record.js";
 
 /**
  * How far this device has caught up, as the relay numbered it.
@@ -69,6 +69,7 @@ export function createCursorStore(
         ? Effect.void
         : encodeRecord(cursorRecord, { version: 1, index }).pipe(
             Effect.flatMap((bytes) => writeRecord(files, "cursor", target, bytes)),
+            asWriteFailure("cursor"),
           ),
     );
 

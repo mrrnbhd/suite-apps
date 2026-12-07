@@ -1,11 +1,11 @@
 import type { DeviceGroup } from "@suite/sync";
 import { Effect } from "effect";
 
-import { SyncStoreError } from "../errors.js";
+import type { SyncStoreError } from "../errors.js";
 import { groupRecord } from "./codecs.js";
 import { groupMarkerPath, storePath } from "./paths.js";
 import type { SyncStoreFiles } from "./port.js";
-import { encodeRecord, loadRecord, readRecord, writeRecord } from "./record.js";
+import { asWriteFailure, encodeRecord, loadRecord, readRecord, writeRecord } from "./record.js";
 
 /**
  * A device's MLS group state, per workspace, on disk beside the workspace.
@@ -50,11 +50,7 @@ export function createGroupStore(
     // than throwing from the call that built it.
     Effect.suspend(() => encodeRecord(groupRecord, group)).pipe(
       Effect.flatMap((bytes) => writeRecord(files, "group", target, bytes)),
-      Effect.catchCause((cause) =>
-        Effect.fail(
-          new SyncStoreError("group", "write", cause, "The group file could not be written."),
-        ),
-      ),
+      asWriteFailure("group"),
     );
 
   /**
