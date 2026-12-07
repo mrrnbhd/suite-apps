@@ -2,6 +2,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 
 const EXCLUDES = [
   ".dev/**",
@@ -181,22 +182,41 @@ function printFindings(comments, limit = 10) {
   if (ranked.length > limit) console.log(`\n… ${ranked.length - limit} more in the JSON output`);
 }
 
-function providerFailure(stderr, stdout) {
+/**
+ * Whether an OCR stderr/stdout pair means "the provider failed" rather than
+ * "the review found something". A provider failure is reported once and exits
+ * 2; a review finding is printed and exits 1. The distinction is load-bearing:
+ * a quota loop burns the budget, and a finding reported as a provider failure
+ * would look like a clean review.
+ *
+ * Only phrases a provider actually emits belong here. A bare "rate limit" would
+ * catch a code comment in a finding, so the needles name the wire form.
+ */
+export function providerFailure(stderr, stdout) {
   const text = `${stderr}\n${stdout}`.toLowerCase();
   return [
     "quota",
     "credit",
     "spend limit",
     "allowance",
-    "rate limit",
+    "rate_limited",
+    "rate limit exceeded",
     "unauthorized",
     "401",
     "402",
     "403",
-    "provider",
+    "429",
+    // Go's invalid-or-expired-key body carries no status code at all:
+    // {"error":{"type":"authentication_error","message":"Invalid credential"}}
+    "authentication_error",
+    "invalid credential",
+    "entitlementerror",
     "connection refused",
     "no such superapp",
     "llm request timeout",
+    // The review's own coverage report, when the failing subtask was the
+    // provider rather than the code.
+    "provider or subtask request failed",
     // OpenCode Go's own refusal: an endpoint that wants a session header
     // answers 400, which is not a review problem and must not read as one.
     "missingsessionid",
@@ -366,4 +386,6 @@ function main() {
   console.log("\nReview-only. This is not the gate.");
 }
 
-main();
+// A review run is an edge; importing this file for `providerFailure` must not
+// start one, so the same guard the other scripts use.
+if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) main();

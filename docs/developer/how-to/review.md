@@ -21,7 +21,7 @@ The provider config is machine-local at `~/.opencodereview/config.json`:
 | `custom_providers.opencode-go.url` | `https://opencode.ai/inference/go/openai/v1` |
 | `custom_providers.opencode-go.protocol` | `openai` |
 | `custom_providers.opencode-go.model` | `deepseek-v4.1-flash` |
-| `custom_providers.opencode-go.extra_headers` | `{"x-opencode-session": "<a stable id>"}` |
+| `custom_providers.opencode-go.extra_headers` | `x-opencode-session=<a stable id>` |
 | `custom_providers.opencode-go.api_key_cmd` | reads the 0600 key file at runtime |
 | `effort` | `low` |
 | `max_tokens` | `120000` |
@@ -30,6 +30,18 @@ Go drops the provider prefix the older endpoint needed: the model id is bare. Th
 header is required — Go answers `400 MissingSessionID` without it, which reads as a provider failure
 rather than a review — and one id per conversation is what it is for (routing and prompt-cache reuse).
 It is not a credential.
+
+The two config surfaces take the header in different shapes, and both are measured:
+
+| Surface | Config | Shape |
+| --- | --- | --- |
+| `custom_providers.<name>.extra_headers` | this machine, `ocr config set` | `key=value` |
+| `llm.extra_headers` | the `main` job's `configure` step | `key=value` |
+| `llm_extra_headers` | the pull request action's input | `key=value,key=value` |
+
+The file then stores an object; `ocr config set` is what parses the string. `.github/workflows/ocr.yml`
+uses `llm.extra_headers` for the CLI job and the action input for the pull request job, so all three
+send the same header name.
 
 The key is never stored in the repository or in the OCR config. `api_key_cmd` reads
 `~/.config/opencode/go-key`, a 0600 personal API key from the Console. Verify with:
