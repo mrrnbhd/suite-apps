@@ -32,8 +32,8 @@ committing, and keep other `dist/` directories out of git.
 
 The tracker follows the shape of the work, not the other way round:
 
-- An **epic** states an outcome and why it is next. Six of them, one per workstream: Refactor,
-  Delivery, Product surface, Go mobile, Trust, Debt. Its work is sub-issues, so progress rolls up.
+- An **epic** states an outcome and why it is next. Five of them, one per workstream: Delivery,
+  Product surface, Go mobile, Trust, Debt and hygiene. Its work is sub-issues, so progress rolls up.
 - A **task** is one shippable change: context, work, done-when, and the command that proves it.
 - A **bug** names what happens, what should happen, and how to reproduce it.
 - An **idea** is a row in the pinned Ideas issue, not an open issue competing with committed work.
