@@ -8,6 +8,19 @@ a release is tagged `canvas-v<version>`. See
 
 No changes yet.
 
+## [0.2.3] - 2026-12-07
+
+### Changed
+
+- **The pack carries the current shared runtime and chrome.** No new Canvas feature; the patch keeps
+  the signed archive in step with the shared packages so the catalogue can publish it beside the
+  other packs.
+
+### Fixed
+
+- **A canvas view survives the atom registry's idle sweep.** The view store keeps its atoms alive
+  across the idle TTL and keeps zustand's atom-store behaviour.
+
 ## [0.2.2] - 2026-12-04
 
 ### Changed

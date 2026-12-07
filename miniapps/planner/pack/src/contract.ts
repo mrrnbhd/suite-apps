@@ -22,7 +22,7 @@ export const plannerMiniapp = defineMiniapp({
   id: "planner",
   name: "Suite Planner",
   description: "A local-first day plan in one file.",
-  version: "0.5.7",
+  version: "0.5.8",
   entry: "index.html",
   contractVersion: MINIAPP_CONTRACT_VERSION,
   ring: "stable",
