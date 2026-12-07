@@ -234,17 +234,31 @@ export async function inspectArchive(path, expectedPublicKeyBase64) {
 /**
  * Compile the superapp's modules once per root, so five pack rows do not run
  * `tsc` five times. A dist that already exists is the build.
+ *
+ * Desk's build imports `@suite/sync-server/dist/child.js`, and the gate's
+ * library step builds `packages/*` but not `services/relay`. On a fresh CI
+ * checkout that module is absent, so build it here before `tsc`; locally a
+ * previous sync row can hide the gap.
  */
 const superappBuilds = new Map();
+
+function ensureSyncServer(root) {
+  const child = join(root, "services", "relay", "dist", "child.js");
+  if (existsSync(child)) return { status: 0, stdout: "", stderr: "" };
+  return run("pnpm", ["--filter", "@suite/sync-server", "run", "build"], root);
+}
+
 export function ensureSuperappModules(root = ROOT) {
   const dist = join(root, "superapps", "desk", "dist", "installedMiniapps.js");
   if (existsSync(dist)) return Promise.resolve({ ok: true, status: 0, output: "" });
   if (!superappBuilds.has(root)) {
     superappBuilds.set(
       root,
-      Promise.resolve(
-        run("pnpm", ["--filter", "@suite/desk", "exec", "tsc", "-p", "tsconfig.build.json"], root),
-      ),
+      Promise.resolve().then(() => {
+        const sync = ensureSyncServer(root);
+        if (sync.status !== 0) return sync;
+        return run("pnpm", ["--filter", "@suite/desk", "exec", "tsc", "-p", "tsconfig.build.json"], root);
+      }),
     );
   }
   return superappBuilds.get(root).then((result) => ({
