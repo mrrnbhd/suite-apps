@@ -109,6 +109,7 @@ not read any `OCR_LLM_*` secret or variable.
 repository needs an Actions event policy (Settings → Actions → Policies) that allows
 `pull_request_target`, `issue_comment`, `workflow_dispatch` and `push` for
 `.github/workflows/ocr.yml`. The push surface itself is not blocked, but the policy targets the whole
-file, so it must list every event the file uses.
+file, so it must list every event the file uses. [GitHub settings](./github-settings.md#the-ocr-workflow)
+records the policy and the actor restriction that goes with it.
 
 Local pre-PR review stays available: `node scripts/review.mjs --from main`.
