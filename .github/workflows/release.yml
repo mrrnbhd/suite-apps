@@ -606,6 +606,10 @@ jobs:
           java-version: 21
       - name: Install
         run: pnpm install --frozen-lockfile
+      - name: Build the shared libraries
+        # The publish stage reads the signed catalogue through packages built in
+        # the workspace; the artifact carries build output, not those packages.
+        run: pnpm --filter './packages/*' --workspace-concurrency=2 run build
       - name: Download the build artifacts
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with:
