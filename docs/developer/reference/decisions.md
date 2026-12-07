@@ -832,6 +832,49 @@ Android. A persistent notification that carries sync state and offers capture is
 requirement**: Android can pin one, and iOS cannot pin one the same way, so the two superapps would differ
 deliberately. It stays in [the decisions page](./decisions.md), not in this contract.
 
+## Build and release infrastructure
+
+### No remote task cache, for now (#701)
+
+Decision: the pnpm workspace graph stays the scheduler. No Nx, Turborepo or remote cache. This was
+already the rule; the spike is the measurement that keeps it honest.
+
+The 2026-12-07 incremental cuts removed the duplication a cache would have hidden (#693): one prelude
+per pull request, and `canvas` and `ui` split into two stable shards. What remains is not rebuild cost:
+
+| Stage | Where it runs | Measured |
+| --- | --- | --- |
+| prelude (6 package builds, shared suites, scripts) | once per pull request | 15.1s warm on this workstation |
+| app rows | one job per affected row, sharded | test execution, not compilation |
+| e2e | only a row that marks a suite | real browser/Electron runs |
+
+A cache can only shorten the first line, and it is one row. The rest is tests, which a build cache
+does not accelerate. Adding a remote cache would buy less than the prelude it duplicates, and would
+add a dependency, a secret and a 10 GiB disk budget.
+
+Re-measure when either becomes true: the prelude exceeds two minutes warm for two consecutive weeks,
+or a second job starts consuming the same build output. Neither holds today.
+
+### No infrastructure framework for the release (#702)
+
+Decision: the release stays four staged GitHub Actions jobs (`prove`, `windows`, `build`, `publish`)
+plus `report`. An infrastructure framework — the spike used Alchemy as the example — was not adopted.
+
+The comparison that decided it:
+
+| Concern | The staged workflow today | An infrastructure framework |
+| --- | --- | --- |
+| rerun | `gh run rerun <id> --failed` re-runs only the failed stage | needs its own state store to know what is already applied |
+| secrets | environment secrets, scoped to `release`, with a separate approval job | a second secret plane to secure and audit |
+| local reproduction | `node scripts/gate.mjs`, `scripts/release-suite.mjs` | requires the framework's local runtime |
+| cost | GitHub Actions minutes only | Actions minutes plus a control plane to operate |
+| failure mode | a job name and a log | a reconciliation loop between desired and actual |
+
+The release is four jobs that hand each other an artifact. A reconciliation layer would be a second
+way to describe the same thing, and the failure it hides is the one the split was built to expose.
+Revisit if the release grows to more than one target per stage (for example a second store beside the
+signed OSTree remote), where desired-state reconciliation starts to pay.
+
 ## Packaging
 
 - Flatpak is the only Linux desktop form for Suite Desk and Canvas. Suite Planner, Suite Budget and
