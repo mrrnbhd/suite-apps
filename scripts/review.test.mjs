@@ -13,7 +13,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { clearOutputFile, providerFailure } from "./review.mjs";
+import { budgetExhausted, budgetStopWarning, clearOutputFile, providerFailure } from "./review.mjs";
 
 /** A failed run's result document, shaped like the CLI's own coverage report. */
 function report(classifications) {
@@ -149,6 +149,7 @@ test("the classifier trusts the document it is handed", () => {
   });
   assert.equal(providerFailure("", "", stale), true);
 });
+
 test("the output cleanup refuses a directory and clears only a file", async () => {
   // `--output` is a caller's path, and `rmSync(…, { recursive: true })` on a
   // typo like `--output .dev` would delete that tree. This drives the real
@@ -182,4 +183,46 @@ test("the output cleanup refuses a directory and clears only a file", async () =
   assert.equal(clearOutputFile(join(root, "never-existed.json")), null);
 
   rmSync(root, { force: true, recursive: true });
+});
+
+test("a budget stop is its own outcome, not an unknown failure", () => {
+  // Measured: a 200k local default stopped every item on `token_budget_reached`
+  // while `coverage` stayed empty. That must say "budget", or it reads as a
+  // broken provider.
+  const stopped = JSON.stringify({
+    status: "failed",
+    message: "Review failed: 0 finding(s); 84 of 84 selected item(s) failed.",
+    warnings: [
+      {
+        file: ".github/actions/setup/action.yml",
+        message:
+          "stopped dispatch: used 7552 tokens + group estimate 235256 = projected 242808 exceeds budget 200000",
+        type: "token_budget_reached",
+      },
+    ],
+    coverage: null,
+    comments: null,
+  });
+  assert.equal(budgetExhausted(stopped), true);
+  assert.match(budgetStopWarning(stopped), /exceeds budget 200000/);
+  // It is not a provider failure, so the provider branch must not claim it.
+  assert.equal(providerFailure("", "", stopped), false);
+});
+
+test("a run with no budget warning is not a budget stop", () => {
+  const clean = JSON.stringify({ status: "complete", warnings: [], coverage: { failed: [] } });
+  assert.equal(budgetExhausted(clean), false);
+  assert.equal(budgetStopWarning(clean), null);
+  assert.equal(budgetExhausted(""), false);
+  assert.equal(budgetStopWarning("not json"), null);
+});
+
+test("a malformed warnings field says nothing instead of throwing", () => {
+  // Both budget helpers share one accessor, so a truthy non-array cannot reach
+  // `.find`. The failure path is the worst place for a stack trace.
+  for (const warnings of ["x", {}, 7, null, true]) {
+    const document = JSON.stringify({ status: "failed", warnings });
+    assert.equal(budgetExhausted(document), false, `warnings=${JSON.stringify(warnings)}`);
+    assert.equal(budgetStopWarning(document), null, `warnings=${JSON.stringify(warnings)}`);
+  }
 });

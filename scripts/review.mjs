@@ -21,7 +21,11 @@ const EXCLUDES = [
 
 const DEFAULTS = {
   effort: "low",
-  budget: 200_000,
+  // Matches both CI surfaces. 200k was only ever the per-group default, and a
+  // real local run measured one group at ~243k, so the old value failed every
+  // item on `token_budget_reached` before the review started. Upstream's own
+  // example pairs this cap with `low` effort.
+  budget: 10_000_000,
   maxTokens: 120_000,
   concurrency: 4,
   gitProcs: 4,
@@ -205,6 +209,44 @@ export function providerFailure(stderr, stdout, resultText = "") {
   const classifications = failedClassifications(resultText);
   if (classifications.length > 0) return classifications.includes("provider");
   return PROVIDER_PHRASES.some((needle) => `${stderr}\n${stdout}`.toLowerCase().includes(needle));
+}
+
+/**
+ * Whether the run stopped because it ran out of token budget.
+ *
+ * This is its own outcome, not a provider fault and not a review: the CLI
+ * reports it in `warnings[]` as `token_budget_reached`, the coverage list is
+ * empty, and every item is marked failed. It used to fall through to "did not
+ * finish", which named two causes when the real one was the cap — the exact
+ * confusion that made a 200k local default look like a broken provider.
+ */
+export function budgetExhausted(resultText) {
+  return budgetStopWarning(resultText) !== null;
+}
+
+/** The budget a stopped run reported, or null when it did not say. */
+export function budgetStopWarning(resultText) {
+  const warning = resultWarnings(resultText).find((item) => item?.type === "token_budget_reached");
+  return warning?.message ?? null;
+}
+
+/**
+ * The `warnings` array from a result document, or an empty one.
+ *
+ * One accessor for both budget helpers: a malformed document whose `warnings`
+ * is a truthy non-array must return nothing to say, not throw. The failure path
+ * is the worst place for a stack trace, so every reader of this document goes
+ * through the same guard.
+ */
+function resultWarnings(text) {
+  if (!text) return [];
+  let parsed;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return [];
+  }
+  return Array.isArray(parsed?.warnings) ? parsed.warnings : [];
 }
 
 /** Phrases only a provider emits. Never a status number, never a bare noun. */
@@ -424,6 +466,19 @@ function main() {
     // half-written file must not turn a failure report into a stack trace, so
     // the read is guarded and an unreadable file simply decides nothing.
     const written = readResultFile(outFile);
+    if (budgetExhausted(written)) {
+      // Its own outcome: the cap stopped the run, so a retry at the same budget
+      // repeats it. Say what the budget was and how to raise it.
+      console.error(
+        `\nOCR stopped at its token budget. ${budgetStopWarning(written) ?? ""}`.trimEnd(),
+      );
+      console.error(
+        "Raise it for this run: `--budget <n>`. The default is " +
+          `${DEFAULTS.budget.toLocaleString("en-US")} to match CI;\n` +
+          "a smaller value fails every item before the review starts.",
+      );
+      process.exit(2);
+    }
     if (providerFailure(review.stderr, review.stdout, written)) {
       console.error("\nOCR provider failed. No automatic retry: a quota loop burns the budget.");
       printDelegationFallback(mode);
