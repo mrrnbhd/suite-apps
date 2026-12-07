@@ -21,10 +21,14 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 
 import { budgetStop, clearOutputFile, DEFAULTS, providerFailure } from "./review.mjs";
+
+/** The repository root, the shape the sibling script tests use. */
+const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 
 /** A failed run's result document, shaped like the CLI's own coverage report. */
 function report(classifications) {
@@ -247,8 +251,10 @@ test("a budget stop counts even when the warning carries no message", () => {
 });
 
 test("a malformed warnings field says nothing instead of throwing", () => {
-  // Both budget helpers share one accessor, so a truthy non-array cannot reach
-  // `.find`. The failure path is the worst place for a stack trace.
+  // Every budget read goes through one accessor, so a truthy non-array cannot
+  // reach `.find`; and the provider classifier, which reads `coverage` instead,
+  // must not claim the same document. The failure path is the worst place for a
+  // stack trace and the worst place to guess.
   for (const warnings of ["x", {}, 7, null, true, [7], [null], [{}], [{ type: "other" }]]) {
     const document = JSON.stringify({ status: "failed", warnings });
     assert.equal(budgetStop(document), null, `warnings=${JSON.stringify(warnings)}`);
@@ -261,15 +267,15 @@ test("the local budget and both CI surfaces cannot drift apart", () => {
   // The stop message tells an operator the default "matches CI". Nothing in the
   // script derives that, so this reads the workflow and holds the three
   // numbers together. Without it the message is a claim that can quietly age.
-  const workflow = readFileSync(
-    join(import.meta.dirname, "..", ".github", "workflows", "ocr.yml"),
-    "utf8",
-  );
+  const workflow = readFileSync(join(ROOT, ".github", "workflows", "ocr.yml"), "utf8");
   const declared = new Set();
   for (const match of workflow.matchAll(/max_tokens_budget:\s*"?(\d+)"?/g))
     declared.add(Number(match[1]));
   for (const match of workflow.matchAll(/--max-tokens-budget\s+(\d+)/g))
     declared.add(Number(match[1]));
   assert.ok(declared.size > 0, "ocr.yml should declare a budget");
-  assert.deepEqual([...declared], [DEFAULTS.budget]);
+  assert.deepEqual(
+    [...declared].sort((a, b) => a - b),
+    [DEFAULTS.budget],
+  );
 });

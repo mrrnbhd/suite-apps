@@ -25,6 +25,10 @@ export const DEFAULTS = {
   // real local run measured one group at ~243k, so the old value failed every
   // item on `token_budget_reached` before the review started. Upstream's own
   // example pairs this cap with `low` effort.
+  //
+  // This is headroom, not an expected spend: on a normal change the review
+  // uses a few hundred thousand tokens and stops itself on `effort: low`.
+  // `--budget` exists for the rare run that needs more, not to be reached.
   budget: 10_000_000,
   maxTokens: 120_000,
   concurrency: 4,
