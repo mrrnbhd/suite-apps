@@ -340,7 +340,7 @@ function trustOptions(manifest, expectedPublicKeyBase64, capabilities) {
 async function installAndRemove(
   pack,
   verified,
-  { root: repoRoot, expectedPublicKeyBase64, dataRootParent },
+  { root: repoRoot, expectedPublicKeyBase64, dataRootParent, rings },
 ) {
   const { manifest } = verified;
   let dataRoot = null;
@@ -352,16 +352,14 @@ async function installAndRemove(
     const miniappsUrl = pathToFileURL(join(repoRoot, "superapps", "desk", "dist", "miniapps.js"));
     const [
       { installMiniappArchive, loadInstalledMiniapps, uninstallMiniappVersion },
-      { SUPERAPP_CAPABILITIES, SUPERAPP_CONTRACT_VERSION, SUPERAPP_VERSION, superappRingsFor },
+      { SUPERAPP_CAPABILITIES, SUPERAPP_CONTRACT_VERSION, SUPERAPP_VERSION },
     ] = await Promise.all([import(installedMiniappsUrl.href), import(miniappsUrl.href)]);
 
     const options = trustOptions(manifest, expectedPublicKeyBase64, {
       capabilities: SUPERAPP_CAPABILITIES,
       contractVersion: SUPERAPP_CONTRACT_VERSION,
       version: SUPERAPP_VERSION,
-      // Chat is preview. The proof installs what the row ships; a person's
-      // superapp adds preview only by choosing it.
-      rings: superappRingsFor(process.env.SUITE_DESK_RINGS ?? "preview"),
+      rings,
     });
 
     mkdirSync(dataRootParent, { recursive: true });
@@ -461,7 +459,7 @@ async function installAndRemove(
  */
 export async function provePack(
   pack,
-  { root = ROOT, signing, build = true, reuseSuperappModules = false } = {},
+  { root = ROOT, signing, build = true, reuseSuperappModules = false, rings = ["stable"] } = {},
 ) {
   if (pack === undefined) return failure(undefined, "no pack builder is defined for this row");
   if (signing === undefined || typeof signing.expectedPublicKeyBase64 !== "string") {
@@ -577,6 +575,7 @@ export async function provePack(
     root,
     expectedPublicKeyBase64: signing.expectedPublicKeyBase64,
     dataRootParent: join(root, ".dev", "pack-proof", "roots"),
+    rings,
   });
   return {
     ok: install.ok,

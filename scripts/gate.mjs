@@ -420,6 +420,8 @@ for (const entry of build.ok && scripts.ok ? selected : []) {
         root: workdir,
         signing: packSigning,
         reuseSuperappModules: true,
+        // Chat ships in the preview ring; the proof installs what the row ships.
+        rings: ["stable", "preview"],
       });
       outcome = packProofModule.packRowOutcome({ checkOk: true, proof });
     } catch (error) {

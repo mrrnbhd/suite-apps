@@ -323,6 +323,7 @@ async function checkMiniapp(miniapp, { noBuild, quiet = false }) {
     root: ROOT,
     build: !noBuild,
     signing: { mode: "pinned", expectedPublicKeyBase64: SUITE_MINIAPP_PUBLIC_KEY },
+    rings: ["stable", "preview"],
   });
 
   row.build = {
