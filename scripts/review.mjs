@@ -366,8 +366,10 @@ function main() {
   mkdirSync(dirname(outFile), { recursive: true });
   // A reused `--output` path can hold the previous run's document. Left in
   // place, a failed run would be classified by a stranger's report, and a stale
-  // "provider" verdict turns a review fault into exit 2.
-  if (args.output && existsSync(outFile)) rmSync(outFile);
+  // "provider" verdict turns a review fault into exit 2. `force` because the
+  // path may be a dangling symlink; `recursive` because it may be a directory,
+  // which `existsSync` reports as present.
+  if (args.output) rmSync(outFile, { force: true, recursive: true });
 
   const reviewArgs = [
     "review",

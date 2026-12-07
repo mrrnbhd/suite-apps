@@ -42,8 +42,10 @@ test("the CLI's own classification decides, not the wording", () => {
 });
 
 test("the document is read even when the streams are noisy", () => {
-  assert.equal(providerFailure("", "", report(["provider"])), true);
-  assert.equal(providerFailure("warn: retrying", "…", report(["provider"])), true);
+  assert.equal(
+    providerFailure("warn: retrying ×3", "…reviewing 12 files…", report(["provider"])),
+    true,
+  );
 });
 
 test("a completed run with no failed items is not a provider failure", () => {
@@ -136,16 +138,14 @@ test("malformed or absent output is not a provider failure by accident", () => {
   assert.equal(providerFailure("", "", ""), false);
   assert.equal(providerFailure("", "", "{}"), false);
 });
-test("a reused output path does not inherit the previous run's verdict", () => {
-  // `--output` may point at the same file twice. A stale document with a
-  // provider classification would make a review-fault failure exit 2, so the
-  // wrapper removes the file before the run. This pins that intent; the removal
-  // itself is one line in main() and is not reachable from here.
+test("the classifier trusts the document it is handed", () => {
+  // Not a guard on `main()` — that is a one-line `rmSync` and unreachable from
+  // here. This pins the reason the caller has to clear a reused `--output`:
+  // given a stale document, the classifier would return a provider verdict and
+  // a review fault would exit 2.
   const stale = JSON.stringify({
     status: "failed",
     coverage: { failed: [{ path: "old.ts", classification: "provider" }] },
   });
-  // The classifier trusts whatever document it is handed, which is exactly why
-  // the caller must hand it the current run's and nothing else.
   assert.equal(providerFailure("", "", stale), true);
 });
