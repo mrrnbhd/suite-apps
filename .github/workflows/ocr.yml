@@ -1,4 +1,4 @@
-# OpenCodeReview — the automated reviewer on every pull request.
+# OpenCodeReview — the automated reviewer on every push to main and every pull request.
 #
 # This was previously `ocr-boundary.yml`: a hand-rolled job that installed the CLI,
 # wrote its findings to an artifact, and posted nothing. It ran twice, both on
@@ -20,6 +20,22 @@
 #
 # Cost: `low` effort with a 200k cap. The repo merges ~40 pull requests a week; a
 # `medium` pass triples that bill for findings this bar does not need to catch.
+#
+# Two surfaces share this file:
+#   push to main   one merge's diff, low effort, SARIF under `ocr/main`
+#   pull request   merge-base..head, inline comments and a sticky summary
+#                  (plus `/open-code-review` on demand and a dispatch)
+#
+# Provider: DeepRelay's OpenAI-compatible endpoint, using the existing
+# `DEEPRELAY_API_KEY` repository secret and `deeprelay/deepseek-v4.1-flash`.
+# No second provider key, and no `OCR_LLM_*` secret or variable exists.
+#
+# Public repositories: since 2 December 2026 GitHub blocks `pull_request_target`
+# unless an Actions event policy allows it. The pull request surface needs the
+# repository to allow `pull_request_target` (plus `issue_comment` and
+# `workflow_dispatch`) for this file under Settings -> Actions -> Policies. The
+# push surface does not; it starts normally without the policy. A blocked pull
+# request run shows only "workflow file issue" with zero jobs.
 name: ocr
 
 on:
@@ -36,21 +52,34 @@ on:
         description: Pull request to review.
         required: true
         type: string
+  # One merge's diff per push. This is the surface that publishes to code
+  # scanning; it does not depend on the pull_request_target policy below.
+  push:
+    branches: [main]
 
 permissions:
   contents: read
-  pull-requests: write
-  # SARIF findings are uploaded here, beside CodeQL, so a reviewer reads one
-  # alerts surface instead of an artifact.
-  security-events: write
+
+# The review job raises `contents` and `pull-requests`; the main job raises
+# `security-events`. Keeping the workflow floor at read means a future job that
+# forgets its own block cannot inherit a write token by accident.
 
 concurrency:
-  group: ocr-${{ github.event.pull_request.number || github.event.issue.number || inputs.pr_number }}
-  cancel-in-progress: true
+  # A pull request cancels its own older run. A main push must not cancel an
+  # earlier merge's review, so each push gets its own group and no cancellation.
+  group: ocr-${{ github.event.pull_request.number || github.event.issue.number || inputs.pr_number || github.sha }}
+  cancel-in-progress: ${{ github.event_name != 'push' }}
 
 jobs:
   review:
     name: ocr
+    permissions:
+      # `resolve_outdated: true` resolves the action's own stale threads, which
+      # GitHub gates on repository write access rather than the pull-request
+      # scope. The action fetches the head's objects but never checks out its
+      # files, so no pull request code runs with this token.
+      contents: write
+      pull-requests: write
     if: |
       github.event_name == 'workflow_dispatch'
       || github.event_name == 'pull_request_target'
@@ -71,29 +100,58 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
+      # `pull_request_target` carries the base and head in its payload. A
+      # dispatch or a `/open-code-review` comment does not, and the action
+      # needs both to build the range; resolve them from the PR number.
+      - name: Resolve the pull request refs
+        id: pr
+        if: github.event_name != 'pull_request_target'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.issue.number || inputs.pr_number }}
+        run: |
+          set -euo pipefail
+          base="$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}" --jq .base.ref)"
+          head="$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}" --jq .head.sha)"
+          echo "base_ref=${base}" >> "$GITHUB_OUTPUT"
+          echo "head_sha=${head}" >> "$GITHUB_OUTPUT"
       # Pinned by full SHA with the version alongside it, per the workflow rule in
       # .opencodereview/rule.json. The `ocr_version` input pins the CLI too: the
       # action is an orchestrator, so pinning only the action still lets a new CLI
       # release change what runs.
-      - uses: alibaba/open-code-review@v1.14.9
+      - uses: alibaba/open-code-review@90457245bcd4a0af3ad32856c8a4f03051c43e5f # v1.14.9
         with:
           ocr_version: "1.14.9"
-          llm_url: ${{ secrets.OCR_LLM_URL }}
-          llm_auth_token: ${{ secrets.OCR_LLM_AUTH_TOKEN }}
-          llm_model: ${{ vars.OCR_LLM_MODEL }}
-          llm_use_anthropic: ${{ vars.OCR_LLM_USE_ANTHROPIC }}
+          # DeepRelay is OpenAI-compatible. An empty `llm_use_anthropic` is
+          # treated as Anthropic by the action, so "false" is load-bearing.
+          llm_url: https://api.deeprelay.ai/v1
+          llm_auth_token: ${{ secrets.DEEPRELAY_API_KEY }}
+          llm_model: deeprelay/deepseek-v4.1-flash
+          llm_use_anthropic: "false"
           llm_reasoning_effort: low
+          # The review's cost knobs, not the model's reasoning knob. The header
+          # promises one low round inside a 200k total cap.
+          effort: low
+          max_tokens_budget: "200000"
           sticky_summary: "true"
           incremental: "true"
           resolve_outdated: "true"
+          base_ref: ${{ steps.pr.outputs.base_ref }}
+          head_sha: ${{ steps.pr.outputs.head_sha }}
           pr_number: ${{ github.event.pull_request.number || github.event.issue.number || inputs.pr_number }}
 
-  # The findings, in the format the security tab already reads. Advisory: a
-  # reviewer who ignores the tab still sees the inline comments above.
-  sarif:
-    name: ocr-sarif
-    needs: review
-    if: always() && needs.review.result == 'success'
+  # Every push to main is one merge's diff. The findings are published as SARIF
+  # under `ocr/main`, beside CodeQL, so a result outlives the run and can be
+  # dismissed where the reviewer already looks. Advisory: this job never gates
+  # the merge, and a provider failure leaves the previous results in place.
+  main:
+    name: ocr-main
+    if: github.event_name == 'push'
+    continue-on-error: true
+    permissions:
+      contents: read
+      # The upload is the only privileged act.
+      security-events: write
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -107,26 +165,58 @@ jobs:
         run: npm install -g @alibaba-group/open-code-review@1.14.9
       - name: Configure the provider
         env:
-          OCR_LLM_AUTH_TOKEN: ${{ secrets.OCR_LLM_AUTH_TOKEN }}
-          OCR_LLM_URL: ${{ secrets.OCR_LLM_URL }}
+          DEEPRELAY_API_KEY: ${{ secrets.DEEPRELAY_API_KEY }}
         run: |
           set -euo pipefail
-          ocr config set provider custom
-          ocr config set custom_providers.suite.url "${OCR_LLM_URL:-https://api.deeprelay.ai/v1}"
-          ocr config set custom_providers.suite.protocol openai
-          ocr config set custom_providers.suite.model "${{ vars.OCR_LLM_MODEL }}"
-          ocr config set custom_providers.suite.auth_token_cmd 'printf "%s" "$OCR_LLM_AUTH_TOKEN"'
-      - name: Review the merge base
+          export OCR_NO_UPDATE=1
+          ocr config unset provider
+          ocr config set llm.url "https://api.deeprelay.ai/v1"
+          ocr config set llm.model "deeprelay/deepseek-v4.1-flash"
+          ocr config set llm.use_anthropic "false"
+          ocr config set llm.protocol "openai"
+          ocr config set llm.auth_token_cmd 'printf "%s" "$DEEPRELAY_API_KEY"'
+      - name: Review the pushed range
         env:
-          OCR_LLM_AUTH_TOKEN: ${{ secrets.OCR_LLM_AUTH_TOKEN }}
+          DEEPRELAY_API_KEY: ${{ secrets.DEEPRELAY_API_KEY }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
         run: |
           set -euo pipefail
-          base="$(git merge-base "origin/${{ github.event.pull_request.base.ref || 'main' }}" HEAD)"
-          ocr review --from "${base}" --to HEAD --format sarif --audience agent \
-            --output .dev/ocr/findings.sarif || true
+          export OCR_NO_UPDATE=1
+          mkdir -p .dev/ocr
+          # A branch creation has no usable before SHA; a force push is blocked
+          # by the branch policy, so this is a guard, not a normal path.
+          if [ -z "${BEFORE}" ] || [ "${BEFORE}" = "0000000000000000000000000000000000000000" ] \
+            || ! git cat-file -e "${BEFORE}^{commit}" 2>/dev/null; then
+            ocr review --commit "${AFTER}" --effort low --max-tokens-budget 200000 \
+              --format sarif --audience agent --output .dev/ocr/findings.sarif || true
+          else
+            ocr review --from "${BEFORE}" --to "${AFTER}" --effort low \
+              --max-tokens-budget 200000 --format sarif --audience agent \
+              --output .dev/ocr/findings.sarif || true
+          fi
       - name: Upload SARIF
         if: hashFiles('.dev/ocr/findings.sarif') != ''
-        uses: github/codeql-action/upload-sarif@v3
+        uses: github/codeql-action/upload-sarif@74c1aea9df7c0f02e9b7bfe4a8935abf2e5e3aa6 # v3.39.5
         with:
           sarif_file: .dev/ocr/findings.sarif
-          category: open-code-review
+          category: ocr/main
+      - name: Summarize
+        if: always() && hashFiles('.dev/ocr/findings.sarif') != ''
+        run: |
+          node -e '
+            const fs = require("fs");
+            const sarif = JSON.parse(fs.readFileSync(".dev/ocr/findings.sarif", "utf8"));
+            const counts = {};
+            for (const run of sarif.runs || []) {
+              for (const result of run.results || []) {
+                const level = result.level || "note";
+                counts[level] = (counts[level] || 0) + 1;
+              }
+            }
+            const total = Object.values(counts).reduce((sum, n) => sum + n, 0);
+            const parts = Object.entries(counts).map(([level, n]) => `${level}: ${n}`).join(", ");
+            console.log(`OCR found ${total} finding(s)${parts ? ` (${parts})` : ""} at ${process.env.GITHUB_SHA}.`);
+            const url = `${process.env.GITHUB_SERVER_URL}/${process.env.GITHUB_REPOSITORY}/security/code-scanning?query=ref%3Arefs%2Fheads%2Fmain`;
+            console.log(`[Code scanning for main](${url})`);
+          ' >> "$GITHUB_STEP_SUMMARY"

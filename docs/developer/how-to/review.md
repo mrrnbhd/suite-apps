@@ -91,22 +91,23 @@ outside Orca's encrypted store.
 
 ## CI
 
-OCR runs at the three channel boundaries, **not on pull requests**. The review-only agent and the
-gate own PR review. Fewer runs are what make a high-effort review affordable: frequency is the main
-cost control, not the token cap. The advisory review is a job in `.github/workflows/release.yml`,
-enabled with the `review` dispatch input before a build; the nightly no longer publishes, so it
-produces no boundary report.
-- The boundary workflow is advisory by default (`advisory: true` for callers): a DeepRelay outage
-  never blocks a release. A manual dispatch sets `advisory: false` so a test fails visibly. The gate,
-  approval and merge queue remain the decisions.
-- Effort `high` (three review rounds), 5,000,000 total token cap, 200,000 prompt ceiling. The cap is
-  a ceiling, not a target; OCR's file selection, bundling, plan-skip and prompt caching keep a run
-  proportional to the diff.
-- Range: the channel's last version tag. A non-publishing nightly creates no tag, so it uses the
-  commit 24 hours before `HEAD`. If that tag is `HEAD`, or there is no base, the job skips.
-- Secret: `DEEPRELAY_API_KEY` (repository secret). No PR-triggered workflow uses it, so the secret is
-  never exposed to a head-branch workflow.
-- Output: `review.json` as the `ocr-<channel>-<run_id>` workflow artifact.
-- Manual test or spot check: dispatch `release.yml` with `review: true` and the `channel`; the review
-  job runs before the build and uploads the same `review.json` artifact.
-- Local pre-PR review stays available: `node scripts/review.mjs --from main`.
+`.github/workflows/ocr.yml` has two surfaces:
+
+- **Every push to `main`** reviews `github.event.before..HEAD` at `low` effort with a 200k cap and
+  uploads SARIF under the `ocr/main` category, beside CodeQL. The finding outlives the run: it stays
+  in Security → Code scanning and can be dismissed there. A provider failure warns; it never blocks
+  `main`.
+- **Every pull request** reviews the merge-base range through the upstream action: inline comments,
+  a sticky summary, `incremental` and `resolve_outdated`. A `/open-code-review` comment asks for
+  another pass; only a member, owner or collaborator can trigger it.
+
+The provider is DeepRelay's OpenAI-compatible endpoint, `https://api.deeprelay.ai/v1`, model
+`deeprelay/deepseek-v4.1-flash`, through the `DEEPRELAY_API_KEY` repository secret. The workflow does
+not read any `OCR_LLM_*` secret or variable.
+
+`pull_request_target` is blocked by default in public repositories since 2 December 2026. The pull
+request surface needs an Actions event policy (Settings → Actions → Policies) that allows
+`pull_request_target`, `issue_comment` and `workflow_dispatch` for `.github/workflows/ocr.yml`. The
+push surface does not.
+
+Local pre-PR review stays available: `node scripts/review.mjs --from main`.
