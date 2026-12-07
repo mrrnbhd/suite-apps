@@ -19,9 +19,17 @@ const EXCLUDES = [
   "**/*.spec.tsx",
 ].join(",");
 
-const DEFAULTS = {
+export const DEFAULTS = {
   effort: "low",
-  budget: 200_000,
+  // Matches both CI surfaces. 200k was only ever the per-group default, and a
+  // real local run measured one group at ~243k, so the old value failed every
+  // item on `token_budget_reached` before the review started. Upstream's own
+  // example pairs this cap with `low` effort.
+  //
+  // This is headroom, not an expected spend: on a normal change the review
+  // uses a few hundred thousand tokens and stops itself on `effort: low`.
+  // `--budget` exists for the rare run that needs more, not to be reached.
+  budget: 10_000_000,
   maxTokens: 120_000,
   concurrency: 4,
   gitProcs: 4,
@@ -205,6 +213,45 @@ export function providerFailure(stderr, stdout, resultText = "") {
   const classifications = failedClassifications(resultText);
   if (classifications.length > 0) return classifications.includes("provider");
   return PROVIDER_PHRASES.some((needle) => `${stderr}\n${stdout}`.toLowerCase().includes(needle));
+}
+
+/**
+ * What the budget stop said, or null when this run did not stop on budget.
+ *
+ * A budget stop is its own outcome, not a provider fault and not a review: the
+ * CLI reports it in `warnings[]` as `token_budget_reached`, the coverage list is
+ * empty, and every item is marked failed. It used to fall through to "did not
+ * finish", which named two causes when the real one was the cap.
+ *
+ * `message` is null when the CLI named the warning without a figure. The stop
+ * itself is still a stop — presence of the warning decides that, not whether it
+ * bothered to explain — so the caller prints the warning it has and falls back
+ * to its own sentence.
+ */
+export function budgetStop(resultText) {
+  const warning = resultWarnings(resultText).find((item) => item?.type === "token_budget_reached");
+  if (!warning) return null;
+  const message = typeof warning.message === "string" ? warning.message.trim() : "";
+  return { message: message.length > 0 ? message : null };
+}
+
+/**
+ * The `warnings` array from a result document, or an empty one.
+ *
+ * One accessor for both budget helpers: a malformed document whose `warnings`
+ * is a truthy non-array must return nothing to say, not throw. The failure path
+ * is the worst place for a stack trace, so every reader of this document goes
+ * through the same guard.
+ */
+function resultWarnings(text) {
+  if (!text) return [];
+  let parsed;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return [];
+  }
+  return Array.isArray(parsed?.warnings) ? parsed.warnings : [];
 }
 
 /** Phrases only a provider emits. Never a status number, never a bare noun. */
@@ -420,13 +467,36 @@ function main() {
 
   if (!review.ok) {
     // The CLI writes its result to `--output`, not to stdout, so the document
-    // that classifies the failure is the file — when there is one. A stale or
-    // half-written file must not turn a failure report into a stack trace, so
-    // the read is guarded and an unreadable file simply decides nothing.
+    // that classifies the failure is the file — when there is one. `main`
+    // cleared that path before the run, so this can only be this run's
+    // document; a guarded read means an unreadable one decides nothing rather
+    // than turning a failure report into a stack trace.
     const written = readResultFile(outFile);
+    // Provider first. A run that hit provider quota can also carry a
+    // `token_budget_reached` warning, because exhausted retries stop spending —
+    // the provider is the root cause there, and reporting the cap would send an
+    // operator to raise a number that is not the problem.
     if (providerFailure(review.stderr, review.stdout, written)) {
       console.error("\nOCR provider failed. No automatic retry: a quota loop burns the budget.");
       printDelegationFallback(mode);
+      process.exit(2);
+    }
+    const stop = budgetStop(written);
+    if (stop) {
+      // Its own outcome: the cap stopped the run, so a retry at the same budget
+      // repeats it. Say what the CLI reported, or say the cap plainly when it
+      // named the warning without a figure. Exit 2 covers every branch where
+      // the review never ran; the message says which one.
+      console.error(
+        stop.message
+          ? `\nOCR stopped at its token budget. ${stop.message}`
+          : "\nOCR stopped at its token budget.",
+      );
+      console.error(
+        "Raise it for this run: `--budget <n>`. The default is " +
+          `${DEFAULTS.budget.toLocaleString("en-US")} to match CI;\n` +
+          "a smaller value fails every item before the review starts.",
+      );
       process.exit(2);
     }
     // A completed review is not a failure: it prints its findings and exits 0,

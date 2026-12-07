@@ -78,15 +78,19 @@ ocr rules check superapps/desk/src/main.ts
 | Knob | Default | Why |
 | --- | --- | --- |
 | `--effort` | `low` | one review round instead of two |
-| `--max-tokens-budget` | 200000 | total input+output for the run; one final round may exceed it |
+| `--max-tokens-budget` | 10000000 | total input+output for the run; the same cap both CI surfaces use |
 | `--max-tokens` | 120000 | prompt ceiling per subtask |
 | `--concurrency` | 4 | avoids bursting the provider |
 | `--timeout` | 10 min | per-subtask deadline |
 | `--analysis` | off | extra investigation pass |
 | `ocr scan` | not used | whole-repo audit, not a pre-PR check |
 
-Use `--effort medium --budget 400000` for a pre-PR or a risky change; `high` only when asked.
-A quota or auth failure is reported once and is never retried in a loop.
+Use `--effort medium` for a pre-PR or a risky change; `high` only when asked. The budget is
+headroom, not a target — a lower cap does not save money, it fails every item before the review
+starts. One measured local run projected 243k for a single group, which is why 200k was wrong.
+
+A run that stops on `token_budget_reached` says so and exits 2; raise it with `--budget`. A quota or
+auth failure is reported once and is never retried in a loop.
 
 ## Fallback
 
