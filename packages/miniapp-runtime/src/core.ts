@@ -656,9 +656,21 @@ export function createSyncLifecycleCore(
           publishStatus({ state: "refused", reason: "That invitation could not be used." });
           return;
         }
+        // Persist the group and clear the pending join before forgetting either in memory: a
+        // failed write must leave the welcome retryable, not advance the cursor past a group
+        // that was never saved. A failure is published, because the frame callback's fiber
+        // would otherwise swallow it.
+        const stored = yield* Effect.result(
+          Effect.gen(function* () {
+            yield* replaceGroup(joined);
+            yield* stores.pending.clearEffect();
+          }),
+        );
+        if (Result.isFailure(stored)) {
+          publishStatus({ state: "refused", reason: stored.failure.message });
+          return;
+        }
         pending = null;
-        yield* stores.pending.clearEffect();
-        yield* replaceGroup(joined);
         publishStatus({ state: "syncing", count: applied() });
         // This copy may have edits made before the invitation arrived. Hand them over now.
         connectedHandler?.();
