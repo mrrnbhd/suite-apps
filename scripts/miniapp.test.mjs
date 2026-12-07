@@ -300,6 +300,30 @@ describe("the signing-key resolver", () => {
     );
   });
 
+  it("requires the pin before accepting a gate proof", async () => {
+    const signing = await generateMiniappKeyPair();
+    assert.throws(
+      () =>
+        resolveExpectedPublicKey({
+          privateKeyBase64: signing.secretKeyBase64,
+          pinnedPublicKeyBase64: null,
+          gateProofPublicKeyBase64: signing.publicKeyBase64,
+          keySupplied: true,
+        }),
+      /a gate proof needs the pin/u,
+    );
+    assert.throws(
+      () =>
+        resolveExpectedPublicKey({
+          privateKeyBase64: signing.secretKeyBase64,
+          pinnedPublicKeyBase64: "",
+          gateProofPublicKeyBase64: signing.publicKeyBase64,
+          keySupplied: true,
+        }),
+      /a gate proof needs the pin/u,
+    );
+  });
+
   it("lets a builder sign with a throwaway key but not the release key", async () => {
     const signing = await generateMiniappKeyPair();
     const pinnedRelease = await generateMiniappKeyPair();

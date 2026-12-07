@@ -128,8 +128,15 @@ export function resolveExpectedPublicKey({
     if (gateKey.length === 0) {
       throw new Error("--gate-proof needs the gate's throwaway public key.");
     }
+    const pinned = typeof pinnedPublicKeyBase64 === "string" ? pinnedPublicKeyBase64.trim() : "";
+    if (pinned.length === 0) {
+      throw new Error(
+        `${KEYS.miniapp.pinName} is missing from ${KEYS.miniapp.pinFile}; ` +
+          "a gate proof needs the pin to prove it is not the release key.",
+      );
+    }
     const actual = publicKeyOfSigningKey(privateKeyBase64);
-    if (typeof pinnedPublicKeyBase64 === "string" && actual === pinnedPublicKeyBase64.trim()) {
+    if (actual === pinned) {
       throw new Error(
         "--gate-proof refuses the pinned release key: the gate signs with a throwaway key, never the one a release uses.",
       );
