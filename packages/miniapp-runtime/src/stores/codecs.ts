@@ -62,15 +62,23 @@ export const groupRecord: BytesCodec<DeviceGroup> = {
   decode: (bytes) =>
     Effect.try({
       try: () => decodeGroup(bytes),
-      catch: (cause) => new Schema.SchemaError(groupIssue(cause)),
+      catch: (cause) => new Schema.SchemaError(groupIssue("decode", cause)),
     }),
   encode: (group) =>
     Effect.try({
       try: () => encodeGroup(group),
-      catch: (cause) => new Schema.SchemaError(groupIssue(cause)),
+      catch: (cause) => new Schema.SchemaError(groupIssue("encode", cause)),
     }),
 };
 
-function groupIssue(cause: unknown): SchemaIssue.InvalidValue {
-  return new SchemaIssue.InvalidValue({ message: "that is not a group state" }, cause);
+function groupIssue(operation: "decode" | "encode", cause: unknown): SchemaIssue.InvalidValue {
+  return new SchemaIssue.InvalidValue(
+    {
+      message:
+        operation === "decode"
+          ? "that is not a group state"
+          : "that group state could not be serialized",
+    },
+    cause,
+  );
 }
