@@ -24,7 +24,6 @@ import { writeMiniappCard } from "./lib/miniappCard.mjs";
 import {
   bundleMiniapp,
   platformsSummary,
-  publicKeyOfSigningKey,
   resolveExpectedPublicKey,
 } from "./miniapp.mjs";
 
@@ -34,29 +33,6 @@ const MINIAPP_DIR = join(MINIAPP_ROOT, "pack");
 const DIST = join(MINIAPP_ROOT, ".dev", "pack");
 const SOURCE_MANIFEST = join(MINIAPP_DIR, "miniapp.json");
 
-/**
- * Refuse a signing key the tree does not pin.
- *
- * The same check `bundleMiniapp` makes, run before the expensive build and with a sentence about the
- * pin rather than about the two keys' bytes. The production build always calls this; the gate's
- * round-trip test passes its own ephemeral public half to `bundleMiniapp` instead.
- */
-export function requirePinnedSigningKey(privateKeyBase64, pinnedPublicKeyBase64) {
-  if (typeof pinnedPublicKeyBase64 !== "string" || pinnedPublicKeyBase64.trim().length === 0) {
-    throw new Error(
-      `${KEYS.miniapp.pinName} is missing from ${KEYS.miniapp.pinFile}; there is nothing to check the key against.`,
-    );
-  }
-  const actual = publicKeyOfSigningKey(privateKeyBase64);
-  if (actual !== pinnedPublicKeyBase64.trim()) {
-    throw new Error(
-      `The miniapp signing key does not match ${KEYS.miniapp.pinName}. ` +
-        "What it signs would be refused as untrusted, so nothing was signed. " +
-        "Run `pnpm keys status` to compare fingerprints.",
-    );
-  }
-  return actual;
-}
 
 /**
  * The generated manifest: the source manifest with this build's version.

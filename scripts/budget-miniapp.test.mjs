@@ -10,8 +10,8 @@ import {
   verifyMiniappSignature,
 } from "@suite/miniapp";
 import { readMiniappArchive } from "@suite/superapp-runtime/superapp";
-import { injectPrelude, manifestFor, requirePinnedSigningKey } from "./budget-miniapp.mjs";
-import { bundleMiniapp, publicKeyOfSigningKey } from "./miniapp.mjs";
+import { injectPrelude, manifestFor } from "./budget-miniapp.mjs";
+import { bundleMiniapp, publicKeyOfSigningKey, resolveExpectedPublicKey } from "./miniapp.mjs";
 
 const decoder = new TextDecoder();
 const roots = [];
@@ -113,19 +113,39 @@ describe("the signed Budget miniapp", () => {
     );
   });
 
-  it("the production guard rejects a key that is not the pinned one", async () => {
+  it("the shared resolver keeps the pinned path", async () => {
     const signing = await generateMiniappKeyPair();
     const other = await generateMiniappKeyPair();
     const publicHalf = publicKeyOfSigningKey(signing.secretKeyBase64);
     assert.equal(publicHalf, signing.publicKeyBase64);
-    assert.equal(requirePinnedSigningKey(signing.secretKeyBase64, publicHalf), publicHalf);
+    assert.equal(
+      resolveExpectedPublicKey({
+        privateKeyBase64: signing.secretKeyBase64,
+        pinnedPublicKeyBase64: publicHalf,
+        gateProofPublicKeyBase64: undefined,
+        keySupplied: false,
+      }),
+      publicHalf,
+    );
 
     assert.throws(
-      () => requirePinnedSigningKey(signing.secretKeyBase64, other.publicKeyBase64),
+      () =>
+        resolveExpectedPublicKey({
+          privateKeyBase64: signing.secretKeyBase64,
+          pinnedPublicKeyBase64: other.publicKeyBase64,
+          gateProofPublicKeyBase64: undefined,
+          keySupplied: false,
+        }),
       /does not match SUITE_MINIAPP_PUBLIC_KEY/u,
     );
     assert.throws(
-      () => requirePinnedSigningKey(signing.secretKeyBase64, ""),
+      () =>
+        resolveExpectedPublicKey({
+          privateKeyBase64: signing.secretKeyBase64,
+          pinnedPublicKeyBase64: "",
+          gateProofPublicKeyBase64: undefined,
+          keySupplied: false,
+        }),
       /nothing to check the key against/u,
     );
   });
