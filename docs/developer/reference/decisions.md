@@ -1058,6 +1058,13 @@ signed OSTree remote), where desired-state reconciliation starts to pay.
   to have one.
 - Actions are pinned by full commit SHA and `sha_pinning_required` is on for the repository;
   Dependabot is the only writer of those pins.
+- **The reviewer runs on OpenCode Go, not DeepRelay.** The two surfaces in `ocr.yml` share one
+  endpoint (`https://opencode.ai/inference/go/openai/v1`), one model id (`deepseek-v4.1-flash`) and
+  one secret (`OPENCODE_API_KEY`). Go adds a requirement the previous provider did not have: every
+  request carries `x-opencode-session`, or the endpoint answers `400 MissingSessionID` and no review
+  happens. The workflow sends one id per run, which is what the header exists for. A provider change
+  is a config edit in this file, both workflow jobs and the local `~/.opencodereview/config.json`;
+  none of the three is allowed to disagree with the other two.
 
 ## Widgets and Screens
 

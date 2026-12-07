@@ -6,7 +6,7 @@ audience: developer
 
 Open Code Review (`ocr`) is the default review engine. It runs **native** OCR — deterministic file
 selection, semantic bundling, rule resolution, line-level comments, coverage and resume — against
-DeepRelay's `deepseek-v4.1-flash`. The review is not the gate and never merges a change.
+OpenCode Go's `deepseek-v4.1-flash`. The review is not the gate and never merges a change.
 
 ## Setup
 
@@ -17,24 +17,30 @@ The provider config is machine-local at `~/.opencodereview/config.json`:
 
 | Key | Value |
 | --- | --- |
-| `provider` | `deeprelay` |
-| `custom_providers.deeprelay.url` | `https://api.deeprelay.ai/v1` |
-| `custom_providers.deeprelay.protocol` | `openai` |
-| `custom_providers.deeprelay.model` | `deeprelay/deepseek-v4.1-flash` |
-| `custom_providers.deeprelay.api_key_cmd` | reads the 0600 key file at runtime |
+| `provider` | `opencode-go` |
+| `custom_providers.opencode-go.url` | `https://opencode.ai/inference/go/openai/v1` |
+| `custom_providers.opencode-go.protocol` | `openai` |
+| `custom_providers.opencode-go.model` | `deepseek-v4.1-flash` |
+| `custom_providers.opencode-go.extra_headers` | `{"x-opencode-session": "<a stable id>"}` |
+| `custom_providers.opencode-go.api_key_cmd` | reads the 0600 key file at runtime |
 | `effort` | `low` |
 | `max_tokens` | `120000` |
 
+Go drops the provider prefix the older endpoint needed: the model id is bare. The `x-opencode-session`
+header is required — Go answers `400 MissingSessionID` without it, which reads as a provider failure
+rather than a review — and one id per conversation is what it is for (routing and prompt-cache reuse).
+It is not a credential.
+
 The key is never stored in the repository or in the OCR config. `api_key_cmd` reads
-`~/.config/deeprelay/opencode-key`, the credential OpenCode already uses. Verify with:
+`~/.config/opencode/go-key`, a 0600 personal API key from the Console. Verify with:
 
 ```sh
 ocr llm test
 ```
 
-It must print `Source: provider:deeprelay`, the URL, the model, and
-`✓ Tool-call round trip verified`. A failure here stops the review; check `deeprelay quota -o json`
-and the credit balance rather than retrying.
+It must print `Source: provider:opencode-go`, the URL, the model, and
+`✓ Tool-call round trip verified`. A failure here stops the review; check the Console's usage page
+before retrying, because a 5-hour or weekly Go limit is a wait, not a fault.
 
 ## Run a review
 
@@ -72,15 +78,14 @@ A quota or auth failure is reported once and is never retried in a loop.
 
 ## Fallback
 
-1. **Native OCR on DeepRelay** — default.
+1. **Native OCR on OpenCode Go** — default.
 2. **Delegation mode** — `ocr delegate preview` and `ocr delegate rule`, with this agent reviewing
-   the diffs. Uses the superapp agent's model and tokens. Use it when DeepRelay quota, credit, auth, or
-   provider is unavailable.
+   the diffs. Uses the superapp agent's model and tokens. Use it when the Go five-hour or weekly limit
+   is spent, or the key is unavailable.
 3. No review — report the failure; do not claim a review happened.
 
 Command Code and Antigravity have no OpenAI- or Anthropic-compatible endpoint for native mode;
-delegation is their path. OpenCode Go can be added as a second provider once its key is readable
-outside Orca's encrypted store.
+delegation is their path. A second provider is a config entry, not a second code path.
 
 ## Output and privacy
 
@@ -101,9 +106,12 @@ outside Orca's encrypted store.
   a sticky summary, `incremental` and `resolve_outdated`. A `/open-code-review` comment asks for
   another pass; only a member, owner or collaborator can trigger it.
 
-The provider is DeepRelay's OpenAI-compatible endpoint, `https://api.deeprelay.ai/v1`, model
-`deeprelay/deepseek-v4.1-flash`, through the `DEEPRELAY_API_KEY` repository secret. The workflow does
-not read any `OCR_LLM_*` secret or variable.
+The provider is OpenCode Go's OpenAI-compatible endpoint,
+`https://opencode.ai/inference/go/openai/v1`, model `deepseek-v4.1-flash`, through the
+`OPENCODE_API_KEY` repository secret. The workflow does not read any `OCR_LLM_*` secret or variable.
+`llm_extra_headers` sends `x-opencode-session` built from the run id and attempt, so one review is one
+session and a retry starts a new one; the action folds the header value into its checkpoint
+fingerprint, so this is not a hidden input to what gets reviewed.
 
 `pull_request_target` is blocked by default in public repositories since 2 December 2026. The
 repository needs an Actions event policy (Settings → Actions → Policies) that allows

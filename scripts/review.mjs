@@ -187,6 +187,8 @@ function providerFailure(stderr, stdout) {
     "quota",
     "credit",
     "spend limit",
+    "allowance",
+    "rate limit",
     "unauthorized",
     "401",
     "402",
@@ -195,6 +197,9 @@ function providerFailure(stderr, stdout) {
     "connection refused",
     "no such superapp",
     "llm request timeout",
+    // OpenCode Go's own refusal: an endpoint that wants a session header
+    // answers 400, which is not a review problem and must not read as one.
+    "missingsessionid",
   ].some((needle) => text.includes(needle));
 }
 
@@ -240,7 +245,7 @@ function main() {
     process.stdout.write(check.stdout);
     process.stderr.write(check.stderr);
     if (!check.ok) {
-      console.error("\nOCR cannot reach its provider. See docs/reference/code-review.md.");
+      console.error("\nOCR cannot reach its provider. See docs/developer/how-to/review.md.");
       process.exit(2);
     }
   }

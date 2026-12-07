@@ -29,9 +29,16 @@
 #   pull request   merge-base..head, inline comments and a sticky summary
 #                  (plus `/open-code-review` on demand and a dispatch)
 #
-# Provider: DeepRelay's OpenAI-compatible endpoint, using the existing
-# `DEEPRELAY_API_KEY` repository secret and `deeprelay/deepseek-v4.1-flash`.
-# No second provider key, and no `OCR_LLM_*` secret or variable exists.
+# Provider: OpenCode Go, the OpenAI-compatible surface at
+# `https://opencode.ai/inference/go/openai/v1`, through the `OPENCODE_API_KEY`
+# repository secret and the bare model id `deepseek-v4.1-flash` (Go drops the
+# provider prefix). One key, and no `OCR_LLM_*` secret or variable exists.
+#
+# Go requires an `x-opencode-session` header on every request; without it the
+# endpoint answers `400 MissingSessionID` rather than reviewing anything. The
+# action's `llm_extra_headers` input and the main job's `llm.extra_headers` carry
+# it, one value per run: a run is one conversation, which is what the header is
+# for (routing and prompt-cache reuse).
 #
 # Public repositories: since 2 December 2026 GitHub blocks `pull_request_target`
 # unless an Actions event policy allows it. The pull request surface needs the
@@ -126,13 +133,18 @@ jobs:
       - uses: alibaba/open-code-review@90457245bcd4a0af3ad32856c8a4f03051c43e5f # v1.14.9
         with:
           ocr_version: "1.14.9"
-          # DeepRelay is OpenAI-compatible. An empty `llm_use_anthropic` is
+          # Go speaks OpenAI Chat Completions. An empty `llm_use_anthropic` is
           # treated as Anthropic by the action, so "false" is load-bearing.
-          llm_url: https://api.deeprelay.ai/v1
-          llm_auth_token: ${{ secrets.DEEPRELAY_API_KEY }}
-          llm_model: deeprelay/deepseek-v4.1-flash
+          llm_url: https://opencode.ai/inference/go/openai/v1
+          llm_auth_token: ${{ secrets.OPENCODE_API_KEY }}
+          llm_model: deepseek-v4.1-flash
           llm_use_anthropic: "false"
           llm_reasoning_effort: low
+          # Go refuses a request without a session id. `run_id` is stable for the
+          # whole review and unique per run, so a retried job gets a new id while
+          # one review's requests stay together. Pinned by the fingerprint, so a
+          # model string reused against a different backend still re-reviews.
+          llm_extra_headers: "x-opencode-session=ocr-${{ github.run_id }}-${{ github.run_attempt }}"
           # The review's cost knobs, not the model's reasoning knob. Low effort
           # keeps the round count down; the total cap is headroom, not a target.
           # Upstream's example uses 10000000; an empty or "0" value is unlimited.
@@ -170,7 +182,7 @@ jobs:
         run: npm install -g @alibaba-group/open-code-review@1.14.9
       - name: Configure the provider
         env:
-          DEEPRELAY_API_KEY: ${{ secrets.DEEPRELAY_API_KEY }}
+          OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
         run: |
           set -euo pipefail
           export OCR_NO_UPDATE=1
@@ -178,14 +190,15 @@ jobs:
           # `set -e` does not need a `|| true` here. The upstream action's own
           # Configure step runs the same unset under the same shell mode.
           ocr config unset provider
-          ocr config set llm.url "https://api.deeprelay.ai/v1"
-          ocr config set llm.model "deeprelay/deepseek-v4.1-flash"
+          ocr config set llm.url "https://opencode.ai/inference/go/openai/v1"
+          ocr config set llm.model "deepseek-v4.1-flash"
           ocr config set llm.use_anthropic "false"
           ocr config set llm.protocol "openai"
-          ocr config set llm.auth_token_cmd 'printf "%s" "$DEEPRELAY_API_KEY"'
+          ocr config set llm.extra_headers "x-opencode-session=ocr-main-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          ocr config set llm.auth_token_cmd 'printf "%s" "$OPENCODE_API_KEY"'
       - name: Review the pushed range
         env:
-          DEEPRELAY_API_KEY: ${{ secrets.DEEPRELAY_API_KEY }}
+          OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
           BEFORE: ${{ github.event.before }}
           AFTER: ${{ github.sha }}
         run: |
