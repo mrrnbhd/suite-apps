@@ -24,7 +24,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 
-import { budgetExhausted, budgetStopWarning, clearOutputFile, providerFailure } from "./review.mjs";
+import {
+  budgetExhausted,
+  budgetStop,
+  budgetStopWarning,
+  clearOutputFile,
+  providerFailure,
+} from "./review.mjs";
 
 /** A failed run's result document, shaped like the CLI's own coverage report. */
 function report(classifications) {
@@ -227,10 +233,28 @@ test("a run with no budget warning is not a budget stop", () => {
   assert.equal(budgetStopWarning("not json"), null);
 });
 
+test("a budget stop counts even when the warning carries no message", () => {
+  // Presence of the warning is what makes it a stop. Requiring a message used
+  // to send this case to "did not finish", which named the wrong cause.
+  const silent = JSON.stringify({
+    status: "failed",
+    warnings: [{ file: "a.ts", type: "token_budget_reached" }],
+  });
+  assert.equal(budgetExhausted(silent), true);
+  assert.equal(budgetStop(silent).message, null);
+  assert.equal(budgetStopWarning(silent), null);
+  // An empty or non-string message is the same as none.
+  for (const message of ["", "   ", 7, null]) {
+    const doc = JSON.stringify({ warnings: [{ type: "token_budget_reached", message }] });
+    assert.equal(budgetExhausted(doc), true, `message=${JSON.stringify(message)}`);
+    assert.equal(budgetStop(doc).message, null, `message=${JSON.stringify(message)}`);
+  }
+});
+
 test("a malformed warnings field says nothing instead of throwing", () => {
   // Both budget helpers share one accessor, so a truthy non-array cannot reach
   // `.find`. The failure path is the worst place for a stack trace.
-  for (const warnings of ["x", {}, 7, null, true]) {
+  for (const warnings of ["x", {}, 7, null, true, [7], [null], [{}], [{ type: "other" }]]) {
     const document = JSON.stringify({ status: "failed", warnings });
     assert.equal(budgetExhausted(document), false, `warnings=${JSON.stringify(warnings)}`);
     assert.equal(budgetStopWarning(document), null, `warnings=${JSON.stringify(warnings)}`);

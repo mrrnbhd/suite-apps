@@ -221,13 +221,27 @@ export function providerFailure(stderr, stdout, resultText = "") {
  * confusion that made a 200k local default look like a broken provider.
  */
 export function budgetExhausted(resultText) {
-  return budgetStopWarning(resultText) !== null;
+  return budgetStop(resultText) !== null;
 }
 
-/** The budget a stopped run reported, or null when it did not say. */
-export function budgetStopWarning(resultText) {
+/**
+ * What the budget stop said, or null when this run did not stop on budget.
+ *
+ * `message` is null when the CLI named the warning without a figure. The stop
+ * itself is still a stop — presence of the warning decides that, not whether it
+ * bothered to explain — so the caller prints the warning it has and falls back
+ * to its own sentence.
+ */
+export function budgetStop(resultText) {
   const warning = resultWarnings(resultText).find((item) => item?.type === "token_budget_reached");
-  return warning?.message ?? null;
+  if (!warning) return null;
+  const message = typeof warning.message === "string" ? warning.message.trim() : "";
+  return { message: message.length > 0 ? message : null };
+}
+
+/** The message a budget stop carried, or null. Kept for callers that only print. */
+export function budgetStopWarning(resultText) {
+  return budgetStop(resultText)?.message ?? null;
 }
 
 /**
@@ -462,15 +476,20 @@ function main() {
 
   if (!review.ok) {
     // The CLI writes its result to `--output`, not to stdout, so the document
-    // that classifies the failure is the file — when there is one. A stale or
-    // half-written file must not turn a failure report into a stack trace, so
-    // the read is guarded and an unreadable file simply decides nothing.
+    // that classifies the failure is the file — when there is one. `main`
+    // cleared that path before the run, so this can only be this run's
+    // document; a guarded read means an unreadable one decides nothing rather
+    // than turning a failure report into a stack trace.
     const written = readResultFile(outFile);
-    if (budgetExhausted(written)) {
+    const stop = budgetStop(written);
+    if (stop) {
       // Its own outcome: the cap stopped the run, so a retry at the same budget
-      // repeats it. Say what the budget was and how to raise it.
+      // repeats it. Say what the CLI reported, or say the cap plainly when it
+      // named the warning without a figure.
       console.error(
-        `\nOCR stopped at its token budget. ${budgetStopWarning(written) ?? ""}`.trimEnd(),
+        stop.message
+          ? `\nOCR stopped at its token budget. ${stop.message}`
+          : "\nOCR stopped at its token budget.",
       );
       console.error(
         "Raise it for this run: `--budget <n>`. The default is " +
