@@ -1,0 +1,111 @@
+import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { after, describe, it } from "node:test";
+import { generateMiniappKeyPair } from "@suite/miniapp";
+import { inspectArchive, packRowOutcome } from "./lib/packProof.mjs";
+import { bundleMiniapp, resolveExpectedPublicKey } from "./miniapp.mjs";
+
+const roots = [];
+
+function sourceMiniapp() {
+  const directory = mkdtempSync(join(tmpdir(), "suite-pack-proof-"));
+  roots.push(directory);
+  mkdirSync(join(directory, "assets"));
+  writeFileSync(
+    join(directory, "miniapp.json"),
+    JSON.stringify({
+      id: "demo-miniapp",
+      name: "Demo Miniapp",
+      version: "1.2.3",
+      entry: "index.html",
+      contractVersion: 1,
+      capabilities: ["documents"],
+    }),
+  );
+  writeFileSync(
+    join(directory, "index.html"),
+    '<!doctype html><script type="module" src="./assets/app.js"></script>',
+  );
+  writeFileSync(join(directory, "assets", "app.js"), "console.log('demo');");
+  return directory;
+}
+
+after(() => {
+  for (const root of roots) rmSync(root, { recursive: true, force: true });
+});
+
+describe("the gate pack proof", () => {
+  it("fails the row when the pack proof failed", () => {
+    assert.deepEqual(
+      packRowOutcome({ checkOk: true, proof: { ok: false, detail: "bad signature" } }),
+      {
+        ok: false,
+        detail: "pack proof failed: bad signature",
+      },
+    );
+    assert.deepEqual(packRowOutcome({ checkOk: true, proof: { ok: true } }), {
+      ok: true,
+      detail: "passed",
+    });
+    assert.deepEqual(packRowOutcome({ checkOk: false, proof: { ok: true } }), {
+      ok: false,
+      detail: "repository checks failed",
+    });
+  });
+
+  it("refuses an archive signed by a key other than the expected one", async () => {
+    const directory = sourceMiniapp();
+    const signing = await generateMiniappKeyPair();
+    const other = await generateMiniappKeyPair();
+    const outPath = join(directory, "demo.suiteminiapp");
+    await bundleMiniapp({
+      directory,
+      privateKeyBase64: signing.secretKeyBase64,
+      expectedPublicKeyBase64: signing.publicKeyBase64,
+      outPath,
+    });
+
+    const wrong = await inspectArchive(outPath, other.publicKeyBase64);
+    assert.equal(wrong.signature, false);
+
+    const right = await inspectArchive(outPath, signing.publicKeyBase64);
+    assert.equal(right.signature, true);
+  });
+
+  it("honours --gate-proof only with an explicit key", async () => {
+    const signing = await generateMiniappKeyPair();
+    const other = await generateMiniappKeyPair();
+
+    assert.equal(
+      resolveExpectedPublicKey({
+        privateKeyBase64: signing.secretKeyBase64,
+        pinnedPublicKeyBase64: null,
+        gateProofPublicKeyBase64: signing.publicKeyBase64,
+        keySupplied: true,
+      }),
+      signing.publicKeyBase64,
+    );
+    assert.throws(
+      () =>
+        resolveExpectedPublicKey({
+          privateKeyBase64: signing.secretKeyBase64,
+          pinnedPublicKeyBase64: null,
+          gateProofPublicKeyBase64: signing.publicKeyBase64,
+          keySupplied: false,
+        }),
+      /gate-only flag.*needs an explicit --key/u,
+    );
+    assert.throws(
+      () =>
+        resolveExpectedPublicKey({
+          privateKeyBase64: signing.secretKeyBase64,
+          pinnedPublicKeyBase64: null,
+          gateProofPublicKeyBase64: other.publicKeyBase64,
+          keySupplied: true,
+        }),
+      /does not match the --gate-proof public key/u,
+    );
+  });
+});

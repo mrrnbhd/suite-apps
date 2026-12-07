@@ -373,6 +373,11 @@ if (!scripts.ok) {
   });
 }
 
+// The pack proof imports the built libraries and compiles the superapp once for
+// the whole process. Five pack rows share one throwaway key and one `tsc` run.
+let packProofModule = null;
+let packSigning = null;
+
 for (const entry of build.ok && scripts.ok ? selected : []) {
   const repoDir = join(workdir, entry.dir);
   if (!existsSync(join(repoDir, "package.json"))) {
@@ -396,8 +401,37 @@ for (const entry of build.ok && scripts.ok ? selected : []) {
     status = result.status ?? 1;
     if (status !== 0) break;
   }
-  const ok = status === 0;
-  results.push({ ...entry, ok, detail: ok ? "passed" : `exit ${status}` });
+
+  let ok = status === 0;
+  let detail = ok ? "passed" : `exit ${status}`;
+
+  // A pack row is green only after its own checks and the archive it ships are
+  // proved: build, signature and hashes, then a real install and removal. The
+  // archive is signed with a key generated for this run, never the release key.
+  if (ok && entry.pack === true) {
+    if (!json) process.stdout.write(`\n▶ ${entry.repo} · pack\n`);
+    const started = Date.now();
+    packProofModule ??= await import("./lib/packProof.mjs");
+    packSigning ??= await packProofModule.gateSigningKey();
+    let proof;
+    try {
+      proof = await packProofModule.provePack(packProofModule.packForRepo(entry.repo), {
+        root: workdir,
+        signing: packSigning,
+      });
+    } catch (error) {
+      proof = { ok: false, detail: error instanceof Error ? error.message : String(error) };
+    }
+    const outcome = packProofModule.packRowOutcome({ checkOk: true, proof });
+    const seconds = ((Date.now() - started) / 1000).toFixed(1);
+    ok = outcome.ok;
+    detail = outcome.ok
+      ? `passed (pack proof ${seconds}s)`
+      : `${outcome.detail} (${seconds}s)`;
+    if (!ok) process.stderr.write(`\n${entry.repo} pack: ${proof.detail}\n`);
+  }
+
+  results.push({ ...entry, ok, detail });
   if (!ok) break;
 }
 

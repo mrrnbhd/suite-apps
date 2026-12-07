@@ -131,8 +131,9 @@ and signs that directory the same way, with Excalidraw's fonts beside the assets
 manifests carry the source manifest's `documents` declaration, so the superapp stamps the schema version
 the app's core writes. The default outputs are `miniapps/budget/.dev/budget-<version>.suiteminiapp`,
 `miniapps/planner/.dev/planner-<version>.suiteminiapp` and `miniapps/canvas/.dev/canvas-<version>.suiteminiapp`.
-The gate runs each signed round-trip with an ephemeral key, so a clean checkout with no owner key
-still proves the build and verification path.
+The gate builds, verifies and installs each pack row's signed archive with a throwaway key generated
+per run, so a clean checkout with no owner key still proves the artifact; the release key and its pin
+are unchanged. See [Miniapp readiness](./miniapp-readiness.md#the-gates-throwaway-key).
 
 ## Releases
 

@@ -1,0 +1,532 @@
+/**
+ * Build, verify and install one miniapp pack.
+ *
+ * Readiness used to own this loop three times over: build an app's signed
+ * archive, check its sidecar, signature and every payload hash, then install it
+ * into a temporary Desk data root through `installedMiniapps.ts` and remove it.
+ * The gate needs the same proof per pack row but not the app suites, so the loop
+ * lives here and both callers share it.
+ *
+ * The archive is throwaway. A gate run on CI has no owner signing key, so the
+ * caller may pass a gate key pair it generated for that process: the builders
+ * sign against that public half only behind their explicit `--gate-proof` flag,
+ * and the install trusts it only through the options passed here. A normal build
+ * keeps the pinned key path untouched.
+ *
+ * spec: C4.2
+ */
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import {
+  parseMiniappManifest,
+  sha256Hex,
+  verifyMiniappFiles,
+  verifyMiniappSignature,
+} from "@suite/miniapp";
+import { readMiniappArchive } from "@suite/superapp-runtime/superapp";
+
+const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
+const DECODER = new TextDecoder();
+
+/**
+ * The apps whose rows ship a signed pack.
+ *
+ * `repo` is the gate row. A builder that signs and builds in one command names
+ * `buildScript`; Chat's build emits the directory and the shared signer writes
+ * the archive, so it names `prepare` and is signed by `scripts/miniapp.mjs`.
+ */
+export const PACK_MINIAPPS = [
+  {
+    app: "budget",
+    repo: "budget",
+    name: "Budget",
+    package: "@suite/budget",
+    buildScript: "budget:miniapp",
+    sourceManifest: "miniapps/budget/pack/miniapp.json",
+    devDir: "miniapps/budget/.dev",
+  },
+  {
+    app: "planner",
+    repo: "planner",
+    name: "Planner",
+    package: "@suite/planner",
+    buildScript: "planner:miniapp",
+    sourceManifest: "miniapps/planner/pack/miniapp.json",
+    devDir: "miniapps/planner/.dev",
+  },
+  {
+    app: "canvas",
+    repo: "canvas",
+    name: "Canvas",
+    package: "@suite/canvas",
+    buildScript: "canvas:miniapp",
+    sourceManifest: "miniapps/canvas/pack/miniapp.json",
+    devDir: "miniapps/canvas/.dev",
+  },
+  {
+    app: "help",
+    repo: "help",
+    name: "Help",
+    package: "@suite/help",
+    buildScript: "help:miniapp",
+    sourceManifest: "miniapps/help/pack/miniapp.json",
+    devDir: "miniapps/help/.dev",
+  },
+  {
+    app: "chat",
+    repo: "chat",
+    name: "Chat",
+    package: "@suite/chat",
+    prepare: ["--filter", "@suite/chat", "run", "build"],
+    distDir: "miniapps/chat/.dev/pack",
+    sourceManifest: "miniapps/chat/pack/miniapp.json",
+    devDir: "miniapps/chat/.dev",
+  },
+];
+
+/** The pack a gate row ships, or undefined when the row ships none. */
+export function packForRepo(repo) {
+  return PACK_MINIAPPS.find((pack) => pack.repo === repo);
+}
+
+/** The archive a builder writes for one app. */
+export function archivePathFor(pack, version, root = ROOT) {
+  return join(root, pack.devDir, `${pack.app}-${version}.suiteminiapp`);
+}
+
+/**
+ * Why a built entry would not launch as a miniapp, or an empty list.
+ *
+ * Launch metadata, not a launch: the installer's own builders already require a
+ * sealed policy, and the superapp refuses an entry it cannot load. The checks
+ * stay here so a hand-built archive is refused by the same facts.
+ */
+export function entryProblems(manifest, files) {
+  const problems = [];
+  if (!files.has(manifest.entry)) {
+    problems.push(`the entry ${manifest.entry} is not in the archive`);
+    return problems;
+  }
+  const html = DECODER.decode(files.get(manifest.entry));
+  if (!/<meta\b[^>]*http-equiv="Content-Security-Policy"/iu.test(html)) {
+    problems.push("the entry has no Content-Security-Policy meta tag");
+  }
+  if (!/default-src\s+'self'/u.test(html) || !/connect-src\s+'self'/u.test(html)) {
+    problems.push("the entry's CSP does not name default-src 'self' and connect-src 'self'");
+  }
+  if (!/<script\b(?=[^>]*\btype="module")[^>]*\bsrc="[^"]+"/iu.test(html)) {
+    problems.push("the entry has no module script");
+  }
+  return problems;
+}
+
+/**
+ * The throwaway key a gate process signs and installs with.
+ *
+ * One pair per process: five pack rows share it, and the private half never
+ * leaves the process. It is not a release key and the archive it signs is never
+ * published.
+ */
+let gateKeyPair = null;
+export async function gateSigningKey() {
+  if (gateKeyPair === null) {
+    const { generateMiniappKeyPair } = await import("@suite/miniapp");
+    gateKeyPair = await generateMiniappKeyPair();
+  }
+  return {
+    mode: "gate",
+    privateKeyBase64: gateKeyPair.secretKeyBase64,
+    expectedPublicKeyBase64: gateKeyPair.publicKeyBase64,
+  };
+}
+
+function run(command, args, cwd, capture = true) {
+  const result = spawnSync(command, args, {
+    cwd,
+    encoding: "utf8",
+    maxBuffer: 64 * 1024 * 1024,
+    stdio: capture ? "pipe" : "inherit",
+    env: process.env,
+  });
+  return {
+    status: result.status ?? 1,
+    stdout: result.stdout ?? "",
+    stderr: result.stderr ?? "",
+    error: result.error ?? null,
+  };
+}
+
+function tail(text, lines = 30) {
+  return text.trimEnd().split("\n").slice(-lines).join("\n");
+}
+
+function failure(pack, detail, facts = {}) {
+  return {
+    ok: false,
+    app: pack?.app ?? "unknown",
+    name: pack?.name ?? "unknown",
+    detail,
+    ...facts,
+  };
+}
+
+function buildPack(pack, { root, outPath, signing }) {
+  const signingArgs =
+    signing.mode === "gate"
+      ? ["--key", signing.privateKeyBase64, "--gate-proof", signing.expectedPublicKeyBase64]
+      : [];
+  if (pack.buildScript !== undefined) {
+    return run("pnpm", [pack.buildScript, "--out", outPath, ...signingArgs], root);
+  }
+  const prepare = run("pnpm", pack.prepare, root);
+  if (prepare.status !== 0) return prepare;
+  return run(
+    "node",
+    ["scripts/miniapp.mjs", "--dir", pack.distDir, "--out", outPath, ...signingArgs],
+    root,
+  );
+}
+
+/**
+ * Read and verify one archive without installing it.
+ *
+ * The sidecar digest, the signature against the expected key, every payload
+ * hash, and the entry's launch metadata. The installer verifies again; this is
+ * the part a report can name.
+ */
+export async function inspectArchive(path, expectedPublicKeyBase64) {
+  const bytes = new Uint8Array(readFileSync(path));
+  const sha256 = await sha256Hex(bytes);
+  const sidecarPath = `${path}.sha256`;
+  const sidecar = existsSync(sidecarPath)
+    ? readFileSync(sidecarPath, "utf8").trim().split(/\s+/u)[0]
+    : null;
+  const archive = await readMiniappArchive(bytes);
+  const parsed = parseMiniappManifest(JSON.parse(DECODER.decode(archive.manifestBytes)));
+  if (!parsed.ok) {
+    throw new Error(
+      `The archive manifest is invalid: ${parsed.issues
+        .map((issue) => `${issue.path}: ${issue.message}`)
+        .join("; ")}`,
+    );
+  }
+  const manifest = parsed.value;
+  const signature = await verifyMiniappSignature(manifest, expectedPublicKeyBase64);
+  const fileMismatches = await verifyMiniappFiles(
+    manifest,
+    async (filePath) => archive.files.get(filePath) ?? null,
+  );
+
+  return {
+    bytes,
+    sha256,
+    sidecar,
+    sidecarMatches: sidecar === sha256,
+    manifest,
+    signature,
+    fileMismatches,
+    archiveFiles: archive.files,
+  };
+}
+
+/**
+ * Compile the superapp's modules once per root, so five pack rows do not run
+ * `tsc` five times. A dist that already exists is the build.
+ */
+const superappBuilds = new Map();
+export function ensureSuperappModules(root = ROOT) {
+  const dist = join(root, "superapps", "desk", "dist", "installedMiniapps.js");
+  if (existsSync(dist)) return Promise.resolve({ ok: true, status: 0, output: "" });
+  if (!superappBuilds.has(root)) {
+    superappBuilds.set(
+      root,
+      Promise.resolve(
+        run("pnpm", ["--filter", "@suite/desk", "exec", "tsc", "-p", "tsconfig.build.json"], root),
+      ),
+    );
+  }
+  return superappBuilds.get(root).then((result) => ({
+    ok: result.status === 0,
+    status: result.status,
+    output: `${result.stdout}\n${result.stderr}`,
+  }));
+}
+
+/** The trust options a proof installs with: the caller's key, never a pinned default. */
+function trustOptions(manifest, expectedPublicKeyBase64, capabilities) {
+  return {
+    publishers: [
+      {
+        id: manifest.publisher?.id ?? manifest.id,
+        key: expectedPublicKeyBase64,
+        source: "preinstalled",
+      },
+    ],
+    superappContractVersion: capabilities.contractVersion,
+    superappVersion: capabilities.version,
+    superappCapabilities: capabilities.capabilities,
+    // Chat is preview. The proof installs what the row ships; a person's
+    // superapp adds preview only by choosing it.
+    rings: ["stable", "preview"],
+  };
+}
+
+/** Install, read the installed tree, remove, and read the root again. */
+async function installAndRemove(
+  pack,
+  verified,
+  { root: repoRoot, expectedPublicKeyBase64, dataRootParent },
+) {
+  const { manifest } = verified;
+  const installedMiniappsUrl = pathToFileURL(
+    join(repoRoot, "superapps", "desk", "dist", "installedMiniapps.js"),
+  );
+  const miniappsUrl = pathToFileURL(join(repoRoot, "superapps", "desk", "dist", "miniapps.js"));
+  const [
+    { installMiniappArchive, loadInstalledMiniapps, uninstallMiniappVersion },
+    { SUPERAPP_CAPABILITIES, SUPERAPP_CONTRACT_VERSION, SUPERAPP_VERSION },
+  ] = await Promise.all([import(installedMiniappsUrl.href), import(miniappsUrl.href)]);
+
+  const options = trustOptions(manifest, expectedPublicKeyBase64, {
+    capabilities: SUPERAPP_CAPABILITIES,
+    contractVersion: SUPERAPP_CONTRACT_VERSION,
+    version: SUPERAPP_VERSION,
+  });
+
+  mkdirSync(dataRootParent, { recursive: true });
+  const dataRoot = mkdtempSync(join(dataRootParent, `${pack.app}-`));
+
+  try {
+    const installed = await installMiniappArchive(verified.bytes, dataRoot, options);
+    const expectedRoot = join(dataRoot, manifest.id, manifest.version);
+    if (resolve(installed.root) !== resolve(expectedRoot)) {
+      throw new Error(`installed at ${installed.root}, expected ${expectedRoot}`);
+    }
+
+    const installedManifest = parseMiniappManifest(
+      JSON.parse(readFileSync(join(installed.root, "miniapp.json"), "utf8")),
+    );
+    if (!installedManifest.ok) throw new Error("the installed manifest is invalid");
+    if (
+      installedManifest.value.id !== manifest.id ||
+      installedManifest.value.version !== manifest.version ||
+      installedManifest.value.signature !== manifest.signature
+    ) {
+      throw new Error("the installed manifest differs from the verified archive");
+    }
+
+    const expectedCapabilities = new Set([
+      ...manifest.capabilities,
+      ...(manifest.optionalCapabilities ?? []),
+    ]);
+    const missingCapabilities = [...expectedCapabilities].filter(
+      (capability) => !installed.capabilities.includes(capability),
+    );
+    if (missingCapabilities.length > 0) {
+      throw new Error(
+        `the installed miniapp is missing capabilities ${missingCapabilities.join(", ")}`,
+      );
+    }
+    const installedContributions = JSON.stringify(installed.contributions ?? {});
+    if (installedContributions !== JSON.stringify(manifest.contributions ?? {})) {
+      throw new Error("the installed miniapp's contributions differ from the signed manifest");
+    }
+
+    let files = 0;
+    for (const file of manifest.files) {
+      const bytes = new Uint8Array(readFileSync(join(installed.root, ...file.path.split("/"))));
+      if (bytes.byteLength !== file.bytes || (await sha256Hex(bytes)) !== file.sha256) {
+        throw new Error(`the installed file ${file.path} does not match the signed hash`);
+      }
+      files += 1;
+    }
+
+    const scan = await loadInstalledMiniapps(dataRoot, options);
+    if (scan.issues.length > 0) {
+      throw new Error(
+        `the installed scan reported ${scan.issues.map((issue) => issue.message).join("; ")}`,
+      );
+    }
+    if (scan.miniapps.length !== 1 || scan.miniapps[0]?.id !== manifest.id) {
+      throw new Error("the installed scan did not return the miniapp it just installed");
+    }
+
+    await uninstallMiniappVersion(dataRoot, manifest.id, manifest.version);
+
+    const after = await loadInstalledMiniapps(dataRoot, options);
+    if (after.miniapps.length !== 0 || after.issues.length !== 0) {
+      throw new Error("the root still reports a miniapp after removal");
+    }
+    if (existsSync(installed.root)) throw new Error("the removed version directory still exists");
+
+    const idDir = join(dataRoot, manifest.id);
+    const leftover = existsSync(idDir) ? readdirSync(idDir).sort() : [];
+    const unexpected = leftover.filter((entry) => entry !== "publisher.json");
+    if (unexpected.length > 0) {
+      throw new Error(`removal left ${unexpected.join(", ")} under the id directory`);
+    }
+
+    return {
+      ok: true,
+      files,
+      publisher: installed.publisher,
+      detail: `${manifest.id} ${manifest.version} installed, verified and removed`,
+    };
+  } catch (error) {
+    return {
+      ok: false,
+      files: 0,
+      detail: error instanceof Error ? error.message : String(error),
+    };
+  } finally {
+    rmSync(dataRoot, { recursive: true, force: true });
+  }
+}
+
+/**
+ * The whole proof for one app: build, inspect, install and remove.
+ *
+ * Returns row facts rather than throwing so the gate can report a failed row and
+ * the readiness matrix can print the same columns.
+ */
+export async function provePack(pack, { root = ROOT, signing, build = true } = {}) {
+  if (pack === undefined) return failure(undefined, "no pack builder is defined for this row");
+  if (signing === undefined || typeof signing.expectedPublicKeyBase64 !== "string") {
+    return failure(pack, "no expected public key; a pack is never verified blind");
+  }
+
+  let source;
+  try {
+    source = JSON.parse(readFileSync(join(root, pack.sourceManifest), "utf8"));
+  } catch (error) {
+    return failure(pack, `${pack.sourceManifest} is not readable JSON: ${error.message}`, {
+      buildOk: false,
+      buildDetail: "no source manifest",
+    });
+  }
+
+  const archivePath = archivePathFor(pack, source.version, root);
+  if (build) {
+    rmSync(archivePath, { force: true });
+    rmSync(`${archivePath}.sha256`, { force: true });
+
+    const result = buildPack(pack, { root, outPath: archivePath, signing });
+    if (result.status !== 0) {
+      return failure(
+        pack,
+        `build exited ${result.status}\n${tail(`${result.stdout}\n${result.stderr}`)}`,
+        {
+          version: source.version,
+          buildOk: false,
+          buildDetail: `exit ${result.status}`,
+        },
+      );
+    }
+  }
+
+  const buildState = { buildOk: true, buildDetail: build ? "built" : "reused" };
+  if (!existsSync(archivePath)) {
+    return failure(pack, `the build wrote no archive at ${archivePath}`, {
+      version: source.version,
+      buildOk: false,
+      buildDetail: "no archive",
+    });
+  }
+
+  let verified;
+  try {
+    verified = await inspectArchive(archivePath, signing.expectedPublicKeyBase64);
+  } catch (error) {
+    return failure(pack, error instanceof Error ? error.message : String(error), {
+      version: source.version,
+      ...buildState,
+      buildDetail: "unreadable archive",
+    });
+  }
+
+  const { manifest } = verified;
+  const launch = entryProblems(manifest, verified.archiveFiles);
+
+  const signature =
+    verified.signature && verified.sidecarMatches && verified.fileMismatches.length === 0;
+  const facts = {
+    ...buildState,
+    version: manifest.version,
+    capabilities: manifest.capabilities ?? [],
+    optionalCapabilities: manifest.optionalCapabilities ?? [],
+    contributions: summarizeContributions(manifest.contributions),
+    fileCount: manifest.files.length,
+    signature,
+    launch: launch.length === 0,
+    install: false,
+    installDetail: "",
+  };
+
+  if (!signature) {
+    const reasons = [];
+    if (!verified.signature) reasons.push("the signature does not verify against the expected key");
+    if (!verified.sidecarMatches) reasons.push("the .sha256 sidecar does not match the archive");
+    if (verified.fileMismatches.length > 0) {
+      reasons.push(
+        `file hash mismatch: ${verified.fileMismatches
+          .map((mismatch) => `${mismatch.path} (${mismatch.reason})`)
+          .join(", ")}`,
+      );
+    }
+    return failure(pack, reasons.join("; "), { ...facts, installDetail: reasons.join("; ") });
+  }
+  if (launch.length > 0) {
+    return failure(pack, `launch metadata: ${launch.join("; ")}`, {
+      ...facts,
+      installDetail: `launch metadata: ${launch.join("; ")}`,
+    });
+  }
+
+  const modules = await ensureSuperappModules(root);
+  if (!modules.ok) {
+    return failure(pack, `the superapp modules did not compile\n${tail(modules.output)}`, facts);
+  }
+
+  const install = await installAndRemove(pack, verified, {
+    root,
+    expectedPublicKeyBase64: signing.expectedPublicKeyBase64,
+    dataRootParent: join(root, ".dev", "pack-proof", "roots"),
+  });
+  return {
+    ok: install.ok,
+    app: pack.app,
+    name: pack.name,
+    ...facts,
+    install: install.ok,
+    installDetail: install.detail,
+    detail: install.ok
+      ? `${manifest.id} ${manifest.version} verified and installed`
+      : install.detail,
+  };
+}
+
+/**
+ * Whether a row is green once its own checks and its pack proof are known.
+ *
+ * Extracted so the gate's decision is testable without running the gate.
+ */
+export function packRowOutcome({ checkOk, proof }) {
+  if (!checkOk) return { ok: false, detail: "repository checks failed" };
+  if (proof === undefined) return { ok: true, detail: "passed" };
+  if (!proof.ok) return { ok: false, detail: `pack proof failed: ${proof.detail}` };
+  return { ok: true, detail: "passed" };
+}
+
+/** `commands:3, providers:2`, or `none`. */
+export function summarizeContributions(contributions) {
+  if (contributions === undefined || contributions === null) return "none";
+  const parts = Object.entries(contributions)
+    .sort(([left], [right]) => left.localeCompare(right))
+    .map(([key, value]) => {
+      const count = Array.isArray(value) ? value.length : 1;
+      return `${key}:${count}`;
+    });
+  return parts.length === 0 ? "none" : parts.join(", ");
+}

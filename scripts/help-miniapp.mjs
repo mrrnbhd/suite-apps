@@ -26,7 +26,12 @@ import { fileURLToPath } from "node:url";
 import { digestMiniappFiles, sha256Hex } from "@suite/miniapp";
 import { KEYS, pinnedPublic, readKey } from "./lib/keys.mjs";
 import { writeMiniappCard } from "./lib/miniappCard.mjs";
-import { bundleMiniapp, platformsSummary, publicKeyOfSigningKey } from "./miniapp.mjs";
+import {
+  bundleMiniapp,
+  platformsSummary,
+  publicKeyOfSigningKey,
+  resolveExpectedPublicKey,
+} from "./miniapp.mjs";
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 const MINIAPP_ROOT = join(ROOT, "miniapps", "help");
@@ -206,13 +211,15 @@ function usage() {
   return `Suite Help miniapp
 
   pnpm help:miniapp [--key <base64>] [--out <file.suiteminiapp>] [--version <semver>]
-                 [--contract <n>] [--min-superapp <n>]
+                 [--gate-proof <public-key>] [--contract <n>] [--min-superapp <n>]
   pnpm help:miniapp --check-repro
 
   --key          Ed25519 private key, base64 PKCS#8 or a bare seed; default
                  $${KEYS.miniapp.env}, then the miniapp key in the Suite keys directory
   --out          archive to write; default miniapps/help/.dev/help-<version>.suiteminiapp
   --version      miniapp version to record; default the version in miniapp.json
+  --gate-proof   gate only: sign with the throwaway key whose public half is this
+                 value; requires --key. The archive is throwaway and never published.
   --contract     override the manifest's contractVersion
   --min-superapp     minimum superapp version to record
   --check-repro  build twice into generated directories and compare every
@@ -235,6 +242,7 @@ async function main(argv) {
     "--key",
     "--out",
     "--version",
+    "--gate-proof",
     "--contract",
     "--min-superapp",
     "--check-repro",
@@ -271,7 +279,8 @@ async function main(argv) {
     argumentValue(argv, "--out") ??
     join(MINIAPP_ROOT, ".dev", `help-${manifest.version}.suiteminiapp`);
 
-  const key = argumentValue(argv, "--key") ?? process.env[KEYS.miniapp.env] ?? readKey("miniapp");
+  const keyFlag = argumentValue(argv, "--key");
+  const key = keyFlag ?? process.env[KEYS.miniapp.env] ?? readKey("miniapp");
   if (key === null || key === undefined || key.trim() === "") {
     throw new Error(
       "No miniapp signing key. Run `pnpm keys status` to see what this machine has; " +
@@ -279,8 +288,14 @@ async function main(argv) {
     );
   }
 
-  const pinned = pinnedPublic("miniapp");
-  const publicKey = requirePinnedSigningKey(key, pinned);
+  const gateProof = argumentValue(argv, "--gate-proof");
+  const pinned = gateProof === undefined ? pinnedPublic("miniapp") : null;
+  const publicKey = resolveExpectedPublicKey({
+    privateKeyBase64: key,
+    pinnedPublicKeyBase64: pinned,
+    gateProofPublicKeyBase64: gateProof,
+    keySupplied: keyFlag !== undefined,
+  });
 
   // The renderer resolves shared packages through their published `dist`, as the monorepo gate
   // does. Build them first so `pnpm help:miniapp` works on a clean checkout, not only after some other

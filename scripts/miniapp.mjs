@@ -69,6 +69,53 @@ export function publicKeyOfSigningKey(privateKeyBase64) {
   return publicOf("miniapp", pkcs8Base64(privateKeyBase64)).publicText;
 }
 
+/**
+ * The public key one build signs against.
+ *
+ * A normal build must match the pin. `--gate-proof` is the gate's throwaway key:
+ * it is honoured only when the caller also supplied `--key`, so a release or a
+ * developer build using the environment or the machine key can never pick it up
+ * by accident. The gate's archive is throwaway and is never published.
+ */
+export function resolveExpectedPublicKey({
+  privateKeyBase64,
+  pinnedPublicKeyBase64,
+  gateProofPublicKeyBase64,
+  keySupplied,
+}) {
+  if (gateProofPublicKeyBase64 !== undefined) {
+    if (!keySupplied) {
+      throw new Error(
+        "--gate-proof is a gate-only flag: it needs an explicit --key and is never used by a normal build.",
+      );
+    }
+    const gateKey = gateProofPublicKeyBase64.trim();
+    if (gateKey.length === 0) {
+      throw new Error("--gate-proof needs the gate's throwaway public key.");
+    }
+    const actual = publicKeyOfSigningKey(privateKeyBase64);
+    if (actual !== gateKey) {
+      throw new Error("The signing key does not match the --gate-proof public key.");
+    }
+    return gateKey;
+  }
+
+  if (typeof pinnedPublicKeyBase64 !== "string" || pinnedPublicKeyBase64.trim().length === 0) {
+    throw new Error(
+      `${KEYS.miniapp.pinName} is missing from ${KEYS.miniapp.pinFile}; there is nothing to check the key against.`,
+    );
+  }
+  const actual = publicKeyOfSigningKey(privateKeyBase64);
+  if (actual !== pinnedPublicKeyBase64.trim()) {
+    throw new Error(
+      `The miniapp signing key does not match ${KEYS.miniapp.pinName}. ` +
+        "What it signs would be refused as untrusted, so nothing was signed. " +
+        "Run `pnpm keys status` to compare fingerprints.",
+    );
+  }
+  return actual;
+}
+
 /** The 32-byte seed `signMiniappManifest` signs with. */
 function seedBase64(privateKeyBase64) {
   const bytes = Buffer.from(privateKeyBase64.replace(/\s+/gu, ""), "base64");
@@ -267,12 +314,15 @@ function usage() {
   return `Suite miniapp build
 
   node scripts/miniapp.mjs --dir <miniapp-dir> [--out <file.suiteminiapp>]
-                        [--key <base64>] [--contract <n>] [--min-superapp <n>]
+                        [--key <base64>] [--gate-proof <public-key>]
+                        [--contract <n>] [--min-superapp <n>]
 
   --dir       source directory: miniapp.json, an HTML entry and assets
   --out       archive to write; default <id>-<version>.suiteminiapp
   --key       Ed25519 private key, base64 PKCS#8; default $SUITE_MINIAPP_KEY,
               then the miniapp key in the Suite keys directory
+  --gate-proof  gate only: sign with the throwaway key whose public half is this
+              value; requires --key. The archive is throwaway and never published.
   --contract  override the manifest's contractVersion
   --min-superapp  minimum superapp version to record
 
@@ -280,6 +330,10 @@ The manifest is built from the files on disk and signed with the miniapp key. Th
 key's public half must match ${KEYS.miniapp.pinName} in ${KEYS.miniapp.pinFile};
 a mismatch is refused, because a superapp would refuse the miniapp. \`pnpm keys status\`
 compares them, and a clean checkout has no signing key.
+
+--gate-proof is how the gate proves an archive on a machine with no owner key: it
+replaces the pin for that one run, only with the explicit --key it was given. A
+normal build never passes it.
 
 The archive is written with a sibling \`.sha256\` file holding the digest and name.
 `;
@@ -301,7 +355,14 @@ async function main(argv) {
     return 0;
   }
 
-  const known = new Set(["--dir", "--out", "--key", "--contract", "--min-superapp"]);
+  const known = new Set([
+    "--dir",
+    "--out",
+    "--key",
+    "--gate-proof",
+    "--contract",
+    "--min-superapp",
+  ]);
   for (let index = 0; index < argv.length; index += 1) {
     const flag = argv[index];
     if (!flag.startsWith("--")) continue;
@@ -314,8 +375,8 @@ async function main(argv) {
   const directory = argumentValue(argv, "--dir");
   if (directory === undefined) throw new Error("--dir is required.");
 
-  const privateKeyBase64 =
-    argumentValue(argv, "--key") ?? process.env[KEYS.miniapp.env] ?? readKey("miniapp");
+  const keyFlag = argumentValue(argv, "--key");
+  const privateKeyBase64 = keyFlag ?? process.env[KEYS.miniapp.env] ?? readKey("miniapp");
 
   if (
     privateKeyBase64 === null ||
@@ -329,8 +390,9 @@ async function main(argv) {
     );
   }
 
-  const pinned = pinnedPublic("miniapp");
-  if (pinned === null) {
+  const gateProof = argumentValue(argv, "--gate-proof");
+  const pinned = gateProof === undefined ? pinnedPublic("miniapp") : null;
+  if (gateProof === undefined && pinned === null) {
     throw new Error(
       `${KEYS.miniapp.pinName} is missing from ${KEYS.miniapp.pinFile}. ` +
         "There is nothing to check the key against; run `pnpm keys status`.",
@@ -339,22 +401,20 @@ async function main(argv) {
 
   let publicKeyBase64;
   try {
-    publicKeyBase64 = publicKeyOfSigningKey(privateKeyBase64);
+    publicKeyBase64 = resolveExpectedPublicKey({
+      privateKeyBase64,
+      pinnedPublicKeyBase64: pinned,
+      gateProofPublicKeyBase64: gateProof,
+      keySupplied: keyFlag !== undefined,
+    });
   } catch (error) {
     throw new Error(`${error.message} Run \`pnpm keys status\` to inspect the signing key.`);
-  }
-  if (publicKeyBase64 !== pinned) {
-    throw new Error(
-      `The miniapp signing key does not match ${KEYS.miniapp.pinName}. ` +
-        "What it signs would be refused as untrusted, so nothing was signed. " +
-        "Run `pnpm keys status` to compare fingerprints.",
-    );
   }
 
   const built = await bundleMiniapp({
     directory,
     privateKeyBase64,
-    expectedPublicKeyBase64: pinned,
+    expectedPublicKeyBase64: publicKeyBase64,
     contractVersion: argumentValue(argv, "--contract"),
     minimumSuperappVersion: argumentValue(argv, "--min-superapp"),
     outPath: argumentValue(argv, "--out"),
