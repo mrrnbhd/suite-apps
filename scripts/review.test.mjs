@@ -13,7 +13,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { providerFailure } from "./review.mjs";
+import { clearOutputFile, providerFailure } from "./review.mjs";
 
 /** A failed run's result document, shaped like the CLI's own coverage report. */
 function report(classifications) {
@@ -148,4 +148,38 @@ test("the classifier trusts the document it is handed", () => {
     coverage: { failed: [{ path: "old.ts", classification: "provider" }] },
   });
   assert.equal(providerFailure("", "", stale), true);
+});
+test("the output cleanup refuses a directory and clears only a file", async () => {
+  // `--output` is a caller's path, and `rmSync(…, { recursive: true })` on a
+  // typo like `--output .dev` would delete that tree. This drives the real
+  // function rather than restating the rule.
+  const { mkdtempSync, mkdirSync, writeFileSync, symlinkSync, lstatSync, readFileSync, rmSync } =
+    await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+
+  const root = mkdtempSync(join(tmpdir(), "ocr-output-"));
+
+  // A directory is refused, and it is still there afterwards.
+  const asDirectory = join(root, "out");
+  mkdirSync(asDirectory);
+  writeFileSync(join(asDirectory, "keep.txt"), "keep");
+  const refusal = clearOutputFile(asDirectory);
+  assert.match(refusal, /is a directory/);
+  assert.equal(readFileSync(join(asDirectory, "keep.txt"), "utf8"), "keep");
+
+  // A stale file is removed.
+  const asFile = join(root, "findings.json");
+  writeFileSync(asFile, "{}");
+  assert.equal(clearOutputFile(asFile), null);
+  assert.equal(lstatSync(asFile, { throwIfNoEntry: false }), undefined);
+
+  // A dangling symlink is unlinked, not followed, and a missing path is fine.
+  const dangling = join(root, "dangling.json");
+  symlinkSync(join(root, "gone.json"), dangling);
+  assert.equal(clearOutputFile(dangling), null);
+  assert.equal(lstatSync(dangling, { throwIfNoEntry: false }), undefined);
+  assert.equal(clearOutputFile(join(root, "never-existed.json")), null);
+
+  rmSync(root, { force: true, recursive: true });
 });
