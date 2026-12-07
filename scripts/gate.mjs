@@ -411,19 +411,21 @@ for (const entry of build.ok && scripts.ok ? selected : []) {
   if (ok && entry.pack === true) {
     if (!json) process.stdout.write(`\n▶ ${entry.repo} · pack\n`);
     const started = Date.now();
-    packProofModule ??= await import("./lib/packProof.mjs");
-    packSigning ??= await packProofModule.gateSigningKey();
     let proof;
+    let outcome;
     try {
+      packProofModule ??= await import("./lib/packProof.mjs");
+      packSigning ??= await packProofModule.gateSigningKey();
       proof = await packProofModule.provePack(packProofModule.packForRepo(entry.repo), {
         root: workdir,
         signing: packSigning,
         reuseSuperappModules: true,
       });
+      outcome = packProofModule.packRowOutcome({ checkOk: true, proof });
     } catch (error) {
       proof = { ok: false, detail: error instanceof Error ? error.message : String(error) };
+      outcome = { ok: false, detail: `pack proof failed: ${proof.detail}` };
     }
-    const outcome = packProofModule.packRowOutcome({ checkOk: true, proof });
     const seconds = ((Date.now() - started) / 1000).toFixed(1);
     ok = outcome.ok;
     detail = outcome.ok ? `passed (pack proof ${seconds}s)` : `${outcome.detail} (${seconds}s)`;
