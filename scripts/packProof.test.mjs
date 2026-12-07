@@ -120,6 +120,15 @@ describe("the gate pack proof", () => {
     assert.equal(right.signature, true);
   });
 
+  it("returns a structured failure when signing is null", async () => {
+    const proof = await provePack(
+      { app: "demo", repo: "demo", name: "Demo", sourceManifest: "unused", devDir: "unused" },
+      { signing: null },
+    );
+    assert.equal(proof.ok, false);
+    assert.match(proof.detail, /no expected public key/u);
+  });
+
   it("fails cleanly when the source manifest has no version", async () => {
     const root = mkdtempSync(join(tmpdir(), "suite-pack-source-"));
     roots.push(root);

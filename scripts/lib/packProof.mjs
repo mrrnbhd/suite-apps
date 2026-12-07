@@ -462,7 +462,7 @@ export async function provePack(
   { root = ROOT, signing, build = true, reuseSuperappModules = false, rings = ["stable"] } = {},
 ) {
   if (pack === undefined) return failure(undefined, "no pack builder is defined for this row");
-  if (signing === undefined || typeof signing.expectedPublicKeyBase64 !== "string") {
+  if (typeof signing?.expectedPublicKeyBase64 !== "string") {
     return failure(pack, "no expected public key; a pack is never verified blind");
   }
 
