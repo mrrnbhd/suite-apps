@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, describe, it } from "node:test";
 import { generateMiniappKeyPair } from "@suite/miniapp";
-import { inspectArchive, packRowOutcome } from "./lib/packProof.mjs";
+import { gateSigningKey, inspectArchive, packRowOutcome } from "./lib/packProof.mjs";
 import { bundleMiniapp, explicitKeySupplied, resolveExpectedPublicKey } from "./miniapp.mjs";
 
 const roots = [];
@@ -72,6 +72,12 @@ describe("the gate pack proof", () => {
 
     const right = await inspectArchive(outPath, signing.publicKeyBase64);
     assert.equal(right.signature, true);
+  });
+
+  it("shares one gate key between concurrent callers", async () => {
+    const [first, second] = await Promise.all([gateSigningKey(), gateSigningKey()]);
+    assert.equal(first.expectedPublicKeyBase64, second.expectedPublicKeyBase64);
+    assert.equal(first.privateKeyBase64, second.privateKeyBase64);
   });
 
   it("honours --gate-proof only with an explicit key", async () => {

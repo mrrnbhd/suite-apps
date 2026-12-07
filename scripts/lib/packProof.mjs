@@ -130,17 +130,18 @@ export function entryProblems(manifest, files) {
  * leaves the process. It is not a release key and the archive it signs is never
  * published.
  */
-let gateKeyPair = null;
-export async function gateSigningKey() {
-  if (gateKeyPair === null) {
-    const { generateMiniappKeyPair } = await import("@suite/miniapp");
-    gateKeyPair = await generateMiniappKeyPair();
-  }
-  return {
+let gateKeyPairPromise = null;
+export function gateSigningKey() {
+  // Cache the in-flight promise, not the resolved pair: two concurrent first
+  // calls must share one key, not race and overwrite each other.
+  gateKeyPairPromise ??= import("@suite/miniapp").then(({ generateMiniappKeyPair }) =>
+    generateMiniappKeyPair(),
+  );
+  return gateKeyPairPromise.then((pair) => ({
     mode: "gate",
-    privateKeyBase64: gateKeyPair.secretKeyBase64,
-    expectedPublicKeyBase64: gateKeyPair.publicKeyBase64,
-  };
+    privateKeyBase64: pair.secretKeyBase64,
+    expectedPublicKeyBase64: pair.publicKeyBase64,
+  }));
 }
 
 function run(command, args, cwd, env) {
