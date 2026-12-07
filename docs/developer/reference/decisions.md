@@ -458,6 +458,73 @@ codec, the superapps and the device pass exist.
 - `@suite/miniapp-runtime` is the miniapp-facing `window.suite` contract and the superapp-agnostic
   `createPackHost`; `@suite/superapp-runtime` is the superapp-side scoped file store, locks and backups.
   Neither imports Electron.
+- **The miniapp runtime's inner layers are Effect and `Schema` (recorded 2026-12-06).** The sync
+  lifecycle (`core.ts`), the stores under `stores/`, the Node store port and document store, the
+  capability-gated superapp builder (`superapp.ts`) and the shared bridge internals decode once through
+  a `Schema` codec and carry every failure as a `Schema.TaggedError`: `SyncStoreError`, `SyncGroupError`,
+  `RelayPinError`, `EchoRefused`/`EchoTimeout`/`DeviceRemoved`/`RelayClosed`, `CapabilityRefused`,
+  `FeatureUnavailable`, `TransportMisconfigured`, `DocumentStoreError`, `NodeStoreError`, and the bridge's
+  `WriteFailed`, `NoDocumentOpen`, `PickerUnavailable` and `FeatureRefusal`. A store record is one
+  `jsonRecord` (or the group's own `@suite/sync` codec) over bytes, so a reader and a writer cannot drift.
+- **A store record that exists but does not decode is a failure, not "nothing saved" (recorded
+  2026-12-06).** `null` from a store means the file is absent, which every caller treats as a first run.
+  Reading damage as `null` would silently drop a group, a cursor, a relay pin or the contact list and
+  start the workspace over, so `loadRecord` answers a corrupt file with `SyncStoreError` and
+  `corrupt: true`, and only an absent file with `null`. The two differ on purpose: absent is a first
+  run, damage is a decision the caller makes knowingly. A rejected read is the same failure for the
+  same reason. **The pending join is the one deliberate exception.** It is the most disposable record
+  in the set: losing it means asking for a new invitation, while refusing to build the lifecycle over
+  it stops sync for every device that has one in flight — a key-package encoding change would take
+  sync down for everybody. So a corrupt pending join is cleared and reads as `null`, and that tolerance
+  is a choice rather than an oversight. It is the one record whose damage is neither quarantined nor
+  reported: an unfinished invitation holds nothing the person can lose, and announcing a fresh start
+  for it would be noise, because the next invitation is the same action either way. The other four stay strict because damage there loses
+  membership, position, identity or the contact list, which is exactly the silent drop the rule exists
+  to prevent.
+- **The miniapp-facing edge keeps its shape.** `bridge.ts` and `superapp.ts` are the interop boundary:
+  every miniapp calls them through `window.suite` and already `await`s, so each exported method keeps
+  its `Promise` signature and is a `runPromise` edge over an `…Effect` core exported beside it. A
+  `MiniappFilePickerError` a miniapp catches is still thrown, rebuilt at the edge from a
+  `PickerUnavailable`, so `instanceof` and the sentence hold. `CapabilityRefused` carries the sentence
+  a person reads as both `reason` and `message`: a miniapp shows it unchanged rather than translating a
+  tag. `stores/*` and `node/store.ts` keep their `Promise` methods for the same reason, with the
+  `…Effect` form beside each. Every write defers its work with `Effect.suspend`, so an input the codec or
+  the library refuses rejects the caller's promise rather than throwing before one exists. Migrating the
+  miniapp call sites is their own slice.
+- **A damaged sync record stays a failure all the way to the person, and the refusal has a door.**
+  The strict store behaviour reaches the miniapps through the unchanged `Promise` edge, and that is
+  intended: a damaged contacts file must not start the pack with an empty contact list and a forgotten
+  relay pin. Softening it — a warned empty list, a logged fallback — would be the silent drop
+  `stores/record.ts` exists to prevent, with a log line attached. But a permanent refusal with no way
+  out is not the strict rule, it is a brick, so three things make it survivable. Canvas's `ensure()`
+  (`miniapps/canvas/pack/src/sync/adapter.ts`) catches the `SyncStoreError` and puts its sentence on
+  `problem`, so the failure is a sentence in the UI rather than one unhandled rejection per boot and
+  one per publish. The adapter reports the record that failed as `unreadable`, and the dialog offers
+  one action that moves that record and only that record aside under a `.corrupt-<timestamp>` name,
+  so the bytes survive for a report and the person is not asked to hand-delete a file in a directory
+  they never see. And because a workspace whose group could not be read may well be
+  shared, the title pill says "Sync unavailable" rather than "Nobody else has a copy": `local` is a
+  claim about the workspace, and it may only be made by a read that succeeded.
+- **A mistyped friend code is its own sentence.** `asWriteFailure` wraps a write, and the contact
+  book's validation is not a write: nothing was written, and "The contacts file could not be written."
+  sends somebody to inspect a file instead of the code they just typed. The book's refusal keeps its
+  voice through the tagged `SyncStoreError`, so a typo reads as a typo.
+- **A mis-wired transport fails at construction.** `createSuperappServices` refuses a transport that
+  claims a capability and supplies no service, before it returns, with `TransportMisconfigured`. A miniapp
+  that booted "healthy" and only refused on its first relay call would look fine until a person tried to
+  share a workspace. The refusal is a `runSync` over a tagged failure, the same guard shape #666 kept for
+  `assertRelativePath`: a bootstrap has no promise to reject to, so returning a value would be ignored.
+- **`MainDocumentStore.flush` resolves after the attempt; `settled` refuses after a failure.** Both apps
+  depend on a transient write failure not stopping later saves and neither wraps `flush` in `catch`, so
+  `flush` records the failure and resolves. A caller asking "did it reach disk?" awaits `settled`, which
+  rejects with the `DocumentStoreError` the write recorded — the same value, with its operation and its
+  original cause, not one rebuilt from the message. `writeEffect` puts that failure on an Effect's error
+  track: it is `tryPromise`, not `promise`, because `Effect.promise` turns a rejecting promise into a
+  defect, which left the declared error channel empty and made the two paths disagree. Both writers
+  append to one promise chain, so a promise caller and an Effect caller cannot interleave.
+- **Two pin sentences stay duplicated on purpose.** `core.ts` repeats `PIN_REQUIRED_MESSAGE` and
+  `PIN_MALFORMED_MESSAGE` because a miniapp cannot import `@suite/sync/node`, and the sync-desktop tests
+  assert both copies equal; a change to either must change both.
 - **The superapp runtime's data layer is Effect and `Schema` (recorded 2026-12-06).** Every boundary
   that reads untrusted *structured bytes* decodes with `Schema` exactly once: the app envelope in
   `readEnvelopeJson`, a stored consent record, and a backup's header and manifest. The two boundaries

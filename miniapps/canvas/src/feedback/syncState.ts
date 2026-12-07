@@ -33,7 +33,16 @@ export type SyncSituation =
   /** The host said no, or could not be reached for a reason that is not sleep. */
   | "refused"
   /** An owner took this device out. Not a fault, and not something to retry. */
-  | "removed";
+  | "removed"
+  /**
+   * A sync record exists but this build could not read it, so nothing about sharing is known.
+   *
+   * Deliberately not `local`: a workspace whose group or relay pin could not be read may well
+   * be shared, and "Nobody else has a copy." would be a claim about the workspace made from a
+   * read that failed. It is also not a refusal, because nothing refused — the question was
+   * never answerable.
+   */
+  | "unreadable";
 
 export type SyncTone = "ok" | "busy" | "muted" | "warn";
 
@@ -47,10 +56,27 @@ export interface SyncPresentation {
   tone: SyncTone;
 }
 
+/**
+ * The one record this build could not read, when it is why sync is off.
+ *
+ * `store` names which, so the dialog can offer clearing that one thing rather than a generic
+ * reset. It is a plain string union rather than the store's import because this module is the
+ * renderer's decision layer and already knows nothing about a file.
+ */
+export type UnreadableRecord = "group" | "cursor" | "pending" | "relay" | "contacts";
+
 /** What the control is told. `people` counts this device, so one means "just me". */
 export interface SyncFacts {
   readonly state: SyncState | null;
   readonly people: number;
+  /**
+   * The record that failed to read, when the host said which.
+   *
+   * Absent means "the read succeeded or there was nothing to read", which is what makes
+   * `local` a claim this component is allowed to make. Present means the answer is unknown and
+   * the sentence has to say so.
+   */
+  readonly unreadable?: UnreadableRecord | undefined;
 }
 
 const DOT: Record<SyncSituation, string> = {
@@ -61,6 +87,7 @@ const DOT: Record<SyncSituation, string> = {
   waiting: "bg-amber-400",
   refused: "bg-amber-400",
   removed: "bg-gray-400 dark:bg-gray-500",
+  unreadable: "bg-amber-400",
 };
 
 const LABEL: Record<SyncSituation, string> = {
@@ -71,6 +98,7 @@ const LABEL: Record<SyncSituation, string> = {
   waiting: "Waiting",
   refused: "Not syncing",
   removed: "Removed",
+  unreadable: "Sync unavailable",
 };
 
 /**
@@ -109,6 +137,10 @@ export function refusalSentence(reason: string | null | undefined): string {
 }
 
 function situationOf(facts: SyncFacts): SyncSituation {
+  // A failed read is answered before the state: the state is what the lifecycle last published,
+  // and it cannot have published anything if it never started. Reading `off` here as `local`
+  // is the exact claim this type exists to prevent.
+  if (facts.unreadable !== undefined) return "unreadable";
   switch (facts.state?.state) {
     case "syncing":
       return "syncing";
@@ -141,6 +173,12 @@ function sentenceOf(facts: SyncFacts, situation: SyncSituation): string {
       return refusalSentence(facts.state?.state === "refused" ? facts.state.reason : null);
     case "removed":
       return "You were removed from this workspace. Your copy is still here.";
+    case "unreadable":
+      // Not "this workspace is local": whether anyone else has a copy is exactly what could not
+      // be read. The sentence says what is true (the copy is here) and what to do about it.
+      return facts.unreadable === "contacts"
+        ? "This device's contact list could not be read, so sync is paused. Your copy is still here."
+        : "This workspace's sync record could not be read, so sync is paused. Your copy is still here.";
     case "syncing": {
       const others = Math.max(0, facts.people - 1);
       if (others === 0) return "Saved here, and to the machine it is shared with.";

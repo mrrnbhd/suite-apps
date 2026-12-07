@@ -1,6 +1,8 @@
 import type { FileHandle, FilesService, RelayService } from "@suite/miniapp-runtime";
 import type { SyncStatus } from "@suite/miniapp-runtime/relay";
+import { storePaths, SyncStoreName } from "@suite/miniapp-runtime/relay";
 import type { RelayWebSocketFactory } from "@suite/sync";
+import { Effect, Result, Schema } from "effect";
 
 import { packStoreFiles } from "./files.js";
 import { createPackSyncService, type PackSyncService } from "./service.js";
@@ -31,6 +33,27 @@ export interface PackSyncInfo {
    * dialog silently cannot show.
    */
   readonly status: SyncStatus;
+  /**
+   * A sync record exists but this build could not read it, so sync did not start.
+   *
+   * This is the one fact the renderer needs in order to say the right thing: a workspace whose
+   * group cannot be read may well be shared, and "Nobody else has a copy" would be a claim
+   * about the workspace made from a failed read. Which record it is also decides the one
+   * action offered, so the name travels rather than a generic "something".
+   */
+  readonly unreadable?: {
+    readonly store: SyncStoreName;
+    /** The sentence the store wrote, for a log or a curl-up detail. */
+    readonly message: string;
+    /**
+     * Whether the bytes exist but did not decode.
+     *
+     * A real I/O or permission failure is just as unknown, so the pill must not claim the
+     * workspace is local, but moving the record aside cannot fix a refused read. Only a
+     * corrupt record offers the quarantine action.
+     */
+    readonly corrupt: boolean;
+  };
   readonly members: readonly {
     readonly deviceId: string;
     readonly name: string;
@@ -79,10 +102,42 @@ export interface PackSyncAdapterOptions {
 
 const HUB_UNKNOWN = { running: false, address: null, scope: "loopback" } as const;
 
+/**
+ * Which sync record a read failed on, when the failure says.
+ *
+ * The store's failure is a tagged value, so this reads the tag rather than matching a sentence.
+ * A failure that is not a `SyncStoreError` (a socket refusing, a codec defect) is not a record
+ * on disk. A read failure of either kind is worth reporting: an I/O error means the same
+ * question could not be answered, even though only corrupted bytes can be moved aside.
+ */
+function unreadableRecordOf(
+  error: unknown,
+): { readonly store: SyncStoreName; readonly message: string; readonly corrupt: boolean } | null {
+  if (typeof error !== "object" || error === null) return null;
+  const candidate = error as {
+    readonly _tag?: unknown;
+    readonly store?: unknown;
+    readonly operation?: unknown;
+    readonly corrupt?: unknown;
+    readonly message?: unknown;
+  };
+  if (candidate._tag !== "SyncStoreError" || candidate.operation !== "read") return null;
+  // A malformed store name must stop here: it is passed to `storePaths`, whose switch has no
+  // default, so an unknown value would become an undefined path list rather than a refusal.
+  if (!Schema.is(SyncStoreName)(candidate.store)) return null;
+  if (typeof candidate.message !== "string") return null;
+  return {
+    store: candidate.store,
+    message: candidate.message,
+    corrupt: candidate.corrupt === true,
+  };
+}
+
 export function createPackSyncAdapter(options: PackSyncAdapterOptions) {
   let service: PackSyncService | null = null;
   let serviceWorkspace: string | null = null;
   let serviceProblem: string | null = null;
+  let unreadable: PackSyncInfo["unreadable"] = undefined;
   let openedAt = new Date().toISOString();
   let updates = 0;
   let lastSyncedAt: string | null = null;
@@ -107,6 +162,7 @@ export function createPackSyncAdapter(options: PackSyncAdapterOptions) {
     relayUrl: null,
     kit: null,
     sinceOpened: null,
+    ...(unreadable === undefined ? {} : { unreadable }),
     ...(problem === undefined ? {} : { problem }),
   });
 
@@ -133,6 +189,125 @@ export function createPackSyncAdapter(options: PackSyncAdapterOptions) {
     } satisfies PackSyncInfo;
   }
 
+  /**
+   * Build the service over this pack's stores, keeping a refusal rather than rejecting with it.
+   *
+   * `createPackSyncService` reads every record before it hands anything back, so a damaged one
+   * throws before there is a service to ask. The result is a value here so the boot has one
+   * sentence to show and one record to name, instead of an unhandled rejection per call.
+   */
+  function openService(workspace: string, files: FilesService, relay: RelayService) {
+    return Effect.runPromise(
+      Effect.result(
+        Effect.tryPromise({
+          try: () =>
+            createPackSyncService({
+              files: packStoreFiles(files),
+              workspaceId: workspace,
+              relay,
+              deviceName: options.deviceName ?? "Suite Canvas",
+              ...(options.webSocket === undefined ? {} : { webSocket: options.webSocket }),
+              ...(options.now === undefined ? {} : { now: options.now }),
+            }),
+          catch: (cause) => cause,
+        }),
+      ),
+    );
+  }
+
+  /**
+   * Move the one record that failed to read aside, then try again from a clean start.
+   *
+   * Quarantine, not delete. The group file *is* the membership and the cursor is what stops a
+   * replay, so removing them is the silent drop the strict rule exists to prevent — a button
+   * that destroys the damaged workspace looks deliberate and is unrecoverable. The bytes are
+   * kept beside the original under a `.corrupt-<timestamp>` name, the same route
+   * `@suite/superapp-runtime`'s consent record takes, so a person can hand them to a report.
+   *
+   * Written as an Effect so the move and the rebuild compose; the `quarantineRecord` door below
+   * is the `Promise` edge this adapter's callers already await.
+   */
+  function dropRecord(store: SyncStoreName): Promise<PackSyncInfo> {
+    return Effect.gen(function* (): Effect.gen.Return<PackSyncInfo> {
+      const workspace = options.workspaceId();
+      const files = options.files;
+      if (workspace === null || files === undefined) return off(serviceProblem ?? undefined);
+      if (unreadable === undefined || unreadable.store !== store) {
+        return off(serviceProblem ?? "That sync record is not the one that failed to read.");
+      }
+      if (!unreadable.corrupt) {
+        return off("Only a damaged record can be moved aside.");
+      }
+
+      const closing = service;
+      service = null;
+      yield* Effect.promise(() => (closing === null ? Promise.resolve() : closing.dispose()));
+      // Every file the record owns moves, so quarantining a group cannot leave its ownership
+      // marker behind to let this device claim a group it no longer started.
+      //
+      // `toISOString()` is not a filename: it contains `:` and the desktop apps write these
+      // through `node:fs`, where Windows refuses that character. Milliseconds are unique enough
+      // to tell two attempts apart and safe on every filesystem we support.
+      const stamp = String((options.now === undefined ? new Date() : options.now()).getTime());
+      const paths = storePaths(store, workspace);
+      const port = packStoreFiles(files);
+      // Read and copy every file before removing any. A copy that fails then leaves the record
+      // exactly where it was. Copying and removing one file at a time could remove the group and
+      // leave its ownership marker behind; copying first makes the move all-or-nothing.
+      //
+      // `port.read` answers `null` for a file that is not there and rejects for a real I/O or
+      // permission failure. Only the first means there is nothing to preserve; the second must
+      // abort the move rather than leave half a record behind.
+      const kept = yield* Effect.result(
+        Effect.forEach(paths, (path) =>
+          Effect.tryPromise({
+            try: () => port.read(path),
+            catch: (cause) => cause,
+          }).pipe(Effect.map((bytes) => (bytes === null ? null : { path, bytes }))),
+        ),
+      );
+      const failed = (cause: unknown): PackSyncInfo =>
+        off(
+          cause instanceof Error && cause.message.length > 0
+            ? cause.message
+            : "That record could not be moved aside.",
+        );
+      if (Result.isFailure(kept)) return failed(kept.failure);
+      const copies = kept.success.filter((entry) => entry !== null);
+      const written = yield* Effect.result(
+        Effect.forEach(copies, (entry) =>
+          Effect.tryPromise({
+            try: () => port.write(`${entry.path}.corrupt-${stamp}`, entry.bytes),
+            catch: (cause) => cause,
+          }),
+        ),
+      );
+      if (Result.isFailure(written)) return failed(written.failure);
+      // The marker is removed first, so a failed removal leaves the group present without a
+      // claim of ownership. Removing the group first could leave the marker alone, which is the
+      // state that lets this device claim a group it no longer holds.
+      // No `port.remove` here: its contract swallows a failed remove, and a move that did not
+      // remove the original must be reported rather than looked like a success.
+      const removed = yield* Effect.result(
+        Effect.forEach(
+          [...copies].reverse(),
+          (entry) =>
+            Effect.tryPromise({
+              try: () => files.remove(entry.path),
+              catch: (cause) => cause,
+            }),
+          { concurrency: 1 },
+        ),
+      );
+      if (Result.isFailure(removed)) return failed(removed.failure);
+      unreadable = undefined;
+      serviceProblem = null;
+      const current = yield* Effect.promise(() => ensure());
+      const answer = yield* Effect.promise(() => info(current));
+      return answer;
+    }).pipe(Effect.runPromise);
+  }
+
   /** Tell every listener what changed, once, from one snapshot. */
   function announce(current: PackSyncService | null): void {
     void info(current).then((next) => {
@@ -149,28 +324,38 @@ export function createPackSyncAdapter(options: PackSyncAdapterOptions) {
     service = null;
     serviceWorkspace = workspace;
     serviceProblem = null;
+    unreadable = undefined;
     openedAt = new Date().toISOString();
     updates = 0;
     lastSyncedAt = null;
 
-    if (options.files === undefined) {
+    const files = options.files;
+    if (files === undefined) {
       serviceProblem = "This host has no file service, so a sync key cannot be kept.";
       return null;
     }
-    if (options.relay === undefined) {
-      serviceProblem =
-        "This host cannot open a relay connection, so sync is unavailable here.";
+    const relay = options.relay;
+    if (relay === undefined) {
+      serviceProblem = "This host cannot open a relay connection, so sync is unavailable here.";
       return null;
     }
 
-    const created = await createPackSyncService({
-      files: packStoreFiles(options.files),
-      workspaceId: workspace,
-      relay: options.relay,
-      deviceName: options.deviceName ?? "Suite Canvas",
-      ...(options.webSocket === undefined ? {} : { webSocket: options.webSocket }),
-      ...(options.now === undefined ? {} : { now: options.now }),
-    });
+    // A store that refuses is a sentence in the dialog, not an unhandled rejection per boot
+    // and per publish. `createPackSyncService` reads every record before it returns, so a
+    // damaged one used to reject here with nothing catching it: every caller saw `null` and
+    // the person saw a title pill that said local. Catching it is what makes the strict rule
+    // survivable: the failure still refuses to start, it just says so.
+    const opening = await openService(workspace, files, relay);
+    if (Result.isFailure(opening)) {
+      const record = unreadableRecordOf(opening.failure);
+      serviceProblem =
+        opening.failure instanceof Error && opening.failure.message.length > 0
+          ? opening.failure.message
+          : "Sync could not be started.";
+      if (record !== null) unreadable = record;
+      return null;
+    }
+    const created = opening.success;
     created.onUpdate((update) => {
       updates += 1;
       for (const listener of incoming) listener(Array.from(update));
@@ -211,6 +396,18 @@ export function createPackSyncAdapter(options: PackSyncAdapterOptions) {
 
     async status(): Promise<PackSyncInfo> {
       return info(await ensure());
+    },
+
+    /**
+     * Drop one sync record this build could not read, so sync can start again.
+     *
+     * The strict rule is only survivable if the door exists: a person is not going to hand-delete
+     * a file in a directory they never see, and telling them to is not a door. Only a record the
+     * adapter has itself reported as corrupt can be cleared here, so this cannot be used to wipe
+     * a group that merely failed to connect, and the answer is the fresh status either way.
+     */
+    quarantineRecord(store: SyncStoreName): Promise<PackSyncInfo> {
+      return dropRecord(store);
     },
 
     async enable(url: string, fingerprint?: string): Promise<PackSyncInfo> {
@@ -417,6 +614,7 @@ export function packSyncBridge(adapter: PackSyncAdapter) {
     syncImportKit: (request: { path?: string; passphrase?: string }) => adapter.importKit(request),
     syncDeclineKit: () => adapter.declineKit(),
     syncHub: () => adapter.hub(),
+    syncQuarantineRecord: (store: SyncStoreName) => adapter.quarantineRecord(store),
   };
 }
 

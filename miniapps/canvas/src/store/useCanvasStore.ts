@@ -1,10 +1,10 @@
-import { WorkspaceDocument } from "../graph/index.js";
 import { EphemeralStore, LoroDoc } from "loro-crdt";
 import { CursorEphemeralStore } from "loro-prosemirror";
 import { create } from "zustand";
 import { TAB_ID } from "../collab/tabId";
 import { markBoot, measureBoot } from "../dev/bootTiming";
-import type { SyncState } from "../feedback/syncState";
+import type { SyncState, UnreadableRecord } from "../feedback/syncState";
+import { WorkspaceDocument } from "../graph/index.js";
 import { hostKind } from "../host/bridge";
 import { getSession } from "../session/session";
 import { createWorkspacePersistence } from "../storage/workspacePersistence";
@@ -61,6 +61,17 @@ export interface SyncInfo {
   readonly sinceOpened?: SyncSinceOpened | null;
   /** What went wrong when something did, in the words of whatever refused. */
   readonly problem?: string;
+  /**
+   * The sync record the host could not read, if that is why sync is off.
+   *
+   * The renderer needs the fact, not a sentence: `syncPresentation` decides what can be said.
+   * A workspace whose group could not be read may be shared, so the pill must not say "local".
+   */
+  readonly unreadable?: {
+    readonly store: UnreadableRecord;
+    /** Only a corrupt record can be moved aside; a refused read cannot. */
+    readonly corrupt: boolean;
+  };
 }
 
 function searchParam(key: string): string | null {
@@ -114,6 +125,8 @@ interface SyncBridge {
   }): Promise<KitImportResult & { status?: unknown }>;
   syncDeclineKit(): Promise<unknown>;
   syncHub(): Promise<HubInfo | null>;
+  /** Move one sync record this build could not read aside, so sync can start again. */
+  syncQuarantineRecord(store: UnreadableRecord): Promise<SyncInfo | null>;
 }
 
 function syncBridge(): SyncBridge | null {
@@ -205,6 +218,14 @@ interface CanvasState {
   importKit: (request: { path?: string; passphrase?: string }) => Promise<KitImportResult>;
   /** Say no, and stop being asked for this workspace. */
   declineKit: () => Promise<void>;
+  /**
+   * Clear one sync record this build could not read.
+   *
+   * The strict store rule refuses to start over a damaged record, which is right, but a refusal
+   * with no door is a brick. This is the door: only the record the host named as unreadable can
+   * be cleared, so it cannot be used to wipe a group that merely failed to connect.
+   */
+  quarantineSyncRecord: (store: UnreadableRecord) => Promise<void>;
   /** Join from a link somebody shared. */
   joinWorkspace: (link: string, fingerprint?: string) => Promise<void>;
   /**
@@ -335,6 +356,12 @@ export const useCanvasStore = create<CanvasState>((set) => {
     },
     declineKit: async () => {
       await sync?.syncDeclineKit();
+    },
+    quarantineSyncRecord: (store) => {
+      if (sync === null) return Promise.resolve();
+      return sync.syncQuarantineRecord(store).then((info) => {
+        if (info !== null) set({ sync: info });
+      });
     },
     joinWorkspace: async (link, fingerprint) => {
       await sync?.syncJoin(link, fingerprint);

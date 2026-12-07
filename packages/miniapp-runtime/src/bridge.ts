@@ -1,3 +1,5 @@
+import { Cause, Effect, Option, Schema, Semaphore } from "effect";
+
 import type {
   DocumentsService,
   FileFilter,
@@ -42,7 +44,7 @@ export interface MiniappLifecycle {
  *
  * `files` is optional so a superapp without the grant gives a sentence rather than a
  * crash. The document service is required to do anything at all; a method
- * called without it throws the sentence a person sees.
+ * called without it refuses with the sentence a person sees.
  */
 export interface MiniappBridgeSuperapp {
   readonly documents?: DocumentsService | undefined;
@@ -112,7 +114,16 @@ interface BoundaryTarget {
   readonly visibilityState?: string | undefined;
 }
 
-/** A picker refusal, so an adapter can choose between a throw and a notice. */
+/**
+ * A picker refusal, so an adapter can choose between a throw and a notice.
+ *
+ * This class is the interop edge: a miniapp catches `MiniappFilePickerError` and branches on
+ * `reason`, and every miniapp's bridge is `Promise`-shaped, so the exported signature does
+ * not change here. The `Schema.TaggedError` form is what the internal helpers compute; the
+ * adapter at the bottom of each helper turns it back into this throw, keeping `instanceof`
+ * and the sentence the miniapp already shows. Migrating the miniapps to the tagged form is
+ * their own slice.
+ */
 export class MiniappFilePickerError extends Error {
   constructor(
     message: string,
@@ -122,6 +133,35 @@ export class MiniappFilePickerError extends Error {
     this.name = "MiniappFilePickerError";
   }
 }
+
+/** The tagged form of a picker refusal, which the internals return. */
+export class PickerUnavailable extends Schema.TaggedError<PickerUnavailable>()(
+  "PickerUnavailable",
+  {
+    reason: Schema.Literals(["unavailable", "failed"]),
+    message: Schema.String,
+  },
+) {}
+
+/**
+ * A document write the app asked to keep as a value.
+ *
+ * `flush()` can be configured to resolve rather than reject; the internals still fail with
+ * this so the boundary has one place to decide which of the two the caller sees.
+ */
+export class WriteFailed extends Schema.TaggedError<WriteFailed>()("WriteFailed", {
+  message: Schema.String,
+  cause: Schema.Defect(),
+}) {
+  constructor(cause: unknown) {
+    super({ message: describeError(cause), cause });
+  }
+}
+
+/** No document is open, so a flush has nothing to write. */
+export class NoDocumentOpen extends Schema.TaggedError<NoDocumentOpen>()("NoDocumentOpen", {
+  message: Schema.String,
+}) {}
 
 export function describeError(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
@@ -155,113 +195,228 @@ export function dateStamp(now: Date): string {
   return now.toISOString().slice(0, 10);
 }
 
-/** Ask the superapp for its platform, falling back without turning it into an error. */
-export async function superappPlatform(
+/**
+ * Ask the superapp for its platform, falling back without turning it into an error.
+ *
+ * The `Promise` signature is the interop edge one miniapp build already calls. The Effect
+ * core is `superappPlatformEffect`; the fallback is a success, and a failed read is logged
+ * through `fail` rather than raised, because a missing platform word is not worth a dialog.
+ */
+export function superappPlatform(
   info: (() => Promise<SuperappInfo>) | undefined,
   fallback: string,
   fail: MiniappFail,
 ): Promise<string> {
-  try {
-    const value = await info?.();
-    if (typeof value?.platform === "string" && value.platform.length > 0) {
-      return value.platform;
+  return Effect.runPromise(superappPlatformEffect(info, fallback, fail));
+}
+
+export function superappPlatformEffect(
+  info: (() => Promise<SuperappInfo>) | undefined,
+  fallback: string,
+  fail: MiniappFail,
+): Effect.Effect<string> {
+  return Effect.gen(function* () {
+    if (info === undefined) return fallback;
+    const read = yield* Effect.tryPromise({
+      try: () => info(),
+      catch: (cause) => cause,
+    }).pipe(Effect.result);
+    if (read._tag === "Failure") {
+      fail("could not read the superapp's platform", read.failure);
+      return fallback;
     }
-  } catch (error) {
-    fail("could not read the superapp's platform", error);
-  }
-  return fallback;
+    // The superapp can resolve `undefined` despite the declared shape; a missing platform is
+    // the documented fallback, not a defect.
+    const platform = read.success?.platform;
+    return typeof platform === "string" && platform.length > 0 ? platform : fallback;
+  });
 }
 
 /**
  * Open a person-consented file and hand its handle to `use`.
  *
  * The handle is closed even when `use` throws. A cancelled picker answers
- * `null`; a superapp without the picker or a picker refusal throws a
- * `MiniappFilePickerError` with a sentence the adapter can show.
+ * `null`; a superapp without the picker or a picker refusal rejects with a
+ * `MiniappFilePickerError` carrying a sentence the adapter can show.
+ *
+ * This is the interop edge: the exported signature is `Promise`-returning because every
+ * miniapp already awaits it. `withPickedFileEffect` is the core, and the adapter here keeps
+ * the thrown class the miniapps catch.
  */
-export async function withPickedFile<T>(
+export function withPickedFile<T>(
   files: Partial<FilesService> | null,
   filters: readonly FileFilter[],
   missing: string,
   fail: MiniappFail,
   use: (handle: FileHandle) => Promise<T>,
 ): Promise<T | null> {
+  return pickerEdge(
+    withPickedFileEffect(files, filters, missing, fail, (handle) =>
+      Effect.tryPromise({ try: () => use(handle), catch: (cause) => cause }),
+    ),
+  );
+}
+
+/**
+ * Run a picker helper, turning the internal refusal back into the class a miniapp catches.
+ *
+ * This `.catch` is the interop edge itself: the Effect core reports a `PickerUnavailable`, and
+ * the one line here rebuilds the `MiniappFilePickerError` every miniapp already branches on.
+ * The `throw` is the rejected promise a caller's `try`/`await` sees, not a synchronous throw.
+ */
+function pickerEdge<T>(effect: Effect.Effect<T, unknown>): Promise<T> {
+  return Effect.runPromise(effect).then(undefined, (error: unknown) => {
+    const refusal = error instanceof PickerUnavailable ? edgeOf(error) : error;
+    return Promise.reject(refusal);
+  });
+}
+
+/** The thrown class a miniapp catches, rebuilt at the edge from the tagged refusal. */
+function edgeOf(error: PickerUnavailable): MiniappFilePickerError {
+  return new MiniappFilePickerError(error.message, error.reason);
+}
+
+export function withPickedFileEffect<T, E>(
+  files: Partial<FilesService> | null,
+  filters: readonly FileFilter[],
+  missing: string,
+  fail: MiniappFail,
+  use: (handle: FileHandle) => Effect.Effect<T, E>,
+): Effect.Effect<T | null, PickerUnavailable | E> {
   const pickOpen = files?.pickOpen;
   if (files === null || typeof pickOpen !== "function") {
-    throw new MiniappFilePickerError(missing, "unavailable");
+    return Effect.fail(new PickerUnavailable({ reason: "unavailable", message: missing }));
   }
 
-  let handle: FileHandle | null;
-  try {
-    handle = await pickOpen.call(files, filters);
-  } catch (error) {
-    throw new MiniappFilePickerError(
-      `The file picker could not open: ${describeError(error)}`,
-      "failed",
-    );
-  }
-  if (handle === null) return null;
+  return Effect.gen(function* () {
+    const handle = yield* Effect.tryPromise({
+      try: () => pickOpen.call(files, filters),
+      catch: (cause) =>
+        new PickerUnavailable({
+          reason: "failed",
+          message: `The file picker could not open: ${describeError(cause)}`,
+        }),
+    });
+    if (handle === null) return null;
 
-  try {
-    return await use(handle);
-  } finally {
-    await handle.close().catch((error: unknown) => fail("could not close the import", error));
-  }
+    return yield* use(handle).pipe(Effect.ensuring(closeHandle(handle, fail, "the import")));
+  });
+}
+
+/** Close a handle after `use`, without letting a close failure replace the reader's answer. */
+function closeHandle(handle: FileHandle, fail: MiniappFail, context: string): Effect.Effect<void> {
+  return Effect.tryPromise({
+    try: () => handle.close(),
+    catch: (cause) => cause,
+  }).pipe(
+    // A close failure is a log line, never the reader's answer: the bytes, or the reader's
+    // own refusal, already reached the caller and must not be replaced by a cleanup failure.
+    Effect.catchCause((cause) => {
+      // Log the close error itself when it is a typed failure, not the `Cause` wrapper.
+      const said = Cause.findErrorOption(cause);
+      const error = Option.isSome(said) ? said.value : cause;
+      return Effect.sync(() => fail(`could not close ${context}`, error));
+    }),
+    Effect.asVoid,
+  );
 }
 
 /** Ask for a destination and hand its handle to `use`, closing it afterwards. */
-export async function withSaveFile<T>(
+export function withSaveFile<T>(
   files: Partial<FilesService> | null,
   suggestedName: string,
   missing: string,
   fail: MiniappFail,
   use: (handle: FileHandle) => Promise<T>,
 ): Promise<T | null> {
+  return pickerEdge(
+    withSaveFileEffect(files, suggestedName, missing, fail, (handle) =>
+      Effect.tryPromise({ try: () => use(handle), catch: (cause) => cause }),
+    ),
+  );
+}
+
+export function withSaveFileEffect<T, E>(
+  files: Partial<FilesService> | null,
+  suggestedName: string,
+  missing: string,
+  fail: MiniappFail,
+  use: (handle: FileHandle) => Effect.Effect<T, E>,
+): Effect.Effect<T | null, PickerUnavailable | E> {
   const pickSave = files?.pickSave;
   if (files === null || typeof pickSave !== "function") {
-    throw new MiniappFilePickerError(missing, "unavailable");
+    return Effect.fail(new PickerUnavailable({ reason: "unavailable", message: missing }));
   }
 
-  let handle: FileHandle | null;
-  try {
-    handle = await pickSave.call(files, suggestedName);
-  } catch (error) {
-    throw new MiniappFilePickerError(
-      `The file picker could not open: ${describeError(error)}`,
-      "failed",
-    );
-  }
-  if (handle === null) return null;
+  return Effect.gen(function* () {
+    const handle = yield* Effect.tryPromise({
+      try: () => pickSave.call(files, suggestedName),
+      catch: (cause) =>
+        new PickerUnavailable({
+          reason: "failed",
+          message: `The file picker could not open: ${describeError(cause)}`,
+        }),
+    });
+    if (handle === null) return null;
 
-  try {
-    return await use(handle);
-  } finally {
-    await handle.close().catch((error: unknown) => fail("could not close the export", error));
-  }
+    return yield* use(handle).pipe(Effect.ensuring(closeHandle(handle, fail, "the export")));
+  });
 }
 
 /** Write UTF-8 text, using the app's sentence when the write fails. */
-export async function writeTextToHandle(
+export function writeTextToHandle(
   handle: FileHandle,
   text: string,
   writeFailure: string,
 ): Promise<void> {
-  try {
-    await handle.write(new TextEncoder().encode(text));
-  } catch (error) {
-    throw new Error(`${writeFailure}: ${describeError(error)}`);
+  return Effect.runPromise(writeTextToHandleEffect(handle, text, writeFailure));
+}
+
+export function writeTextToHandleEffect(
+  handle: FileHandle,
+  text: string,
+  writeFailure: string,
+): Effect.Effect<void, WriteFailed> {
+  return Effect.tryPromise({
+    try: () => handle.write(new TextEncoder().encode(text)),
+    catch: (cause) => new WriteFailed(new WriteCause(`${writeFailure}: ${describeError(cause)}`)),
+  });
+}
+
+/** The message a `WriteFailed` should carry, kept inside the cause so the tag stays clean. */
+class WriteCause extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "WriteCause";
   }
 }
 
 /** Copy a person-chosen folder into the miniapp's own root. */
-export async function pickFolder(
+export function pickFolder(
   files: Partial<FilesService> | null,
   missing: string,
 ): Promise<ImportedFolder | null> {
-  const importFolder = files?.importFolder;
-  if (files === null || typeof importFolder !== "function") throw new Error(missing);
-  return importFolder.call(files);
+  return Effect.runPromise(pickFolderEffect(files, missing));
 }
+
+export function pickFolderEffect(
+  files: Partial<FilesService> | null,
+  missing: string,
+): Effect.Effect<ImportedFolder | null, FeatureRefusal> {
+  const importFolder = files?.importFolder;
+  if (files === null || typeof importFolder !== "function") {
+    return Effect.fail(new FeatureRefusal({ message: missing }));
+  }
+  return Effect.tryPromise({
+    try: () => importFolder.call(files),
+    catch: (cause) => new FeatureRefusal({ message: describeError(cause) }),
+  });
+}
+
+/** A surface the superapp does not serve, at the bridge's own sentence. */
+export class FeatureRefusal extends Schema.TaggedError<FeatureRefusal>()("FeatureRefusal", {
+  message: Schema.String,
+}) {}
 
 export interface MiniappEmitter<T> {
   add(listener: (value: T) => void): () => void;
@@ -281,11 +436,14 @@ export function createEmitter<T>(): MiniappEmitter<T> {
     },
     emit(value, fail, context) {
       for (const listener of [...listeners]) {
-        try {
-          listener(value);
-        } catch (error) {
-          fail(context, error);
-        }
+        // A listener that throws is a bug in that listener; the others still hear the event.
+        // `Effect.try` keeps the throw inside this one call instead of ending the loop.
+        const ran = Effect.runSync(
+          Effect.try({ try: () => listener(value), catch: (cause) => cause }).pipe(
+            Effect.match({ onFailure: (cause) => cause, onSuccess: () => null }),
+          ),
+        );
+        if (ran !== null) fail(context, ran);
       }
     },
     clear() {
@@ -294,9 +452,17 @@ export function createEmitter<T>(): MiniappEmitter<T> {
   };
 }
 
+/**
+ * The bridge itself.
+ *
+ * `flush` and `settled` are `Promise`-returning because every miniapp adapter awaits them;
+ * `flushEffect` and `settleEffect` are the core the boundaries use. A one-permit semaphore,
+ * not a promise chain, is what serialises writes: a second boundary waits for the write in
+ * flight and then takes its own turn, so a successor never re-runs a predecessor.
+ */
 export function createMiniappBridge<Document>(
   options: MiniappBridgeOptions<Document>,
-): MiniappBridge<Document> {
+): MiniappBridge<Document> & MiniappBridgeCore {
   const { app, superapp, noun } = options;
   const debounceMs = options.debounceMs ?? 0;
   const captureFailure = options.captureFailure ?? false;
@@ -305,7 +471,6 @@ export function createMiniappBridge<Document>(
   let currentDocument: Document | null = null;
   let dirty = false;
   let timer: ReturnType<typeof setTimeout> | null = null;
-  let writing: Promise<void> | null = null;
   let saveFailure: string | null = null;
   const noticeLog: string[] = [];
   const cleanups: Array<() => void> = [];
@@ -320,9 +485,17 @@ export function createMiniappBridge<Document>(
     console.error(`${app} miniapp: ${context}`, error);
   }
 
+  /**
+   * The documents service, or the sentence that says there is none.
+   *
+   * This is the one synchronous refusal in the module, and it is deliberate: a miniapp calls
+   * `runtime.documents().list()` with no `await` before the call, so a promise that refused
+   * here would hand the next line an undefined. The service a superapp does serve still
+   * refuses through rejected promises; only the absent-service case guards the call site.
+   */
   function documents(): DocumentsService {
     if (superapp.documents === undefined) {
-      throw new Error(
+      throw new DocumentsUnavailable(
         `This superapp does not provide the documents service, so ${app} cannot open a ${noun}.`,
       );
     }
@@ -354,77 +527,103 @@ export function createMiniappBridge<Document>(
     cancelTimer();
     timer = setTimeout(() => {
       timer = null;
-      void flush().catch((error: unknown) =>
+      // A debounced write has no caller to reject to, so its failure is the app's log line.
+      flush().then(undefined, (error: unknown) =>
         fail(options.scheduleFailure ?? `could not save the ${noun}`, error),
       );
     }, debounceMs);
   }
 
-  async function flush(): Promise<void> {
-    cancelTimer();
-    for (;;) {
-      if (writing !== null) {
-        try {
-          await writing;
-        } catch {
-          // The failure is recorded below; this caller must not fail twice.
-        }
-        continue;
-      }
-      cancelTimer();
-      if (!dirty) break;
+  /**
+   * One write at a time, as a permit.
+   *
+   * A semaphore is a fact about what is running now, not a replayable promise chain: a second
+   * boundary waits for the write in flight and then takes its own turn, instead of re-running
+   * a predecessor's work. A failed write releases its permit, so it refuses only its own
+   * caller and the next boundary retries.
+   */
+  const writes = Semaphore.makeUnsafe(1);
 
-      const target = currentDocument;
-      dirty = false;
-      if (target === null) {
-        const error = new Error(`No ${noun} is open.`);
-        recordFailure(error);
-        if (captureFailure) return;
-        throw error;
-      }
-
-      let attempt: Promise<void>;
-      try {
-        attempt = options.write(target);
-      } catch (error) {
-        recordFailure(error);
-        if (retryOnFailure) dirty = true;
-        if (captureFailure) return;
-        throw error;
-      }
-
-      writing = attempt.then(
-        () => {
-          saveFailure = null;
-        },
-        (error: unknown) => {
+  /**
+   * One write, as an Effect.
+   *
+   * `options.write` returns a promise the app owns; this wraps it once. A failure records the
+   * sentence, leaves the document dirty when the app asked to retry, and stays on the error
+   * track so the caller decides whether that is a rejection or a value.
+   */
+  const writeOnce = (target: Document): Effect.Effect<void, WriteFailed> =>
+    Effect.suspend(() =>
+      Effect.tryPromise({
+        try: () => options.write(target),
+        catch: (cause) => new WriteFailed(cause),
+      }),
+    ).pipe(
+      Effect.tapError((error) =>
+        Effect.sync(() => {
           recordFailure(error);
           if (retryOnFailure) dirty = true;
-          throw error;
-        },
-      );
+        }),
+      ),
+      Effect.tap(() => Effect.sync(clearFailure)),
+    );
 
-      try {
-        await writing;
-      } catch (error) {
-        if (captureFailure) return;
-        throw error;
-      } finally {
-        writing = null;
+  const flushEffect: Effect.Effect<void, WriteFailed | NoDocumentOpen> = Effect.suspend(() =>
+    Effect.gen(function* () {
+      cancelTimer();
+      for (;;) {
+        // The permit is taken for one write. While another boundary holds it this waits, and
+        // then looks again, because this caller's own markDirty may have arrived meanwhile.
+        const wrote = yield* writes.withPermits(1)(
+          Effect.gen(function* () {
+            cancelTimer();
+            if (!dirty) return false;
+
+            const target = currentDocument;
+            dirty = false;
+            if (target === null) {
+              const empty = new NoDocumentOpen({ message: `No ${noun} is open.` });
+              recordFailure(empty);
+              return yield* empty;
+            }
+
+            yield* writeOnce(target);
+            return true;
+          }),
+        );
+        if (!wrote) return;
       }
-    }
+    }),
+  ).pipe(
+    // The app decides whether a boundary failure is a rejection or a value. Canvas reports it
+    // through `failure()`; Planner and Budget let it reach the caller. `writeOnce` and the
+    // missing-document branch both record the sentence, so this only has to swallow the
+    // rejection when the app asked to keep the failure as a value.
+    Effect.catchIf(
+      () => captureFailure,
+      () => Effect.void,
+    ),
+  );
+
+  const settleEffect = (): Effect.Effect<void> =>
+    // Taking the permit and giving it straight back is exactly "wait for the write in flight".
+    writes.withPermits(1)(Effect.void);
+
+  function flush(): Promise<void> {
+    return Effect.runPromise(flushEffect);
   }
 
-  async function settled(): Promise<void> {
-    while (writing !== null) await writing;
+  function settled(): Promise<void> {
+    return Effect.runPromise(settleEffect());
   }
 
-  async function flushBoundary(context: string): Promise<void> {
-    try {
-      await flush();
-    } catch (error) {
-      fail(context, error);
-    }
+  function flushBoundary(context: string): Promise<void> {
+    return Effect.runPromise(
+      flushEffect.pipe(
+        Effect.catchTag(["WriteFailed", "NoDocumentOpen"], (error) =>
+          Effect.sync(() => fail(context, error)),
+        ),
+      ),
+    );
   }
 
   function addCleanup(cleanup: () => void): void {
@@ -466,7 +665,7 @@ export function createMiniappBridge<Document>(
 
   installBoundaries();
 
-  return {
+  const bridge: MiniappBridge<Document> & MiniappBridgeCore = {
     notice,
     notices: () => [...noticeLog],
     fail,
@@ -486,12 +685,33 @@ export function createMiniappBridge<Document>(
     dispose() {
       cancelTimer();
       for (const cleanup of cleanups.splice(0)) {
-        try {
-          cleanup();
-        } catch (error) {
-          fail("a boundary listener could not be removed", error);
-        }
+        // A boundary listener that throws on removal is one listener's bug; the rest still
+        // have to come off.
+        const removed = Effect.runSync(
+          Effect.try({ try: () => cleanup(), catch: (cause) => cause }).pipe(
+            Effect.match({ onFailure: (cause) => cause, onSuccess: () => null }),
+          ),
+        );
+        if (removed !== null) fail("a boundary listener could not be removed", removed);
       }
     },
+    flushEffect,
+    settleEffect,
   };
+
+  return bridge;
+}
+
+/** A superapp without the documents service, in the sentence a person reads. */
+class DocumentsUnavailable extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "DocumentsUnavailable";
+  }
+}
+
+/** The Effect form of the two awaitable methods, for a boundary that composes. */
+export interface MiniappBridgeCore {
+  flushEffect: Effect.Effect<void, WriteFailed | NoDocumentOpen>;
+  settleEffect(): Effect.Effect<void>;
 }

@@ -9,6 +9,36 @@ describe("what the status control says", () => {
     expect(sentence).toContain("on this device");
   });
 
+  it("never claims nobody else has a copy when the read failed", () => {
+    // The claim a person who shared a workspace reads is the sentence, and after a failed read
+    // it is false: the workspace may be on three other machines. `off` is what the lifecycle
+    // publishes when it never started, so the state alone cannot tell the two apart — the
+    // unreadable fact has to win, or this is the one lie the pill tells.
+    for (const store of ["group", "cursor", "pending", "relay", "contacts"] as const) {
+      const presentation = syncPresentation({
+        state: { state: "off" },
+        people: 1,
+        unreadable: store,
+      });
+      expect(presentation.situation).toBe("unreadable");
+      expect(presentation.label).toBe("Sync unavailable");
+      expect(presentation.sentence).not.toContain("Nobody else");
+      expect(presentation.sentence).toContain("Your copy is still here");
+      expect(presentation.tone).toBe("warn");
+    }
+  });
+
+  it("names the contact list when that is the record that failed", () => {
+    const presentation = syncPresentation({
+      state: null,
+      people: 1,
+      unreadable: "contacts",
+    });
+    expect(presentation.situation).toBe("unreadable");
+    expect(presentation.sentence).toContain("contact list");
+    expect(presentation.sentence).not.toContain("Nobody else");
+  });
+
   it("counts the other devices rather than this one", () => {
     const alone = syncPresentation({ state: { state: "syncing", count: 2 }, people: 1 });
     expect(alone.sentence).toContain("the machine it is shared with");

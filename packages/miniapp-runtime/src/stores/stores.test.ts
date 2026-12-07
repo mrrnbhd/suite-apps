@@ -12,6 +12,7 @@ import {
 } from "@suite/sync";
 import { afterEach, describe, expect, it } from "vitest";
 
+import { SyncStoreError } from "../errors.js";
 import { createSyncStores } from "./index.js";
 
 const workspaceId = "a".repeat(64);
@@ -74,6 +75,20 @@ describe("the shared desktop stores", () => {
     expect(await stores.pending.load()).toBeNull();
   });
 
+  it("keeps the ownership marker at its historical path", async () => {
+    // The marker was `<workspace>.owner` before the stores were extracted. Moving it to
+    // `<workspace>.mls.owner` would make every upgraded installation read "not owned".
+    const dataDir = await folder();
+    const stores = storesFor(dataDir);
+    await stores.group.markOwned();
+
+    const marker = join(dataDir, "sync", "groups", `${workspaceId}.owner`);
+    expect(new TextDecoder().decode(await readFile(marker))).toBe("owned\n");
+    await expect(
+      stat(join(dataDir, "sync", "groups", `${workspaceId}.mls.owner`)),
+    ).rejects.toThrow();
+  });
+
   it("round-trips contacts, including forget", async () => {
     const dataDir = await folder();
     const stores = storesFor(dataDir);
@@ -96,7 +111,10 @@ describe("the shared desktop stores", () => {
     expect(await stores.contacts.load()).toEqual([]);
   });
 
-  it("treats a corrupt or unreadable file as empty rather than crashing", async () => {
+  it("refuses a corrupt file as damage instead of reading it as a first run", async () => {
+    // A file that exists but does not decode is not "nothing saved". Reading it as empty would
+    // drop a group, a cursor, a relay pin or a contact list and start the workspace over, which
+    // is the one thing these files exist to prevent, so those four report it as `SyncStoreError`.
     const dataDir = await folder();
     const stores = storesFor(dataDir);
     const sync = join(dataDir, "sync");
@@ -107,8 +125,68 @@ describe("the shared desktop stores", () => {
     await writeFile(join(sync, "groups", `${workspaceId}.mls`), "not a group");
     await writeFile(join(sync, "cursors", `${workspaceId}.json`), "{");
     await writeFile(join(sync, "relays", `${workspaceId}.json`), '{"superapp":42}');
-    await writeFile(join(sync, "pending", `${workspaceId}.json`), '{"private":{}}');
     await writeFile(join(sync, "contacts.json"), '{"version":1,"contacts":[{"code":"nope"}]}');
+
+    for (const [name, load] of [
+      ["group", () => stores.group.load()],
+      ["cursor", () => stores.cursor.load()],
+      ["relay", () => stores.relay.load()],
+      ["contacts", () => stores.contacts.load()],
+    ] as const) {
+      const caught = await load().then(
+        () => null,
+        (error: unknown) => error,
+      );
+      expect(caught, `${name} read a corrupt file as empty`).toBeInstanceOf(SyncStoreError);
+      if (!(caught instanceof SyncStoreError)) throw new Error(`${name} did not refuse`);
+      expect(caught.corrupt).toBe(true);
+      expect(caught.store).toBe(name);
+      expect(caught.message).toContain("could not be understood");
+    }
+  });
+
+  it("clears a corrupt pending join and reads it as nothing pending", async () => {
+    // The one deliberate exception, recorded in `decisions.md`. A pending join is the most
+    // disposable record: losing it means asking for a new invitation. Refusing construction
+    // over it would take sync down for every device with an invitation in flight, which is a
+    // key-package encoding change away and is not the silent drop the strict rule prevents.
+    const dataDir = await folder();
+    const stores = storesFor(dataDir);
+    const sync = join(dataDir, "sync");
+    await mkdir(join(sync, "pending"), { recursive: true });
+    const target = join(sync, "pending", `${workspaceId}.json`);
+    await writeFile(target, '{"private":{}}');
+
+    expect(await stores.pending.load()).toBeNull();
+    // Cleared, not merely ignored: the next launch is not asked to read it again.
+    await expect(stat(target)).rejects.toMatchObject({ code: "ENOENT" });
+  });
+
+  it("clears a pending join whose keys are not base64", async () => {
+    // Damage inside a record whose shape matched is the same case, so both go through one door.
+    const dataDir = await folder();
+    const stores = storesFor(dataDir);
+    const sync = join(dataDir, "sync");
+    await mkdir(join(sync, "pending"), { recursive: true });
+    const target = join(sync, "pending", `${workspaceId}.json`);
+    await writeFile(
+      target,
+      JSON.stringify({
+        version: 1,
+        name: "a device",
+        keyPackage: "AAAA",
+        host: "ws://127.0.0.1:8787/sync",
+        private: { initPrivateKey: "!!", hpkePrivateKey: "!!", signaturePrivateKey: "!!" },
+      }),
+    );
+
+    expect(await stores.pending.load()).toBeNull();
+    await expect(stat(target)).rejects.toMatchObject({ code: "ENOENT" });
+  });
+
+  it("still answers an absent file with nothing saved", async () => {
+    const dataDir = await folder();
+    const stores = storesFor(dataDir);
 
     expect(await stores.group.load()).toBeNull();
     expect(await stores.cursor.load()).toBeNull();
