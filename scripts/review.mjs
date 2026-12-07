@@ -239,11 +239,6 @@ export function budgetStop(resultText) {
   return { message: message.length > 0 ? message : null };
 }
 
-/** The message a budget stop carried, or null. Kept for callers that only print. */
-export function budgetStopWarning(resultText) {
-  return budgetStop(resultText)?.message ?? null;
-}
-
 /**
  * The `warnings` array from a result document, or an empty one.
  *

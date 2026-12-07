@@ -24,13 +24,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 
-import {
-  budgetExhausted,
-  budgetStop,
-  budgetStopWarning,
-  clearOutputFile,
-  providerFailure,
-} from "./review.mjs";
+import { budgetExhausted, budgetStop, clearOutputFile, providerFailure } from "./review.mjs";
 
 /** A failed run's result document, shaped like the CLI's own coverage report. */
 function report(classifications) {
@@ -172,33 +166,36 @@ test("the output cleanup refuses a directory and clears only a file", () => {
   // typo like `--output .dev` would delete that tree. This drives the real
   // function rather than restating the rule.
   const root = mkdtempSync(join(tmpdir(), "ocr-output-"));
+  // `finally`, so a failing assertion does not leak a tree in `tmpdir()` — the
+  // same shape the sibling script tests use.
+  try {
+    // A directory is refused, and it is still there afterwards.
+    const asDirectory = join(root, "out");
+    mkdirSync(asDirectory);
+    writeFileSync(join(asDirectory, "keep.txt"), "keep");
+    const refusal = clearOutputFile(asDirectory);
+    assert.match(refusal, /is a directory/);
+    assert.equal(readFileSync(join(asDirectory, "keep.txt"), "utf8"), "keep");
 
-  // A directory is refused, and it is still there afterwards.
-  const asDirectory = join(root, "out");
-  mkdirSync(asDirectory);
-  writeFileSync(join(asDirectory, "keep.txt"), "keep");
-  const refusal = clearOutputFile(asDirectory);
-  assert.match(refusal, /is a directory/);
-  assert.equal(readFileSync(join(asDirectory, "keep.txt"), "utf8"), "keep");
+    // A stale file is removed.
+    const asFile = join(root, "findings.json");
+    writeFileSync(asFile, "{}");
+    assert.equal(clearOutputFile(asFile), null);
+    assert.equal(lstatSync(asFile, { throwIfNoEntry: false }), undefined);
 
-  // A stale file is removed.
-  const asFile = join(root, "findings.json");
-  writeFileSync(asFile, "{}");
-  assert.equal(clearOutputFile(asFile), null);
-  assert.equal(lstatSync(asFile, { throwIfNoEntry: false }), undefined);
+    // A path that *is* a directory, not a child of one: `--output .` resolves to
+    // the working directory, and refusing it is the case that protects a repo.
+    assert.match(clearOutputFile(root), /is a directory/);
 
-  // A dangling symlink is unlinked, not followed, and a missing path is fine.
-  // A path that *is* a directory, not a child of one: `--output .` resolves to
-  // the working directory, and refusing it is the case that protects a repo.
-  assert.match(clearOutputFile(root), /is a directory/);
-
-  const dangling = join(root, "dangling.json");
-  symlinkSync(join(root, "gone.json"), dangling);
-  assert.equal(clearOutputFile(dangling), null);
-  assert.equal(lstatSync(dangling, { throwIfNoEntry: false }), undefined);
-  assert.equal(clearOutputFile(join(root, "never-existed.json")), null);
-
-  rmSync(root, { force: true, recursive: true });
+    // A dangling symlink is unlinked, not followed, and a missing path is fine.
+    const dangling = join(root, "dangling.json");
+    symlinkSync(join(root, "gone.json"), dangling);
+    assert.equal(clearOutputFile(dangling), null);
+    assert.equal(lstatSync(dangling, { throwIfNoEntry: false }), undefined);
+    assert.equal(clearOutputFile(join(root, "never-existed.json")), null);
+  } finally {
+    rmSync(root, { force: true, recursive: true });
+  }
 });
 
 test("a budget stop is its own outcome, not an unknown failure", () => {
@@ -220,7 +217,7 @@ test("a budget stop is its own outcome, not an unknown failure", () => {
     comments: null,
   });
   assert.equal(budgetExhausted(stopped), true);
-  assert.match(budgetStopWarning(stopped), /exceeds budget 200000/);
+  assert.match(budgetStop(stopped).message, /exceeds budget 200000/);
   // It is not a provider failure, so the provider branch must not claim it.
   assert.equal(providerFailure("", "", stopped), false);
 });
@@ -228,9 +225,9 @@ test("a budget stop is its own outcome, not an unknown failure", () => {
 test("a run with no budget warning is not a budget stop", () => {
   const clean = JSON.stringify({ status: "complete", warnings: [], coverage: { failed: [] } });
   assert.equal(budgetExhausted(clean), false);
-  assert.equal(budgetStopWarning(clean), null);
+  assert.equal(budgetStop(clean), null);
   assert.equal(budgetExhausted(""), false);
-  assert.equal(budgetStopWarning("not json"), null);
+  assert.equal(budgetStop("not json"), null);
 });
 
 test("a budget stop counts even when the warning carries no message", () => {
@@ -242,7 +239,6 @@ test("a budget stop counts even when the warning carries no message", () => {
   });
   assert.equal(budgetExhausted(silent), true);
   assert.equal(budgetStop(silent).message, null);
-  assert.equal(budgetStopWarning(silent), null);
   // An empty or non-string message is the same as none.
   for (const message of ["", "   ", 7, null]) {
     const doc = JSON.stringify({ warnings: [{ type: "token_budget_reached", message }] });
@@ -257,6 +253,6 @@ test("a malformed warnings field says nothing instead of throwing", () => {
   for (const warnings of ["x", {}, 7, null, true, [7], [null], [{}], [{ type: "other" }]]) {
     const document = JSON.stringify({ status: "failed", warnings });
     assert.equal(budgetExhausted(document), false, `warnings=${JSON.stringify(warnings)}`);
-    assert.equal(budgetStopWarning(document), null, `warnings=${JSON.stringify(warnings)}`);
+    assert.equal(budgetStop(document), null, `warnings=${JSON.stringify(warnings)}`);
   }
 });
