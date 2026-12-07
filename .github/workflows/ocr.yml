@@ -108,6 +108,7 @@ jobs:
       - name: Configure the provider
         env:
           OCR_LLM_AUTH_TOKEN: ${{ secrets.OCR_LLM_AUTH_TOKEN }}
+          OCR_LLM_URL: ${{ secrets.OCR_LLM_URL }}
         run: |
           set -euo pipefail
           ocr config set provider custom
@@ -115,8 +116,6 @@ jobs:
           ocr config set custom_providers.suite.protocol openai
           ocr config set custom_providers.suite.model "${{ vars.OCR_LLM_MODEL }}"
           ocr config set custom_providers.suite.auth_token_cmd 'printf "%s" "$OCR_LLM_AUTH_TOKEN"'
-        env:
-          OCR_LLM_URL: ${{ secrets.OCR_LLM_URL }}
       - name: Review the merge base
         env:
           OCR_LLM_AUTH_TOKEN: ${{ secrets.OCR_LLM_AUTH_TOKEN }}
