@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 
 const EXCLUDES = [
   ".dev/**",
@@ -181,21 +182,98 @@ function printFindings(comments, limit = 10) {
   if (ranked.length > limit) console.log(`\n… ${ranked.length - limit} more in the JSON output`);
 }
 
-function providerFailure(stderr, stdout) {
-  const text = `${stderr}\n${stdout}`.toLowerCase();
-  return [
-    "quota",
-    "credit",
-    "spend limit",
-    "unauthorized",
-    "401",
-    "402",
-    "403",
-    "provider",
-    "connection refused",
-    "no such superapp",
-    "llm request timeout",
-  ].some((needle) => text.includes(needle));
+/**
+ * Whether a failed OCR run failed at the provider rather than in the review.
+ *
+ * Two questions, asked in that order:
+ *
+ * 1. **Structure first, from the file the CLI wrote.** `--output` means the
+ *    result document is on disk and nowhere else: `stdout` is empty, and both
+ *    streams are full of the review's own findings, which are full of braces. So
+ *    the one authoritative JSON is parsed once, and its
+ *    `coverage.failed[].classification` decides.
+ * 2. **Text only as a fallback,** for a failure that never wrote a document — a
+ *    crash, a connection that never opened. Those needles are the provider's own
+ *    wire forms (an error `type`, a class name), never a status number and never
+ *    ordinary English, because a comment about an `if (res.status === 429)`
+ *    retry branch must still print.
+ *
+ * Getting this backwards is the one failure that reads as success, so a finding
+ * must never land here and a provider failure must never exit 1 silently.
+ */
+export function providerFailure(stderr, stdout, resultText = "") {
+  const classifications = failedClassifications(resultText);
+  if (classifications.length > 0) return classifications.includes("provider");
+  return PROVIDER_PHRASES.some((needle) => `${stderr}\n${stdout}`.toLowerCase().includes(needle));
+}
+
+/** Phrases only a provider emits. Never a status number, never a bare noun. */
+const PROVIDER_PHRASES = [
+  "credit balance",
+  "insufficient credit",
+  "spend limit",
+  "monthly allowance",
+  "usage limit reached",
+  "rate_limited",
+  "authentication_error",
+  "entitlementerror",
+  "no such superapp",
+  "llm request timeout",
+  // The CLI's own wording when the endpoint never answered, measured:
+  // `llm request failed: Post "…": dial tcp …: connect: connection refused`.
+  "connection refused",
+  // OpenCode Go's own refusal: an endpoint that wants a session header answers
+  // 400, which is not a review problem and must not read as one.
+  "missingsessionid",
+];
+
+/**
+ * The failed-item classifications from the CLI's result document, or an empty
+ * array when the text holds none.
+ *
+ * An empty result means "there is no report to decide on", which sends the
+ * caller to the phrase list rather than inventing a verdict from a document that
+ * never finished being written.
+ */
+function failedClassifications(text) {
+  if (!text) return [];
+  let parsed;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return [];
+  }
+  const failed = parsed?.coverage?.failed;
+  if (!Array.isArray(failed) || failed.length === 0) return [];
+  return failed.map((item) => item?.classification).filter(Boolean);
+}
+
+/**
+ * The one place the delegation commands are printed. Both failure branches use
+ * it, so a changed flag or docs path cannot leave one of them stale.
+ */
+function printDelegationFallback(mode) {
+  console.error(
+    "Fallback is delegation mode with the superapp model:\n" +
+      `  ocr delegate preview --format json --exclude "${EXCLUDES}" ${mode.join(" ")}\n` +
+      `  ocr delegate rule ${mode.join(" ")} --format json <paths>\n` +
+      "then review the diffs per docs/developer/how-to/review.md.",
+  );
+}
+
+/**
+ * The CLI's result document, or "" when there is nothing readable there.
+ *
+ * `existsSync` is true for a directory, and a stale or partially-written file
+ * throws; either would abort the failure path with a stack trace instead of the
+ * caller-facing message, which is worse than deciding nothing.
+ */
+function readResultFile(path) {
+  try {
+    return readFileSync(path, "utf8");
+  } catch {
+    return "";
+  }
 }
 
 function main() {
@@ -240,7 +318,7 @@ function main() {
     process.stdout.write(check.stdout);
     process.stderr.write(check.stderr);
     if (!check.ok) {
-      console.error("\nOCR cannot reach its provider. See docs/reference/code-review.md.");
+      console.error("\nOCR cannot reach its provider. See docs/developer/how-to/review.md.");
       process.exit(2);
     }
   }
@@ -286,6 +364,12 @@ function main() {
   const stamp = new Date().toISOString().replaceAll(":", "-").replace(/\..+$/, "");
   const outFile = args.output ? resolve(process.cwd(), args.output) : join(outDir, `${stamp}.json`);
   mkdirSync(dirname(outFile), { recursive: true });
+  // A reused `--output` path can hold the previous run's document. Left in
+  // place, a failed run would be classified by a stranger's report, and a stale
+  // "provider" verdict turns a review fault into exit 2. `force` because the
+  // path may be a dangling symlink; `recursive` because it may be a directory,
+  // which `existsSync` reports as present.
+  if (args.output) rmSync(outFile, { force: true, recursive: true });
 
   const reviewArgs = [
     "review",
@@ -318,17 +402,27 @@ function main() {
   process.stderr.write(review.stderr);
 
   if (!review.ok) {
-    if (providerFailure(review.stderr, review.stdout)) {
-      console.error(
-        "\nOCR provider failed. No automatic retry: a quota loop burns the budget.\n" +
-          "Fallback is delegation mode with the superapp model:\n" +
-          `  ocr delegate preview --format json --exclude "${EXCLUDES}" ${mode.join(" ")}\n` +
-          `  ocr delegate rule ${mode.join(" ")} --format json <paths>\n` +
-          "then review the diffs per docs/operate/review.md.",
-      );
+    // The CLI writes its result to `--output`, not to stdout, so the document
+    // that classifies the failure is the file — when there is one. A stale or
+    // half-written file must not turn a failure report into a stack trace, so
+    // the read is guarded and an unreadable file simply decides nothing.
+    const written = readResultFile(outFile);
+    if (providerFailure(review.stderr, review.stdout, written)) {
+      console.error("\nOCR provider failed. No automatic retry: a quota loop burns the budget.");
+      printDelegationFallback(mode);
       process.exit(2);
     }
-    console.error("\nOCR review failed for a reason other than the provider.");
+    // A completed review is not a failure: it prints its findings and exits 0,
+    // so reaching here always means the run did not finish. The message names
+    // both causes rather than guessing, because an unfamiliar provider body
+    // lands here and the phrase list cannot be made loose enough to catch it
+    // without also catching a finding.
+    console.error(
+      "\nOCR did not finish. Its output matched no known provider failure, so treat it as\n" +
+        "either a provider fault or a review fault and read the output above before retrying.\n" +
+        "If the provider is at fault, the fallback is available.",
+    );
+    printDelegationFallback(mode);
     process.exit(1);
   }
 
@@ -361,4 +455,7 @@ function main() {
   console.log("\nReview-only. This is not the gate.");
 }
 
-main();
+// A review run is an edge; importing this file for `providerFailure` must not
+// start one. The `pathToFileURL` form is what the sibling scripts use: comparing
+// a decoded path to `process.argv[1]` breaks on a symlinked or relative argv.
+if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) main();
