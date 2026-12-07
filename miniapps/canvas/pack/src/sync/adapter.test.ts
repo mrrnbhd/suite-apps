@@ -192,8 +192,39 @@ describe("the pack's sync adapter", () => {
     expect(info.unreadable).toEqual({
       store: "group",
       message: "The group file exists but could not be understood.",
+      corrupt: true,
     });
     expect(info.problem).toBe("The group file exists but could not be understood.");
+  });
+
+  it("reports a refused read without offering to move the record aside", async () => {
+    // A permission failure answers the same question as corruption — the workspace may be
+    // shared — but moving the bytes aside cannot fix it. The pill must not say "local", and
+    // the quarantine door must stay closed.
+    const files = fakeFiles();
+    const groupPath = `sync/groups/${workspaceId}.mls`;
+    files.map.set(groupPath, new TextEncoder().encode("not a group"));
+    const read = files.read.bind(files);
+    files.read = async (path) => {
+      if (path === groupPath) throw new Error("permission denied");
+      return read(path);
+    };
+    const adapter = createPackSyncAdapter({
+      files,
+      relay: fakeRelay().relay,
+      workspaceId: () => workspaceId,
+    });
+
+    const info = await adapter.status();
+    expect(info.unreadable).toEqual({
+      store: "group",
+      message: "The group file could not be read.",
+      corrupt: false,
+    });
+
+    const refused = await adapter.quarantineRecord("group");
+    expect(refused.problem).toBe("Only a damaged record can be moved aside.");
+    expect(files.map.has(groupPath)).toBe(true);
   });
 
   it("quarantines the one record it reported, and only that one", async () => {

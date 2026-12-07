@@ -68,6 +68,7 @@ describe("TitleBar", () => {
         unreadable: {
           store: "group",
           message: "The group file exists but could not be understood.",
+          corrupt: true,
         },
       },
     });

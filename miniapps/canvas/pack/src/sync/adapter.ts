@@ -45,6 +45,14 @@ export interface PackSyncInfo {
     readonly store: SyncStoreName;
     /** The sentence the store wrote, for a log or a curl-up detail. */
     readonly message: string;
+    /**
+     * Whether the bytes exist but did not decode.
+     *
+     * A real I/O or permission failure is just as unknown, so the pill must not claim the
+     * workspace is local, but moving the record aside cannot fix a refused read. Only a
+     * corrupt record offers the quarantine action.
+     */
+    readonly corrupt: boolean;
   };
   readonly members: readonly {
     readonly deviceId: string;
@@ -98,22 +106,28 @@ const HUB_UNKNOWN = { running: false, address: null, scope: "loopback" } as cons
  * Which sync record a read failed on, when the failure says.
  *
  * The store's failure is a tagged value, so this reads the tag rather than matching a sentence.
- * A failure that is not a `SyncStoreError` (a socket refusing, a codec defect) is not a damaged
- * record and answers null: only a record on disk is a thing a person can clear.
+ * A failure that is not a `SyncStoreError` (a socket refusing, a codec defect) is not a record
+ * on disk. A read failure of either kind is worth reporting: an I/O error means the same
+ * question could not be answered, even though only corrupted bytes can be moved aside.
  */
 function unreadableRecordOf(
   error: unknown,
-): { readonly store: SyncStoreName; readonly message: string } | null {
+): { readonly store: SyncStoreName; readonly message: string; readonly corrupt: boolean } | null {
   if (typeof error !== "object" || error === null) return null;
   const candidate = error as {
     readonly _tag?: unknown;
     readonly store?: unknown;
+    readonly operation?: unknown;
     readonly corrupt?: unknown;
     readonly message?: unknown;
   };
-  if (candidate._tag !== "SyncStoreError" || candidate.corrupt !== true) return null;
+  if (candidate._tag !== "SyncStoreError" || candidate.operation !== "read") return null;
   if (typeof candidate.store !== "string" || typeof candidate.message !== "string") return null;
-  return { store: candidate.store as SyncStoreName, message: candidate.message };
+  return {
+    store: candidate.store as SyncStoreName,
+    message: candidate.message,
+    corrupt: candidate.corrupt === true,
+  };
 }
 
 export function createPackSyncAdapter(options: PackSyncAdapterOptions) {
@@ -215,8 +229,11 @@ export function createPackSyncAdapter(options: PackSyncAdapterOptions) {
       const workspace = options.workspaceId();
       const files = options.files;
       if (workspace === null || files === undefined) return off(serviceProblem ?? undefined);
-      if (unreadable?.store !== store) {
+      if (unreadable === undefined || unreadable.store !== store) {
         return off(serviceProblem ?? "That sync record is not the one that failed to read.");
+      }
+      if (!unreadable.corrupt) {
+        return off("Only a damaged record can be moved aside.");
       }
 
       const closing = service;

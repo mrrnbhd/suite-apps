@@ -114,6 +114,8 @@ export function SyncDialog({ open, onClose, defaultHost = LOCAL_HOST }: SyncDial
 
   const state = sync?.status ?? null;
   const unreadable = sync?.unreadable;
+  // Moving the record aside cannot fix a refused read, so only a corrupt record gets the box.
+  const quarantinable = unreadable?.corrupt === true ? unreadable : undefined;
   // `run` records the sentence from a thrown call; the adapter reports a refused quarantine as
   // `info.problem` instead, so both have to reach the one alert a person can see.
   const alert = problem ?? sync?.problem ?? null;
@@ -362,7 +364,7 @@ export function SyncDialog({ open, onClose, defaultHost = LOCAL_HOST }: SyncDial
           </p>
         )}
 
-        {unreadable === undefined ? null : (
+        {quarantinable === undefined ? null : (
           <div className="mt-3 rounded-md border border-[var(--hairline)] p-3">
             <p
               className="text-[length:var(--text-caption,11px)] text-[var(--ink-muted)]"
@@ -376,9 +378,9 @@ export function SyncDialog({ open, onClose, defaultHost = LOCAL_HOST }: SyncDial
               disabled={busy}
               data-testid="sync-quarantine-record"
               className="mt-2 rounded-md border border-[var(--hairline)] px-2.5 py-1 text-xs hover:bg-black/5 dark:hover:bg-white/10"
-              onClick={() => void run(() => quarantineSyncRecord(unreadable.store))}
+              onClick={() => void run(() => quarantineSyncRecord(quarantinable.store))}
             >
-              {quarantineLabel(unreadable.store)}
+              {quarantineLabel(quarantinable.store)}
             </button>
           </div>
         )}

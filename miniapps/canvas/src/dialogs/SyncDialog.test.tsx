@@ -19,6 +19,11 @@ function open(options: {
   friendLink?: string;
   relayUrl?: string | null;
   problem?: string;
+  unreadable?: {
+    store: "group" | "cursor" | "pending" | "relay" | "contacts";
+    message: string;
+    corrupt: boolean;
+  };
   sinceOpened?: {
     openedAt: string;
     updates: number;
@@ -38,6 +43,7 @@ function open(options: {
       relayUrl: options.relayUrl ?? null,
       kit: options.kit ?? null,
       ...(options.problem === undefined ? {} : { problem: options.problem }),
+      ...(options.unreadable === undefined ? {} : { unreadable: options.unreadable }),
       sinceOpened: options.sinceOpened ?? null,
     },
   });
@@ -67,6 +73,7 @@ describe("the sync dialog", () => {
         unreadable: {
           store: "group",
           message: "The group file exists but could not be understood.",
+          corrupt: true,
         },
       },
     });
@@ -81,6 +88,21 @@ describe("the sync dialog", () => {
 
     // The record that failed, named by the adapter — not a generic reset.
     expect(quarantineSyncRecord).toHaveBeenCalledWith("group");
+  });
+
+  it("explains a refused read without offering to move the record aside", () => {
+    // The pill must not claim "local", but a permission failure is not damage: there is no
+    // quarantine the person could usefully press.
+    open({
+      status: { state: "off" },
+      unreadable: {
+        store: "group",
+        message: "The group file could not be read.",
+        corrupt: false,
+      },
+    });
+    expect(screen.getAllByText(/could not be read/u)).toHaveLength(1);
+    expect(screen.queryByTestId("sync-quarantine-record")).toBeNull();
   });
 
   it("shows the adapter's sentence when a quarantine is refused", () => {
