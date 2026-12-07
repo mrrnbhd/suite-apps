@@ -1,7 +1,7 @@
 import { friendCodeLabel, parseContactInput } from "@suite/sync";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { syncPresentation } from "../feedback/syncState";
+import { syncPresentation, type UnreadableRecord } from "../feedback/syncState";
 import { useEscapeLayer } from "../shell/escapeLayers";
 import { useCanvasStore } from "../store/useCanvasStore";
 import {
@@ -38,7 +38,7 @@ const LOCAL_HOST = "ws://127.0.0.1:8787/sync";
  * the group is a different act from forgetting a contact list, and a person choosing between
  * them is entitled to know which they are doing.
  */
-function quarantineLabel(store: "group" | "cursor" | "pending" | "relay" | "contacts"): string {
+function quarantineLabel(store: UnreadableRecord): string {
   switch (store) {
     case "contacts":
       return "Start the contact list over";
@@ -50,6 +50,10 @@ function quarantineLabel(store: "group" | "cursor" | "pending" | "relay" | "cont
       return "Forget the relay address";
     case "group":
       return "Start this workspace's sync over";
+    default:
+      // The renderer's union is the adapter's, but a host that reports a new store name at
+      // runtime must not render a button with no label.
+      return "Start sync over";
   }
 }
 

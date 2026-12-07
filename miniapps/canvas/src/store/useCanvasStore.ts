@@ -3,7 +3,7 @@ import { CursorEphemeralStore } from "loro-prosemirror";
 import { create } from "zustand";
 import { TAB_ID } from "../collab/tabId";
 import { markBoot, measureBoot } from "../dev/bootTiming";
-import type { SyncState } from "../feedback/syncState";
+import type { SyncState, UnreadableRecord } from "../feedback/syncState";
 import { WorkspaceDocument } from "../graph/index.js";
 import { hostKind } from "../host/bridge";
 import { getSession } from "../session/session";
@@ -68,7 +68,7 @@ export interface SyncInfo {
    * A workspace whose group could not be read may be shared, so the pill must not say "local".
    */
   readonly unreadable?: {
-    readonly store: "group" | "cursor" | "pending" | "relay" | "contacts";
+    readonly store: UnreadableRecord;
     readonly message: string;
   };
 }
@@ -125,9 +125,7 @@ interface SyncBridge {
   syncDeclineKit(): Promise<unknown>;
   syncHub(): Promise<HubInfo | null>;
   /** Move one sync record this build could not read aside, so sync can start again. */
-  syncQuarantineRecord(
-    store: "group" | "cursor" | "pending" | "relay" | "contacts",
-  ): Promise<SyncInfo | null>;
+  syncQuarantineRecord(store: UnreadableRecord): Promise<SyncInfo | null>;
 }
 
 function syncBridge(): SyncBridge | null {
@@ -226,9 +224,7 @@ interface CanvasState {
    * with no door is a brick. This is the door: only the record the host named as unreadable can
    * be cleared, so it cannot be used to wipe a group that merely failed to connect.
    */
-  quarantineSyncRecord: (
-    store: "group" | "cursor" | "pending" | "relay" | "contacts",
-  ) => Promise<void>;
+  quarantineSyncRecord: (store: UnreadableRecord) => Promise<void>;
   /** Join from a link somebody shared. */
   joinWorkspace: (link: string, fingerprint?: string) => Promise<void>;
   /**
