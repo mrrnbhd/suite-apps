@@ -107,6 +107,11 @@ export function resolveExpectedPublicKey({
       throw new Error("--gate-proof needs the gate's throwaway public key.");
     }
     const actual = publicKeyOfSigningKey(privateKeyBase64);
+    if (typeof pinnedPublicKeyBase64 === "string" && actual === pinnedPublicKeyBase64.trim()) {
+      throw new Error(
+        "--gate-proof refuses the pinned release key: the gate signs with a throwaway key, never the one a release uses.",
+      );
+    }
     if (actual !== gateKey) {
       throw new Error("The signing key does not match the --gate-proof public key.");
     }

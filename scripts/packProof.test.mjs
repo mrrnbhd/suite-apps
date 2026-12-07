@@ -152,5 +152,15 @@ describe("the gate pack proof", () => {
         }),
       /does not match the --gate-proof public key/u,
     );
+    assert.throws(
+      () =>
+        resolveExpectedPublicKey({
+          privateKeyBase64: signing.secretKeyBase64,
+          pinnedPublicKeyBase64: signing.publicKeyBase64,
+          gateProofPublicKeyBase64: signing.publicKeyBase64,
+          keySupplied: true,
+        }),
+      /refuses the pinned release key/u,
+    );
   });
 });
