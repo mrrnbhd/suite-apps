@@ -206,6 +206,20 @@ describe("the nightly audit names what a person would otherwise check by hand", 
     assert.deepEqual(noBody.problems, []);
   });
 
+  it("reports an empty body as missing every heading", () => {
+    const result = auditIssue({
+      number: 1,
+      labels: ["kind:task", "priority:p1"],
+      state: "OPEN",
+      parent: 630,
+      body: "",
+      createdAt: "2026-12-09T10:00:00Z",
+    });
+    assert.deepEqual(result.problems, [
+      "task body is missing the Context, Done when, Verification headings",
+    ]);
+  });
+
   it("words a single missing heading in the singular", () => {
     const result = auditIssue({
       number: 1,
@@ -298,7 +312,12 @@ describe("the nightly audit names what a person would otherwise check by hand", 
       "utf8",
     );
     for (const { label } of REQUIRED_TASK_HEADINGS) {
-      assert.match(template, new RegExp(`label: ${label}\\b`), `task.yml lost the ${label} field`);
+      const escaped = label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      assert.match(
+        template,
+        new RegExp(`^\\s*label: ${escaped}\\s*$`, "m"),
+        `task.yml lost the exact ${label} field`,
+      );
     }
   });
 

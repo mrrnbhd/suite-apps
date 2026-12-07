@@ -233,8 +233,13 @@ export function auditIssue({ number, labels, state, parent, body, createdAt }) {
     problems.push("a task with no parent epic");
   }
 
-  // The body shape, only where a body was supplied. Callers that do not fetch one
-  // keep the label and parent checks rather than reporting a false gap.
+  // The body shape, for every task whose body was fetched.
+  //
+  // `null` and `undefined` mean "not fetched", which happens in callers that keep
+  // the label and parent checks; an empty string means "fetched, and empty", which
+  // is the worst case and is reported as missing all three headings. The audit's
+  // own fetch coerces a null GraphQL body to "", so an issue with no body at all
+  // lands on the reporting side, not the exempt one.
   if (
     body !== undefined &&
     body !== null &&
