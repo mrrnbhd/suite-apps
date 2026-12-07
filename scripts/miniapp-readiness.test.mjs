@@ -4,10 +4,8 @@ import {
   archivePathFor,
   entryProblems,
   formatMatrix,
-  parseBuildOutput,
   READINESS_MINIAPPS,
   summarizeContributions,
-  summarizeManifest,
   summarizeTestReport,
 } from "./miniapp-readiness.mjs";
 
@@ -18,27 +16,6 @@ function builtPage(extra = "") {
 }
 
 describe("the miniapp readiness command", () => {
-  it("reads the archive line a miniapp builder prints", () => {
-    const text = [
-      "✓ built in 413ms",
-      "/repo/miniapps/budget/.dev/budget-0.4.2.suiteminiapp  6 files  5013939 bytes  id=budget v0.4.2",
-      "/repo/miniapps/budget/.dev/budget-0.4.2.suiteminiapp.sha256  9477e84e8ee399ae3c1aa19888f65f242e80c2efa2ec4e345c91aaf273c16e93",
-      "miniapps for: desktop, mobile",
-    ].join("\n");
-    assert.deepEqual(parseBuildOutput(text), {
-      archivePath: "/repo/miniapps/budget/.dev/budget-0.4.2.suiteminiapp",
-      fileCount: 6,
-      totalBytes: 5013939,
-      id: "budget",
-      version: "0.4.2",
-      sha256: "9477e84e8ee399ae3c1aa19888f65f242e80c2efa2ec4e345c91aaf273c16e93",
-    });
-  });
-
-  it("returns null when a build printed no archive", () => {
-    assert.equal(parseBuildOutput("vite: done\n"), null);
-  });
-
   it("names the archive from the app, its version and the repository root", () => {
     const budget = READINESS_MINIAPPS.find((miniapp) => miniapp.app === "budget");
     assert.ok(budget);
@@ -48,34 +25,16 @@ describe("the miniapp readiness command", () => {
     );
   });
 
-  it("summarises capabilities, optional capabilities, contributions and documents", () => {
-    const manifest = {
-      id: "planner",
-      name: "Suite Planner",
-      version: "0.5.2",
-      platforms: ["desktop", "mobile"],
-      capabilities: ["documents", "files"],
-      optionalCapabilities: ["commands"],
-      contributions: {
-        providers: [{ kind: "commands" }, { kind: "scopes" }],
-        commands: [{ id: "planner.today" }],
-      },
-      documents: [{ id: "workspace", format: "suite.planner", version: 2, mode: "multi" }],
-      files: [{ path: "index.html" }, { path: "assets/app.js" }],
-    };
-    assert.deepEqual(summarizeManifest(manifest), {
-      id: "planner",
-      name: "Suite Planner",
-      version: "0.5.2",
-      platforms: ["desktop", "mobile"],
-      capabilities: ["documents", "files"],
-      optionalCapabilities: ["commands"],
-      contributions: "commands:1, providers:2",
-      documents: [{ id: "workspace", format: "suite.planner", version: 2, mode: "multi" }],
-      fileCount: 2,
-    });
+  it("summarises a contribution map", () => {
     assert.equal(summarizeContributions(undefined), "none");
     assert.equal(summarizeContributions({}), "none");
+    assert.equal(
+      summarizeContributions({
+        providers: [{ kind: "commands" }, { kind: "scopes" }],
+        commands: [{ id: "planner.today" }],
+      }),
+      "commands:1, providers:2",
+    );
   });
 
   it("refuses an entry that would not launch as a miniapp", () => {

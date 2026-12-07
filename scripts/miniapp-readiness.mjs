@@ -89,48 +89,6 @@ export const READINESS_MINIAPPS = PACK_MINIAPPS.filter(
   (pack) => READINESS_SUITES[pack.app] !== undefined,
 ).map((pack) => ({ ...pack, ...READINESS_SUITES[pack.app] }));
 
-/**
- * The last line of `scripts/*-miniapp.mjs` output that names the signed archive.
- *
- * The builders print a human block, so this reads the line rather than the
- * exit code alone: a run that wrote no archive has not proved anything.
- */
-export function parseBuildOutput(text) {
-  const archive = /^(.*\.suiteminiapp)\s+(\d+) files\s+(\d+) bytes\s+id=(\S+) v(\S+)\s*$/mu.exec(
-    text ?? "",
-  );
-  if (archive === null) return null;
-  const sha = /^(.*\.suiteminiapp)\.sha256\s+([0-9a-f]{64})\s*$/mu.exec(text);
-  return {
-    archivePath: archive[1],
-    fileCount: Number(archive[2]),
-    totalBytes: Number(archive[3]),
-    id: archive[4],
-    version: archive[5],
-    sha256: sha?.[2] ?? null,
-  };
-}
-
-/** The facts a report needs from a signed manifest, without copying the whole file list. */
-export function summarizeManifest(manifest) {
-  return {
-    id: manifest.id,
-    name: manifest.name,
-    version: manifest.version,
-    platforms: manifest.platforms ?? [],
-    capabilities: manifest.capabilities ?? [],
-    optionalCapabilities: manifest.optionalCapabilities ?? [],
-    contributions: summarizeContributions(manifest.contributions),
-    documents: (manifest.documents ?? []).map((document) => ({
-      id: document.id,
-      format: document.format,
-      version: document.version,
-      mode: document.mode,
-    })),
-    fileCount: manifest.files.length,
-  };
-}
-
 /** The test-file facts from a Vitest JSON report, checked against the files a miniapp claims. */
 export function summarizeTestReport(report, expectedFiles) {
   const results = new Map(
