@@ -62,7 +62,6 @@ const STORE_VERB = {
 export const SyncGroupOperation = Schema.Literals([
   "create",
   "identity",
-  "key-package",
   "add-device",
   "apply-commit",
   "join",
