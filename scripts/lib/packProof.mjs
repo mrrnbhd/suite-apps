@@ -450,9 +450,10 @@ export async function provePack(pack, { root = ROOT, signing, build = true } = {
 
     const result = buildPack(pack, { root, outPath: archivePath, signing });
     if (result.status !== 0) {
+      const spawnError = result.error === null ? "" : ` (${result.error.message})`;
       return failure(
         pack,
-        `build exited ${result.status}\n${tail(`${result.stdout}\n${result.stderr}`)}`,
+        `build exited ${result.status}${spawnError}\n${tail(`${result.stdout}\n${result.stderr}`)}`,
         {
           version: source.version,
           buildOk: false,
