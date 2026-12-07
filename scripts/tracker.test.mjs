@@ -7,13 +7,17 @@
  * only thing left untested, and `scripts/gate.mjs` runs this file with the rest.
  */
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import {
   auditIssue,
   auditReport,
+  BODY_RULE_FROM,
+  bodyRuleApplies,
   checkPullRequest,
   closedIssues,
   exemptionFrom,
+  REQUIRED_TASK_HEADINGS,
   stripFences,
 } from "./tracker.mjs";
 
@@ -140,6 +144,128 @@ describe("the nightly audit names what a person would otherwise check by hand", 
     assert.deepEqual(result.problems, []);
   });
 
+  it("flags a task body without Context, Done when or Verification", () => {
+    const result = auditIssue({
+      number: 1,
+      labels: ["kind:task", "priority:p1"],
+      state: "OPEN",
+      parent: 630,
+      body: "## Proposal\n\nSplit the stages.\n\n## Acceptance\n\nA failure names its stage.",
+      createdAt: "2026-12-09T10:00:00Z",
+    });
+    assert.deepEqual(result.problems, [
+      "task body is missing the Context, Done when, Verification headings",
+    ]);
+  });
+
+  it("accepts a task body with the three headings, in any case and depth", () => {
+    const result = auditIssue({
+      number: 1,
+      labels: ["kind:task", "priority:p1"],
+      state: "OPEN",
+      parent: 630,
+      body: "## Context\n\nWhy.\n\n### Done when\n\nWhat.\n\n## verification\n\n`node scripts/gate.mjs --only canvas`",
+      createdAt: "2026-12-09T10:00:00Z",
+    });
+    assert.deepEqual(result.problems, []);
+  });
+
+  it("ignores a heading that appears inside a fenced block", () => {
+    const result = auditIssue({
+      number: 1,
+      labels: ["kind:task", "priority:p1"],
+      state: "OPEN",
+      parent: 630,
+      body: "## Context\n\nWhy.\n\n```md\n## Done when\n## Verification\n```",
+      createdAt: "2026-12-09T10:00:00Z",
+    });
+    assert.deepEqual(result.problems, [
+      "task body is missing the Done when, Verification headings",
+    ]);
+  });
+
+  it("accepts a closing ATX hash run, and a null body counts as no body", () => {
+    const closed = auditIssue({
+      number: 1,
+      labels: ["kind:task", "priority:p1"],
+      state: "OPEN",
+      parent: 630,
+      body: "## Context ##\n\nWhy.\n\n## Done when ##\n\nWhat.\n\n## Verification ##\n\nCommand.",
+      createdAt: "2026-12-09T10:00:00Z",
+    });
+    assert.deepEqual(closed.problems, []);
+
+    const noBody = auditIssue({
+      number: 2,
+      labels: ["kind:task", "priority:p1"],
+      state: "OPEN",
+      parent: 630,
+      body: null,
+      createdAt: "2026-12-09T10:00:00Z",
+    });
+    assert.deepEqual(noBody.problems, []);
+  });
+
+  it("reports an empty body as missing every heading", () => {
+    const result = auditIssue({
+      number: 1,
+      labels: ["kind:task", "priority:p1"],
+      state: "OPEN",
+      parent: 630,
+      body: "",
+      createdAt: "2026-12-09T10:00:00Z",
+    });
+    assert.deepEqual(result.problems, [
+      "task body is missing the Context, Done when, Verification headings",
+    ]);
+  });
+
+  it("words a single missing heading in the singular", () => {
+    const result = auditIssue({
+      number: 1,
+      labels: ["kind:task", "priority:p1"],
+      state: "OPEN",
+      parent: 630,
+      body: "## Context\n\nWhy.\n\n## Done when\n\nWhat.",
+      createdAt: "2026-12-09T10:00:00Z",
+    });
+    assert.deepEqual(result.problems, ["task body is missing the Verification heading"]);
+  });
+
+  it("normalises headings: deeper levels ignored, tabs and runs of spaces collapsed", () => {
+    const result = auditIssue({
+      number: 1,
+      labels: ["kind:task", "priority:p1"],
+      state: "OPEN",
+      parent: 630,
+      body: "##   Context\t\n\nWhy.\n\n#### Done when\n\nIgnored, too deep.\n\n## Done\t when\n\nWhat.\n\n## Verification\n\nCommand.",
+      createdAt: "2026-12-09T10:00:00Z",
+    });
+    assert.deepEqual(result.problems, []);
+  });
+
+  it("leaves the body rule to the caller that fetched a body", () => {
+    const result = auditIssue({
+      number: 1,
+      labels: ["kind:task", "priority:p1"],
+      state: "OPEN",
+      parent: 630,
+    });
+    assert.deepEqual(result.problems, []);
+  });
+
+  it("does not hold an issue opened before the rule to it", () => {
+    const result = auditIssue({
+      number: 602,
+      labels: ["kind:task", "priority:p2"],
+      state: "OPEN",
+      parent: 675,
+      body: "## Proposal\n\nShard the rows.",
+      createdAt: "2026-12-03T10:00:00Z",
+    });
+    assert.deepEqual(result.problems, []);
+  });
+
   it("exempts an epic, an idea and a closed issue from the parent rule", () => {
     for (const issue of [
       { number: 1, labels: ["kind:epic"], state: "OPEN", parent: null },
@@ -164,6 +290,35 @@ describe("the nightly audit names what a person would otherwise check by hand", 
     const result = auditIssue({ number: 644, labels: [], state: "OPEN", parent: null });
     assert.equal(result.problems.length, 1);
     assert.match(result.problems[0], /no kind label/);
+  });
+
+  it("derives the cutoff fixtures from the constant, and proves the boundary", () => {
+    const before = new Date(Date.parse(BODY_RULE_FROM) - 1000).toISOString();
+    const at = BODY_RULE_FROM;
+    const after = new Date(Date.parse(BODY_RULE_FROM) + 1000).toISOString();
+    assert.equal(bodyRuleApplies(before), false);
+    assert.equal(bodyRuleApplies(at), true);
+    assert.equal(bodyRuleApplies(after), true);
+    // A missing or unparseable date fails safe: the issue is held to the rule.
+    assert.equal(bodyRuleApplies(undefined), true);
+    assert.equal(bodyRuleApplies("not a date"), true);
+  });
+
+  it("keeps the required headings in step with the task template", () => {
+    // The template is the source of the labels; a reword there must fail here
+    // rather than silently reporting every new task as incomplete.
+    const template = readFileSync(
+      new URL("../.github/ISSUE_TEMPLATE/task.yml", import.meta.url),
+      "utf8",
+    );
+    for (const { label } of REQUIRED_TASK_HEADINGS) {
+      const escaped = label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      assert.match(
+        template,
+        new RegExp(`^\\s*label: ${escaped}\\s*$`, "m"),
+        `task.yml lost the exact ${label} field`,
+      );
+    }
   });
 
   it("reports only the issues that failed", () => {

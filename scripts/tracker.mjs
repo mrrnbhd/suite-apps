@@ -149,13 +149,73 @@ export function checkPullRequest({ body, labels }) {
 }
 
 /**
+ * The three headings a task body must carry, matched case-insensitively.
+ *
+ * Kept to three on purpose. `Context`, `Done when` and `Verification` are what a
+ * pull request cannot supply later: why the change exists, what must be true, and
+ * the command that proves it. A longer list would stop being read, and the point
+ * of the audit is that a person acts on it.
+ */
+export const REQUIRED_TASK_HEADINGS = [
+  { key: "context", label: "Context" },
+  { key: "done when", label: "Done when" },
+  { key: "verification", label: "Verification" },
+];
+
+/**
+ * When the body rule starts applying.
+ *
+ * The 58 tasks opened before this date were written without a template, and the
+ * epic rewrite replaces them rather than editing them in place. Holding the whole
+ * backlog to a rule it never had would fill the nightly report with 47 lines that
+ * nobody acts on, which is how a check stops being read.
+ *
+ * Set to the day the rule landed, not a later day: a future cutoff would leave
+ * the check inert while reading as live, which is the worse of the two failures.
+ * Everything opened from that day forward is held to it.
+ */
+export const BODY_RULE_FROM = "2026-12-07T00:00:00Z";
+
+/** The `##` headings a body carries, lowercased and trimmed.
+ *
+ * Fenced code is stripped first, like every other claim detector here: a task
+ * that pastes a snippet containing `## Verification` must not satisfy the check.
+ */
+export function headingsOf(body) {
+  const prose = stripFences(String(body ?? ""));
+  return [...prose.matchAll(/^#{2,3}[ \t]+(.+?)[ \t]*$/gm)].map((match) =>
+    match[1]
+      // An ATX heading may close with a run of `#`, optionally spaced: `## Context ##`.
+      .replace(/[ \t]+#+[ \t]*$/, "")
+      .replace(/\s+/g, " ")
+      .trim()
+      .toLowerCase(),
+  );
+}
+
+/**
+ * Whether an issue is new enough for the body rule.
+ *
+ * Parsed rather than compared as strings: the string form is only correct while
+ * GitHub emits exactly `YYYY-MM-DDTHH:MM:SSZ`, and a missing date would sort
+ * before the cutoff and exempt the issue silently. No date is treated as new, so
+ * the rule fails safe.
+ */
+export function bodyRuleApplies(createdAt) {
+  if (!createdAt) return true;
+  const at = Date.parse(createdAt);
+  if (Number.isNaN(at)) return true;
+  return at >= Date.parse(BODY_RULE_FROM);
+}
+
+/**
  * The verdict for one issue in the nightly audit.
  *
  * Only the invariants a person would otherwise have to check by hand. An issue
  * may be intentionally unlabeled while it is being triaged, so the audit reports
  * it rather than pretending the tree is clean.
  */
-export function auditIssue({ number, labels, state, parent }) {
+export function auditIssue({ number, labels, state, parent, body, createdAt }) {
   const names = labels ?? [];
   const problems = [];
 
@@ -171,6 +231,29 @@ export function auditIssue({ number, labels, state, parent }) {
   // is about. An epic, an idea and a closed issue are exempt.
   if (state === "OPEN" && kinds.includes("kind:task") && (parent ?? null) === null) {
     problems.push("a task with no parent epic");
+  }
+
+  // The body shape, for every task whose body was fetched.
+  //
+  // `null` and `undefined` mean "not fetched", which happens in callers that keep
+  // the label and parent checks; an empty string means "fetched, and empty", which
+  // is the worst case and is reported as missing all three headings. The audit's
+  // own fetch coerces a null GraphQL body to "", so an issue with no body at all
+  // lands on the reporting side, not the exempt one.
+  if (
+    body !== undefined &&
+    body !== null &&
+    state === "OPEN" &&
+    kinds.includes("kind:task") &&
+    bodyRuleApplies(createdAt)
+  ) {
+    const headings = headingsOf(body);
+    const missing = REQUIRED_TASK_HEADINGS.filter(({ key }) => !headings.includes(key));
+    if (missing.length > 0) {
+      const noun = missing.length === 1 ? "heading" : "headings";
+      const missingLabels = missing.map(({ label }) => label).join(", ");
+      problems.push(`task body is missing the ${missingLabels} ${noun}`);
+    }
   }
 
   return { number, problems };
@@ -202,7 +285,7 @@ function openIssues() {
       repository(owner: "mrrnbhd", name: "suite-apps") {
         issues(states: OPEN, first: 100, after: $cursor) {
           pageInfo { hasNextPage endCursor }
-          nodes { number state labels(first: 20) { nodes { name } } parent { number } }
+          nodes { number state body createdAt labels(first: 20) { nodes { name } } parent { number } }
         }
       }
     }`;
@@ -217,6 +300,8 @@ function openIssues() {
       issues.push({
         number: node.number,
         state: node.state,
+        body: node.body ?? "",
+        createdAt: node.createdAt ?? "",
         labels: node.labels.nodes.map((label) => label.name),
         parent: node.parent?.number ?? null,
       });
