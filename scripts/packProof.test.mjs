@@ -225,6 +225,9 @@ describe("the gate pack proof", () => {
     );
     assert.equal(proof.ok, false);
     assert.equal(proof.archiveMissing, true);
+    const outcome = packRowOutcome({ checkOk: true, proof });
+    assert.equal(outcome.ok, false);
+    assert.match(outcome.detail, /pack proof failed/u);
   });
 
   it("shares one gate key between concurrent callers", async () => {
