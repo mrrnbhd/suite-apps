@@ -21,7 +21,6 @@ function open(options: {
   problem?: string;
   unreadable?: {
     store: "group" | "cursor" | "pending" | "relay" | "contacts";
-    message: string;
     corrupt: boolean;
   };
   sinceOpened?: {
@@ -72,7 +71,6 @@ describe("the sync dialog", () => {
         contacts: [],
         unreadable: {
           store: "group",
-          message: "The group file exists but could not be understood.",
           corrupt: true,
         },
       },
@@ -97,7 +95,6 @@ describe("the sync dialog", () => {
       status: { state: "off" },
       unreadable: {
         store: "group",
-        message: "The group file could not be read.",
         corrupt: false,
       },
     });

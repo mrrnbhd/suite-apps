@@ -69,7 +69,6 @@ export interface SyncInfo {
    */
   readonly unreadable?: {
     readonly store: UnreadableRecord;
-    readonly message: string;
     /** Only a corrupt record can be moved aside; a refused read cannot. */
     readonly corrupt: boolean;
   };
