@@ -32,12 +32,12 @@ published and tested.
 | Platform | Form | Tier | Build runner | Test | Distribution |
 | --- | --- | --- | --- | --- | --- |
 | Linux x86_64 | Flatpak | 1 | `ubuntu-latest` | Full gate, e2e, clean install | Own Flatpak remote |
-| Android arm64 | APK | 1 | `ubuntu-latest` | Unit, Revyl emulator smoke, install | GitHub release |
+| Android arm64 | APK | 1 | `ubuntu-latest` | Unit, install; a device smoke is a person's pass | GitHub release |
 | Linux aarch64 | Flatpak | 2 | `ubuntu-24.04-arm` | Build, install smoke | Test remote; publish when the remote carries it |
-| Android x86_64 | APK | 2 | `ubuntu-latest` | Revyl emulator | Test only |
+| Android x86_64 | APK | 2 | `ubuntu-latest` | Local emulator | Test only |
 | Windows x64 | Unsigned NSIS installer | 1 | `windows-latest` | Build, silent install, launch smoke | GitHub release, beside the Flatpak |
 | macOS arm64 | Unsigned zip/dmg | 2 | `macos-latest` | Build, Electron smoke | Test artifact only |
-| iOS simulator | Simulator app | 2 | `macos-latest` + Revyl | Build, simulator smoke | Test artifact only |
+| iOS simulator | Simulator app | 2 | `macos-latest` | Build; a simulator smoke is a person's pass | Test artifact only |
 | Windows arm64 | Unsigned zip | 3 | `windows-11-arm` | Build-only | None |
 | macOS Intel | Unsigned zip | 3 | `macos-15-intel` | Build-only | None |
 | iOS device | — | 3 | Future | Future | Apple signing/TestFlight later |
@@ -62,7 +62,7 @@ release. A Tier 2 failure opens an issue and blocks that platform's artifact, no
 | Android SDK | [`variables.gradle`](../../superapps/go/android/variables.gradle) | Target the current API; revisit minSdk when device data supports a higher floor |
 | macOS | Electron's current minimum | Unsigned builds; notarization later |
 | Windows | Electron's current minimum | Unsigned builds; Authenticode later |
-| iOS | Revyl's simulator runtime | Simulator only; device support later |
+| iOS | The simulator runtime bundled with Xcode | Simulator only; device support later |
 
 **P3.1** A version is never restated in prose as a promise; the table names the current line and the
 policy. The exact version lives in `package.json`, the Gradle files or the manifest.
@@ -79,7 +79,7 @@ pre-release, and the channel is the branch. Publish to the signed OSTree remote;
 
 **Android.** `ubuntu-latest` runs the Gradle release build. The release key signs stable and
 pre-release; the certificate digest is pinned. Publish the APK and checksum to GitHub Releases.
-Revyl runs the emulator smoke.
+A device or emulator smoke is a person's pass; no remote device lane runs one.
 
 **Windows.** `windows-latest` runs the Electron build unsigned. The release artifact is a per-user
 NSIS installer with its own channel identity (`run.suite.desk`, or `run.suite.<channel>.desk` on a
@@ -97,15 +97,16 @@ attaches it to its own page without an SBOM or attestation.
 says Gatekeeper will block it until the person allows it. No notarization, no auto-update, no public
 stable. Use `macos-15-intel` only when a build needs more than 3 CPU/7 GB.
 
-**iOS.** `macos-latest` builds the simulator app; Revyl runs it on a simulator. No device build, no
+**iOS.** `macos-latest` builds the simulator app; a person runs it on a simulator. No device build, no
 TestFlight, no App Store. A device target is a future Apple-signing decision.
 
-**Revyl.** Use the free plan for iOS simulator and Android emulator sessions. Run it on nightly,
-preview and release candidates, not every pull request. A session leaves screenshots and a verdict;
-link it from the release check.
+**Remote device lanes.** None. The Android emulator and the iOS simulator run on a person's machine
+when a release needs that pass; the repository holds no device provider configuration and no
+GitHub App check for one. A cloud device lane is a future decision, and its cost is the reason it
+was retired once already.
 
-**P4.1** Revyl Proof of Changes is a GitHub App check on the pull request, not a workflow job. It
-builds and runs the app on a cloud device; its check is evidence, not a required check in v1.
+**P4.1** A mobile proof of changes is a person's pass, recorded where the change needs it. It is not
+a workflow job and not a required check.
 
 **P4.2** A macOS or iOS test artifact attaches to a draft or pre-release with its checksum; it is
 never presented as a stable download. The Windows installer is a shipped row on all four channels: it
@@ -119,7 +120,7 @@ so.
 | Tier | Required evidence |
 | --- | --- |
 | 1 | Unit, typecheck, build, e2e on the affected app, clean install, signature check (on Windows: the SHA-256 in the release manifest and the build provenance attestation; Authenticode is not available yet) |
-| 2 | Build, unit/smoke, launch and one happy path; Revyl for mobile |
+| 2 | Build, unit/smoke, launch and one happy path; a mobile device pass is a person's |
 | 3 | Build only; failure reported with the exact error |
 
 **P5.1** A Tier 1 platform with no install test is not Tier 1. A Tier 2 platform with no launch test
