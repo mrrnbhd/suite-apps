@@ -10,7 +10,7 @@ import {
   verifyMiniappSignature,
 } from "@suite/miniapp";
 import { readMiniappArchive } from "@suite/superapp-runtime/superapp";
-import { bundleMiniapp, publicKeyOfSigningKey, resolveExpectedPublicKey } from "./miniapp.mjs";
+import { bundleMiniapp } from "./miniapp.mjs";
 import { checkEntry, manifestFor } from "./planner-miniapp.mjs";
 
 const decoder = new TextDecoder();
@@ -102,43 +102,6 @@ describe("the signed Planner miniapp", () => {
         outPath: join(directory, "refused.suiteminiapp"),
       }),
       /does not match the expected public key/u,
-    );
-  });
-
-  it("the shared resolver keeps the pinned path", async () => {
-    const signing = await generateMiniappKeyPair();
-    const other = await generateMiniappKeyPair();
-    const publicHalf = publicKeyOfSigningKey(signing.secretKeyBase64);
-    assert.equal(publicHalf, signing.publicKeyBase64);
-    assert.equal(
-      resolveExpectedPublicKey({
-        privateKeyBase64: signing.secretKeyBase64,
-        pinnedPublicKeyBase64: publicHalf,
-        gateProofPublicKeyBase64: undefined,
-        keySupplied: false,
-      }),
-      publicHalf,
-    );
-
-    assert.throws(
-      () =>
-        resolveExpectedPublicKey({
-          privateKeyBase64: signing.secretKeyBase64,
-          pinnedPublicKeyBase64: other.publicKeyBase64,
-          gateProofPublicKeyBase64: undefined,
-          keySupplied: false,
-        }),
-      /does not match SUITE_MINIAPP_PUBLIC_KEY/u,
-    );
-    assert.throws(
-      () =>
-        resolveExpectedPublicKey({
-          privateKeyBase64: signing.secretKeyBase64,
-          pinnedPublicKeyBase64: "",
-          gateProofPublicKeyBase64: undefined,
-          keySupplied: false,
-        }),
-      /nothing to check the key against/u,
     );
   });
 });

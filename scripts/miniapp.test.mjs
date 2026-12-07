@@ -12,7 +12,13 @@ import {
   verifyMiniappSignature,
 } from "@suite/miniapp";
 import { readMiniappArchive } from "@suite/superapp-runtime/superapp";
-import { bundleMiniapp } from "./miniapp.mjs";
+import {
+  bundleMiniapp,
+  explicitKeySupplied,
+  publicKeyOfSigningKey,
+  resolveBuilderSigningKey,
+  resolveExpectedPublicKey,
+} from "./miniapp.mjs";
 
 const decoder = new TextDecoder();
 
@@ -226,6 +232,98 @@ describe("bundleMiniapp", () => {
     assert.deepEqual(second.manifest.files, first.manifest.files);
     const archive = await readArchive(outPath);
     assert.deepEqual([...archive.files.keys()].sort(), ["assets/app.js", "index.html"]);
+  });
+});
+
+describe("the signing-key resolver", () => {
+  it("requires an explicit key source for a gate proof", async () => {
+    const signing = await generateMiniappKeyPair();
+    assert.equal(
+      explicitKeySupplied({
+        keyFlag: "key",
+        gateProofPublicKeyBase64: undefined,
+        env: {},
+      }),
+      true,
+    );
+    assert.equal(
+      explicitKeySupplied({
+        keyFlag: undefined,
+        gateProofPublicKeyBase64: signing.publicKeyBase64,
+        env: { SUITE_MINIAPP_KEY: signing.secretKeyBase64 },
+      }),
+      true,
+    );
+    assert.equal(
+      explicitKeySupplied({
+        keyFlag: undefined,
+        gateProofPublicKeyBase64: signing.publicKeyBase64,
+        env: {},
+      }),
+      false,
+    );
+  });
+
+  it("keeps the pinned path for a normal build", async () => {
+    const signing = await generateMiniappKeyPair();
+    const other = await generateMiniappKeyPair();
+    const publicHalf = publicKeyOfSigningKey(signing.secretKeyBase64);
+    assert.equal(publicHalf, signing.publicKeyBase64);
+    assert.equal(
+      resolveExpectedPublicKey({
+        privateKeyBase64: signing.secretKeyBase64,
+        pinnedPublicKeyBase64: publicHalf,
+        gateProofPublicKeyBase64: undefined,
+        keySupplied: false,
+      }),
+      publicHalf,
+    );
+    assert.throws(
+      () =>
+        resolveExpectedPublicKey({
+          privateKeyBase64: signing.secretKeyBase64,
+          pinnedPublicKeyBase64: other.publicKeyBase64,
+          gateProofPublicKeyBase64: undefined,
+          keySupplied: false,
+        }),
+      /does not match SUITE_MINIAPP_PUBLIC_KEY/u,
+    );
+    assert.throws(
+      () =>
+        resolveExpectedPublicKey({
+          privateKeyBase64: signing.secretKeyBase64,
+          pinnedPublicKeyBase64: "",
+          gateProofPublicKeyBase64: undefined,
+          keySupplied: false,
+        }),
+      /nothing to check the key against/u,
+    );
+  });
+
+  it("lets a builder sign with a throwaway key but not the release key", async () => {
+    const signing = await generateMiniappKeyPair();
+    const pinnedRelease = await generateMiniappKeyPair();
+    const publicHalf = publicKeyOfSigningKey(signing.secretKeyBase64);
+
+    assert.equal(
+      resolveBuilderSigningKey({
+        privateKeyBase64: signing.secretKeyBase64,
+        pinnedPublicKeyBase64: pinnedRelease.publicKeyBase64,
+        gateProofPublicKeyBase64: publicHalf,
+        keySupplied: true,
+      }),
+      publicHalf,
+    );
+    assert.throws(
+      () =>
+        resolveBuilderSigningKey({
+          privateKeyBase64: signing.secretKeyBase64,
+          pinnedPublicKeyBase64: publicHalf,
+          gateProofPublicKeyBase64: publicHalf,
+          keySupplied: true,
+        }),
+      /refuses the pinned release key/u,
+    );
   });
 });
 

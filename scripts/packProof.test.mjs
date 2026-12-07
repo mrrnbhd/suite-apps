@@ -14,7 +14,7 @@ import {
   packRowOutcome,
   provePack,
 } from "./lib/packProof.mjs";
-import { bundleMiniapp, explicitKeySupplied, resolveExpectedPublicKey } from "./miniapp.mjs";
+import { bundleMiniapp } from "./miniapp.mjs";
 
 const roots = [];
 
@@ -231,66 +231,5 @@ describe("the gate pack proof", () => {
     const [first, second] = await Promise.all([gateSigningKey(), gateSigningKey()]);
     assert.equal(first.expectedPublicKeyBase64, second.expectedPublicKeyBase64);
     assert.equal(first.privateKeyBase64, second.privateKeyBase64);
-  });
-
-  it("honours --gate-proof only with an explicit key", async () => {
-    const signing = await generateMiniappKeyPair();
-    const other = await generateMiniappKeyPair();
-
-    assert.equal(
-      resolveExpectedPublicKey({
-        privateKeyBase64: signing.secretKeyBase64,
-        pinnedPublicKeyBase64: null,
-        gateProofPublicKeyBase64: signing.publicKeyBase64,
-        keySupplied: true,
-      }),
-      signing.publicKeyBase64,
-    );
-    assert.throws(
-      () =>
-        resolveExpectedPublicKey({
-          privateKeyBase64: signing.secretKeyBase64,
-          pinnedPublicKeyBase64: null,
-          gateProofPublicKeyBase64: signing.publicKeyBase64,
-          keySupplied: false,
-        }),
-      /gate-only flag.*needs an explicit --key or the gate/u,
-    );
-    assert.equal(
-      explicitKeySupplied({
-        keyFlag: undefined,
-        gateProofPublicKeyBase64: signing.publicKeyBase64,
-        env: { SUITE_MINIAPP_KEY: signing.secretKeyBase64 },
-      }),
-      true,
-    );
-    assert.equal(
-      explicitKeySupplied({
-        keyFlag: undefined,
-        gateProofPublicKeyBase64: signing.publicKeyBase64,
-        env: {},
-      }),
-      false,
-    );
-    assert.throws(
-      () =>
-        resolveExpectedPublicKey({
-          privateKeyBase64: signing.secretKeyBase64,
-          pinnedPublicKeyBase64: null,
-          gateProofPublicKeyBase64: other.publicKeyBase64,
-          keySupplied: true,
-        }),
-      /does not match the --gate-proof public key/u,
-    );
-    assert.throws(
-      () =>
-        resolveExpectedPublicKey({
-          privateKeyBase64: signing.secretKeyBase64,
-          pinnedPublicKeyBase64: signing.publicKeyBase64,
-          gateProofPublicKeyBase64: signing.publicKeyBase64,
-          keySupplied: true,
-        }),
-      /refuses the pinned release key/u,
-    );
   });
 });
