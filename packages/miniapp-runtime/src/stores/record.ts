@@ -151,6 +151,11 @@ export function asWriteFailure(
   return (self) =>
     self.pipe(
       Effect.catchCause((cause) => {
+        // A cancelled fiber is not a write refusal: re-fail the interrupt so a timeout or a
+        // race still cancels instead of turning cancellation into a stored error.
+        if (Cause.hasInterruptsOnly(cause)) {
+          return Effect.failCause(cause as Cause.Cause<never>);
+        }
         const said = Cause.findErrorOption(cause);
         // Match the tagged shape rather than an instance: a value from another realm fails
         // `instanceof`, which is why the codecs avoid it too.
