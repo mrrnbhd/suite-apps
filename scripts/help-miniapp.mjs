@@ -28,6 +28,7 @@ import { KEYS, pinnedPublic, readKey } from "./lib/keys.mjs";
 import { writeMiniappCard } from "./lib/miniappCard.mjs";
 import {
   bundleMiniapp,
+  explicitKeySupplied,
   platformsSummary,
   resolveExpectedPublicKey,
 } from "./miniapp.mjs";
@@ -37,7 +38,6 @@ const MINIAPP_ROOT = join(ROOT, "miniapps", "help");
 const MINIAPP_DIR = join(MINIAPP_ROOT, "pack");
 const DIST = join(MINIAPP_ROOT, ".dev", "pack");
 const SOURCE_MANIFEST = join(MINIAPP_DIR, "miniapp.json");
-
 
 /** The generated manifest: the source manifest with this build's version. */
 export function manifestFor(source, version) {
@@ -195,7 +195,8 @@ function usage() {
   --out          archive to write; default miniapps/help/.dev/help-<version>.suiteminiapp
   --version      miniapp version to record; default the version in miniapp.json
   --gate-proof   gate only: sign with the throwaway key whose public half is this
-                 value; requires --key. The archive is throwaway and never published.
+                 value; the private half comes from --key or $SUITE_MINIAPP_KEY.
+                 The archive is throwaway and never published.
   --contract     override the manifest's contractVersion
   --min-superapp     minimum superapp version to record
   --check-repro  build twice into generated directories and compare every
@@ -270,7 +271,7 @@ async function main(argv) {
     privateKeyBase64: key,
     pinnedPublicKeyBase64: pinned,
     gateProofPublicKeyBase64: gateProof,
-    keySupplied: keyFlag !== undefined,
+    keySupplied: explicitKeySupplied({ keyFlag, gateProofPublicKeyBase64: gateProof }),
   });
 
   // The renderer resolves shared packages through their published `dist`, as the monorepo gate

@@ -70,12 +70,25 @@ export function publicKeyOfSigningKey(privateKeyBase64) {
 }
 
 /**
+ * Whether this invocation supplied a key explicitly enough for `--gate-proof`.
+ *
+ * The gate passes the throwaway private half in `SUITE_MINIAPP_KEY`, where every
+ * builder already looks; a person can still pass `--key`. Without one of those,
+ * the flag is refused, so a plain release or developer build cannot use it.
+ */
+export function explicitKeySupplied({ keyFlag, gateProofPublicKeyBase64, env = process.env }) {
+  if (keyFlag !== undefined) return true;
+  return gateProofPublicKeyBase64 !== undefined && (env[KEYS.miniapp.env] ?? "").trim().length > 0;
+}
+
+/**
  * The public key one build signs against.
  *
  * A normal build must match the pin. `--gate-proof` is the gate's throwaway key:
- * it is honoured only when the caller also supplied `--key`, so a release or a
- * developer build using the environment or the machine key can never pick it up
- * by accident. The gate's archive is throwaway and is never published.
+ * it is honoured only when the caller also supplied `--key` or the gate's key in
+ * `SUITE_MINIAPP_KEY`, so a release or a developer build using the machine key
+ * can never pick it up by accident. The gate's archive is throwaway and is never
+ * published.
  */
 export function resolveExpectedPublicKey({
   privateKeyBase64,
@@ -86,7 +99,7 @@ export function resolveExpectedPublicKey({
   if (gateProofPublicKeyBase64 !== undefined) {
     if (!keySupplied) {
       throw new Error(
-        "--gate-proof is a gate-only flag: it needs an explicit --key and is never used by a normal build.",
+        "--gate-proof is a gate-only flag: it needs an explicit --key or the gate's SUITE_MINIAPP_KEY and is never used by a normal build.",
       );
     }
     const gateKey = gateProofPublicKeyBase64.trim();
@@ -322,7 +335,8 @@ function usage() {
   --key       Ed25519 private key, base64 PKCS#8; default $SUITE_MINIAPP_KEY,
               then the miniapp key in the Suite keys directory
   --gate-proof  gate only: sign with the throwaway key whose public half is this
-              value; requires --key. The archive is throwaway and never published.
+              value; the private half comes from --key or $SUITE_MINIAPP_KEY.
+              The archive is throwaway and never published.
   --contract  override the manifest's contractVersion
   --min-superapp  minimum superapp version to record
 
@@ -332,7 +346,8 @@ a mismatch is refused, because a superapp would refuse the miniapp. \`pnpm keys 
 compares them, and a clean checkout has no signing key.
 
 --gate-proof is how the gate proves an archive on a machine with no owner key: it
-replaces the pin for that one run, only with the explicit --key it was given. A
+replaces the pin for that one run, only with the key it was given explicitly:
+--key, or $SUITE_MINIAPP_KEY when the gate is the caller. A
 normal build never passes it.
 
 The archive is written with a sibling \`.sha256\` file holding the digest and name.
@@ -405,7 +420,7 @@ async function main(argv) {
       privateKeyBase64,
       pinnedPublicKeyBase64: pinned,
       gateProofPublicKeyBase64: gateProof,
-      keySupplied: keyFlag !== undefined,
+      keySupplied: explicitKeySupplied({ keyFlag, gateProofPublicKeyBase64: gateProof }),
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);

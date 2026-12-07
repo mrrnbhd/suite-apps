@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { after, describe, it } from "node:test";
 import { generateMiniappKeyPair } from "@suite/miniapp";
 import { inspectArchive, packRowOutcome } from "./lib/packProof.mjs";
-import { bundleMiniapp, resolveExpectedPublicKey } from "./miniapp.mjs";
+import { bundleMiniapp, explicitKeySupplied, resolveExpectedPublicKey } from "./miniapp.mjs";
 
 const roots = [];
 
@@ -95,7 +95,23 @@ describe("the gate pack proof", () => {
           gateProofPublicKeyBase64: signing.publicKeyBase64,
           keySupplied: false,
         }),
-      /gate-only flag.*needs an explicit --key/u,
+      /gate-only flag.*needs an explicit --key or the gate/u,
+    );
+    assert.equal(
+      explicitKeySupplied({
+        keyFlag: undefined,
+        gateProofPublicKeyBase64: signing.publicKeyBase64,
+        env: { SUITE_MINIAPP_KEY: signing.secretKeyBase64 },
+      }),
+      true,
+    );
+    assert.equal(
+      explicitKeySupplied({
+        keyFlag: undefined,
+        gateProofPublicKeyBase64: signing.publicKeyBase64,
+        env: {},
+      }),
+      false,
     );
     assert.throws(
       () =>

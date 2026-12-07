@@ -26,6 +26,7 @@ import {
   verifyMiniappSignature,
 } from "@suite/miniapp";
 import { readMiniappArchive } from "@suite/superapp-runtime/superapp";
+import { KEYS } from "./keys.mjs";
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 const DECODER = new TextDecoder();
@@ -142,13 +143,13 @@ export async function gateSigningKey() {
   };
 }
 
-function run(command, args, cwd, capture = true) {
+function run(command, args, cwd, env) {
   const result = spawnSync(command, args, {
     cwd,
     encoding: "utf8",
     maxBuffer: 64 * 1024 * 1024,
-    stdio: capture ? "pipe" : "inherit",
-    env: process.env,
+    stdio: "pipe",
+    env: env === undefined ? process.env : { ...process.env, ...env },
   });
   return {
     status: result.status ?? 1,
@@ -173,12 +174,13 @@ function failure(pack, detail, facts = {}) {
 }
 
 function buildPack(pack, { root, outPath, signing }) {
-  const signingArgs =
-    signing.mode === "gate"
-      ? ["--key", signing.privateKeyBase64, "--gate-proof", signing.expectedPublicKeyBase64]
-      : [];
+  const gate = signing.mode === "gate";
+  // The private half travels in the environment the builders already read, so it
+  // never appears in a process list or CI argv. Only the public half is a flag.
+  const signingArgs = gate ? ["--gate-proof", signing.expectedPublicKeyBase64] : [];
+  const signingEnv = gate ? { [KEYS.miniapp.env]: signing.privateKeyBase64 } : undefined;
   if (pack.buildScript !== undefined) {
-    return run("pnpm", [pack.buildScript, "--out", outPath, ...signingArgs], root);
+    return run("pnpm", [pack.buildScript, "--out", outPath, ...signingArgs], root, signingEnv);
   }
   const prepare = run("pnpm", pack.prepare, root);
   if (prepare.status !== 0) return prepare;
@@ -186,6 +188,7 @@ function buildPack(pack, { root, outPath, signing }) {
     "node",
     ["scripts/miniapp.mjs", "--dir", pack.distDir, "--out", outPath, ...signingArgs],
     root,
+    signingEnv,
   );
 }
 
