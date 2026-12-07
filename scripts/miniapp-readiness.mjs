@@ -280,6 +280,9 @@ async function checkMiniapp(miniapp, { noBuild, quiet = false }) {
   const proof = await provePack(miniapp, {
     root: ROOT,
     build: !noBuild,
+    // main owns the compile: once before the loop for a build, or not at all
+    // for --no-build. The proof reuses that dist rather than racing it.
+    reuseSuperappModules: true,
     signing: { mode: "pinned", expectedPublicKeyBase64: SUITE_MINIAPP_PUBLIC_KEY },
     rings: ["stable", "preview"],
   });
