@@ -315,8 +315,6 @@ jobs:
       contents: read
       id-token: write
       attestations: write
-    outputs:
-      apk_path: ${{ steps.apk.outputs.path }}
     env:
       CHANNEL: ${{ inputs.channel }}
       REVISION: ${{ needs.prove.outputs.revision }}
@@ -607,6 +605,15 @@ jobs:
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with:
           name: release-build
+      - name: Resolve the built APK
+        id: apk
+        # The path cannot cross jobs: its filename contains `suite-go`, the value
+        # of SUITE_GO_KEY_ALIAS, and GitHub drops a job output it would mask.
+        run: |
+          set -euo pipefail
+          apk="$(find superapps/go/.dev/release -maxdepth 1 -name 'suite-go-*.apk' ! -name 'suite-go.apk' -print -quit)"
+          test -n "${apk}"
+          echo "path=${apk}" >> "${GITHUB_OUTPUT}"
       - name: OIDC claims
         run: |
           set -euo pipefail
@@ -723,7 +730,7 @@ jobs:
         if: inputs.publish
         env:
           GH_TOKEN: ${{ github.token }}
-          APK: ${{ needs.build.outputs.apk_path }}
+          APK: ${{ steps.apk.outputs.path }}
         run: |
           set -euo pipefail
           args=(--upload "${APK}" --channel "${CHANNEL}" --publish)
@@ -845,7 +852,7 @@ jobs:
             .dev/release/release-manifest.json
             .dev/release/suite-desk-${{ inputs.channel }}.commit
             .dev/release/suite-desk-${{ inputs.channel }}.flatpak
-            ${{ needs.build.outputs.apk_path }}
+            ${{ steps.apk.outputs.path }}
           include-hidden-files: true
           retention-days: 90
           if-no-files-found: error
