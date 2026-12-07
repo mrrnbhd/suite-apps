@@ -2,9 +2,14 @@
  * Provider-failure classification: a provider failure must never read as a
  * clean review, and a finding must never read as a provider failure.
  *
- * The classification decides two different exit codes and two different
- * messages, and the difference is what stops a quota loop from burning the
- * budget. It is pure, so it is pinned here rather than by a live provider.
+ * The classifier decides two different exit codes and two different messages,
+ * and the difference is what stops a quota loop from burning the budget. It is
+ * pure, so it is pinned here rather than by a live provider.
+ *
+ * The negative cases matter more than the positive ones. Both streams carry the
+ * review's own comments, so a needle loose enough to appear in a finding would
+ * suppress that review and report a provider outage instead — the one failure
+ * mode that looks like success.
  */
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -16,14 +21,15 @@ test("the provider's own refusals are provider failures", () => {
     // OpenCode Go refuses a request with no session header, and it is a 400 —
     // the one provider failure that is not a 401/403/429.
     '{"type":"error","error":{"type":"MissingSessionID","message":"Request is missing x-opencode-session"}}',
+    // Go's auth refusal carries no status code: the type is the wire form.
     '{"error":{"type":"authentication_error","message":"Invalid credential"}}',
     '{"error":{"type":"EntitlementError","message":"OpenCode Go subscription required."}}',
     '{"error_class":"rate_limited","status_code":429}',
-    "429 Too Many Requests",
     "You have reached your spend limit",
     "credit balance is empty",
     "llm request timeout after 900s",
     "connection refused",
+    '{"coverage":{"failed":[{"reason":"provider or subtask request failed"}]}}',
   ];
   for (const text of cases) {
     assert.equal(providerFailure(text, ""), true, `stderr should be a provider failure: ${text}`);
@@ -49,9 +55,18 @@ test("a review finding is not a provider failure", () => {
   }
 });
 
-test("a bare phrase in a finding does not desynchronise the exit code", () => {
-  // The needle is the wire form. A finding that merely talks about rate
-  // limiting — a code review of a retry helper, say — must still print.
-  const finding = '{"comments":[{"content":"this loop has no rate limit and no backoff"}]}';
-  assert.equal(providerFailure("", finding), false);
+test("a finding that talks about the provider's failure modes still prints", () => {
+  // Each of these is a plausible review comment on real code. If any one of
+  // them flipped the exit code, the review that found it would be swallowed
+  // and the run would report an outage instead.
+  const findings = [
+    '{"comments":[{"content":"this loop has no rate limit and no backoff"}]}',
+    '{"comments":[{"content":"this branch returns 401 before the retry, so status === 429 is unreachable"}]}',
+    '{"comments":[{"content":"the 403 path is swallowed; check res.status === 403 explicitly"}]}',
+    '{"comments":[{"content":"`invalid credential` is echoed back to the caller; it leaks the key id"}]}',
+    '{"comments":[{"content":"this is not a provider problem, the parser rejects the response body"}]}',
+  ];
+  for (const text of findings) {
+    assert.equal(providerFailure("", text), false, `a finding must print, not exit 2: ${text}`);
+  }
 });

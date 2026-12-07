@@ -189,8 +189,12 @@ function printFindings(comments, limit = 10) {
  * a quota loop burns the budget, and a finding reported as a provider failure
  * would look like a clean review.
  *
- * Only phrases a provider actually emits belong here. A bare "rate limit" would
- * catch a code comment in a finding, so the needles name the wire form.
+ * Both streams carry the review's own findings — a comment about an
+ * `if (res.status === 429)` retry branch is ordinary text — so a needle has to
+ * be a phrase a provider emits, never a token a finding could contain. That is
+ * why no bare status code, `rate limit` or `provider` is listed here: each one
+ * would suppress a real review. A rate limit still matches, through the
+ * `rate_limited` class name the CLI writes into its retry report.
  */
 export function providerFailure(stderr, stdout) {
   const text = `${stderr}\n${stdout}`.toLowerCase();
@@ -202,14 +206,9 @@ export function providerFailure(stderr, stdout) {
     "rate_limited",
     "rate limit exceeded",
     "unauthorized",
-    "401",
-    "402",
-    "403",
-    "429",
-    // Go's invalid-or-expired-key body carries no status code at all:
-    // {"error":{"type":"authentication_error","message":"Invalid credential"}}
+    // Go carries no status code in its auth refusal; the type is the wire form.
+    // `{"error":{"type":"authentication_error","message":"Invalid credential"}}`
     "authentication_error",
-    "invalid credential",
     "entitlementerror",
     "connection refused",
     "no such superapp",
