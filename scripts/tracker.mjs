@@ -156,7 +156,11 @@ export function checkPullRequest({ body, labels }) {
  * the command that proves it. A longer list would stop being read, and the point
  * of the audit is that a person acts on it.
  */
-const REQUIRED_TASK_HEADINGS = ["context", "done when", "verification"];
+const REQUIRED_TASK_HEADINGS = [
+  { key: "context", label: "Context" },
+  { key: "done when", label: "Done when" },
+  { key: "verification", label: "Verification" },
+];
 
 /**
  * When the body rule starts applying.
@@ -178,6 +182,21 @@ export function headingsOf(body) {
   return [...prose.matchAll(/^#{2,3}[ \t]+(.+?)[ \t]*$/gm)].map((match) =>
     match[1].replace(/\s+/g, " ").trim().toLowerCase(),
   );
+}
+
+/**
+ * Whether an issue is new enough for the body rule.
+ *
+ * Parsed rather than compared as strings: the string form is only correct while
+ * GitHub emits exactly `YYYY-MM-DDTHH:MM:SSZ`, and a missing date would sort
+ * before the cutoff and exempt the issue silently. No date is treated as new, so
+ * the rule fails safe.
+ */
+export function bodyRuleApplies(createdAt) {
+  if (!createdAt) return true;
+  const at = Date.parse(createdAt);
+  if (Number.isNaN(at)) return true;
+  return at >= Date.parse(BODY_RULE_FROM);
 }
 
 /**
@@ -211,13 +230,14 @@ export function auditIssue({ number, labels, state, parent, body, createdAt }) {
     body !== undefined &&
     state === "OPEN" &&
     kinds.includes("kind:task") &&
-    (createdAt ?? "") >= BODY_RULE_FROM
+    bodyRuleApplies(createdAt)
   ) {
     const headings = headingsOf(body);
-    const missing = REQUIRED_TASK_HEADINGS.filter((heading) => !headings.includes(heading));
+    const missing = REQUIRED_TASK_HEADINGS.filter(({ key }) => !headings.includes(key));
     if (missing.length > 0) {
       const noun = missing.length === 1 ? "heading" : "headings";
-      problems.push(`task body is missing the ${missing.join(", ")} ${noun}`);
+      const names = missing.map(({ label }) => label).join(", ");
+      problems.push(`task body is missing the ${names} ${noun}`);
     }
   }
 
