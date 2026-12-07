@@ -246,6 +246,41 @@ describe("the pack's sync adapter", () => {
     const aside = [...files.map.keys()].filter((key) => key.includes(".corrupt-"));
     expect(aside).toHaveLength(2);
     expect(aside.some((key) => key.includes(".owner.corrupt-"))).toBe(true);
+    // The stamp is a filename, so it carries no `:` from an ISO timestamp.
+    expect(aside.every((key) => /\.corrupt-\d+$/u.test(key))).toBe(true);
+  });
+
+  it("leaves every file in place when a copy is interrupted", async () => {
+    // Copy-then-remove: if any copy fails, the record is untouched. A per-file move would
+    // already have removed the group and could leave the ownership marker behind.
+    const files = fakeFiles();
+    const groupPath = `sync/groups/${workspaceId}.mls`;
+    const markerPath = `sync/groups/${workspaceId}.owner`;
+    files.map.set(groupPath, new TextEncoder().encode("not a group"));
+    files.map.set(markerPath, new TextEncoder().encode("owned\n"));
+    const adapter = createPackSyncAdapter({
+      files,
+      relay: fakeRelay().relay,
+      workspaceId: () => workspaceId,
+    });
+    await adapter.status();
+
+    const write = files.write.bind(files);
+    let quarantineWrites = 0;
+    files.write = async (path, bytes) => {
+      if (path.includes(".corrupt-")) {
+        quarantineWrites += 1;
+        if (quarantineWrites === 2) throw new Error("the disk is full");
+      }
+      return write(path, bytes);
+    };
+
+    const info = await adapter.quarantineRecord("group");
+    expect(info.problem).toBe("the disk is full");
+    expect(info.unreadable?.store).toBe("group");
+    // Nothing was removed, so the group and its marker are still together.
+    expect(files.map.has(groupPath)).toBe(true);
+    expect(files.map.has(markerPath)).toBe(true);
   });
 
   it("keeps sync working when the damaged record is the pending join", async () => {

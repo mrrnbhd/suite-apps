@@ -224,37 +224,58 @@ export function createPackSyncAdapter(options: PackSyncAdapterOptions) {
       yield* Effect.promise(() => (closing === null ? Promise.resolve() : closing.dispose()));
       // Every file the record owns moves, so quarantining a group cannot leave its ownership
       // marker behind to let this device claim a group it no longer started.
-      const stamp = options.now === undefined ? new Date().toISOString() : options.now().toISOString();
-      const moved = yield* Effect.forEach(
-        storePaths(store, workspace),
-        (path) =>
-          Effect.gen(function* () {
+      //
+      // `toISOString()` is not a filename: it contains `:` and the desktop apps write these
+      // through `node:fs`, where Windows refuses that character. Milliseconds are unique enough
+      // to tell two attempts apart and safe on every filesystem we support.
+      const stamp = String((options.now === undefined ? new Date() : options.now()).getTime());
+      const paths = storePaths(store, workspace);
+      // Read and copy every file before removing any. A copy that fails then leaves the record
+      // exactly where it was. Copying and removing one file at a time could remove the group and
+      // leave its ownership marker behind; copying first makes the move all-or-nothing.
+      const kept = yield* Effect.forEach(paths, (path) =>
+        Effect.result(
+          Effect.tryPromise({
+            try: () => files.read(path),
+            catch: (cause) => cause,
+          }),
+        ).pipe(
+          Effect.map((read) =>
             // The bridge file service throws for a path that is not there, so a refused read
             // is "nothing to preserve" rather than a failed move: the record may already be
             // half gone, and failing here would leave the damage in place and the person stuck.
-            const kept = yield* Effect.result(
-              Effect.tryPromise({
-                try: () => files.read(path),
-                catch: (cause) => cause,
-              }),
-            );
-            if (Result.isFailure(kept)) return;
-            yield* Effect.tryPromise({
-              try: () => files.write(`${path}.corrupt-${stamp}`, kept.success),
-              catch: (cause) => cause,
-            });
-            yield* Effect.tryPromise({
-              try: () => files.remove(path),
-              catch: (cause) => cause,
-            });
+            Result.isFailure(read) ? null : { path, bytes: read.success },
+          ),
+        ),
+      );
+      const copies = kept.filter((entry) => entry !== null);
+      const written = yield* Effect.result(
+        Effect.forEach(copies, (entry) =>
+          Effect.tryPromise({
+            try: () => files.write(`${entry.path}.corrupt-${stamp}`, entry.bytes),
+            catch: (cause) => cause,
           }),
-      ).pipe(Effect.result);
-      if (Result.isFailure(moved)) {
-        const cause = moved.failure;
-        return off(cause instanceof Error && cause.message.length > 0
-          ? cause.message
-          : "That record could not be moved aside.");
-      }
+        ),
+      );
+      const failed = (cause: unknown): PackSyncInfo =>
+        off(
+          cause instanceof Error && cause.message.length > 0
+            ? cause.message
+            : "That record could not be moved aside.",
+        );
+      if (Result.isFailure(written)) return failed(written.failure);
+      // The marker is removed first, so a failed removal leaves the group present without a
+      // claim of ownership. Removing the group first could leave the marker alone, which is the
+      // state that lets this device claim a group it no longer holds.
+      const removed = yield* Effect.result(
+        Effect.forEach([...copies].reverse(), (entry) =>
+          Effect.tryPromise({
+            try: () => files.remove(entry.path),
+            catch: (cause) => cause,
+          }),
+        ),
+      );
+      if (Result.isFailure(removed)) return failed(removed.failure);
       unreadable = undefined;
       serviceProblem = null;
       const current = yield* Effect.promise(() => ensure());
