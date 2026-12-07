@@ -329,7 +329,7 @@ function main() {
           "Fallback is delegation mode with the superapp model:\n" +
           `  ocr delegate preview --format json --exclude "${EXCLUDES}" ${mode.join(" ")}\n` +
           `  ocr delegate rule ${mode.join(" ")} --format json <paths>\n` +
-          "then review the diffs per docs/operate/review.md.",
+          "then review the diffs per docs/developer/how-to/review.md.",
       );
       process.exit(2);
     }
