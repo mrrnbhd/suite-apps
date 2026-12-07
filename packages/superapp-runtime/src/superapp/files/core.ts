@@ -10,4 +10,10 @@
 export { FileStoreError, type FileStoreErrorCode } from "./errors.js";
 export { MINIAPP_FILE_MAX_BYTES } from "./limits.js";
 export { LockTable } from "./lock.js";
-export { assertRelativePath, isSafeRelativePath, joinUnderRoot } from "./rules.js";
+export {
+  assertRelativePath,
+  checkRelativePath,
+  isSafeRelativePath,
+  joinUnderRoot,
+  joinUnderRootEffect,
+} from "./rules.js";

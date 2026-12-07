@@ -93,6 +93,12 @@ function zipEntries(
     readonly declaredSize?: number;
     /** A Unix file mode, to write into the central directory only. */
     readonly unixMode?: number;
+    /**
+     * The compression method both headers declare. `fflate` writes 0 (stored) and
+     * cannot be asked for another, so a test renames the method of a real archive
+     * rather than hand-assembling a deflate stream.
+     */
+    readonly method?: number;
   }[],
 ): Uint8Array {
   const locals: Uint8Array[] = [];
@@ -106,7 +112,7 @@ function zipEntries(
     localView.setUint32(0, 0x04_03_4b_50, true);
     localView.setUint16(4, 20, true);
     localView.setUint16(6, 0, true);
-    localView.setUint16(8, 0, true);
+    localView.setUint16(8, entry.method ?? 0, true);
     localView.setUint32(18, entry.bytes.byteLength, true);
     localView.setUint32(22, entry.declaredSize ?? entry.bytes.byteLength, true);
     localView.setUint16(26, name.byteLength, true);
@@ -120,6 +126,7 @@ function zipEntries(
     // Unix made-by high byte plus the mode in the high half of the external attributes.
     centralView.setUint16(4, entry.unixMode === undefined ? 20 : 0x03_1e, true);
     centralView.setUint16(6, 20, true);
+    centralView.setUint16(10, entry.method ?? 0, true);
     centralView.setUint32(20, entry.bytes.byteLength, true);
     centralView.setUint32(24, entry.bytes.byteLength, true);
     centralView.setUint16(28, name.byteLength, true);
@@ -212,6 +219,35 @@ describe("miniapp archives", () => {
       { name: "miniapp.json", bytes: encoder.encode("{}") },
     ]);
     expect(await readCode(twice)).toBe("duplicate-path");
+  });
+
+  it("refuses a compression method it cannot read as a refusal, not a defect", async () => {
+    // fflate registers only stored and deflate. A stored archive that another tool
+    // renames to bzip2 or LZMA would reach an undefined decompressor and throw, which
+    // used to escape as a defect and crash the fiber instead of refusing the file.
+    for (const method of [12, 14]) {
+      const archive = zipEntries([{ name: "miniapp.json", bytes: encoder.encode("{}"), method }]);
+      await expect(readMiniappArchive(archive)).rejects.toMatchObject({
+        code: "invalid-zip",
+        message: "The archive uses a compression method this superapp cannot read.",
+      });
+    }
+
+    // Stored is still read, so the refusal is about the method and not about the rename.
+    const stored = zipEntries([{ name: "miniapp.json", bytes: encoder.encode("{}") }]);
+    expect(await readCode(stored)).toBeUndefined();
+  });
+
+  it("gives a structural problem the damaged refusal, not a method one", async () => {
+    // Declaring deflate without deflate bytes is a damaged entry, not a method this
+    // build lacks. fflate reports that through `ondata`, so the sentence comes from the
+    // entry handler; the method check never fires and no message claims a method it did
+    // not observe.
+    const archive = zipEntries([{ name: "miniapp.json", bytes: encoder.encode("{}"), method: 8 }]);
+    await expect(readMiniappArchive(archive)).rejects.toMatchObject({
+      code: "invalid-zip",
+      message: "The archive is damaged.",
+    });
   });
 
   it("refuses input that is not a zip", async () => {

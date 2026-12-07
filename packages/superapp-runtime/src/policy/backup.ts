@@ -1,5 +1,6 @@
 import { scrypt } from "@noble/hashes/scrypt.js";
 import { sha256 } from "@noble/hashes/sha2.js";
+import { Effect, Option, Schema } from "effect";
 
 /**
  * The encrypted superapp backup container (`S14.1`, `S14.5`, `S14.6`).
@@ -40,6 +41,11 @@ import { sha256 } from "@noble/hashes/sha2.js";
  * Every hash is checked after decryption; one mismatch rejects the whole bundle.
  * The container, manifest length, entry count, per-entry size and total entry
  * bytes are capped before a byte reaches the caller.
+ *
+ * The untrusted header and manifest are decoded with `Schema` exactly once, and
+ * every failure is a `BackupError` on the Effect error track. `createBackup` and
+ * `openBackup` remain `Promise`-returning edges because both superapps await them;
+ * converting those call sites is the hosts' own slice.
  */
 
 export const BACKUP_MAGIC = "SUITEBKP";
@@ -158,17 +164,21 @@ export interface BackupHeader {
   readonly size: number;
 }
 
-export type BackupErrorCode =
-  | "not-a-backup"
-  | "unsupported-version"
-  | "incomplete"
-  | "wrong-passphrase"
-  | "damaged"
-  | "invalid-entry"
-  | "invalid-kdf"
-  | "wrong-superapp"
-  | "too-large"
-  | "unavailable";
+/** Every refusal the codec can make, as one literal union a caller branches on. */
+export const BackupErrorCode = Schema.Literals([
+  "not-a-backup",
+  "unsupported-version",
+  "incomplete",
+  "wrong-passphrase",
+  "damaged",
+  "invalid-entry",
+  "invalid-kdf",
+  "wrong-superapp",
+  "too-large",
+  "unavailable",
+]);
+
+export type BackupErrorCode = Schema.Schema.Type<typeof BackupErrorCode>;
 
 /**
  * A refusal a person can read.
@@ -177,13 +187,17 @@ export type BackupErrorCode =
  * passphrase was wrong when the file was merely cut short. The sentence never
  * carries a path, an entry name or a passphrase.
  */
-export class BackupError extends Error {
-  readonly code: BackupErrorCode;
-
+export class BackupError extends Schema.TaggedError<BackupError>()("BackupError", {
+  code: BackupErrorCode,
+  message: Schema.String,
+  cause: Schema.optional(Schema.Defect()),
+}) {
   constructor(code: BackupErrorCode, message: string, options?: ErrorOptions) {
-    super(message, options);
-    this.name = "BackupError";
-    this.code = code;
+    super({
+      code,
+      message,
+      ...(options?.cause === undefined ? {} : { cause: options.cause }),
+    });
   }
 }
 
@@ -205,10 +219,54 @@ const SENTENCES: Readonly<Record<BackupErrorCode, string>> = {
   unavailable: "This build cannot open an encrypted backup.",
 };
 
-function fail(code: BackupErrorCode, detail?: string): never {
+/** A refusal with the code's own sentence, plus an optional detail for this failure. */
+function failure(code: BackupErrorCode, detail?: string): BackupError {
   const sentence = SENTENCES[code];
-  throw new BackupError(code, detail === undefined ? sentence : `${sentence} ${detail}`);
+  return new BackupError(code, detail === undefined ? sentence : `${sentence} ${detail}`);
 }
+
+/**
+ * The stored header, as a shape a decoder can check.
+ *
+ * The literal fields are `String`/`Finite` rather than literals on purpose: each
+ * mismatch has its own code and sentence, and a `Literal` here would collapse them
+ * into one generic decode failure. The protocol rules run after this decode, in the
+ * order the codes promise.
+ */
+const superappSchema = Schema.Literals(BACKUP_SUPERAPPS);
+const entryKindSchema = Schema.Literals(ENTRY_KINDS);
+
+const storedHeaderSchema = Schema.Struct({
+  format: Schema.String,
+  version: Schema.Finite,
+  cipher: Schema.String,
+  kdf: Schema.Struct({
+    algorithm: Schema.String,
+    N: Schema.Finite,
+    r: Schema.Finite,
+    p: Schema.Finite,
+    dkLen: Schema.Finite,
+  }),
+  salt: Schema.String,
+  iv: Schema.String,
+  size: Schema.Finite,
+});
+
+/** The stored manifest, decoded once before its rows are checked. */
+const storedManifestSchema = Schema.Struct({
+  format: Schema.String,
+  version: Schema.Finite,
+  superapp: Schema.String,
+  createdAt: Schema.Finite,
+  entries: Schema.Array(
+    Schema.Struct({
+      kind: Schema.String,
+      path: Schema.String,
+      size: Schema.Finite,
+      sha256: Schema.String,
+    }),
+  ),
+});
 
 /**
  * Encrypt one set of entries into a `.suitebackup` file.
@@ -217,7 +275,90 @@ function fail(code: BackupErrorCode, detail?: string): never {
  * the clock. The same bytes and the same salt and IV produce the same container,
  * which is what the round-trip test uses.
  */
-export async function createBackup(
+export function createBackupEffect(
+  input: readonly BackupInputEntry[],
+  passphrase: string,
+  options: {
+    readonly superapp: BackupSuperapp;
+    readonly createdAt?: number;
+    readonly salt?: Uint8Array;
+    readonly iv?: Uint8Array;
+    readonly kdf?: BackupKdfParameters;
+  },
+): Effect.Effect<Uint8Array, BackupError> {
+  return Effect.gen(function* (): Effect.gen.Return<Uint8Array, BackupError> {
+    if (typeof passphrase !== "string" || passphrase.length === 0) {
+      return yield* new BackupError("invalid-entry", "Enter a passphrase before writing a backup.");
+    }
+    if (!BACKUP_SUPERAPPS.includes(options.superapp)) {
+      return yield* new BackupError(
+        "invalid-entry",
+        "A backup must name the superapp that wrote it.",
+      );
+    }
+
+    const kdf = yield* normaliseKdf(options.kdf ?? DEFAULT_BACKUP_KDF);
+    const salt = options.salt ?? (yield* randomBytes(16));
+    const iv = options.iv ?? (yield* randomBytes(12));
+    if (salt.byteLength < 16 || salt.byteLength > 64) {
+      return yield* new BackupError("invalid-kdf", "The salt must be 16 to 64 bytes.");
+    }
+    if (iv.byteLength !== 12) {
+      return yield* new BackupError("invalid-kdf", "The IV must be 12 bytes for AES-GCM.");
+    }
+
+    const createdAt = options.createdAt ?? Date.now();
+    if (!Number.isSafeInteger(createdAt) || createdAt <= 0) {
+      return yield* new BackupError("invalid-entry", "The backup date is not a valid time.");
+    }
+
+    const sorted = yield* normaliseEntries(input);
+    const manifest: BackupManifest = {
+      format: "suite.backup.payload",
+      version: BACKUP_PAYLOAD_VERSION,
+      superapp: options.superapp,
+      createdAt,
+      entries: sorted.map((entry) => ({
+        kind: entry.kind,
+        path: entry.path,
+        size: entry.bytes.byteLength,
+        sha256: sha256Hex(entry.bytes),
+      })),
+    };
+
+    const manifestBytes = utf8Encode(JSON.stringify(manifest));
+    const plaintext = concat([
+      encodeUint32(manifestBytes.byteLength),
+      manifestBytes,
+      ...sorted.map((entry) => entry.bytes),
+    ]);
+
+    const header: BackupHeader = {
+      format: "suite.backup",
+      version: BACKUP_FORMAT_VERSION,
+      cipher: BACKUP_CIPHER,
+      kdf,
+      salt: hexEncode(salt),
+      iv: hexEncode(iv),
+      size: plaintext.byteLength + 16,
+    };
+    const headerBytes = utf8Encode(canonicalHeaderJson(header));
+
+    const key = yield* deriveKey(passphrase, salt, kdf);
+    const ciphertext = yield* aesGcm("encrypt", key, iv, plaintext, headerBytes);
+
+    return concat([
+      utf8Encode(BACKUP_MAGIC),
+      encodeUint16(BACKUP_FORMAT_VERSION),
+      encodeUint32(headerBytes.byteLength),
+      headerBytes,
+      ciphertext,
+    ]);
+  });
+}
+
+/** Encrypt one set of entries. Promise edge over `createBackupEffect`. */
+export function createBackup(
   input: readonly BackupInputEntry[],
   passphrase: string,
   options: {
@@ -228,70 +369,7 @@ export async function createBackup(
     readonly kdf?: BackupKdfParameters;
   },
 ): Promise<Uint8Array> {
-  if (typeof passphrase !== "string" || passphrase.length === 0) {
-    throw new BackupError("invalid-entry", "Enter a passphrase before writing a backup.");
-  }
-  if (!BACKUP_SUPERAPPS.includes(options.superapp)) {
-    throw new BackupError("invalid-entry", "A backup must name the superapp that wrote it.");
-  }
-
-  const kdf = normaliseKdf(options.kdf ?? DEFAULT_BACKUP_KDF);
-  const salt = options.salt ?? randomBytes(16);
-  const iv = options.iv ?? randomBytes(12);
-  if (salt.byteLength < 16 || salt.byteLength > 64) {
-    throw new BackupError("invalid-kdf", "The salt must be 16 to 64 bytes.");
-  }
-  if (iv.byteLength !== 12) {
-    throw new BackupError("invalid-kdf", "The IV must be 12 bytes for AES-GCM.");
-  }
-
-  const createdAt = options.createdAt ?? Date.now();
-  if (!Number.isSafeInteger(createdAt) || createdAt <= 0) {
-    throw new BackupError("invalid-entry", "The backup date is not a valid time.");
-  }
-
-  const sorted = normaliseEntries(input);
-  const manifest: BackupManifest = {
-    format: "suite.backup.payload",
-    version: BACKUP_PAYLOAD_VERSION,
-    superapp: options.superapp,
-    createdAt,
-    entries: sorted.map((entry) => ({
-      kind: entry.kind,
-      path: entry.path,
-      size: entry.bytes.byteLength,
-      sha256: sha256Hex(entry.bytes),
-    })),
-  };
-
-  const manifestBytes = utf8Encode(JSON.stringify(manifest));
-  const plaintext = concat([
-    encodeUint32(manifestBytes.byteLength),
-    manifestBytes,
-    ...sorted.map((entry) => entry.bytes),
-  ]);
-
-  const header: BackupHeader = {
-    format: "suite.backup",
-    version: BACKUP_FORMAT_VERSION,
-    cipher: BACKUP_CIPHER,
-    kdf,
-    salt: hexEncode(salt),
-    iv: hexEncode(iv),
-    size: plaintext.byteLength + 16,
-  };
-  const headerBytes = utf8Encode(canonicalHeaderJson(header));
-
-  const key = deriveKey(passphrase, salt, kdf);
-  const ciphertext = new Uint8Array(await aesGcm("encrypt", key, iv, plaintext, headerBytes));
-
-  return concat([
-    utf8Encode(BACKUP_MAGIC),
-    encodeUint16(BACKUP_FORMAT_VERSION),
-    encodeUint32(headerBytes.byteLength),
-    headerBytes,
-    ciphertext,
-  ]);
+  return Effect.runPromise(createBackupEffect(input, passphrase, options));
 }
 
 /**
@@ -301,7 +379,119 @@ export async function createBackup(
  * before the caller sees a byte; one mismatch refuses the whole bundle, so a
  * restore can never write half a set of documents.
  */
-export async function openBackup(
+export function openBackupEffect(
+  bytes: Uint8Array,
+  passphrase: string,
+  options: {
+    readonly expectedSuperapp?: BackupSuperapp;
+    readonly limits?: Partial<BackupLimits>;
+  } = {},
+): Effect.Effect<OpenedBackup, BackupError> {
+  return Effect.gen(function* (): Effect.gen.Return<OpenedBackup, BackupError> {
+    const limits = yield* normaliseLimits(options.limits);
+    if (!(bytes instanceof Uint8Array)) {
+      return yield* failure("not-a-backup");
+    }
+    if (bytes.byteLength > limits.maxContainerBytes) {
+      return yield* failure("too-large", `The limit is ${formatMiB(limits.maxContainerBytes)}.`);
+    }
+    if (bytes.byteLength < 8) return yield* failure("not-a-backup");
+    const magic = yield* utf8Decode(bytes.subarray(0, 8));
+    if (magic !== BACKUP_MAGIC) return yield* failure("not-a-backup");
+    if (bytes.byteLength < 14) return yield* failure("incomplete");
+
+    const version = decodeUint16(bytes, 8);
+    if (version !== BACKUP_FORMAT_VERSION) return yield* failure("unsupported-version");
+
+    const headerLength = decodeUint32(bytes, 10);
+    if (headerLength === 0 || headerLength > 16 * 1024) return yield* failure("damaged");
+    const headerEnd = 14 + headerLength;
+    if (headerEnd > bytes.byteLength) return yield* failure("incomplete");
+    if (bytes.byteLength - headerEnd < 16) return yield* failure("incomplete");
+
+    const headerBytes = bytes.subarray(14, headerEnd);
+    const ciphertext = bytes.subarray(headerEnd);
+    const header = yield* parseHeader(headerBytes);
+    if (!Number.isSafeInteger(header.size) || header.size < 16) return yield* failure("damaged");
+    if (ciphertext.byteLength < header.size) return yield* failure("incomplete");
+    if (ciphertext.byteLength > header.size) return yield* failure("damaged");
+
+    const salt = yield* hexDecode(header.salt);
+    const iv = yield* hexDecode(header.iv);
+    if (salt.byteLength < 16 || salt.byteLength > 64) return yield* failure("invalid-kdf");
+    if (iv.byteLength !== 12) return yield* failure("invalid-kdf");
+
+    const key = yield* deriveKey(passphrase, salt, header.kdf);
+
+    const plaintext = yield* aesGcm("decrypt", key, iv, ciphertext, headerBytes).pipe(
+      // GCM authentication covers the ciphertext and the whole header. A wrong
+      // passphrase and a changed byte are the same refusal; neither says which,
+      // so the file cannot be used as a passphrase oracle. A missing WebCrypto is
+      // not that refusal, though: there was nothing to authenticate, so it keeps
+      // its own code instead of blaming the passphrase.
+      Effect.catchTag("BackupError", (error) =>
+        Effect.fail(error.code === "unavailable" ? error : failure("wrong-passphrase")),
+      ),
+    );
+
+    if (plaintext.byteLength < 4) return yield* failure("damaged");
+    const manifestLength = decodeUint32(plaintext, 0);
+    if (manifestLength === 0 || 4 + manifestLength > plaintext.byteLength) {
+      return yield* failure("damaged");
+    }
+    if (manifestLength > limits.maxManifestBytes) {
+      return yield* failure(
+        "too-large",
+        `The manifest limit is ${formatMiB(limits.maxManifestBytes)}.`,
+      );
+    }
+
+    const manifestText = yield* utf8Decode(plaintext.subarray(4, 4 + manifestLength));
+    const manifest = yield* parseManifest(manifestText);
+
+    if (options.expectedSuperapp !== undefined && manifest.superapp !== options.expectedSuperapp) {
+      return yield* failure("wrong-superapp");
+    }
+    if (manifest.entries.length > limits.maxEntries) {
+      return yield* failure("too-large", `The entry limit is ${limits.maxEntries}.`);
+    }
+    let expected = 0;
+    for (const entry of manifest.entries) {
+      if (entry.size > limits.maxEntryBytes) {
+        return yield* failure(
+          "too-large",
+          `One entry is over the ${formatMiB(limits.maxEntryBytes)} limit.`,
+        );
+      }
+      expected += entry.size;
+      if (expected > limits.maxTotalBytes) {
+        return yield* failure(
+          "too-large",
+          `The entry total is over the ${formatMiB(limits.maxTotalBytes)} limit.`,
+        );
+      }
+    }
+
+    const data = plaintext.subarray(4 + manifestLength);
+    if (expected !== data.byteLength) return yield* failure("damaged");
+
+    const entries: OpenedBackupEntry[] = [];
+    let offset = 0;
+    for (const entry of manifest.entries) {
+      const entryBytes = data.subarray(offset, offset + entry.size);
+      offset += entry.size;
+      if (sha256Hex(entryBytes) !== entry.sha256 || entryBytes.byteLength !== entry.size) {
+        return yield* failure("damaged");
+      }
+      entries.push({ ...entry, bytes: entryBytes });
+    }
+
+    return { manifest, entries };
+  });
+}
+
+/** Decrypt and verify one `.suitebackup` file. Promise edge over `openBackupEffect`. */
+export function openBackup(
   bytes: Uint8Array,
   passphrase: string,
   options: {
@@ -309,97 +499,7 @@ export async function openBackup(
     readonly limits?: Partial<BackupLimits>;
   } = {},
 ): Promise<OpenedBackup> {
-  const limits = normaliseLimits(options.limits);
-  if (!(bytes instanceof Uint8Array)) {
-    throw new BackupError("not-a-backup", SENTENCES["not-a-backup"]);
-  }
-  if (bytes.byteLength > limits.maxContainerBytes) {
-    fail("too-large", `The limit is ${formatMiB(limits.maxContainerBytes)}.`);
-  }
-  if (bytes.byteLength < 8) fail("not-a-backup");
-  if (utf8Decode(bytes.subarray(0, 8)) !== BACKUP_MAGIC) fail("not-a-backup");
-  if (bytes.byteLength < 14) fail("incomplete");
-
-  const version = decodeUint16(bytes, 8);
-  if (version !== BACKUP_FORMAT_VERSION) fail("unsupported-version");
-
-  const headerLength = decodeUint32(bytes, 10);
-  if (headerLength === 0 || headerLength > 16 * 1024) fail("damaged");
-  const headerEnd = 14 + headerLength;
-  if (headerEnd > bytes.byteLength) fail("incomplete");
-  if (bytes.byteLength - headerEnd < 16) fail("incomplete");
-
-  const headerBytes = bytes.subarray(14, headerEnd);
-  const ciphertext = bytes.subarray(headerEnd);
-  const header = parseHeader(headerBytes);
-  if (!Number.isSafeInteger(header.size) || header.size < 16) fail("damaged");
-  if (ciphertext.byteLength < header.size) fail("incomplete");
-  if (ciphertext.byteLength > header.size) fail("damaged");
-
-  const salt = hexDecode(header.salt);
-  const iv = hexDecode(header.iv);
-  if (salt.byteLength < 16 || salt.byteLength > 64) fail("invalid-kdf");
-  if (iv.byteLength !== 12) fail("invalid-kdf");
-
-  const key = deriveKey(passphrase, salt, header.kdf);
-
-  let plaintext: Uint8Array;
-  try {
-    plaintext = new Uint8Array(await aesGcm("decrypt", key, iv, ciphertext, headerBytes));
-  } catch {
-    // GCM authentication covers the ciphertext and the whole header. A wrong
-    // passphrase and a changed byte are the same refusal; neither says which,
-    // so the file cannot be used as a passphrase oracle.
-    fail("wrong-passphrase");
-  }
-
-  if (plaintext.byteLength < 4) fail("damaged");
-  const manifestLength = decodeUint32(plaintext, 0);
-  if (manifestLength === 0 || 4 + manifestLength > plaintext.byteLength) fail("damaged");
-  if (manifestLength > limits.maxManifestBytes) {
-    fail("too-large", `The manifest limit is ${formatMiB(limits.maxManifestBytes)}.`);
-  }
-
-  let manifestValue: unknown;
-  try {
-    manifestValue = JSON.parse(utf8Decode(plaintext.subarray(4, 4 + manifestLength)));
-  } catch {
-    fail("damaged");
-  }
-  const manifest = parseManifest(manifestValue);
-
-  if (options.expectedSuperapp !== undefined && manifest.superapp !== options.expectedSuperapp) {
-    fail("wrong-superapp");
-  }
-  if (manifest.entries.length > limits.maxEntries) {
-    fail("too-large", `The entry limit is ${limits.maxEntries}.`);
-  }
-  let expected = 0;
-  for (const entry of manifest.entries) {
-    if (entry.size > limits.maxEntryBytes) {
-      fail("too-large", `One entry is over the ${formatMiB(limits.maxEntryBytes)} limit.`);
-    }
-    expected += entry.size;
-    if (expected > limits.maxTotalBytes) {
-      fail("too-large", `The entry total is over the ${formatMiB(limits.maxTotalBytes)} limit.`);
-    }
-  }
-
-  const data = plaintext.subarray(4 + manifestLength);
-  if (expected !== data.byteLength) fail("damaged");
-
-  const entries: OpenedBackupEntry[] = [];
-  let offset = 0;
-  for (const entry of manifest.entries) {
-    const entryBytes = data.subarray(offset, offset + entry.size);
-    offset += entry.size;
-    if (sha256Hex(entryBytes) !== entry.sha256 || entryBytes.byteLength !== entry.size) {
-      fail("damaged");
-    }
-    entries.push({ ...entry, bytes: entryBytes });
-  }
-
-  return { manifest, entries };
+  return Effect.runPromise(openBackupEffect(bytes, passphrase, options));
 }
 
 /**
@@ -479,35 +579,47 @@ export function classifyBackupPath(relativePath: string): BackupEntryKind | null
   return null;
 }
 
+/** Whether a string holds a control character, checked by code point so no regex is needed. */
+function hasControlCharacter(value: string): boolean {
+  for (let index = 0; index < value.length; index += 1) {
+    const code = value.charCodeAt(index);
+    if (code < 0x20 || code === 0x7f) return true;
+  }
+  return false;
+}
+
 /** A relative, slash-separated path a bundle may store. */
 export function isSafeRelativePath(value: string): boolean {
   if (typeof value !== "string" || value.length === 0 || value.length > 1024) return false;
-  if (
-    value.includes("\\") ||
-    value.startsWith("/") ||
-    value.includes(":") ||
-    CONTROL_CHARACTER.test(value)
-  ) {
+  if (value.includes("\\") || value.startsWith("/") || value.includes(":")) {
     return false;
   }
+  if (hasControlCharacter(value)) return false;
   const segments = value.split("/");
   return segments.every((segment) => segment.length > 0 && segment !== "." && segment !== "..");
 }
 
-function normaliseEntries(input: readonly BackupInputEntry[]): readonly BackupInputEntry[] {
-  const seen = new Set<string>();
-  const sorted = [...input].sort((left, right) => compareEntries(left, right));
-  for (const entry of sorted) {
-    if (!ENTRY_KINDS.includes(entry.kind)) fail("invalid-entry");
-    if (!(entry.bytes instanceof Uint8Array)) fail("invalid-entry");
-    if (!isSafeRelativePath(entry.path)) fail("invalid-entry");
-    if (classifyBackupPath(entry.path) !== entry.kind) fail("invalid-entry");
-    if (seen.has(entry.path)) {
-      throw new BackupError("invalid-entry", `This backup names ${entry.path} more than once.`);
+function normaliseEntries(
+  input: readonly BackupInputEntry[],
+): Effect.Effect<readonly BackupInputEntry[], BackupError> {
+  return Effect.gen(function* (): Effect.gen.Return<readonly BackupInputEntry[], BackupError> {
+    const seen = new Set<string>();
+    const sorted = [...input].sort((left, right) => compareEntries(left, right));
+    for (const entry of sorted) {
+      if (!ENTRY_KINDS.includes(entry.kind)) return yield* failure("invalid-entry");
+      if (!(entry.bytes instanceof Uint8Array)) return yield* failure("invalid-entry");
+      if (!isSafeRelativePath(entry.path)) return yield* failure("invalid-entry");
+      if (classifyBackupPath(entry.path) !== entry.kind) return yield* failure("invalid-entry");
+      if (seen.has(entry.path)) {
+        return yield* new BackupError(
+          "invalid-entry",
+          `This backup names ${entry.path} more than once.`,
+        );
+      }
+      seen.add(entry.path);
     }
-    seen.add(entry.path);
-  }
-  return sorted.map((entry) => ({ ...entry, bytes: new Uint8Array(entry.bytes) }));
+    return sorted.map((entry) => ({ ...entry, bytes: new Uint8Array(entry.bytes) }));
+  });
 }
 
 function compareEntries(
@@ -519,77 +631,80 @@ function compareEntries(
   return left.kind < right.kind ? -1 : left.kind > right.kind ? 1 : 0;
 }
 
-function normaliseKdf(value: BackupKdfParameters): BackupKdfParameters {
-  if (
-    value.algorithm !== BACKUP_KDF_ALGORITHM ||
-    !Number.isSafeInteger(value.N) ||
-    value.N < 2 ** 10 ||
-    value.N > 2 ** 16 ||
-    (value.N & (value.N - 1)) !== 0 ||
-    !Number.isSafeInteger(value.r) ||
-    value.r < 1 ||
-    value.r > 8 ||
-    !Number.isSafeInteger(value.p) ||
-    value.p < 1 ||
-    value.p > 2 ||
-    value.dkLen !== BACKUP_KEY_BYTES
-  ) {
-    fail("invalid-kdf");
-  }
-  return {
+function normaliseKdf(value: {
+  readonly algorithm: string;
+  readonly N: number;
+  readonly r: number;
+  readonly p: number;
+  readonly dkLen: number;
+}): Effect.Effect<BackupKdfParameters, BackupError> {
+  const valid =
+    value.algorithm === BACKUP_KDF_ALGORITHM &&
+    Number.isSafeInteger(value.N) &&
+    value.N >= 2 ** 10 &&
+    value.N <= 2 ** 16 &&
+    (value.N & (value.N - 1)) === 0 &&
+    Number.isSafeInteger(value.r) &&
+    value.r >= 1 &&
+    value.r <= 8 &&
+    Number.isSafeInteger(value.p) &&
+    value.p >= 1 &&
+    value.p <= 2 &&
+    value.dkLen === BACKUP_KEY_BYTES;
+
+  if (!valid) return Effect.fail(failure("invalid-kdf"));
+  return Effect.succeed({
     algorithm: BACKUP_KDF_ALGORITHM,
     N: value.N,
     r: value.r,
     p: value.p,
     dkLen: BACKUP_KEY_BYTES,
-  };
+  } satisfies BackupKdfParameters);
 }
 
-function parseHeader(headerBytes: Uint8Array): BackupHeader {
-  let value: unknown;
-  try {
-    value = JSON.parse(utf8Decode(headerBytes));
-  } catch {
-    fail("damaged");
-  }
-  if (typeof value !== "object" || value === null || Array.isArray(value)) fail("damaged");
-  const record = value as Record<string, unknown>;
-  if (record.format !== "suite.backup") fail("damaged");
-  if (record.version !== BACKUP_FORMAT_VERSION) fail("unsupported-version");
-  if (record.cipher !== BACKUP_CIPHER) fail("invalid-kdf");
-  if (typeof record.salt !== "string" || typeof record.iv !== "string") fail("damaged");
-  if (typeof record.size !== "number") fail("damaged");
-  const kdf = record.kdf;
-  if (typeof kdf !== "object" || kdf === null) fail("invalid-kdf");
-  const kdfRecord = kdf as Record<string, unknown>;
-  if (
-    kdfRecord.algorithm !== BACKUP_KDF_ALGORITHM ||
-    typeof kdfRecord.N !== "number" ||
-    typeof kdfRecord.r !== "number" ||
-    typeof kdfRecord.p !== "number" ||
-    typeof kdfRecord.dkLen !== "number"
-  ) {
-    fail("invalid-kdf");
-  }
-  const normalised = normaliseKdf({
-    algorithm: BACKUP_KDF_ALGORITHM,
-    N: kdfRecord.N,
-    r: kdfRecord.r,
-    p: kdfRecord.p,
-    dkLen: kdfRecord.dkLen as typeof BACKUP_KEY_BYTES,
+/**
+ * The header, decoded once and then checked in the order the codes promise.
+ *
+ * A version this build does not read is `unsupported-version`, a cipher it does not
+ * implement is `invalid-kdf`, and anything unreadable is `damaged`; collapsing
+ * those into one decode failure would erase the distinction a person reads.
+ */
+function parseHeader(headerBytes: Uint8Array): Effect.Effect<BackupHeader, BackupError> {
+  return Effect.gen(function* (): Effect.gen.Return<BackupHeader, BackupError> {
+    const text = yield* utf8Decode(headerBytes);
+    const value = yield* Effect.try({
+      try: (): unknown => JSON.parse(text),
+      catch: (cause) => new BackupError("damaged", SENTENCES.damaged, { cause }),
+    });
+    const record = yield* Schema.decodeUnknownEffect(storedHeaderSchema)(value).pipe(
+      Effect.mapError(() => failure("damaged")),
+    );
+
+    if (record.format !== "suite.backup") return yield* failure("damaged");
+    if (record.version !== BACKUP_FORMAT_VERSION) return yield* failure("unsupported-version");
+    if (record.cipher !== BACKUP_CIPHER) return yield* failure("invalid-kdf");
+    const kdf = yield* normaliseKdf({
+      algorithm: record.kdf.algorithm,
+      N: record.kdf.N,
+      r: record.kdf.r,
+      p: record.kdf.p,
+      dkLen: record.kdf.dkLen,
+    });
+    return {
+      format: "suite.backup",
+      version: BACKUP_FORMAT_VERSION,
+      cipher: BACKUP_CIPHER,
+      kdf,
+      salt: record.salt,
+      iv: record.iv,
+      size: record.size,
+    };
   });
-  return {
-    format: "suite.backup",
-    version: BACKUP_FORMAT_VERSION,
-    cipher: BACKUP_CIPHER,
-    kdf: normalised,
-    salt: record.salt,
-    iv: record.iv,
-    size: record.size,
-  };
 }
 
-function normaliseLimits(value: Partial<BackupLimits> | undefined): BackupLimits {
+function normaliseLimits(
+  value: Partial<BackupLimits> | undefined,
+): Effect.Effect<BackupLimits, BackupError> {
   const limits = { ...DEFAULT_BACKUP_LIMITS, ...(value ?? {}) };
   for (const amount of [
     limits.maxContainerBytes,
@@ -599,56 +714,63 @@ function normaliseLimits(value: Partial<BackupLimits> | undefined): BackupLimits
     limits.maxEntries,
   ]) {
     if (!Number.isSafeInteger(amount) || amount <= 0) {
-      throw new BackupError("invalid-entry", "The superapp passed an invalid backup size limit.");
+      return Effect.fail(
+        new BackupError("invalid-entry", "The superapp passed an invalid backup size limit."),
+      );
     }
   }
-  return limits;
+  return Effect.succeed(limits);
 }
 
 function formatMiB(bytes: number): string {
   return `${Math.round(bytes / (1024 * 1024))} MiB`;
 }
 
-function parseManifest(value: unknown): BackupManifest {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) fail("damaged");
-  const record = value as Record<string, unknown>;
-  if (record.format !== "suite.backup.payload" || record.version !== BACKUP_PAYLOAD_VERSION) {
-    fail("damaged");
-  }
-  if (!BACKUP_SUPERAPPS.includes(record.superapp as BackupSuperapp)) fail("wrong-superapp");
-  if (!Number.isSafeInteger(record.createdAt) || (record.createdAt as number) <= 0) fail("damaged");
-  if (!Array.isArray(record.entries)) fail("damaged");
-
-  const entries: BackupEntry[] = [];
-  const seen = new Set<string>();
-  for (const candidate of record.entries) {
-    if (typeof candidate !== "object" || candidate === null || Array.isArray(candidate)) {
-      fail("damaged");
-    }
-    const row = candidate as Record<string, unknown>;
-    if (!ENTRY_KINDS.includes(row.kind as BackupEntryKind)) fail("damaged");
-    if (typeof row.path !== "string" || !isSafeRelativePath(row.path)) fail("invalid-entry");
-    if (classifyBackupPath(row.path) !== row.kind) fail("invalid-entry");
-    if (typeof row.size !== "number" || !Number.isSafeInteger(row.size) || row.size < 0) {
-      fail("damaged");
-    }
-    if (typeof row.sha256 !== "string" || !HEX_64.test(row.sha256)) fail("damaged");
-    if (seen.has(row.path)) fail("damaged");
-    seen.add(row.path);
-    entries.push({
-      kind: row.kind as BackupEntryKind,
-      path: row.path,
-      size: row.size,
-      sha256: row.sha256,
+function parseManifest(text: string): Effect.Effect<BackupManifest, BackupError> {
+  return Effect.gen(function* (): Effect.gen.Return<BackupManifest, BackupError> {
+    const value = yield* Effect.try({
+      try: (): unknown => JSON.parse(text),
+      catch: (cause) => new BackupError("damaged", SENTENCES.damaged, { cause }),
     });
-  }
-  return {
-    format: "suite.backup.payload",
-    version: BACKUP_PAYLOAD_VERSION,
-    superapp: record.superapp as BackupSuperapp,
-    createdAt: record.createdAt as number,
-    entries,
-  };
+    const record = yield* Schema.decodeUnknownEffect(storedManifestSchema)(value).pipe(
+      Effect.mapError(() => failure("damaged")),
+    );
+
+    if (record.format !== "suite.backup.payload" || record.version !== BACKUP_PAYLOAD_VERSION) {
+      return yield* failure("damaged");
+    }
+    const superapp = Schema.decodeUnknownOption(superappSchema)(record.superapp);
+    if (Option.isNone(superapp)) return yield* failure("wrong-superapp");
+    if (!Number.isSafeInteger(record.createdAt) || record.createdAt <= 0) {
+      return yield* failure("damaged");
+    }
+
+    const entries: BackupEntry[] = [];
+    const seen = new Set<string>();
+    for (const row of record.entries) {
+      const kind = Schema.decodeUnknownOption(entryKindSchema)(row.kind);
+      if (Option.isNone(kind)) return yield* failure("damaged");
+      if (!isSafeRelativePath(row.path)) return yield* failure("invalid-entry");
+      if (classifyBackupPath(row.path) !== row.kind) return yield* failure("invalid-entry");
+      if (!Number.isSafeInteger(row.size) || row.size < 0) return yield* failure("damaged");
+      if (!HEX_64.test(row.sha256)) return yield* failure("damaged");
+      if (seen.has(row.path)) return yield* failure("damaged");
+      seen.add(row.path);
+      entries.push({
+        kind: kind.value,
+        path: row.path,
+        size: row.size,
+        sha256: row.sha256,
+      });
+    }
+    return {
+      format: "suite.backup.payload",
+      version: BACKUP_PAYLOAD_VERSION,
+      superapp: superapp.value,
+      createdAt: record.createdAt,
+      entries,
+    };
+  });
 }
 
 function canonicalHeaderJson(header: BackupHeader): string {
@@ -669,18 +791,23 @@ function canonicalHeaderJson(header: BackupHeader): string {
   });
 }
 
-function deriveKey(passphrase: string, salt: Uint8Array, kdf: BackupKdfParameters): Uint8Array {
-  try {
-    return scrypt(utf8Encode(passphrase), salt, {
-      N: kdf.N,
-      r: kdf.r,
-      p: kdf.p,
-      dkLen: kdf.dkLen,
-      maxmem: 128 * 1024 * 1024,
-    });
-  } catch (error) {
-    throw new BackupError("invalid-kdf", SENTENCES["invalid-kdf"], { cause: error });
-  }
+/** `scrypt` is the one throwing call in the KDF; it is wrapped here, once. */
+function deriveKey(
+  passphrase: string,
+  salt: Uint8Array,
+  kdf: BackupKdfParameters,
+): Effect.Effect<Uint8Array, BackupError> {
+  return Effect.try({
+    try: () =>
+      scrypt(utf8Encode(passphrase), salt, {
+        N: kdf.N,
+        r: kdf.r,
+        p: kdf.p,
+        dkLen: kdf.dkLen,
+        maxmem: 128 * 1024 * 1024,
+      }),
+    catch: (cause) => new BackupError("invalid-kdf", SENTENCES["invalid-kdf"], { cause }),
+  });
 }
 
 interface CryptoKeyLike {
@@ -720,37 +847,51 @@ interface CryptoLike {
   readonly subtle: SubtleCryptoLike;
 }
 
-function webCrypto(): CryptoLike {
+function webCrypto(): Option.Option<CryptoLike> {
   const candidate = (globalThis as unknown as { readonly crypto?: CryptoLike }).crypto;
-  if (candidate === undefined || candidate.subtle === undefined) {
-    fail("unavailable");
-  }
-  return candidate;
+  return candidate === undefined || candidate.subtle === undefined
+    ? Option.none()
+    : Option.some(candidate);
 }
 
-async function aesGcm(
+/** AES-GCM through WebCrypto; the one promise boundary in the codec. */
+function aesGcm(
   direction: "encrypt" | "decrypt",
   keyBytes: Uint8Array,
   iv: Uint8Array,
   data: Uint8Array,
   additionalData: Uint8Array,
-): Promise<ArrayBuffer> {
-  const subtle = webCrypto().subtle;
-  const key = await subtle.importKey("raw", keyBytes, { name: "AES-GCM" }, false, [direction]);
+): Effect.Effect<Uint8Array, BackupError> {
+  const crypto = webCrypto();
+  if (Option.isNone(crypto)) return Effect.fail(failure("unavailable"));
+
+  const subtle = crypto.value.subtle;
   const algorithm = { name: "AES-GCM", iv, additionalData, tagLength: 128 };
-  return direction === "encrypt"
-    ? subtle.encrypt(algorithm, key, data)
-    : subtle.decrypt(algorithm, key, data);
+  return Effect.tryPromise({
+    try: () =>
+      subtle
+        .importKey("raw", keyBytes, { name: "AES-GCM" }, false, [direction])
+        .then((key) =>
+          direction === "encrypt"
+            ? subtle.encrypt(algorithm, key, data)
+            : subtle.decrypt(algorithm, key, data),
+        )
+        .then((out) => new Uint8Array(out)),
+    catch: (cause) =>
+      direction === "decrypt"
+        ? new BackupError("wrong-passphrase", SENTENCES["wrong-passphrase"], { cause })
+        : new BackupError("unavailable", SENTENCES.unavailable, { cause }),
+  });
 }
 
-function randomBytes(length: number): Uint8Array {
+function randomBytes(length: number): Effect.Effect<Uint8Array, BackupError> {
+  const crypto = webCrypto();
+  if (Option.isNone(crypto)) return Effect.fail(failure("unavailable"));
   const bytes = new Uint8Array(length);
-  webCrypto().getRandomValues(bytes);
-  return bytes;
+  crypto.value.getRandomValues(bytes);
+  return Effect.succeed(bytes);
 }
 
-// biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are what this rejects.
-const CONTROL_CHARACTER = /[\u0000-\u001f\u007f]/u;
 const HEX_64 = /^[0-9a-f]{64}$/u;
 
 function encodeUint16(value: number): Uint8Array {
@@ -805,13 +946,13 @@ function hexEncode(bytes: Uint8Array): string {
   return text;
 }
 
-function hexDecode(text: string): Uint8Array {
-  if (text.length % 2 !== 0 || !/^[0-9a-f]*$/u.test(text)) fail("damaged");
+function hexDecode(text: string): Effect.Effect<Uint8Array, BackupError> {
+  if (text.length % 2 !== 0 || !/^[0-9a-f]*$/u.test(text)) return Effect.fail(failure("damaged"));
   const bytes = new Uint8Array(text.length / 2);
   for (let index = 0; index < bytes.length; index += 1) {
     bytes[index] = Number.parseInt(text.slice(index * 2, index * 2 + 2), 16);
   }
-  return bytes;
+  return Effect.succeed(bytes);
 }
 
 /** Encode a JS string as UTF-8 without a DOM or Node `TextEncoder`. */
@@ -847,44 +988,46 @@ function utf8Encode(text: string): Uint8Array {
 }
 
 /** Decode UTF-8; a malformed sequence refuses the bundle rather than guessing. */
-function utf8Decode(bytes: Uint8Array): string {
-  let text = "";
-  let index = 0;
-  while (index < bytes.byteLength) {
-    const first = bytes[index] ?? 0;
-    index += 1;
-    let code: number;
-    if (first < 0x80) code = first;
-    else if ((first & 0xe0) === 0xc0) {
-      const second = continuation(bytes, index);
+function utf8Decode(bytes: Uint8Array): Effect.Effect<string, BackupError> {
+  return Effect.gen(function* (): Effect.gen.Return<string, BackupError> {
+    let text = "";
+    let index = 0;
+    while (index < bytes.byteLength) {
+      const first = bytes[index] ?? 0;
       index += 1;
-      code = ((first & 0x1f) << 6) | second;
-    } else if ((first & 0xf0) === 0xe0) {
-      const second = continuation(bytes, index);
-      const third = continuation(bytes, index + 1);
-      index += 2;
-      code = ((first & 0x0f) << 12) | (second << 6) | third;
-    } else if ((first & 0xf8) === 0xf0) {
-      const second = continuation(bytes, index);
-      const third = continuation(bytes, index + 1);
-      const fourth = continuation(bytes, index + 2);
-      index += 3;
-      code = ((first & 0x07) << 18) | (second << 12) | (third << 6) | fourth;
-    } else {
-      fail("damaged");
+      let code: number;
+      if (first < 0x80) code = first;
+      else if ((first & 0xe0) === 0xc0) {
+        const second = yield* continuation(bytes, index);
+        index += 1;
+        code = ((first & 0x1f) << 6) | second;
+      } else if ((first & 0xf0) === 0xe0) {
+        const second = yield* continuation(bytes, index);
+        const third = yield* continuation(bytes, index + 1);
+        index += 2;
+        code = ((first & 0x0f) << 12) | (second << 6) | third;
+      } else if ((first & 0xf8) === 0xf0) {
+        const second = yield* continuation(bytes, index);
+        const third = yield* continuation(bytes, index + 1);
+        const fourth = yield* continuation(bytes, index + 2);
+        index += 3;
+        code = ((first & 0x07) << 18) | (second << 12) | (third << 6) | fourth;
+      } else {
+        return yield* failure("damaged");
+      }
+      if (code > 0x10ffff) return yield* failure("damaged");
+      if (code <= 0xffff) text += String.fromCharCode(code);
+      else {
+        const adjusted = code - 0x10000;
+        text += String.fromCharCode(0xd800 + (adjusted >> 10), 0xdc00 + (adjusted & 0x3ff));
+      }
     }
-    if (code > 0x10ffff) fail("damaged");
-    if (code <= 0xffff) text += String.fromCharCode(code);
-    else {
-      const adjusted = code - 0x10000;
-      text += String.fromCharCode(0xd800 + (adjusted >> 10), 0xdc00 + (adjusted & 0x3ff));
-    }
-  }
-  return text;
+    return text;
+  });
 }
 
-function continuation(bytes: Uint8Array, index: number): number {
+function continuation(bytes: Uint8Array, index: number): Effect.Effect<number, BackupError> {
   const value = bytes[index];
-  if (value === undefined || (value & 0xc0) !== 0x80) fail("damaged");
-  return value & 0x3f;
+  if (value === undefined || (value & 0xc0) !== 0x80) return Effect.fail(failure("damaged"));
+  return Effect.succeed(value & 0x3f);
 }

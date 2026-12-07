@@ -1,4 +1,6 @@
-import type { MiniappCapability } from "@suite/miniapp/capabilities";
+import { MINIAPP_CAPABILITIES, type MiniappCapability } from "@suite/miniapp/capabilities";
+import { describeError } from "@suite/miniapp-runtime";
+import { Effect, Option, Result, Schema, Semaphore } from "effect";
 
 /**
  * The consent policy both superapps share (S4.2, S4.3).
@@ -17,6 +19,10 @@ import type { MiniappCapability } from "@suite/miniapp/capabilities";
  * log sink and the sentences a person reads arrive as ports, so Suite Desk's
  * JSON file and Suite Go's key-value store run the same record. There is no
  * `fs`, `node:*`, Electron, Capacitor, DOM or network here.
+ *
+ * The stored record is decoded with `Schema` once, on open. Each public method is
+ * an Effect with a tagged error, and the method the superapps call is the promise
+ * edge over it, because the ports they implement are `Promise`-shaped.
  */
 
 export const CONSENT_VERSION = 1;
@@ -29,8 +35,6 @@ export const CONSENT_VERSION = 1;
 export const TOKEN_LIFETIME_MS = 30 * 24 * 60 * 60 * 1000;
 
 const MAX_INSTANT = 8_640_000_000_000_000;
-// biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are what this rejects.
-const CONTROL_CHARACTER = /[\u0000-\u001f\u007f]/u;
 
 /** The four strengths a capability can be asked at (S4.2). */
 export type ConsentTier = "install" | "first-use" | "every-use" | "token";
@@ -179,14 +183,50 @@ export interface LegacyConsentResult {
   readonly notifications: "reasked" | "none";
 }
 
-/** The miniapp asked again, and the person is not being asked; the sentence is theirs to read. */
-export class ConsentDeniedError extends Error {
-  readonly capability: MiniappCapability;
-
+/**
+ * The miniapp asked again, and the person is not being asked; the sentence is theirs to read.
+ *
+ * A tagged error, so `catchTag("ConsentDeniedError")` and the hosts'
+ * `instanceof` both see the same value; `capability` is what a caller branches on.
+ */
+export class ConsentDeniedError extends Schema.TaggedError<ConsentDeniedError>()(
+  "ConsentDeniedError",
+  {
+    capability: Schema.Literals(MINIAPP_CAPABILITIES),
+    message: Schema.String,
+  },
+) {
   constructor(capability: MiniappCapability, sentence: string) {
-    super(sentence);
-    this.name = "ConsentDeniedError";
-    this.capability = capability;
+    super({ capability, message: sentence });
+  }
+}
+
+/**
+ * The policy refusing to open or write a record.
+ *
+ * `invalid-record` is a stored value that is not this shape (the caller
+ * quarantines it); `invalid-token-lifetime` is a superapp passing a lifetime the
+ * policy cannot honour; `invalid-time` is a clock returning a non-instant.
+ */
+export class ConsentRecordError extends Schema.TaggedError<ConsentRecordError>()(
+  "ConsentRecordError",
+  {
+    code: Schema.Literals([
+      "invalid-record",
+      "invalid-token-lifetime",
+      "invalid-time",
+      "ask-failed",
+    ]),
+    message: Schema.String,
+    cause: Schema.optional(Schema.Defect()),
+  },
+) {
+  constructor(
+    code: "invalid-record" | "invalid-token-lifetime" | "invalid-time" | "ask-failed",
+    message: string,
+    cause?: unknown,
+  ) {
+    super({ code, message, ...(cause === undefined ? {} : { cause }) });
   }
 }
 
@@ -243,6 +283,54 @@ export interface ConsentRecordOptions extends ConsentPorts {
   readonly tokenLifetime?: number;
 }
 
+/** A whole number instant the record may hold: positive, integral, and a real time. */
+const instantSchema = Schema.Int.check(
+  Schema.isGreaterThan(0),
+  Schema.isLessThanOrEqualTo(MAX_INSTANT),
+);
+
+/** One recorded answer, as the schema the store must match to be believed. */
+export const consentEntrySchema = Schema.Struct({
+  publisherId: Schema.NonEmptyString,
+  miniappId: Schema.NonEmptyString,
+  version: Schema.NonEmptyString,
+  capability: Schema.Literals(MINIAPP_CAPABILITIES),
+  tier: Schema.Literals(["install", "first-use", "every-use", "token"]),
+  reason: Schema.String,
+  answer: Schema.Literals(["granted", "denied"]),
+  shownAt: instantSchema,
+  answeredAt: instantSchema,
+  expiresAt: Schema.NullOr(instantSchema),
+  source: Schema.Literals(["asked", "install", "recents-v1"]),
+});
+
+/**
+ * The two migration flags, each a boolean when it is present.
+ *
+ * Typing them is what makes `{"migrations":"nope"}` a refusal rather than a
+ * record that silently reports "never migrated". The pre-sweep parser coerced a
+ * non-object to `{}`, so a corrupt field quietly re-ran the legacy migration; a
+ * stored record is not a place to guess.
+ */
+const storedMigrationsSchema = Schema.Struct({
+  recents: Schema.optional(Schema.Boolean),
+  notifications: Schema.optional(Schema.Boolean),
+});
+
+/**
+ * The record's outer shape: a version this build writes, a migration flag pair and
+ * an entry list it may not trust yet.
+ *
+ * The outer shape is what makes a corrupt record a quarantine instead of an empty
+ * answer list. Widening any field here to `Unknown` would let a denial be silently
+ * forgotten, so every field is typed even when its contents are not trusted.
+ */
+const storedRecordSchema = Schema.Struct({
+  version: Schema.Literal(CONSENT_VERSION),
+  migrations: Schema.optional(storedMigrationsSchema),
+  entries: Schema.Array(Schema.Unknown),
+});
+
 function emptyData(): ConsentData {
   return {
     version: CONSENT_VERSION,
@@ -251,8 +339,17 @@ function emptyData(): ConsentData {
   };
 }
 
+/** Whether `value` holds a control character, checked by code point so no regex is needed. */
+function hasControlCharacter(value: string): boolean {
+  for (let index = 0; index < value.length; index += 1) {
+    const code = value.charCodeAt(index);
+    if (code < 0x20 || code === 0x7f) return true;
+  }
+  return false;
+}
+
 function isContainerId(value: string): boolean {
-  return value.length > 0 && value.length <= 64 && !CONTROL_CHARACTER.test(value);
+  return value.length > 0 && value.length <= 64 && !hasControlCharacter(value);
 }
 
 function isInstant(value: unknown): value is number {
@@ -263,60 +360,48 @@ function keyFor(entry: ConsentMiniappVersion & { readonly capability: MiniappCap
   return [entry.publisherId, entry.miniappId, entry.version, entry.capability].join("\u0000");
 }
 
-function isEntry(value: unknown): value is ConsentEntry {
-  if (typeof value !== "object" || value === null) return false;
-  const entry = value as Record<string, unknown>;
-  if (typeof entry.publisherId !== "string" || entry.publisherId.length === 0) return false;
-  if (typeof entry.miniappId !== "string" || entry.miniappId.length === 0) return false;
-  if (typeof entry.version !== "string" || entry.version.length === 0) return false;
-  if (typeof entry.capability !== "string") return false;
-  if (entry.tier !== "install" && entry.tier !== "first-use") {
-    if (entry.tier !== "every-use" && entry.tier !== "token") return false;
-  }
-  if (typeof entry.reason !== "string") return false;
-  if (entry.answer !== "granted" && entry.answer !== "denied") return false;
-  if (!isInstant(entry.shownAt) || !isInstant(entry.answeredAt)) return false;
-  if (entry.expiresAt !== null && !isInstant(entry.expiresAt)) return false;
-  if (entry.source !== "asked" && entry.source !== "install" && entry.source !== "recents-v1") {
-    return false;
-  }
-  return true;
-}
+/**
+ * The stored text as a record, or a refusal.
+ *
+ * The outer shape is strict — a different version or a missing entry list is not
+ * this build's record — while a single entry that does not decode is dropped, which
+ * is what the hand-written parser did. Dropping one answer costs a question;
+ * refusing the whole record would cost every answer.
+ */
+export function parseConsentRecord(text: string): Effect.Effect<ConsentData, ConsentRecordError> {
+  return Effect.gen(function* (): Effect.gen.Return<ConsentData, ConsentRecordError> {
+    const value = yield* Effect.try({
+      try: (): unknown => JSON.parse(text),
+      catch: (cause) =>
+        new ConsentRecordError("invalid-record", "the consent record is not JSON", cause),
+    });
+    const stored = yield* Schema.decodeUnknownEffect(storedRecordSchema)(value).pipe(
+      Effect.mapError(
+        (cause) =>
+          new ConsentRecordError("invalid-record", "the consent record is not this shape", cause),
+      ),
+    );
 
-function parseData(value: unknown): ConsentData {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) {
-    throw new Error("the consent record is not an object");
-  }
-  const record = value as Record<string, unknown>;
-  if (record.version !== CONSENT_VERSION) {
-    throw new Error(`the consent record is at version ${String(record.version)}`);
-  }
+    const entries: ConsentEntry[] = [];
+    const seen = new Set<string>();
+    for (const candidate of stored.entries) {
+      const entry = Schema.decodeUnknownOption(consentEntrySchema)(candidate);
+      if (Option.isNone(entry)) continue;
+      const key = keyFor(entry.value);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      entries.push(entry.value);
+    }
 
-  const migrations = record.migrations;
-  const migrated =
-    typeof migrations === "object" && migrations !== null
-      ? (migrations as Record<string, unknown>)
-      : {};
-  if (!Array.isArray(record.entries)) throw new Error("the consent record has no entries");
-
-  const entries: ConsentEntry[] = [];
-  const seen = new Set<string>();
-  for (const candidate of record.entries) {
-    if (!isEntry(candidate)) continue;
-    const key = keyFor(candidate);
-    if (seen.has(key)) continue;
-    seen.add(key);
-    entries.push(candidate);
-  }
-
-  return {
-    version: CONSENT_VERSION,
-    migrations: {
-      recents: migrated.recents === true,
-      notifications: migrated.notifications === true,
-    },
-    entries,
-  };
+    return {
+      version: CONSENT_VERSION,
+      migrations: {
+        recents: stored.migrations?.recents === true,
+        notifications: stored.migrations?.notifications === true,
+      },
+      entries,
+    };
+  });
 }
 
 /**
@@ -331,7 +416,8 @@ export class ConsentRecord {
   readonly #ports: ConsentPorts;
   readonly #tokenLifetime: number;
   #data: ConsentData;
-  #writing: Promise<void> = Promise.resolve();
+  /** One writer at a time: see `#persistEffect`. */
+  readonly #writing = Semaphore.makeUnsafe(1);
 
   private constructor(ports: ConsentPorts, data: ConsentData, tokenLifetime: number) {
     this.#ports = ports;
@@ -339,26 +425,83 @@ export class ConsentRecord {
     this.#tokenLifetime = tokenLifetime;
   }
 
-  static async open(options: ConsentRecordOptions): Promise<ConsentRecord> {
-    let parsed: ConsentData | null = null;
-    try {
-      const text = await options.storage.read();
-      if (text !== null) parsed = parseData(JSON.parse(text));
-    } catch (error) {
-      await options.storage.quarantine().catch(() => undefined);
-      options.log.warn("the consent record could not be read; every capability is re-asked", error);
-    }
-    const lifetime = options.tokenLifetime ?? TOKEN_LIFETIME_MS;
-    if (!Number.isInteger(lifetime) || lifetime <= 0) {
-      throw new Error("invalid token lifetime");
-    }
-    const ports: ConsentPorts = {
-      storage: options.storage,
-      clock: options.clock,
-      log: options.log,
-      copy: options.copy,
-    };
-    return new ConsentRecord(ports, parsed ?? emptyData(), lifetime);
+  static openEffect(
+    options: ConsentRecordOptions,
+  ): Effect.Effect<ConsentRecord, ConsentRecordError> {
+    return Effect.gen(function* (): Effect.gen.Return<ConsentRecord, ConsentRecordError> {
+      // Three outcomes, and they are not interchangeable. No record at all is a first
+      // run: nothing to quarantine, nothing to warn about. A record that exists and
+      // cannot be read or decoded is quarantined and reported, because replacing it
+      // silently would lose every answer in it — that is the one thing the record
+      // exists to protect. An unreadable store is not an absent one.
+      const read = yield* Effect.tryPromise({
+        try: () => options.storage.read(),
+        catch: (cause) => cause,
+      }).pipe(Effect.result);
+
+      let parsed: ConsentData | null = null;
+      if (Result.isSuccess(read)) {
+        const text = read.success;
+        if (text !== null) {
+          const decoded = yield* parseConsentRecord(text).pipe(Effect.result);
+          if (Result.isSuccess(decoded)) {
+            parsed = decoded.success;
+          } else {
+            yield* ConsentRecord.#quarantine(options, "decode", decoded.failure);
+          }
+        }
+      } else {
+        yield* ConsentRecord.#quarantine(options, "read", read.failure);
+      }
+
+      const lifetime = options.tokenLifetime ?? TOKEN_LIFETIME_MS;
+      if (!Number.isInteger(lifetime) || lifetime <= 0) {
+        return yield* new ConsentRecordError("invalid-token-lifetime", "invalid token lifetime");
+      }
+
+      const ports: ConsentPorts = {
+        storage: options.storage,
+        clock: options.clock,
+        log: options.log,
+        copy: options.copy,
+      };
+      return new ConsentRecord(ports, parsed ?? emptyData(), lifetime);
+    });
+  }
+
+  /**
+   * Move an unreadable record aside and say so.
+   *
+   * The quarantine itself is best effort — a store that cannot read may also be
+   * unable to rename — but the warning is not: the caller must be able to tell
+   * that answers were lost rather than never given. The warning carries the cause's
+   * `describeError` sentence, so a support report says *why* the record was refused
+   * (`Expected array at ["entries"]`, `EACCES: permission denied`) rather than only
+   * that something went wrong.
+   */
+  static #quarantine(options: ConsentRecordOptions, kind: "read" | "decode", cause: unknown) {
+    const reason =
+      kind === "read"
+        ? "the consent record could not be read"
+        : "the consent record could not be decoded";
+    return Effect.tryPromise({
+      try: () => options.storage.quarantine(),
+      catch: (error) => error,
+    }).pipe(
+      Effect.ignore,
+      Effect.flatMap(() =>
+        Effect.sync(() => {
+          options.log.warn(
+            `${reason} (${underlyingCause(cause)}); every capability is re-asked`,
+            cause,
+          );
+        }),
+      ),
+    );
+  }
+
+  static open(options: ConsentRecordOptions): Promise<ConsentRecord> {
+    return Effect.runPromise(ConsentRecord.openEffect(options));
   }
 
   /**
@@ -436,7 +579,10 @@ export class ConsentRecord {
    * every single `every-use` call. A remembered denial is returned without
    * calling `ask`, which is what stops a miniapp from nagging.
    */
-  async ensure(request: ConsentRequest, ask: () => Promise<boolean>): Promise<boolean> {
+  ensureEffect(
+    request: ConsentRequest,
+    ask: () => Promise<boolean>,
+  ): Effect.Effect<boolean, ConsentRecordError> {
     const tier = consentTierFor(request.capability);
 
     if (tier === "install") {
@@ -444,28 +590,45 @@ export class ConsentRecord {
       // again. An unrecorded one (optional, or older than the record) is a
       // real first use: ask once and keep the answer.
       const state = this.state(request);
-      if (state === "granted" || state === "denied") return state === "granted";
+      if (state === "granted" || state === "denied") return Effect.succeed(state === "granted");
       return this.#ask(request, tier, ask);
     }
 
     if (tier === "every-use") return this.#ask(request, tier, ask);
 
     const state = this.state(request);
-    if (state === "granted" || state === "denied") return state === "granted";
+    if (state === "granted" || state === "denied") return Effect.succeed(state === "granted");
     return this.#ask(request, tier, ask);
   }
 
+  ensure(request: ConsentRequest, ask: () => Promise<boolean>): Promise<boolean> {
+    return Effect.runPromise(this.ensureEffect(request, ask));
+  }
+
   /**
-   * Ask a capability through the record, and answer with the refusal sentence
+   * Ask a capability through the record, and fail with the refusal sentence
    * rather than a bare `false` when the person declined.
    */
-  async require(request: ConsentRequest, ask: () => Promise<boolean>): Promise<void> {
-    if (await this.ensure(request, ask)) return;
-    const { copy } = this.#ports;
-    throw new ConsentDeniedError(
-      request.capability,
-      copy.denials[request.capability] ?? copy.denialFallback(request.capability),
+  requireEffect(
+    request: ConsentRequest,
+    ask: () => Promise<boolean>,
+  ): Effect.Effect<void, ConsentDeniedError | ConsentRecordError> {
+    return this.ensureEffect(request, ask).pipe(
+      Effect.flatMap((granted) => {
+        if (granted) return Effect.void;
+        const { copy } = this.#ports;
+        return Effect.fail(
+          new ConsentDeniedError(
+            request.capability,
+            copy.denials[request.capability] ?? copy.denialFallback(request.capability),
+          ),
+        );
+      }),
     );
+  }
+
+  require(request: ConsentRequest, ask: () => Promise<boolean>): Promise<void> {
+    return Effect.runPromise(this.requireEffect(request, ask));
   }
 
   /**
@@ -477,56 +640,89 @@ export class ConsentRecord {
    * optional install-tier capability is deliberately absent so its first use
    * asks.
    */
-  async recordInstall(input: {
+  recordInstallEffect(input: {
+    readonly miniapp: ConsentMiniappVersion;
+    readonly capabilities: readonly MiniappCapability[];
+    readonly at?: number;
+  }): Effect.Effect<void, ConsentRecordError> {
+    return Effect.gen({ self: this }, function* (this: ConsentRecord): Effect.gen.Return<
+      void,
+      ConsentRecordError
+    > {
+      const at = input.at ?? this.#ports.clock.now();
+      if (!isInstant(at)) {
+        return yield* new ConsentRecordError("invalid-time", "invalid consent time");
+      }
+      const entries = [...this.#data.entries];
+      let changed = false;
+
+      for (const capability of input.capabilities) {
+        if (consentTierFor(capability) !== "install") continue;
+        const reason = this.#ports.copy.reasons[capability] ?? capability;
+        const entry: ConsentEntry = {
+          publisherId: input.miniapp.publisherId,
+          miniappId: input.miniapp.miniappId,
+          version: input.miniapp.version,
+          capability,
+          tier: "install",
+          reason,
+          answer: "granted",
+          shownAt: at,
+          answeredAt: at,
+          expiresAt: null,
+          source: "install",
+        };
+        replaceEntry(entries, entry);
+        changed = true;
+      }
+
+      if (!changed) return;
+      this.#data = { ...this.#data, entries };
+      yield* this.#persistEffect();
+    });
+  }
+
+  recordInstall(input: {
     readonly miniapp: ConsentMiniappVersion;
     readonly capabilities: readonly MiniappCapability[];
     readonly at?: number;
   }): Promise<void> {
-    const at = input.at ?? this.#ports.clock.now();
-    if (!isInstant(at)) throw new Error("invalid consent time");
-    const entries = [...this.#data.entries];
-    let changed = false;
-
-    for (const capability of input.capabilities) {
-      if (consentTierFor(capability) !== "install") continue;
-      const reason = this.#ports.copy.reasons[capability] ?? capability;
-      const entry: ConsentEntry = {
-        publisherId: input.miniapp.publisherId,
-        miniappId: input.miniapp.miniappId,
-        version: input.miniapp.version,
-        capability,
-        tier: "install",
-        reason,
-        answer: "granted",
-        shownAt: at,
-        answeredAt: at,
-        expiresAt: null,
-        source: "install",
-      };
-      replaceEntry(entries, entry);
-      changed = true;
-    }
-
-    if (!changed) return;
-    this.#data = { ...this.#data, entries };
-    await this.#persist();
+    return Effect.runPromise(this.recordInstallEffect(input));
   }
 
   /** Forget one answer, so the next `ensure` asks again. The person's deliberate re-ask. */
-  async forget(request: ConsentRequest): Promise<void> {
-    const key = keyFor(request);
-    const entries = this.#data.entries.filter((entry) => keyFor(entry) !== key);
-    if (entries.length === this.#data.entries.length) return;
-    this.#data = { ...this.#data, entries };
-    await this.#persist();
+  forgetEffect(request: ConsentRequest): Effect.Effect<void, ConsentRecordError> {
+    return Effect.gen({ self: this }, function* (this: ConsentRecord): Effect.gen.Return<
+      void,
+      ConsentRecordError
+    > {
+      const key = keyFor(request);
+      const entries = this.#data.entries.filter((entry) => keyFor(entry) !== key);
+      if (entries.length === this.#data.entries.length) return;
+      this.#data = { ...this.#data, entries };
+      yield* this.#persistEffect();
+    });
+  }
+
+  forget(request: ConsentRequest): Promise<void> {
+    return Effect.runPromise(this.forgetEffect(request));
   }
 
   /** Clear every grant and refusal for a miniapp id. A removed miniapp leaves no consent behind. */
-  async clearForMiniapp(miniappId: string): Promise<void> {
-    const entries = this.#data.entries.filter((entry) => entry.miniappId !== miniappId);
-    if (entries.length === this.#data.entries.length) return;
-    this.#data = { ...this.#data, entries };
-    await this.#persist();
+  clearForMiniappEffect(miniappId: string): Effect.Effect<void, ConsentRecordError> {
+    return Effect.gen({ self: this }, function* (this: ConsentRecord): Effect.gen.Return<
+      void,
+      ConsentRecordError
+    > {
+      const entries = this.#data.entries.filter((entry) => entry.miniappId !== miniappId);
+      if (entries.length === this.#data.entries.length) return;
+      this.#data = { ...this.#data, entries };
+      yield* this.#persistEffect();
+    });
+  }
+
+  clearForMiniapp(miniappId: string): Promise<void> {
+    return Effect.runPromise(this.clearForMiniappEffect(miniappId));
   }
 
   /**
@@ -543,108 +739,162 @@ export class ConsentRecord {
    * so nothing is copied: the notification capability is re-asked at the next
    * miniapp that uses it, and the record says the migration was unmappable.
    */
-  async migrateLegacy(input: LegacyConsentInput): Promise<LegacyConsentResult> {
-    let recentsMapped = 0;
-    let recentsReasked = 0;
-    const entries = [...this.#data.entries];
-    const recentsDone = this.#data.migrations.recents;
-    const notificationsDone = this.#data.migrations.notifications;
+  migrateLegacyEffect(
+    input: LegacyConsentInput,
+  ): Effect.Effect<LegacyConsentResult, ConsentRecordError> {
+    return Effect.gen({ self: this }, function* (this: ConsentRecord): Effect.gen.Return<
+      LegacyConsentResult,
+      ConsentRecordError
+    > {
+      let recentsMapped = 0;
+      let recentsReasked = 0;
+      const entries = [...this.#data.entries];
+      const recentsDone = this.#data.migrations.recents;
+      const notificationsDone = this.#data.migrations.notifications;
 
-    if (!recentsDone) {
-      for (const legacy of input.recents) {
-        if (!isContainerId(legacy.containerId)) {
-          recentsReasked += 1;
-          continue;
+      if (!recentsDone) {
+        for (const legacy of input.recents) {
+          if (!isContainerId(legacy.containerId)) {
+            recentsReasked += 1;
+            continue;
+          }
+          if (!isInstant(legacy.askedAt)) {
+            recentsReasked += 1;
+            continue;
+          }
+          const installed = input.installed.filter(
+            (miniapp) =>
+              miniapp.publisherId === legacy.publisherId && miniapp.miniappId === legacy.miniappId,
+          );
+          if (installed.length !== 1) {
+            recentsReasked += 1;
+            continue;
+          }
+          const miniapp = installed[0];
+          if (miniapp === undefined) {
+            recentsReasked += 1;
+            continue;
+          }
+          const entry: ConsentEntry = {
+            publisherId: legacy.publisherId,
+            miniappId: legacy.miniappId,
+            version: miniapp.version,
+            capability: "recents",
+            tier: "first-use",
+            reason: this.#ports.copy.reasons.recents ?? "recents",
+            answer: legacy.state,
+            shownAt: legacy.askedAt,
+            answeredAt: legacy.askedAt,
+            expiresAt: null,
+            source: "recents-v1",
+          };
+          replaceEntry(entries, entry);
+          recentsMapped += 1;
         }
-        if (!isInstant(legacy.askedAt)) {
-          recentsReasked += 1;
-          continue;
-        }
-        const installed = input.installed.filter(
-          (miniapp) =>
-            miniapp.publisherId === legacy.publisherId && miniapp.miniappId === legacy.miniappId,
-        );
-        if (installed.length !== 1) {
-          recentsReasked += 1;
-          continue;
-        }
-        const miniapp = installed[0];
-        if (miniapp === undefined) {
-          recentsReasked += 1;
-          continue;
-        }
-        const entry: ConsentEntry = {
-          publisherId: legacy.publisherId,
-          miniappId: legacy.miniappId,
-          version: miniapp.version,
-          capability: "recents",
-          tier: "first-use",
-          reason: this.#ports.copy.reasons.recents ?? "recents",
-          answer: legacy.state,
-          shownAt: legacy.askedAt,
-          answeredAt: legacy.askedAt,
-          expiresAt: null,
-          source: "recents-v1",
-        };
-        replaceEntry(entries, entry);
-        recentsMapped += 1;
       }
-    }
 
-    const notifications = !notificationsDone && input.notifications !== null ? "reasked" : "none";
+      const notifications = !notificationsDone && input.notifications !== null ? "reasked" : "none";
 
-    this.#data = {
-      ...this.#data,
-      migrations: {
-        recents: true,
-        notifications: true,
-      },
-      entries,
-    };
-    await this.#persist();
+      this.#data = {
+        ...this.#data,
+        migrations: {
+          recents: true,
+          notifications: true,
+        },
+        entries,
+      };
+      yield* this.#persistEffect();
 
-    return { recentsMapped, recentsReasked, notifications };
+      return { recentsMapped, recentsReasked, notifications };
+    });
   }
 
-  async #ask(
+  migrateLegacy(input: LegacyConsentInput): Promise<LegacyConsentResult> {
+    return Effect.runPromise(this.migrateLegacyEffect(input));
+  }
+
+  #ask(
     request: ConsentRequest,
     tier: ConsentTier,
     ask: () => Promise<boolean>,
-  ): Promise<boolean> {
-    const shownAt = this.#ports.clock.now();
-    if (!isInstant(shownAt)) return false;
-    const granted = await ask();
-    const answeredAt = this.#ports.clock.now();
-    if (!isInstant(answeredAt)) return false;
+  ): Effect.Effect<boolean, ConsentRecordError> {
+    return Effect.gen({ self: this }, function* (this: ConsentRecord): Effect.gen.Return<
+      boolean,
+      ConsentRecordError
+    > {
+      const shownAt = this.#ports.clock.now();
+      if (!isInstant(shownAt)) return false;
+      const granted = yield* Effect.tryPromise({
+        try: () => ask(),
+        catch: (cause) =>
+          new ConsentRecordError("ask-failed", "the consent question failed", cause),
+      });
+      const answeredAt = this.#ports.clock.now();
+      if (!isInstant(answeredAt)) return false;
 
-    const entry: ConsentEntry = {
-      publisherId: request.publisherId,
-      miniappId: request.miniappId,
-      version: request.version,
-      capability: request.capability,
-      tier,
-      reason: request.reason,
-      answer: granted ? "granted" : "denied",
-      shownAt,
-      answeredAt,
-      expiresAt: tier === "token" && granted ? answeredAt + this.#tokenLifetime : null,
-      source: "asked",
-    };
-    const entries = [...this.#data.entries];
-    replaceEntry(entries, entry);
-    this.#data = { ...this.#data, entries };
-    await this.#persist();
-    return granted;
+      const entry: ConsentEntry = {
+        publisherId: request.publisherId,
+        miniappId: request.miniappId,
+        version: request.version,
+        capability: request.capability,
+        tier,
+        reason: request.reason,
+        answer: granted ? "granted" : "denied",
+        shownAt,
+        answeredAt,
+        expiresAt: tier === "token" && granted ? answeredAt + this.#tokenLifetime : null,
+        source: "asked",
+      };
+      const entries = [...this.#data.entries];
+      replaceEntry(entries, entry);
+      this.#data = { ...this.#data, entries };
+      yield* this.#persistEffect();
+      return granted;
+    });
   }
 
-  #persist(): Promise<void> {
+  /**
+   * Write the current record, one writer at a time.
+   *
+   * A semaphore of one permit, not a stored `Effect`: a stored Effect can be run
+   * more than once, so chaining on one re-ran every earlier write and the store saw
+   * ten writes for four answers. A permit is a fact about the present, so each write
+   * waits for the one in flight and no predecessor is ever re-run. A failed write
+   * releases its permit and refuses only its own caller; the next write starts clean,
+   * which is the property the record has always had.
+   */
+  #persistEffect(): Effect.Effect<void, ConsentRecordError> {
     const contents = `${JSON.stringify(this.#data, null, 2)}\n`;
-    const write = this.#writing
-      .catch(() => undefined)
-      .then(() => this.#ports.storage.write(contents));
-    this.#writing = write.catch(() => undefined);
-    return write;
+    return Semaphore.withPermits(
+      this.#writing,
+      1,
+    )(
+      Effect.tryPromise({
+        try: () => this.#ports.storage.write(contents),
+        catch: (cause) =>
+          new ConsentRecordError(
+            "invalid-record",
+            "the consent record could not be written",
+            cause,
+          ),
+      }),
+    );
   }
+}
+
+/**
+ * The sentence to show for a quarantine cause.
+ *
+ * A `ConsentRecordError` carries the decoder's own issue as its `cause`, which is more
+ * specific than the summary message on the error itself (`Expected array at
+ * ["entries"]` rather than "not this shape"), so that is what a support report needs.
+ * Anything else is passed to `describeError` unchanged. The result is one line: the
+ * schema formatter's reason can contain a newline and the position arrow.
+ */
+function underlyingCause(error: unknown): string {
+  const cause =
+    error instanceof ConsentRecordError && error.cause !== undefined ? error.cause : error;
+  return describeError(cause).replace(/\s+/gu, " ").trim();
 }
 
 function replaceEntry(entries: ConsentEntry[], entry: ConsentEntry): void {

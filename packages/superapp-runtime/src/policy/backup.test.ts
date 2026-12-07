@@ -255,6 +255,24 @@ describe("backup codec", () => {
     });
   });
 
+  it("says there is no WebCrypto here, rather than blaming the passphrase", async () => {
+    // The decrypt catch relabels every failure on that path as `wrong-passphrase`,
+    // because only it knows the authentication failed. A host with no SubtleCrypto
+    // never got that far: it has to keep `unavailable`, or a platform gap reads to a
+    // person as their own mistyped passphrase.
+    const bundle = await createBackup(entries(), "passphrase", { superapp: "desk", kdf: FAST_KDF });
+    const real = Object.getOwnPropertyDescriptor(globalThis, "crypto");
+
+    Object.defineProperty(globalThis, "crypto", { value: undefined, configurable: true });
+    try {
+      await expect(openBackup(bundle, "passphrase")).rejects.toMatchObject({
+        code: "unavailable",
+      });
+    } finally {
+      if (real !== undefined) Object.defineProperty(globalThis, "crypto", real);
+    }
+  });
+
   it("refuses one changed ciphertext byte", async () => {
     const bundle = await createBackup(entries(), "passphrase", { superapp: "desk", kdf: FAST_KDF });
     const tampered = new Uint8Array(bundle);
