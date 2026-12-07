@@ -12,17 +12,17 @@
 # Two environments, deliberately separate:
 #
 # - `approval` requires a reviewer. A `preview` or `stable` dispatch cannot reach
-#   the publish job until a person approves that deployment. `nightly` and
-#   `slop` skip it: a scheduled or per-commit publication cannot wait for a
+#   the `build` or `publish` jobs until a person approves that deployment. `nightly`
+#   and `slop` skip it: a scheduled or per-commit publication cannot wait for a
 #   click (delivery.md D3.1, D3.2).
 # - `release` holds the signing keys and is restricted to `main` and release
 #   tags. It has no reviewers: the approval is the separate job, and a pull
 #   request can never reach either environment (ci.md C9.3, D5.5).
 #
-# `publish` is off for a manual dispatch. With it off the job builds and signs
-# both artifacts, attests them, and stops: a rehearsal. It still needs the keys,
-# because the Android release APK cannot be built or verified without the
-# keystore.
+# `publish` is off for a manual dispatch. With it off, `build` packages and signs
+# both artifacts and `publish` stops after the clean-install rehearsal. It still
+# needs the keys, because the Android release APK cannot be built or verified
+# without the keystore.
 #
 # The flow is draft → attach → publish, the only order an immutable release
 # allows (D6.3):
@@ -51,8 +51,9 @@
 # role GitHub OIDC assumes, `SUITE_FLATPAK_S3_BUCKET` and
 # `SUITE_FLATPAK_CLOUDFRONT_DISTRIBUTION`; `AWS_RELEASE_REGION` is optional.
 #
-# Budget: under 30 minutes. The Windows installer and the prove job run
-# in parallel with each other; the publish job is the only sequential tail.
+# Budget: under 30 minutes per job. The Windows installer and the prove job run
+# in parallel with each other; `build` and `publish` form the sequential tail so
+# a failed publish reruns without repeating the build.
 name: release
 
 on:
@@ -188,6 +189,14 @@ jobs:
             }
             console.log(`gate proof: ${status.commit} fresh=${status.fresh} e2e=${status.e2e}`);
           '
+      - name: Pass the gate proof to downstream jobs
+        if: inputs.channel != 'slop'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: gate-proof
+          path: .dev/proof/gate-status.json
+          retention-days: 7
+          if-no-files-found: error
 
   approval:
     name: approve-${{ inputs.channel }}
@@ -285,8 +294,8 @@ jobs:
           retention-days: 7
           if-no-files-found: error
 
-  publish:
-    name: publish-${{ inputs.channel }}
+  build:
+    name: build-${{ inputs.channel }}
     needs: [prove, approval, windows]
     # `!cancelled()`, not `always()`: this job holds the signing keys, so a
     # cancelled run must not start it. There is no gate and no e2e step in this
@@ -301,9 +310,11 @@ jobs:
     timeout-minutes: 30
     environment: release
     permissions:
-      contents: write
+      contents: read
       id-token: write
       attestations: write
+    outputs:
+      apk_path: ${{ steps.apk.outputs.path }}
     env:
       CHANNEL: ${{ inputs.channel }}
       REVISION: ${{ needs.prove.outputs.revision }}
@@ -329,6 +340,12 @@ jobs:
           java-version: 21
       - name: Install
         run: pnpm install --frozen-lockfile
+      - name: Download the gate proof
+        if: inputs.channel != 'slop'
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: gate-proof
+          path: .dev
       - name: Download the Windows installer
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with:
@@ -348,45 +365,8 @@ jobs:
           sha="$(awk '{print $1}' "${windows}.sha256")"
           test -n "${sha}"
           printf '%s  %s\n' "${sha}" "Suite-Desk-Setup.exe" > .dev/release/Suite-Desk-Setup.exe.sha256
-      - name: OIDC claims
-        run: |
-          set -euo pipefail
-          response="$(curl -sS \
-            -H "Authorization: bearer ${ACTIONS_ID_TOKEN_REQUEST_TOKEN}" \
-            "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=sts.amazonaws.com")"
-          token="$(printf '%s' "${response}" | jq -r .value)"
-          node -e '
-            const claims = JSON.parse(Buffer.from(process.argv[1].split(".")[1], "base64url"));
-            for (const key of ["sub", "aud", "environment", "ref", "repository", "repository_owner"]) {
-              if (claims[key] !== undefined) console.log(`${key}: ${claims[key]}`);
-            }
-          ' "${token}"
-      - name: Check the S3 publishing configuration
-        if: inputs.publish
-        env:
-          ROLE_ARN: ${{ vars.AWS_RELEASE_ROLE_ARN }}
-          BUCKET: ${{ vars.SUITE_FLATPAK_S3_BUCKET }}
-          DISTRIBUTION: ${{ vars.SUITE_FLATPAK_CLOUDFRONT_DISTRIBUTION }}
-        run: |
-          set -euo pipefail
-          missing=()
-          [ -n "${ROLE_ARN}" ] || missing+=("repository variable AWS_RELEASE_ROLE_ARN")
-          [ -n "${BUCKET}" ] || missing+=("SUITE_FLATPAK_S3_BUCKET")
-          [ -n "${DISTRIBUTION}" ] || missing+=("SUITE_FLATPAK_CLOUDFRONT_DISTRIBUTION")
-          if [ "${#missing[@]}" -ne 0 ]; then
-            printf 'The s3 target also needs:\n'
-            printf '  - %s\n' "${missing[@]}"
-            exit 1
-          fi
-      - name: AWS credentials (OIDC)
-        if: vars.AWS_RELEASE_ROLE_ARN != ''
-        uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
-        with:
-          role-to-assume: ${{ vars.AWS_RELEASE_ROLE_ARN }}
-          role-session-name: suite-release-${{ inputs.channel }}
-          aws-region: ${{ vars.AWS_RELEASE_REGION || 'us-east-1' }}
       - name: Flatpak tooling
-        run: sudo apt-get update && sudo apt-get install -y xvfb dbus flatpak flatpak-builder ostree
+        run: sudo apt-get update && sudo apt-get install -y flatpak flatpak-builder ostree
       - name: Flatpak runtimes
         run: |
           flatpak remote-add --user --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
@@ -563,6 +543,125 @@ jobs:
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: .dev/release/release-manifest.json
+      - name: Upload the build artifacts
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-build
+          path: |
+            .dev/flatpak-repo
+            .dev/release
+            .dev/gate-status.json
+            ${{ steps.apk.outputs.path }}
+          include-hidden-files: true
+          retention-days: 7
+          if-no-files-found: error
+
+  publish:
+    name: publish-${{ inputs.channel }}
+    needs: [prove, build]
+    # `!cancelled()`, not `always()`: this job holds the signing keys, so a
+    # cancelled run must not start it. It cannot start unless `build` succeeded.
+    if: >-
+      !cancelled() &&
+      needs.prove.result == 'success' &&
+      needs.build.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: release
+    permissions:
+      contents: write
+      id-token: write
+    env:
+      CHANNEL: ${{ inputs.channel }}
+      REVISION: ${{ needs.prove.outputs.revision }}
+      SUITE_FLATPAK_REPO: ${{ github.workspace }}/.dev/flatpak-repo
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 12.17.0
+      - name: Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Java
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Install
+        run: pnpm install --frozen-lockfile
+      - name: Download the build artifacts
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: release-build
+      - name: OIDC claims
+        run: |
+          set -euo pipefail
+          response="$(curl -sS \
+            -H "Authorization: bearer ${ACTIONS_ID_TOKEN_REQUEST_TOKEN}" \
+            "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=sts.amazonaws.com")"
+          token="$(printf '%s' "${response}" | jq -r .value)"
+          node -e '
+            const claims = JSON.parse(Buffer.from(process.argv[1].split(".")[1], "base64url"));
+            for (const key of ["sub", "aud", "environment", "ref", "repository", "repository_owner"]) {
+              if (claims[key] !== undefined) console.log(`${key}: ${claims[key]}`);
+            }
+          ' "${token}"
+      - name: Check the S3 publishing configuration
+        if: inputs.publish
+        env:
+          ROLE_ARN: ${{ vars.AWS_RELEASE_ROLE_ARN }}
+          BUCKET: ${{ vars.SUITE_FLATPAK_S3_BUCKET }}
+          DISTRIBUTION: ${{ vars.SUITE_FLATPAK_CLOUDFRONT_DISTRIBUTION }}
+        run: |
+          set -euo pipefail
+          missing=()
+          [ -n "${ROLE_ARN}" ] || missing+=("repository variable AWS_RELEASE_ROLE_ARN")
+          [ -n "${BUCKET}" ] || missing+=("SUITE_FLATPAK_S3_BUCKET")
+          [ -n "${DISTRIBUTION}" ] || missing+=("SUITE_FLATPAK_CLOUDFRONT_DISTRIBUTION")
+          if [ "${#missing[@]}" -ne 0 ]; then
+            printf 'The s3 target also needs:\n'
+            printf '  - %s\n' "${missing[@]}"
+            exit 1
+          fi
+      - name: AWS credentials (OIDC)
+        if: vars.AWS_RELEASE_ROLE_ARN != ''
+        uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+        with:
+          role-to-assume: ${{ vars.AWS_RELEASE_ROLE_ARN }}
+          role-session-name: suite-release-${{ inputs.channel }}
+          aws-region: ${{ vars.AWS_RELEASE_REGION || 'us-east-1' }}
+      - name: Flatpak tooling
+        run: sudo apt-get update && sudo apt-get install -y xvfb dbus flatpak ostree
+      - name: Import the store key
+        env:
+          SUITE_STORE_KEY: ${{ secrets.SUITE_STORE_KEY }}
+          SUITE_STORE_KEY_ID: ${{ secrets.SUITE_STORE_KEY_ID }}
+        run: |
+          set -euo pipefail
+
+          if [ -z "${SUITE_STORE_KEY}" ] || [ -z "${SUITE_STORE_KEY_ID}" ]; then
+            echo "SUITE_STORE_KEY and SUITE_STORE_KEY_ID are required; a published remote is always GPG-signed" >&2
+            exit 1
+          fi
+
+          gnupg="${RUNNER_TEMP}/gnupg"
+          mkdir -p "${gnupg}"
+          chmod 700 "${gnupg}"
+          export GNUPGHOME="${gnupg}"
+          printf '%s\n' "${SUITE_STORE_KEY}" | gpg --batch --import
+          gpg --batch --list-keys "${SUITE_STORE_KEY_ID}" >/dev/null
+
+          printf 'suite release\n' | \
+            gpg --batch --yes --local-user "${SUITE_STORE_KEY_ID}" --armor --detach-sign >/dev/null
+
+          echo "GNUPGHOME=${gnupg}" >> "${GITHUB_ENV}"
       - name: Create or update the draft releases
         if: inputs.publish
         env:
@@ -615,10 +714,7 @@ jobs:
         if: inputs.publish
         env:
           GH_TOKEN: ${{ github.token }}
-          APK: ${{ steps.apk.outputs.path }}
-          SUITE_GO_KEYSTORE_PASSWORD: ${{ secrets.SUITE_GO_KEYSTORE_PASSWORD }}
-          SUITE_GO_KEY_ALIAS: ${{ secrets.SUITE_GO_KEY_ALIAS }}
-          SUITE_GO_KEY_PASSWORD: ${{ secrets.SUITE_GO_KEY_PASSWORD }}
+          APK: ${{ needs.build.outputs.apk_path }}
         run: |
           set -euo pipefail
           args=(--upload "${APK}" --channel "${CHANNEL}" --publish)
@@ -740,7 +836,80 @@ jobs:
             .dev/release/release-manifest.json
             .dev/release/suite-desk-${{ inputs.channel }}.commit
             .dev/release/suite-desk-${{ inputs.channel }}.flatpak
-            ${{ steps.apk.outputs.path }}
+            ${{ needs.build.outputs.apk_path }}
           include-hidden-files: true
           retention-days: 90
           if-no-files-found: error
+
+  report:
+    name: report
+    needs: [prove, approval, windows, build, publish]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Write the release summary
+        env:
+          CHANNEL: ${{ inputs.channel }}
+          PUBLISH: ${{ inputs.publish }}
+          RUN_ID: ${{ github.run_id }}
+          PROVE_RESULT: ${{ needs.prove.result }}
+          APPROVAL_RESULT: ${{ needs.approval.result }}
+          WINDOWS_RESULT: ${{ needs.windows.result }}
+          BUILD_RESULT: ${{ needs.build.result }}
+          PUBLISH_RESULT: ${{ needs.publish.result }}
+        run: |
+          set -euo pipefail
+          stages=(
+            "prove|prove-sha|${PROVE_RESULT}"
+            "approval|approve-${CHANNEL}|${APPROVAL_RESULT}"
+            "windows|windows-installer-${CHANNEL}|${WINDOWS_RESULT}"
+            "build|build-${CHANNEL}|${BUILD_RESULT}"
+            "publish|publish-${CHANNEL}|${PUBLISH_RESULT}"
+          )
+          failed=()
+          cancelled=()
+          {
+            echo "## Release summary (${CHANNEL}, publish=${PUBLISH})"
+            echo ""
+            echo "| Stage | Job | Result |"
+            echo "| --- | --- | --- |"
+            for entry in "${stages[@]}"; do
+              IFS='|' read -r id name result <<< "${entry}"
+              echo "| \`${id}\` | \`${name}\` | \`${result}\` |"
+              if [ "${result}" = "failure" ]; then
+                failed+=("${id} (\`${name}\`)")
+              elif [ "${result}" = "cancelled" ]; then
+                cancelled+=("${id} (\`${name}\`)")
+              fi
+            done
+            echo ""
+            if [ "${#failed[@]}" -gt 0 ]; then
+              joined=""
+              for item in "${failed[@]}"; do
+                if [ -n "${joined}" ]; then joined="${joined}, ${item}"; else joined="${item}"; fi
+              done
+              printf 'Failed stage(s): %s\n\n' "${joined}"
+              echo "Retry only the failed stage(s) without repeating earlier green stages:"
+              echo ""
+              echo '```bash'
+              echo "gh run rerun ${RUN_ID} --failed"
+              echo '```'
+            elif [ "${#cancelled[@]}" -gt 0 ]; then
+              joined=""
+              for item in "${cancelled[@]}"; do
+                if [ -n "${joined}" ]; then joined="${joined}, ${item}"; else joined="${item}"; fi
+              done
+              printf 'Cancelled stage(s): %s\n\n' "${joined}"
+              echo "Rerun the incomplete stage(s):"
+              echo ""
+              echo '```bash'
+              echo "gh run rerun ${RUN_ID} --failed"
+              echo '```'
+            else
+              echo "All stages completed without failure."
+            fi
+          } >> "${GITHUB_STEP_SUMMARY}"
+          cat "${GITHUB_STEP_SUMMARY}"
