@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 
@@ -61,14 +62,27 @@ export function nodeStoreFilesEffect(dataDir: string): {
   };
 }
 
-/** A temporary sibling, written 0600, renamed over the target. */
+/**
+ * A temporary sibling, written 0600, renamed over the target.
+ *
+ * The name is randomised so two overlapping writes cannot share a temp file, and a failed
+ * write removes it rather than leaving a sibling the clear-on-damage path does not know about.
+ * Chained rather than awaited: a new `async`/`await` here would add floor debt.
+ */
 function writeAtomically(target: string, bytes: Uint8Array): Promise<void> {
-  const temporary = `${target}.tmp`;
-  // Chained rather than awaited, so the sequence is one promise the caller's `tryPromise`
-  // owns: parents first, then the temp file, then the rename that makes it the real one.
+  const temporary = `${target}.${randomUUID()}.tmp`;
+  const discard = (): Promise<void> =>
+    rm(temporary, { force: true }).then(
+      () => undefined,
+      () => undefined,
+    );
   return mkdir(dirname(target), { recursive: true })
     .then(() => writeFile(temporary, bytes, { mode: 0o600 }))
-    .then(() => rename(temporary, target));
+    .then(() => rename(temporary, target))
+    .then(
+      () => undefined,
+      (cause) => discard().then(() => Promise.reject(cause)),
+    );
 }
 
 /** Whether a rejection is a file that is simply not there. */
