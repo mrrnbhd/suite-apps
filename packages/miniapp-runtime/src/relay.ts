@@ -37,7 +37,7 @@ export type { ContactsStore, ContactsStoreEffect } from "./stores/contacts.js";
 export type { CursorStore, CursorStoreEffect } from "./stores/cursor.js";
 export { createSyncStoresFor, type SyncStores } from "./stores/factory.js";
 export type { GroupStore, GroupStoreEffect } from "./stores/group.js";
-export { storePath, storePaths } from "./stores/paths.js";
+export { groupMarkerPath, storePath, storePaths } from "./stores/paths.js";
 export type {
   PendingIdentity,
   PendingJoin,

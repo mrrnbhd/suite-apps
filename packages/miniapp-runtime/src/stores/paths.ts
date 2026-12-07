@@ -27,6 +27,18 @@ export function storePath(store: SyncStoreName, workspaceId: string): string {
 }
 
 /**
+ * The ownership marker beside a group.
+ *
+ * It has never carried the group's `.mls` suffix: an installation that was shared before this
+ * module named the path has `<workspaceId>.owner`, and reading anywhere else would report a
+ * device that joined a group as its owner. Keep the historical name so an upgrade keeps the
+ * answer that was written at creation.
+ */
+export function groupMarkerPath(workspaceId: string): string {
+  return `${SYNC_STORE_ROOT}/groups/${workspaceId}.owner`;
+}
+
+/**
  * Every file one record owns, for a caller that is about to delete it.
  *
  * The group has a second file beside it: the marker that says this device started the group,
@@ -35,6 +47,6 @@ export function storePath(store: SyncStoreName, workspaceId: string): string {
  * about a group that no longer exists. They go together or not at all.
  */
 export function storePaths(store: SyncStoreName, workspaceId: string): readonly string[] {
-  const path = storePath(store, workspaceId);
-  return store === "group" ? [path, `${path}.owner`] : [path];
+  if (store !== "group") return [storePath(store, workspaceId)];
+  return [storePath("group", workspaceId), groupMarkerPath(workspaceId)];
 }

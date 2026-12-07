@@ -230,7 +230,8 @@ describe("the pack's sync adapter", () => {
     // exists to prevent, so the two files move together.
     const files = fakeFiles();
     files.map.set(`sync/groups/${workspaceId}.mls`, new TextEncoder().encode("not a group"));
-    files.map.set(`sync/groups/${workspaceId}.mls.owner`, new TextEncoder().encode("owned\n"));
+    // The marker keeps its historical name: `<workspace>.owner`, never `<workspace>.mls.owner`.
+    files.map.set(`sync/groups/${workspaceId}.owner`, new TextEncoder().encode("owned\n"));
     const adapter = createPackSyncAdapter({
       files,
       relay: fakeRelay().relay,
@@ -240,12 +241,11 @@ describe("the pack's sync adapter", () => {
 
     await adapter.quarantineRecord("group");
     expect(files.map.has(`sync/groups/${workspaceId}.mls`)).toBe(false);
-    expect(files.map.has(`sync/groups/${workspaceId}.mls.owner`)).toBe(false);
+    expect(files.map.has(`sync/groups/${workspaceId}.owner`)).toBe(false);
     // Both files are preserved, under names that keep the group and its marker together.
     const aside = [...files.map.keys()].filter((key) => key.includes(".corrupt-"));
     expect(aside).toHaveLength(2);
-    expect(aside.some((key) => key.endsWith(".mls.owner.corrupt-")) ||
-      aside.some((key) => key.includes(".owner.corrupt-"))).toBe(true);
+    expect(aside.some((key) => key.includes(".owner.corrupt-"))).toBe(true);
   });
 
   it("keeps sync working when the damaged record is the pending join", async () => {

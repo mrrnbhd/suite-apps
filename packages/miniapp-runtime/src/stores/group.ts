@@ -3,7 +3,7 @@ import { Effect } from "effect";
 
 import { SyncStoreError } from "../errors.js";
 import { groupRecord } from "./codecs.js";
-import { storePath } from "./paths.js";
+import { groupMarkerPath, storePath } from "./paths.js";
 import type { SyncStoreFiles } from "./port.js";
 import { encodeRecord, loadRecord, readRecord, writeRecord } from "./record.js";
 
@@ -15,9 +15,9 @@ import { encodeRecord, loadRecord, readRecord, writeRecord } from "./record.js";
  * temporary file — a half-written group is not a group — and replaces by a rename so a crash
  * leaves the previous one intact.
  *
- * A group file this build cannot decode is `null`, not a failure: a newer build may have
- * written a group this one does not know, and refusing to start would strand the workspace.
- * The bytes are left untouched, so that newer build still opens it.
+ * A group file this build cannot decode fails with a `SyncStoreError` (`corrupt: true`) rather
+ * than reading as an empty workspace: `null` means the file is absent, which every caller treats
+ * as a first run. The bytes are left untouched, so a newer build can still open it.
  */
 export interface GroupStore {
   load(): Promise<DeviceGroup | null>;
@@ -39,7 +39,7 @@ export function createGroupStore(
   workspaceId: string,
 ): GroupStore & GroupStoreEffect {
   const target = storePath("group", workspaceId);
-  const marker = `${target}.owner`;
+  const marker = groupMarkerPath(workspaceId);
   const ownership = new TextEncoder().encode("owned\n");
 
   const loadEffect = (): Effect.Effect<DeviceGroup | null, SyncStoreError> =>

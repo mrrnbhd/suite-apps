@@ -75,6 +75,20 @@ describe("the shared desktop stores", () => {
     expect(await stores.pending.load()).toBeNull();
   });
 
+  it("keeps the ownership marker at its historical path", async () => {
+    // The marker was `<workspace>.owner` before the stores were extracted. Moving it to
+    // `<workspace>.mls.owner` would make every upgraded installation read "not owned".
+    const dataDir = await folder();
+    const stores = storesFor(dataDir);
+    await stores.group.markOwned();
+
+    const marker = join(dataDir, "sync", "groups", `${workspaceId}.owner`);
+    expect(new TextDecoder().decode(await readFile(marker))).toBe("owned\n");
+    await expect(
+      stat(join(dataDir, "sync", "groups", `${workspaceId}.mls.owner`)),
+    ).rejects.toThrow();
+  });
+
   it("round-trips contacts, including forget", async () => {
     const dataDir = await folder();
     const stores = storesFor(dataDir);
