@@ -21,7 +21,7 @@ export const canvasMiniapp = defineMiniapp({
   id: "canvas",
   name: "Suite Canvas",
   description: "A local-first canvas of boards, cards and links.",
-  version: "0.2.2",
+  version: "0.2.3",
   entry: "index.html",
   contractVersion: MINIAPP_CONTRACT_VERSION,
   capabilities: ["documents", "files"],

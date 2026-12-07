@@ -32,16 +32,27 @@ committing, and keep other `dist/` directories out of git.
 
 The tracker follows the shape of the work, not the other way round:
 
-- An **epic** states an outcome and why it is next. Its work is sub-issues, so progress rolls up.
+- An **epic** states an outcome and why it is next. Five of them, one per workstream: Delivery,
+  Product surface, Go mobile, Trust, Debt and hygiene. Its work is sub-issues, so progress rolls up.
 - A **task** is one shippable change: context, work, done-when, and the command that proves it.
 - A **bug** names what happens, what should happen, and how to reproduce it.
+- An **idea** is a row in the pinned Ideas issue, not an open issue competing with committed work.
 
-Labels are `kind:epic` or `kind:task`, one `area:` (`delivery`, `sync`, `mobile`, `apps`, `hygiene`),
-and one `priority:` from `p0` to `p3`. The milestone names the phase, not the app; an app's state
-belongs in its README and changelog.
+Labels are `kind:epic|task|idea`, one `area:` (`delivery`, `sync`, `mobile`, `apps`, `hygiene`), and
+one `priority:` from `p0` to `p3`. The epic is the phase; there are no milestones and no app state in
+the tracker, which lives in each app's README and changelog.
 
 A task that cannot name its verification command is not ready to start. A task that changes a product
 claim moves the owning doc in the same change.
+
+Two rules are enforced, because the ones written only here were not followed: eight pull requests
+merged over 2026-12-05..07 and none named an issue.
+
+- **A pull request closes a task.** `Closes #<n>` in the body, or a `no-task: <reason>` line when the
+  change genuinely has none (a release bump, a dependency pin, a revert). A bare `no-task` is refused.
+  The `tracker` job fails the pull request, and `ci` will not go green.
+- **A task is a sub-issue of an epic.** `node scripts/tracker.mjs audit` reports any open task with no
+  parent, any issue with two priorities, and any issue with no kind, in the nightly summary.
 
 ## Pull requests and review
 
@@ -51,11 +62,17 @@ straight to `main`.
 1. Branch from `main` and keep the change to one intent, with its tests and docs.
 2. Open the pull request with the repository template. Name the app or package, the checks you ran,
    and the exact evidence: the command and what it printed.
-3. Ask for a review-only Orca worker. It reads the diff and runs the owning app's headless checks.
-   It may comment or request changes, and it does not merge, push to `main`, or publish.
+3. Every pull request is reviewed by OpenCodeReview (`.github/workflows/ocr.yml`): inline comments,
+   a sticky summary, and only new findings when you push again. Findings land in the security tab
+   too, as SARIF, beside CodeQL. Ask for another pass with a `/open-code-review` comment.
 4. The coordinator runs the owning gate on the pull request's head and enqueues it; the merge queue
    is the last check.
 5. A direct push to `main` is only an explicit owner checkpoint.
+
+A review used to be an ad hoc Orca worker, which meant six of fifteen pull requests merged with no
+review at all. The automated reviewer is the default now; a person still reads a diff that touches
+schema, crypto or CI, and a rebase no longer voids the review because the reviewer resolves its own
+outdated threads.
 
 GitHub Actions runs the gate: a pull request runs the rows its diff can break, `main` runs the
 prelude, and the merge queue adds the e2e. The gate is the command in [Verify](#verify); a pull request

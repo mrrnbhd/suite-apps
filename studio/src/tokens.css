@@ -1,0 +1,54 @@
+/*
+ * Studio's stylesheet is the workbench's, narrowed to the design system.
+ *
+ * Tailwind scans the studio's own source and the `@suite/ui` source it renders from the alias
+ * in `vite.config.ts`. Scanning the source (not a built `dist`) is deliberate: the same files
+ * the shelf renders are the ones Live can accept a variant into.
+ */
+@layer theme, base, components, legacy, utilities;
+@import "tailwindcss" source(none);
+@source "../src";
+@source "../../packages/ui/src";
+/* Test and story files name class-shaped counter-examples; they are never rendered here. */
+@source not "../../packages/ui/src/**/*.test.ts";
+@source not "../../packages/ui/src/**/*.test.tsx";
+@source not "../../packages/ui/src/**/*.stories.tsx";
+
+/* Class-based dark mode, matching the superapp's `.dark` attribute. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  color-scheme: light;
+}
+
+html,
+body {
+  margin: 0;
+  min-height: 100%;
+}
+
+body {
+  /* The token layer is applied on the root at mount; the fallbacks are what shipped. */
+  background: var(--canvas, #f6f1e7);
+  color: var(--ink, #23211c);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+  font-size: var(--text-body, 13px);
+  line-height: var(--leading-body, 20px);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Browser surfaces belong to the palette too: selection, scrollbars and the caret. */
+::selection {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+* {
+  scrollbar-color: var(--border-strong) var(--canvas);
+  scrollbar-width: thin;
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}

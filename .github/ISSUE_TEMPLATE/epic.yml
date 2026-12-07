@@ -1,29 +1,34 @@
 name: Epic
-description: An umbrella whose work lives in sub-issues
+description: An outcome whose work lives in sub-issues
 title: "Epic: <area> — <outcome>"
 labels: ["kind:epic"]
 body:
   - type: markdown
     attributes:
       value: |
-        An epic states an outcome and the reason it is next. The work itself belongs in sub-issues:
-        open them separately and link them with GitHub's "Create sub-issue".
+        An epic states an outcome. The work belongs in sub-issues, opened with
+        "Create sub-issue" so progress rolls up.
   - type: textarea
     id: goal
     attributes:
       label: Goal
-      description: The outcome, in one or two sentences. What is true when this closes?
-      placeholder: Every app publishes its own feed and Start can resolve all of them at once.
+      description: What is true when this closes, in one or two sentences.
     validations:
       required: true
   - type: textarea
     id: why-now
     attributes:
       label: Why now
-      description: What breaks, drifts or blocks if this waits? Name files or commands where you can.
-      placeholder: Four apps still publish from separate repositories; one `releases/latest` cannot serve two manifests.
+      description: What breaks, drifts or blocks if this waits. Name files or commands.
     validations:
       required: true
+  - type: textarea
+    id: not-deciding
+    attributes:
+      label: Not deciding yet
+      description: Questions this epic leaves open, so a reader does not expect an answer here.
+    validations:
+      required: false
   - type: textarea
     id: out-of-scope
     attributes:
@@ -35,6 +40,6 @@ body:
     id: done
     attributes:
       label: Done when
-      description: The conditions a reviewer can check, not a list of activities.
+      description: Conditions a reviewer can check.
     validations:
       required: true

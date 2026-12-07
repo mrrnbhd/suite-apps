@@ -21,6 +21,16 @@ keeps its last ref and no new build is published.
 There is no app update feed, AppImage, Arch package or second copy to roll back to. For the desktop
 apps, Flatpak owns the deployment and the remote is the update channel.
 
+## The release workflow
+
+`.github/workflows/release.yml` is one workflow of staged jobs. `prove` reads the nightly proof for the
+exact commit. `windows` builds and smokes the installer in parallel. `build` packages and signs the
+Flatpak, the APK, the SBOM, the release manifest and the catalogue index, and attests them. `publish`
+attaches everything to the drafts, publishes the remote and the index, verifies a clean install, and
+flips the drafts. Every stage hands the next an artifact, so `gh run rerun <run-id> --failed` retries a
+failed `publish` without repeating the build, and the run summary names the failed stage with that
+command. An `approval` job sits between `prove` and `build` for preview and stable.
+
 ## Desktop apps
 
 Run the local build first:
@@ -348,9 +358,9 @@ node superapps/desk/scripts/package-windows.mjs --channel stable
 `.github/workflows/release.yml` runs the same command in its `windows` job for every stable, nightly
 and preview publication. That job installs the NSIS package silently, launches the installed app for
 ten seconds, runs the miniapp-catalogue and update-feed smoke, writes the installer's `.sha256`, attests
-the bytes and uploads them for the publish job.
-The publish job adds the digest to `release-manifest.json` with `--windows`, attaches the installer
-and the checksum to the draft before publication, and the notes name the file.
+the bytes and uploads them for the build job.
+The build job adds the digest to `release-manifest.json` with `--windows`; the publish job attaches
+the installer and the checksum to the draft before publication, and the notes name the file.
 
 Slop uses the same `windows` job in `.github/workflows/release.yml`, dispatched with `channel: slop`.
 It runs the same `package-windows.mjs --channel slop` and the same

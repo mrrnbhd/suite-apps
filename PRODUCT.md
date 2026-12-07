@@ -15,8 +15,8 @@ renderer. The superapp briefs are in `docs/developer/reference/desk-surface.md` 
 ## Users
 
 - **People who use Suite.** They want a small set of everyday tools — boards, plans,
-  budgets and a handbook — without an account, telemetry or a service the project
-  operates. Their documents must stay files they can copy, back up and open offline.
+  budgets, a handbook and conversations — without an account, telemetry or a service the
+  project operates. Their documents must stay files they can copy, back up and open offline.
 - **Miniapp developers.** They build one signed renderer bundle against the miniapp
   contract so it can run in Suite Desk and Suite Go without a second implementation.
 - **Contributors.** They work in one pnpm workspace and need the superapp, miniapp and
@@ -25,10 +25,10 @@ renderer. The superapp briefs are in `docs/developer/reference/desk-surface.md` 
 ## Product Purpose
 
 Suite is a local-first superapp: a superapp that installs, verifies, sandboxes and
-renders miniapps, and a set of miniapps for visual thinking, planning, budgeting and
-documentation. The superapp brokers documents, files, identity and sync as opaque bytes.
-A miniapp owns its domain and its document. Success means a person can install a miniapp,
-open a document, work offline, and still own the file.
+renders miniapps, and a set of miniapps for visual thinking, planning, budgeting,
+documentation and conversations. The superapp brokers documents, files, identity and
+sync as opaque bytes. A miniapp owns its domain and its document. Success means a person
+can install a miniapp, open a document, work offline, and still own the file.
 
 ## Positioning
 
@@ -40,13 +40,14 @@ identity or account service. The distinction is structural, not a privacy settin
 
 ## Operating Context
 
-- Suite Desk is the Linux Flatpak superapp; Suite Go is the Android APK superapp.
+- Suite Desk is the desktop superapp, shipped as a Linux Flatpak with an unsigned Windows
+  x64 installer; Suite Go is the Android APK superapp.
 - Miniapps install from a signed catalogue, a `.suiteminiapp` file, or a side-load in a
   development build. The superapp verifies the publisher and every file hash before the
   miniapp runs.
 - Documents are Loro-backed files owned by the person. The superapp carries bytes and
   grants scoped access; each miniapp writes through its own document layer.
-- Sync is a superapp capability. Canvas and Planner can converge through a relay the
+- Sync is a superapp capability. Canvas, Planner and Chat can converge through a relay the
   person runs; the relay stores sealed frames and holds no document key. Budget has no
   network client.
 - Development runs from one pnpm workspace with `mise exec --` pinning Node and pnpm.
@@ -57,7 +58,8 @@ identity or account service. The distinction is structural, not a privacy settin
 Confirmed today:
 
 - Two superapps: Suite Desk (Electron) and Suite Go (Capacitor/Android).
-- Four miniapps: Canvas, Planner, Budget and Help.
+- Five miniapps: Canvas, Planner, Budget, Help and Chat. Chat is a preview: unpublished,
+  desktop only, and the first miniapp written entirely on the current contract.
 - A signed miniapp contract with capabilities, scoped files, documents, contributions,
   a Command Surface, screens and an optional relay.
 - A shared `@suite/theme` token layer and a shared `@suite/ui` component system.
@@ -76,7 +78,7 @@ Constraints that future work must preserve:
 
 ## Brand Commitments
 
-- The name **Suite** and the existing miniapp names: Canvas, Planner, Budget, Help.
+- The name **Suite** and the existing miniapp names: Canvas, Planner, Budget, Help and Chat.
 - The visual direction already shipped: warm paper canvas, quiet chrome, one accent,
   layered surfaces, short motion and dense utility labels. `DESIGN.md` is the contract.
 - MIT licence, local-first operation, and no advertising or tracking.

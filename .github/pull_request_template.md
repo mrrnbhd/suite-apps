@@ -1,3 +1,10 @@
+## Task
+
+<!-- Required. `Closes #123` closes the task when this merges; the `tracker` job
+     fails without it. No task? Label this PR `no-task: <reason>` instead. -->
+
+Closes #
+
 ## What and why
 
 <!-- What changes, and the problem it solves. -->

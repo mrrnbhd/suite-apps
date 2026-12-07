@@ -8,11 +8,24 @@ Versions here are Budget's own, tagged `budget-v<version>`. The rules are in
 
 ## [Unreleased]
 
+No changes yet.
+
+## [0.4.8] - 2026-12-07
+
 ### Changed
 
+- **The pack carries the current shared runtime and chrome.** No new Budget feature; the patch keeps
+  the signed archive in step with the shared packages so the catalogue can publish it beside the
+  other packs.
 - **A `.budget` written by this build is refused by the still-published Flatpak.** The miniapp
   writes document schema 2 and the last `run.suite.budget` Flatpak understands schema 1, so export
   a copy from the Flatpak before opening a new file there.
+
+### Fixed
+
+- **A budget table and its records survive the latest predicate and store fixes.** The records
+  envelope is narrowed once, the provider and its getters share one atom registry, and an object is
+  identified without a null comparison.
 
 ## [0.4.7] - 2026-12-04
 

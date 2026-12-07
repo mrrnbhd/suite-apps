@@ -6,6 +6,19 @@ underneath enough to matter.
 Versions here are Planner's own, tagged `planner-v<version>`. The rules are in
 [Version ownership](../../docs/developer/how-to/release.md#version-ownership).
 
+## [0.5.8] - 2026-12-07
+
+### Changed
+
+- **The pack carries the current shared runtime and chrome.** No new Planner feature; the patch keeps
+  the signed archive in step with the shared packages so the catalogue can publish it beside the
+  other packs.
+
+### Fixed
+
+- **An invitation is checked against the clock that issued it**, the view switcher's accessible name
+  contains its visible label, and the move button's visible text comes first for a screen reader.
+
 ## [0.5.7] - 2026-12-04
 
 ### Changed

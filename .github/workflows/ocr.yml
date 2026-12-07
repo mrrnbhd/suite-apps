@@ -1,0 +1,246 @@
+# OpenCodeReview — the automated reviewer on every push to main and every pull request.
+#
+# This was previously `ocr-boundary.yml`: a hand-rolled job that installed the CLI,
+# wrote its findings to an artifact, and posted nothing. It ran twice, both on
+# 2026-11-25, at `effort: high` with a 5,000,000-token budget. Every finding went
+# to a file nobody opened. Meanwhile every pull request was reviewed by a fresh
+# Orca worker with no shared memory, which is why the same defects were "found"
+# repeatedly and why a rebase silently voided a review.
+#
+# Upstream ships a reusable action that does the whole job — checkout, merge-base,
+# review, inline comments, sticky summary. Three of its features are the reason it
+# is worth adopting rather than repairing our script:
+#
+#   sticky_summary      one comment updated in place, not a new one per push
+#   incremental         only findings that are new, so a push does not re-post
+#   resolve_outdated    closes its own stale threads when the code moves
+#
+# `resolve_outdated` is what replaces "review a SHA, never rebase under it": the
+# reviewer now tracks the diff itself instead of depending on a person to re-read.
+#
+# Cost: `low` effort with a 10M total cap. The cap is the whole review, not one
+# group: upstream's own example pairs it with `high` effort, and 200k was only the
+# per-group default, which a single large workflow file exhausted before the review
+# finished. The repo merges ~40 pull requests a week; a `medium` pass triples the
+# bill for findings this bar does not need to catch.
+#
+# Two surfaces share this file:
+#   push to main   one merge's diff, low effort, SARIF under `ocr/main`
+#   pull request   merge-base..head, inline comments and a sticky summary
+#                  (plus `/open-code-review` on demand and a dispatch)
+#
+# Provider: DeepRelay's OpenAI-compatible endpoint, using the existing
+# `DEEPRELAY_API_KEY` repository secret and `deeprelay/deepseek-v4.1-flash`.
+# No second provider key, and no `OCR_LLM_*` secret or variable exists.
+#
+# Public repositories: since 2 December 2026 GitHub blocks `pull_request_target`
+# unless an Actions event policy allows it. The pull request surface needs the
+# repository to allow `pull_request_target` (plus `issue_comment`,
+# `workflow_dispatch` and `push`, because the policy targets this whole file)
+# under Settings -> Actions -> Policies. The push surface itself is not blocked;
+# a blocked pull request run shows only "workflow file issue" with zero jobs.
+name: ocr
+
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened, ready_for_review]
+  # A reviewer can ask for a fresh pass without a new push. The `if` below is the
+  # upstream guard: only a collaborator can spend the token budget, and a bot
+  # cannot trigger itself.
+  issue_comment:
+    types: [created]
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: Pull request to review.
+        required: true
+        type: string
+  # One merge's diff per push. This is the surface that publishes to code
+  # scanning; it does not depend on the pull_request_target policy below.
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# The review job raises `contents` and `pull-requests`; the main job raises
+# `security-events`. Keeping the workflow floor at read means a future job that
+# forgets its own block cannot inherit a write token by accident.
+
+concurrency:
+  # A pull request cancels its own older run. A main push must not cancel an
+  # earlier merge's review, so each push gets its own group and no cancellation.
+  group: ocr-${{ github.event.pull_request.number || github.event.issue.number || inputs.pr_number || github.sha }}
+  cancel-in-progress: ${{ github.event_name != 'push' }}
+
+jobs:
+  review:
+    name: ocr
+    permissions:
+      # `resolve_outdated: true` needs `contents: write`. The upstream action
+      # measured `resolveReviewThread` returning FORBIDDEN with only
+      # `pull-requests: write`; this is the one write scope it needs. The action
+      # fetches the head's objects but never checks out its files, so no pull
+      # request code runs with this token.
+      contents: write
+      pull-requests: write
+    if: |
+      github.event_name == 'workflow_dispatch'
+      || github.event_name == 'pull_request_target'
+      || (
+        github.event_name == 'issue_comment'
+        && github.event.issue.pull_request
+        && github.event.comment.user.type != 'Bot'
+        && (
+          github.event.comment.author_association == 'MEMBER'
+          || github.event.comment.author_association == 'OWNER'
+          || github.event.comment.author_association == 'COLLABORATOR'
+        )
+        && (
+          startsWith(github.event.comment.body, '/open-code-review')
+          || startsWith(github.event.comment.body, '@open-code-review')
+        )
+      )
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      # `pull_request_target` carries the base and head in its payload. A
+      # dispatch or a `/open-code-review` comment does not, and the action
+      # needs both to build the range; resolve them from the PR number.
+      - name: Resolve the pull request refs
+        id: pr
+        if: github.event_name != 'pull_request_target'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.issue.number || inputs.pr_number }}
+        run: |
+          set -euo pipefail
+          base="$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}" --jq .base.ref)"
+          head="$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}" --jq .head.sha)"
+          echo "base_ref=${base}" >> "$GITHUB_OUTPUT"
+          echo "head_sha=${head}" >> "$GITHUB_OUTPUT"
+      # Pinned by full SHA with the version alongside it, per the workflow rule in
+      # .opencodereview/rule.json. The `ocr_version` input pins the CLI too: the
+      # action is an orchestrator, so pinning only the action still lets a new CLI
+      # release change what runs.
+      - uses: alibaba/open-code-review@90457245bcd4a0af3ad32856c8a4f03051c43e5f # v1.14.9
+        with:
+          ocr_version: "1.14.9"
+          # DeepRelay is OpenAI-compatible. An empty `llm_use_anthropic` is
+          # treated as Anthropic by the action, so "false" is load-bearing.
+          llm_url: https://api.deeprelay.ai/v1
+          llm_auth_token: ${{ secrets.DEEPRELAY_API_KEY }}
+          llm_model: deeprelay/deepseek-v4.1-flash
+          llm_use_anthropic: "false"
+          llm_reasoning_effort: low
+          # The review's cost knobs, not the model's reasoning knob. Low effort
+          # keeps the round count down; the total cap is headroom, not a target.
+          # Upstream's example uses 10000000; an empty or "0" value is unlimited.
+          effort: low
+          max_tokens_budget: "10000000"
+          sticky_summary: "true"
+          incremental: "true"
+          resolve_outdated: "true"
+          # Empty on `pull_request_target`: the action's Resolve PR refs step
+          # falls back to the event payload when an input is empty.
+          base_ref: ${{ steps.pr.outputs.base_ref }}
+          head_sha: ${{ steps.pr.outputs.head_sha }}
+          pr_number: ${{ github.event.pull_request.number || github.event.issue.number || inputs.pr_number }}
+
+  # Every push to main is one merge's diff. The findings are published as SARIF
+  # under `ocr/main`, beside CodeQL, so a result outlives the run and can be
+  # dismissed where the reviewer already looks. Advisory: this job never gates
+  # the merge, and a provider failure leaves the previous results in place.
+  main:
+    name: ocr-main
+    if: github.event_name == 'push'
+    continue-on-error: true
+    permissions:
+      contents: read
+      # The upload is the only privileged act.
+      security-events: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - name: Install OCR
+        run: npm install -g @alibaba-group/open-code-review@1.14.9
+      - name: Configure the provider
+        env:
+          DEEPRELAY_API_KEY: ${{ secrets.DEEPRELAY_API_KEY }}
+        run: |
+          set -euo pipefail
+          export OCR_NO_UPDATE=1
+          # The CLI exits 0 when the key is absent (measured on v1.14.9), so
+          # `set -e` does not need a `|| true` here. The upstream action's own
+          # Configure step runs the same unset under the same shell mode.
+          ocr config unset provider
+          ocr config set llm.url "https://api.deeprelay.ai/v1"
+          ocr config set llm.model "deeprelay/deepseek-v4.1-flash"
+          ocr config set llm.use_anthropic "false"
+          ocr config set llm.protocol "openai"
+          ocr config set llm.auth_token_cmd 'printf "%s" "$DEEPRELAY_API_KEY"'
+      - name: Review the pushed range
+        env:
+          DEEPRELAY_API_KEY: ${{ secrets.DEEPRELAY_API_KEY }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          export OCR_NO_UPDATE=1
+          mkdir -p .dev/ocr
+          # A branch creation has no usable before SHA; a force push is blocked
+          # by the branch policy, so this is a guard, not a normal path.
+          set +e
+          if [ -z "${BEFORE}" ] || [ "${BEFORE}" = "0000000000000000000000000000000000000000" ] \
+            || ! git cat-file -e "${BEFORE}^{commit}" 2>/dev/null; then
+            ocr review --commit "${AFTER}" --effort low --max-tokens-budget 10000000 \
+              --format sarif --audience agent --output .dev/ocr/findings.sarif
+          else
+            ocr review --from "${BEFORE}" --to "${AFTER}" --effort low \
+              --max-tokens-budget 10000000 --format sarif --audience agent \
+              --output .dev/ocr/findings.sarif
+          fi
+          rc=$?
+          set -e
+          if [ "${rc}" -ne 0 ]; then
+            echo "::warning title=OCR main review failed::ocr review exited ${rc}; code scanning keeps the previous results."
+            echo "OCR review failed (exit ${rc}); code scanning keeps the previous results." >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Upload SARIF
+        if: hashFiles('.dev/ocr/findings.sarif') != ''
+        uses: github/codeql-action/upload-sarif@74c1aea9df7c0f02e9b7bfe4a8935abf2e5e3aa6 # v3.39.5
+        with:
+          sarif_file: .dev/ocr/findings.sarif
+          category: ocr/main
+      - name: Report missing SARIF
+        # `continue-on-error` makes the job green; this line is how a provider
+        # failure stays distinguishable from a clean run.
+        if: always() && hashFiles('.dev/ocr/findings.sarif') == ''
+        run: |
+          echo "::warning title=OCR main review produced no SARIF::The review did not write .dev/ocr/findings.sarif; code scanning keeps the previous results."
+          echo "OCR produced no SARIF; code scanning keeps the previous results." >> "$GITHUB_STEP_SUMMARY"
+      - name: Summarize
+        if: always() && hashFiles('.dev/ocr/findings.sarif') != ''
+        run: |
+          node -e '
+            const fs = require("fs");
+            const sarif = JSON.parse(fs.readFileSync(".dev/ocr/findings.sarif", "utf8"));
+            const counts = {};
+            for (const run of sarif.runs || []) {
+              for (const result of run.results || []) {
+                const level = result.level || "note";
+                counts[level] = (counts[level] || 0) + 1;
+              }
+            }
+            const total = Object.values(counts).reduce((sum, n) => sum + n, 0);
+            const parts = Object.entries(counts).map(([level, n]) => `${level}: ${n}`).join(", ");
+            console.log(`OCR found ${total} finding(s)${parts ? ` (${parts})` : ""} at ${process.env.GITHUB_SHA}.`);
+            const url = `${process.env.GITHUB_SERVER_URL}/${process.env.GITHUB_REPOSITORY}/security/code-scanning?query=ref%3Arefs%2Fheads%2Fmain`;
+            console.log(`[Code scanning for main](${url})`);
+          ' >> "$GITHUB_STEP_SUMMARY"

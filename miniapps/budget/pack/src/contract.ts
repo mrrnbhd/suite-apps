@@ -18,7 +18,7 @@ export const budgetMiniapp = defineMiniapp({
   id: "budget",
   name: "Suite Budget",
   description: "A local-first envelope budget.",
-  version: "0.4.7",
+  version: "0.4.8",
   entry: "index.html",
   contractVersion: MINIAPP_CONTRACT_VERSION,
   ring: "stable",

@@ -60,6 +60,29 @@ jobs:
         id: affected
         run: node scripts/affected.mjs --base "$SUITE_BASE"
 
+  # The tracker's one hard rule, next to the gate it has to earn trust beside.
+  # A pull request that closes no issue leaves its task open forever, which is how
+  # the tracker stopped being read: zero of the eight pull requests merged over
+  # 2026-12-05..07 named one. `no-task: <reason>` is the honest exemption, and a
+  # bare `no-task` is refused because an exemption without a reason is the rot.
+  tracker:
+    name: tracker
+    needs: detect
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - name: The pull request closes a task
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/tracker.mjs pr --number "${{ github.event.pull_request.number }}"
+
   fast:
     name: fast
     needs: detect
@@ -324,7 +347,7 @@ jobs:
     # succeeded or was skipped with a reason (C2.2); evidence jobs such as
     # dependency-review and proof are deliberately absent from `needs`.
     if: always()
-    needs: [detect, fast, apps, e2e]
+    needs: [detect, tracker, fast, apps, e2e]
     runs-on: ubuntu-latest
     steps:
       - name: Aggregate
@@ -333,6 +356,11 @@ jobs:
           test "${{ needs.fast.result }}" = "success"
           apps="${{ needs.apps.result }}"
           e2e="${{ needs.e2e.result }}"
+          tracker="${{ needs.tracker.result }}"
+          if [ "${tracker}" != "success" ] && [ "${tracker}" != "skipped" ]; then
+            echo "tracker: ${tracker} — the pull request closes no issue and is not labelled no-task: <reason>"
+            exit 1
+          fi
           if [ "${apps}" != "success" ] && [ "${apps}" != "skipped" ]; then
             echo "apps: ${apps}"
             exit 1
