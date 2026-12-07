@@ -42,6 +42,8 @@
 #   SUITE_INDEX_KEY               Ed25519 operator key for the catalogue index
 #   SUITE_INDEX_KEY_FINGERPRINT   its pinned fingerprint; a mismatch fails the index step
 #   SUITE_MINIAPP_KEY                Ed25519 publisher key, when a miniapp build needs it
+#                                    (the `release` environment stores it as SUITE_PACK_KEY,
+#                                    its pre-rename name; the job maps the two)
 #   SUITE_GO_KEYSTORE             base64 of the Android release keystore
 #   SUITE_GO_KEYSTORE_PASSWORD    its store password
 #   SUITE_GO_KEY_ALIAS            its key alias (the scripts default to suite-go)
@@ -504,7 +506,8 @@ jobs:
         env:
           SUITE_INDEX_KEY: ${{ secrets.SUITE_INDEX_KEY }}
           SUITE_INDEX_KEY_FINGERPRINT: ${{ secrets.SUITE_INDEX_KEY_FINGERPRINT }}
-          SUITE_MINIAPP_KEY: ${{ secrets.SUITE_MINIAPP_KEY }}
+          # The environment secret kept its pre-rename name. See the header.
+          SUITE_MINIAPP_KEY: ${{ secrets.SUITE_PACK_KEY }}
         run: |
           set -euo pipefail
           budget_version="$(node -p 'require("./miniapps/budget/pack/miniapp.json").version')"
