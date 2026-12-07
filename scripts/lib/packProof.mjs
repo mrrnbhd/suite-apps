@@ -143,7 +143,7 @@ export function entryProblems(manifest, files) {
     return problems;
   }
   const html = DECODER.decode(files.get(manifest.entry));
-  if (!/<meta\b[^>]*http-equiv="Content-Security-Policy"/iu.test(html)) {
+  if (!/<meta\b[^>]*http-equiv\s*=\s*["']?Content-Security-Policy["']?/iu.test(html)) {
     problems.push("the entry has no Content-Security-Policy meta tag");
   }
   if (miniappAllows({ capabilities: manifest.capabilities ?? [] }, "network")) {

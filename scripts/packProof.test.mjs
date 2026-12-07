@@ -44,13 +44,13 @@ after(() => {
   for (const root of roots) rmSync(root, { recursive: true, force: true });
 });
 
-function entryPage(policy) {
+function entryPage(policy, quote = '"') {
   const encoder = new TextEncoder();
   return new Map([
     [
       "index.html",
       encoder.encode(
-        `<!doctype html><meta http-equiv="Content-Security-Policy" content="${policy}"><script type="module" src="./app.js"></script>`,
+        `<!doctype html><meta http-equiv=${quote}Content-Security-Policy${quote} content="${policy}"><script type="module" src="./app.js"></script>`,
       ),
     ],
   ]);
@@ -72,6 +72,13 @@ describe("the gate pack proof", () => {
 
     assert.deepEqual(entryProblems({ entry: "index.html" }, sealedSelf), []);
     assert.deepEqual(entryProblems({ entry: "index.html" }, sealedNone), []);
+    assert.deepEqual(
+      entryProblems(
+        { entry: "index.html" },
+        entryPage("default-src 'self'; connect-src 'self';", "'"),
+      ),
+      [],
+    );
     assert.match(
       entryProblems({ entry: "index.html" }, remote).join("; "),
       /does not seal the network/u,
