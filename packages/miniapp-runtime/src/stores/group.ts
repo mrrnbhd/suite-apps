@@ -4,7 +4,7 @@ import { Effect } from "effect";
 import type { SyncStoreError } from "../errors.js";
 import { groupRecord } from "./codecs.js";
 import { groupMarkerPath, storePath } from "./paths.js";
-import type { SyncStoreFiles } from "./port.js";
+import { encodeStoreText, type SyncStoreFiles } from "./port.js";
 import { asWriteFailure, encodeRecord, loadRecord, readRecord, writeRecord } from "./record.js";
 
 /**
@@ -40,7 +40,7 @@ export function createGroupStore(
 ): GroupStore & GroupStoreEffect {
   const target = storePath("group", workspaceId);
   const marker = groupMarkerPath(workspaceId);
-  const ownership = new TextEncoder().encode("owned\n");
+  const ownership = encodeStoreText("owned\n");
 
   const loadEffect = (): Effect.Effect<DeviceGroup | null, SyncStoreError> =>
     loadRecord(files, "group", target, groupRecord);
