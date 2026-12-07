@@ -19,6 +19,8 @@
       "miniapps/*/scripts/**",
       "services/**/src/**",
       "services/**/scripts/**",
+      "studio/src/**",
+      "studio/*.ts",
       "scripts/**",
       "*.mjs",
       "*.mts",

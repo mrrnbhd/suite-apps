@@ -21,7 +21,7 @@ import { isFloorSource, newViolations, scanText } from "./lib/floor.mjs";
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 const BASELINE = join(ROOT, "scripts", "lib", "floorDebt.json");
-const SOURCE_ROOTS = ["packages", "superapps", "miniapps", "services"];
+const SOURCE_ROOTS = ["packages", "superapps", "miniapps", "services", "studio"];
 
 function sourceFiles() {
   const files = [];

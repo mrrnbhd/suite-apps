@@ -14,6 +14,10 @@ export const PIPELINE = [
   // The shared component base is not an app, but it owns a check the gate must run: its
   // stories are the accessibility contract, and they only prove anything when axe fails them.
   { repo: "ui", package: "@suite/ui", dir: "packages/ui" },
+  // The design studio is a dev-only Vite surface. It reads the component base from source so
+  // Live can accept a variant there, and it renders the token matrix, so its own row runs after
+  // the component base has been proved.
+  { repo: "studio", package: "@suite/studio", dir: "studio" },
   { repo: "sync", package: "@suite/sync-server", dir: "services/relay" },
   // The superapp. It depends on the shared Electron policy and theme, not on any app.
   { repo: "desk", package: "@suite/desk", dir: "superapps/desk", desktop: true, e2e: true },

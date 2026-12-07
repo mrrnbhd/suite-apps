@@ -12,6 +12,7 @@ each app:
 | `superapps/go` | `superapps/go/AGENTS.md` | `node scripts/gate.mjs --only go` |
 | `services/relay` | `services/relay/README.md` and `docs/` | `node scripts/gate.mjs --only sync` |
 | `superapps/desk` | `superapps/desk/AGENTS.md` and `README.md` | `node scripts/gate.mjs --only desk` |
+| `studio` | `studio/README.md` | `node scripts/gate.mjs --only studio` |
 
 The full gate is `node scripts/gate.mjs`; `--fresh` proves the commit rather
 than the working tree. The root scripts a person and CI share are
@@ -169,6 +170,9 @@ that package and its source are the authority over any remembered API.
 - Read the [Storybook workbench](./docs/developer/how-to/storybook-workbench.md) and query the Storybook MCP
   (`docs-list`, `docs-show`) before guessing a component prop. The workbench is
   `packages/ui/.storybook` on `http://localhost:6007`.
+- For free-form iteration, use [Design studio](./docs/developer/how-to/design-studio.md): the
+  `studio/` Vite app is the Live target, while Storybook stays the catalog and the props source.
+  Do not point Live at a shipped page or weaken a production CSP to make it work.
 - Build from `@suite/ui` and `@suite/theme` tokens. A local palette, raw px font size,
   radius or shadow is a bug, not a style choice.
 - A component is done with a story, an axe-green render, a `play` test where it

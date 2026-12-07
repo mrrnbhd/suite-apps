@@ -79,7 +79,8 @@ export function isFloorSource(path) {
     /^packages\/[^/]+\/(?:src|scripts)\//u.test(path) ||
     /^superapps\/[^/]+\/(?:src|scripts|e2e)\//u.test(path) ||
     /^miniapps\/[^/]+\/(?:src|pack\/src|scripts)\//u.test(path) ||
-    /^services\/[^/]+\/(?:src|scripts|app\/src|packages\/[^/]+\/src)\//u.test(path)
+    /^services\/[^/]+\/(?:src|scripts|app\/src|packages\/[^/]+\/src)\//u.test(path) ||
+    /^studio\/(?:src|scripts)\//u.test(path)
   );
 }
 

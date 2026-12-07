@@ -22,5 +22,6 @@ the command that proves it.
 | [Review](./review.md) | Run a review-only pass on a diff |
 | [Environment](./environment.md) | Point a superapp at development data |
 | [Storybook workbench](./storybook-workbench.md) | Add and run a component story |
+| [Design studio](./design-studio.md) | Iterate on a surface with Live mode |
 
 The [reference](../reference/README.md) owns the facts each guide links to.

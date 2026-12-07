@@ -20,7 +20,7 @@
     "check:coverage": "node scripts/coverage-changed.mjs",
     "check:mutation": "node scripts/mutation.mjs",
     "typecheck": "node scripts/tasks.mjs typecheck",
-    "lint": "biome check packages/miniapp packages/miniapp-runtime packages/superapp-runtime packages/sync superapps/desk superapps/go services/relay",
+    "lint": "biome check packages/miniapp packages/miniapp-runtime packages/superapp-runtime packages/sync superapps/desk superapps/go services/relay studio",
     "lint:all": "node scripts/lint-all.mjs",
     "lint:changed": "node scripts/lint-changed.mjs",
     "test": "node scripts/tasks.mjs test",

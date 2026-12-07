@@ -5,6 +5,7 @@ packages:
   - "services/*/*"
   - "packages/*"
   - "site"
+  - "studio"
 
 # Shared packages are workspace packages. A local edit is the one that builds.
 linkWorkspacePackages: true
