@@ -134,7 +134,7 @@ jobs:
       # .opencodereview/rule.json. The `ocr_version` input pins the CLI too: the
       # action is an orchestrator, so pinning only the action still lets a new CLI
       # release change what runs.
-      - uses: alibaba/open-code-review@90457245bcd4a0af3ad32856c8a4f03051c43e5f # v1.14.9
+      - uses: alibaba/open-code-review@9cb5ae13aa2a842e0f03e5638e5ac2f00df56931 # v1.14.14
         with:
           ocr_version: "1.14.9"
           # Go speaks OpenAI Chat Completions. An empty `llm_use_anthropic` is
@@ -237,7 +237,7 @@ jobs:
           fi
       - name: Upload SARIF
         if: hashFiles('.dev/ocr/findings.sarif') != ''
-        uses: github/codeql-action/upload-sarif@74c1aea9df7c0f02e9b7bfe4a8935abf2e5e3aa6 # v3.39.5
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           sarif_file: .dev/ocr/findings.sarif
           category: ocr/main
