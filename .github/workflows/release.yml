@@ -328,12 +328,12 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Download the gate proof
         if: inputs.channel != 'slop'
-        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: gate-proof
           path: .dev
       - name: Download the Windows installer
-        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: suite-desk-windows
           path: .dev/release/windows
@@ -590,7 +590,7 @@ jobs:
         # the workspace; the artifact carries build output, not those packages.
         run: pnpm --filter './packages/*' --workspace-concurrency=2 run build
       - name: Download the build artifacts
-        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: release-build
       - name: Resolve the built APK
@@ -634,7 +634,7 @@ jobs:
           fi
       - name: AWS credentials (OIDC)
         if: vars.AWS_RELEASE_ROLE_ARN != ''
-        uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
         with:
           role-to-assume: ${{ vars.AWS_RELEASE_ROLE_ARN }}
           role-session-name: suite-release-${{ inputs.channel }}
